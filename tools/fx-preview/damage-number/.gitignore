@@ -1,0 +1,5 @@
+frames/
+frames.json
+bin/
+obj/
+*.gif
