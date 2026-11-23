@@ -133,7 +133,7 @@ namespace PirateCrew.Fx.Tests
                 if (c.a == 0)
                     continue;
                 opaque++;
-                if (c.a == 0xD9 || (c.r == 0x1A && c.g == 0x05 && c.b == 0x08))
+                if ((c.r == 0x2A && c.g == 0x2A && c.b == 0x2A) || (c.r == 0x0D && c.g == 0x0A && c.b == 0x08))
                     darkOutline++;
                 if (c.r > 0xB0 && c.g < 0x90 && c.b < 0x90)
                     redFill++;

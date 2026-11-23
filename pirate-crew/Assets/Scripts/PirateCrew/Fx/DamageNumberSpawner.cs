@@ -64,10 +64,16 @@ namespace PirateCrew.Fx
             var go = new GameObject("DamageNumberSpawner");
             var spawner = go.AddComponent<DamageNumberSpawner>();
             spawner._battle = battle;
-            spawner._camera = battle != null ? battle.BattleCamera : null;
+            spawner.Initialize(battle != null ? battle.BattleCamera : null);
             EventBus.Subscribe(BattleEvents.CrewDamaged, spawner.OnCrewDamaged);
             _instance = spawner;
             return spawner;
+        }
+
+        /// <summary>注入投影相机（实验室/调试场景直接调用；战斗内由 Install 自动注入）。</summary>
+        public void Initialize(Camera camera)
+        {
+            _camera = camera;
         }
 
         void OnDestroy()

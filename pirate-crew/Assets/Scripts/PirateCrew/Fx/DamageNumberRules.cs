@@ -160,7 +160,7 @@ namespace PirateCrew.Fx
         // ------------------------------------------------------------------
 
         /// <summary>基础世界高度（档位倍率作用前）。</summary>
-        public const float BaseHeight = 0.60f;
+        public const float BaseHeight = 1.40f;
 
         /// <summary>像素→世界单位换算（640×360 基准画面）。</summary>
         public const float WorldPerPixel = 0.04f;

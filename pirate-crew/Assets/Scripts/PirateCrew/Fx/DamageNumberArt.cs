@@ -8,9 +8,9 @@ namespace PirateCrew.Fx
     /// （5×7 "big" 字模 + 每字竖直渐变 + 顶边受光 + 底边暗面 + 1px 深描边 + 右下投影）。
     ///
     /// 【字形】来自 pixelfx `src/core/font.js` 的 BIG（比例字宽、字距 1）。
-    /// 【配色】damage-number 默认调色板：
-    ///   C0 #1A0508 / C1 #4A0B12 / C2 #8C1420 / C3 #D42A2E / C4 #FF5A4A / C5 #FF9A86 / C6 #FFD8CC / C7 #FFFFFF
-    ///   fill = C3→C5 竖直渐变，顶边 C6、底边 C2、左缘提亮一档、描边 C0、投影 C0×50%。
+    /// 【配色】板内色（pirate_palette.json），保证像素化量化后不被映射成板外色：
+    ///   fill = UI_DANGER_DEEP 852A2A → UI_DANGER CC2222 → UI_DANGER_MID C24040 → UI_DANGER_HI DB6E6E；
+    ///   顶边 UI_TEXT C0C0C0、底边 UI_DANGER_DEEP、描边 OUTLINE_INK 2A2A2A、投影 INK 0D0A08×50%。
     /// 【输出】<c>Texture2D.SetPixels32</c> 约定（索引 0 = 左下角，逐行向上）。
     /// 运行时与预览管线共用这一份像素生成，不复制第二套画法。
     /// </summary>
@@ -41,16 +41,20 @@ namespace PirateCrew.Fx
             [' '] = new[] { "..", "..", "..", "..", "..", "..", ".." },
         };
 
-        // 默认调色板（pixelfx damage-number）。
-        static readonly Color32 C0 = new Color32(0x1A, 0x05, 0x08, 0xFF);
-        static readonly Color32 C1 = new Color32(0x4A, 0x0B, 0x12, 0xFF);
-        static readonly Color32 C2 = new Color32(0x8C, 0x14, 0x20, 0xFF);
-        static readonly Color32 C3 = new Color32(0xD4, 0x2A, 0x2E, 0xFF);
-        static readonly Color32 C4 = new Color32(0xFF, 0x5A, 0x4A, 0xFF);
-        static readonly Color32 C5 = new Color32(0xFF, 0x9A, 0x86, 0xFF);
-        static readonly Color32 C6 = new Color32(0xFF, 0xD8, 0xCC, 0xFF);
+        // 板内色（pirate_palette.json）：危险红阶 + 墨色描边/投影。
+        // 用项目调色板内的颜色，像素化量化后不会被映射成板外暗红/粉边。
+        static readonly Color32 Outline = new Color32(0x2A, 0x2A, 0x2A, 0xFF);  // OUTLINE_INK
+        static readonly Color32 Shadow = new Color32(0x0D, 0x0A, 0x08, 0x80);   // INK 50%
+        static readonly Color32 Edge = new Color32(0xC0, 0xC0, 0xC0, 0xFF);     // UI_TEXT
+        static readonly Color32 Under = new Color32(0x85, 0x2A, 0x2A, 0xFF);    // UI_DANGER_DEEP
 
-        static readonly Color32[] Fill = { C3, C3, C4, C5 };
+        static readonly Color32[] Fill =
+        {
+            new Color32(0x85, 0x2A, 0x2A, 0xFF),   // UI_DANGER_DEEP
+            new Color32(0xCC, 0x22, 0x22, 0xFF),   // UI_DANGER
+            new Color32(0xC2, 0x40, 0x40, 0xFF),   // UI_DANGER_MID
+            new Color32(0xDB, 0x6E, 0x6E, 0xFF),   // UI_DANGER_HI
+        };
 
         /// <summary>
         /// 把整串数字渲染成带描边/投影的像素数组（SetPixels32 约定）。
@@ -112,9 +116,9 @@ namespace PirateCrew.Fx
                             int grad = Mathf.Clamp(Mathf.FloorToInt((1f - v) * Fill.Length), 0, Fill.Length - 1);
                             Color32 c = Fill[grad];
                             if (edgeTop && sy == 0)
-                                c = C6;
+                                c = Edge;
                             else if (edgeBottom && sy == scale - 1)
-                                c = C2;
+                                c = Under;
                             else if (edgeLeft && sy > 0 && sy < scale - 1 && grad < Fill.Length - 1)
                                 c = Fill[grad + 1];
 
@@ -147,8 +151,8 @@ namespace PirateCrew.Fx
                     }
 
                     bool near = false;
-                    for (int dy = -1; dy <= 1 && !near; dy++)
-                        for (int dx = -1; dx <= 1 && !near; dx++)
+                    for (int dy = -2; dy <= 2 && !near; dy++)
+                        for (int dx = -2; dx <= 2 && !near; dx++)
                         {
                             int nx = x + dx, ny = y + dy;
                             if (nx < 0 || ny < 0 || nx >= W || ny >= H)
@@ -158,7 +162,7 @@ namespace PirateCrew.Fx
 
                     if (near)
                     {
-                        finalTop[idx] = C0;
+                        finalTop[idx] = Outline;
                         outlineMask[idx] = true;
                         continue;
                     }
@@ -177,23 +181,10 @@ namespace PirateCrew.Fx
 
                     if (shadow)
                     {
-                        finalTop[idx] = new Color32(C0.r, C0.g, C0.b, 128);
+                        finalTop[idx] = new Color32(Shadow.r, Shadow.g, Shadow.b, Shadow.a);
                         continue;
                     }
 
-                    // 原版 p.glow：字外 1–2px 叠一层低 alpha 的红光。
-                    bool glow = false;
-                    for (int dy = -2; dy <= 2 && !glow; dy++)
-                        for (int dx = -2; dx <= 2 && !glow; dx++)
-                        {
-                            int nx = x + dx, ny = y + dy;
-                            if (nx < 0 || ny < 0 || nx >= W || ny >= H)
-                                continue;
-                            glow = inkMask[ny * W + nx];
-                        }
-
-                    if (glow)
-                        finalTop[idx] = new Color32(C4.r, C4.g, C4.b, 0x48);
                 }
             }
 
