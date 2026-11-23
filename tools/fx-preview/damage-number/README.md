@@ -1,7 +1,7 @@
 # 伤害跳字独立预览
 
 不启动 Unity，把 `PirateCrew.Fx.DamageNumberRules` 与 `DamageNumberGlyph`（本仓规则核 + 3×5 点阵字形，单一真源）
-采样成逐帧数据/贴图，按世界空间 billboard 口径渲染，再合成 GIF。
+采样成逐帧数据/贴图，按 dnfx-godot Stardew 弹跳口径（8×8 粗体点阵、世界空间 billboard）渲染，再合成 GIF。
 
 ```bash
 # PATH 里需要有 ffmpeg（Windows 本机可用 F:\FormatFactory）

@@ -6,17 +6,16 @@ using UnityEngine;
 namespace PirateCrew.Fx
 {
     /// <summary>
-    /// 伤害数字生成器：订阅 <c>crew_damaged</c>，按本仓旧 <c>DamageNumberFx</c> 的口径
-    /// 在世界空间弹**程序化点阵数字**（billboard sprite），随像素化管线一起被像素化。
+    /// 伤害数字生成器：订阅 <c>crew_damaged</c>，按 dnfx-godot `05-modern-indie` 的
+    /// Stardew Valley 弹跳口径，在世界空间弹**程序化 8×8 粗体点阵数字**（billboard sprite），
+    /// 随像素化管线一起被像素化。
     ///
-    /// 【表现口径】（旧实现原样：世界空间 + 3×5 点阵 + 竖直上浮）
-    ///   · 出字点 = 角色原点 + 1.5（命中点约胸口 0.9 + 基础高度 0.6）；
-    ///   · 初始尺寸 1.25 倍 → 线性回到 1.0；上浮 1.7 世界单位；0.9s 内 alpha 1→0；
-    ///   · 四档配色/字号按「伤害/最大生命」占比切（<see cref="DamageNumberRules.TierFor"/>）；
-    ///   · 3×5 点阵 + 1 格描边（#2A2A2A），每字形像素 4 纹理像素，Point 过滤。
-    ///
-    /// 【为什么不用 TMP/UI 字体】旧实现的版权/耦合纪律：数字只依赖自绘点阵；且 Art Bible §7.2
-    /// 要求世界空间文字走像素化层——billboard 在世界里，随场景一起被像素化后处理。
+    /// 【表现口径】
+    ///   · 出字点 = 角色原点 + 1.5 世界单位（命中点≈胸口 0.9 + 基础高度 0.6）；
+    ///   · 起跳 5.5–6.2 px/帧、重力 0.4 px/帧²、水平 -1/0/+1 px/帧；
+    ///   · 碰停靠线（出字点高度）反弹 ×2/3、横速减半，最多 2 次；停 0.4s 后淡出；
+    ///   · 离停靠线越高字越大（1–2 倍）；整条数字跟随目标（命中后移动/击退不脱节）；
+    ///   · 世界坐标按像素网格吸附（round 到 0.04 世界单位）。
     /// 【接线】由 <see cref="PirateCrew.UI.BattleHud"/> 在 Awake 里创建并注入 BattleController，
     /// 不新增场景/Prefab 接线（运行期只造内容）。
     /// </summary>
@@ -39,9 +38,10 @@ namespace PirateCrew.Fx
         {
             public GameObject Object;
             public SpriteRenderer Renderer;
+            public PirateBase Target;
             public Vector3 Origin;
-            public Color BaseColor;
-            public float Age;
+            public Vector3 LastTargetPosition;
+            public DamageNumberMotion Motion;
         }
 
         static DamageNumberSpawner _instance;
@@ -84,13 +84,16 @@ namespace PirateCrew.Fx
                 return;
 
             Spawn(
+                pirate,
                 pirate.transform.position + Vector3.up * SpawnHeight,
                 damaged.Damage,
-                damaged.MaxHealth);
+                damaged.MaxHealth,
+                // 种子 = 角色 id + 结算后血量：同一次命中的起跳速度/方向稳定可复现。
+                seed: damaged.PirateId * 397 + damaged.Health);
         }
 
         /// <summary>在世界点弹一个伤害数字（供后续治疗/调试直接复用）。</summary>
-        public void Spawn(Vector3 worldPosition, float damage, int maxHealth)
+        public void Spawn(PirateBase target, Vector3 worldPosition, float damage, int maxHealth, int seed)
         {
             DamageTier tier = DamageNumberRules.TierFor(damage, maxHealth);
             Sprite sprite = GetSprite(DamageNumberRules.Label(damage), tier);
@@ -108,22 +111,20 @@ namespace PirateCrew.Fx
             renderer.sprite = sprite;
             renderer.sortingOrder = SortingOrder;
 
-            Color32 fill = DamageNumberRules.TierColor(tier);
-            var entry = new Entry
+            _active.Add(new Entry
             {
                 Object = go,
                 Renderer = renderer,
+                Target = target,
                 Origin = worldPosition,
-                BaseColor = new Color(fill.r / 255f, fill.g / 255f, fill.b / 255f, 1f),
-                Age = 0f,
-            };
-            renderer.color = entry.BaseColor;
-            _active.Add(entry);
+                LastTargetPosition = target != null ? target.transform.position : worldPosition,
+                Motion = DamageNumberRules.Launch(seed),
+            });
         }
 
         /// <summary>
         /// 取（文本 + 档位）对应的点阵 sprite（带缓存，上限 64；超出销毁最老一张）。
-        /// sprite 高度 = 基础高度 × 档位倍率（ppu 反推），缩放只走 transform.localScale。
+        /// sprite 高度 = 基础高度 × 档位倍率（ppu 反推）；运动缩放只走 transform.localScale。
         /// </summary>
         Sprite GetSprite(string text, DamageTier tier)
         {
@@ -154,7 +155,7 @@ namespace PirateCrew.Fx
             var sprite = Sprite.Create(
                 texture,
                 new Rect(0f, 0f, w, h),
-                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0f),
                 pixelsPerUnit: h / worldHeight,
                 extrude: 0,
                 meshType: SpriteMeshType.FullRect);
@@ -186,29 +187,44 @@ namespace PirateCrew.Fx
             if (_camera == null && _battle != null)
                 _camera = _battle.BattleCamera;
 
+            float dt = Time.deltaTime;
+
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 Entry entry = _active[i];
-                entry.Age += Time.deltaTime;
 
-                if (DamageNumberRules.IsExpired(entry.Age))
+                // 跟随目标：把目标位移叠加到出字点（命中后移动/击退不脱节）。
+                if (entry.Target != null)
+                {
+                    Vector3 targetPosition = entry.Target.transform.position;
+                    entry.Origin += targetPosition - entry.LastTargetPosition;
+                    entry.LastTargetPosition = targetPosition;
+                }
+
+                entry.Motion.Step(dt);
+                if (entry.Motion.Expired)
                 {
                     DestroyEntry(i);
                     continue;
                 }
 
-                // 世界空间 billboard：与世界相机同朝向（旧 FxSpriteFx 同口径）。
+                // 世界坐标按像素网格吸附，保住像素字的整数像素观感。
+                Vector3 raw = entry.Origin + new Vector3(entry.Motion.X, entry.Motion.Y, 0f);
+                float grid = DamageNumberRules.WorldPerPixel;
+                entry.Object.transform.position = new Vector3(
+                    Mathf.Round(raw.x / grid) * grid,
+                    Mathf.Round(raw.y / grid) * grid,
+                    raw.z);
+
+                // 世界空间 billboard：与世界相机同朝向。
                 if (_camera != null)
                     entry.Object.transform.rotation = _camera.transform.rotation;
 
-                entry.Object.transform.position = entry.Origin
-                    + Vector3.up * DamageNumberRules.RiseAt(entry.Age);
+                float scale = entry.Motion.Scale;
+                entry.Object.transform.localScale = new Vector3(scale, scale, 1f);
 
-                float size = DamageNumberRules.SizeAt(entry.Age);
-                entry.Object.transform.localScale = new Vector3(size, size, 1f);
-
-                Color color = entry.BaseColor;
-                color.a = DamageNumberRules.AlphaAt(entry.Age);
+                Color color = Color.white;
+                color.a = entry.Motion.Alpha;
                 entry.Renderer.color = color;
             }
         }

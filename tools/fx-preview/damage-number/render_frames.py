@@ -1,6 +1,6 @@
 # 伤害数字预览：读 frames.json（真实规则/字形采样），按世界空间 billboard 口径渲染逐帧。
 # 世界 → 画布：PPU=90 画布像素/世界单位；画布 960×540（游戏 UI 画布同量纲）。
-import base64, io, json, os
+import base64, io, json, math, os
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -76,15 +76,15 @@ def main():
         for n in frame["numbers"]:
             tex = textures[n["key"]]
             info = data["textures"][n["key"]]
-            size_px = max(1, round(info["worldHeight"] * n["sizeMul"] * PPU))
-            scale = size_px / tex.height
-            sprite = tex.resize((max(1, round(tex.width * scale)), size_px), Image.NEAREST)
+            # 8×8 粗体点阵：等比缩放（越高越大），底边贴在轨迹点上。
+            height_px = max(1, round(info["worldHeight"] * PPU * n["scale"]))
+            width_px = max(1, round(tex.width * (height_px / tex.height)))
+            sprite = tex.resize((width_px, height_px), Image.NEAREST)
             if n["alpha"] < 0.999:
                 sprite.putalpha(sprite.getchannel("A").point(lambda v: int(v * n["alpha"])))
             px = CENTER_X + n["x"] * PPU
             py = Y(GROUND + (SPAWN_HEIGHT + n["y"]) * PPU)
-            rgba.alpha_composite(sprite, (round(px - sprite.width / 2), round(py - sprite.height / 2)))
-
+            rgba.alpha_composite(sprite, (round(px - sprite.width / 2), round(py - sprite.height)))
         rgba.convert("RGB").save(os.path.join(out, f"f_{i:03d}.png"))
     print("rendered", len(data["frames"]), "frames ->", out)
 

@@ -3,44 +3,46 @@ using UnityEngine;
 namespace PirateCrew.Fx
 {
     /// <summary>
-    /// 伤害数字用的**程序化点阵字模**（3×5 像素字形，只覆盖数字与几个符号）。
-    /// 从旧 <c>FxDigitFont</c> 原样移植（本仓版权纪律：不引入来源不明的字体资产）。
+    /// 伤害数字用的**程序化粗体点阵字模**（8×8，移植自 dnfx-godot 05-modern-indie 的
+    /// `PixelFont.BOLD`；该 demo 复刻 Stardew Valley `NumberSprite.cs`）。
     ///
-    /// 【为什么自己画】伤害数字只有 0-9 与 '-'/'+'/'.'；点阵生成与中文字体完全无关，
-    /// 且算法是纯 C#，可在无头验证台断言字形/尺寸。
-    /// 【一处算法两处用】表现层 <c>DamageNumberLayer</c> 生成内存贴图；预览管线直接读
-    /// <see cref="CreatePixels"/> 的像素数据，不复制第二份字形。
+    /// 【为什么自己画】伤害数字只有 0-9 与 '-'/'+' 等少量字符；点阵生成与中文字体无关，
+    /// 算法是纯 C#，可在无头验证台断言字形/尺寸。
+    /// 【一处算法两处用】表现层生成内存贴图；预览管线直接读 <see cref="CreatePixels"/> 的像素，
+    /// 不复制第二份字形。
     /// </summary>
     public static class DamageNumberGlyph
     {
         /// <summary>字形宽（字体像素）。</summary>
-        public const int GlyphWidth = 3;
+        public const int GlyphWidth = 8;
 
         /// <summary>字形高（字体像素）。</summary>
-        public const int GlyphHeight = 5;
+        public const int GlyphHeight = 8;
 
-        /// <summary>字距（字体像素，1px 让 3px 宽的字能分开）。</summary>
-        public const int GlyphSpacing = 1;
+        /// <summary>字距（字体像素；dnfx 的 `pad` = 2）。</summary>
+        public const int GlyphSpacing = 2;
 
-        // 每行 3 bit：bit0 = 最左列。行序自上而下（row 0 = 顶行）。
-        static readonly int[] Zero = { 0b111, 0b101, 0b101, 0b101, 0b111 };
-        static readonly int[] One = { 0b010, 0b110, 0b010, 0b010, 0b111 };
-        static readonly int[] Two = { 0b111, 0b001, 0b111, 0b100, 0b111 };
-        static readonly int[] Three = { 0b111, 0b001, 0b111, 0b001, 0b111 };
-        static readonly int[] Four = { 0b101, 0b101, 0b111, 0b001, 0b001 };
-        static readonly int[] Five = { 0b111, 0b100, 0b111, 0b001, 0b111 };
-        static readonly int[] Six = { 0b111, 0b100, 0b111, 0b101, 0b111 };
-        static readonly int[] Seven = { 0b111, 0b001, 0b010, 0b010, 0b010 };
-        static readonly int[] Eight = { 0b111, 0b101, 0b111, 0b101, 0b111 };
-        static readonly int[] Nine = { 0b111, 0b101, 0b111, 0b001, 0b111 };
-        static readonly int[] Minus = { 0b000, 0b000, 0b111, 0b000, 0b000 };
-        static readonly int[] Plus = { 0b000, 0b010, 0b111, 0b010, 0b000 };
-        static readonly int[] Dot = { 0b000, 0b000, 0b000, 0b000, 0b010 };
-        static readonly int[] Exclaim = { 0b010, 0b010, 0b010, 0b000, 0b010 };
-        static readonly int[] Unknown = { 0b111, 0b001, 0b011, 0b000, 0b010 };
+        /// <summary>
+        /// 每行一个字节、bit7 = 最左列；行序自上而下（第 8 行为 0，是基线留白）。
+        /// 数据与 dnfx-godot `05-modern-indie/src/core/pixel_font.gd` 的 "bold8x8" 一致。
+        /// </summary>
+        static readonly byte[] Zero = { 60, 102, 110, 118, 102, 102, 60, 0 };
+        static readonly byte[] One = { 24, 56, 24, 24, 24, 24, 126, 0 };
+        static readonly byte[] Two = { 60, 102, 6, 12, 48, 96, 126, 0 };
+        static readonly byte[] Three = { 60, 102, 6, 28, 6, 102, 60, 0 };
+        static readonly byte[] Four = { 12, 28, 60, 108, 126, 12, 12, 0 };
+        static readonly byte[] Five = { 60, 102, 96, 124, 6, 102, 60, 0 };
+        static readonly byte[] Six = { 28, 48, 96, 124, 102, 102, 60, 0 };
+        static readonly byte[] Seven = { 126, 99, 6, 12, 24, 24, 24, 0 };
+        static readonly byte[] Eight = { 60, 102, 102, 60, 102, 102, 60, 0 };
+        static readonly byte[] Nine = { 60, 102, 102, 62, 6, 12, 56, 0 };
+        static readonly byte[] Minus = { 0, 0, 0, 252, 0, 0, 0, 0 };
+        static readonly byte[] Plus = { 0, 48, 48, 252, 48, 48, 0, 0 };
+        static readonly byte[] Dot = { 0, 0, 0, 0, 0, 0, 24, 0 };
+        static readonly byte[] Unknown = { 255, 129, 189, 165, 153, 129, 255, 0 };
 
-        /// <summary>取字形（返回 5 行、每行 3 bit；未知字符回落到 '?'）。</summary>
-        public static int[] GetGlyph(char c)
+        /// <summary>取字形（8 行、每行 8 bit；未知字符回落到方框）。</summary>
+        public static byte[] GetGlyph(char c)
         {
             switch (c)
             {
@@ -57,21 +59,20 @@ namespace PirateCrew.Fx
                 case '-': return Minus;
                 case '+': return Plus;
                 case '.': return Dot;
-                case '!': return Exclaim;
                 default: return Unknown;
             }
         }
 
-        /// <summary>字形是否为实心像素（col 0..2 从左到右，row 0..4 从上到下）。</summary>
+        /// <summary>字形是否为实心像素（col 0..7 从左到右，row 0..7 从上到下）。</summary>
         public static bool IsLit(char c, int col, int row)
         {
             if (col < 0 || col >= GlyphWidth || row < 0 || row >= GlyphHeight)
                 return false;
-            int[] glyph = GetGlyph(c);
-            return (glyph[row] & (1 << col)) != 0;
+            byte[] glyph = GetGlyph(c);
+            return (glyph[row] & (1 << (GlyphWidth - 1 - col))) != 0;
         }
 
-        /// <summary>内容像素尺寸（不含描边）：宽 = n×3 + (n−1)×1；高 = 5。</summary>
+        /// <summary>内容像素尺寸（不含描边）：宽 = n×8 + (n−1)×2；高 = 8。</summary>
         public static void Measure(string text, out int width, out int height)
         {
             int n = string.IsNullOrEmpty(text) ? 0 : text.Length;
@@ -83,11 +84,6 @@ namespace PirateCrew.Fx
         /// 生成整串文本的像素（含描边）。输出像素序为 <c>Texture2D.SetPixels32</c> 约定
         /// （索引 0 = 左下角，逐行向上）；预览管线按同一约定解码。
         /// </summary>
-        /// <param name="text">待画文本（通常只有数字）。</param>
-        /// <param name="scale">每个字体像素放大成多少纹理像素（≥1）。</param>
-        /// <param name="outline">描边厚度（字体像素；0 = 无描边）。</param>
-        /// <param name="fill">字形颜色。</param>
-        /// <param name="outlineColor">描边颜色（建议 #2A2A2A，Art Bible §2.5）。</param>
         public static Color32[] CreatePixels(
             string text, int scale, int outline, Color32 fill, Color32 outlineColor,
             out int width, out int height)
@@ -107,8 +103,6 @@ namespace PirateCrew.Fx
             {
                 for (int x = 0; x < totalW; x++)
                 {
-                    // 屏幕像素 → 字体像素（含描边留边）。注意"屏幕 y 向上、字形行号向下"，
-                    // 故要把从下往上的纹素行号翻成自上而下的字形行号，否则数字上下颠倒。
                     int fx = x / scale - outline;
                     int fyBottom = y / scale - outline;
                     int fy = contentH - 1 - fyBottom;
@@ -130,7 +124,6 @@ namespace PirateCrew.Fx
             return pixels;
         }
 
-        /// <summary>字体像素坐标 (fx, fy) 是否落在字形实心处（fy 以顶部为 0）。</summary>
         static bool IsLitAt(string text, int fx, int fy)
         {
             if (string.IsNullOrEmpty(text) || fy < 0 || fy >= GlyphHeight)
@@ -138,7 +131,7 @@ namespace PirateCrew.Fx
 
             int advance = GlyphWidth + GlyphSpacing;
             int index = fx / advance;
-            if (index < 0 || index >= text.Length)
+            if (fx < 0 || index < 0 || index >= text.Length)
                 return false;
 
             int col = fx - index * advance;
@@ -148,7 +141,6 @@ namespace PirateCrew.Fx
             return IsLit(text[index], col, fy);
         }
 
-        /// <summary>字体像素坐标是否在任一实心像素的切比雪夫距离 ≤ thickness 内（描边扩张）。</summary>
         static bool IsLitAtOutline(string text, int fx, int fy, int thickness)
         {
             for (int dy = -thickness; dy <= thickness; dy++)
