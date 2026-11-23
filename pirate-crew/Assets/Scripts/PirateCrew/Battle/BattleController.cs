@@ -129,6 +129,9 @@ namespace PirateCrew.Battle
         /// <summary>相机聚焦参考点（用于 panToCharacter 的"离相机中心最近"判定）。</summary>
         public Vector3 CameraFocusPoint => battleCamera != null ? battleCamera.FocusPoint : transform.position;
 
+        /// <summary>战斗主相机（表现层世界→屏幕投影用；为空时表现层自行降级）。</summary>
+        public Camera BattleCamera => battleCamera != null ? battleCamera.Camera : null;
+
         /// <summary>对局是否已结束。</summary>
         public bool IsMatchOver => TurnRules.IsMatchOver(_teams[0].AnyAlive, _teams[1].AnyAlive);
 

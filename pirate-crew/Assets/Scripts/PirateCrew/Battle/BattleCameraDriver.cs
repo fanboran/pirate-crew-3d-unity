@@ -42,6 +42,9 @@ namespace PirateCrew.Battle
         [Tooltip("主相机。本类是它 transform/lens 的唯一写入者（像素化 rig 只改掩码/渲染器，不碰取景）。")]
         [SerializeField] Camera mainCamera;
 
+        /// <summary>主相机只读出口（跳字/特效等表现层投影用；写入权仍只在本类）。</summary>
+        public Camera Camera => mainCamera;
+
         [Tooltip("像素化相机 rig（主相机同物体；worldPerPixel 由本类按取景实况逐帧同步——"
                  + "像素密度与取景自洽契约，装配期静态标定退役）。")]
         [SerializeField] PixelartCameraRig pixelRig;

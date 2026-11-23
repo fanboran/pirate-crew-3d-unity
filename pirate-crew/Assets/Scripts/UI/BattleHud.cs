@@ -208,6 +208,11 @@ namespace PirateCrew.UI
 
             WireWeaponButtons();
             WireCommandButtons();
+
+            // 表现层自建（运行期只造内容，不新增场景/Prefab 接线）：
+            // 伤害跳字（crew_damaged → 三阶段曲线）与 pixelfx 特效（爆炸/受击火花）。
+            DamageNumberLayer.Install(battle);
+            PixelFxLayer.Install(battle);
         }
 
         void OnEnable()
