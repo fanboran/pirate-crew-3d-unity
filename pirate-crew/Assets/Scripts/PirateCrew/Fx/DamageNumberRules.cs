@@ -3,285 +3,138 @@ using UnityEngine;
 namespace PirateCrew.Fx
 {
     /// <summary>
-    /// 伤害跳字的种类（决定曲线组与配色/字号档）。
+    /// 伤害数字分档：按「本次伤害 / 最大生命」的占比切四档（沿用旧 <c>FxRules.TierFor</c> 口径）。
     /// </summary>
-    public enum DamageNumberKind
+    public enum DamageTier
     {
-        /// <summary>普通命中。</summary>
-        Normal = 0,
+        /// <summary>&lt; 15%：淡白（UI 主文字色）。</summary>
+        Light = 0,
 
-        /// <summary>暴击（更大字号、更强位移、金色）。</summary>
-        Crit = 1,
+        /// <summary>15%–35%：强调金。</summary>
+        Normal = 1,
+
+        /// <summary>35%–60%：岩浆橙。</summary>
+        Heavy = 2,
+
+        /// <summary>≥ 60%：危险红。</summary>
+        Critical = 3,
     }
 
     /// <summary>
-    /// 折线曲线的一个关键帧（秒，值）。跳字的四条曲线（大小/水平/垂直/透明度）
-    /// 全部由关键帧数组描述——数据化的最小形态，不依赖 <c>AnimationCurve</c> 的原生调用，
-    /// 因此可被无头验证台（<c>external/harness</c>）直接测试。
-    /// </summary>
-    public readonly struct DamageNumberKey
-    {
-        public readonly float Time;
-        public readonly float Value;
-
-        public DamageNumberKey(float time, float value)
-        {
-            Time = time;
-            Value = value;
-        }
-    }
-
-    /// <summary>
-    /// 分段线性曲线（端点外推为端点值）。关键帧按 Time 升序排列，构造时不做排序——
-    /// 常量表由本文件内的静态预设保证有序，测试会钉住单调性。
-    /// </summary>
-    public readonly struct DamageNumberCurve
-    {
-        readonly DamageNumberKey[] _keys;
-
-        public DamageNumberCurve(params DamageNumberKey[] keys)
-        {
-            _keys = keys;
-        }
-
-        public bool IsEmpty => _keys == null || _keys.Length == 0;
-
-        /// <summary>曲线最后一个关键帧的时间（空曲线为 0）。</summary>
-        public float EndTime => IsEmpty ? 0f : _keys[_keys.Length - 1].Time;
-
-        /// <summary>按秒采样：小于首帧取首值、大于末帧取末值，中间线性插值。</summary>
-        public float Evaluate(float time)
-        {
-            if (IsEmpty)
-                return 0f;
-            if (time <= _keys[0].Time)
-                return _keys[0].Value;
-
-            for (int i = 1; i < _keys.Length; i++)
-            {
-                DamageNumberKey b = _keys[i];
-                if (time > b.Time)
-                    continue;
-
-                DamageNumberKey a = _keys[i - 1];
-                float span = b.Time - a.Time;
-                if (span <= 0f)
-                    return b.Value;
-
-                float t = (time - a.Time) / span;
-                return a.Value + (b.Value - a.Value) * t;
-            }
-
-            return _keys[_keys.Length - 1].Value;
-        }
-    }
-
-    /// <summary>
-    /// 一跳字预设：四条曲线 + 伤害→字号映射参数。
-    /// 曲线口径沿用「伤害跳字方法论」的三阶段：命中段（大字号收缩）→ 飘字段
-    /// （水平沿受力方向 + 垂直上浮）→ 淡出段（透明度归零）。
-    /// </summary>
-    public readonly struct DamageNumberPreset
-    {
-        public readonly DamageNumberKind Kind;
-
-        /// <summary>字号倍率曲线（1 = 基础字号）。</summary>
-        public readonly DamageNumberCurve Scale;
-
-        /// <summary>垂直位移曲线（世界单位，向上为正）。</summary>
-        public readonly DamageNumberCurve Rise;
-
-        /// <summary>水平位移曲线（世界单位，沿受力方向）。</summary>
-        public readonly DamageNumberCurve Drift;
-
-        /// <summary>透明度曲线（1 → 0）。</summary>
-        public readonly DamageNumberCurve Alpha;
-
-        /// <summary>伤害值对字号的加成上限（0.4 = 最多放大 40%）。</summary>
-        public readonly float DamageSizeBonus;
-
-        /// <summary>伤害值达到该值时字号加成饱和。</summary>
-        public readonly float DamageSizeReference;
-
-        public DamageNumberPreset(
-            DamageNumberKind kind,
-            DamageNumberCurve scale,
-            DamageNumberCurve rise,
-            DamageNumberCurve drift,
-            DamageNumberCurve alpha,
-            float damageSizeBonus,
-            float damageSizeReference)
-        {
-            Kind = kind;
-            Scale = scale;
-            Rise = rise;
-            Drift = drift;
-            Alpha = alpha;
-            DamageSizeBonus = damageSizeBonus;
-            DamageSizeReference = damageSizeReference;
-        }
-
-        /// <summary>整条跳字的生命周期（四条曲线的最晚结束时间）。</summary>
-        public float Lifetime
-        {
-            get
-            {
-                float end = Scale.EndTime;
-                if (Rise.EndTime > end) end = Rise.EndTime;
-                if (Drift.EndTime > end) end = Drift.EndTime;
-                if (Alpha.EndTime > end) end = Alpha.EndTime;
-                return end;
-            }
-        }
-    }
-
-    /// <summary>
-    /// 伤害跳字的纯 C# 规则核：曲线预设、飘动方向、位移/大小/透明度的逐帧求值、
-    /// 伤害→字号映射与文本格式化。
+    /// 伤害数字的纯 C# 规则核：分档、调色、字号倍率、竖直上浮/缩放/淡出的逐帧求值、文本格式化。
     ///
-    /// 【为什么是纯静态类】表现层（<c>UI/DamageNumberLayer</c>）只负责把本类的求值结果
-    /// 写进 TMP/RectTransform；曲线与随机方向都在这里，测试无需启动 Unity。
-    /// 【受力方向】载荷（<see cref="Battle.CrewDamagedPayload"/>）目前不带命中方向，
-    /// 调用方传零向量时用种子伪随机方向兜底（确定性，便于回归比对）；后续载荷扩展
-    /// 出方向量后直接传入即可，规则不变。
+    /// 【口径来源】本仓旧 <c>DamageNumberFx</c>（2e78f640 随 FX 模块删除）：
+    ///   · 世界空间 billboard、程序化 3×5 点阵字形（<see cref="DamageNumberGlyph"/>）；
+    ///   · 基础世界高度 0.60，出生 1.25 倍再线性回到 1.0；
+    ///   · **正上方**上浮 1.70 世界单位，生命周期 0.90s，全程线性，alpha 1→0；
+    ///   · 四档颜色/字号倍率按「伤害/最大生命」占比切；描边 #2A2A2A（Art Bible §2.5）。
+    /// 表现层（<c>UI/DamageNumberLayer</c>）只把本类求值写进 SpriteRenderer；曲线/分档可无头测试。
     /// </summary>
     public static class DamageNumberRules
     {
-        /// <summary>伤害值字号加成的默认饱和参考（= 满血值，§4.1）。</summary>
-        public const float DefaultDamageReference = 100f;
+        /// <summary>基础世界高度（单位）：约为单位 AABB 总高的 3/5。</summary>
+        public const float BaseHeight = 0.60f;
 
-        /// <summary>飘动方向的最小水平模长；低于此值视为「无方向」。</summary>
-        public const float MinDirectionMagnitude = 0.0001f;
+        /// <summary>上浮距离（世界单位，竖直向上）。</summary>
+        public const float Rise = 1.70f;
 
-        static readonly DamageNumberPreset NormalPreset = new DamageNumberPreset(
-            DamageNumberKind.Normal,
-            // 命中段：1.75 → 1.0（14 帧内收缩，体现力度）
-            scale: new DamageNumberCurve(
-                new DamageNumberKey(0f, 1.75f),
-                new DamageNumberKey(0.07f, 1.32f),
-                new DamageNumberKey(0.17f, 1.0f)),
-            // 垂直：上浮带减速
-            rise: new DamageNumberCurve(
-                new DamageNumberKey(0f, 0f),
-                new DamageNumberKey(0.18f, 0.55f),
-                new DamageNumberKey(0.55f, 0.9f)),
-            // 水平：沿受力方向推开
-            drift: new DamageNumberCurve(
-                new DamageNumberKey(0f, 0f),
-                new DamageNumberKey(0.2f, 0.32f),
-                new DamageNumberKey(0.55f, 0.48f)),
-            // 淡出：前 60% 保持全不透明
-            alpha: new DamageNumberCurve(
-                new DamageNumberKey(0f, 1f),
-                new DamageNumberKey(0.34f, 1f),
-                new DamageNumberKey(0.55f, 0f)),
-            damageSizeBonus: 0.4f,
-            damageSizeReference: DefaultDamageReference);
+        /// <summary>存活时长（秒）。</summary>
+        public const float Lifetime = 0.90f;
 
-        static readonly DamageNumberPreset CritPreset = new DamageNumberPreset(
-            DamageNumberKind.Crit,
-            // 暴击：命中段更大更急，收缩更长
-            scale: new DamageNumberCurve(
-                new DamageNumberKey(0f, 2.2f),
-                new DamageNumberKey(0.08f, 1.72f),
-                new DamageNumberKey(0.22f, 1.12f)),
-            rise: new DamageNumberCurve(
-                new DamageNumberKey(0f, 0f),
-                new DamageNumberKey(0.2f, 0.7f),
-                new DamageNumberKey(0.7f, 1.18f)),
-            drift: new DamageNumberCurve(
-                new DamageNumberKey(0f, 0f),
-                new DamageNumberKey(0.2f, 0.5f),
-                new DamageNumberKey(0.7f, 0.72f)),
-            alpha: new DamageNumberCurve(
-                new DamageNumberKey(0f, 1f),
-                new DamageNumberKey(0.44f, 1f),
-                new DamageNumberKey(0.7f, 0f)),
-            damageSizeBonus: 0.45f,
-            damageSizeReference: DefaultDamageReference);
+        /// <summary>出生尺寸倍率（再线性回到 1.0，读作「蹦出来」）。</summary>
+        public const float SpawnScale = 1.25f;
 
-        /// <summary>取预设（结构体含数组引用，直接返回副本，不分配）。</summary>
-        public static DamageNumberPreset Preset(DamageNumberKind kind)
+        /// <summary>贴图里每个字形像素放大的纹理像素数（旧值 4）。</summary>
+        public const int PixelsPerGlyphPixel = 4;
+
+        /// <summary>描边厚度（字形像素，向四周扩张 1 格）。</summary>
+        public const int GlyphOutline = 1;
+
+        /// <summary>分档阈值（伤害/最大生命）。</summary>
+        public const float LightThreshold = 0.15f;
+        public const float NormalThreshold = 0.35f;
+        public const float HeavyThreshold = 0.60f;
+
+        /// <summary>按「伤害/最大生命」分四档；maxHealth ≤ 0 回落到最轻档。</summary>
+        public static DamageTier TierFor(float damage, int maxHealth)
         {
-            return kind == DamageNumberKind.Crit ? CritPreset : NormalPreset;
+            if (maxHealth <= 0)
+                return DamageTier.Light;
+
+            float ratio = damage / maxHealth;
+            if (ratio < LightThreshold)
+                return DamageTier.Light;
+            if (ratio < NormalThreshold)
+                return DamageTier.Normal;
+            if (ratio < HeavyThreshold)
+                return DamageTier.Heavy;
+            return DamageTier.Critical;
         }
 
-        /// <summary>文本内容：四舍五入到整数，最小 1（0.4→0 的净伤害不产生跳字，由调用方过滤）。</summary>
+        /// <summary>档位填充色（Art Bible §2.1/§2.2/§2.3 调色板）。</summary>
+        public static Color32 TierColor(DamageTier tier)
+        {
+            switch (tier)
+            {
+                case DamageTier.Light: return new Color32(0xF3, 0xE9, 0xD2, 0xFF);
+                case DamageTier.Normal: return new Color32(0xFF, 0xC2, 0x4B, 0xFF);
+                case DamageTier.Heavy: return new Color32(0xFF, 0x7A, 0x1A, 0xFF);
+                default: return new Color32(0xCC, 0x22, 0x22, 0xFF);
+            }
+        }
+
+        /// <summary>描边色（Art Bible §2.5：场景叠加文字必须带深色描边）。</summary>
+        public static Color32 OutlineColor => new Color32(0x2A, 0x2A, 0x2A, 0xFF);
+
+        /// <summary>档位字号倍率（越大越醒目）。</summary>
+        public static float TierScale(DamageTier tier)
+        {
+            switch (tier)
+            {
+                case DamageTier.Light: return 0.90f;
+                case DamageTier.Normal: return 1.00f;
+                case DamageTier.Heavy: return 1.15f;
+                default: return 1.35f;
+            }
+        }
+
+        /// <summary>文本内容：四舍五入到非负整数（旧实现 ≥0）。</summary>
         public static string Label(float damage)
         {
             int rounded = Mathf.RoundToInt(damage);
-            if (rounded < 1)
-                rounded = 1;
+            if (rounded < 0)
+                rounded = 0;
             return rounded.ToString();
         }
 
-        /// <summary>
-        /// 伤害→字号倍率：1 + bonus × clamp01(damage / reference)。
-        /// 伤害越大字越大（[1] 的「传入伤害只影响大小」口径）。
-        /// </summary>
-        public static float DamageSize(float damage, in DamageNumberPreset preset)
+        /// <summary>归一化年龄（0..1）。</summary>
+        public static float Progress(float age)
         {
-            if (preset.DamageSizeReference <= 0f)
-                return 1f;
-            float t = Mathf.Clamp01(damage / preset.DamageSizeReference);
-            return 1f + preset.DamageSizeBonus * t;
+            return Mathf.Clamp01(age / Lifetime);
         }
 
-        /// <summary>
-        /// 飘动方向（水平面单位向量）。有受力方向时取其水平分量；无方向时按种子
-        /// 取确定性的伪随机角度——同一发命中的多次回归结果可复现。
-        /// </summary>
-        public static Vector3 DriftDirection(Vector3 hitVelocity, int seed)
+        /// <summary>尺寸倍率：出生 1.25 → 1.0 线性回落。</summary>
+        public static float SizeAt(float age)
         {
-            Vector3 planar = new Vector3(hitVelocity.x, 0f, hitVelocity.z);
-            float magnitude = planar.magnitude;
-            if (magnitude > MinDirectionMagnitude)
-                return planar / magnitude;
-
-            // 种子哈希 → [0, 2π)：确定性伪随机（不做全局 Random，避免污染/不可复现）。
-            uint h = (uint)seed * 2654435761u;
-            float angle = (h % 10000u) / 10000f * Mathf.PI * 2f;
-            return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            return Mathf.Lerp(SpawnScale, 1f, Progress(age));
         }
 
-        /// <summary>位移（世界单位）：水平沿受力方向 + 垂直上浮 + 屏幕对齐的亚像素抖动。</summary>
-        public static Vector3 OffsetAt(in DamageNumberPreset preset, float age, Vector3 direction, Vector2 jitter)
+        /// <summary>竖直上浮距离（世界单位，线性）。</summary>
+        public static float RiseAt(float age)
         {
-            float drift = preset.Drift.Evaluate(age);
-            float rise = preset.Rise.Evaluate(age);
-            return new Vector3(
-                direction.x * drift + jitter.x,
-                rise + jitter.y,
-                direction.z * drift);
+            return Rise * Progress(age);
         }
 
-        /// <summary>字号倍率（含暴击与伤害加成由调用方相乘；本方法只给曲线值）。</summary>
-        public static float ScaleAt(in DamageNumberPreset preset, float age)
+        /// <summary>透明度：1 → 0 线性。</summary>
+        public static float AlphaAt(float age)
         {
-            return preset.Scale.Evaluate(age);
-        }
-
-        /// <summary>透明度（0..1）。</summary>
-        public static float AlphaAt(in DamageNumberPreset preset, float age)
-        {
-            return preset.Alpha.Evaluate(age);
+            return 1f - Progress(age);
         }
 
         /// <summary>生命周期结束判定。</summary>
-        public static bool IsExpired(in DamageNumberPreset preset, float age)
+        public static bool IsExpired(float age)
         {
-            return age >= preset.Lifetime;
-        }
-
-        /// <summary>
-        /// 确定性抖动（世界单位，±0.12）：让同帧多次命中不重叠成一条竖线。
-        /// </summary>
-        public static Vector2 Jitter(int seed)
-        {
-            uint h = (uint)seed * 2246822519u ^ 0x9E3779B9u;
-            float x = ((h >> 8) & 0xFFFF) / 65535f * 2f - 1f;
-            float y = ((h >> 16) & 0xFFFF) / 65535f * 2f - 1f;
-            return new Vector2(x * 0.12f, y * 0.08f);
+            return age >= Lifetime;
         }
     }
 }

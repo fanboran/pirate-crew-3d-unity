@@ -5,7 +5,8 @@ using PirateCrew.Fx;
 namespace PirateCrew.Fx.Tests
 {
     /// <summary>
-    /// 伤害跳字规则核测试（无头可跑）：三阶段曲线、受力方向、伤害→字号、确定性与边界。
+    /// 伤害数字规则核 + 点阵字形测试（无头可跑）：分档/配色/线性上浮与淡出/字形尺寸与描边。
+    /// 口径 = 本仓旧 DamageNumberFx（世界空间、3×5 点阵、竖直上浮）。
     /// </summary>
     [TestFixture]
     public class DamageNumberRulesTests
@@ -13,115 +14,106 @@ namespace PirateCrew.Fx.Tests
         private const float Eps = 1e-4f;
 
         [Test]
-        public void Preset_CurvesAreSorted_AndLifetimeIsLastEnd()
+        public void TierFor_SplitsByDamageRatio()
         {
-            foreach (DamageNumberKind kind in new[] { DamageNumberKind.Normal, DamageNumberKind.Crit })
-            {
-                DamageNumberPreset p = DamageNumberRules.Preset(kind);
-                Assert.Greater(p.Lifetime, 0f, kind + " 生命周期必须为正");
-                Assert.Greater(p.Scale.EndTime, 0f, kind + " 大小曲线必须有结束帧");
-                Assert.AreEqual(
-                    Mathf.Max(Mathf.Max(p.Scale.EndTime, p.Rise.EndTime),
-                              Mathf.Max(p.Drift.EndTime, p.Alpha.EndTime)),
-                    p.Lifetime, Eps, kind + " Lifetime 取四条曲线最晚结束");
-            }
+            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(10f, 100));
+            Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(20f, 100));
+            Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(50f, 100));
+            Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(80f, 100));
+            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(999f, 0), "maxHealth≤0 回落最轻档");
+
+            // 边界：0.15 落 Normal、0.35 落 Heavy、0.60 落 Critical。
+            Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(15f, 100));
+            Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(35f, 100));
+            Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(60f, 100));
         }
 
         [Test]
-        public void Scale_StartsLarge_AndSettlesToBaseline()
+        public void TierColorsAndScales_MatchArtBiblePalette()
         {
-            DamageNumberPreset p = DamageNumberRules.Preset(DamageNumberKind.Normal);
-            // 命中段：起手 >1，收缩到 1（之后保持）。
-            Assert.Greater(DamageNumberRules.ScaleAt(p, 0f), 1.5f, "命中段起手必须放大");
-            Assert.AreEqual(1f, DamageNumberRules.ScaleAt(p, 0.17f), 1e-3f, "命中段结束回到基线");
-            Assert.AreEqual(1f, DamageNumberRules.ScaleAt(p, 10f), Eps, "末帧外推保持基线");
+            Assert.AreEqual(new Color32(0xF3, 0xE9, 0xD2, 0xFF), DamageNumberRules.TierColor(DamageTier.Light));
+            Assert.AreEqual(new Color32(0xFF, 0xC2, 0x4B, 0xFF), DamageNumberRules.TierColor(DamageTier.Normal));
+            Assert.AreEqual(new Color32(0xFF, 0x7A, 0x1A, 0xFF), DamageNumberRules.TierColor(DamageTier.Heavy));
+            Assert.AreEqual(new Color32(0xCC, 0x22, 0x22, 0xFF), DamageNumberRules.TierColor(DamageTier.Critical));
+            Assert.AreEqual(new Color32(0x2A, 0x2A, 0x2A, 0xFF), DamageNumberRules.OutlineColor);
+
+            Assert.AreEqual(0.90f, DamageNumberRules.TierScale(DamageTier.Light), Eps);
+            Assert.AreEqual(1.00f, DamageNumberRules.TierScale(DamageTier.Normal), Eps);
+            Assert.AreEqual(1.15f, DamageNumberRules.TierScale(DamageTier.Heavy), Eps);
+            Assert.AreEqual(1.35f, DamageNumberRules.TierScale(DamageTier.Critical), Eps);
         }
 
         [Test]
-        public void Alpha_StaysOpaqueThenFadesToZero()
+        public void Lifecycle_IsLinearOverNineTenths()
         {
-            DamageNumberPreset p = DamageNumberRules.Preset(DamageNumberKind.Normal);
-            Assert.AreEqual(1f, DamageNumberRules.AlphaAt(p, 0f), Eps);
-            Assert.AreEqual(1f, DamageNumberRules.AlphaAt(p, 0.3f), Eps, "淡出前保持全不透明");
-            Assert.AreEqual(0f, DamageNumberRules.AlphaAt(p, p.Lifetime), Eps, "生命周期末必须归零");
+            Assert.AreEqual(0.90f, DamageNumberRules.Lifetime, 1e-3f);
+
+            Assert.AreEqual(DamageNumberRules.SpawnScale, DamageNumberRules.SizeAt(0f), Eps);
+            Assert.AreEqual(1f, DamageNumberRules.SizeAt(DamageNumberRules.Lifetime), Eps);
+            Assert.AreEqual((DamageNumberRules.SpawnScale + 1f) * 0.5f,
+                DamageNumberRules.SizeAt(DamageNumberRules.Lifetime * 0.5f), 1e-3f);
+
+            Assert.AreEqual(0f, DamageNumberRules.RiseAt(0f), Eps);
+            Assert.AreEqual(DamageNumberRules.Rise, DamageNumberRules.RiseAt(DamageNumberRules.Lifetime), 1e-3f);
+            Assert.AreEqual(DamageNumberRules.Rise * 0.5f,
+                DamageNumberRules.RiseAt(DamageNumberRules.Lifetime * 0.5f), 1e-3f);
+
+            Assert.AreEqual(1f, DamageNumberRules.AlphaAt(0f), Eps);
+            Assert.AreEqual(0f, DamageNumberRules.AlphaAt(DamageNumberRules.Lifetime), Eps);
+            Assert.AreEqual(0.5f, DamageNumberRules.AlphaAt(DamageNumberRules.Lifetime * 0.5f), 1e-3f);
+
+            Assert.IsFalse(DamageNumberRules.IsExpired(DamageNumberRules.Lifetime - 0.01f));
+            Assert.IsTrue(DamageNumberRules.IsExpired(DamageNumberRules.Lifetime));
         }
 
         [Test]
-        public void Offset_RisesOverTime_AndFollowsDirection()
-        {
-            DamageNumberPreset p = DamageNumberRules.Preset(DamageNumberKind.Normal);
-            Vector3 dir = new Vector3(1f, 0f, 0f);
-
-            Vector3 early = DamageNumberRules.OffsetAt(p, 0f, dir, Vector2.zero);
-            Vector3 late = DamageNumberRules.OffsetAt(p, 0.5f, dir, Vector2.zero);
-
-            Assert.Greater(late.y, early.y, "垂直必须上浮");
-            Assert.Greater(late.x, early.x, "水平必须沿受力方向推开");
-            Assert.AreEqual(0f, late.z, Eps, "纯 X 方向的受力不应产生 Z 位移");
-        }
-
-        [Test]
-        public void DriftDirection_UsesPlanarHitVector_AndIsUnitLength()
-        {
-            Vector3 dir = DamageNumberRules.DriftDirection(new Vector3(3f, 9f, -4f), seed: 7);
-            Assert.AreEqual(0f, dir.y, Eps, "方向只在水平面");
-            Assert.AreEqual(1f, dir.magnitude, 1e-3f, "方向必须归一化");
-            Assert.Greater(dir.x, 0f);
-            Assert.Less(dir.z, 0f);
-        }
-
-        [Test]
-        public void DriftDirection_NoHitVector_IsDeterministicPerSeed()
-        {
-            Vector3 a = DamageNumberRules.DriftDirection(Vector3.zero, seed: 42);
-            Vector3 b = DamageNumberRules.DriftDirection(Vector3.zero, seed: 42);
-            Vector3 c = DamageNumberRules.DriftDirection(Vector3.zero, seed: 43);
-
-            Assert.AreEqual(1f, a.magnitude, 1e-3f);
-            Assert.AreEqual(a.x, b.x, Eps, "同种子必须同方向（回归可复现）");
-            Assert.AreEqual(a.z, b.z, Eps);
-            Assert.That(Mathf.Abs(a.x - c.x) + Mathf.Abs(a.z - c.z), Is.GreaterThan(1e-3f),
-                "不同种子应给出不同方向");
-        }
-
-        [Test]
-        public void DamageSize_IsMonotonicAndClamped()
-        {
-            DamageNumberPreset p = DamageNumberRules.Preset(DamageNumberKind.Normal);
-            Assert.AreEqual(1f, DamageNumberRules.DamageSize(0f, p), Eps);
-            Assert.Greater(DamageNumberRules.DamageSize(50f, p), 1f);
-            Assert.LessOrEqual(DamageNumberRules.DamageSize(100f, p), 1f + p.DamageSizeBonus + Eps);
-            Assert.AreEqual(
-                DamageNumberRules.DamageSize(100f, p),
-                DamageNumberRules.DamageSize(1000f, p), Eps, "超过参考值后饱和");
-        }
-
-        [Test]
-        public void Label_RoundsToInteger_AndNeverZero()
+        public void Label_RoundsToNonNegativeInteger()
         {
             Assert.AreEqual("12", DamageNumberRules.Label(12.4f));
             Assert.AreEqual("13", DamageNumberRules.Label(12.6f));
-            Assert.AreEqual("1", DamageNumberRules.Label(0.4f), "净伤害不足 1 也不显示 0");
+            Assert.AreEqual("0", DamageNumberRules.Label(0.4f));
+            Assert.AreEqual("0", DamageNumberRules.Label(-3f), "负值夹到 0");
             Assert.AreEqual("100", DamageNumberRules.Label(100f));
         }
 
         [Test]
-        public void Jitter_IsDeterministic_AndBounded()
+        public void Glyph_MeasuresAndLightsExpectedPixels()
         {
-            Vector2 j1 = DamageNumberRules.Jitter(123);
-            Vector2 j2 = DamageNumberRules.Jitter(123);
-            Assert.AreEqual(j1.x, j2.x, Eps);
-            Assert.AreEqual(j1.y, j2.y, Eps);
-            Assert.LessOrEqual(Mathf.Abs(j1.x), 0.12f + Eps);
-            Assert.LessOrEqual(Mathf.Abs(j1.y), 0.08f + Eps);
+            DamageNumberGlyph.Measure("12", out int w, out int h);
+            Assert.AreEqual(7, w, "3+1+3");
+            Assert.AreEqual(5, h);
+
+            // '1' 顶行只有中列亮；'0' 四角亮、中心不亮。
+            Assert.IsTrue(DamageNumberGlyph.IsLit('1', 1, 0));
+            Assert.IsFalse(DamageNumberGlyph.IsLit('1', 0, 0));
+            Assert.IsTrue(DamageNumberGlyph.IsLit('0', 0, 0));
+            Assert.IsFalse(DamageNumberGlyph.IsLit('0', 1, 2));
         }
 
         [Test]
-        public void IsExpired_FlipsExactlyAtLifetime()
+        public void Glyph_PixelsIncludeOutlineAndScale()
         {
-            DamageNumberPreset p = DamageNumberRules.Preset(DamageNumberKind.Crit);
-            Assert.IsFalse(DamageNumberRules.IsExpired(p, p.Lifetime - 0.01f));
-            Assert.IsTrue(DamageNumberRules.IsExpired(p, p.Lifetime));
+            Color32 fill = new Color32(255, 255, 255, 255);
+            Color32 outline = new Color32(42, 42, 42, 255);
+            Color32[] pixels = DamageNumberGlyph.CreatePixels(
+                "1", 4, 1, fill, outline, out int w, out int h);
+
+            // 内容 3×5 + 四周 1 格描边，再 ×4：宽 20、高 28。
+            Assert.AreEqual(20, w);
+            Assert.AreEqual(28, h);
+            Assert.AreEqual(w * h, pixels.Length);
+
+            bool hasFill = false, hasOutline = false;
+            foreach (Color32 p in pixels)
+            {
+                if (p.a == 0)
+                    continue;
+                if (p.Equals(fill)) hasFill = true;
+                if (p.Equals(outline)) hasOutline = true;
+            }
+
+            Assert.IsTrue(hasFill, "必须含填充色像素");
+            Assert.IsTrue(hasOutline, "必须含描边色像素");
         }
     }
 }
