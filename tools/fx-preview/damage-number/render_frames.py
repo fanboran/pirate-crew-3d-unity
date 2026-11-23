@@ -76,10 +76,26 @@ def main():
         for n in frame["numbers"]:
             tex = textures[n["key"]]
             info = data["textures"][n["key"]]
-            # 8×8 粗体点阵：等比缩放（越高越大），底边贴在轨迹点上。
-            height_px = max(1, round(info["worldHeight"] * PPU * n["scale"]))
-            width_px = max(1, round(tex.width * (height_px / tex.height)))
-            sprite = tex.resize((width_px, height_px), Image.NEAREST)
+            # 命中火花/冲击环（pixelfx damage-number 同款装饰）。
+            if n["age"] < 0.24:
+                hx = CENTER_X + n["hitX"] * PPU
+                hy = Y(GROUND + SPAWN_HEIGHT * PPU)
+                if n["age"] < 0.07:
+                    for k in range(9):
+                        ang = -math.pi * 0.95 + k / 9 * math.pi * 0.9
+                        ln = 8 + (k % 3) * 3
+                        col = (255, 255, 255) if n["age"] < 0.035 else (255, 154, 134)
+                        d.line([(hx, hy), (hx + math.cos(ang) * ln, hy + math.sin(ang) * ln)], fill=col, width=2)
+                rk = min(1.0, n["age"] / 0.22)
+                if rk < 1:
+                    r = 3 + 10 * (1 - (1 - rk) ** 3)
+                    d.ellipse([hx - r, hy - r, hx + r, hy + r], outline=(255, 215, 200), width=2)
+
+            # pixelfx 质感：非等比缩放（末端压扁/下落拉伸），底边贴在轨迹点上。
+            aspect = tex.width / tex.height
+            px_w = max(1, round(info["worldHeight"] * PPU * n["sx"] * aspect))
+            px_h = max(1, round(info["worldHeight"] * PPU * n["sy"]))
+            sprite = tex.resize((px_w, px_h), Image.NEAREST)
             if n["alpha"] < 0.999:
                 sprite.putalpha(sprite.getchannel("A").point(lambda v: int(v * n["alpha"])))
             px = CENTER_X + n["x"] * PPU

@@ -1,5 +1,5 @@
-// 伤害数字独立预览采样器：直接引用本仓 DamageNumberRules/DamageNumberGlyph 源码，
-// 输出逐帧运动数据 + 8×8 点阵贴图（base64 RGBA，SetPixels32 约定），不启动 Unity。
+// 伤害数字独立预览采样器：直接引用本仓 DamageNumberRules/DamageNumberArt 源码，
+// 输出逐帧运动数据 + pixelfx 质感贴图（base64 RGBA，SetPixels32 约定），不启动 Unity。
 using System.Text.Json;
 using PirateCrew.Fx;
 using UnityEngine;
@@ -10,7 +10,6 @@ static class Program
 {
     static void Main()
     {
-        // 演示：轻档 12 → 中档 20（金）→ 重档 60（红），覆盖三种配色。
         Hit[] hits =
         {
             new(0.20f, 12f, 100, 7),
@@ -23,7 +22,6 @@ static class Program
         const float simDt = 1f / 120f;
         int frameCount = Mathf.CeilToInt(duration * fps);
 
-        // 贴图按（文本+档位）去重：像素数据直接来自 DamageNumberGlyph（与运行时同一算法）。
         var textures = new Dictionary<string, object>();
         foreach (Hit hit in hits)
         {
@@ -33,14 +31,7 @@ static class Program
             if (textures.ContainsKey(key))
                 continue;
 
-            Color32[] pixels = DamageNumberGlyph.CreatePixels(
-                text,
-                DamageNumberRules.PixelsPerGlyphPixel,
-                DamageNumberRules.GlyphOutline,
-                DamageNumberRules.TierColor(tier),
-                DamageNumberRules.OutlineColor,
-                out int w, out int h);
-
+            Color32[] pixels = DamageNumberArt.Render(text, DamageNumberRules.ArtScale, out int w, out int h);
             var bytes = new byte[pixels.Length * 4];
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -72,9 +63,8 @@ static class Program
                 if (age < 0f)
                     continue;
 
-                // 与运行时同一套规则：按 120Hz 步进到当前年龄（确定性，无内部状态）。
                 DamageNumberMotion motion = DamageNumberRules.Launch(hit.Seed);
-                int steps = Mathf.Min(Mathf.RoundToInt(age / simDt), DamageNumberRules.MaxLifeFrames * 2);
+                int steps = Mathf.Min(Mathf.RoundToInt(age / simDt), 200);
                 for (int s = 0; s < steps; s++)
                     motion.Step(simDt);
                 if (motion.Expired)
@@ -86,9 +76,11 @@ static class Program
                 {
                     key = text + "|" + (int)tier,
                     age,
+                    hitX = 0f,
                     x = motion.X,
-                    y = motion.Y,
-                    scale = motion.Scale,
+                    y = motion.Y + motion.Lift,
+                    sx = motion.ScaleX,
+                    sy = motion.ScaleY,
                     alpha = motion.Alpha,
                 });
             }

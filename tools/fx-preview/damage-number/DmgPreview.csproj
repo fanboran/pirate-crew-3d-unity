@@ -11,7 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="..\..\..\pirate-crew\Assets\Scripts\PirateCrew\Fx\DamageNumberRules.cs" />
-    <Compile Include="..\..\..\pirate-crew\Assets\Scripts\PirateCrew\Fx\DamageNumberGlyph.cs" />
+    <Compile Include="..\..\..\pirate-crew\Assets\Scripts\PirateCrew\Fx\DamageNumberArt.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine.CoreModule">

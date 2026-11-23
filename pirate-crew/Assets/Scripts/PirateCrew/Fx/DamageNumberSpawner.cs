@@ -132,13 +132,8 @@ namespace PirateCrew.Fx
             if (_spriteCache.TryGetValue(key, out Sprite cached) && cached != null)
                 return cached;
 
-            Color32[] pixels = DamageNumberGlyph.CreatePixels(
-                text,
-                DamageNumberRules.PixelsPerGlyphPixel,
-                DamageNumberRules.GlyphOutline,
-                DamageNumberRules.TierColor(tier),
-                DamageNumberRules.OutlineColor,
-                out int w, out int h);
+            // 美术 = pixelfx damage-number 的 drawWord 质感（红渐变/受光边/暗边/描边/投影）。
+            Color32[] pixels = DamageNumberArt.Render(text, DamageNumberRules.ArtScale, out int w, out int h);
             if (w <= 0 || h <= 0)
                 return null;
 
@@ -209,7 +204,8 @@ namespace PirateCrew.Fx
                 }
 
                 // 世界坐标按像素网格吸附，保住像素字的整数像素观感。
-                Vector3 raw = entry.Origin + new Vector3(entry.Motion.X, entry.Motion.Y, 0f);
+                Vector3 raw = entry.Origin + new Vector3(
+                    entry.Motion.X, entry.Motion.Y + entry.Motion.Lift, 0f);
                 float grid = DamageNumberRules.WorldPerPixel;
                 entry.Object.transform.position = new Vector3(
                     Mathf.Round(raw.x / grid) * grid,
@@ -220,8 +216,9 @@ namespace PirateCrew.Fx
                 if (_camera != null)
                     entry.Object.transform.rotation = _camera.transform.rotation;
 
-                float scale = entry.Motion.Scale;
-                entry.Object.transform.localScale = new Vector3(scale, scale, 1f);
+                // 弹簧缩放 + 落地压扁/下落拉伸（pixelfx damage-number 同款）。
+                entry.Object.transform.localScale = new Vector3(
+                    entry.Motion.ScaleX, entry.Motion.ScaleY, 1f);
 
                 Color color = Color.white;
                 color.a = entry.Motion.Alpha;

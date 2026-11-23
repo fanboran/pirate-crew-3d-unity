@@ -3,34 +3,23 @@ using UnityEngine;
 namespace PirateCrew.Fx
 {
     /// <summary>
-    /// 伤害数字分档：按「本次伤害 / 最大生命」的占比切四档（沿用旧 <c>FxRules.TierFor</c> 口径）。
+    /// 伤害数字分档：按「本次伤害 / 最大生命」的占比切四档（只影响字号倍率；
+    /// 配色统一走 pixelfx damage-number 的红色渐变）。
     /// </summary>
     public enum DamageTier
     {
-        /// <summary>&lt; 15%：淡白（UI 主文字色）。</summary>
         Light = 0,
-
-        /// <summary>15%–35%：强调金。</summary>
         Normal = 1,
-
-        /// <summary>35%–60%：岩浆橙。</summary>
         Heavy = 2,
-
-        /// <summary>≥ 60%：危险红。</summary>
         Critical = 3,
     }
 
     /// <summary>
-    /// 单条伤害数字的运动状态（纯 C#，可无头测试）。
-    ///
-    /// 【口径来源】dnfx-godot `05-modern-indie` 的 Stardew Valley 复刻（`Debris.cs` 帧语义）：
-    ///   · 起速 5.5–6.2 px/帧（向上），重力 +0.4 px/帧²，60Hz；
-    ///   · 水平初速只取 -1 / 0 / +1 px/帧；
-    ///   · 碰停靠线：反弹速度 ×2/3、横速减半，最多弹 2 次；
-    ///   · 停靠 24 帧（0.4s）后开始淡出（alpha −0.06/帧）；
-    ///   · 离停靠线越高字越大：1–2 倍线性（72px 封顶）；
-    ///   · 硬上限 240 帧（4s）。
-    /// 坐标：X/Y 为相对出字点的世界偏移（Y 向上），停靠线 = Y=0。
+    /// 单条伤害数字的运动状态（纯 C#，可无头测试）。口径 = pixelfx `ui/damage-number`：
+    ///   · 出字即抛体：上抛初速 175px/s、右偏 34px/s（2/s 指数阻尼）、重力 900px/s²（px→世界 0.04）；
+    ///   · 0.389s 落地 → 压扁 0.09s → 以 36% 速度弹起 0.14s 再落定；
+    ///   · 缩放弹簧 `s = (2 + 1.4·e^(-22t)·cos(30t)) / 2`：1.7 倍起手收敛到 1.0；
+    ///   · 下落快时纵向拉伸；0.84s 起上飘 0.24 世界单位并线性淡出，1.05s 结束。
     /// </summary>
     public struct DamageNumberMotion
     {
@@ -38,101 +27,131 @@ namespace PirateCrew.Fx
         public float Y;
         public float Vx;
         public float Vy;
-        public int Bounces;
-        public bool Resting;
-        public float RestTime;
         public float Age;
-        public float Alpha;
-        public bool Expired;
+        public float Squash;
+        public int Hops;
+        public bool Resting;
 
-        /// <summary>按种子确定性地起跳（同一次命中可复现）。</summary>
         public static DamageNumberMotion Launch(int seed)
         {
-            uint h = (uint)seed * 2654435761u ^ 0x9E3779B9u;
-
-            float t = ((h >> 8) & 0xFFFF) / 65535f;
-            float vyPx = Mathf.Lerp(
-                DamageNumberRules.LaunchVyMinPixels, DamageNumberRules.LaunchVyMaxPixels, t);
-
-            int vxIndex = (int)((h >> 24) % 3u) - 1;   // -1 / 0 / +1
-            float pxToWorldPerSecond = 60f * DamageNumberRules.WorldPerPixel;
-
+            // 方向只做轻微确定性差异；主运动与 demo 一致（右偏、上抛）。
+            uint h = (uint)seed * 2654435761u;
+            float side = ((h >> 16) & 1u) == 0u ? 1f : -1f;
             return new DamageNumberMotion
             {
                 X = 0f,
                 Y = 0f,
-                Vx = vxIndex * DamageNumberRules.LaunchVxPixels * pxToWorldPerSecond,
-                Vy = vyPx * pxToWorldPerSecond,
-                Bounces = 0,
-                Resting = false,
-                RestTime = 0f,
+                Vx = DamageNumberRules.LaunchSideSpeed * side,
+                Vy = DamageNumberRules.LaunchUpSpeed,
                 Age = 0f,
-                Alpha = 1f,
-                Expired = false,
+                Squash = 0f,
+                Hops = 0,
+                Resting = false,
             };
         }
 
-        /// <summary>按秒步进（60Hz 帧语义连续化）。</summary>
         public void Step(float dt)
         {
-            if (Expired || dt <= 0f)
+            if (dt <= 0f)
                 return;
 
             Age += dt;
 
-            if (Resting)
-            {
-                RestTime += dt;
-                if (RestTime >= DamageNumberRules.RestFramesBeforeFade * DamageNumberRules.FrameSeconds)
-                {
-                    Alpha = Mathf.Max(0f, Alpha - DamageNumberRules.FadePerFrame * (dt / DamageNumberRules.FrameSeconds));
-                    if (Alpha <= 0f)
-                        Expired = true;
-                }
-            }
-            else
+            if (!Resting)
             {
                 Vy -= DamageNumberRules.Gravity * dt;
+                Vx -= Vx * DamageNumberRules.SideDrag * dt;
                 X += Vx * dt;
                 Y += Vy * dt;
 
-                // 碰停靠线（Y=0）：反弹或停靠。
                 if (Y <= 0f && Vy < 0f)
                 {
                     Y = 0f;
-                    if (Bounces < DamageNumberRules.MaxBounces)
+                    Squash = 1f;
+                    if (Hops == 0)
                     {
-                        Vy = -Vy * DamageNumberRules.BounceKeep;
-                        Vx *= 0.5f;
-                        Bounces++;
+                        Hops = 1;
+                        Vy = -Vy * DamageNumberRules.BounceRetain;
                     }
                     else
                     {
-                        Vx = 0f;
-                        Vy = 0f;
                         Resting = true;
+                        Vy = 0f;
+                        Vx = 0f;
                     }
                 }
             }
 
-            if (Age >= DamageNumberRules.MaxLifeFrames * DamageNumberRules.FrameSeconds)
-                Expired = true;
+            if (Squash > 0f)
+                Squash = Mathf.Max(0f, Squash - dt / DamageNumberRules.SquashSeconds);
         }
 
-        /// <summary>离停靠线越高字越大：1–2 倍（72px 封顶）。</summary>
+        /// <summary>弹簧缩放（1.7 → 1.0）。</summary>
         public float Scale
         {
             get
             {
-                float heightPixels = Y / DamageNumberRules.WorldPerPixel;
-                return 1f + Mathf.Clamp01(heightPixels / DamageNumberRules.DockHeightPixels);
+                float s = 2f + 1.4f * Mathf.Exp(-22f * Age) * Mathf.Cos(30f * Age);
+                return s * 0.5f;
             }
         }
+
+        /// <summary>横向缩放（压扁/拉伸形变）。</summary>
+        public float ScaleX
+        {
+            get
+            {
+                float s = Scale;
+                if (Squash > 0f)
+                    return s * (1f + DamageNumberRules.SquashX * Squash);
+                if (Vy < -DamageNumberRules.StretchSpeedThreshold)
+                    return s * 0.92f;
+                return s;
+            }
+        }
+
+        /// <summary>纵向缩放（压扁/拉伸形变）。</summary>
+        public float ScaleY
+        {
+            get
+            {
+                float s = Scale;
+                if (Squash > 0f)
+                    return s * (1f - DamageNumberRules.SquashY * Squash);
+                if (Vy < -DamageNumberRules.StretchSpeedThreshold)
+                    return s * 1.10f;
+                return s;
+            }
+        }
+
+        /// <summary>淡出期上飘（ease-in）。</summary>
+        public float Lift
+        {
+            get
+            {
+                if (Age <= DamageNumberRules.FadeStart)
+                    return 0f;
+                float u = Mathf.Clamp01((Age - DamageNumberRules.FadeStart) / DamageNumberRules.FadeSeconds);
+                return DamageNumberRules.LiftDistance * u * u;
+            }
+        }
+
+        public float Alpha
+        {
+            get
+            {
+                if (Age <= DamageNumberRules.FadeStart)
+                    return 1f;
+                return 1f - Mathf.Clamp01((Age - DamageNumberRules.FadeStart) / DamageNumberRules.FadeSeconds);
+            }
+        }
+
+        public bool Expired => Age >= DamageNumberRules.Lifetime;
     }
 
     /// <summary>
-    /// 伤害数字的纯 C# 规则核：分档/配色、Stardew 弹跳运动参数、文本格式化。
-    /// 表现层只把 <see cref="DamageNumberMotion"/> 的求值写进 SpriteRenderer。
+    /// 伤害数字的纯 C# 规则核：分档/字号、pixelfx damage-number 运动参数、文本格式化。
+    /// 表现层（<see cref="DamageNumberSpawner"/>）只负责投影与 sprite 池。
     /// </summary>
     public static class DamageNumberRules
     {
@@ -141,39 +160,35 @@ namespace PirateCrew.Fx
         // ------------------------------------------------------------------
 
         /// <summary>基础世界高度（档位倍率作用前）。</summary>
-        public const float BaseHeight = 0.40f;
+        public const float BaseHeight = 0.60f;
 
         /// <summary>像素→世界单位换算（640×360 基准画面）。</summary>
         public const float WorldPerPixel = 0.04f;
 
-        /// <summary>贴图里每个字形像素放大的纹理像素数（Stardew bounce 用 2×）。</summary>
-        public const int PixelsPerGlyphPixel = 2;
-
-        /// <summary>描边厚度（字形像素）。</summary>
-        public const int GlyphOutline = 1;
+        /// <summary>美术渲染的字形像素放大倍数（pixelfx damage-number 用 2）。</summary>
+        public const int ArtScale = 2;
 
         public const float LightThreshold = 0.15f;
         public const float NormalThreshold = 0.35f;
         public const float HeavyThreshold = 0.60f;
 
         // ------------------------------------------------------------------
-        // Stardew 弹跳参数（60Hz 帧语义，px/帧口径直译）
+        // 运动参数（pixelfx damage-number 直译，px→世界 0.04）
         // ------------------------------------------------------------------
 
-        public const float FrameSeconds = 1f / 60f;
-        public const float LaunchVyMinPixels = 5.5f;
-        public const float LaunchVyMaxPixels = 6.2f;
-        public const float GravityPixelsPerFrame2 = 0.4f;
-        public const float LaunchVxPixels = 1f;
-        public const float BounceKeep = 2f / 3f;
-        public const int MaxBounces = 2;
-        public const float DockHeightPixels = 72f;
-        public const int RestFramesBeforeFade = 24;
-        public const float FadePerFrame = 0.06f;
-        public const int MaxLifeFrames = 240;
-
-        /// <summary>重力（世界单位/秒²）：0.4 px/帧² × 60² × 0.04。</summary>
-        public static float Gravity => GravityPixelsPerFrame2 * 60f * 60f * WorldPerPixel;
+        public const float Lifetime = 1.05f;
+        public const float LaunchUpSpeed = 7.0f;       // 175px/s × 0.04
+        public const float LaunchSideSpeed = 1.36f;    // 34px/s × 0.04
+        public const float Gravity = 36f;              // 900px/s² × 0.04
+        public const float SideDrag = 2f;
+        public const float BounceRetain = 0.36f;
+        public const float SquashSeconds = 0.09f;
+        public const float SquashX = 0.18f;
+        public const float SquashY = 0.20f;
+        public const float StretchSpeedThreshold = 4.8f; // 120px/s × 0.04
+        public const float FadeStart = 0.84f;
+        public const float FadeSeconds = 0.17f;
+        public const float LiftDistance = 0.24f;       // 6px × 0.04
 
         // ------------------------------------------------------------------
         // 分档
@@ -194,20 +209,7 @@ namespace PirateCrew.Fx
             return DamageTier.Critical;
         }
 
-        public static Color32 TierColor(DamageTier tier)
-        {
-            switch (tier)
-            {
-                case DamageTier.Light: return new Color32(0xF3, 0xE9, 0xD2, 0xFF);
-                case DamageTier.Normal: return new Color32(0xFF, 0xC2, 0x4B, 0xFF);
-                case DamageTier.Heavy: return new Color32(0xFF, 0x7A, 0x1A, 0xFF);
-                default: return new Color32(0xCC, 0x22, 0x22, 0xFF);
-            }
-        }
-
-        /// <summary>描边色：Stardew 复刻的 tint_outline（0.1,0.1,0.14,0.85）。</summary>
-        public static Color32 OutlineColor => new Color32(0x1A, 0x1A, 0x24, 0xD9);
-
+        /// <summary>档位倍率（字号）：0.90 / 1.00 / 1.15 / 1.35。</summary>
         public static float TierScale(DamageTier tier)
         {
             switch (tier)
@@ -227,7 +229,6 @@ namespace PirateCrew.Fx
             return rounded.ToString();
         }
 
-        /// <summary>创建一个按种子起跳的运动状态。</summary>
         public static DamageNumberMotion Launch(int seed)
         {
             return DamageNumberMotion.Launch(seed);

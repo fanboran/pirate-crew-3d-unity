@@ -5,14 +5,14 @@ using PirateCrew.Fx;
 namespace PirateCrew.Fx.Tests
 {
     /// <summary>
-    /// 伤害数字规则核 + 8×8 点阵字形测试（无头可跑）：分档/配色、Stardew 弹跳物理、
-    /// 停靠淡出、越高越大，以及字形尺寸/描边。
+    /// 伤害数字规则核 + 美术渲染测试（无头可跑）：分档、pixelfx damage-number 抛体/压扁/弹跳/
+    /// 上飘淡出、以及 5×7 字模的渐变/描边/投影像素。
     /// </summary>
     [TestFixture]
     public class DamageNumberRulesTests
     {
         private const float Eps = 1e-4f;
-        private const float Dt = 1f / 60f;
+        private const float Dt = 1f / 120f;
 
         [Test]
         public void TierFor_SplitsByDamageRatio()
@@ -21,21 +21,11 @@ namespace PirateCrew.Fx.Tests
             Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(20f, 100));
             Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(50f, 100));
             Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(80f, 100));
-            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(999f, 0), "maxHealth≤0 回落最轻档");
+            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(999f, 0));
 
             Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(15f, 100));
             Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(35f, 100));
             Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(60f, 100));
-        }
-
-        [Test]
-        public void TierColorsAndScales_MatchArtBiblePalette()
-        {
-            Assert.AreEqual(new Color32(0xF3, 0xE9, 0xD2, 0xFF), DamageNumberRules.TierColor(DamageTier.Light));
-            Assert.AreEqual(new Color32(0xFF, 0xC2, 0x4B, 0xFF), DamageNumberRules.TierColor(DamageTier.Normal));
-            Assert.AreEqual(new Color32(0xFF, 0x7A, 0x1A, 0xFF), DamageNumberRules.TierColor(DamageTier.Heavy));
-            Assert.AreEqual(new Color32(0xCC, 0x22, 0x22, 0xFF), DamageNumberRules.TierColor(DamageTier.Critical));
-            Assert.AreEqual(new Color32(0x1A, 0x1A, 0x24, 0xD9), DamageNumberRules.OutlineColor);
 
             Assert.AreEqual(0.90f, DamageNumberRules.TierScale(DamageTier.Light), Eps);
             Assert.AreEqual(1.00f, DamageNumberRules.TierScale(DamageTier.Normal), Eps);
@@ -44,131 +34,114 @@ namespace PirateCrew.Fx.Tests
         }
 
         [Test]
-        public void Launch_IsDeterministic_WithUpwardAndSmallSideVelocity()
+        public void Launch_IsUpwardAndDeterministic()
         {
             DamageNumberMotion a = DamageNumberMotion.Launch(42);
             DamageNumberMotion b = DamageNumberMotion.Launch(42);
-            Assert.AreEqual(a.Vy, b.Vy, Eps, "同种子必须同起跳（回归可复现）");
-            Assert.AreEqual(a.Vx, b.Vx, Eps);
 
-            Assert.Greater(a.Vy, 0f, "起跳向上");
-            Assert.LessOrEqual(Mathf.Abs(a.Vx), 60f * DamageNumberRules.WorldPerPixel + Eps,
-                "水平初速最多 1px/帧");
-
-            // 起跳速度落在 5.5–6.2 px/帧 的换算区间。
-            float perFrame = a.Vy / (60f * DamageNumberRules.WorldPerPixel);
-            Assert.That(perFrame, Is.InRange(5.5f - 0.01f, 6.2f + 0.01f));
+            Assert.AreEqual(DamageNumberRules.LaunchUpSpeed, a.Vy, Eps);
+            Assert.AreEqual(a.Vx, b.Vx, Eps, "同种子同方向");
+            Assert.AreEqual(a.Vy, b.Vy, Eps);
+            Assert.LessOrEqual(Mathf.Abs(a.Vx), DamageNumberRules.LaunchSideSpeed + Eps);
         }
 
         [Test]
-        public void Motion_RisesFallsAndBouncesTwice()
+        public void Motion_ArcsUpLandsHopsAndRests()
         {
             DamageNumberMotion m = DamageNumberMotion.Launch(7);
 
+            float firstLand = 2f * DamageNumberRules.LaunchUpSpeed / DamageNumberRules.Gravity;
             float peak = 0f;
-            bool sawFirstBounce = false;
-            bool sawSecondBounce = false;
-            int lastBounces = 0;
-
-            for (int i = 0; i < 120; i++)
+            float peakAge = 0f;
+            while (m.Age < firstLand)
             {
                 m.Step(Dt);
-                peak = Mathf.Max(peak, m.Y);
-                if (m.Bounces > lastBounces)
+                if (m.Y > peak)
                 {
-                    if (m.Bounces == 1) sawFirstBounce = true;
-                    if (m.Bounces == 2) sawSecondBounce = true;
-                    lastBounces = m.Bounces;
+                    peak = m.Y;
+                    peakAge = m.Age;
                 }
             }
 
-            Assert.Greater(peak, 0.5f, "必须跳起（峰值高度明显）");
-            Assert.IsTrue(sawFirstBounce, "必须落地反弹一次");
-            Assert.IsTrue(sawSecondBounce, "最多反弹两次（第二次应发生）");
-            Assert.LessOrEqual(m.Bounces, DamageNumberRules.MaxBounces);
-            Assert.IsTrue(m.Resting, "两次反弹后停靠");
-            Assert.AreEqual(0f, m.Y, 1e-3f, "停靠线在 Y=0");
+            Assert.Greater(peak, 0.6f, "抛物线顶点明显高于出字点");
+            Assert.AreEqual(DamageNumberRules.LaunchUpSpeed / DamageNumberRules.Gravity, peakAge, 0.02f);
+            Assert.AreEqual(1, m.Hops, "首次落地弹起一次");
+
+            // 二段落定：弹跳总时长为 v/g + 0.36v/g。
+            float restTime = 2f * DamageNumberRules.LaunchUpSpeed / DamageNumberRules.Gravity
+                             + 2f * DamageNumberRules.LaunchUpSpeed * DamageNumberRules.BounceRetain / DamageNumberRules.Gravity;
+            while (m.Age < restTime + 0.1f)
+                m.Step(Dt);
+            Assert.IsTrue(m.Resting, "弹一下后落定");
+            Assert.AreEqual(0f, m.Y, 1e-3f);
         }
 
         [Test]
-        public void Motion_RestsThenFadesAndExpires()
+        public void Motion_SquashesOnLanding_AndStretchesWhileFalling()
         {
-            DamageNumberMotion m = DamageNumberMotion.Launch(11);
-            int guard = 0;
-            while (!m.Resting && guard++ < 200)
+            DamageNumberMotion m = DamageNumberMotion.Launch(7);
+            float firstLand = 2f * DamageNumberRules.LaunchUpSpeed / DamageNumberRules.Gravity;
+            while (m.Age < firstLand - Dt)
                 m.Step(Dt);
 
-            Assert.IsTrue(m.Resting, "两次反弹后必须停靠");
-            Assert.AreEqual(1f, m.Alpha, Eps, "停靠瞬间不淡出");
+            // 刚好越过落地：Squash 拉满。
+            m.Step(Dt);
+            Assert.Greater(m.Squash, 0.7f, "落地瞬间明显压扁");
+            Assert.Greater(m.ScaleX, m.ScaleY, "压扁时变宽变矮");
 
-            for (int i = 0; i < 10; i++)
-                m.Step(Dt);
-            Assert.AreEqual(1f, m.Alpha, Eps, "停靠后 0.4s 内保持全不透明");
-
-            for (int i = 0; i < 20; i++)
-                m.Step(Dt);
-            Assert.Less(m.Alpha, 1f, "0.4s 后开始淡出");
-
-            m = DamageNumberMotion.Launch(11);
-            for (int i = 0; i < DamageNumberRules.MaxLifeFrames + 5; i++)
-                m.Step(Dt);
-            Assert.IsTrue(m.Expired, "超过 240 帧硬上限必须过期");
+            // 下落最快附近：纵向拉伸。
+            DamageNumberMotion fall = DamageNumberMotion.Launch(7);
+            while (fall.Age < firstLand * 0.9f)
+                fall.Step(Dt);
+            Assert.Less(fall.Vy, -DamageNumberRules.StretchSpeedThreshold);
+            Assert.Greater(fall.ScaleY, fall.ScaleX, "下落时纵向拉伸");
         }
 
         [Test]
-        public void Scale_GrowsWithHeightAboveDockLine()
+        public void Motion_SpringsToBaseline_ThenFadesAndLifts()
         {
             DamageNumberMotion m = DamageNumberMotion.Launch(3);
-            Assert.AreEqual(1f, m.Scale, Eps, "停靠线上为 1 倍");
+            Assert.AreEqual(1.7f, m.Scale, 1e-3f, "起手 1.7 倍");
 
-            float peak = 0f;
-            for (int i = 0; i < 20; i++)
-            {
+            while (m.Age < DamageNumberRules.FadeStart - 0.01f)
                 m.Step(Dt);
-                peak = Mathf.Max(peak, m.Scale);
-            }
+            Assert.AreEqual(1f, m.Alpha, Eps, "淡出前全不透明");
+            Assert.AreEqual(1f, m.Scale, 0.05f, "弹簧收敛到基线");
+            Assert.AreEqual(0f, m.Lift, 1e-3f);
 
-            Assert.Greater(peak, 1f, "跳得越高字越大");
-            Assert.LessOrEqual(peak, 2f + Eps, "封顶 2 倍");
+            while (m.Age < DamageNumberRules.FadeStart + DamageNumberRules.FadeSeconds - 0.01f)
+                m.Step(Dt);
+            Assert.Less(m.Alpha, 0.2f, "临近结束接近透明");
+            Assert.Greater(m.Lift, 0.15f, "淡出期上飘");
+
+            while (!m.Expired)
+                m.Step(Dt);
+            Assert.IsTrue(m.Expired, "1.05s 过期");
         }
 
         [Test]
-        public void Glyph_MeasuresAndLightsExpectedPixels()
+        public void Art_RendersGradientOutlineAndShadow()
         {
-            DamageNumberGlyph.Measure("12", out int w, out int h);
-            Assert.AreEqual(18, w, "8+2+8");
-            Assert.AreEqual(8, h);
+            Color32[] px = DamageNumberArt.Render("12", 2, out int w, out int h);
+            Assert.Greater(w, 10);
+            Assert.Greater(h, 10);
+            Assert.AreEqual(w * h, px.Length);
 
-            // '1' 顶行只有中列亮；'0' 顶行中段亮、左上角不亮。
-            Assert.IsTrue(DamageNumberGlyph.IsLit('1', 3, 0));
-            Assert.IsFalse(DamageNumberGlyph.IsLit('1', 0, 0));
-            Assert.IsTrue(DamageNumberGlyph.IsLit('0', 3, 0));
-            Assert.IsFalse(DamageNumberGlyph.IsLit('0', 0, 0));
-        }
-
-        [Test]
-        public void Glyph_PixelsIncludeOutlineAndScale()
-        {
-            Color32 fill = new Color32(255, 255, 255, 255);
-            Color32 outline = new Color32(26, 26, 36, 217);
-            Color32[] pixels = DamageNumberGlyph.CreatePixels(
-                "1", 2, 1, fill, outline, out int w, out int h);
-
-            Assert.AreEqual(20, w);
-            Assert.AreEqual(20, h);
-            Assert.AreEqual(w * h, pixels.Length);
-
-            bool hasFill = false, hasOutline = false;
-            foreach (Color32 p in pixels)
+            int opaque = 0, darkOutline = 0, redFill = 0;
+            foreach (Color32 c in px)
             {
-                if (p.a == 0)
+                if (c.a == 0)
                     continue;
-                if (p.Equals(fill)) hasFill = true;
-                if (p.Equals(outline)) hasOutline = true;
+                opaque++;
+                if (c.a == 0xD9 || (c.r == 0x1A && c.g == 0x05 && c.b == 0x08))
+                    darkOutline++;
+                if (c.r > 0xB0 && c.g < 0x90 && c.b < 0x90)
+                    redFill++;
             }
 
-            Assert.IsTrue(hasFill, "必须含填充色像素");
-            Assert.IsTrue(hasOutline, "必须含描边色像素");
+            Assert.Greater(opaque, 0, "必须有不透明像素");
+            Assert.Greater(darkOutline, 0, "必须有深色描边/投影");
+            Assert.Greater(redFill, 0, "必须有红色渐变填充");
         }
     }
 }
