@@ -239,8 +239,8 @@ namespace PirateCrew.EditorTools
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform);
             Vector3 target = view.Target;
-            Vector3 dir = PixelartPilotScene.CameraDirection(
-                PixelartPilotScene.PitchDegrees, PixelartPilotScene.AzimuthDegrees);
+            Vector3 dir = PixelartFraming.CameraDirection(
+                PixelartFraming.PitchDegrees, PixelartFraming.AzimuthDegrees);
             camGo.transform.position = target + dir * PixelartLevelScene.CameraDistanceFor(view);
             camGo.transform.LookAt(target);
 
@@ -261,7 +261,7 @@ namespace PirateCrew.EditorTools
             castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
-            rig.pixelScale = PixelartPilotScene.PixelScale;
+            rig.pixelScale = PixelartFraming.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             // 柔墨线：中性近黑在奶油/浅绿底上太硬，休闲化后改用深蓝灰。
             rig.inkColor = PixelartStageKit.Hex("3A4452");
@@ -278,8 +278,8 @@ namespace PirateCrew.EditorTools
 
             Bounds b = ContentBounds(content);
             Debug.Log(LogTag + " 场景完成：" + scenePath + "（Cast 渲染器 " + castIndex
-                + " / Screen 渲染器 " + screenIndex + "；放大 " + PixelartPilotScene.PixelScale
-                + "×；俯角 " + PixelartPilotScene.PitchDegrees + "°；构图中心 "
+                + " / Screen 渲染器 " + screenIndex + "；放大 " + PixelartFraming.PixelScale
+                + "×；俯角 " + PixelartFraming.PitchDegrees + "°；构图中心 "
                 + view.Target.ToString("0.##") + "；宽机位可见 " + view.WideVisibleMeters
                 + " m；内容包围盒 " + b.size.ToString("0.0")
                 + " 中心 " + b.center.ToString("0.0") + "）。出图："

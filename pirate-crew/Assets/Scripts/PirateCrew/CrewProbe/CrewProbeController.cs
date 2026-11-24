@@ -394,7 +394,7 @@ namespace PirateCrew.CrewProbe
 
             // 与战斗同源：焦点 = 单位位置 + LookAtHeight；正交下相机距离只影响裁剪。
             Vector3 target = new Vector3(0f, CameraFraming.LookAtHeight, 0f);
-            Vector3 direction = PixelartPilotScene.CameraDirection(PitchDegrees, azimuthDegrees);
+            Vector3 direction = PixelartFraming.CameraDirection(PitchDegrees, azimuthDegrees);
             Vector3 position = target + direction * CameraDistance;
             Quaternion rotation = Quaternion.LookRotation(target - position, Vector3.up);
 

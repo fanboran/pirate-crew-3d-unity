@@ -14,8 +14,8 @@ namespace PirateCrew.EditorTools
     /// 摆进 `PixelartLevelScene` 的取景口径里，烘出 `Assets/Scenes/Pixelart/PixelartChemPlant.unity`，
     /// 供播放器出图链（`-pixelartOut -pixelartLevel 3`）产出**实机管线成图**。
     ///
-    /// 【为什么需要这个装配器】`PixelartPilot` 是图元几何（验机制）、其余行是真实玩法内容；
-    /// 本次要回答的是"这套观感用在这座化工厂上是什么样"——本关用**单独一件总装件**
+    /// 【为什么需要这个装配器】本关要回答的是"这套观感用在这座化工厂上是什么样"——
+    /// 用**单独一件总装件**
     /// （`ChemPlant_Level.fbx`）出图，与 `PixelartLevelPilotSetup` 直接摆件的做法一致
     /// （见 `docs/设计/关卡/03-废弃化工厂.md`）。取景仍走 `PixelartLevelScene`
     /// 的同一张表（本文件不写任何机位数字）。
@@ -181,8 +181,8 @@ namespace PirateCrew.EditorTools
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform);
             Vector3 target = view.Target;
-            Vector3 dir = PixelartPilotScene.CameraDirection(
-                PixelartPilotScene.PitchDegrees, PixelartLevelScene.AzimuthFor(view));
+            Vector3 dir = PixelartFraming.CameraDirection(
+                PixelartFraming.PitchDegrees, PixelartLevelScene.AzimuthFor(view));
             camGo.transform.position = target + dir * PixelartLevelScene.CameraDistanceFor(view);
             camGo.transform.LookAt(target);
 
@@ -202,7 +202,7 @@ namespace PirateCrew.EditorTools
             castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
-            rig.pixelScale = PixelartPilotScene.PixelScale;
+            rig.pixelScale = PixelartFraming.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
             rig.castCamera = castCamera;
@@ -219,8 +219,8 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.RegisterScene(scenePath, LogTag);
 
             Debug.Log(LogTag + " 场景完成：" + scenePath + "（Cast 渲染器 " + castIndex
-                + " / Screen 渲染器 " + screenIndex + "；放大倍数 " + PixelartPilotScene.PixelScale
-                + "×；俯角 " + PixelartPilotScene.PitchDegrees + "°；构图中心 "
+                + " / Screen 渲染器 " + screenIndex + "；放大倍数 " + PixelartFraming.PixelScale
+                + "×；俯角 " + PixelartFraming.PitchDegrees + "°；构图中心 "
                 + view.Target.ToString("0.##") + "；宽机位可见 " + view.WideVisibleMeters
                 + " m）。出图：播放器 -pixelartOut <目录> -pixelartLevel " + LevelNumber);
         }

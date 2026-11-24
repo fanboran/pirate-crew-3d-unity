@@ -26,7 +26,7 @@ namespace PirateCrew.CharCamDebug
     ///
     /// 【worldPerPixel 换算口径】可见米数是美术锚、不随像素档位变：
     /// <c>worldPerPixel = 可见米数 × pixelScale ÷ 1080</c>（1080 = 参考屏幕高；
-    /// 与 `PixelartPilotScene.WorldPerPixel`（÷540）同义——540 = 1080 ÷ 现役档 2）。
+    /// 与 `PixelartFraming.WorldPerPixel`（÷540）同义——540 = 1080 ÷ 现役档 2）。
     /// 取景重算由 rig 的 <c>deriveOrthographicSize</c> 在下一帧自动完成，本组件不碰 orthoSize。
     ///
     /// 【装配】编辑器侧 `PixelartCharCamDebugSetup` 建场景并接好全部引用后调一次
@@ -90,9 +90,9 @@ namespace PirateCrew.CharCamDebug
         /// 与游戏内正交档 7 的可见高度一致）。</summary>
         public const float DefaultVisibleMeters = 14f;
         /// <summary>调试场默认像素档 3×。**只管本场景的起始档**，与出图契约
-        /// `PixelartPilotScene.PixelScale`（2×）是两回事——调试场按创始人习惯档起步。</summary>
+        /// `PixelartFraming.PixelScale`（2×）是两回事——调试场按创始人习惯档起步。</summary>
         public const int DefaultPixelScale = 3;
-        /// <summary>默认俯角（30° = 规则像素阶梯，`PixelartPilotScene.PitchDegrees` 同源）。</summary>
+        /// <summary>默认俯角（30° = 规则像素阶梯，`PixelartFraming.PitchDegrees` 同源）。</summary>
         public const float DefaultPitchDegrees = 30f;
         /// <summary>默认方位角（45° = 对称菱形；正式关卡里它是**每关可调**的取景参数，
         /// 见 <c>PixelartLevelScene.View.AzimuthDegrees</c>）。</summary>
@@ -418,7 +418,7 @@ namespace PirateCrew.CharCamDebug
             rig.worldPerPixel = WorldPerPixel(visibleMeters, rig.pixelScale);
             _appliedPixelScale = rig.pixelScale;
 
-            Vector3 dir = PixelartPilotScene.CameraDirection(pitchDegrees, azimuthDegrees);
+            Vector3 dir = PixelartFraming.CameraDirection(pitchDegrees, azimuthDegrees);
             cameraTransform.position = FramingTarget + dir * CameraDistance;
             cameraTransform.LookAt(FramingTarget);
         }

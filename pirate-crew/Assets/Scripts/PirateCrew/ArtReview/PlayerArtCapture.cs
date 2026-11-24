@@ -3,11 +3,11 @@ using System.IO;
 using PirateCrew.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-// 类型别名：本文件多处要用试点场景的取景常量（俯角/可见米数/机位方向），
+// 类型别名：本文件多处要用像素化取景口径（俯角/可见米数/机位方向），
 // 全限定写太长、直接 using 整个命名空间又怕与既有类型重名，故用同类别名。
-using PixelartPilotScene = PirateCrew.Rendering.Pixelart.PixelartPilotScene;
+using PixelartFraming = PirateCrew.Rendering.Pixelart.PixelartFraming;
 // 关卡/海图试点场景的取景表（`-pixelartLevel N` 档用；构图中心、可见米数与机位距离的唯一来源，
-// 俯角/方位仍与试点场景同源）。
+// 俯角/方位仍与全局取景口径同源）。
 using PixelartLevelScene = PirateCrew.Rendering.Pixelart.PixelartLevelScene;
 using PixelartLevelView = PirateCrew.Rendering.Pixelart.PixelartLevelScene.View;
 
@@ -44,9 +44,6 @@ namespace PirateCrew.ArtReview
         const int Width = 1920;
         const int Height = 1080;
         const float ReadyTimeoutSeconds = 60f;
-
-        /// <summary>像素化着色路径试点场景名（取自共享常量，装配器与出图脚本同一个来源）。</summary>
-        const string PixelartPilotSceneName = global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.SceneName;
 
         /// <summary>默认关卡试点场景 = 关卡 1（不带 `-pixelartLevel` 时拍它）。</summary>
         const int PixelartDefaultLevel = 1;
@@ -97,34 +94,32 @@ namespace PirateCrew.ArtReview
 
             string outDir = CommandLineOptions.GetValue(ToolFlags.ArtReviewOut);
 
-            // 像素化着色路径（v3 蓝本重写线）试点出图：进 PixelartPilot 场景（见 RunPixelartCapture）。
+            // 像素化着色路径出图：进关卡试点场景（见 RunPixelartCapture）。
             string pixelartOut = CommandLineOptions.GetValue(ToolFlags.PixelartOut);
             if (!string.IsNullOrEmpty(pixelartOut))
             {
                 outDir = pixelartOut;
                 PixelartMode = true;
-                // 【拍哪个场景】默认 `PixelartPilot`（图元几何，验机制）；加 `-pixelartLevel N`
-                // 改拍该关的关卡试点场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
-                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及海图 101–108
-                // （海图号段有意不连续——1–33 是原版转写关卡号）。
-                // 两个档共用同一条采集流程与同一个判据脚本，只有场景名/构图中心/档位前缀不同。
-                if (CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level))
+                // 【拍哪个场景】`-pixelartLevel N` 拍该关的关卡试点场景（真实内容，验"这套观感用在
+                // 真关卡上"，也是宣传图的成图入口）。N 取 `PixelartLevelScene` 取景表里的号：
+                // 样板关 1–4，以及海图 101–108（海图号段有意不连续——1–33 是原版转写关卡号）。
+                // 不带 `-pixelartLevel`（或号不在表里）时默认关卡 1。
+                bool hasLevel = CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level);
+                if (hasLevel && PixelartLevelScene.TryGet(level, out PixelartLevelView view))
                 {
-                    if (PixelartLevelScene.TryGet(level, out PixelartLevelView view))
-                    {
-                        PixelartLevel = level;
-                        PixelartLevelViewCache = view;
-                    }
-                    else
-                    {
+                    PixelartLevel = level;
+                    PixelartLevelViewCache = view;
+                }
+                else
+                {
+                    if (hasLevel)
                         global::PirateCrew.Core.Log.Error("[PlayerArtCapture] -pixelartLevel " + level
                             + " 不在取景表里（现存样板关 1–4、海图 101–108）——回落到关卡 "
                             + PixelartDefaultLevel + "。");
-                        if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
-                        {
-                            PixelartLevel = PixelartDefaultLevel;
-                            PixelartLevelViewCache = fallback;
-                        }
+                    if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
+                    {
+                        PixelartLevel = PixelartDefaultLevel;
+                        PixelartLevelViewCache = fallback;
                     }
                 }
 
@@ -190,10 +185,10 @@ namespace PirateCrew.ArtReview
 #endif
         }
 
-        /// <summary>-pixelartOut 模式标记：进 PixelartPilot 试点场景出图（像素化着色路径）。</summary>
+        /// <summary>-pixelartOut 模式标记：进关卡试点场景出图（像素化着色路径）。</summary>
         public static bool PixelartMode { get; private set; }
 
-        /// <summary>`-pixelartLevel` 指定的关卡号（未指定时为 0 = 拍试点场景）。</summary>
+        /// <summary>`-pixelartLevel` 指定的关卡号（未指定时默认关卡 1）。</summary>
         public static int PixelartLevel { get; private set; }
 
         /// <summary>`-pixelartLevel` 解析出的取景口径（场景名/构图中心/可见米数）。</summary>
@@ -234,7 +229,7 @@ namespace PirateCrew.ArtReview
                 yield return null;
             yield return new WaitForSeconds(0.5f);
 
-            // 像素化着色路径试点模式：独立小场景（图元几何），与 Battle 出图链解耦。
+            // 像素化着色路径出图模式：进关卡试点场景，与 Battle 出图链解耦。
             if (PixelartMode)
             {
                 yield return RunPixelartCapture();
@@ -327,54 +322,13 @@ namespace PirateCrew.ArtReview
         // ================================================================
 
         /// <summary>
-        /// PixelartPilot 场景采集：三档机位（宽/中/近）+ 两档抖动对照。
-        /// 文件一律 1920×1080 无损 PNG（判据脚本要求原始 PNG）。
+        /// 关卡档位表（真实内容）：三档取景 + 一张抖动态 + 两张调试缓冲，档位名前缀 = `pl<关卡号>`。
+        /// 海图与第 3 关各有额外的整场总览档。文件一律 1920×1080 无损 PNG（判据脚本要求原始 PNG）。
         ///
-        /// 【拍的东西分别想回答什么】
-        /// <list type="bullet">
-        ///   <item><c>pa-wide/mid/close</c>：新路径的基本观感——色带切分位置、档数、暗面亮度、
-        ///         角色与场景的比例（创始人两次纠正的正是这块）；低分辨率格子是否硬（判据量块边长）。</item>
-        ///   <item><c>pa-mid-bayer / pa-mid-density</c>：抖动两种图案对照（0 = 4×4 Bayer 矩阵 /
-        ///         1 = v3 的 1-bit 密度图案）。</item>
-        /// </list>
-        ///
-        /// 【机位不再自带俯角】俯角/方位/构图中心/机位距离全部取自
-        /// <see cref="global::PirateCrew.Rendering.Pixelart.PixelartPilotScene"/>——本表只给
+        /// 【机位不自带俯角】俯角/方位/构图中心/机位距离全部取自共享口径
+        /// （<see cref="PixelartFraming"/> 与 <see cref="PixelartLevelScene"/>）——本表只给
         /// 正交 size 与"推进系数"。曾经两边各写一份（场景 35.264°、脚本 30°），
         /// 那张"30° 对照图"根本不是同一场景的机位，比对结论全是错的。
-        /// </summary>
-        /// <summary>
-        /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B + 五张调试缓冲。
-        /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] PilotShots()
-        {
-            return new (string, float, float, int, float, int)[]
-            {
-                ("pa-wide",        PixelartPilotScene.WideVisibleMeters,  1.0f, -1, 0f, 0),
-                ("pa-mid",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                ("pa-close",       PixelartPilotScene.CloseVisibleMeters, 0.3f, -1, 0f, 0),
-                ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f, 0),
-                ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f, 0),
-                ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                // 【降档 A/B 的对照档】连通域降档不画新东西、只把"面转折处那一档"压低一档，
-                // 所以它没法靠单张图的"墨线数/色数"判出来——必须拿同一机位、只差降档门控的两张图对比。
-                // `aaScaler = 0` ⇒ 阈值 0 ⇒ `connect < 0` 永不成立 ⇒ 降档整体关闭。
-                ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f, 0),
-                ("dbg-albedo",     PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 1),
-                ("dbg-normal",     PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 2),
-                ("dbg-prop",       PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 3),
-                ("dbg-outline",    PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 4),
-                ("dbg-connect",    PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 5),
-            };
-        }
-
-        /// <summary>
-        /// 关卡档位表（真实内容）：三档取景 + 一张抖动态 + 两张调试缓冲，档位名前缀 = `pl<关卡号>`。
-        ///
-        /// 【为什么表比试点短】试点那张表是**机制验收**用的（抖动两范式对照、边缘光通路、降档 A/B、
-        /// 五种调试缓冲）；关卡这张表是**观感裁决 + 宣传图**用的——它只需要回答"整片场地、场地上的
-        /// 单位、近处细节"三件事，外加"墨线/色带缓冲是不是正常"两张证据图。机制那一层已经在试点
-        /// 场景验过，不在这里重复。
         /// </summary>
         static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] LevelShots(
             PixelartLevelView view)
@@ -434,9 +388,8 @@ namespace PirateCrew.ArtReview
 
         IEnumerator RunPixelartCapture()
         {
-            // 【拍哪个场景】`-pixelartLevel N` ⇒ 该关的关卡试点场景（真实内容）；否则试点（图元几何）。
-            bool levelMode = PixelartLevel > 0;
-            string sceneName = levelMode ? PixelartLevelViewCache.SceneName : PixelartPilotSceneName;
+            // 【拍哪个场景】`-pixelartLevel N`（缺省关卡 1）⇒ 该关的关卡试点场景（真实内容）。
+            string sceneName = PixelartLevelViewCache.SceneName;
             SceneManager.LoadScene(sceneName, LoadSceneMode.Single); // 工具豁免：直载不压栈不经过渡，刻意不走 SceneLoader。
             yield return null;
             if (SceneManager.GetActiveScene().name != sceneName)
@@ -474,19 +427,15 @@ namespace PirateCrew.ArtReview
                 rig.pixelScale = PixelartPixelScaleOverride;
 
             // 机位口径取自共享常量（场景装配用的是同一份）——**不是本脚本自己摆的**。
-            Vector3 target = levelMode
-                ? PixelartLevelViewCache.Target
-                : PixelartPilotScene.Target;
-            Vector3 orbitDir = global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDirection(
-                global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
+            Vector3 target = PixelartLevelViewCache.Target;
+            Vector3 orbitDir = PixelartFraming.CameraDirection(
+                PixelartFraming.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
                 global::PirateCrew.Rendering.Pixelart.PixelartLevelScene.AzimuthFor(PixelartLevelViewCache));
-            // 【机位距离也取自取景表，不再写死 60】海图的跨度 150–280 m，60 m 的基准只罩得住
+            // 【机位距离取自取景表】海图的跨度 150–280 m，60 m 的基准只罩得住
             // 40×30 的样板关：近侧半张图会落到正交相机背后被近平面裁掉（画面"少了半张地图"、无报错）。
             // 样板关算出来仍是 60 ⇒ 老场景出图逐字节不变（推导见 PixelartLevelScene.CameraDistanceFor）。
-            float cameraDistance = levelMode
-                ? PixelartLevelScene.CameraDistanceFor(PixelartLevelViewCache)
-                : global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDistance;
+            float cameraDistance = PixelartLevelScene.CameraDistanceFor(PixelartLevelViewCache);
 
             Directory.CreateDirectory(_outDir);
 
@@ -496,19 +445,15 @@ namespace PirateCrew.ArtReview
             // ⇒ **分辨率越高看到的范围越大**（1080p 宽机位 28m、1440p 同一档 37m）。
             // 【调试档列】0 = 正常；1/2/3 = 直接吐 albedo/法线/逐物体参数缓冲（拆管线排查用）。
             (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] shots =
-                levelMode ? LevelShots(PixelartLevelViewCache) : PilotShots();
+                LevelShots(PixelartLevelViewCache);
 
-            // 船员 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
+            // 船员 renderer 的期望条数 = 角色数 × 2（Body + Head）。从关卡资产读出人数，
             // 不写死数字——某关改了编成而这里没跟，出图会缺人却看不出来。
-            int expectedCrews = 2;
-            if (levelMode)
-            {
-                expectedCrews = 0;
-                if (global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))
-                    expectedCrews = payload.units.Count;
-                if (expectedCrews == 0)
-                    expectedCrews = -1;   // 两边都读不到时用 -1：日志会写"期望 -1 个"，一眼看出是读取问题
-            }
+            int expectedCrews = 0;
+            if (global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))
+                expectedCrews = payload.units.Count;
+            if (expectedCrews == 0)
+                expectedCrews = -1;   // 读不到时用 -1：日志会写"期望 -1 个"，一眼看出是读取问题
 
             LogCrewRenderersOnce(expectedCrews * 2);
 
@@ -519,11 +464,11 @@ namespace PirateCrew.ArtReview
                 Vector3 shotTarget = target;
 
                 // 取景口径 = 可见米数 ÷ 艺术画布高（画布高 = 屏幕高 ÷ 生效档位）。默认档下与
-                // `PixelartPilotScene.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）；覆盖档位时按同一式
+                // `PixelartFraming.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）；覆盖档位时按同一式
                 // 重算——**可见米数是美术锚、不随档位变**，否则两张对照图的构成本身就不一样。
-                float worldPerPixel = PixelartPilotScene.WorldPerPixel(shot.visibleMeters);
+                float worldPerPixel = PixelartFraming.WorldPerPixel(shot.visibleMeters);
                 if (PixelartPixelScaleOverride > 0)
-                    worldPerPixel *= PixelartPixelScaleOverride / (float)PixelartPilotScene.PixelScale;
+                    worldPerPixel *= PixelartPixelScaleOverride / (float)PixelartFraming.PixelScale;
                 rig.worldPerPixel = worldPerPixel;
                 cam.transform.position = shotTarget + orbitDir * (cameraDistance * shot.zoom);
                 cam.transform.LookAt(shotTarget);
@@ -533,20 +478,19 @@ namespace PirateCrew.ArtReview
                 else
                     SetPixelartDither(-1, 0f);   // 显式清 MPB：否则上一张的抖动档会延续到本张
 
-                // 边缘光只在 `pa-rim` 那一档拨亮：材质默认 `_RimLightColor` 全黑（不改变已认过的画面），
-                // 拨亮的那张用来证明"逐物体边缘光色 → 边缘光缓冲 → 合成"这条通路真的走通了
-                // ——它是本轮补回来的机制里最容易"接了一半"的一条（关键字/附加光开关/缓冲任一没接上，
-                // 画面只是少一点边缘提亮而不报错）。
+                // 边缘光逐张显式归零：材质默认 `_RimLightColor` 全黑（不改变已认过的画面）。
+                // 拨亮某一张是机制验证动作，要做时给本表加对应档再传 true——放在这里是为了
+                // 每张都被显式覆写，不吃上一张残留。
                 // 【次序】必须放在 SetPixelartDither 之后：清 MPB 会把这里的覆盖一起清掉。
-                SetPixelartRim(shot.name == "pa-rim");
+                SetPixelartRim(on: false);
 
                 // 逐物体浮点覆盖（出图对照）。**必须放在 SetPixelartDither / SetPixelartRim 之后**
                 // ——前者的"清 MPB"会把这里的覆盖一起清掉。
                 SetPixelartMaterialFloats();
 
-                // 连通域降档的门控：只有 A/B 对照档关掉它（`aaScaler = 0` ⇒ 阈值 0 ⇒ 降档永不成立），
-                // 其余档回 rig 默认值（1.5 ⇒ 阈值 0.75，与 v3 同口径）。
-                rig.aaScaler = shot.name == "pa-mid-nodowngrade" ? 0f : 1.5f;
+                // 连通域降档门控回 rig 默认值（1.5 ⇒ 阈值 0.75，与 v3 同口径）；做降档 A/B 对照时
+                // 给本表加对应档再传 0（`aaScaler = 0` ⇒ 阈值 0 ⇒ 降档永不成立）。
+                rig.aaScaler = 1.5f;
 
                 Shader.SetGlobalFloat(
                     global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, shot.debugMode);
@@ -566,7 +510,7 @@ namespace PirateCrew.ArtReview
 
             SetPixelartDither(-1, 0f);
             Shader.SetGlobalFloat(global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, 0f);
-            global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 像素化路径试点采集完成，退出。目录：" + _outDir);
+            global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 像素化路径采集完成，退出。目录：" + _outDir);
             yield return new WaitForSeconds(0.5f);
             Application.Quit(0);
         }

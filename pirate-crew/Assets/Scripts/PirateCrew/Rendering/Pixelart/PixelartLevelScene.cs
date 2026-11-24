@@ -7,8 +7,7 @@ namespace PirateCrew.Rendering.Pixelart
     /// 已随 WorldMap 双轨退役删除，重做时按 docs/项目/待办/地图重做.md 的口径
     /// 补回取景行（规则本身不变）。
     ///
-    /// 【这一族场景在回答什么】<see cref="PixelartPilotScene"/>（图元几何）证明的是"机制对不对"；
-    /// 这一族换成**真实关卡内容**，回答的是"这套观感用在真关卡上是什么样"，
+    /// 【这一族场景在回答什么】这一族用**真实关卡内容**回答"这套观感用在真关卡上是什么样"，
     /// 同时给 README 的宣传图提供"同一套口径"的成图。
     ///
     /// 【内容从哪来（不许自己编）】两套装配器各自读**它那一侧的权威数据**，本表只管取景：
@@ -28,7 +27,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///
     /// 【三档取景的规则】一个艺术像素的世界尺寸 = 可见高度 × 档位 ÷ 1080
     /// （= 可见高度 ÷ 参考画布高；换算式见 <see cref="WorldPerPixel"/>），可见高度是"美术锚"、
-    /// 与档位/分辨率解耦（口径同 `PixelartPilotScene`）：
+    /// 与档位/分辨率解耦（口径同 `PixelartFraming`）：
     /// <list type="bullet">
     ///   <item><b>wide / mid / close = 32 / 14 / 7 m（不随跨度缩放）</b>：
     ///         **人物大小才是锚**——同一档在不同关卡里角色必须一样大，否则"横向比观感"这件事本身不成立
@@ -42,7 +41,7 @@ namespace PirateCrew.Rendering.Pixelart
     /// 【这三个数不许各自漂】装配时用内容的实测包围盒
     /// 核对"镜头确实对着内容"，对不上就报错。
     ///
-    /// 【俯角/方位沿用 <see cref="PixelartPilotScene"/>】那是同一份定义
+    /// 【俯角/方位沿用 <see cref="PixelartFraming"/>】那是同一份定义
     /// （30° = 规则像素阶梯：横移 2 像素 / 下降 1 像素）。机位距离见 <see cref="CameraDistanceFor"/>。
     /// 两处各写一份的坑本仓踩过。
     /// </summary>
@@ -70,7 +69,7 @@ namespace PirateCrew.Rendering.Pixelart
             public readonly float CloseVisibleMeters;
 
             /// <summary>
-            /// 本关方位角（度）。**0 = 未覆盖，兜底用全局默认 45°**（<see cref="PixelartPilotScene.AzimuthDegrees"/>，
+            /// 本关方位角（度）。**0 = 未覆盖，兜底用全局默认 45°**（<see cref="PixelartFraming.AzimuthDegrees"/>，
             /// 对称菱形）——现役取景表全部不传此参数，行为逐字节不变；要偏转某一关的构图
             /// （比如把角色转到侧面剪影看描边），在这一行加第五个参数即可，装配器与出图脚本
             /// 同一份数据（<see cref="PixelartLevelScene.AzimuthFor"/>），不会两边各写一份。
@@ -157,13 +156,13 @@ namespace PirateCrew.Rendering.Pixelart
         /// </summary>
         public static float AzimuthFor(View view)
         {
-            return view.AzimuthDegrees > 0f ? view.AzimuthDegrees : PixelartPilotScene.AzimuthDegrees;
+            return view.AzimuthDegrees > 0f ? view.AzimuthDegrees : PixelartFraming.AzimuthDegrees;
         }
 
         /// <summary>把"可见多少米高"换算成一个艺术像素的世界尺寸（米）。口径与试点场景同源。</summary>
         public static float WorldPerPixel(float visibleMeters)
         {
-            return PixelartPilotScene.WorldPerPixel(visibleMeters);
+            return PixelartFraming.WorldPerPixel(visibleMeters);
         }
 
         /// <summary>
@@ -181,7 +180,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// </summary>
         public static float CameraDistanceFor(View view)
         {
-            return Mathf.Max(PixelartPilotScene.CameraDistance, view.WideVisibleMeters * 1.1f);
+            return Mathf.Max(PixelartFraming.CameraDistance, view.WideVisibleMeters * 1.1f);
         }
     }
 }

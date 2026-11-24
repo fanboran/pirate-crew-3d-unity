@@ -50,12 +50,6 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string Extension = ".unity";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点场景：开发/测试专用，**不进发行包**。
-        /// 它是 <c>-pixelartOut</c> 出图入口的载体（物体 pass 写 G-buffer → 低分辨率域着色 → 上屏）。
-        /// </summary>
-        public const string PixelartPilot = "PixelartPilot";
-
-        /// <summary>
         /// 角色/镜头参数调试场（创始人量取景/体格参数的台子）：开发专用，**不进发行包**。
         /// 场景资产由 <c>PixelartCharCamDebugSetup</c> 烘焙（菜单/无头），运行时控制器在
         /// <c>CharCamDebug</c> 域；调试菜单「角色镜头调试场」按名载入 ⇒ Build Settings 须含它。
@@ -104,18 +98,17 @@ namespace PirateCrew.EditorTools.BuildSystem
         /// <summary>仅开发/测试集：发行包不含，Build Settings 需要含（播放器出图入口依赖）。</summary>
         static readonly string[] _developmentOnlySceneNames = BuildDevelopmentOnlySet();
 
-        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
+        /// <summary>仅开发场景集 = 角色镜头调试场 + 资产特写观察场 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
         static string[] BuildDevelopmentOnlySet()
         {
             // UIShowcase / WaterLab 是 SceneNames 已声明的运行时场景（前者 UI 组件展示，
             // 后者水体实验场）——必须进开发集，否则构建预检会红「声明了但不在场景集」。
-            var set = new string[5 + PixelartLevelScenes.Length];
-            set[0] = PixelartPilot;
-            set[1] = PixelartCharCamDebug;
-            set[2] = PixelartAssetInspect;
-            set[3] = PirateCrew.Core.SceneNames.UIShowcase;
-            set[4] = PirateCrew.Core.SceneNames.WaterLab;
-            PixelartLevelScenes.CopyTo(set, 5);
+            var set = new string[4 + PixelartLevelScenes.Length];
+            set[0] = PixelartCharCamDebug;
+            set[1] = PixelartAssetInspect;
+            set[2] = PirateCrew.Core.SceneNames.UIShowcase;
+            set[3] = PirateCrew.Core.SceneNames.WaterLab;
+            PixelartLevelScenes.CopyTo(set, 4);
             return set;
         }
 

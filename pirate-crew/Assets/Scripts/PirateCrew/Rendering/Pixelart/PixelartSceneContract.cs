@@ -15,7 +15,7 @@ namespace PirateCrew.Rendering.Pixelart
     public static class PixelartSceneContract
     {
         /// <summary>像素档位契约值 = 出图口径常量（场景序列化的 rig.pixelScale 必须等于它）。</summary>
-        public static int PixelScale { get { return PixelartPilotScene.PixelScale; } }
+        public static int PixelScale { get { return PixelartFraming.PixelScale; } }
 
         /// <summary>环境光（暗部色）sRGB hex。暗面 = albedo × 本色，明显暗于亮面、明显亮于墨线。
         ///

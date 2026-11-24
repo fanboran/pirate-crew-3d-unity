@@ -83,16 +83,16 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // PixelartPilotScene.CameraDirection：机位方向（注释里的文档值）
+        // PixelartFraming.CameraDirection：机位方向（注释里的文档值）
         // ------------------------------------------------------------------
 
         [Test]
         public void CameraDirection_Pitch30Azimuth45_MatchesDocumentedVector()
         {
-            // 文档化期望值（PixelartPilotScene.cs:79 注释：θ=30°、φ=45° ⇒ (0.6124, 0.5, 0.6124)）——
+            // 文档化期望值（PixelartFraming.cs:79 注释：θ=30°、φ=45° ⇒ (0.6124, 0.5, 0.6124)）——
             // 装配器与出图脚本共用这一处定义，30° 是"规则像素阶梯（横移 2 像素 / 下降 1 像素）"的口径，
             // 漂了的话所有像素场景的俯角一起漂。
-            Vector3 dir = PixelartPilotScene.CameraDirection(30f, 45f);
+            Vector3 dir = PixelartFraming.CameraDirection(30f, 45f);
 
             Assert.That(dir.x, Is.EqualTo(0.6124f).Within(0.001f));
             Assert.That(dir.y, Is.EqualTo(0.5f).Within(0.001f));
@@ -107,7 +107,7 @@ namespace PirateCrew.Tests
             {
                 foreach (float azimuth in new[] { -45f, 0f, 45f, 140f, 315f })
                 {
-                    Vector3 dir = PixelartPilotScene.CameraDirection(pitch, azimuth);
+                    Vector3 dir = PixelartFraming.CameraDirection(pitch, azimuth);
                     Assert.That(dir.magnitude, Is.EqualTo(1f).Within(0.0001f),
                         $"pitch={pitch} azimuth={azimuth} 应为单位向量");
                 }

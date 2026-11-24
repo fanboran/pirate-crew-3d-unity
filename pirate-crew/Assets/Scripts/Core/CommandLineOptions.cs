@@ -200,15 +200,15 @@ namespace PirateCrew.Core
         public const string MinimapLevel = "-minimapLevel";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
-        /// 进 <c>PixelartPilot</c> 场景，机位与抖动档见 <c>PlayerArtCapture.RunPixelartCapture</c>。
+        /// 像素化着色路径（v3 蓝本重写线）出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
+        /// 进像素化关卡试点场景，机位与抖动档见 <c>PlayerArtCapture.RunPixelartCapture</c>。
         /// </summary>
         public const string PixelartOut = "-pixelartOut";
 
         /// <summary>
-        /// `-pixelartOut` 的场景切换：<c>-pixelartLevel &lt;1|2|3|4&gt;</c>（现存样板关）⇒ 改拍该关的关卡试点场景
+        /// `-pixelartOut` 的场景选择：<c>-pixelartLevel &lt;1|2|3|4&gt;</c>（现存样板关）⇒ 拍该关的关卡试点场景
         /// （真实内容：场地件 + 按关卡出生表摆的单位；场景名与取景口径见 `PixelartLevelScene`）。
-        /// 不带它时拍 <c>PixelartPilot</c>（图元几何，验机制）。两个档共用同一条采集流程与判据脚本。
+        /// 不带它时默认关卡 1。
         /// </summary>
         public const string PixelartLevel = "-pixelartLevel";
 

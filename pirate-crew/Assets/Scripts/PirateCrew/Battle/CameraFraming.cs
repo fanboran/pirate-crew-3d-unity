@@ -1,7 +1,7 @@
 using UnityEngine;
 // 类型别名：俯角常量与像素化出图口径同源（见 BasePitchDegrees 的注释），
 // 全限定写太长、直接 using 整个命名空间又怕与既有类型重名，故用同类别名。
-using PixelartPilotScene = PirateCrew.Rendering.Pixelart.PixelartPilotScene;
+using PixelartFraming = PirateCrew.Rendering.Pixelart.PixelartFraming;
 
 namespace PirateCrew.Battle
 {
@@ -29,7 +29,7 @@ namespace PirateCrew.Battle
     /// 胶水层是 <see cref="BattleCameraDriver"/>（唯一写入者）与 <see cref="BattleInputReader"/>（唯一输入采样，经交互控制器转手）。
     ///
     /// 【机位口径 — 等距像素卡通（创始人裁决 2026-09-22/23）】
-    ///   正交投影、**俯角锁 30°**（与出图口径 <see cref="PixelartPilotScene.PitchDegrees"/> 同一常量，
+    ///   正交投影、**俯角锁 30°**（与出图口径 <see cref="PixelartFraming.PitchDegrees"/> 同一常量，
     ///   "宣传图里的观感"才等于"玩的时候的观感"）、**方位可自由旋转**（右键拖拽只改偏移的方位角）、
     ///   **取景恒为基准档 <see cref="CloseUpOrthoSize"/>（可见 22.5 m）——没有滚轮缩放**；
     ///   以后说"缩放"只指像素比例（PixelScale 3:1 → 4:1/5:1/2:1，画面长相恒定）。
@@ -50,11 +50,11 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 游戏内俯角（度）：**固定 30°**，方位角不进本常量（方位由 yaw 承担、可自由旋转）。
-        /// 取值直接引用像素化出图口径 <see cref="PixelartPilotScene.PitchDegrees"/>，**不是各写一份的镜像**。
+        /// 取值直接引用像素化出图口径 <see cref="PixelartFraming.PitchDegrees"/>，**不是各写一份的镜像**。
         /// sin 30° = 0.5 ⇒ 地面轴在屏幕上是横移 2 像素 / 下降 1 像素的规则像素阶梯；
         /// 真等距 35.264° 的 sin = 0.5773 与像素网格无整数比，阶梯长短不一，故已废。
         /// </summary>
-        public const float BasePitchDegrees = PixelartPilotScene.PitchDegrees;
+        public const float BasePitchDegrees = PixelartFraming.PitchDegrees;
 
         /// <summary>
         /// 机位距离（世界单位）：正交下**不表达视野**（视野由 OrthoSize 决定），只决定机位高度与
@@ -181,7 +181,7 @@ namespace PirateCrew.Battle
         /// <summary>
         /// 俯角（度）→ **相机相对焦点的单位方向**：水平分量在 +X/+Z 上等分
         /// （即方位 45°——只有它给出对称菱形构图）、竖直分量 sinθ。θ=30° 时 = (0.6124, 0.5, 0.6124)，
-        /// 与出图口径 <see cref="PixelartPilotScene.CameraDirection"/> 逐分量相同
+        /// 与出图口径 <see cref="PixelartFraming.CameraDirection"/> 逐分量相同
         /// （装配器/出图脚本/运行期三方同一份公式）。
         /// yaw 是相对该基准方位的偏移（右键环绕），0 方位 = 烘焙机位朝向。
         /// </summary>

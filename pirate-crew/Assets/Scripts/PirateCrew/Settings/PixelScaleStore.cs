@@ -36,7 +36,7 @@ namespace PirateCrew.Settings
 
         /// <summary>默认档：2×（创始人定值：2× + 近景拉远 1.5× 的超采样口径——颗粒观感与
         /// 3×@13.7m 相同、画布翻倍；与 PixelartCameraRig.PixelScaleDefault、
-        /// PixelartPilotScene.PixelScale 同源，历史上分写出过混档缝）。</summary>
+        /// PixelartFraming.PixelScale 同源，历史上分写出过混档缝）。</summary>
         public const int ScaleDefault = 2;
 
         /// <summary>参考画布高（960×540）：自动档换算基准（屏幕高 ÷ 本值 = 整数倍数）。</summary>

@@ -1250,7 +1250,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// **UI 颗粒度判据**。
-        /// ① UI 双源必须相等：<see cref="Unit"/> == <c>PixelartPilotScene.PixelScale</c>
+        /// ① UI 双源必须相等：<see cref="Unit"/> == <c>PixelartFraming.PixelScale</c>
         ///    （"一个 UI 艺术像素占几个屏幕像素"两侧真源不同步 = 装配事故）。
         /// ② 3D 侧（URP 渲染器 <c>renderHeightPixels</c>）只锁**整数倍放大**（1080 % RT 高 == 0）。
         ///    【2026-09-24 解耦】UI 裁决 2:1（Unit=2）后，3D RT 仍 640×360（×3 块）——UI 与 3D
@@ -1259,7 +1259,7 @@ namespace PirateCrew.EditorTools
         /// </summary>
         static void CheckUnitAlignment(List<string> problems)
         {
-            // 【×1 终局】旧判据①（PixelartPilotScene.PixelScale == Unit）已删：
+            // 【×1 终局】旧判据①（PixelartFraming.PixelScale == Unit）已删：
             // Unit 不再是"UI 艺术像素比例"（贴图/布局 1:1 后无倍率可言），只剩画布密度语义，
             // 与 3D 侧 RT 比例彻底解耦（2026-09-24 解耦、2026-09-25 ×1 终局）。
 

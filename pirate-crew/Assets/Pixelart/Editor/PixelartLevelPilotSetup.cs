@@ -267,9 +267,9 @@ namespace PirateCrew.EditorTools
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform);
             Vector3 target = view.Target;
-            Vector3 dir = PixelartPilotScene.CameraDirection(
-                PixelartPilotScene.PitchDegrees, PixelartLevelScene.AzimuthFor(view));
-            camGo.transform.position = target + dir * PixelartPilotScene.CameraDistance;
+            Vector3 dir = PixelartFraming.CameraDirection(
+                PixelartFraming.PitchDegrees, PixelartLevelScene.AzimuthFor(view));
+            camGo.transform.position = target + dir * PixelartFraming.CameraDistance;
             camGo.transform.LookAt(target);
 
             var camera = camGo.AddComponent<Camera>();
@@ -290,7 +290,7 @@ namespace PirateCrew.EditorTools
             castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
-            rig.pixelScale = PixelartPilotScene.PixelScale;
+            rig.pixelScale = PixelartFraming.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
             rig.castCamera = castCamera;
@@ -309,8 +309,8 @@ namespace PirateCrew.EditorTools
 
             Debug.Log(LogTag + " 关卡 " + level + "「" + payload.displayName + "」试点场景完成：" + scenePath
                 + "（Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；放大倍数 " + PixelartPilotScene.PixelScale + "×"
-                + "；俯角 " + PixelartPilotScene.PitchDegrees + "°）。");
+                + "；放大倍数 " + PixelartFraming.PixelScale + "×"
+                + "；俯角 " + PixelartFraming.PitchDegrees + "°）。");
             return true;
         }
 

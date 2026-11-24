@@ -96,7 +96,7 @@ namespace PirateCrew.EditorTools
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform);
             camGo.transform.position = CharCamDebugController.FramingTarget
-                + PixelartPilotScene.CameraDirection(
+                + PixelartFraming.CameraDirection(
                     CharCamDebugController.DefaultPitchDegrees,
                     CharCamDebugController.DefaultAzimuthDegrees)
                     * CharCamDebugController.CameraDistance;

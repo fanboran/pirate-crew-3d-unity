@@ -19,7 +19,7 @@ namespace PirateCrew.AssetInspect
     /// 本场景不存在）。
     ///
     /// 【机制全部复用既有口径】像素化路径（<see cref="PixelartPathInstaller"/> +
-    /// <see cref="PixelartCameraRig"/>）、机位方向（<see cref="PixelartPilotScene.CameraDirection"/>，
+    /// <see cref="PixelartCameraRig"/>）、机位方向（<see cref="PixelartFraming.CameraDirection"/>，
     /// 30°/45° 与试点场景同源）、worldPerPixel 换算（同 CharCamDebugController）、
     /// 运行期材质派生（<see cref="PixelartMaterialFactory"/>，TryGetAlbedo 走
     /// _BaseColor/_Color/_BaseColorA 三档）、组件剥除白名单（Transform/MeshFilter/MeshRenderer，
@@ -46,13 +46,13 @@ namespace PirateCrew.AssetInspect
         /// <summary>机位到构图中心的距离（正交相机下只影响裁剪面）。</summary>
         public const float CameraDistance = 60f;
 
-        /// <summary>默认可见米数：特写起步 8 m（PixelartPilotScene 机位梯子的近档）。</summary>
+        /// <summary>默认可见米数：特写起步 8 m（PixelartFraming 机位梯子的近档）。</summary>
         public const float DefaultVisibleMeters = 8f;
 
         /// <summary>默认像素档 3×（角色镜头调试场同款起步档，只管本场景起始状态）。</summary>
         public const int DefaultPixelScale = 3;
 
-        /// <summary>默认俯角 30°（规则像素阶梯，PixelartPilotScene.PitchDegrees 同源）。</summary>
+        /// <summary>默认俯角 30°（规则像素阶梯，PixelartFraming.PitchDegrees 同源）。</summary>
         public const float DefaultPitchDegrees = 30f;
 
         /// <summary>默认方位角 45°（对称菱形；观察台要 360° 全向，面板滑杆与右键拖拽不受 90° 限）。</summary>
@@ -437,7 +437,7 @@ namespace PirateCrew.AssetInspect
             rig.worldPerPixel = WorldPerPixel(visibleMeters, rig.pixelScale);
             _appliedPixelScale = rig.pixelScale;
 
-            Vector3 dir = PixelartPilotScene.CameraDirection(pitchDegrees, azimuthDegrees);
+            Vector3 dir = PixelartFraming.CameraDirection(pitchDegrees, azimuthDegrees);
             cameraTransform.position = framingTarget + dir * CameraDistance;
             cameraTransform.LookAt(framingTarget);
         }

@@ -127,7 +127,7 @@ namespace PirateCrew.EditorTools
             var camGo = new GameObject("PixelartGeoProbeCamera");
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform);
-            camGo.transform.position = focus + PixelartPilotScene.CameraDirection(
+            camGo.transform.position = focus + PixelartFraming.CameraDirection(
                 GeometryProbeController.PitchDegrees, 0f)
                 * GeometryProbeController.CameraDistance;
             camGo.transform.LookAt(focus);

@@ -10,7 +10,7 @@ namespace PirateCrew.Tests
     /// （纯 C#——表与查询全是静态数据/静态方法，无 GameObject）。
     ///
     /// 【为什么钉这张表】它是装配器、出图脚本与 Build Settings 登记共用的唯一数据源
-    /// （PixelartLevelScene.cs 类头："两处各写一份的坑本仓踩过"）；号段语义（样板关 1/2/3/4，
+    /// （PixelartLevelScene.cs 类头："两处各写一份的坑本仓踩过"）；号段语义（样板关 1–5，
     /// 关 6 草坪验收场已随草坪线收官退役，海图 101–108 已删除待重做）也登记在此——
     /// 解析错号必须显式失败，不许静默兜底到别的关。
     /// </summary>
@@ -23,7 +23,7 @@ namespace PirateCrew.Tests
         [Test]
         public void TryGet_InRegistryLevels_ReturnsRowWithMatchingIdentity()
         {
-            int[] inRegistry = { 1, 2, 3, 4 };
+            int[] inRegistry = { 1, 2, 3, 4, 5 };
 
             foreach (int level in inRegistry)
             {
@@ -38,10 +38,10 @@ namespace PirateCrew.Tests
         [Test]
         public void TryGet_OutOfRegistryLevel_ReturnsFalse()
         {
-            // 5 = 样板关号段（1–4）外的空号；6 = 草坪验收场已退役；101 = 已删除待重做的海图号段
-            // （PixelartLevelScene.cs 类头注释）——查不到就返回 false（"未知关卡号返回 false
-            // （不静默兜底到别的关）"），PlayerArtCapture.Install 依赖它走回落分支并打 error 日志。
-            foreach (int level in new[] { 0, 5, 6, 7, 100, 101, -1 })
+            // 6 = 草坪验收场已退役；101 = 已删除待重做的海图号段（PixelartLevelScene.cs 类头注释）
+            // ——查不到就返回 false（"未知关卡号返回 false（不静默兜底到别的关）"），
+            // PlayerArtCapture.Install 依赖它走回落分支并打 error 日志。
+            foreach (int level in new[] { 0, 6, 7, 100, 101, -1 })
             {
                 Assert.That(PixelartLevelScene.TryGet(level, out _), Is.False,
                     "关卡 " + level + " 不应在取景表里");
@@ -93,7 +93,7 @@ namespace PirateCrew.Tests
         public void AzimuthFor_RowOverrideWins_ZeroFallsBackToGlobalDefault()
         {
             // 覆盖分支：行里给了方位角（> 0）就用行值；
-            // 兜底分支：0 = 未覆盖，回落全局默认 45°（PixelartPilotScene.AzimuthDegrees，对称菱形）。
+            // 兜底分支：0 = 未覆盖，回落全局默认 45°（PixelartFraming.AzimuthDegrees，对称菱形）。
             var overridden = new PixelartLevelScene.View(1, "S", new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f, 60f);
             var notOverridden = new PixelartLevelScene.View(1, "S", new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f);
 
@@ -126,8 +126,8 @@ namespace PirateCrew.Tests
         {
             // PixelartSceneContract.PixelScale 是装配契约的转发口（PixelartSceneContract.cs:18）——
             // 转发源与 rigs 的默认/端点常量必须同值：契约说 2，滚轮却从别的档起步，就是单源失守。
-            Assert.That(PixelartSceneContract.PixelScale, Is.EqualTo(PixelartPilotScene.PixelScale));
-            Assert.That(PixelartPilotScene.PixelScale, Is.EqualTo(PixelartCameraRig.PixelScaleDefault));
+            Assert.That(PixelartSceneContract.PixelScale, Is.EqualTo(PixelartFraming.PixelScale));
+            Assert.That(PixelartFraming.PixelScale, Is.EqualTo(PixelartCameraRig.PixelScaleDefault));
             Assert.That(PixelartCameraRig.PixelScaleDefault,
                 Is.InRange(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax));
         }

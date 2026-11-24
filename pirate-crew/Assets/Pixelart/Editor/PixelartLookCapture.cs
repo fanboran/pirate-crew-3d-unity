@@ -11,8 +11,8 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// 像素化场景的**编辑器内实拍**（不出包）：打开场景进 Play，等像素化 rig 跑稳后把主相机的
-    /// 最终像素化输出读回成 PNG。用来比对"两个场景的默认观感是不是同一个"
-    /// （<c>PixelartPilot</c> ↔ <c>Battle</c>），也可以喂给 <c>tools/pixel-review</c> 的判据脚本。
+    /// 最终像素化输出读回成 PNG。给"场景的默认观感"拍定妆照（如 <c>Battle</c>），
+    /// 也可以喂给 <c>tools/pixel-review</c> 的判据脚本。
     ///
     /// 【为什么读 RenderTexture 而不是 ScreenCapture】无窗口焦点的编辑器里
     /// <c>ScreenCapture.CaptureScreenshot</c> 会写出重复帧；把主相机的 <c>targetTexture</c> 指到一张
@@ -26,7 +26,7 @@ namespace PirateCrew.EditorTools
     /// 用法（要图形设备，**不带 -nographics / -quit**；拍完编辑器自己退出）：
     /// <code>
     /// Unity.exe -projectPath &lt;工程&gt; -executeMethod PirateCrew.EditorTools.PixelartLookCapture.FromCommandLine
-    ///           -captureScene PixelartPilot -captureOut &lt;绝对目录&gt; [-captureWidth 1920 -captureHeight 1080]
+    ///           -captureScene Battle -captureOut &lt;绝对目录&gt; [-captureWidth 1920 -captureHeight 1080]
     /// </code>
     /// </summary>
     public static class PixelartLookCapture

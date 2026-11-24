@@ -4,19 +4,18 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **游戏内像素化相机的装配口径**（Battle 与像素化试点场景共用，观感以 Battle 为准）。
+    /// **游戏内像素化相机的装配口径**（Battle 装配链的唯一实现）。
     ///
-    /// 【为什么要有这一份】像素密度、底色、墨线这些量是在 Battle 里调出来的。各场景的装配器
-    /// 各写一份的后果是：同一个船员在 Battle 里 1 米约 36 艺术像素、在试点里约 19 像素——
+    /// 【为什么要有这一份】像素密度、底色、墨线这些量是在 Battle 里调出来的；曾经试点场景
+    /// 各写一份装配，同一个船员在 Battle 里 1 米约 36 艺术像素、在试点里约 19 像素——
     /// 描边的相对粗细、色带的切分全不是一回事，在试点里看着对的观感搬不进游戏。
-    /// 口径只留这一份实现，Battle 装配器（<see cref="BattleSceneSetup"/>）与试点装配器
-    /// （<see cref="PixelartPilotSetup"/>）都调它；两边场景里的序列化值由契约测试逐值比对
-    /// （<c>PixelartSceneContractTests</c>）。
+    /// 口径只留这一份实现，由 Battle 装配器（<see cref="BattleSceneSetup"/>）调用；
+    /// 场景里的序列化值由契约测试逐值比对（<c>PixelartSceneContractTests</c>）。
     ///
     /// 【主光 / 环境色不在这里】那两项的单一来源是 Battle 自己的那份：主光 = 
     /// <see cref="BattleSceneLighting.CreateDirectionalLight"/>，环境色 = 默认关卡实际下发的
     /// <c>AmbientDirector.ApplySkyLevelAmbient</c>（像素化 rig 读的是 <c>ambientLight × 强度</c>，
-    /// 不是场景烘焙的三色）。试点装配器直接调同一对入口。
+    /// 不是场景烘焙的三色）。
     /// </summary>
     public static class PixelartGameCamera
     {

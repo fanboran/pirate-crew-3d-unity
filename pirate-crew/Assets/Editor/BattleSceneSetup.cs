@@ -324,7 +324,7 @@ namespace PirateCrew.EditorTools
         // 战斗相机参数（等距像素卡通 · 正交口径，创始人裁决 2026-09-22：
         // docs/技术/渲染/管线/渲染管线.md §2——斜轴测 + 正交投影 + 整数 OrthoSize）。
         // **俯角 30° 与出图口径同源**（`CameraFraming.BasePitchDegrees` ←
-        // `PixelartPilotScene.PitchDegrees`）：游戏内看到的投影必须与宣传图/观感图是同一个，
+        // `PixelartFraming.PitchDegrees`）：游戏内看到的投影必须与宣传图/观感图是同一个，
         // 否则"拿图比观感"这件事本身就错的。距离 30 沿用 3D 空间契约（正交下只定机位）；
         // 视野档由 OrthoSize 表达（此处烘全场档，运行时 BattleCameraDriver 切基准档）。
         // FOV 60 是 Scope/推近等"FOV 当量特效"的换算分母（CameraFraming.BaseFov），正交下不参与投影。

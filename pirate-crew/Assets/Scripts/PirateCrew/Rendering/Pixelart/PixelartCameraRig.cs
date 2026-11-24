@@ -162,11 +162,10 @@ namespace PirateCrew.Rendering.Pixelart
         [Header("Cast 相机（留空则运行时按子物体 local 恒等自动创建）")]
         public Camera castCamera;
 
-        [Header("透明件叠加（可选：游戏本体用；像素化试点场景同口径）")]
+        [Header("透明件叠加（要走完整观感的相机必填）")]
         [Tooltip("叠加相机的渲染器索引（`PixelartOverlay_Renderer` 的索引，由装配器查出后写入）。"
             + "**-1 = 不建叠加相机**：本路径的物体 pass 只画不透明材质，半透明内容（FX/危险虚线/"
-            + "接触阴影/弹道预览）会整类消失，所以游戏本体的相机必须填这个索引；"
-            + "像素化试点场景（PixelartPilot）的默认观感与游戏本体同口径，也填。")]
+            + "接触阴影/弹道预览）会整类消失，所以游戏本体与像素化场景的相机都必须填这个索引。")]
         public int overlayRendererIndex = -1;
 
         [Header("光")]
