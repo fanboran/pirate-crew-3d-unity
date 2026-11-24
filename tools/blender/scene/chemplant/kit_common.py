@@ -215,6 +215,7 @@ class Mesher(object):
 
         smooth 只作用于侧面（端盖保持平直，法线才对）。
         """
+        seg = max(int(seg), 16)
         r_top = r if r_top is None else r_top
         base_r = r if base_r is None else base_r
         v, f, sf = [], [], []
@@ -238,6 +239,7 @@ class Mesher(object):
 
         r=0 的端点自动收成极点（球罐、封头、锥顶就靠它）；r>0 的端点用端盖封口。
         """
+        seg = max(int(seg), 20)
         v, f, sf = [], [], []
         rings = []
         for (r, z) in profile:
@@ -278,6 +280,8 @@ class Mesher(object):
     def sphere(self, r, at=(0, 0, 0), seg=24, rings=12, z_lo=-1.0, z_hi=1.0,
                mat="Kit_SteelPale", smooth=True):
         """球/球带。at = **球心**；z_lo/z_hi = 相对半径的上下限（-1~1，可切球冠）。"""
+        seg = max(int(seg), 16)
+        rings = max(int(rings), 10)
         v, f, sf = [], [], []
         z_lo, z_hi = max(-1.0, z_lo), min(1.0, z_hi)
         lat0 = math.asin(z_lo)
@@ -582,8 +586,11 @@ class Mesher(object):
         return prof
 
     # -- 收工 ---------------------------------------------------------------
-    def to_object(self, name):
+    def to_object(self, name, recalc_normals=True):
         """合成网格对象：材质槽按首次出现顺序，法线统一朝外，图元平滑标记落地。
+
+        recalc_normals=False：开放薄面（海床高度场/水面/鱼鳍等）按连通关系 recalc 会翻面，
+        绕序建模时已按外朝写，调用方显式关闭（2026-11-18 修复；工作区回退后补回）。
 
         【材质对齐铁律】材质/平滑标记是**按面下标**平行数组给的，而 `me.validate()` 会
         **删掉退化面**（顶点重复 / 完全重合的面）—— 删面后若还按下标 `zip`，其后所有面的
@@ -624,11 +631,12 @@ class Mesher(object):
             poly.use_smooth = sm
         obj = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(obj)
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm.to_mesh(me)
-        bm.free()
+        if recalc_normals:
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            bm.to_mesh(me)
+            bm.free()
         me.update()
         if dropped:
             print("[chemplant] %s: 剔除退化面 %d 个（顶点重复/完全重合）" % (name, dropped),

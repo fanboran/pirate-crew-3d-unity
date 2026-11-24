@@ -124,6 +124,27 @@ _SLOT_DECLS = {
     "Kit_SteelPale":     {"domain": "chemplant", "slot": "STEEL_LIGHT", "roughness": 0.60},
     "Kit_GlassDark":     {"domain": "chemplant", "slot": "GLASS_DARK", "roughness": 0.35},
     "Kit_PaintYellow":   {"domain": "chemplant", "slot": "PAINT_YELLOW", "roughness": 0.66},
+    # 场地/植被族（休闲化重定的浅沙/草地/苔藓/沥青/浅水/树冠）
+    "Kit_CpSand":        {"domain": "chemplant", "slot": "GROUND_SAND", "roughness": 0.82},
+    "Kit_CpGrass":       {"domain": "chemplant", "slot": "GROUND_GRASS", "roughness": 0.86},
+    "Kit_CpMoss":        {"domain": "chemplant", "slot": "MOSS", "roughness": 0.86},
+    "Kit_CpAsphalt":     {"domain": "chemplant", "slot": "ASPHALT", "roughness": 0.80},
+    "Kit_CpWater":       {"domain": "chemplant", "slot": "PUDDLE", "roughness": 0.35},
+    "Kit_CpFoliageLight": {"domain": "chemplant", "slot": "FOLIAGE_LIGHT", "roughness": 0.86},
+    "Kit_CpFoliageMid":  {"domain": "chemplant", "slot": "FOLIAGE_MID", "roughness": 0.86},
+    "Kit_CpFoliageDark": {"domain": "chemplant", "slot": "FOLIAGE_DARK", "roughness": 0.86},
+    # 远景空气透视三档（越远越灰绿、越接近天光；近景不用）。加进树线/远山/远厂房，
+    # 让 232×186 m 的场外从"一整片平绿"退成有纵深的层。
+    "Kit_CpFoliageFar":  {"domain": "chemplant", "slot": "FOLIAGE_FAR", "roughness": 0.90},
+    "Kit_CpGrassFar":    {"domain": "chemplant", "slot": "GRASS_FAR", "roughness": 0.90},
+    "Kit_CpHaze":        {"domain": "chemplant", "slot": "HAZE", "roughness": 0.95},
+    # 地面平贴细节（泥/苔/湿痕/水膜）——像素路径关闭描边：
+    # 平贴片有自己独立的轮廓，开描边会被读成“贴纸”；它们靠颜色与下垫面区分。
+    "Kit_DecSoil":       {"domain": "chemplant", "slot": "GROUND_SAND", "roughness": 0.82},
+    "Kit_DecGrass":      {"domain": "chemplant", "slot": "GROUND_GRASS", "roughness": 0.86},
+    "Kit_DecMoss":       {"domain": "chemplant", "slot": "MOSS", "roughness": 0.86},
+    "Kit_DecWet":        {"domain": "chemplant", "slot": "WET_SAND", "roughness": 0.60},
+    "Kit_DecWater":      {"domain": "chemplant", "slot": "PUDDLE", "roughness": 0.35},
     # 远景剪影（SceneArtPalette.cs:85-91；近→远两级 + 云/远帆）—— 共享核心板 FARFIELD 族
     "Kit_FarNear":    {"domain": "core", "slot": "FAR_NEAR", "roughness": 1.00},
     "Kit_FarFar":     {"domain": "core", "slot": "FAR_FAR", "roughness": 1.00},
@@ -132,6 +153,43 @@ _SLOT_DECLS = {
     "Kit_CloudShade": {"hex": "#DCE6EE", "roughness": 1.00},   # 云背光/云底（CloudWarmWhite 同系冷档）
     "Kit_CloudGold":  {"hex": "#F2E4C4", "roughness": 1.00},   # 云晒面淡金斑（CloudPaleGold 同源）
     "Kit_FarSail":    {"hex": "#E8E8E0", "roughness": 1.00},
+
+    # ------------------------------------------------------------------
+    # 云端漫步 Cloud_* 自然物槽（2026-11-22 从 CloudSea 材质 _BaseColor 反推恢复；
+    # 这批槽此前只在工作区、未入库，色卡表被回退后整块丢失）。
+    # ------------------------------------------------------------------
+    "Cloud_Black":      {"hex": "#20242A", "roughness": 0.80},
+    "Cloud_Blue":       {"hex": "#A8C4DD", "roughness": 0.80},
+    "Cloud_Bone":       {"hex": "#E8E2D0", "roughness": 0.80},
+    "Cloud_Bubble":     {"hex": "#EAF7FA", "roughness": 0.80},
+    "Cloud_Coral":      {"hex": "#F2924E", "roughness": 0.80},
+    "Cloud_CoralOrange":{"hex": "#FFBB78", "roughness": 0.80},
+    "Cloud_CoralPink":  {"hex": "#FFA6BE", "roughness": 0.80},
+    "Cloud_CoralPurple":{"hex": "#CBA9F5", "roughness": 0.80},
+    "Cloud_CoralTeal":  {"hex": "#78E6D6", "roughness": 0.80},
+    "Cloud_Deep":       {"hex": "#B9CCE0", "roughness": 0.80},
+    "Cloud_FishOrange": {"hex": "#FFA06E", "roughness": 0.80},
+    "Cloud_FishYellow": {"hex": "#FFDF7A", "roughness": 0.80},
+    "Cloud_Mist":       {"hex": "#F5FAFE", "roughness": 0.80},
+    "Cloud_Paper":      {"hex": "#F2EAD8", "roughness": 0.80},
+    "Cloud_Plant":      {"hex": "#77B56F", "roughness": 0.80},
+    "Cloud_Platforms":  {"hex": "#FFF8EE", "roughness": 0.80},
+    "Cloud_Rock":       {"hex": "#6E7A82", "roughness": 0.80},
+    "Cloud_Rope":       {"hex": "#C77B4A", "roughness": 0.80},
+    "Cloud_Sand":       {"hex": "#E6E0CC", "roughness": 0.80},
+    "Cloud_Sea":        {"hex": "#EAF3FA", "roughness": 0.80},
+    "Cloud_SeaDeep":    {"hex": "#C8DCEA", "roughness": 0.80},
+    "Cloud_Seabed":     {"hex": "#D2C8AE", "roughness": 0.80},
+    "Cloud_SeabedDeep": {"hex": "#2F5E63", "roughness": 0.80},
+    "Cloud_Seaweed":    {"hex": "#63C98A", "roughness": 0.80},
+    "Cloud_Shade":      {"hex": "#DCE8F4", "roughness": 0.80},
+    "Cloud_Warm":       {"hex": "#FFF8EE", "roughness": 0.80},
+    "Cloud_Water":      {"hex": "#4FD3D8", "roughness": 0.80},
+    "Cloud_WaterDeep":  {"hex": "#1F6F7A", "roughness": 0.80},
+    "Cloud_Waterfall":  {"hex": "#EAF7FA", "roughness": 0.80},
+    "Cloud_White":      {"hex": "#FFFFFF", "roughness": 0.80},
+    "Cloud_WoodDark":   {"hex": "#4E3428", "roughness": 0.80},
+    "Cloud_Yellow":     {"hex": "#E8B23A", "roughness": 0.80},
 }
 
 

@@ -13,7 +13,8 @@
 //                         的 `_Priority` 为准：工厂默认 1、剪影贴片 0）  b = 法线边阈值  a = AA 缩放
 //   SV_Target5  palette   r = 主光档数  g = 抖动标量（0..1，中心 0.5）  b = 边光档数
 //                         a = applyOutline（逐物体描边开关；**屏幕空间描边那一趟读它**）
-//   SV_Target6  rimlight  rgb = 逐物体边缘光色
+//   SV_Target6  rimlight  rgb = 逐物体边缘光色  a = 逐物体边缘光开关（0 = 整件无边缘光，
+//                         v3 `DefaultPass.hlsl:85` 同义；边缘光趟采样后乘它，ARGBHalf 直存不解码）
 //
 // 【为什么在屏幕档而不是艺术画布】v3 的艺术画布 320×180、G-buffer 1600×900 = 画布 × 5 = 它的
 //   **屏幕分辨率**——"几何/G-buffer 就是常规延迟渲染的 G-buffer，全分辨率"，省 fill rate 的是
@@ -71,7 +72,7 @@ Shader "PirateCrew/Pixelart/PixelartObject"
         _BaseMap              ("剪影遮罩（_SPRITE 开时只采样 alpha 裁形状；颜色仍取 _BaseColor）", 2D) = "white" {}
         _Cutoff               ("剪影裁切阈值（alpha &lt; 阈值的纹素整个像素不要）", Range(0.0, 1.0)) = 0.5
 
-        _RimLightColor        ("逐物体边缘光色（黑 = 无边缘光）", Color) = (0, 0, 0, 1)
+        _RimLightColor        ("逐物体边缘光色（黑 = 无边缘光；a = 0 整件关）", Color) = (0, 0, 0, 1)
         _Priority             ("优先级（1 = 可行走地面 / 0 = 遮挡物，描边接触线判定用）", Float) = 0.0
         _OutlinePixels        ("描边开关（&gt;0 ⇒ 本物体的 applyOutline 置位）", Range(0.0, 1.0)) = 1.0
 
@@ -302,9 +303,48 @@ Shader "PirateCrew/Pixelart/PixelartObject"
                 output.shape    = half4(_Priority, 0.0, _NormalEdgeThreshold, _AAScale);
                 output.palette  = half4(_MainLightLevel, DitherValue(input), _NormalEdgeLevel,
                                         _OutlinePixels > 0.5 ? 1.0 : 0.0);
-                output.rimlight = half4(_RimLightColor.rgb, 1.0);
+                output.rimlight = half4(_RimLightColor.rgb, _RimLightColor.a);
                 return output;
             }
+            ENDHLSL
+        }
+
+        // ====================================================================
+        // ShadowCaster —— 实时投影的**几何来源**。
+        //
+        // 【为什么必须有这一条】物体 pass 的 LightMode 是自定义的 `PixelartOpaque`，URP 的
+        // 阴影 collect 只认 `ShadowCaster` pass。此前本 shader 只有 `PixelartOpaque` 一条，
+        // 于是装配器把 `LightShadows.Hard` / `castShadows: true` 全打开也没用：场景里的
+        // 几何**从不写入 shadow map**，着色趟采到的 `shadowAttenuation` 恒为 1——整场只剩
+        // N·L 的面朝向明暗，没有树影/管廊影/檐口影，观感就是"浮在纸上"。
+        // 这一条是把"有阴影"这件事真正接上，不是调参。
+        //
+        // 用 URP 官方 `ShadowCasterPass.hlsl`（含 ApplyShadowBias / 反向 Z / 实例化），
+        // 与项目里其它 URP 材质同一套 bias 口径；本 shader 的物体 pass 语义不变。
+        // ====================================================================
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex   ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            // 与 URP 主光/附加光 punctual 阴影同一分支（点光阴影的 _LightPosition 路径）。
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            // 与 PixelartShading.shader 同一条已知坑：Shadows.hlsl 用 LerpWhiteTo 但不 include
+            // 定义它的 CommonMaterial.hlsl；只在出包（d3d11）暴露。必须显式补在 Shadows 之前。
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             ENDHLSL
         }
     }
