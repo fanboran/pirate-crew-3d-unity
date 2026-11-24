@@ -686,20 +686,31 @@ namespace PirateCrew.Ambient
             if (_levelNumber != 1)
                 return;
 
-            RenderSettings.ambientLight = SkyLevelAmbientColor;
-            RenderSettings.ambientIntensity = SkyLevelAmbientIntensity;
+            ApplySkyLevelAmbient();
             global::PirateCrew.Core.Log.Info("[AmbientDirector] 关卡 1（云端）环境色覆写为天空色 "
                 + "#7E90A3 × 0.85（背光面冷蓝灰，不再是烘焙深棕）。");
+        }
+
+        /// <summary>
+        /// 把环境色写成空中关（第 1 关云端漫步）的那一档。运行期由 <see cref="ApplySkyLevelAmbientOverride"/>
+        /// 按关调用；像素化试点场景的装配器烘场景时也调它——试点的默认观感 = 游戏默认关卡的观感，
+        /// 而默认关卡实际下发给着色的环境色就是这一档（像素化 rig 读的是 <c>ambientLight × 强度</c>，
+        /// 场景烘焙的三色只是占位，见 <c>PixelartCameraRig.PushLightGlobals</c>）。
+        /// </summary>
+        public static void ApplySkyLevelAmbient()
+        {
+            RenderSettings.ambientLight = SkyLevelAmbientColor;
+            RenderSettings.ambientIntensity = SkyLevelAmbientIntensity;
         }
 
         /// <summary>
         /// 空中关环境色。比正午档 #9BABB8 深一档（#7E90A3）：实拍 #9BABB8 把 CellShade
         /// 云台侧壁抬到近白，顶/侧分不开；深到这一档后侧壁落在中蓝灰，白顶仍白。
         /// </summary>
-        static readonly Color SkyLevelAmbientColor = new Color(0.494f, 0.565f, 0.639f, 1f);
+        public static readonly Color SkyLevelAmbientColor = new Color(0.494f, 0.565f, 0.639f, 1f);
 
         /// <summary>空中关环境强度（= 正午档 0.85）。</summary>
-        const float SkyLevelAmbientIntensity = 0.85f;
+        public const float SkyLevelAmbientIntensity = 0.85f;
 
         void SpawnCrabs(AmbientRandom rng)
         {

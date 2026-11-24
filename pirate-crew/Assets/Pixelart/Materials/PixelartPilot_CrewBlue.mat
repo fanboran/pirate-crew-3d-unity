@@ -31,8 +31,16 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailBumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailNoiseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DitherPattern:
-        m_Texture: {fileID: 2800000, guid: e3399c0281140144bafddadaa81438b4, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -40,19 +48,34 @@ Material:
     - _AAScale: 1
     - _BumpScale: 1
     - _Cutoff: 0.5
+    - _DashFrequency: 150
+    - _DashSpeed: 5
+    - _DebugMode: 0
+    - _DetailBumpScale: 0
+    - _DetailNoiseScale: 0.1
+    - _DetailNoiseStrength: 0
     - _DitherMode: 0
     - _DitherPatternSize: 4
     - _DitherStrength: 0.21
-    - _MainLightLevel: 3
+    - _MainLightLevel: 4
     - _Metallic: 0
     - _NormalEdgeLevel: -1
     - _NormalEdgeThreshold: 1
+    - _OutlineAlpha: 1
+    - _OutlineDistanceAttenuation: 0.4
+    - _OutlineExpandMode: 0
     - _OutlinePixels: 1
+    - _OutlineState: 0
+    - _OutlineWidth: 0.01
+    - _OutlineWidthHover: 0.0042
+    - _OutlineWidthSelected: 0.01
     - _Priority: 1
     - _Smoothness: 0
     - _SnapToPixelGrid: 1
     m_Colors:
-    - _BaseColor: {r: 0.34901953, g: 0.5490196, b: 0.8509804, a: 1}
-    - _InkColor: {r: 0.07058824, g: 0.047058824, b: 0.078431375, a: 1}
+    - _BaseColor: {r: 0.2, g: 0.4, b: 1, a: 1}
+    - _OutlineColor: {r: 0.286, g: 0.851, b: 0.839, a: 0}
+    - _OutlineColorHover: {r: 1, g: 1, b: 1, a: 0.22}
+    - _OutlineColorSelected: {r: 0.286, g: 0.851, b: 0.839, a: 0.949}
     - _RimLightColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

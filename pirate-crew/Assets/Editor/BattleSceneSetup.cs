@@ -356,12 +356,11 @@ namespace PirateCrew.EditorTools
         ///         取景/跟随逻辑一行不改），
         ///         主相机退化成"不清屏不画东西"的上屏器；</item>
         ///   <item>两个渲染器索引由装配器查出（Cast / Screen）——**写死数字会在别的机器上错位**；</item>
-        ///   <item>`deriveOrthographicSize = false`：取景归 `BattleCameraDriver`（正交整数档 = 视野档），
-        ///         本路径只管像素网格与着色；</item>
+        ///   <item>rig 参数（像素档 / 米每像素 / 墨线 / 叠加渲染器）与内容转换器走
+        ///         <see cref="PixelartGameCamera.ConfigureRig"/>——游戏内像素化相机口径的唯一落点，
+        ///         像素化试点场景与这里共用；</item>
         ///   <item>第三个渲染器（叠加档）给半透明内容留一条路：本路径放不下混合，
-        ///         少了它 FX / 接触阴影 / 弹道预览会**整类消失**；</item>
-        ///   <item><see cref="PixelartContentConverter"/> 挂在同一个物体上：内容成型后按源材质取色，
-        ///         把还不在本路径上的不透明件就地换成本路径材质（幂等、低频补扫）。</item>
+        ///         少了它 FX / 接触阴影 / 弹道预览会**整类消失**。</item>
         /// </list>
         /// </summary>
         static void InstallPixelartPath(Camera camera, Light sunLight)
@@ -387,32 +386,14 @@ namespace PirateCrew.EditorTools
                     + "——FX / 接触阴影 / 弹道预览在新管线下会看不见。");
             }
 
+            // rig 参数与内容转换器 = 游戏内像素化相机口径（与试点场景共用同一份，见 PixelartGameCamera）。
             var rig = camera.gameObject.AddComponent<PixelartCameraRig>();
-            // 【恒定距离（创始人 2026-10-07 裁决禁多镜头距离）】与像素化试点场景（调试关）同源：
-            // rig 按 CameraFraming.WorldPerPixel 自反推 ortho（deriveOrthographicSize），战斗相机的
-            // 距离自此恒定——驱动只管位置/朝向，取景/聚焦/全景一律不改距离；特写=大图裁切。
-            rig.pixelScale = PirateCrew.CharCamDebug.CharCamDebugController.DefaultPixelScale;
-            rig.worldPerPixel = CameraFraming.WorldPerPixel;
-            rig.deriveOrthographicSize = true;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
-            rig.overlayRendererIndex = overlayIndex;
-            rig.sun = sunLight;
-            rig.inkColor = InkColor;
-
-            camera.gameObject.AddComponent<PixelartContentConverter>();
+            PixelartGameCamera.ConfigureRig(rig, sunLight, castIndex, screenIndex, overlayIndex);
 
             Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：Cast " + castIndex
                 + " / Screen " + screenIndex + " / 叠加 " + overlayIndex
                 + "，像素档 " + rig.pixelScale + "×（创始人习惯档，与调试场同源）。");
         }
-
-        /// <summary>
-        /// 3D 侧墨色：中性近黑 `#0D0D0F`。与 UI 令牌的 INK（`#120C14`，带一点紫）**故意不同**——
-        /// 那个色在面板底色上稳，画在 3D 的蓝灰地面上会读成紫（创始人 2026-09-22 报的就是这个）。
-        /// 值与 `PixelartCameraRig.inkColor` 的默认值同源，这里显式写一遍是为了"装配器写死、看得到"。
-        /// </summary>
-        static readonly Color InkColor = new Color(0.050980f, 0.050980f, 0.058824f, 1f);
 
         static Camera CreateCamera(bool useSkybox)
         {            var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
@@ -421,13 +402,8 @@ namespace PirateCrew.EditorTools
 
             var camera = go.GetComponent<Camera>();
             camera.clearFlags = useSkybox ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-            // 【背景色 = 调试关的深钢蓝（创始人 2026-10-07 裁决：向调试关观感对齐）】
-            // 像素管线清屏用的是本相机的 backgroundColor 字段（天空盒进不了这条路径）——镜头看空处时
-            // 画面底色就是这一笔。目标 #356A95 = 调试关出图里背景的实测值（海面替身 #2E5F84 受光后）。
-            // 【必须 .linear】Cast 颜色目标是**线性** RT，清屏色按原始值写进去、末尾再做 linear→sRGB，
-            // 直接给 sRGB 值会被整体提亮一档（实测 #2E5F84→#76A4BE、旧值 #87B8E0→#C0DDF1，逐值吻合）。
-            // 预补偿后落地才是目标色；漏掉这一步就会"代码改了、颜色还是浅的"。
-            camera.backgroundColor = new Color(0x35 / 255f, 0x6A / 255f, 0x95 / 255f, 1f).linear;
+            // 背景色 = 游戏内像素化相机口径（取值与 .linear 的理由见 PixelartGameCamera.BackgroundColor）。
+            camera.backgroundColor = PixelartGameCamera.BackgroundColor;
             // 正交 + 全场档出厂机位：运行期 BattleCameraDriver.Awake 会切基准档并接管全部写入
             //（near/far 用 CameraFraming 常量；"跨近平面被切一半"由空岛浮件的 NearClipHider 兜底成整件消失）。
             camera.orthographic = true;

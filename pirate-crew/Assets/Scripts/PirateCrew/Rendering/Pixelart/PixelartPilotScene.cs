@@ -16,6 +16,11 @@ namespace PirateCrew.Rendering.Pixelart
     /// 【俯角 30° 是裁决结果】地面轴的屏幕斜率 = sinθ：30° 恰为 0.5 = 横移 2 像素 / 下降 1 像素，
     /// 栅格化出的像素阶梯才是手绘像素等距那种**规则网格**；真等距 35.264°（= 等分 (1,1,1)/√3）
     /// 的斜率是 0.5773，与像素网格无整数比 ⇒ 阶梯长度逐段变化。
+    ///
+    /// 【这里的档位与机位梯子是"出图口径"，不是场景的默认观感】场景打开/进 Play 的默认观感
+    /// （像素密度、底色、光）跟随游戏内 Battle 的口径，落在编辑器侧的装配器
+    /// （`PixelartGameCamera` / `BattleSceneLighting`），本类的 <see cref="PixelScale"/> 与
+    /// 宽/中/近三档只供出图脚本摆评审机位、判据脚本算期望块边长。
     /// </summary>
     public static class PixelartPilotScene
     {
@@ -49,8 +54,9 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>机位到构图中心的距离（正交相机下只影响裁剪，不影响观感）。</summary>
         public const float CameraDistance = 60f;
 
-        /// <summary>构图中心：台阶腰高附近，不是地面（对着地面会把画面压到下半屏）。</summary>
-        public static readonly Vector3 Target = new Vector3(0f, 1.2f, 0f);
+        /// <summary>构图中心：一级台阶的腰高（0.25m）。按它取景时，18m 的台体在游戏内默认取景里
+        /// 上下居中（上下各留约 6% 画面）；对着地面会把台体压到画面下沿、底角贴边。</summary>
+        public static readonly Vector3 Target = new Vector3(0f, 0.25f, 0f);
 
         // ---------------- 机位梯子（按"可见多少米高"给，与分辨率解耦）----------------
         // 一个艺术像素的世界尺寸 = 可见高度 × 档位 ÷ 1080（= 可见高度 ÷ 参考画布高；
@@ -59,7 +65,7 @@ namespace PirateCrew.Rendering.Pixelart
         // wpp 内嵌档数是取景与档位解耦的一半）；而屏幕分辨率越高、艺术像素越多 ⇒
         // 可见范围越大（1080p 看 28m、1440p 看 37m）。
 
-        /// <summary>宽机位：可见 28m 高（1080p 下正交 size 14；场景装配时相机就是这一档）。</summary>
+        /// <summary>宽机位：可见 28m 高（1080p 下正交 size 14）——评审取景，出图脚本摆机位用。</summary>
         public const float WideVisibleMeters = 28f;
 
         /// <summary>中机位：可见 18m 高（正交 size 9）。</summary>
