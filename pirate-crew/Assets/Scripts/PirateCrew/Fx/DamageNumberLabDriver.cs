@@ -41,13 +41,7 @@ namespace PirateCrew.Fx
         const float FallbackViewportY = 0.52f;
         const float FallbackSpawnHeight = 3.0f;
 
-        static readonly (float damage, int maxHealth)[] Hits =
-        {
-            (12f, 100),
-            (20f, 100),
-            (60f, 100),
-            (99f, 100),
-        };
+        static readonly float[] Hits = { 12f, 20f, 60f, 99f };
 
         DamageNumberSpawner _spawner;
         Camera _camera;
@@ -140,13 +134,13 @@ namespace PirateCrew.Fx
             if (_order == null)
                 _order = OrderOnScreenUnits();
 
-            (float damage, int maxHealth) = Hits[_index % Hits.Length];
+            float damage = Hits[_index % Hits.Length];
             PirateBase target = _order != null && _order.Length > 0 ? _order[_index % _order.Length] : null;
             Vector3 position = target != null
                 ? target.transform.position + Vector3.up * SpawnHeight
                 : ResolveFallbackAnchor(_camera, FallbackSpawnHeight);
 
-            _spawner.Spawn(target, position, damage, maxHealth, seed: 97 + _index * 31);
+            _spawner.Spawn(target, position, damage, seed: 97 + _index * 31);
             _index++;
         }
 

@@ -3,23 +3,16 @@ using UnityEngine;
 namespace PirateCrew.Fx
 {
     /// <summary>
-    /// 伤害数字分档：按「本次伤害 / 最大生命」的占比切四档（只影响字号倍率；
-    /// 配色统一走 pixelfx damage-number 的红色渐变）。
-    /// </summary>
-    public enum DamageTier
-    {
-        Light = 0,
-        Normal = 1,
-        Heavy = 2,
-        Critical = 3,
-    }
-
-    /// <summary>
-    /// 单条伤害数字的运动状态（纯 C#，可无头测试）。口径 = pixelfx `ui/damage-number`：
-    ///   · 出字即抛体：上抛初速 175px/s、右偏 34px/s（2/s 指数阻尼）、重力 900px/s²（px→世界 0.04）；
+    /// 单条伤害数字的运动状态（纯 C#，可无头测试）。
+    /// **单位 = 艺术像素**（不是世界单位）：弹跳/重力/上飘全部沿用 pixelfx `ui/damage-number`
+    /// 的原始像素参数，表现层（<see cref="DamageNumberSpawner"/>）落到世界时统一乘
+    /// 「米每艺术像素」（rig 的 <c>UnitSize</c>，逐帧取值）——换分辨率/像素档时字号与轨迹
+    /// 仍钉在同一张艺术像素格上，不随世界定标漂移。
+    /// 口径 = pixelfx `ui/damage-number`：
+    ///   · 出字即抛体：上抛初速 175px/s、右偏 34px/s（2/s 指数阻尼）、重力 900px/s²；
     ///   · 0.389s 落地 → 压扁 0.09s → 以 36% 速度弹起 0.14s 再落定；
     ///   · 缩放弹簧 `s = (2 + 1.4·e^(-22t)·cos(30t)) / 2`：1.7 倍起手收敛到 1.0；
-    ///   · 下落快时纵向拉伸；0.84s 起上飘 0.24 世界单位并线性淡出，1.05s 结束。
+    ///   · 下落快时纵向拉伸；0.84s 起上飘 6px 并线性淡出，1.05s 结束。
     /// </summary>
     public struct DamageNumberMotion
     {
@@ -124,7 +117,7 @@ namespace PirateCrew.Fx
             }
         }
 
-        /// <summary>淡出期上飘（ease-in）。</summary>
+        /// <summary>淡出期上飘（ease-in），单位艺术像素。</summary>
         public float Lift
         {
             get
@@ -150,7 +143,9 @@ namespace PirateCrew.Fx
     }
 
     /// <summary>
-    /// 伤害数字的纯 C# 规则核：分档/字号、pixelfx damage-number 运动参数、文本格式化。
+    /// 伤害数字的纯 C# 规则核：pixelfx damage-number 的运动参数（艺术像素口径）与文本格式化。
+    /// 字号**恒定**（创始人 2026-11-24：不按伤害分档缩放）——字身高 = 字模 7px ×
+    /// <see cref="ArtPxPerFontPixel"/> = 21 艺术像素，纹理像素与艺术像素 1:1。
     /// 表现层（<see cref="DamageNumberSpawner"/>）只负责投影与 sprite 池。
     /// </summary>
     public static class DamageNumberRules
@@ -159,67 +154,26 @@ namespace PirateCrew.Fx
         // 外观
         // ------------------------------------------------------------------
 
-        /// <summary>基础世界高度（档位倍率作用前）。</summary>
-        public const float BaseHeight = 1.40f;
-
-        /// <summary>像素→世界单位换算（640×360 基准画面）。</summary>
-        public const float WorldPerPixel = 0.04f;
-
-        /// <summary>美术渲染的字形像素放大倍数（pixelfx damage-number 用 2）。</summary>
-        public const int ArtScale = 2;
-
-        public const float LightThreshold = 0.15f;
-        public const float NormalThreshold = 0.35f;
-        public const float HeavyThreshold = 0.60f;
+        /// <summary>每个字体像素占的艺术像素数（pixelfx 用 2–3，取 3：数字字身高 7×3 = 21 艺术像素，恒定）。</summary>
+        public const int ArtPxPerFontPixel = 3;
 
         // ------------------------------------------------------------------
-        // 运动参数（pixelfx damage-number 直译，px→世界 0.04）
+        // 运动参数（pixelfx damage-number 原始像素参数，单位：艺术像素）
         // ------------------------------------------------------------------
 
         public const float Lifetime = 1.05f;
-        public const float LaunchUpSpeed = 7.0f;       // 175px/s × 0.04
-        public const float LaunchSideSpeed = 1.36f;    // 34px/s × 0.04
-        public const float Gravity = 36f;              // 900px/s² × 0.04
+        public const float LaunchUpSpeed = 175f;         // px/s
+        public const float LaunchSideSpeed = 34f;        // px/s
+        public const float Gravity = 900f;               // px/s²
         public const float SideDrag = 2f;
         public const float BounceRetain = 0.36f;
         public const float SquashSeconds = 0.09f;
         public const float SquashX = 0.18f;
         public const float SquashY = 0.20f;
-        public const float StretchSpeedThreshold = 4.8f; // 120px/s × 0.04
+        public const float StretchSpeedThreshold = 120f; // px/s
         public const float FadeStart = 0.84f;
         public const float FadeSeconds = 0.17f;
-        public const float LiftDistance = 0.24f;       // 6px × 0.04
-
-        // ------------------------------------------------------------------
-        // 分档
-        // ------------------------------------------------------------------
-
-        public static DamageTier TierFor(float damage, int maxHealth)
-        {
-            if (maxHealth <= 0)
-                return DamageTier.Light;
-
-            float ratio = damage / maxHealth;
-            if (ratio < LightThreshold)
-                return DamageTier.Light;
-            if (ratio < NormalThreshold)
-                return DamageTier.Normal;
-            if (ratio < HeavyThreshold)
-                return DamageTier.Heavy;
-            return DamageTier.Critical;
-        }
-
-        /// <summary>档位倍率（字号）：0.90 / 1.00 / 1.15 / 1.35。</summary>
-        public static float TierScale(DamageTier tier)
-        {
-            switch (tier)
-            {
-                case DamageTier.Light: return 0.90f;
-                case DamageTier.Normal: return 1.00f;
-                case DamageTier.Heavy: return 1.15f;
-                default: return 1.35f;
-            }
-        }
+        public const float LiftDistance = 6f;            // px
 
         public static string Label(float damage)
         {

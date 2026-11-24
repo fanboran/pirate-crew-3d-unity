@@ -1,14 +1,15 @@
-# 伤害数字预览：读 frames.json（真实规则/字形采样），按世界空间 billboard 口径渲染逐帧。
-# 世界 → 画布：PPU=90 画布像素/世界单位；画布 960×540（游戏 UI 画布同量纲）。
+# 伤害数字预览：读 frames.json（真实规则/字形采样），按游戏内同一口径渲染逐帧。
+# 画布 = 艺术画布（1080p·2× 档的 960×540）；数字纹理 1 纹理像素 = 1 画布艺术像素；
+# 运动位移（艺术像素）直接落画布；只有"世界米"入口（出字高度）用艺术像素密度换算。
 import base64, io, json, math, os
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 W, H = 960, 540
-PPU = 90.0
+PX_PER_METER = 36.0  # Battle 默认取景的艺术像素密度（1080p·2× 档，1/0.027778）
 GROUND = 120.0
 CENTER_X = 480.0
-SPAWN_HEIGHT = 1.5  # 出字点 = 角色原点 + 1.5 世界单位
+SPAWN_HEIGHT = 1.5  # 出字点 = 角色原点 + 1.5 世界单位（米）
 
 
 def Y(y_up):
@@ -75,11 +76,10 @@ def main():
 
         for n in frame["numbers"]:
             tex = textures[n["key"]]
-            info = data["textures"][n["key"]]
             # 命中火花/冲击环（pixelfx damage-number 同款装饰）。
             if n["age"] < 0.24:
-                hx = CENTER_X + n["hitX"] * PPU
-                hy = Y(GROUND + SPAWN_HEIGHT * PPU)
+                hx = CENTER_X + n["hitX"] * PX_PER_METER
+                hy = Y(GROUND + SPAWN_HEIGHT * PX_PER_METER)
                 if n["age"] < 0.07:
                     for k in range(9):
                         ang = -math.pi * 0.95 + k / 9 * math.pi * 0.9
@@ -91,15 +91,15 @@ def main():
                     r = 3 + 10 * (1 - (1 - rk) ** 3)
                     d.ellipse([hx - r, hy - r, hx + r, hy + r], outline=(255, 215, 200), width=2)
 
-            # pixelfx 质感：非等比缩放（末端压扁/下落拉伸），底边贴在轨迹点上。
-            aspect = tex.width / tex.height
-            px_w = max(1, round(info["worldHeight"] * PPU * n["sx"] * aspect))
-            px_h = max(1, round(info["worldHeight"] * PPU * n["sy"]))
+            # pixelfx 质感：1 纹理像素 = 1 画布艺术像素；非等比缩放（末端压扁/下落拉伸，瞬态），
+            # 底边贴在轨迹点上。
+            px_w = max(1, round(tex.width * n["sx"]))
+            px_h = max(1, round(tex.height * n["sy"]))
             sprite = tex.resize((px_w, px_h), Image.NEAREST)
             if n["alpha"] < 0.999:
                 sprite.putalpha(sprite.getchannel("A").point(lambda v: int(v * n["alpha"])))
-            px = CENTER_X + n["x"] * PPU
-            py = Y(GROUND + (SPAWN_HEIGHT + n["y"]) * PPU)
+            px = CENTER_X + n["x"]
+            py = Y(GROUND + SPAWN_HEIGHT * PX_PER_METER + n["y"])
             rgba.alpha_composite(sprite, (round(px - sprite.width / 2), round(py - sprite.height)))
         rgba.convert("RGB").save(os.path.join(out, f"f_{i:03d}.png"))
     print("rendered", len(data["frames"]), "frames ->", out)

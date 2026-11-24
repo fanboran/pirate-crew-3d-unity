@@ -5,8 +5,8 @@ using PirateCrew.Fx;
 namespace PirateCrew.Fx.Tests
 {
     /// <summary>
-    /// 伤害数字规则核 + 美术渲染测试（无头可跑）：分档、pixelfx damage-number 抛体/压扁/弹跳/
-    /// 上飘淡出、以及 5×7 字模的渐变/描边/投影像素。
+    /// 伤害数字规则核 + 美术渲染测试（无头可跑）：pixelfx damage-number 抛体/压扁/弹跳/
+    /// 上飘淡出（艺术像素口径）、恒定字号契约，以及 5×7 字模的渐变/描边/投影像素。
     /// </summary>
     [TestFixture]
     public class DamageNumberRulesTests
@@ -15,22 +15,13 @@ namespace PirateCrew.Fx.Tests
         private const float Dt = 1f / 120f;
 
         [Test]
-        public void TierFor_SplitsByDamageRatio()
+        public void MotionUnit_IsArtPixels_AndSizeIsConstant()
         {
-            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(10f, 100));
-            Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(20f, 100));
-            Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(50f, 100));
-            Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(80f, 100));
-            Assert.AreEqual(DamageTier.Light, DamageNumberRules.TierFor(999f, 0));
-
-            Assert.AreEqual(DamageTier.Normal, DamageNumberRules.TierFor(15f, 100));
-            Assert.AreEqual(DamageTier.Heavy, DamageNumberRules.TierFor(35f, 100));
-            Assert.AreEqual(DamageTier.Critical, DamageNumberRules.TierFor(60f, 100));
-
-            Assert.AreEqual(0.90f, DamageNumberRules.TierScale(DamageTier.Light), Eps);
-            Assert.AreEqual(1.00f, DamageNumberRules.TierScale(DamageTier.Normal), Eps);
-            Assert.AreEqual(1.15f, DamageNumberRules.TierScale(DamageTier.Heavy), Eps);
-            Assert.AreEqual(1.35f, DamageNumberRules.TierScale(DamageTier.Critical), Eps);
+            // 恒定字号契约（创始人 2026-11-24）：字身高 = 字模 7 × 每字体像素 3 = 21 艺术像素；
+            // 运动参数是 pixelfx 原始像素值（不是世界单位）。
+            Assert.AreEqual(3, DamageNumberRules.ArtPxPerFontPixel);
+            Assert.AreEqual(175f, DamageNumberRules.LaunchUpSpeed, Eps);
+            Assert.AreEqual(900f, DamageNumberRules.Gravity, Eps);
         }
 
         [Test]
@@ -63,7 +54,7 @@ namespace PirateCrew.Fx.Tests
                 }
             }
 
-            Assert.Greater(peak, 0.6f, "抛物线顶点明显高于出字点");
+            Assert.Greater(peak, 14f, "抛物线顶点明显高于出字点（≈17 艺术像素）");
             Assert.AreEqual(DamageNumberRules.LaunchUpSpeed / DamageNumberRules.Gravity, peakAge, 0.02f);
             Assert.AreEqual(1, m.Hops, "首次落地弹起一次");
 
@@ -112,7 +103,7 @@ namespace PirateCrew.Fx.Tests
             while (m.Age < DamageNumberRules.FadeStart + DamageNumberRules.FadeSeconds - 0.01f)
                 m.Step(Dt);
             Assert.Less(m.Alpha, 0.2f, "临近结束接近透明");
-            Assert.Greater(m.Lift, 0.15f, "淡出期上飘");
+            Assert.Greater(m.Lift, 4f, "淡出期上飘（艺术像素）");
 
             while (!m.Expired)
                 m.Step(Dt);
@@ -120,11 +111,12 @@ namespace PirateCrew.Fx.Tests
         }
 
         [Test]
-        public void Art_RendersGradientOutlineAndShadow()
+        public void Art_RendersAtOneTexelPerArtPixel()
         {
-            Color32[] px = DamageNumberArt.Render("12", 2, out int w, out int h);
-            Assert.Greater(w, 10);
-            Assert.Greater(h, 10);
+            // 1 纹理像素 = 1 艺术像素：纹理尺寸 =（字模 + 2px 描边投影留边）× 每字体像素数。
+            Color32[] px = DamageNumberArt.Render("12", DamageNumberRules.ArtPxPerFontPixel, out int w, out int h);
+            Assert.AreEqual(39, w, "「12」= 3+1 字距+5 字宽 + 2×2 留边 = 13 字体像素 × 3");
+            Assert.AreEqual(33, h, "字模 7 + 2×2 留边 = 11 字体像素 × 3");
             Assert.AreEqual(w * h, px.Length);
 
             int opaque = 0, darkOutline = 0, redFill = 0;

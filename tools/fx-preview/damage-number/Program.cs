@@ -1,10 +1,11 @@
 // 伤害数字独立预览采样器：直接引用本仓 DamageNumberRules/DamageNumberArt 源码，
 // 输出逐帧运动数据 + pixelfx 质感贴图（base64 RGBA，SetPixels32 约定），不启动 Unity。
+// 运动单位 = 艺术像素（与游戏内同一口径，见 DamageNumberRules）。
 using System.Text.Json;
 using PirateCrew.Fx;
 using UnityEngine;
 
-readonly record struct Hit(float T, float Damage, int MaxHealth, int Seed);
+readonly record struct Hit(float T, float Damage, int Seed);
 
 static class Program
 {
@@ -12,9 +13,9 @@ static class Program
     {
         Hit[] hits =
         {
-            new(0.20f, 12f, 100, 7),
-            new(1.00f, 20f, 100, 19),
-            new(1.80f, 60f, 100, 31),
+            new(0.20f, 12f, 7),
+            new(1.00f, 20f, 19),
+            new(1.80f, 60f, 31),
         };
 
         const float fps = 30f;
@@ -26,12 +27,10 @@ static class Program
         foreach (Hit hit in hits)
         {
             string text = DamageNumberRules.Label(hit.Damage);
-            DamageTier tier = DamageNumberRules.TierFor(hit.Damage, hit.MaxHealth);
-            string key = text + "|" + (int)tier;
-            if (textures.ContainsKey(key))
+            if (textures.ContainsKey(text))
                 continue;
 
-            Color32[] pixels = DamageNumberArt.Render(text, DamageNumberRules.ArtScale, out int w, out int h);
+            Color32[] pixels = DamageNumberArt.Render(text, DamageNumberRules.ArtPxPerFontPixel, out int w, out int h);
             var bytes = new byte[pixels.Length * 4];
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -41,13 +40,11 @@ static class Program
                 bytes[i * 4 + 3] = pixels[i].a;
             }
 
-            textures[key] = new
+            textures[text] = new
             {
                 text,
-                tier = (int)tier,
                 w,
                 h,
-                worldHeight = DamageNumberRules.BaseHeight * DamageNumberRules.TierScale(tier),
                 pixels = Convert.ToBase64String(bytes),
             };
         }
@@ -71,10 +68,9 @@ static class Program
                     continue;
 
                 string text = DamageNumberRules.Label(hit.Damage);
-                DamageTier tier = DamageNumberRules.TierFor(hit.Damage, hit.MaxHealth);
                 numbers.Add(new
                 {
-                    key = text + "|" + (int)tier,
+                    key = text,
                     age,
                     hitX = 0f,
                     x = motion.X,

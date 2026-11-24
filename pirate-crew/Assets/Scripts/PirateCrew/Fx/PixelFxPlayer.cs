@@ -27,6 +27,9 @@ namespace PirateCrew.Fx
         {
             _renderer = gameObject.AddComponent<SpriteRenderer>();
             _renderer.sortingOrder = DefaultSortingOrder;
+            // 无光照：不设材质时 URP 给默认受光精灵，场景里没有 2D 光会把特效红阶乘成暗色。
+            if (FxSpriteMaterial.Shared != null)
+                _renderer.material = FxSpriteMaterial.Shared;
         }
 
         /// <summary>开始播放；<paramref name="worldHeight"/> 决定世界尺寸（整帧高）。</summary>
