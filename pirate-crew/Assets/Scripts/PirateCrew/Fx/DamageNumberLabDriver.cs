@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Battle;
 using PirateCrew.Rendering.Pixelart;
@@ -31,7 +32,7 @@ namespace PirateCrew.Fx
         const int WarmupFrames = 45;     // 等关卡建完、船员落位、相机停稳
         const int CaptureFrames = 150;   // 5s @ 30fps
         const float FirstDelay = 0.35f;
-        const float Interval = 0.33f;   // 数字寿命 1.05s ⇒ 同屏常驻 2–3 条，各在各的船员头上
+        const float Interval = 0.5f;    // 数字寿命 1.05s ⇒ 同屏常驻 2–3 条
 
         /// <summary>出字点离船员脚底的高度（世界单位）。船员高约 2m，数字从头顶之上起跳。</summary>
         const float SpawnHeight = 2.2f;
@@ -50,7 +51,7 @@ namespace PirateCrew.Fx
 
         DamageNumberSpawner _spawner;
         Camera _camera;
-        PirateBase[] _units;
+        PirateBase[] _order;
         RenderTexture _rt;
         Texture2D _readback;
         string _dir;
@@ -135,26 +136,54 @@ namespace PirateCrew.Fx
 
             _timer = Interval;
 
-            // 船员是 BattleController 开局生成的，第一次出字时才找（那时一定已经落位）。
-            if (_units == null)
-                _units = FindObjectsByType<PirateBase>(FindObjectsSortMode.None);
+            // 船员是 BattleController 开局生成的，第一次出字时才排（那时一定已经落位）。
+            if (_order == null)
+                _order = OrderOnScreenUnits();
 
             (float damage, int maxHealth) = Hits[_index % Hits.Length];
-            Vector3 position;
-            PirateBase target = null;
-            if (_units != null && _units.Length > 0)
-            {
-                // 逐个船员轮流弹：同屏能看到四档字号各自落在不同人头上。
-                target = _units[_index % _units.Length];
-                position = target.transform.position + Vector3.up * SpawnHeight;
-            }
-            else
-            {
-                position = ResolveFallbackAnchor(_camera, FallbackSpawnHeight);
-            }
+            PirateBase target = _order != null && _order.Length > 0 ? _order[_index % _order.Length] : null;
+            Vector3 position = target != null
+                ? target.transform.position + Vector3.up * SpawnHeight
+                : ResolveFallbackAnchor(_camera, FallbackSpawnHeight);
 
             _spawner.Spawn(target, position, damage, maxHealth, seed: 97 + _index * 31);
             _index++;
+        }
+
+        /// <summary>
+        /// 画面内的船员，按「最左 → 最右 → 次左 → 次右」排：相邻两次出字落在相距最远的两个人头上。
+        /// 两位数的数字比相邻船员的间距还宽，挨着弹会叠成一团；开局蓝队常在画外，画外的不排。
+        /// </summary>
+        PirateBase[] OrderOnScreenUnits()
+        {
+            var onScreen = new List<PirateBase>();
+            foreach (PirateBase unit in FindObjectsByType<PirateBase>(FindObjectsSortMode.None))
+            {
+                if (unit == null)
+                    continue;
+
+                Vector3 viewport = _camera.WorldToViewportPoint(unit.transform.position);
+                if (viewport.z > 0f && viewport.x > 0.12f && viewport.x < 0.88f && viewport.y > 0.25f && viewport.y < 0.85f)
+                    onScreen.Add(unit);
+            }
+
+            onScreen.Sort((a, b) => ViewportX(a).CompareTo(ViewportX(b)));
+
+            var order = new PirateBase[onScreen.Count];
+            int left = 0;
+            int right = onScreen.Count - 1;
+            for (int i = 0; i < order.Length; i++)
+            {
+                bool takeLeft = (i & 1) == 0;
+                order[i] = onScreen[takeLeft ? left++ : right--];
+            }
+
+            return order;
+        }
+
+        float ViewportX(PirateBase unit)
+        {
+            return _camera.WorldToViewportPoint(unit.transform.position).x;
         }
 
         /// <summary>画面里那条高度的视线与「离地 <paramref name="height"/> 的水平面」的交点。</summary>
@@ -187,7 +216,7 @@ namespace PirateCrew.Fx
                 _done = true;
                 PixelartCameraRig rig = _camera.GetComponent<PixelartCameraRig>();
                 Debug.Log(LogTag + " 录制完成：" + _dir
-                    + "\n  弹字 " + _index + " 条，船员 " + (_units != null ? _units.Length : 0) + " 名"
+                    + "\n  弹字 " + _index + " 条，画面内船员 " + (_order != null ? _order.Length : 0) + " 名"
                     + "\n  像素档 " + (rig != null ? rig.PixelScale : 0) + "×，米每艺术像素 "
                     + (rig != null ? rig.UnitSize.ToString("0.000000") : "-"));
                 Finish(0);
