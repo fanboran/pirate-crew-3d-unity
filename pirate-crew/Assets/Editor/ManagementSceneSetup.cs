@@ -4,7 +4,6 @@ using PirateCrew.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 namespace PirateCrew.EditorTools
@@ -50,8 +49,8 @@ namespace PirateCrew.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            CreateCamera(PixelSkin.Theme.Face);   // theme 桌面 = window_face #2C2C30
-            CreateEventSystem();
+            SceneBootstrap.CreateCamera(PixelSkin.Theme.Face);   // theme 桌面 = window_face #2C2C30
+            SceneBootstrap.CreateEventSystem();
 
             Canvas canvas = MenuScreenPrefab.CreateCanvas("CrewManagementCanvas");
             UiScreenBuilder.CrewRefs refs = UiScreenBuilder.BuildCrewManagement(canvas.transform);
@@ -66,8 +65,8 @@ namespace PirateCrew.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            CreateCamera(PixelSkin.Theme.Face);
-            CreateEventSystem();
+            SceneBootstrap.CreateCamera(PixelSkin.Theme.Face);
+            SceneBootstrap.CreateEventSystem();
 
             Canvas canvas = MenuScreenPrefab.CreateCanvas("LevelSelectCanvas");
             UiScreenBuilder.LevelRefs refs = UiScreenBuilder.BuildLevelSelect(canvas.transform);
@@ -79,27 +78,7 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 场景基础件（画布工厂在 MenuScreenPrefab，与三屏烘焙共用）
-        // ------------------------------------------------------------------
-
-        static void CreateEventSystem()
-        {
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-        }
-
-        static Camera CreateCamera(Color clearColor)
-        {
-            var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
-            go.tag = "MainCamera";
-
-            var camera = go.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = clearColor;
-            return camera;
-        }
-
-        // ------------------------------------------------------------------
-        // 保存与 Build Settings
+        // 保存与 Build Settings（相机 / EventSystem 在 SceneBootstrap）
         // ------------------------------------------------------------------
 
         static void SaveScene(Scene scene, string sceneName)

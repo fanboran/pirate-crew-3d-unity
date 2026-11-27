@@ -158,35 +158,17 @@ namespace PirateCrew.EditorTools
         /// <summary>重建特征列表：清空本资产内的全部 feature，只装一个 PostLine feature 并赋材质。</summary>
         static void RebuildFeatures(UniversalRendererData data, Material outline, Material composite, Material upscale)
         {
-            var features = data.rendererFeatures;
-            for (int i = features.Count - 1; i >= 0; i--)
-            {
-                ScriptableRendererFeature feature = features[i];
-                if (feature == null)
-                    continue;
+            // 全部清空（列表内 + 游离子资产）后重装——挂载/列表/map 同步统一走装配原语。
+            RendererFeatureInstaller.RemoveAll(data);
 
-                features.RemoveAt(i);
-                AssetDatabase.RemoveObjectFromAsset(feature);
-                Object.DestroyImmediate(feature, true);
-            }
-
-            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(data)))
-            {
-                if (asset is ScriptableRendererFeature orphan)
+            PostLineRendererFeature created = RendererFeatureInstaller.Ensure<PostLineRendererFeature>(
+                data, nameof(PostLineRendererFeature), feature =>
                 {
-                    AssetDatabase.RemoveObjectFromAsset(orphan);
-                    Object.DestroyImmediate(orphan, true);
-                }
-            }
-
-            var created = (PostLineRendererFeature)ScriptableObject.CreateInstance(typeof(PostLineRendererFeature));
-            created.name = nameof(PostLineRendererFeature);
-            created.SetActive(true);
-            created.settings.outlineMaterial = outline;
-            created.settings.compositeMaterial = composite;
-            created.settings.upscaleMaterial = upscale;
-            AssetDatabase.AddObjectToAsset(created, data);
-            data.rendererFeatures.Add(created);
+                    feature.SetActive(true);
+                    feature.settings.outlineMaterial = outline;
+                    feature.settings.compositeMaterial = composite;
+                    feature.settings.upscaleMaterial = upscale;
+                });
 
             EditorUtility.SetDirty(created);
             EditorUtility.SetDirty(data);

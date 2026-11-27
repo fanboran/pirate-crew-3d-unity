@@ -325,14 +325,10 @@ namespace PirateCrew.UI
             }
         }
 
-        /// <summary>铺满父容器（可选内边距）。</summary>
+        /// <summary>铺满父容器（可选内边距）；实现与锚点/偏移语义在 <see cref="UiKit.Stretch"/>。</summary>
         public static void Stretch(RectTransform rect, float padding = 0f)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = new Vector2(padding, padding);
-            rect.offsetMax = new Vector2(-padding, -padding);
+            UiKit.Stretch(rect, padding);
         }
 
         /// <summary>按锚点 + 尺寸摆放（anchoredPosition 相对锚点）。</summary>

@@ -85,7 +85,7 @@ namespace PirateCrew.EditorTools
                 return;
             }
 
-            int removed = RemoveExistingFeatures(rendererData, ssaoType);
+            int removed = RendererFeatureInstaller.RemoveAll(rendererData, ssaoType);
             InstallSsaoFeature(rendererData, ssaoType);
 
             EditorUtility.SetDirty(rendererData);
@@ -114,53 +114,12 @@ namespace PirateCrew.EditorTools
                 return;
             }
 
-            int removed = RemoveExistingFeatures(rendererData, ssaoType);
+            int removed = RendererFeatureInstaller.RemoveAll(rendererData, ssaoType);
             EditorUtility.SetDirty(rendererData);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             Debug.Log("[BalancedSsaoInstaller] SSAO 卸载完成 -> " + RendererPath + "，移除 " + removed + " 个实例。");
-        }
-
-        /// <summary>
-        /// 移除同类 Feature 与游离子资产，返回移除数。列表内的先出列再卸子资产，
-        /// 列表外但已序列化成子资产的（此前接线残留）也一并清掉，防止反复运行堆积孤儿对象。
-        /// </summary>
-        static int RemoveExistingFeatures(UniversalRendererData rendererData, Type ssaoType)
-        {
-            int removed = 0;
-            var features = rendererData.rendererFeatures;
-
-            if (features != null)
-            {
-                for (int i = features.Count - 1; i >= 0; i--)
-                {
-                    var feature = features[i];
-                    if (feature == null || feature.GetType() != ssaoType)
-                        continue;
-
-                    features.RemoveAt(i);
-                    AssetDatabase.RemoveObjectFromAsset(feature);
-                    UnityEngine.Object.DestroyImmediate(feature, true);
-                    removed++;
-                }
-            }
-
-            // 清理不在列表里的孤儿子资产（LoadAllAssetsAtPath 会把主资产与所有子资产都给回来）。
-            var allAssets = AssetDatabase.LoadAllAssetsAtPath(RendererPath);
-            foreach (var asset in allAssets)
-            {
-                if (asset == null || asset.GetType() != ssaoType)
-                    continue;
-                if (features != null && features.Contains((ScriptableRendererFeature)asset))
-                    continue; // 上一段已经处理过的情况（理论到不了，防御性判断）
-
-                AssetDatabase.RemoveObjectFromAsset(asset);
-                UnityEngine.Object.DestroyImmediate(asset, true);
-                removed++;
-            }
-
-            return removed;
         }
 
         /// <summary>创建 SSAO Feature、钉 settings、回填包内资源引用并挂载入列。</summary>
@@ -177,9 +136,8 @@ namespace PirateCrew.EditorTools
 
             feature.SetActive(true);
 
-            // 作为渲染器资产的子资产保存，引用才能随资产持久化（同 UrpRendererFeatureRetire）。
-            AssetDatabase.AddObjectToAsset(feature, rendererData);
-            rendererData.rendererFeatures.Add(feature);
+            // 作为渲染器资产的子资产保存 + 同步特征列表/map，引用才能随资产持久化。
+            RendererFeatureInstaller.Add(rendererData, feature);
         }
 
         /// <summary>

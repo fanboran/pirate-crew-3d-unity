@@ -67,7 +67,7 @@ namespace PirateCrew.EditorTools
             {
                 WeaponStats stats = all[i];
                 string path = WeaponsFolder + "/" + stats.DisplayName + ".asset";
-                WeaponDefinition asset = EnsureAsset<WeaponDefinition>(path);
+                WeaponDefinition asset = SceneBootstrap.EnsureAsset<WeaponDefinition>(path);
                 asset.Apply(stats);
                 EditorUtility.SetDirty(asset);
                 manifest.Add("  [武器] " + path);
@@ -86,7 +86,7 @@ namespace PirateCrew.EditorTools
             {
                 string symbol = symbols[i];
                 string path = CrewsFolder + "/" + symbol + ".asset";
-                CrewDefinition asset = EnsureAsset<CrewDefinition>(path);
+                CrewDefinition asset = SceneBootstrap.EnsureAsset<CrewDefinition>(path);
                 // 初始武器因关卡而异（见 LevelUnit.initialWeapons），故 asset 层留空栈。
                 asset.Apply(symbol, CrewCatalog.TeamIndexOf(symbol), CrewCatalog.SharedStats, new List<WeaponStack>());
                 EditorUtility.SetDirty(asset);
@@ -102,27 +102,15 @@ namespace PirateCrew.EditorTools
         static void GenerateBalance(List<string> manifest)
         {
             string path = BalanceFolder + "/BalanceConfig.asset";
-            BalanceConfig asset = EnsureAsset<BalanceConfig>(path);
+            BalanceConfig asset = SceneBootstrap.EnsureAsset<BalanceConfig>(path);
             asset.ApplyDefaults();
             EditorUtility.SetDirty(asset);
             manifest.Add("  [平衡] " + path);
         }
 
         // ------------------------------------------------------------------
-        // 幂等资产生成辅助
+        // 幂等资产生成辅助（资产复用/新建在 <see cref="SceneBootstrap.EnsureAsset{T}"/>）
         // ------------------------------------------------------------------
-
-        /// <summary>路径已有资产则复用，否则新建并落盘。返回可继续覆盖字段的实例。</summary>
-        static T EnsureAsset<T>(string path) where T : ScriptableObject
-        {
-            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (asset != null)
-                return asset;
-
-            asset = ScriptableObject.CreateInstance<T>();
-            AssetDatabase.CreateAsset(asset, path);
-            return asset;
-        }
 
         /// <summary>确保文件夹存在：父目录不存在时先递归建父目录，再建自己。</summary>
         static void EnsureFolder(string path)
