@@ -22,7 +22,8 @@ namespace PirateCrew.Rendering
     /// 这些量 rig 与后处理链两侧都有人读。各起一套名字就会出现"同一个物理量两个全局"：一边推了
     /// 另一边没推、shader 读错一套都不报错。所以同一全局只有一个名字、一个字面量：
     /// <c>CanvasWidthId</c>/<c>CanvasHeightId</c> 只是 <c>RTWidthId</c>/<c>RTHeightId</c> 的别名。
-    /// rig 在场时它每帧已推过一遍，feature 再推一遍是幂等的；无 rig 时由 feature 兜底。
+    /// 【推送归属】rig 在场且渲染的就是它自己的相机时由 rig 单推（Update 每帧下发）；SceneView /
+    /// 无 rig 镜头由后处理链兜底——兜底写的是同一组全局，不另起名字，也不在两侧各留一份推导。
     /// </summary>
     public static class RenderGlobals
     {

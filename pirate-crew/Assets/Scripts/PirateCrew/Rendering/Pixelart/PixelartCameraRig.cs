@@ -40,24 +40,23 @@ namespace PirateCrew.Rendering.Pixelart
             + "打开后 Game 视图不按 Play 也是实机取景；正式场景保持关闭，播放时照常运行。")]
         public bool runInEditMode;
 
+        // 档位域与换算的**唯一实现**在 PixelScaleContract（纯 C#，无头可测）；
+        // 这里的同名常量/方法保留为对外入口，外部调用方与既有测试不用改签名。
+
         /// <summary>像素比例档下限（1:2）——创始人 2026-09-24 裁决：滚轮只在 1:2–1:5 间步进。</summary>
-        public const int PixelScaleMin = 2;
+        public const int PixelScaleMin = PixelScaleContract.PixelScaleMin;
         /// <summary>像素比例档上限（1:5）。</summary>
-        public const int PixelScaleMax = 5;
+        public const int PixelScaleMax = PixelScaleContract.PixelScaleMax;
         /// <summary>默认档（1:2）。</summary>
-        public const int PixelScaleDefault = 2;   // 2×+拉远超采样口径(见 PixelScaleStore.ScaleDefault 同源注释);CharCamDebugController 的调试档独立于本默认
+        public const int PixelScaleDefault = PixelScaleContract.PixelScaleDefault;   // 2×+拉远超采样口径(见 PixelScaleStore.ScaleDefault 同源注释);CharCamDebugController 的调试档独立于本默认
 
         /// <summary>
-        /// 像素比例档步进（纯函数，无头可测）：当前档 ±1 步，钳在
+        /// 像素比例档步进（委托 <see cref="PixelScaleContract.StepPixelScale"/>）：当前档 ±1 步，钳在
         /// [<see cref="PixelScaleMin"/>, <see cref="PixelScaleMax"/>]；已在端点再同向步进返回原值。
         /// </summary>
         public static int SteppedPixelScale(int current, int direction)
         {
-            if (direction > 0)
-                return Mathf.Min(current + 1, PixelScaleMax);
-            if (direction < 0)
-                return Mathf.Max(current - 1, PixelScaleMin);
-            return current;
+            return PixelScaleContract.StepPixelScale(current, direction);
         }
 
         /// <summary>
@@ -78,12 +77,12 @@ namespace PirateCrew.Rendering.Pixelart
             return true;
         }
 
-        /// <summary>worldPerPixel 换算的参考屏幕高（1080p 口径；<see cref="WorldPerPixelFor"/> 的分母）。</summary>
-        public const int ReferenceScreenHeight = 1080;
+        /// <summary>worldPerPixel 换算的参考屏幕高（1080p 口径；<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名）。</summary>
+        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>
-        /// 「可见多少米 → 一个艺术像素多少米」的换算（**纯函数，无头可测**；全仓唯一换算式）：
-        /// <c>wpp = 可见米数 × pixelScale ÷ 1080</c>。
+        /// 「可见多少米 → 一个艺术像素多少米」的换算（委托 <see cref="PixelScaleContract.WorldPerPixelFor"/>，
+        /// 全仓唯一换算式）：<c>wpp = 可见米数 × pixelScale ÷ 1080</c>。
         ///
         /// 【为什么 wpp 要内嵌档数】本 rig 的取景推导是「可见世界高度 = (屏幕高 ÷ k) × wpp」。
         /// wpp 按上式带上 k 之后，屏高恒定时可见高度 = 可见米数 × 屏幕高 ÷ 1080——
@@ -93,7 +92,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// </summary>
         public static float WorldPerPixelFor(float visibleMeters, int pixelScale)
         {
-            return visibleMeters * Mathf.Max(1, pixelScale) / ReferenceScreenHeight;
+            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
         }
 
         /// <summary>
@@ -170,14 +169,15 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>本帧采用的像素化档位。</summary>
         public int PixelScale { get { return _chosenScale; } }
 
-        /// <summary>1 艺术像素的世界长度（= 2×正交size ÷ 艺术画布高）。物体级吸附也用它。</summary>
+        /// <summary>1 艺术像素的世界长度（= 2×正交size ÷ 艺术画布高，算式见
+        /// <see cref="PixelScaleContract.WorldPerPixelForCanvas"/>）。物体级吸附也用它。</summary>
         public float UnitSize
         {
             get
             {
                 if (_screenCamera == null || RenderHeight <= 0)
                     return 0f;
-                return _screenCamera.orthographicSize * 2f / RenderHeight;
+                return PixelScaleContract.WorldPerPixelForCanvas(RenderHeight, _screenCamera.orthographicSize);
             }
         }
 
@@ -302,7 +302,7 @@ namespace PirateCrew.Rendering.Pixelart
             // （k 2→3 时可见 32m→21.3m）——按 k新/k旧 就地重写补齐。只在 derive 模式下做
             // （见 RescaleWorldPerPixelForScaleChange）；域外写点（调试场/出图脚本）改档时
             // 本来就按新档重写 wpp，不走这条分支，不会二次补偿。
-            int contractScale = Mathf.Clamp(Core.PixelScaleState.Unit, PixelScaleMin, PixelScaleMax);
+            int contractScale = PixelScaleContract.ClampPixelScale(Core.PixelScaleState.Unit);
             if (pixelScale != contractScale)
             {
                 RescaleWorldPerPixelForScaleChange(pixelScale, contractScale);
@@ -325,7 +325,8 @@ namespace PirateCrew.Rendering.Pixelart
             // 【RenderHeight>0 守卫】尺寸算不出来时推导会得出 0 正交、视锥退化，
             // 引擎鼠标探测逐帧报 "Screen position out of view frustum"。
             if (deriveOrthographicSize && RenderHeight > 0)
-                _screenCamera.orthographicSize = RenderHeight * worldPerPixel * 0.5f;
+                _screenCamera.orthographicSize =
+                    PixelScaleContract.OrthographicSizeForCanvas(RenderHeight, worldPerPixel);
 
             LogScaleMapping();
             PushLightGlobals();
@@ -340,7 +341,8 @@ namespace PirateCrew.Rendering.Pixelart
         /// **全屏看着"像素不齐"、放大到 1:1 或整数倍看却是干净的**（创始人报过这个症状）。
         ///
         /// 【画布 = 屏幕 ÷ pixelScale】取法确定，不依赖屏幕是否被整除——于是上采样做整数倍放大时
-        /// "屏幕块中心"与"画布像素中心"是同一个点。
+        /// "屏幕块中心"与"画布像素中心"是同一个点。算式本体在
+        /// <see cref="PixelScaleContract.TargetCanvas"/>（本方法只负责取目标尺寸与记日志字段）。
         /// </summary>
         public void ComputeTargetSize(out int width, out int height)
         {
@@ -348,26 +350,20 @@ namespace PirateCrew.Rendering.Pixelart
             // 就是后台缓冲；相机被渲到固定 RT 时（离线抓帧等）网格跟 RT 尺寸走——否则小后台缓冲
             // 反推的网格被拉伸到大 RT 上，块凭空粗化（抓帧实测 9×6）。
             RenderTexture pixelTarget = _screenCamera != null ? _screenCamera.targetTexture : null;
-            int screenWidth = pixelTarget != null
-                ? Mathf.Max(2, pixelTarget.width)
-                : Mathf.Max(2, Screen.width);
-            int screenHeight = pixelTarget != null
-                ? Mathf.Max(2, pixelTarget.height)
-                : Mathf.Max(2, Screen.height);
-            int k = Mathf.Max(1, pixelScale);
+            int targetWidth = pixelTarget != null ? pixelTarget.width : Screen.width;
+            int targetHeight = pixelTarget != null ? pixelTarget.height : Screen.height;
 
-            int exactWidth = screenWidth / k * k;
-            int exactHeight = screenHeight / k * k;
+            CanvasMetrics canvas = PixelScaleContract.TargetCanvas(targetWidth, targetHeight, pixelScale);
 
-            _chosenScale = k;
-            _screenWidth = screenWidth;
-            _screenHeight = screenHeight;
-            _residualX = screenWidth - exactWidth;
-            _residualY = screenHeight - exactHeight;
-            _exactScale = _residualX == 0 && _residualY == 0;
+            _chosenScale = canvas.Scale;
+            _screenWidth = canvas.SourceWidth;
+            _screenHeight = canvas.SourceHeight;
+            _residualX = canvas.ResidualX;
+            _residualY = canvas.ResidualY;
+            _exactScale = canvas.IsExact;
 
-            width = Mathf.Max(2, screenWidth / k);
-            height = Mathf.Max(2, screenHeight / k);
+            width = canvas.Width;
+            height = canvas.Height;
         }
 
         void SetCanvasSize(int width, int height)
@@ -509,19 +505,30 @@ namespace PirateCrew.Rendering.Pixelart
             Shader.SetGlobalFloat(RenderGlobals.SamplingScaleId, _chosenScale);
         }
 
+        /// <summary>
+        /// 主光方向与颜色的**唯一推导**（rig 每帧下发、feature 的无 rig 兜底共用同一份算式）：
+        /// 方向 = 指向光源（Unity 的 forward 是光行进方向，取反）；颜色 = 光色 × (光强 × 亮度倍率)。
+        /// <paramref name="sunSource"/> 为空（含被销毁）时退回 <see cref="RenderSettings.sun"/>；
+        /// 仍为空则给「向上 + 白」，与旧兜底值一致。
+        /// </summary>
+        public static void MainLightFor(Light sunSource, float intensityMultiplier,
+            out Vector3 direction, out Color color)
+        {
+            direction = Vector3.up;
+            color = Color.white;
+
+            Light light = sunSource != null ? sunSource : RenderSettings.sun;
+            if (light == null)
+                return;
+
+            direction = -light.transform.forward;
+            color = light.color * (light.intensity * intensityMultiplier);
+        }
+
         /// <summary>下发主光/环境光（每帧；色带数学只有这几个光照量）。</summary>
         public void PushLightGlobals()
         {
-            Light light = sun != null ? sun : RenderSettings.sun;
-            Vector3 lightDir = Vector3.up;
-            Color lightColor = Color.white;
-
-            if (light != null)
-            {
-                // 指向光源（着色用 saturate(dot(L, N))）：Unity 的 forward 是光行进方向，取反。
-                lightDir = -light.transform.forward;
-                lightColor = light.color * (light.intensity * lightIntensity);
-            }
+            MainLightFor(sun, lightIntensity, out Vector3 lightDir, out Color lightColor);
 
             // 【环境色 = RenderSettings.ambientLight × ambientIntensity，不再读烘焙三色】
             // AmbientDirector 的档位预设把"暗面亮度旋钮"写在 ambientLight（见

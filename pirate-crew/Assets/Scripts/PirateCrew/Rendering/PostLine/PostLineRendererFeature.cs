@@ -39,7 +39,8 @@ namespace PirateCrew.Rendering.PostLine
         [System.Serializable]
         public class Settings
         {
-            [Header("低分辨率画布（仅无 rig 时生效；有 rig 时画布 = 屏幕 ÷ rig.PixelScale）")]
+            [Header("低分辨率画布（档位仅无 rig 时生效；有 rig 时档位 = rig.PixelScale，"
+                + "画布 = 当前渲染相机的目标尺寸 ÷ 档位）")]
             [Tooltip("一个画布像素占几个屏幕像素。rig 在场时以 rig.PixelScale 为准（同一张画布口径），"
                 + "本字段只在 PostLine 渲染器挂在无 rig 的独立相机上时兜底。")]
             [Min(1)] public int canvasPixelScale = PixelartCameraRig.PixelScaleDefault;
@@ -248,11 +249,18 @@ namespace PirateCrew.Rendering.PostLine
 
             /// <summary>
             /// 每帧全局下发（光族 / 尺寸族）+ 描边参数族推给遮罩材质；出参为画布尺寸。
-            /// rig 在场时 rig 是尺寸单源（画布 = 屏幕 ÷ rig.PixelScale）；无 rig 时按相机目标尺寸 ÷ 设置档位
-            /// 自推（§8：本仓口径"锁 pixelScale 整数倍"），此时档位 = 屏幕高 ÷ 画布高。
+            ///
+            /// 【推送归属】rig 在场且**当前相机就是 rig 的屏幕相机**时，光族与尺寸族由 rig 在
+            /// <c>Update</c> 里单推（<c>PushLightGlobals</c>），本趟不再各推导一份、也不再重复写；
+            /// rig 缺位（SceneView / 无 rig 镜头 / rig 未就绪）时本趟兜底。
+            ///
+            /// 【SceneView 尺寸】兜底一律按**当前渲染相机**的 target descriptor ÷ 档位算画布/取样，
+            /// 不用 rig 缓存的游戏视口尺寸——两者视口不同，套游戏视口会让取样点整体偏。
+            /// 兜底写出的尺寸族在链尾由 <see cref="RestoreRigSizeGlobals"/> 写回 rig 的单推值，
+            /// 防止排在后面的游戏相机读到 SceneView 尺寸。
             /// </summary>
             void PushFrameGlobals(CommandBuffer cmd, ref RenderingData renderingData,
-                out int canvasWidth, out int canvasHeight)
+                out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore)
             {
                 // 物体编号登记：每帧一调（内部按 Time.frameCount 节流，多相机重复调用安全）——
                 // 产出 _OutlineProps 全局表 + 逐渲染器 _OutlineId（降采样与描边两趟都读）。
@@ -261,24 +269,39 @@ namespace PirateCrew.Rendering.PostLine
                 Camera camera = renderingData.cameraData.camera;
                 PixelartCameraRig rig = RenderGlobals.ActiveRig;
                 RenderTextureDescriptor sourceDescriptor = renderingData.cameraData.cameraTargetDescriptor;
-                int samplingScale;
 
-                if (rig != null && rig.IsReady && rig.RenderWidth > 1)
+                // rig 只对它自己的相机单推；其余相机一律走本链兜底。
+                bool rigOwnsCamera = rig != null && rig.IsReady && rig.RenderWidth > 1
+                    && rig.ScreenCamera == camera;
+                rigToRestore = null;
+
+                int samplingScale;
+                if (rigOwnsCamera)
                 {
-                    // rig 维护的画布 = 屏幕 ÷ rig.PixelScale（"锁整数倍"口径，ComputeTargetSize）。
+                    // 游戏相机：画布与档位读 rig 的单推值（与 Update 下发的是同一对数字）。
                     canvasWidth = rig.RenderWidth;
                     canvasHeight = rig.RenderHeight;
                     samplingScale = Mathf.Max(1, rig.PixelScale);
                 }
                 else
                 {
-                    samplingScale = Mathf.Max(1, m_Settings.canvasPixelScale);
-                    canvasWidth = Mathf.Max(2, sourceDescriptor.width / samplingScale);
-                    canvasHeight = Mathf.Max(2, sourceDescriptor.height / samplingScale);
+                    // 档位跟随 rig（全场景同一档）；完全没有 rig 才用本 feature 的设置兜底。
+                    samplingScale = Mathf.Max(1, rig != null ? rig.PixelScale : m_Settings.canvasPixelScale);
+
+                    // 画布 = **当前渲染相机**的目标尺寸 ÷ 档位（算式单源在 PixelScaleContract）。
+                    CanvasMetrics canvas = PixelScaleContract.TargetCanvas(
+                        sourceDescriptor.width, sourceDescriptor.height, samplingScale);
+                    canvasWidth = canvas.Width;
+                    canvasHeight = canvas.Height;
+
+                    // 链尾要把 rig 的单推值写回全局（全局跨相机共享，见方法注释）。
+                    if (rig != null && rig.IsReady)
+                        rigToRestore = rig;
                 }
 
                 // 全分辨率源尺寸：源色/深度/法线/编号四张纹理同一张尺寸（URP14 的 DepthNormal
                 // 预通道与相机色目标共用同一描述符），降采样与描边按纹素中心读它们时换 uv 用。
+                // 这是本链私有量，不属于 rig/feature 两侧重复推导的那组，任何相机都按自己的目标写。
                 cmd.SetGlobalFloat(SourceWidthId, sourceDescriptor.width);
                 cmd.SetGlobalFloat(SourceHeightId, sourceDescriptor.height);
 
@@ -288,36 +311,39 @@ namespace PirateCrew.Rendering.PostLine
                 cmd.SetGlobalFloat(ObjectAwareId, m_Settings.objectAware ? 1f : 0f);
                 cmd.SetGlobalFloat(RimLightSwitchId, m_Settings.rimLight ? 1f : 0f);
 
-                // 可视正交高 ÷ 画布高（与 rig.UnitSize 同式）。PostLine 只承诺正交取景；
-                // 透视相机下该口径失真，但这只影响下游吸附件的精度，不影响本链正确性。
-                float unitSize = camera.orthographicSize * 2f / canvasHeight;
-
-                // 主光：rig 有 sun 用 sun，否则场景烘焙主光。
-                // 方向/颜色换算与 rig.PushLightGlobals 同口径（forward 取反 = 指向光源；
-                // 全局色显式 .linear——不赌全局颜色的隐式转换路径）。
-                Light light = rig != null && rig.sun != null ? rig.sun : RenderSettings.sun;
-                Vector3 lightDir = Vector3.up;
-                Color lightColor = Color.white;
-                if (light != null)
+                if (!rigOwnsCamera)
                 {
-                    lightDir = -light.transform.forward;
-                    float intensity = light.intensity * (rig != null ? rig.lightIntensity : 1f);
-                    lightColor = light.color * intensity;
-                }
-                Color linearColor = lightColor.linear;
+                    // 可视正交高 ÷ 画布高（与 rig.UnitSize 同式，算式在 PixelScaleContract）。
+                    // PostLine 只承诺正交取景；透视相机下该口径失真，但这只影响下游吸附件的精度，
+                    // 不影响本链正确性。
+                    float unitSize = PixelScaleContract.WorldPerPixelForCanvas(
+                        canvasHeight, camera.orthographicSize);
 
-                cmd.SetGlobalVector(RenderGlobals.LightDirId, new Vector4(lightDir.x, lightDir.y, lightDir.z, 0f));
-                cmd.SetGlobalVector(RenderGlobals.LightColorId, new Vector4(linearColor.r, linearColor.g, linearColor.b, linearColor.a));
+                    // 主光：rig 已就绪时它 Update 里已推过同一组全局（SceneView 也吃那一份），不重复；
+                    // 无 rig（或 rig 未就绪）才按同一推导兜底——推导本体只在 PixelartCameraRig.MainLightFor。
+                    if (rig == null || !rig.IsReady)
+                    {
+                        PixelartCameraRig.MainLightFor(
+                            rig != null ? rig.sun : null,
+                            rig != null ? rig.lightIntensity : 1f,
+                            out Vector3 lightDir, out Color lightColor);
+                        Color linearColor = lightColor.linear;
+                        cmd.SetGlobalVector(RenderGlobals.LightDirId,
+                            new Vector4(lightDir.x, lightDir.y, lightDir.z, 0f));
+                        cmd.SetGlobalVector(RenderGlobals.LightColorId,
+                            new Vector4(linearColor.r, linearColor.g, linearColor.b, linearColor.a));
+                    }
+
+                    cmd.SetGlobalFloat(RenderGlobals.UnitSizeId, unitSize);
+                    cmd.SetGlobalFloat(RenderGlobals.CanvasWidthId, canvasWidth);
+                    cmd.SetGlobalFloat(RenderGlobals.CanvasHeightId, canvasHeight);
+                    cmd.SetGlobalFloat(RenderGlobals.SamplingScaleId, samplingScale);
+                }
 
                 // 环境光 + 云影：ToonLit 的默认分支直接读这两族全局，缺省时环境 = 0（未受光面全黑）、
-                // 云影 = 1（无影）。参照库由 DayNightCycleManager / CloudShadowManager 下发；
-                // 本仓固定光照，不搬昼夜系统，由本链每帧兜底（见 PostLineEnvironment 头注）。
+                // 云影 = 1（无影）。rig 不推这一族，任何相机路径都由本链每帧兜底
+                // （见 PostLineEnvironment 头注）。
                 PostLineEnvironment.Push(cmd);
-
-                cmd.SetGlobalFloat(RenderGlobals.UnitSizeId, unitSize);
-                cmd.SetGlobalFloat(RenderGlobals.CanvasWidthId, canvasWidth);
-                cmd.SetGlobalFloat(RenderGlobals.CanvasHeightId, canvasHeight);
-                cmd.SetGlobalFloat(RenderGlobals.SamplingScaleId, samplingScale);
 
                 // 描边参数族：Settings 是普通序列化字段、没有变更检测，对齐参照 PRF 每帧 SetFloat。
                 // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——它由相机 snap 侧
@@ -336,6 +362,19 @@ namespace PirateCrew.Rendering.PostLine
                     // 棱线压暗（模式 1 专用；名字契约在本类，见文件头新增字面量一节）。
                     m_Outline.SetFloat(CreaseDarkenId, m_Settings.creaseDarken);
                 }
+            }
+
+            /// <summary>
+            /// 把 rig 每帧单推的尺寸族写回 shader 全局（兜底相机渲染完后调用）。
+            /// 全局跨相机共享：SceneView 的兜底值若留到游戏相机的渲染趟，游戏相机会读到错画布
+            /// （本链采样、ToonLit 的抖动索引都读这几个量）。写回的是 rig 的既有单推值，不是新推导。
+            /// </summary>
+            static void RestoreRigSizeGlobals(CommandBuffer cmd, PixelartCameraRig rig)
+            {
+                cmd.SetGlobalFloat(RenderGlobals.RTWidthId, rig.RenderWidth);
+                cmd.SetGlobalFloat(RenderGlobals.RTHeightId, rig.RenderHeight);
+                cmd.SetGlobalFloat(RenderGlobals.UnitSizeId, rig.UnitSize);
+                cmd.SetGlobalFloat(RenderGlobals.SamplingScaleId, Mathf.Max(1, rig.PixelScale));
             }
 
             public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
@@ -362,7 +401,8 @@ namespace PirateCrew.Rendering.PostLine
                 CommandBuffer cmd = CommandBufferPool.Get();
                 using (new ProfilingScope(cmd, profilingSampler))
                 {
-                    PushFrameGlobals(cmd, ref renderingData, out int canvasWidth, out int canvasHeight);
+                    PushFrameGlobals(cmd, ref renderingData,
+                        out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore);
                     EnsureCanvasTargets(renderingData.cameraData.cameraTargetDescriptor, canvasWidth, canvasHeight);
 
                     // ---- Pass0 CopyColor：**可省**（参照库的 _ColorCopy 快照没有移植）。
@@ -423,6 +463,11 @@ namespace PirateCrew.Rendering.PostLine
                     {
                         Blitter.BlitCameraTexture(cmd, m_LowResComposite, cameraColor, 0f, false);
                     }
+
+                    // ---- 兜底尺寸族归还：本趟若是 rig 名外的相机（SceneView / 第二镜头），
+                    // 链尾把 rig 的单推值写回全局，排在后面的游戏相机不会读到本相机的画布尺寸。
+                    if (rigToRestore != null)
+                        RestoreRigSizeGlobals(cmd, rigToRestore);
                 }
 
                 context.ExecuteCommandBuffer(cmd);
