@@ -237,9 +237,11 @@ namespace PirateCrew.SceneArt.CloudSea
             ParticleSystem.VelocityOverLifetimeModule velocity = ps.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = 2.2f;
+            // 三轴必须**同一种曲线模式**，否则 Unity 每帧报 "Particle Velocity curves must all
+            // be in the same mode"（历史日志一局刷数千条）。x/z 用双常数写等值对，数值与原来的常数相同。
+            velocity.x = new ParticleSystem.MinMaxCurve(2.2f, 2.2f);
             velocity.y = new ParticleSystem.MinMaxCurve(-rainSpeedMax, -rainSpeedMin);
-            velocity.z = 1.6f;
+            velocity.z = new ParticleSystem.MinMaxCurve(1.6f, 1.6f);
 
             ParticleSystem.EmissionModule emission = ps.emission;
             emission.rateOverTime = budget / lifetime;                   // 稳态存活数 ≈ 预算
