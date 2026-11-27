@@ -204,7 +204,7 @@ namespace PirateCrew.UI
             RectTransform row = CreateRect("Row" + index, container);
             // 【行宽 = 容器宽，铁律】父容器挂 VBox 列表时行宽必须交给布局组接管并铺满——
             // 新建 RectTransform 默认宽 100，不接管则行内文本被压成一字宽竖列
-            // （船员管理/选关两屏实测事故：标签竖排叠印）。
+            // （单位管理/选关两屏实测事故：标签竖排叠印）。
             if (container != null)
             {
                 var parentLayout = container.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();

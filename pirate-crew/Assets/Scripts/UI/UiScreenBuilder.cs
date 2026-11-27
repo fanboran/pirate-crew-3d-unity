@@ -631,10 +631,10 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 船员管理 / 关卡选择（自 ManagementSceneSetup 移入运行时）
+        // 单位管理 / 关卡选择（自 ManagementSceneSetup 移入运行时）
         // ------------------------------------------------------------------
 
-        /// <summary>船员管理屏构建产物（CrewManagementController.Bind 的入参）。</summary>
+        /// <summary>单位管理屏构建产物（CrewManagementController.Bind 的入参）。</summary>
         public sealed class CrewRefs
         {
             public TextMeshProUGUI SummaryText;
@@ -645,7 +645,7 @@ namespace PirateCrew.UI
             public Button BackButton;
         }
 
-        /// <summary>建船员管理屏（移植自 ManagementSceneSetup.BuildCrewManagementScene）。</summary>
+        /// <summary>建单位管理屏（移植自 ManagementSceneSetup.BuildCrewManagementScene）。</summary>
         public static CrewRefs BuildCrewManagement(Transform canvas)
         {
             TMP_FontAsset titleFont = TitleFont;

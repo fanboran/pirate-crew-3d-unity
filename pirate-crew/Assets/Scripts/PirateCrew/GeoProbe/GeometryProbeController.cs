@@ -99,69 +99,13 @@ namespace PirateCrew.GeoProbe
             PirateCrew.Core.Log.Info("[GeoProbe] 自转抓帧完成：" + dir + "（" + frames + " 帧）");
         }
 
-        // ---- 画布成图读回（与 CrewProbeController 同一套约定：线性读回 → gamma → 两次行翻转）----
+        // ---- 成图读回（PostLine 没有低分辨率结果缓冲：直接抓上屏画面，完整分辨率）----
 
         void SaveResult(string path)
         {
-            RenderTexture rt = rig.ResultBuffer;
-            Color32[] px = ReadColor(rt);
-            Gamma(px);
-            SavePixels(px, rt.width, rt.height, path);
-        }
-
-        static Color32[] ReadColor(RenderTexture rt)
-        {
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = rt;
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false, true);
-            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = previous;
-            Color32[] px = tex.GetPixels32();
-            Destroy(tex);
-            FlipRows(px, rt.width, rt.height);
-            return px;
-        }
-
-        static void FlipRows(Color32[] px, int width, int height)
-        {
-            for (int y = 0; y < height / 2; y++)
-            {
-                int a = y * width;
-                int b = (height - 1 - y) * width;
-                for (int x = 0; x < width; x++)
-                {
-                    Color32 tmp = px[a + x];
-                    px[a + x] = px[b + x];
-                    px[b + x] = tmp;
-                }
-            }
-        }
-
-        static void Gamma(Color32[] px)
-        {
-            for (int i = 0; i < px.Length; i++)
-            {
-                px[i] = new Color32(
-                    ToGamma(px[i].r), ToGamma(px[i].g), ToGamma(px[i].b), px[i].a);
-            }
-        }
-
-        static byte ToGamma(byte v)
-        {
-            return (byte)Mathf.Clamp(Mathf.LinearToGammaSpace(v / 255f) * 255f, 0f, 255f);
-        }
-
-        static void SavePixels(Color32[] px, int w, int h, string path)
-        {
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true);
-            var flipped = new Color32[px.Length];
-            for (int y = 0; y < h; y++)
-                Array.Copy(px, y * w, flipped, (h - 1 - y) * w, w);
-            tex.SetPixels32(flipped);
-            tex.Apply();
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-            Destroy(tex);
+            Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(path, screen.EncodeToPNG());
+            Destroy(screen);
         }
     }
 }

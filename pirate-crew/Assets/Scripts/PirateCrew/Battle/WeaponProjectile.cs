@@ -255,7 +255,7 @@ namespace PirateCrew.Battle
             _battle?.UnregisterProjectile(this);
 
             // 【资源释放防线】兜底材质是运行期 new 的孤儿资产，不随场景卸载自动释放——
-            // 播放期 Destroy、编辑器 DestroyImmediate（口径同 PixelartContentConverter.OnDestroy）。
+            // 播放期 Destroy、编辑器 DestroyImmediate（与工程内其它运行期资源登记同一条口径）。
             if (_ownedMaterial == null)
                 return;
             if (Application.isPlaying)

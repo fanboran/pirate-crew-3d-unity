@@ -3,7 +3,6 @@ using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;   // GetUniversalAdditionalCameraData 是这里的扩展方法
 using PixelartLevelView = PirateCrew.Rendering.Pixelart.PixelartLevelScene.View;
 using PirateCrew.EditorTools.BuildSystem;
 
@@ -104,7 +103,7 @@ namespace PirateCrew.EditorTools
         };
 
         /// <summary>
-        /// 场内摆 3 个船员当**尺度参照**（人的高度就是这关的尺度锚）。
+        /// 场内摆 3 个单位当**尺度参照**（人的高度就是这关的尺度锚）。
         /// 坐标 = Unity 系（= Blender 的 X / Z / -Y）：全落在场地地坪（y=0）上，
         /// 且都取在**主厂房东侧空地 ~ 主路**这条宽景/中景都看得见的开阔带里
         /// （2026-11-21：原先的 (0,14)/(-20,14)/(15,-4) 分别落进大罐与管廊内部，
@@ -128,15 +127,6 @@ namespace PirateCrew.EditorTools
                 Debug.LogError(LogTag + " 取景表里没有关卡 " + LevelNumber + " 的行，先补 PixelartLevelScene。");
                 return;
             }
-
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(PixelartStageKit.DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
 
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
 
@@ -195,7 +185,7 @@ namespace PirateCrew.EditorTools
                 groundMesh.transform.localScale = new Vector3(GroundPlaneScale, 1f, GroundPlaneScale);
             }
 
-            // 尺度参照：3 个船员（红/蓝交替）
+            // 尺度参照：3 个单位（红/蓝交替）
             Material crewRed = PixelartStageKit.CrewRed();
             Material crewBlue = PixelartStageKit.CrewBlue();
             Material crewHead = PixelartStageKit.CrewHead();
@@ -254,21 +244,10 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("A6D3E6");
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
-            // 柔墨线：中性近黑在奶油/浅绿底上太硬，休闲化后改用深蓝灰。
-            rig.inkColor = PixelartStageKit.Hex("3A4452");
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
 
@@ -277,8 +256,8 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.RegisterScene(scenePath, LogTag);
 
             Bounds b = ContentBounds(content);
-            Debug.Log(LogTag + " 场景完成：" + scenePath + "（Cast 渲染器 " + castIndex
-                + " / Screen 渲染器 " + screenIndex + "；放大 " + PixelartPilotScene.PixelScale
+            Debug.Log(LogTag + " 场景完成：" + scenePath
+                + "（放大 " + PixelartPilotScene.PixelScale
                 + "×；俯角 " + PixelartPilotScene.PitchDegrees + "°；构图中心 "
                 + view.Target.ToString("0.##") + "；宽机位可见 " + view.WideVisibleMeters
                 + " m；内容包围盒 " + b.size.ToString("0.0")

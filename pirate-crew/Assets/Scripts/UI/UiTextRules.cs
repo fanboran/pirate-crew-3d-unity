@@ -78,7 +78,7 @@ namespace PirateCrew.UI
                 case WeaponId.GunpowderBarrel:
                     return "一次放 2 个，被任何爆炸打中就炸，还能连锁引爆别人。";
                 case WeaponId.WoodenCrate:
-                    return "一次放 3 个，搭成一道墙给船员当掩体。";
+                    return "一次放 3 个，搭成一道墙给单位当掩体。";
                 case WeaponId.Anchor:
                     return "点哪砸哪，从天而降，命中重创，但投掷距离很短。";
                 case WeaponId.Seagull:
@@ -141,7 +141,7 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 海图名 / 船员显示名（单一真源：结算行 / 选关 / 船员管理此前各持一份拷贝）
+        // 海图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理此前各持一份拷贝）
         // ------------------------------------------------------------------
 
         /// <summary>结算线的关卡显示名（占位冻结：随 WorldMap 退役只剩 id 原样返回，见 CampaignApi 头注）。</summary>
@@ -150,7 +150,7 @@ namespace PirateCrew.UI
             return mapId;
         }
 
-        /// <summary>船员 id 数组 → 显示名数组（目录查不到回显 id；结算「新招募」行用）。</summary>
+        /// <summary>单位 id 数组 → 显示名数组（目录查不到回显 id；结算「新招募」行用）。</summary>
         public static string[] CrewDisplayNames(string[] crewIds)
         {
             var names = new string[crewIds.Length];
@@ -159,7 +159,7 @@ namespace PirateCrew.UI
             return names;
         }
 
-        /// <summary>船员 id 列表 → 显示名数组（编成概况行的「已编成」串用）。</summary>
+        /// <summary>单位 id 列表 → 显示名数组（编成概况行的「已编成」串用）。</summary>
         public static string[] CrewDisplayNames(IReadOnlyList<string> crewIds)
         {
             var names = new string[crewIds.Count];
@@ -270,10 +270,10 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 船员管理 / 选关文案
+        // 单位管理 / 选关文案
         // ------------------------------------------------------------------
 
-        /// <summary>船员管理行文本（未解锁）。</summary>
+        /// <summary>单位管理行文本（未解锁）。</summary>
         public static string CrewRowLocked(string displayName, int unlockLevelNumber)
         {
             return string.Format(UiStrings.CrewRowLockedFormat, displayName, unlockLevelNumber);

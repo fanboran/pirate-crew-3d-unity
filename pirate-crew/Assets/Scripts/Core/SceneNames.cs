@@ -35,7 +35,7 @@ namespace PirateCrew.Core
         /// <summary>战斗场景（index 2，完整战斗与 HUD）。</summary>
         public const string Battle = "Battle";
 
-        /// <summary>船员管理场景（index 3；招募 / 编成，M3）。</summary>
+        /// <summary>单位管理场景（index 3；招募 / 编成，M3）。</summary>
         public const string CrewManagement = "CrewManagement";
 
         /// <summary>关卡选择场景（index 4；选关 → 进 Battle，M3）。</summary>

@@ -1,53 +1,23 @@
 using UnityEngine;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.Rendering.Pixelart
 {
     /// <summary>
     /// **像素化物体材质的唯一配方**（运行时版）：本路径所有"该长什么样"的逐物体参数都在这里，
-    /// 编辑器侧的装配器（<c>PixelartStageKit.EnsureMaterial</c>）与运行期创建材质的各处
-    /// （站面 / 海面 / 弹体兜底 / 内容转换器）**都调它**——参数各写一份的后果本仓踩过：
-    /// 场景里是一套色带档数、运行期造的是另一套，出图与实机观感对不上还查不出来。
+    /// 编辑器侧的装配器与运行期创建材质的各处（站面 / 海面 / 弹体 / 观察台派生件）**都调它**——
+    /// 参数各写一份的后果本仓踩过：场景里是一套色带档数、运行期造的是另一套，
+    /// 出图与实机观感对不上还查不出来。
     ///
-    /// 【为什么放在运行时程序集】游戏本体在**运行期**造材质（
-    /// `OceanRig` 的海面、弹体兜底），编辑器的 SDK 在那里用不了；编辑器侧反过来可以引用运行时，
-    /// 于是配方落在这一侧，两边共用。
+    /// 【本体 shader】一律 <see cref="RenderGlobals.ToonLitShaderName"/>（全分辨率前向 ToonLit）：
+    /// 材质直接带现役配方，运行时不再换装。配方 = 底色 / 色带档数 / 抖动 / 影调乘色 /
+    /// 边缘光 / 像素块归属，派生规则见 <see cref="ToonRecipeFor"/> 与 <see cref="ApplyToonRecipe"/>。
     ///
-    /// 【着色数学不在这里】色带/描边/调色板全在走 shader 全局的那几趟里（见 <see cref="PixelartCameraRig"/>
-    /// 每帧下发的光照与尺寸全局）；本类只写"这个物体该长什么样"。
-    ///
-    /// 【抖动图案为什么要外部传】`_DitherPattern` 是工程内的 png（`Assets/Pixelart/Textures/Dither`），
-    /// 运行期没有按路径加载的入口，也没有 `Resources` 副本，本类 <c>Create</c> 挂不上它。
-    /// 运行期要抖动靠**继承**：`PixelartContentConverter.InheritPerMaterialTuning` 派生时从源材质
-    /// （编辑器装配、图案已挂）拷贝图案与档数——不继承则抖动项退化成硬边色带，战斗场景与
-    /// 试点场景观感分裂（2026-10-06 修复）；编辑器侧直接装配的材质由装配路径自行挂上。
+    /// 【为什么放在运行时程序集】游戏本体在**运行期**造材质（`OceanRig` 的海面、弹体），
+    /// 编辑器的 SDK 在那里用不了；编辑器侧反过来可以引用运行时，于是配方落在这一侧，两边共用。
     /// </summary>
     public static class PixelartMaterialFactory
     {
-        // ------------------------------------------------------------------
-        // 共用配色（游戏本体与试点场景同一份）
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// 站面三档的顶面主色（旧海图 Terrain 材质口径，
-        /// 逐值来自 GDD §10.4 中档）。运行期站面材质与试点场景的显式映射表共用这一组，
-        /// 站面在"游戏本体"与"观感图"里才是同一个色。
-        /// </summary>
-        public static readonly Color StandSand = Hex("C4A76A");
-        /// <summary>站面中档（草）。</summary>
-        public static readonly Color StandGrass = Hex("4A8C4A");
-        /// <summary>站面高档（岩）。</summary>
-        public static readonly Color StandRock = Hex("8C7B6A");
-
-        /// <summary>
-        /// 海面色（2 档、不出描边）。**与海图试点场景的替身海面同值**——本路径的 G-buffer 没有混合，
-        /// 半透明活水面（`PirateCrew/Ocean`）进不来，海面一律是"平色 + 色带"的这一档；
-        /// 3D 波浪观感留给"像素海面方案"那条待定项（色带波纹 + 量化泡沫 + 岸线带）。
-        /// </summary>
-        public static readonly Color Sea = Hex("2E5F84");
-
-        /// <summary>海面的色带档数（与试点替身一致：2 档足够读出水天分界，不会把平色打成条纹）。</summary>
-        public const float SeaBandCount = 2f;
-
         // ------------------------------------------------------------------
         // 配方
         // ------------------------------------------------------------------
@@ -59,45 +29,60 @@ namespace PirateCrew.Rendering.Pixelart
         public const float DefaultBandCount = 4f;
 
         /// <summary>
-        /// 抖动默认 = **Bayer 4×4、幅度 0.008**（创始人 2026-11-26 定值）。幅度单位是
-        /// 「强度 1 = ±0.5 个量化边界间距」：实际施加量 = 强度 × 0.5 / 档数（见
-        /// `PixelartShading.shader` 的 DiffuseShading 与 `PostLineToonLit.shader` 的抖动趟），
-        /// 默认幅度只打散色带边界、远不到翻档量级。逐关 / 逐材质要更强的抖动走参数覆盖
-        /// （面板 / 装配器显式传参），不动全仓默认。
+        /// 抖动默认 = **Bayer 4×4、幅度 0.21**（创始人 2026-09-30 定值：撕边质感保留、压住
+        /// 「整个亮面棋盘格」的观感；同日曾定 0.5，但旧施加式下 0.5 实际超过量化边界间距的一半，
+        /// 相邻翻转带互相重叠、全表面处处翻档——幅度单位已重定标为「强度 1 = ±0.5 个量化边界
+        /// 间距」）。分离观感若再现，逐关/逐材质走面板与装配器参数微调，不再动全仓默认。
         /// </summary>
-        public const float DefaultDitherStrength = 0.008f;
+        public const float DefaultDitherStrength = 0.21f;
 
         /// <summary>
-        /// 法线边加成档（**负 = 压暗**）。口径照参考库的 `_EdgeLevel` 默认值与演示非金属件 = -1：
-        /// 面转折处**压暗一档**成内墨线（v3 的 `DiffuseShading` 里这一项就是 `ndotl += singleLevel * 本值`，
-        /// 负值即减一档）。
-        /// ⚠ shader 属性必须声明成 `Range(-1, 1)`——`Range(0, 1)` 会把 -1 夹成 0，本项静默失效。
+        /// 云体材质的抖动幅度：云台是大面积白面，默认的 0.21 在近景会读成棋盘格脏点，收到 0.08
+        /// （只负责打散色带边界）。配方共用这一个值。
         /// </summary>
-        public const float NormalEdgeLevel = -1f;
-
-        /// <summary>
-        /// 法线边阈值（连通域 `Result.b` = 单元内最大法线差 = 两个单位法线之差的模长，值域 0..2）。
-        /// 口径照参考库默认值与演示非金属件 = 1.0：`diff > 1.0` ⇔ 面夹角 &gt; 60°，
-        /// 于是内墨线只在**硬转折**上出现（参考库演示里这一项对多数材质等同关闭）。
-        /// </summary>
-        public const float NormalEdgeThreshold = 1f;
+        public const float CloudBodyDitherStrength = 0.08f;
 
         /// <summary>
         /// 描边线宽默认值（**艺术像素**，1 = 1 个艺术像素 = 屏幕上的 `pixelScale` 像素）。
-        /// 【为什么不是旧链的 2px】旧链"全分辨率渲染 → 3× 点降采"会把 1px 线欠采掉才需要 2；
-        /// 本路径几何直接渲进低分辨率域，1 是实打实可见的（渲染篇 §5）。
+        /// 参数保留在 <see cref="Create"/>/<see cref="Configure"/> 的签名里；
+        /// 传 0 表示"本件不出描边"（映射到 ToonLit 的 `_NoOutline`）。
         /// </summary>
         public const float DefaultOutlinePixels = 1f;
 
-        // ---- 描边扩展属性默认（存量材质同步工具与运行时换装器同源）----
+        // ---- 描边扩展属性默认（存量材质同步工具与运行时工厂同源）----
         // shader 自带的默认值只管"不带这些属性的材质"；材质一旦显式带值就以材质为准，
-        // 所以默认值记在这里、由工具/换装器写进材质，不在两处各抄一份数字。
+        // 所以默认值记在这里、由工具/工厂写进材质，不在两处各抄一份数字。
 
         /// <summary>
-        /// 边缘光默认 = 白 × 强度 0.5。shader 自带的默认强度是 0（关）——运行时现做的材质
-        /// 不显式写这一项就吃不到边缘光。
+        /// 边缘光**默认关**（强度 0）：只有登记在 <see cref="RimLightAllowedFor"/> 的特定物品才开。
+        /// shader 自带默认也是 0（关）——两处一致，运行时现做的材质不显式开就没有边缘光。
         /// </summary>
-        public static readonly Color DefaultRimLight = new Color(1f, 1f, 1f, 0.5f);
+        public static readonly Color RimLightOff = new Color(1f, 1f, 1f, 0f);
+
+        /// <summary>边缘光开启值（白 × 0.5）：只给 <see cref="RimLightAllowedFor"/> 命中的物品。</summary>
+        public static readonly Color RimLightOn = new Color(1f, 1f, 1f, 0.5f);
+
+        /// <summary>
+        /// 需要边缘光的**特定物品**登记表（材质名前缀）。空 = 全部物体不画边缘光；
+        /// 加一项就是"这件物品开"——工厂 <see cref="Configure"/>、同步工具与换底工具都读它。
+        /// </summary>
+        static readonly string[] RimLightMarks =
+        {
+            // 例："PixelartChest"（宝箱）、"PixelartDangerLine"（危险线）——按需登记。
+        };
+
+        /// <summary>该材质名的物品是否登记了边缘光。</summary>
+        public static bool RimLightAllowedFor(string materialName)
+        {
+            if (string.IsNullOrEmpty(materialName))
+                return false;
+            for (int i = 0; i < RimLightMarks.Length; i++)
+            {
+                if (materialName.StartsWith(RimLightMarks[i], System.StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
 
         /// <summary>像素块归属：大面积表面让位（k×k 块里有别的物体就归别人）。</summary>
         public const float OutlinePriorityGround = 64f;
@@ -118,18 +103,24 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>按底色明暗自动（shader 默认）：亮色材质提亮、暗色材质压暗，见 <see cref="CreaseModeFor"/>。</summary>
         public const float CreaseModeAuto = 3f;
 
-        /// <summary>棱线自动分档的亮度分界：底色亮度（sRGB 分量按 Rec.709 加权）不低于它算亮色材质。</summary>
-        public const float CreaseBrightLuma = 0.5f;
+        /// <summary>棱线自动分档的明度分界：底色明度（最亮分量与最暗分量的平均值，sRGB 分量）不低于它算亮色材质。</summary>
+        public const float CreaseBrightLightness = 0.5f;
 
         /// <summary>
         /// 棱线自动分档（创始人 2026-11-27 定）：亮色材质提亮、暗色材质压暗——亮面上压暗的线
         /// 读作污渍，暗面上提亮的线读作划痕，各取读得顺的那一种。按材质底色判，不按屏幕上的
-        /// 明暗判（白 cloud 的背光面是暗的，它的棱线仍该是提亮的）。
+        /// 明暗判（白云的背光面是暗的，它的棱线仍该是提亮的）。
+        ///
+        /// 【明度为什么取 (最亮 + 最暗) / 2，不用按绿光加权的亮度】加权亮度会把饱和的红、蓝
+        /// 压得很低：纯红的阵营布料按加权亮度只有 0.45，会被划成暗色、棱线压暗成一道暗线——
+        /// 大红布直觉上是亮色，它的棱线该提亮。
         /// </summary>
         public static float CreaseModeFor(Color baseColor)
         {
-            float luma = 0.2126f * baseColor.r + 0.7152f * baseColor.g + 0.1142f * baseColor.b;
-            return luma >= CreaseBrightLuma ? CreaseModeBrighten : CreaseModeDarken;
+            float brightest = Mathf.Max(baseColor.r, Mathf.Max(baseColor.g, baseColor.b));
+            float darkest = Mathf.Min(baseColor.r, Mathf.Min(baseColor.g, baseColor.b));
+            float lightness = (brightest + darkest) * 0.5f;
+            return lightness >= CreaseBrightLightness ? CreaseModeBrighten : CreaseModeDarken;
         }
 
         /// <summary>材质名带这些字样 = 大面积表面。</summary>
@@ -138,8 +129,17 @@ namespace PirateCrew.Rendering.Pixelart
             "grass", "dirt", "sand", "soil", "stone", "rock", "concrete", "asphalt", "moss", "sea", "cloud",
         };
 
-        /// <summary>材质名带这些字样 = 细小物体。</summary>
-        static readonly string[] SmallMarks = { "crew", "head", "bodyred", "dangerline" };
+        /// <summary>材质名带这些字样 = 细小物体（角色、细线、眼睛这类嵌在别的部件里的小点）。</summary>
+        static readonly string[] SmallMarks = { "crew", "head", "bodyred", "dangerline", "eye" };
+
+        /// <summary>
+        /// 按材质角色定「不描边」：眼睛这类嵌在别的部件里的小点不描——它靠高优先级在像素块里
+        /// 赢过头，再描一圈接触线就糊成黑斑。
+        /// </summary>
+        public static bool NoOutlineFor(string materialName)
+        {
+            return (materialName ?? string.Empty).ToLowerInvariant().Contains("eye");
+        }
 
         /// <summary>
         /// 按材质角色定像素块归属优先级（<see cref="OutlinePriorityGround"/> /
@@ -230,11 +230,11 @@ namespace PirateCrew.Rendering.Pixelart
             float bandCount = DefaultBandCount, float outlinePixels = DefaultOutlinePixels,
             float aaScale = 1f, float priority = 1f)
         {
-            Shader shader = PixelartShaders.Load(PixelartPath.ObjectShaderName);
+            Shader shader = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (shader == null)
             {
                 global::PirateCrew.Core.Log.Error("[PixelartMaterialFactory] 找不到 shader \""
-                    + PixelartPath.ObjectShaderName + "\"（被剔除/编译失败？），材质 " + name + " 未创建。");
+                    + RenderGlobals.ToonLitShaderName + "\"（被剔除/编译失败？），材质 " + name + " 未创建。");
                 return null;
             }
 
@@ -244,25 +244,26 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         /// <summary>
-        /// 剪影 sprite 版（t3ssel8r 草坪口径，参照 external/ref/unity-isometric-pixel-pipeline 的
-        /// GrassBlade.shader："贴图只管形状、颜色全在调色板"——<paramref name="mask"/> 是**像素画剪影
-        /// 遮罩**，物体 pass 只采样它的 alpha 裁切形状（<c>clip(a - _Cutoff)</c>），颜色仍是
-        /// <paramref name="albedo"/> 纯色。开 `_SPRITE` 关键字后连通域/描边/着色对裁掉的部分
-        /// 一无所知 ⇒ 等价于"这些像素不存在"。描边恒关（草叶不该有墨线，r17/r18 实拍教训）。
-        /// 贴图导入口径：**Point / Clamp / 无 mip / 不压缩**（像素 mask 任何过滤都会糊边）。
+        /// 半透明覆盖件材质（弹道预览 / 选中框）：<see cref="RenderGlobals.TransparentShaderName"/>，
+        /// 最终色 = 贴图 × 顶点色 × <paramref name="color"/>。
+        /// <paramref name="depthTest"/> = true 吃深度遮挡（被地形挡住），false = 纯覆盖（永远画在最前）。
+        /// shader 摸不到时报错返回 null（不静默拿别的 shader 顶上）。
         /// </summary>
-        public static Material CreateSprite(string name, Color albedo, Texture2D mask,
-            float bandCount = DefaultBandCount, float cutoff = 0.5f, float aaScale = 1f)
+        public static Material CreateTransparentUnlit(string name, Color color, bool depthTest)
         {
-            // 贴片（草叶等）是**遮挡物**：priority=0（Shape.r），描边不与它出接触线。
-            Material material = Create(name, albedo, bandCount, outlinePixels: 0f, aaScale: aaScale,
-                priority: 0f);
-            if (material == null)
+            Shader shader = PixelartShaders.Load(RenderGlobals.TransparentShaderName);
+            if (shader == null)
+            {
+                global::PirateCrew.Core.Log.Error("[PixelartMaterialFactory] 找不到 shader \""
+                    + RenderGlobals.TransparentShaderName + "\"（被剔除/编译失败？），材质 " + name + " 未创建。");
                 return null;
+            }
 
-            material.EnableKeyword("_SPRITE");
-            material.SetTexture("_BaseMap", mask);
-            material.SetFloat("_Cutoff", cutoff);
+            var material = new Material(shader) { name = name };
+            material.SetColor(MaterialProps.BaseColor, color);
+            material.SetFloat("_ZTest", depthTest ? 4f : 8f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             return material;
         }
 
@@ -271,35 +272,24 @@ namespace PirateCrew.Rendering.Pixelart
         ///
         /// 【逐项为什么是这个值】
         /// <list type="bullet">
-        ///   <item>`_MainLightLevel` = 色带档数（越高越细腻、越低越"平涂"）；</item>
-        ///   <item>`_DitherMode` = 0（Bayer 4×4）/ `_DitherStrength` = <see cref="DefaultDitherStrength"/>：
-        ///         抖动默认**开**（2026-09-29 创始人裁决，渐变态半幅）；出图脚本用
-        ///         MaterialPropertyBlock 临时拨档对照；</item>
-        ///   <item>`_NormalEdgeLevel` = **-1（压暗）** / `_NormalEdgeThreshold` = **1.0**：连通域判出
-        ///         "单元内法线差超阈值"时给该像素**降**一档——面转折处压出一条内墨线。
-        ///         口径照参考库：它的 `_EdgeLevel` 默认值与演示非金属件都是 -1，阈值默认值与演示
-        ///         非金属件都是 1.0（两个单位法线之差 &gt; 1 ⇒ 面夹角 &gt; 60° 才触发，于是只在硬转折上出现）。
-        ///         ⚠ **负值能表达的前提是 shader 属性声明成 `Range(-1, 1)`**：`Range(0, 1)` 会把 -1 夹成 0，
-        ///         这一项就静默变成"永不触发"（表面看是"没效果"，实则参数根本没传进去）。</item>
-        ///   <item>`_AAScale` = 1：连通域降档门控不缩放（v3 的 `_AAScale` 同义）；**0 = 整体关闭降档**
-        ///         （草坪口径：降档的聚合窗格跨到物体剪影上时，物体旁的地面像素被误判成"面转折"
-        ///         而压暗一档，观感是描边外圈忽有忽无的深色毛边——r25 逐像素定位。草地/大平面这类
-        ///         "自身没有合法内线"的材质置 0，角色/道具保持 1）；</item>
-        ///   <item>`_Smoothness` / `_Metallic` = <paramref name="smoothness"/> / <paramref name="metallic"/>，
-        ///         **默认 0（高光关、非金属）**：本路径高光趟对 `pow(NdotH, exp)` 做两档量化后乘
-        ///         `_Smoothness`——地面/海面这类大平面上，相机方位一转 NdotH 就扫过量化的 floor 边界，
-        ///         高光带整档翻面（创始人报的"地面反太阳光、旋转时颜色骤变"）。
-        ///         **这不是本仓的偏离**：参考库 `SpecularShading`（`ShadingPass.hlsl:117-126`）逐行同式、
-        ///         `level` 也硬编码 2.0 ⇒ 跳变是参考实现自带的行为。高光趟已在翻档边界加了与漫反射
-        ///         同源的抖动偏移（`PixelartShading.shader` 的 SpecularShading），但大平面的取舍仍是
-        ///         裁决项：**只给金属件（铁锭/黄铜/钢）显式传非零值**，大平面保持默认 0。
-        ///         `_Metallic` 0 = 无金属反射色（与参考库非金属件一致）；非零时 GI 趟补掠射反射项，
-        ///         抵消漫反射趟 `× (1 − metallic)` 的变暗。</item>
-        ///   <item>`_RimLightColor` = <paramref name="rimLightColor"/>，**默认黑**：本物体不出边缘光
-        ///         （改画面要有理由，验证通路才拨亮）。`.a` 是逐物体开关（0 = 整件无边缘光，
-        ///         v3 `DefaultPass.hlsl:85` 同义），默认黑的 a = 1；</item>
-        ///   <item>`_SnapToPixelGrid` = 1：物体级像素吸附（v3 CommonPass 的第二层）。</item>
+        ///   <item>`_Cuts` = 色带档数（四舍五入后钳到 1..8，越高越细腻、越低越"平涂"）；</item>
+        ///   <item>`_UseDither` / `_DitherStrength` = Bayer 抖动开关与强度，默认开、幅度
+        ///         <see cref="DefaultDitherStrength"/>（云体收到 <see cref="CloudBodyDitherStrength"/>）；
+        ///         出图脚本用 MaterialPropertyBlock 临时拨档对照；</item>
+        ///   <item>`_UseToneColors` + 影调色：云体（暗面冷蓝灰 / 亮面暖白 + 两层噪声斑块）与
+        ///         海底自然物（阴影中性冷灰、亮面回原色），其余走光色直乘——见 <see cref="ApplyToonRecipe"/>；</item>
+        ///   <item>`_RimLightColor` = 默认关（A = 0）；只有 <see cref="RimLightAllowedFor"/> 登记的特定物品收到白 × 0.5；</item>
+        ///   <item>`_OutlinePriority` = 像素块归属优先级（地面让位 / 普通 / 细小物体，
+        ///         按材质名见 <see cref="OutlinePriorityFor"/>；<paramref name="priority"/> &lt; 0.5
+        ///         按旧链"遮挡物"口径归细小物体档）；</item>
+        ///   <item>`_NoOutline` = 1 当材质名命中 <see cref="NoOutlineFor"/> 或
+        ///         <paramref name="outlinePixels"/> ≤ 0（旧链用 0 描边宽表达"本件不出线"）；</item>
+        ///   <item>`_Smoothness` / `_Metallic` = 传入值，**默认 0（高光关、非金属）**：
+        ///         大平面上高光带会随相机方位整档翻面，只给金属件显式传非零值；</item>
+        ///   <item>`renderQueue` = 2000（不透明几何，前后只靠深度测试）。</item>
         /// </list>
+        /// <paramref name="aaScale"/> 只为保持对外签名而保留：它原是单元着色链的连通域降档门控，
+        /// PostLine 没有这条数据通路，不再写入任何属性。
         /// </summary>
         public static void Configure(Material material, Color albedo,
             float bandCount = DefaultBandCount, float outlinePixels = DefaultOutlinePixels,
@@ -309,23 +299,23 @@ namespace PirateCrew.Rendering.Pixelart
             if (material == null)
                 return;
 
-            // 【Shape.r 优先级】1 = 可行走地面（描边接触线落在地面侧，见 PixelartOutline
-            // 出线规则 ① 的 ground 分支）；0 = 遮挡物（草叶/贴片/道具——纯遮挡，不出接触线）。
-            material.SetFloat("_Priority", priority);
-            material.SetColor("_BaseColor", albedo);
-            material.SetFloat("_MainLightLevel", bandCount);
-            material.SetFloat("_DitherMode", 0f);
-            material.SetFloat("_DitherStrength", DefaultDitherStrength);
-            material.SetFloat("_NormalEdgeLevel", NormalEdgeLevel);
-            material.SetFloat("_NormalEdgeThreshold", NormalEdgeThreshold);
-            material.SetFloat("_AAScale", aaScale);
-            material.SetFloat("_Smoothness", smoothness);
-            material.SetFloat("_Metallic", metallic);
-            material.SetColor("_RimLightColor", rimLightColor ?? Color.black);
-            material.SetFloat("_OutlinePixels", outlinePixels);
-            material.SetFloat("_SnapToPixelGrid", 1f);
+            // 底色 / 档数 / 抖动 / 影调（含云体与海底自然物的乘色）。
+            ApplyToonRecipe(material,
+                ToonRecipeFor(material.name, albedo, bandCount, DefaultDitherStrength));
 
-            // 队列：几何只靠深度测试分前后（描边已改成艺术画布上的屏幕空间膨胀，与队列无关）。
+            material.SetColor(MaterialProps.RimLightColor, rimLightColor
+                ?? (RimLightAllowedFor(material.name) ? RimLightOn : RimLightOff));
+
+            // 旧链 _Priority = 0 是"遮挡物/剪影贴片"，映射到细小物体档。
+            material.SetFloat(MaterialProps.OutlinePriority,
+                OutlinePriorityFor(material.name, legacyCutout: priority < 0.5f));
+            material.SetFloat(MaterialProps.NoOutline,
+                NoOutlineFor(material.name) || outlinePixels <= 0f ? 1f : 0f);
+
+            material.SetFloat(MaterialProps.Smoothness, smoothness);
+            material.SetFloat(MaterialProps.Metallic, metallic);
+
+            // 队列：几何只靠深度测试分前后（描边在画布上做，与队列无关）。
             material.renderQueue = 2000;
         }
 
@@ -340,8 +330,8 @@ namespace PirateCrew.Rendering.Pixelart
             if (source == null)
                 return false;
 
-            if (source.HasProperty("_BaseColor"))
-                albedo = source.GetColor("_BaseColor");
+            if (source.HasProperty(MaterialProps.BaseColor))
+                albedo = source.GetColor(MaterialProps.BaseColor);
             else if (source.HasProperty("_Color"))
                 albedo = source.GetColor("_Color");
             else if (source.HasProperty("_BaseColorA"))
@@ -363,16 +353,15 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         // ------------------------------------------------------------------
-        // Toon 换底配方（材质底座换到 PostLineToonLit：配方烘焙进资产，运行时不再换装。
-        // 派生规则与 PostLineMaterialSwapper.GetOrCreate 同源，唯一不同的是抖动——
-        // 不取源材质的值、无云体特例，全部统一 DefaultDitherStrength，_UseDither 恒开）。
+        // Toon 换底配方（材质本体 PostLineToonLit：配方烘焙进资产，运行时不再换装。
+        // 派生规则：抖动取旧材质的强度，云体收到 CloudBodyDitherStrength；旧强度为 0 的保持关）。
         // ------------------------------------------------------------------
 
         /// <summary>按材质名定影调：云体 / 海底自然物 / 普通。</summary>
         public static ToonTone ToneFor(string materialName)
         {
             // 云体名单是字符串契约（拼错即静默失效），判定单源在 CloudSeaPath 的 case 表——
-            // 不能用 "Cloud" 前缀粗判：海草/岩石/鱼/木/金属也叫 Cloud_*（换装器同款口径）。
+            // 不能用 "Cloud" 前缀粗判：海草/岩石/鱼/木/金属也叫 Cloud_*。
             if (CloudSeaPath.IsCloudBodyMaterial(materialName))
                 return ToonTone.CloudBody;
 
@@ -384,15 +373,21 @@ namespace PirateCrew.Rendering.Pixelart
             return ToonTone.Plain;
         }
 
-        /// <summary>由旧参数得出配方（档数 = 四舍五入后钳到 1..8；抖动 = DefaultDitherStrength）。</summary>
-        public static ToonRecipe ToonRecipeFor(string materialName, Color baseColor, float legacyLightLevel)
+        /// <summary>
+        /// 由旧参数得出配方（档数 = 四舍五入后钳到 1..8；抖动 = 旧材质的强度，云体一律
+        /// <see cref="CloudBodyDitherStrength"/>）。
+        /// </summary>
+        public static ToonRecipe ToonRecipeFor(string materialName, Color baseColor, float legacyLightLevel,
+            float legacyDitherStrength)
         {
             int cuts = Mathf.Clamp(Mathf.RoundToInt(legacyLightLevel), 1, 8);
-            return new ToonRecipe(baseColor, cuts, ToneFor(materialName), DefaultDitherStrength);
+            ToonTone tone = ToneFor(materialName);
+            float dither = tone == ToonTone.CloudBody ? CloudBodyDitherStrength : legacyDitherStrength;
+            return new ToonRecipe(baseColor, cuts, tone, dither);
         }
 
         /// <summary>
-        /// 把配方写进一个以 PostLineToonLit 为本体的材质（编辑器换底工具与运行时派生共用）。
+        /// 把配方写进一个以 PostLineToonLit 为本体的材质（编辑器换底工具与运行时工厂共用）。
         /// 影调乘色的取值口径：<list type="bullet">
         ///   <item>Plain：`_UseToneColors` 关——光色直乘分支；</item>
         ///   <item>CloudBody（云体）：暗面 = albedo × 冷蓝灰、亮面 = 暖白——白云仍是白的，
@@ -401,54 +396,61 @@ namespace PirateCrew.Rendering.Pixelart
         ///   <item>SeabedNatural（海底自然物）：阴影取中性冷灰（不是云的冷蓝）、亮面回原色，
         ///         只保证暗面仍有固有色，不改材质 hue。</item>
         /// </list>
+        /// 边缘光不写（保留物品自己的开关；默认关见 shader 默认值与 <see cref="RimLightOff"/>）；像素块归属与不描边按材质名
+        /// 写默认值（<see cref="OutlinePriorityFor"/> / <see cref="NoOutlineFor"/>）。
         /// </summary>
         public static void ApplyToonRecipe(Material material, ToonRecipe recipe)
         {
             if (material == null)
                 return;
 
-            material.SetColor("_BaseColor", recipe.BaseColor);
-            material.SetFloat("_Cuts", recipe.Cuts);
-            material.SetFloat("_UseDither", 1f);
-            material.SetFloat("_DitherStrength", recipe.DitherStrength);
+            material.SetColor(MaterialProps.BaseColor, recipe.BaseColor);
+            material.SetFloat(MaterialProps.Cuts, recipe.Cuts);
+            material.SetFloat(MaterialProps.UseDither, recipe.DitherStrength > 0f ? 1f : 0f);
+            material.SetFloat(MaterialProps.DitherStrength, recipe.DitherStrength);
+
+            // 边缘光不在这里写：配方/换底路径要保留物品自己的开关（默认关由 shader 默认值与
+            // Configure 的 RimLightOff 负责，特定物品见 RimLightAllowedFor）。
+            material.SetFloat(MaterialProps.OutlinePriority, OutlinePriorityFor(material.name));
+            material.SetFloat(MaterialProps.NoOutline, NoOutlineFor(material.name) ? 1f : 0f);
 
             if (recipe.Tone == ToonTone.Plain)
             {
-                material.SetFloat("_UseToneColors", 0f);
+                material.SetFloat(MaterialProps.UseToneColors, 0f);
                 return;
             }
 
-            material.SetFloat("_UseToneColors", 1f);
+            material.SetFloat(MaterialProps.UseToneColors, 1f);
 
             if (recipe.Tone == ToonTone.CloudBody)
             {
-                material.SetColor("_ShadowColor", new Color(0.58f, 0.68f, 0.80f, 1f));
-                material.SetColor("_HighlightColor", new Color(1f, 0.98f, 0.94f, 1f));
+                material.SetColor(MaterialProps.ShadowColor, new Color(0.58f, 0.68f, 0.80f, 1f));
+                material.SetColor(MaterialProps.HighlightColor, new Color(1f, 0.98f, 0.94f, 1f));
 
-                // 两层噪声只做极轻的冷白偏色，让大片云顶不是一整块死白（PostLineMaterialSwapper
-                // 云体分支同值）。噪声图按名从 Resources/PixelartNoise 取，缺失时跳过该层不报错。
+                // 两层噪声只做极轻的冷白偏色，让大片云顶不是一整块死白。噪声图按名从
+                // Resources/PixelartNoise 取，缺失时跳过该层不报错。
                 Texture2D noise2 = Resources.Load<Texture2D>("PixelartNoise/Albedo2Noise");
                 if (noise2 != null)
                 {
-                    material.SetTexture("_Noise2", noise2);
-                    material.SetColor("_Color2", new Color(0.955f, 0.975f, 1f, 1f));
-                    material.SetFloat("_Noise2Scale", 0.02f);
-                    material.SetFloat("_Noise2Threshold", 0.55f);
+                    material.SetTexture(MaterialProps.Noise2, noise2);
+                    material.SetColor(MaterialProps.Color2, new Color(0.955f, 0.975f, 1f, 1f));
+                    material.SetFloat(MaterialProps.Noise2Scale, 0.02f);
+                    material.SetFloat(MaterialProps.Noise2Threshold, 0.55f);
                 }
 
                 Texture2D noise3 = Resources.Load<Texture2D>("PixelartNoise/Albedo3Noise");
                 if (noise3 != null)
                 {
-                    material.SetTexture("_Noise3", noise3);
-                    material.SetColor("_Color3", new Color(0.90f, 0.94f, 0.985f, 1f));
-                    material.SetFloat("_Noise3Scale", 0.006f);
-                    material.SetFloat("_Noise3Threshold", 0.62f);
+                    material.SetTexture(MaterialProps.Noise3, noise3);
+                    material.SetColor(MaterialProps.Color3, new Color(0.90f, 0.94f, 0.985f, 1f));
+                    material.SetFloat(MaterialProps.Noise3Scale, 0.006f);
+                    material.SetFloat(MaterialProps.Noise3Threshold, 0.62f);
                 }
             }
             else
             {
-                material.SetColor("_ShadowColor", new Color(0.55f, 0.63f, 0.74f, 1f));
-                material.SetColor("_HighlightColor", new Color(1.02f, 1f, 0.96f, 1f));
+                material.SetColor(MaterialProps.ShadowColor, new Color(0.55f, 0.63f, 0.74f, 1f));
+                material.SetColor(MaterialProps.HighlightColor, new Color(1.02f, 1f, 0.96f, 1f));
             }
         }
 
@@ -509,7 +511,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>影调类别（按材质名判定）。</summary>
         public readonly ToonTone Tone;
 
-        /// <summary>抖动强度（全仓统一 DefaultDitherStrength，不随影调与源材质漂移）。</summary>
+        /// <summary>抖动强度（旧材质的 _DitherStrength 原样带入；云体 = CloudBodyDitherStrength；0 = 关）。</summary>
         public readonly float DitherStrength;
 
         public ToonRecipe(Color baseColor, int cuts, ToonTone tone, float ditherStrength)

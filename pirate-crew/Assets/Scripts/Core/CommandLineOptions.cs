@@ -229,16 +229,13 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// `-pixelartOut` 的法线边加成档覆盖：<c>-pixelartNormalEdgeLevel &lt;-1..1&gt;</c>。
-        /// **出图对照用**：负值 = 面转折处**压暗**成内墨线（参考库 `_EdgeLevel` 的默认与演示值都是 -1），
-        /// 正值 = 提亮（本仓现役是 +0.5）。本仓 shader 的属性声明是 `Range(0,1)` 表达不了负值，
-        /// 故只能经 MPB 覆盖——这正是本档存在的理由。
+        /// **已失效**（CellShade 的法线内墨线随线删除）：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeLevel = "-pixelartNormalEdgeLevel";
 
         /// <summary>
         /// `-pixelartOut` 的法线边阈值覆盖：<c>-pixelartNormalEdgeThreshold &lt;0..2&gt;</c>。
-        /// **出图对照用**：参考库默认与演示非金属件均为 1.0（≈要 60° 以上转折才触发），
-        /// 本仓现役 0.5（≈29° 就触发，触发面大得多）。
+        /// **已失效**（同上）：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeThreshold = "-pixelartNormalEdgeThreshold";
 

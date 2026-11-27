@@ -4,7 +4,7 @@ using PirateCrew.CrewManagement;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 船员名册/编成的纯 C# 断言。
+    /// 单位名册/编成的纯 C# 断言。
     /// 【口径】初始 <c>["sailor"]</c>、编成上限 <c>4</c>、校验「数量 ≤ 上限 + 必须已解锁」。
     /// </summary>
     public class RosterTests

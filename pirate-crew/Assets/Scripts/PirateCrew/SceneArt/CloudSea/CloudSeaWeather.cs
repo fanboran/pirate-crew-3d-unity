@@ -1,6 +1,6 @@
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
-using PirateCrew.Rendering.PostLine;
+using PirateCrew.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -11,13 +11,9 @@ namespace PirateCrew.SceneArt.CloudSea
     /// 金色雨丝 / 云隙光柱 / 偶发淡彩虹 / 水洼与海面涟漪 / PostLine 云影轻调制。
     /// 所有子对象位置都按**本物体局部坐标**表达（根在世界 (20,0,15)，局部原点即竞技场中心）。
     ///
-    /// 【链契约】shader 用 <c>PirateCrew/CloudSea/CloudSeaRain</c> 的**双趟透明**
-    /// （同 <see cref="CloudSeaPath.WaterShaderName"/> 的水体契约）：CellShade 走
-    /// PixelartTransparent 趟（画进艺术画布、同颗粒、被地形正确遮挡），PostLine / 无 rig 的
-    /// 普通相机走标准前向透明趟。两趟互斥由本组件每帧下发的闸门全局
-    /// <c>_CloudSeaRainPixelDomain</c> 保证（判据 = RenderStyleState 是 CellShade 且 rig 在场）；
-    /// 不判的话 CellShade 的叠加相机会把同一件按全分辨率再画一遍（重影 + 颗粒错档）。
-    /// 涟漪不共用雨 shader，走 <see cref="CloudSeaPath.RippleShaderName"/>（像素同心环，单趟
+    /// 【链契约】shader 用 <c>PirateCrew/CloudSea/CloudSeaRain</c> 的**标准前向透明**
+    /// 趟（同 <see cref="CloudSeaPath.WaterShaderName"/> 的水体收件口径）。
+    /// 涟漪不共用雨 shader，走 <see cref="CloudSeaPath.RippleShaderName"/>（像素同心环，
     /// 前向透明）。
     ///
     /// 【成本契约】所有对象运行时创建、无 Collider、不写场景序列化；雨粒子 ≤1500；
@@ -38,7 +34,6 @@ namespace PirateCrew.SceneArt.CloudSea
         static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
         static readonly int TipFadeId = Shader.PropertyToID("_TipFade");
         static readonly int EdgeFadeId = Shader.PropertyToID("_EdgeFade");
-        static readonly int PixelDomainGateId = Shader.PropertyToID("_CloudSeaRainPixelDomain");
 
         /// <summary>材质队列 = Transparent + 1：URP 标准透明档实测下界 3001（见 shader 文件头）。</summary>
         static readonly int TransparentQueueStandard = (int)RenderQueue.Transparent + 1;
@@ -141,7 +136,7 @@ namespace PirateCrew.SceneArt.CloudSea
 
         // ==================== 云影调制（仅 PostLine 链有云影） ====================
 
-        [Header("云影轻调制（PostLine 云影全局；CellShade 无云影，自动不生效）")]
+        [Header("云影轻调制（PostLine 云影全局）")]
         [SerializeField] bool cloudShadowModulation = true;
         [Tooltip("整体幅度旋钮，1 = 阈值 ±0.03 / 尺度 ±3% 的缓正弦；太阳雨的云要显得「活」。")]
         [SerializeField, Range(0f, 2f)] float cloudShadowStrength = 1f;
@@ -191,9 +186,6 @@ namespace PirateCrew.SceneArt.CloudSea
 
         void Awake()
         {
-            // 闸门首发（Update 里每帧刷新；这里只是让首个材质校验前状态就正确）。
-            PushChainGate();
-
             Shader shader = null;
             bool needShader = rainEnabled || beamEnabled || rainbowEnabled;
             if (needShader)
@@ -512,7 +504,7 @@ namespace PirateCrew.SceneArt.CloudSea
             }
         }
 
-        /// <summary>统一出材质：装扮（混向 / 两个渐变）+ 着色 + 队列 3001（两链都收，见 shader 文件头）。</summary>
+        /// <summary>统一出材质：装扮（混向 / 两个渐变）+ 着色 + 队列 3001（URP 标准透明档，见 shader 文件头）。</summary>
         static Material MakeMaterial(Shader shader, Color color, float alpha, float intensity,
             BlendMode srcBlend, BlendMode dstBlend, float tipFade, float edgeFade)
         {
@@ -531,7 +523,6 @@ namespace PirateCrew.SceneArt.CloudSea
         void Update()
         {
             float t = Time.time;
-            PushChainGate();
 
             // 云影全局族由 PostLineEnvironment 在录制趟里每帧推；这里在 Update 里先补推同一组常量，
             // 顺序必须在 UpdateCloudShadow 之前——否则会把调制值压回基线。
@@ -540,17 +531,6 @@ namespace PirateCrew.SceneArt.CloudSea
             if (_beams != null) UpdateBeams(t);
             if (_rainbowMaterial != null) UpdateRainbow(t);
             if (cloudShadowModulation) UpdateCloudShadow(t);
-        }
-
-        /// <summary>链闸门：CellShade rig 在场 = 像素化域（标准趟让位），否则标准趟接管。</summary>
-        void PushChainGate()
-        {
-            // RenderStyleState 切换以场景重载生效，rig 是链的真实载体（无 rig 的普通 URP 场景
-            // 里闸门必须为 0，否则标准趟自裁 = 整类消失）。PostLine 请求但渲染器缺失时 rig 会
-            // 回退 CellShade 而真值仍写 PostLine——闸门保持 0，叠加相机的标准趟兜底显示。
-            bool pixelDomain = RenderStyleState.Current == RenderStyle.CellShade
-                && PixelartPath.ActiveRig != null;
-            Shader.SetGlobalFloat(PixelDomainGateId, pixelDomain ? 1f : 0f);
         }
 
         void UpdateBeams(float t)
@@ -607,17 +587,16 @@ namespace PirateCrew.SceneArt.CloudSea
             {
                 // 哨兵捕获：PostLineEnvironment 首次推流后 _CloudScale = 50（默认全局 = 0）。
                 // 拿不到基线就不调制——宁可"没效果"也不能拿 0 当基线把全局压成负/零。
-                float pushedScale = Shader.GetGlobalFloat(PostLinePath.CloudScaleId);
+                float pushedScale = Shader.GetGlobalFloat(RenderGlobals.CloudScaleId);
                 if (pushedScale > 0.001f)
                 {
                     _cloudBaseKnown = true;
                     _cloudBaseScale = pushedScale;
-                    _cloudBaseThreshold = Shader.GetGlobalFloat(PostLinePath.CloudThresholdId);
+                    _cloudBaseThreshold = Shader.GetGlobalFloat(RenderGlobals.CloudThresholdId);
                 }
-                else if (RenderStyleState.Current == RenderStyle.PostLine
-                    && !_cloudBaselineWarned && _framesSinceStart > 900)
+                else if (!_cloudBaselineWarned && _framesSinceStart > 900)
                 {
-                    // PostLine 在场却约 15 秒仍读不到推送值（cmd 全局与 CPU 侧读回不通的极端情形）
+                    // 单一路径下仍约 15 秒读不到推送值（cmd 全局与 CPU 侧读回不通的极端情形）
                     // ——响一次，不刷屏。
                     _cloudBaselineWarned = true;
                     Log.Warn("[CloudSeaWeather] 云影基线未捕获（PostLine 云影全局一直为 0）——调制未生效。");
@@ -629,9 +608,9 @@ namespace PirateCrew.SceneArt.CloudSea
             // 只在本帧 Update → 渲染的窗口生效，PostLine 的帧末重推会在下一帧被再次覆盖。
             float scaleWave = Mathf.Sin(Tau * t / 23f);
             float thresholdWave = Mathf.Sin(Tau * t / 17f + 1.3f);
-            Shader.SetGlobalFloat(PostLinePath.CloudScaleId,
+            Shader.SetGlobalFloat(RenderGlobals.CloudScaleId,
                 _cloudBaseScale * (1f + 0.03f * cloudShadowStrength * scaleWave));
-            Shader.SetGlobalFloat(PostLinePath.CloudThresholdId,
+            Shader.SetGlobalFloat(RenderGlobals.CloudThresholdId,
                 _cloudBaseThreshold + 0.03f * cloudShadowStrength * thresholdWave);
         }
 
@@ -642,8 +621,8 @@ namespace PirateCrew.SceneArt.CloudSea
             // 还原云影全局：组件退场后不能把调制值留在全局里污染别的场景。
             if (_cloudBaseKnown)
             {
-                Shader.SetGlobalFloat(PostLinePath.CloudScaleId, _cloudBaseScale);
-                Shader.SetGlobalFloat(PostLinePath.CloudThresholdId, _cloudBaseThreshold);
+                Shader.SetGlobalFloat(RenderGlobals.CloudScaleId, _cloudBaseScale);
+                Shader.SetGlobalFloat(RenderGlobals.CloudThresholdId, _cloudBaseThreshold);
             }
 
             if (!_built)

@@ -5,7 +5,7 @@ using PirateCrew.CrewManagement;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 船员管理跨模块出口（<see cref="CrewManagementApi"/>）的事件广播与存档往返（纯 C#，不碰 MonoBehaviour）。
+    /// 单位管理跨模块出口（<see cref="CrewManagementApi"/>）的事件广播与存档往返（纯 C#，不碰 MonoBehaviour）。
     /// </summary>
     public class CrewManagementApiTests
     {

@@ -1,4 +1,5 @@
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -108,7 +109,7 @@ namespace PirateCrew.SceneArt.CloudSea
         /// <summary>主光：装配器登记的那盏，没有则退场景环境里登记的太阳。</summary>
         static Light ResolveLight()
         {
-            PixelartCameraRig rig = PixelartPath.ActiveRig;
+            PixelartCameraRig rig = RenderGlobals.ActiveRig;
             if (rig != null && rig.sun != null)
                 return rig.sun;
             return RenderSettings.sun;

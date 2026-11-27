@@ -8,7 +8,7 @@ using PirateCrew.EditorTools.BuildSystem;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 实机四屏截图采集（命令桥出口，编辑器常开不退出）：主菜单 / 选关 / 船员管理 / 战斗 HUD。
+    /// 实机四屏截图采集（命令桥出口，编辑器常开不退出）：主菜单 / 选关 / 单位管理 / 战斗 HUD。
     /// 开指定场景 → 进 Play → 钉 1920×1080 视口 → 第 95 帧后 ScreenCapture → 退 Play。
     /// 产物落 <c>export/ui-pixel-4c/&lt;场景名&gt;.png</c>（1:1 屏幕像素，供走查判字/件比例）。
     /// 机制同 <see cref="UiShowcaseSceneSetup"/> 的截图状态机（SessionState 跨域重载存活）。
@@ -32,7 +32,7 @@ namespace PirateCrew.EditorTools
         public static void CaptureMainMenu() => Start("MainMenu");
         /// <summary>选关。</summary>
         public static void CaptureLevelSelect() => Start("LevelSelect");
-        /// <summary>船员管理。</summary>
+        /// <summary>单位管理。</summary>
         public static void CaptureCrewManagement() => Start("CrewManagement");
         /// <summary>战斗 HUD。</summary>
         public static void CaptureBattle() => Start("Battle");

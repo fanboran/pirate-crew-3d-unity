@@ -13,10 +13,9 @@ namespace PirateCrew.Rendering.PostLine
     /// 画面会"能跑但完全不是参照观感"，且不报任何错。参照库把这两组量交给两个场景组件
     /// 每帧 SetGlobal*；本仓固定光照不搬昼夜系统，改为在本链每帧推常量 + 场景环境色。
     ///
-    /// 【与 CellShade 的分工】这里写的是 <c>_GlobalAmbientColor</c>；CellShade 的 G-buffer
-    /// 着色读 <c>_PixelartAmbientColor</c>（<see cref="Pixelart.PixelartPath.AmbientColorId"/>），
-    /// 两者是两条链各自的契约。**数值源相同**（都是场景环境色），名字不能合并——合并会让
-    /// 一条链的默认值污染另一条。
+    /// 【为什么是这个名字】物体 shader 的三段环境全 0 时回退 <c>_GlobalAmbientColor</c>；
+    /// 它是参照库的实名全局，本仓由本类每帧兜底。数值源是关卡环境光档位色
+    /// （<c>RenderSettings.ambientLight × ambientIntensity</c>）。
     ///
     /// 【数值出处】云影常数逐项照抄参照库 <c>CloudShadowManager</c> 的 Inspector 默认值；
     /// <c>_CloudSpeed</c> 用规格 §8.6 的固定光照标定值（0.0119 ≈ 84 s 平移一个噪声周期）。
@@ -62,29 +61,35 @@ namespace PirateCrew.Rendering.PostLine
         /// <summary>掠射亮环幅度。</summary>
         public static float RingStrength = 1.0f;
 
-        /// <summary>边缘光方向灯盏数（shader 循环上限取 min(本值, PostLinePath.RimLightCapacity)）。</summary>
+        /// <summary>边缘光方向灯盏数（shader 循环上限取 min(本值, RenderGlobals.RimLightCapacity)）。</summary>
         const int RimLightCount = 3;
 
         /// <summary>
-        /// 三段环境色的相对配比（**风格锚点**，照参照库 Trilight 的天 / 中 / 地三色，以中间色为准）：
-        /// 中间色 = 关卡环境光档位色本身；朝上的面 = 档位色 × 天色配比（更亮更冷）；
+        /// 三段环境光开关（默认关）。关：朝上 / 水平 / 朝下的面吃同一个关卡档位色（各朝向同色，
+        /// 关卡的「暗面亮度」旋钮直接决定全部暗面）；开：档位色按参照库三段的相对配比拆成
+        /// 天 / 中 / 地三色——中间色 = 档位色本身；朝上的面 = 档位色 × 天色配比（更亮更冷）；
         /// 朝下的面 = 档位色 × 地色配比（更暗）。档位色恰好等于参照库中间色时，三段与参照库逐值相同。
         /// 配比作用在档位色的 sRGB 分量上（比在线性域乘更温和：暖色档位不会被强行拉成蓝的）。
         /// </summary>
+        public static bool TriAmbientSplit = false;
+
         static readonly Vector3 TriSkyRatio = new Vector3(0.55f / 0.45f, 0.65f / 0.46f, 0.85f / 0.55f);
         static readonly Vector3 TriGroundRatio = new Vector3(0.22f / 0.45f, 0.20f / 0.46f, 0.18f / 0.55f);
 
-        /// <summary>边缘光灯颜色（灯名序：前(金) / 后(蓝) / 顶(白)；下发前转 .linear）。</summary>
+        /// <summary>
+        /// 边缘光灯颜色：三盏**只调亮度、不调色相**（前暖白 / 后中性白 / 顶暖白，下发前转 .linear）。
+        /// 彩色灯会把物体染出紫/橙边（红底 + 蓝灯 = 紫线），边缘光只该读作"一道亮边"。
+        /// </summary>
         static readonly Color[] RimLightColors =
         {
-            new Color(1f, 0.824f, 0.392f, 1f),
-            new Color(0f, 0.271f, 0.783f, 1f),
+            new Color(1f, 0.96f, 0.90f, 1f),
+            new Color(0.86f, 0.86f, 0.86f, 1f),
             new Color(0.95f, 0.93f, 0.86f, 1f),
         };
 
         /// <summary>方向数组（相机系混合系数在 PushRingAndRimLights 里按相机现算，长度 = 容量）。</summary>
-        static readonly Vector4[] s_RimLightDirs = new Vector4[PostLinePath.RimLightCapacity];
-        static readonly Vector4[] s_RimLightColorVectors = new Vector4[PostLinePath.RimLightCapacity];
+        static readonly Vector4[] s_RimLightDirs = new Vector4[RenderGlobals.RimLightCapacity];
+        static readonly Vector4[] s_RimLightColorVectors = new Vector4[RenderGlobals.RimLightCapacity];
 
         static Texture2D s_CloudNoise;
         static bool s_LoadTried;
@@ -103,24 +108,24 @@ namespace PirateCrew.Rendering.PostLine
         /// 环境光：口径与 <see cref="Pixelart.PixelartCameraRig"/> 一致——用
         /// <c>RenderSettings.ambientLight</c>（AmbientDirector 的档位色就写在这里；
         /// 三色梯度是装配期占位、运行时以档位色为准）乘 <c>ambientIntensity</c>。
-        /// 显式 .linear：全局颜色的隐式转换口径不明确，两条链都不赌它。
+        /// 显式 .linear：全局颜色的隐式转换口径不明确，本路径不赌它。
         /// </summary>
         static void PushAmbient(CommandBuffer cmd)
         {
             Color ambient = RenderSettings.ambientLight * RenderSettings.ambientIntensity;
             Color linear = ambient.linear;
-            cmd.SetGlobalVector(PostLinePath.GlobalAmbientColorId,
+            cmd.SetGlobalVector(RenderGlobals.GlobalAmbientColorId,
                 new Vector4(linear.r, linear.g, linear.b, 1f));
         }
 
         /// <summary>
         /// 三段环境色 = **关卡环境光档位色**（<c>RenderSettings.ambientLight × ambientIntensity</c>——
         /// AmbientDirector 的「暗面亮度旋钮」，**随地图变**；与 <see cref="PushAmbient"/>、
-        /// <see cref="Pixelart.PixelartCameraRig"/> 同一个数值源）按参照库三段的相对配比拆成
-        /// 天 / 中 / 地三色（<see cref="TriSkyRatio"/> / <see cref="TriGroundRatio"/>，风格锚点）。
+        /// <see cref="Pixelart.PixelartCameraRig"/> 同一个数值源）。<see cref="TriAmbientSplit"/> 关时
+        /// 三段同色（= 档位色）；开时按参照库三段的相对配比拆成天 / 中 / 地三色。
         ///
         /// 【不读场景烘焙的三色】<c>ambientSkyColor</c> 那一组是装配期占位（深暖棕），不是美术定值；
-        /// 读它等于把暗面亮度旋钮旁路掉——第 1 关实测：船员暗面从暗红掉到近黑。
+        /// 读它等于把暗面亮度旋钮旁路掉——第 1 关实测：单位暗面从暗红掉到近黑。
         /// 这是 AmbientDirector 与 PixelartCameraRig 早就立下的口径（"环境色 = ambientLight × 强度，
         /// 不再读烘焙三色"），三段环境光只是在它之上按朝向拆开，不换数值源。
         /// 显式 .linear：SetGlobal 不做 sRGB 转换，数值本身必须已经是线性语义。
@@ -129,18 +134,23 @@ namespace PirateCrew.Rendering.PostLine
         static void PushTriAmbient(CommandBuffer cmd)
         {
             Color ambient = RenderSettings.ambientLight * RenderSettings.ambientIntensity;
-            Color sky = new Color(ambient.r * TriSkyRatio.x, ambient.g * TriSkyRatio.y, ambient.b * TriSkyRatio.z, 1f);
-            Color ground = new Color(ambient.r * TriGroundRatio.x, ambient.g * TriGroundRatio.y,
-                ambient.b * TriGroundRatio.z, 1f);
+            Color sky = ambient;
+            Color ground = ambient;
+            if (TriAmbientSplit)
+            {
+                sky = new Color(ambient.r * TriSkyRatio.x, ambient.g * TriSkyRatio.y, ambient.b * TriSkyRatio.z, 1f);
+                ground = new Color(ambient.r * TriGroundRatio.x, ambient.g * TriGroundRatio.y,
+                    ambient.b * TriGroundRatio.z, 1f);
+            }
 
             Color linearSky = sky.linear;
             Color linearEquator = ambient.linear;
             Color linearGround = ground.linear;
-            cmd.SetGlobalVector(PostLinePath.AmbientSkyId,
+            cmd.SetGlobalVector(RenderGlobals.AmbientSkyId,
                 new Vector4(linearSky.r, linearSky.g, linearSky.b, 1f));
-            cmd.SetGlobalVector(PostLinePath.AmbientEquatorId,
+            cmd.SetGlobalVector(RenderGlobals.AmbientEquatorId,
                 new Vector4(linearEquator.r, linearEquator.g, linearEquator.b, 1f));
-            cmd.SetGlobalVector(PostLinePath.AmbientGroundId,
+            cmd.SetGlobalVector(RenderGlobals.AmbientGroundId,
                 new Vector4(linearGround.r, linearGround.g, linearGround.b, 1f));
         }
 
@@ -153,15 +163,15 @@ namespace PirateCrew.Rendering.PostLine
         /// </summary>
         static void PushRingAndRimLights(CommandBuffer cmd)
         {
-            cmd.SetGlobalFloat(PostLinePath.RingThresholdId, RingThreshold);
-            cmd.SetGlobalFloat(PostLinePath.RingStrengthId, RingStrength);
+            cmd.SetGlobalFloat(RenderGlobals.RingThresholdId, RingThreshold);
+            cmd.SetGlobalFloat(RenderGlobals.RingStrengthId, RingStrength);
 
-            Camera cam = Pixelart.PixelartPath.ActiveRig != null
-                ? Pixelart.PixelartPath.ActiveRig.GetComponent<Camera>()
+            Camera cam = RenderGlobals.ActiveRig != null
+                ? RenderGlobals.ActiveRig.GetComponent<Camera>()
                 : null;
             if (cam == null)
             {
-                cmd.SetGlobalFloat(PostLinePath.RimLightCountId, 0);
+                cmd.SetGlobalFloat(RenderGlobals.RimLightCountId, 0);
                 return;
             }
 
@@ -186,55 +196,55 @@ namespace PirateCrew.Rendering.PostLine
                 s_RimLightColorVectors[i] = new Vector4(linear.r, linear.g, linear.b, 1f);
             }
 
-            cmd.SetGlobalVectorArray(PostLinePath.RimLightDirsId, s_RimLightDirs);
-            cmd.SetGlobalVectorArray(PostLinePath.RimLightColorsId, s_RimLightColorVectors);
-            cmd.SetGlobalFloat(PostLinePath.RimLightCountId, RimLightCount);
+            cmd.SetGlobalVectorArray(RenderGlobals.RimLightDirsId, s_RimLightDirs);
+            cmd.SetGlobalVectorArray(RenderGlobals.RimLightColorsId, s_RimLightColorVectors);
+            cmd.SetGlobalFloat(RenderGlobals.RimLightCountId, RimLightCount);
         }
 
         static void PushCloudShadows(CommandBuffer cmd)
         {
             EnsureCloudNoise();
             if (s_CloudNoise != null)
-                cmd.SetGlobalTexture(PostLinePath.CloudNoiseId, s_CloudNoise);
+                cmd.SetGlobalTexture(RenderGlobals.CloudNoiseId, s_CloudNoise);
 
-            cmd.SetGlobalFloat(PostLinePath.CloudScaleId, CloudScale);
-            cmd.SetGlobalFloat(PostLinePath.CloudWorldYId, CloudWorldY);
-            cmd.SetGlobalFloat(PostLinePath.CloudSpeedId, CloudSpeed);
-            cmd.SetGlobalFloat(PostLinePath.CloudContrastId, CloudContrast);
-            cmd.SetGlobalFloat(PostLinePath.CloudThresholdId, CloudThreshold);
-            cmd.SetGlobalFloat(PostLinePath.CloudShadowMinId, CloudShadowMin);
-            cmd.SetGlobalFloat(PostLinePath.CloudDivergeAngleId, CloudDivergeAngle);
-            cmd.SetGlobalFloat(PostLinePath.CloudPowerId, CloudPower);
-            cmd.SetGlobalVector(PostLinePath.CloudDirectionId,
+            cmd.SetGlobalFloat(RenderGlobals.CloudScaleId, CloudScale);
+            cmd.SetGlobalFloat(RenderGlobals.CloudWorldYId, CloudWorldY);
+            cmd.SetGlobalFloat(RenderGlobals.CloudSpeedId, CloudSpeed);
+            cmd.SetGlobalFloat(RenderGlobals.CloudContrastId, CloudContrast);
+            cmd.SetGlobalFloat(RenderGlobals.CloudThresholdId, CloudThreshold);
+            cmd.SetGlobalFloat(RenderGlobals.CloudShadowMinId, CloudShadowMin);
+            cmd.SetGlobalFloat(RenderGlobals.CloudDivergeAngleId, CloudDivergeAngle);
+            cmd.SetGlobalFloat(RenderGlobals.CloudPowerId, CloudPower);
+            cmd.SetGlobalVector(RenderGlobals.CloudDirectionId,
                 new Vector4(CloudDirection.x, CloudDirection.y, 0f, 0f));
-            cmd.SetGlobalVector(PostLinePath.CloudLightDirectionId,
+            cmd.SetGlobalVector(RenderGlobals.CloudLightDirectionId,
                 new Vector4(CloudLightDirection.x, CloudLightDirection.y, CloudLightDirection.z, 0f));
         }
 
         /// <summary>
-        /// **CPU 侧立即下发同一组云影常量**（不经 CommandBuffer）。CellShade 链没有
-        /// PostLine 的录制趟，而水面 ocean shader 也读这套全局（参照库同式云影）——
+        /// **CPU 侧立即下发同一组云影常量**（不经 CommandBuffer）。Cmd 版只在 PostLine 的
+        /// 渲染趟里录一次，而水面 ocean shader 也读这套全局（参照库同式云影）——
         /// 由 <see cref="SceneArt.CloudSea.CloudSeaWeather"/> 每帧补推，保证水面与
-        /// PostLine 地面云影同一张噪声图、同一组阈值/尺度，两种渲染风格云影一致。
+        /// 地面云影同一张噪声图、同一组阈值/尺度。
         /// 数值与 <see cref="PushCloudShadows"/> 共用上面的常量，不另立一套。
         /// </summary>
         public static void PushCloudShadowGlobals()
         {
             EnsureCloudNoise();
             if (s_CloudNoise != null)
-                Shader.SetGlobalTexture(PostLinePath.CloudNoiseId, s_CloudNoise);
+                Shader.SetGlobalTexture(RenderGlobals.CloudNoiseId, s_CloudNoise);
 
-            Shader.SetGlobalFloat(PostLinePath.CloudScaleId, CloudScale);
-            Shader.SetGlobalFloat(PostLinePath.CloudWorldYId, CloudWorldY);
-            Shader.SetGlobalFloat(PostLinePath.CloudSpeedId, CloudSpeed);
-            Shader.SetGlobalFloat(PostLinePath.CloudContrastId, CloudContrast);
-            Shader.SetGlobalFloat(PostLinePath.CloudThresholdId, CloudThreshold);
-            Shader.SetGlobalFloat(PostLinePath.CloudShadowMinId, CloudShadowMin);
-            Shader.SetGlobalFloat(PostLinePath.CloudDivergeAngleId, CloudDivergeAngle);
-            Shader.SetGlobalFloat(PostLinePath.CloudPowerId, CloudPower);
-            Shader.SetGlobalVector(PostLinePath.CloudDirectionId,
+            Shader.SetGlobalFloat(RenderGlobals.CloudScaleId, CloudScale);
+            Shader.SetGlobalFloat(RenderGlobals.CloudWorldYId, CloudWorldY);
+            Shader.SetGlobalFloat(RenderGlobals.CloudSpeedId, CloudSpeed);
+            Shader.SetGlobalFloat(RenderGlobals.CloudContrastId, CloudContrast);
+            Shader.SetGlobalFloat(RenderGlobals.CloudThresholdId, CloudThreshold);
+            Shader.SetGlobalFloat(RenderGlobals.CloudShadowMinId, CloudShadowMin);
+            Shader.SetGlobalFloat(RenderGlobals.CloudDivergeAngleId, CloudDivergeAngle);
+            Shader.SetGlobalFloat(RenderGlobals.CloudPowerId, CloudPower);
+            Shader.SetGlobalVector(RenderGlobals.CloudDirectionId,
                 new Vector4(CloudDirection.x, CloudDirection.y, 0f, 0f));
-            Shader.SetGlobalVector(PostLinePath.CloudLightDirectionId,
+            Shader.SetGlobalVector(RenderGlobals.CloudLightDirectionId,
                 new Vector4(CloudLightDirection.x, CloudLightDirection.y, CloudLightDirection.z, 0f));
         }
 

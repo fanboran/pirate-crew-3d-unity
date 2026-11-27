@@ -293,16 +293,6 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "PirateCrew/Rendering/Pixelart/PixelartContentConverter.cs",
-                Token = "FindObjectsByType<MeshRenderer>",
-                LineAtRegistration = 130,
-                Kind = Kind.Runtime,
-                Reason = "有界补扫（rescanIntervalSeconds=1s 起隔、rescanDurationSeconds=30s 总上限，跑完即停）："
-                         + "世界内容不是一次到齐的（海图开局合成、FX/道具更晚），要转换的是场景里任意"
-                         + "新出现的 MeshRenderer，没有持有者可以逐个注入。",
-            },
-            new WhitelistEntry
-            {
                 Path = "PirateCrew/CharCamDebug/CharCamDebugController.cs",
                 Token = "FindObjectsByType<MeshRenderer>",
                 LineAtRegistration = 226,
@@ -312,12 +302,12 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs",
-                Token = "FindObjectsByType<MeshRenderer>",
-                LineAtRegistration = 695,
+                Path = "PirateCrew/Rendering/PostLine/OutlineIdRegistry.cs",
+                Token = "FindObjectsByType<Renderer>",
+                LineAtRegistration = 145,
                 Kind = Kind.Runtime,
-                Reason = "装配自检（LogSelfCheckOnce 守卫只跑一次）：这条路径的失效方式是静默的（shader 被剥离 /"
-                         + "渲染器索引没接上 → 画面只剩背景色而不报错），首帧数一遍走本路径的 renderer 把证据写进日志。",
+                Reason = "描边编号表的**周期扫描**（每 15 帧一次，给全场景 renderer 发号并登记优先级/边缘光）："
+                         + "编号是跨物体的全局资源，被扫对象没有持有者可以注入；本条是 PostLine 屏后描边线的唯一发号处。",
             },
 
             // ---------------- 工具/演示路径 ----------------
@@ -418,16 +408,6 @@ namespace PirateCrew.EditorTools
                 LineAtRegistration = 49,
                 Kind = Kind.Tool,
                 Reason = "几何标定场转台抓帧桥入口（静态方法由编辑器反射进入，没有实例可注入）。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
-                Path = "PirateCrew/Rendering/PostLine/PostLineMaterialSwapper.cs",
-                Token = "FindObjectsByType<Renderer>",
-                LineAtRegistration = 50,
-                Kind = Kind.Runtime,
-                Reason = "**换装补扫**（仅 PostLine 风格、rig 每 30 帧一次，不是逐帧）：PostLine 链要把场景里"
-                         + "所有 PixelartObject 材质换成 ToonLit 变体，运行时生成的道具/弹体没有生成回调，"
-                         + "只能按渲染器增量扫描（s_HandledIds 去重，第一次之后只处理新增）。切回 CellShade 即停。",
             },
             new WhitelistEntry
             {

@@ -217,7 +217,7 @@ namespace PirateCrew.Tests
             Assert.IsNotNull(saved, "进度槽应能读回（版本门卫/迁移管线不拒绝本进程写的档）");
             Assert.IsTrue(saved.HasData(CampaignSaveCodec.StarsKey), "战役进度键应已写入（CampaignApi.WriteTo）");
             Assert.IsTrue(saved.HasData(CrewManagementSaveCodec.UnlockedKey),
-                "船员名册键应已写入（CrewManagementApi.WriteTo）");
+                "单位名册键应已写入（CrewManagementApi.WriteTo）");
 
             // 【占位冻结线】真实链路的结算归属仍休眠（无人调 SelectMap），但本用例的桥接
             // 显式补记了归属，且 CompleteLevel 的目录门卫已随 WorldMap 退役移除 ⇒ 桥接 id 能记星。

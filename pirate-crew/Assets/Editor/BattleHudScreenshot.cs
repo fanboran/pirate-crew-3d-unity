@@ -14,9 +14,8 @@ namespace PirateCrew.EditorTools
     /// 【流程】进 Play（Battle 场景）→ 等帧稳定 → 抓帧 → 落 <c>&lt;仓库根&gt;/temp/hud-shots/</c> → 退 Play。
     /// 【抓法】世界层：主相机渲到 RenderTexture（1920×1080 固定）。UI 层：**所有根画布**切
     /// ScreenSpaceCamera + 专用 UI 相机渲到自己的透明底 RT → C# 按 alpha 合成。
-    /// 【渲染器铁律】裸 UI 相机默认继承管线默认渲染器（像素化 Cast——专为 rig 铸图，单独跑
-    /// 输出全空屏），必须改挂 rig 叠加相机同款 <c>PixelartOverlay</c> 渲染器（标准前向 +
-    /// 只画透明队列，索引读 rig 的公开字段 <c>overlayRendererIndex</c>）。
+    /// 【渲染器】UI 相机用管线默认渲染器（标准前向，不挂 PostLine 后处理）：位图字体经像素化
+    /// 后处理会碎字，UI 必须走干净的前向趟。
     /// 【域重载存活】进入 Play 会触发域重载，静态字段清零、update 订阅解绑——计数器全放
     /// <see cref="SessionState"/>（跨重载存活、随编辑器会话消亡），<c>[InitializeOnLoad]</c>
     /// 静态构造检测到"armed"就重新挂 Tick。
@@ -30,14 +29,13 @@ namespace PirateCrew.EditorTools
         const int ShotCount = 3;
         const int FirstShotDelayTicks = 90;   // 进场稳定（装配/首回合/相机落位）
         const int ShotIntervalTicks = 90;     // 缩放档切换后的平滑到位余量
-        const string KeyArmed = "BattleHudScreenshot.Armed";
         const string KeyCountdown = "BattleHudScreenshot.Countdown";
         const string KeyShotsLeft = "BattleHudScreenshot.ShotsLeft";
         const string KeyIndex = "BattleHudScreenshot.Index";
         const string KeyHeadless = "BattleHudScreenshot.Headless";
         const string KeyCanvasPrepared = "BattleHudScreenshot.CanvasPrepared";
         const string KeyCaptureLevel = "BattleHudScreenshot.CaptureLevel";
-        const string KeyRenderStyle = "BattleHudScreenshot.RenderStyle";
+        const string KeyArmed = "BattleHudScreenshot.Armed";
 
         static string OutputDir =>
             Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..",
@@ -141,21 +139,18 @@ namespace PirateCrew.EditorTools
             _framedShot = 0;
             _frameAttempts = 0;
 
-            // 【口径对齐】像素管线的艺术画布 = 屏幕后台缓冲 ÷ pixelScale（PixelartPath 顶部口径）。
+            // 【口径对齐】像素管线的艺术画布 = 屏幕后台缓冲 ÷ pixelScale（RenderGlobals 顶部口径）。
             // batchmode 的隐藏窗口只有几百像素高，不先撑到 1920×1080，抓出的图会比实机粗 3 倍
             // （实测块 9×6 而非 3×3——艺术画布跟着小后台缓冲走，再被拉伸到大 RT 上）。
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
 
-            // 渲染风格钉定（PC3D_RENDER_STYLE 非空即生效）：存 SessionState，由 Tick 每帧把真值
-            // 钉在 PostLine。本仓只保留 PostLine，没有第二个风格可切；这个变量只用来防旧存档
-            // 把真值带偏，取值不是 "postline" 时告警并照样按 PostLine 处理。
+            // 渲染风格：本仓只有 PostLine 一条路径。PC3D_RENDER_STYLE 只做旧脚本兼容提示，
+            // 不再写任何风格真值（那个真值与切换入口已随 CellShade 线删除）。
             string styleEnv = System.Environment.GetEnvironmentVariable("PC3D_RENDER_STYLE");
             if (!string.IsNullOrEmpty(styleEnv) && styleEnv != "postline")
                 Debug.LogWarning("[BattleHudScreenshot] PC3D_RENDER_STYLE=" + styleEnv
-                    + " 不是 PostLine；本仓只保留 PostLine，按 PostLine 出图。");
-            SessionState.SetString(KeyRenderStyle, string.IsNullOrEmpty(styleEnv)
-                ? string.Empty
-                : "postline");
+                    + " 已无效；本仓只有 PostLine 一条渲染路径，按 PostLine 出图。");
+            WarnRetiredDebugMode();
 
             EditorSceneManager.OpenScene(ScenePathOrOverride, OpenSceneMode.Single);
             EditorApplication.isPlaying = true;   // 触发域重载 → 静态构造重挂 Tick
@@ -288,15 +283,6 @@ namespace PirateCrew.EditorTools
         {
             if (!Armed || !EditorApplication.isPlaying)
                 return;
-
-            // 渲染风格钉定：设了 PC3D_RENDER_STYLE 就每帧把真值钉回 PostLine（防存档带偏）。
-            string styleRaw = SessionState.GetString(KeyRenderStyle, string.Empty);
-            if (styleRaw.Length > 0)
-            {
-                global::PirateCrew.Core.RenderStyle want = global::PirateCrew.Core.RenderStyle.PostLine;
-                if (global::PirateCrew.Core.RenderStyleState.Current != want)
-                    global::PirateCrew.Core.RenderStyleState.Current = want;
-            }
 
             // 拍图档位覆盖（环境变量 PC3D_PIXEL_SCALE）：**每帧写**直到生效——Start 时 Play 还没起，
             // PixelScaleService.Install 的读档（batchmode 下能读到存档档位）会覆盖 ScaleDefault；
@@ -489,7 +475,7 @@ namespace PirateCrew.EditorTools
             cam.Render();                       // 只抓世界层
             // 先在 GPU 上缩到艺术画布尺寸再读回：出图 RT 是艺术画布的 pixelScale 倍锐利放大，块内像素同色，
             // 缩回去是无损的；读回像素数少 k² 倍，抓一帧的开销才撑得起十几帧每秒的序列。
-            var seqRig = global::PirateCrew.Rendering.Pixelart.PixelartPath.ActiveRig;
+            var seqRig = global::PirateCrew.Rendering.RenderGlobals.ActiveRig;
             int k = seqRig != null ? Mathf.Max(1, seqRig.pixelScale) : 2;
             if (_rtSeq == null)
                 _rtSeq = new RenderTexture(Mathf.Max(2, _rt.width / k), Mathf.Max(2, _rt.height / k), 0,
@@ -517,14 +503,14 @@ namespace PirateCrew.EditorTools
             }
         }
 
-        /// <summary>运行时取证：出战船员的根/Visual 世界缩放（身高争议现场数据）。</summary>
+        /// <summary>运行时取证：出战单位的根/Visual 世界缩放（身高争议现场数据）。</summary>
         static void DumpCrewScales()
         {
             foreach (PirateCrew.Battle.PirateBase p in Object.FindObjectsByType<PirateCrew.Battle.PirateBase>(
                 FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 Transform visual = p.transform.Find("Visual");
-                Debug.Log("[BattleHudScreenshot] 船员 " + p.name
+                Debug.Log("[BattleHudScreenshot] 单位 " + p.name
                     + " root.lossyScale=" + p.transform.lossyScale.ToString("F3")
                     + " visual.localScale=" + (visual != null ? visual.localScale.ToString("F3") : "<无 Visual>")
                     + " visual.lossyScale=" + (visual != null ? visual.lossyScale.ToString("F3") : "-")
@@ -538,25 +524,13 @@ namespace PirateCrew.EditorTools
         static GameObject _uiCamGo;
         static readonly List<Canvas> _switchedCanvases = new List<Canvas>();
 
-        /// <summary>本帧世界层相机（CellShade=Cast / PostLine=主相机；Prepare 时定，Capture/Restore 复用）。</summary>
+        /// <summary>本帧世界层相机（取 rig 的宿主相机；无 rig 时回落 Camera.main）。</summary>
         static Camera _worldCam;
 
         static void PrepareCanvasForCapture()
         {
-            if (TryGetDebugMode(out float debugMode))
-                Shader.SetGlobalFloat(global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, debugMode);
-
-            // 【世界相机随风格切换】CellShade 的世界在 Cast 相机上（主相机只上屏），
-            // PostLine 的世界在主相机上（Cast 相机停用）。旧实现一律用 Camera.main：
-            // 在 PostLine 下若 Camera.main 仍解析到已停用的 Cast 相机，抓到的就是空天空
-            // （2026-11-11 云端漫步实拍：两风格只差渲染器，PostLine 图却是纯天空）。
-            var activeRig = global::PirateCrew.Rendering.Pixelart.PixelartPath.ActiveRig;
-            Camera cam;
-            if (activeRig != null
-                && global::PirateCrew.Core.RenderStyleState.Current == global::PirateCrew.Core.RenderStyle.PostLine)
-                cam = activeRig.GetComponent<Camera>();
-            else
-                cam = Camera.main;
+            var activeRig = global::PirateCrew.Rendering.RenderGlobals.ActiveRig;
+            Camera cam = activeRig != null ? activeRig.GetComponent<Camera>() : Camera.main;
             if (cam == null)
                 cam = Object.FindObjectOfType<Camera>();
             if (cam == null)
@@ -589,8 +563,7 @@ namespace PirateCrew.EditorTools
                 + " renderer=" + (camData != null && camData.scriptableRenderer != null
                     ? camData.scriptableRenderer.GetType().Name : "?"));
 
-            // 【取证】活动管线资产的渲染器表全量打印——rig 的叠加索引是按装配时资产查的，
-            // 若活动资产不同表，同一索引会指到别的渲染器上。
+            // 【取证】活动管线资产的渲染器表全量打印——排查"主相机挂到了哪个渲染器"。
             if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline
                 is UniversalRenderPipelineAsset urp)
             {
@@ -626,34 +599,10 @@ namespace PirateCrew.EditorTools
             _uiCam.backgroundColor = new Color(0f, 0f, 0f, 0f);   // 透明底 → 合成用 alpha
             _uiCam.targetTexture = _rtUi;
 
-            // 【渲染器是关键】裸相机默认拿到管线默认渲染器（Balanced/Cast——带后处理或专为
-            // rig 铸图，位图字体 UI 过它们会碎字/空屏，13/16 轮取证 UI RT 全透明就栽在这）。
-            // UI 相机一律用 PixelartOverlay 渲染器（标准前向 + 只画透明队列）：
-            // 战斗场景从 rig 读索引；**无 rig 的菜单/展示场景**（rig=null 曾落默认 Balanced，
-            // 实测主菜单整屏碎字的根子）按渲染器名扫管线表兜底。
-            var pixelRig = Object.FindFirstObjectByType<PirateCrew.Rendering.Pixelart.PixelartCameraRig>();
-            int overlayIdx = pixelRig != null ? pixelRig.overlayRendererIndex : -1;
-            if (overlayIdx < 0
-                && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline
-                    is UniversalRenderPipelineAsset urpAsset)
-            {
-                var soAsset = new SerializedObject(urpAsset);
-                var listAsset = soAsset.FindProperty("m_RendererDataList");
-                if (listAsset != null)
-                    for (int i = 0; i < listAsset.arraySize; i++)
-                    {
-                        var r = listAsset.GetArrayElementAtIndex(i).objectReferenceValue;
-                        if (r != null && r.name.Contains("Overlay"))
-                        {
-                            overlayIdx = i;
-                            break;
-                        }
-                    }
-            }
-            Debug.Log("[BattleHudScreenshot] rig=" + (pixelRig != null ? pixelRig.name : "<null>")
-                + " 叠加渲染器索引 = " + overlayIdx);
-            if (overlayIdx >= 0)
-                _uiCam.GetUniversalAdditionalCameraData().SetRenderer(overlayIdx);
+            // 【渲染器】UI 相机用**管线默认渲染器**（标准前向，不挂 PostLine 后处理）：
+            // 位图字体经像素化后处理会碎字，UI 必须走干净的前向趟。旧实现用的
+            // PixelartOverlay_Renderer 已随 CellShade 线删除，这里不再按名查表。
+            Debug.Log("[BattleHudScreenshot] UI 相机使用管线默认渲染器（不做像素化后处理）。");
 
             // 【所有根画布一起切】FindObjectOfType 只拿一个——拿到 SceneLoaderOverlay 而
             // 漏掉真 HUD 画布 BattleCanvas 的可能性存在（16 轮仍全空的候选根因之一）。
@@ -722,133 +671,12 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 同帧导出墨线标记缓冲（battle-hud-N-outline.png，艺术画布原尺寸，描边第二趟缝闭合后的
-        /// 最终版）——拆管线用：最终画面与描边趟的标记逐像素对得上（同一帧、同一次渲染），
-        /// 不存在跨进程相位差。
-        /// </summary>
-        static void DumpOutlineBufferSameFrame(int index)
-        {
-            var rig = global::PirateCrew.Rendering.Pixelart.PixelartPath.ActiveRig;
-            // 着色读到的是"本帧真正发布的最终版"：闭合趟没跑（simple 模式/缺 pass）时
-            // 发布的是 OutlineBuffer，此时 Closed 从未写过、dump 它只会得到一张空图。
-            RenderTexture outline = rig != null
-                ? (rig.OutlineClosedReady ? rig.OutlineClosedBuffer : rig.OutlineBuffer)
-                : null;
-            if (outline == null)
-                outline = rig != null ? rig.OutlineBuffer : null;
-            if (outline == null)
-                return;
-
-            // 对照导出第一趟原始判定（battle-hud-N-outline-pass1.png）：两份相减 = 闭合趟补了哪些格。
-            if (rig != null && rig.OutlineBuffer != null && rig.OutlineBuffer != outline)
-            {
-                RenderTexture prev0 = RenderTexture.active;
-                RenderTexture.active = rig.OutlineBuffer;
-                var tex0 = new Texture2D(rig.OutlineBuffer.width, rig.OutlineBuffer.height, TextureFormat.RGBA32, false);
-                tex0.ReadPixels(new Rect(0, 0, rig.OutlineBuffer.width, rig.OutlineBuffer.height), 0, 0);
-                tex0.Apply();
-                RenderTexture.active = prev0;
-                File.WriteAllBytes(Path.Combine(OutputDir, "battle-hud-" + index + "-outline-pass1.png"),
-                    tex0.EncodeToPNG());
-                Object.DestroyImmediate(tex0);
-            }
-
-            Debug.Log("[BattleHudScreenshot][勘] pixelScale=" + rig.pixelScale
-                + " Screen=" + Screen.width + "x" + Screen.height
-                + " 画布=" + outline.width + "x" + outline.height);
-            RenderTexture prev = RenderTexture.active;
-            RenderTexture.active = outline;
-            var tex = new Texture2D(outline.width, outline.height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, outline.width, outline.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prev;
-
-            File.WriteAllBytes(Path.Combine(OutputDir, "battle-hud-" + index + "-outline.png"),
-                tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-        }
-
-        /// <summary>
-        /// 同帧导出覆盖缓冲（battle-hud-N-cover.png，屏幕档原尺寸，灰度 = albedo.a × 255）——
-        /// 拆"块内细像素覆盖分布"用：缝诊断要数每个艺术像素块 (k×k) 里有几何的细像素数，
-        /// 判"锚点细像素落空但块内有几何"（偶数档锚偏角上的量化丢边）。
-        /// 环境变量 PC3D_DUMP_COVER 非空时才导（例常截图不多写两张大图）。
-        /// </summary>
-        static void DumpCoverageBufferSameFrame(int index)
-        {
-            if (System.Environment.GetEnvironmentVariable("PC3D_DUMP_COVER") is not string on
-                || on.Length == 0)
-                return;
-
-            var rig = global::PirateCrew.Rendering.Pixelart.PixelartPath.ActiveRig;
-            RenderTexture albedo = rig != null ? rig.AlbedoBuffer : null;
-            if (albedo == null)
-                return;
-
-            RenderTexture prev = RenderTexture.active;
-            RenderTexture.active = albedo;
-            var tex = new Texture2D(albedo.width, albedo.height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, albedo.width, albedo.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prev;
-
-            // 只留覆盖灰度（RGB = a），脚本侧免解 alpha 通道。
-            var px = tex.GetPixels32();
-            for (int i = 0; i < px.Length; i++)
-                px[i] = new Color32(px[i].a, px[i].a, px[i].a, 255);
-            tex.SetPixels32(px);
-
-            File.WriteAllBytes(Path.Combine(OutputDir, "battle-hud-" + index + "-cover.png"),
-                tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-
-            // 同帧导出 Patch 副本覆盖（battle-hud-N-coverpatch.png）——与 cover 对照即 BlockPatch
-            // 的提升/直通实况（假覆盖、错位一眼可辨）。
-            RenderTexture albedoPatch = rig.AlbedoPatchBuffer;
-            if (albedoPatch != null)
-            {
-                RenderTexture.active = albedoPatch;
-                var texAP = new Texture2D(albedoPatch.width, albedoPatch.height, TextureFormat.RGBA32, false);
-                texAP.ReadPixels(new Rect(0, 0, albedoPatch.width, albedoPatch.height), 0, 0);
-                texAP.Apply();
-                RenderTexture.active = prev;
-                var pxAP = texAP.GetPixels32();
-                for (int i = 0; i < pxAP.Length; i++)
-                    pxAP[i] = new Color32(pxAP[i].a, pxAP[i].a, pxAP[i].a, 255);
-                texAP.SetPixels32(pxAP);
-                File.WriteAllBytes(Path.Combine(OutputDir, "battle-hud-" + index + "-coverpatch.png"),
-                    texAP.EncodeToPNG());
-                Object.DestroyImmediate(texAP);
-            }
-
-            // 同帧导出逐物体描边开关（battle-hud-N-palette.png，灰度 = palette.a × 255）——
-            // 缝诊断要区分"墨线与物体之间的空格"是病（物体开着描边却没出墨）还是
-            // 合法（物体本就不描边，墨线是旁边另一个物体的）。
-            RenderTexture palette = rig.PaletteBuffer;
-            if (palette == null)
-                return;
-            RenderTexture.active = palette;
-            var texP = new Texture2D(palette.width, palette.height, TextureFormat.RGBA32, false);
-            texP.ReadPixels(new Rect(0, 0, palette.width, palette.height), 0, 0);
-            texP.Apply();
-            RenderTexture.active = prev;
-            var pxP = texP.GetPixels32();
-            for (int i = 0; i < pxP.Length; i++)
-                pxP[i] = new Color32(pxP[i].a, pxP[i].a, pxP[i].a, 255);
-            texP.SetPixels32(pxP);
-            File.WriteAllBytes(Path.Combine(OutputDir, "battle-hud-" + index + "-palette.png"),
-                texP.EncodeToPNG());
-            Object.DestroyImmediate(texP);
-        }
-
-        /// <summary>
-        /// 拍摄帧 dump 全部战斗单位（勘日志）：世界坐标 + Cast 相机视口坐标 + 激活状态——
+        /// 拍摄帧 dump 全部战斗单位（勘日志）：世界坐标 + 主相机视口坐标 + 激活状态——
         /// "画面里少了谁/谁被谁挡"这类问题靠它一锤定音（视口 [0,1]²，出界 = 不在取景内）。
         /// </summary>
         static void DumpUnitsSameFrame(int index)
         {
-            var rig = global::PirateCrew.Rendering.Pixelart.PixelartPath.ActiveRig;
-            Camera cam = rig != null ? rig.CastCamera : Camera.main;
+            Camera cam = _worldCam != null ? _worldCam : Camera.main;
             var units = Object.FindObjectsByType<global::PirateCrew.Battle.PirateBase>(
                 FindObjectsSortMode.None);
             Debug.Log("[BattleHudScreenshot][勘] shot" + index + " 单位数=" + units.Length
@@ -866,7 +694,6 @@ namespace PirateCrew.EditorTools
 
         static void Finish()
         {
-            Shader.SetGlobalFloat(global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, 0f);
             foreach (var (mat, prop, value) in _EnvTuningBackup)
                 mat.SetFloat(prop, value);      // 恢复资产原值,防退出时自动保存泄漏临时值
             _EnvTuningBackup.Clear();
@@ -940,15 +767,16 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：非空时把
-        /// <c>_PixelartDebugMode</c> 置为该值再抓帧（契约 §2.2 档位表——1 = albedo、
-        /// 4 = 墨线标记、8/9/10 = 描边趟自有诊断）。抓完 Finish 里归 0。
+        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：**已失效**——它写的是 CellShade 的
+        /// <c>_PixelartDebugMode</c> 全局，随那条链删除。保留环境变量读取只为旧脚本不报错，
+        /// 非空时打一行提示。
         /// </summary>
-        static bool TryGetDebugMode(out float mode)
+        static void WarnRetiredDebugMode()
         {
-            mode = 0f;
             string raw = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_DEBUG");
-            return !string.IsNullOrEmpty(raw) && float.TryParse(raw, out mode);
+            if (!string.IsNullOrEmpty(raw))
+                Debug.LogWarning("[BattleHudScreenshot] PC3D_CAPTURE_DEBUG=" + raw
+                    + " 已失效（CellShade 调试档随线删除），按正常画面出图。");
         }
 
         /// <summary>取证：按对象名打印第一个子渲染器的材质 shader / 可见性 / 包围盒。</summary>
@@ -1073,8 +901,6 @@ namespace PirateCrew.EditorTools
             Directory.CreateDirectory(OutputDir);
             string path = Path.Combine(OutputDir, "battle-hud-" + index + ".png");
             File.WriteAllBytes(path, final.EncodeToPNG());
-            DumpOutlineBufferSameFrame(index);
-            DumpCoverageBufferSameFrame(index);
             DumpUnitsSameFrame(index);
             Object.DestroyImmediate(world);
             Object.DestroyImmediate(ui);

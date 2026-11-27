@@ -38,7 +38,7 @@ namespace PirateCrew.Battle
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] PirateBase piratePrefab;
-        [Tooltip("船员视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：由 CrewVisualPrefabBuilder 生成；"
+        [Tooltip("单位视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：由 CrewVisualPrefabBuilder 生成；"
                  + "为空回落 piratePrefab（方块兜底）。")]
         [SerializeField] PirateBase crewVisualPrefab;
         [SerializeField] Transform team0Root;

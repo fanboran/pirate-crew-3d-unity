@@ -157,7 +157,7 @@ namespace PirateCrew.UI.DebugUi
 
         static float BuildTabs(RectTransform window, float y)
         {
-            string[] titles = { "船员", "战利品" };
+            string[] titles = { "单位", "战利品" };
             var tabs = new Image[titles.Length];
             var labels = new TextMeshProUGUI[titles.Length];
             float x = DebugWindowKit.Pad;
@@ -190,7 +190,7 @@ namespace PirateCrew.UI.DebugUi
 
             TextMeshProUGUI[] pages =
             {
-                DebugWindowKit.PlaceLabel(content, "第一页：船员列表（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
+                DebugWindowKit.PlaceLabel(content, "第一页：单位列表（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
                 DebugWindowKit.PlaceLabel(content, "第二页：战利品（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
             };
 

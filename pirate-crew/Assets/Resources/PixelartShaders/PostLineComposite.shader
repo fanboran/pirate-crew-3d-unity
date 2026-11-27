@@ -25,7 +25,7 @@ Shader "Hidden/PirateCrew/PostLineComposite"
             // 全屏三角形与 uv 口径由官方 Blit.hlsl 提供（Vert / Varyings / _BlitTexture）。
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-            // Pass2 的产物，feature 经 cmd.SetGlobalTexture 注入（名字契约见 PostLinePath.OutlineTextureId）。
+            // Pass2 的产物，feature 经 cmd.SetGlobalTexture 注入（名字契约见 RenderGlobals.OutlineTextureId）。
             TEXTURE2D(_PostLineOutlineTexture);
             SAMPLER(sampler_PostLineOutlineTexture);
 

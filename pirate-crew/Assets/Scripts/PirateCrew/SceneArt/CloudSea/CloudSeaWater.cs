@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PirateCrew.Core;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 
@@ -48,7 +49,6 @@ namespace PirateCrew.SceneArt.CloudSea
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int WaveStrengthId = Shader.PropertyToID("_WaveStrength");
         static readonly int WaveSpeedId = Shader.PropertyToID("_WaveSpeed");
-        static readonly int PixelDomainGateId = Shader.PropertyToID("_CloudSeaPixelDomain");
 
         // 岛影交界线起伏的全局（名字契约见 CloudSeaCommon.hlsl）：水面色 / 海床 / 水下生物各是各的材质，
         // 只能靠全局共用同一个波场。折射只用材质上的值，不下发。
@@ -63,9 +63,6 @@ namespace PirateCrew.SceneArt.CloudSea
 
         Material _surfaceMaterial;
         bool _surfaceGlobalsPushed;
-
-        /// <summary>上一帧的域闸门（只在切换时 SetGlobalFloat，避免每帧冗余下发）。</summary>
-        bool _lastPixelDomain;
 
         /// <summary>一条换装记录：渲染器 + 原共享材质组（OnDestroy 恢复）+ 换上的实例组。</summary>
         sealed class SwapRecord
@@ -88,14 +85,12 @@ namespace PirateCrew.SceneArt.CloudSea
             }
 
             SwapAll(shader);
-            PushPixelDomain(force: true);
             CaptureSurface();
             PushSurfaceGlobals();
         }
 
         void Update()
         {
-            PushPixelDomain(force: false);
             PushSurfaceGlobals();
             float strength = CloudSeaWaterMaterial.WaveStrengthModulated(waveStrength, Time.time);
             for (int r = 0; r < records.Count; r++)
@@ -129,7 +124,7 @@ namespace PirateCrew.SceneArt.CloudSea
                     continue;
                 _surfaceMaterial = material;
                 // 水面是一张平网（顶点微起伏只有厘米级），包围盒中心即水面高度。
-                Shader.SetGlobalFloat(PixelartPath.WaterYId, target.bounds.center.y);
+                Shader.SetGlobalFloat(RenderGlobals.WaterYId, target.bounds.center.y);
                 return;
             }
 
@@ -166,26 +161,8 @@ namespace PirateCrew.SceneArt.CloudSea
             if (!_surfaceGlobalsPushed)
                 return;
             _surfaceGlobalsPushed = false;
-            Shader.SetGlobalFloat(PixelartPath.WaterYId, 0f);
+            Shader.SetGlobalFloat(RenderGlobals.WaterYId, 0f);
             Shader.SetGlobalVector(ShadowWaveId, Vector4.zero);
-        }
-
-        /// <summary>
-        /// 域闸门：shader 自带两条透明趟（已退役的 CellShade 像素化趟 + 标准前向趟），两趟同时画
-        /// 会把 alpha 叠两次。PostLine 是唯一生效风格后闸门恒 0（只走前向趟）；随 CellShade
-        /// 线退役一并删除。
-        /// </summary>
-        void PushPixelDomain(bool force)
-        {
-            bool pixelDomain = RenderStyleState.Current == RenderStyle.CellShade
-                && PixelartPath.ActiveRig != null;
-            if (!force && pixelDomain == _lastPixelDomain)
-                return;
-            _lastPixelDomain = pixelDomain;
-            Shader.SetGlobalFloat(PixelDomainGateId, pixelDomain ? 1f : 0f);
-            Log.Info("[CloudSeaWater] 域闸门 → "
-                + (pixelDomain ? "1（CellShade 像素化趟）" : "0（PostLine 前向趟）")
-                + "，换装记录 " + records.Count + " 条。");
         }
 
         void OnDestroy()

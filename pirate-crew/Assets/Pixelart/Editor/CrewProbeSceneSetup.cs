@@ -1,4 +1,3 @@
-using System.Reflection;
 using PirateCrew.Battle;
 using PirateCrew.CrewProbe;
 using PirateCrew.Rendering.Pixelart;
@@ -6,7 +5,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace PirateCrew.EditorTools
 {
@@ -25,8 +23,8 @@ namespace PirateCrew.EditorTools
     ///     不投实时影（与战斗一致）；
     ///   · 角色：真实 `Crew.prefab`（两件式），Body 用队伍红 #FF3A29、Head 用木色 #D4A76A。
     ///
-    /// 【编辑态就能看】rig 打开 `runInEditMode`：Game 视图不按 Play 也走实机六趟。
-    /// 保存场景前先把 rig 关一次（OnDisable 还原主相机的 clearFlags/掩码/渲染器索引），
+    /// 【编辑态就能看】rig 打开 `runInEditMode`：Game 视图不按 Play 也走实机像素管线。
+    /// 保存场景前先把 rig 关一次（OnDisable 还原主相机的 clearFlags/掩码等相机状态），
     /// 保存后再打开，避免把运行期的相机状态写进场景资产；资产因此以 disabled 落盘，
     /// 三个“打开观察场”菜单会在 OpenScene 后显式启用 rig。
     ///
@@ -48,16 +46,6 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/像素探针/烘焙角色绿幕观察场")]
         public static void BuildAll()
         {
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(
-                PixelartStageKit.DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
-
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
 
@@ -70,8 +58,8 @@ namespace PirateCrew.EditorTools
             ground.SetFloat("_DitherStrength", 0f);
             ground.SetFloat("_NormalEdgeLevel", 0f);
 
-            // 与战斗运行期派生材质同口径：战斗 `PixelartContentConverter` 从 CrewTeamCloth/CrewWood
-            // 派生像素化材质，albedo 取 #FF3A29 / #D4A76A，**档数继承源材质的 4**（不是试点的 3）。
+            // 与战斗运行期派生材质同口径：战斗侧按源材质色派生像素材质，
+            // albedo 取 #FF3A29 / #D4A76A，**档数继承源材质的 4**（不是试点的 3）。
             Material body = PixelartStageKit.EnsureMaterial("PixelartCrewProbe_BodyRed",
                 PixelartStageKit.Hex("FF3A29"), 4f);
             Material head = PixelartStageKit.EnsureMaterial("PixelartCrewProbe_Head",
@@ -130,7 +118,7 @@ namespace PirateCrew.EditorTools
                 Vector3.zero, 0f, body, head, LogTag);
             if (crew == null)
             {
-                Debug.LogError(LogTag + " 船员预制体摆放失败，场景未保存。");
+                Debug.LogError(LogTag + " 单位预制体摆放失败，场景未保存。");
                 return;
             }
 
@@ -158,24 +146,12 @@ namespace PirateCrew.EditorTools
             camera.allowMSAA = false;
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);   // local 恒等
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
-            // 记下主相机的原始渲染器索引（新相机通常是 -1 = 默认）。rig 的 OnDisable 只在
-            // 原索引 ≥0 时回写；-1 的情况下会停在 Screen 渲染器上，所以保存前由本装配器显式还原。
-            int baseRendererIndex = ReadRendererIndex(camera);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = CrewProbeController.BattlePixelScale;
             rig.worldPerPixel = CrewProbeController.WorldPerPixel(
                 CrewProbeController.BattleVisibleMeters, CrewProbeController.BattlePixelScale);
             rig.deriveOrthographicSize = true;
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
             rig.runInEditMode = true;
 
             // ---------------- 控制器 ----------------
@@ -211,10 +187,8 @@ namespace PirateCrew.EditorTools
                     + "场景仍会保存，但编辑态 Game 视图不会出像素化画面。");
             }
 
-            // 保存干净场景：先关 rig（OnDisable 还原主相机），显式把渲染器索引也还原成装配前的值，
-            // 保存后再打开给当前会话看。否则场景资产会带着运行期的 Screen 渲染器索引。
+            // 保存干净场景：先关 rig（OnDisable 还原主相机状态），保存后再打开给当前会话看。
             rig.enabled = false;
-            WriteRendererIndex(camera, baseRendererIndex);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             rig.enabled = true;
 
@@ -222,8 +196,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.Refresh();
 
             Debug.Log(LogTag + " 角色绿幕探针场烘焙完成：" + ScenePath
-                + "\n  Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；可见 " + CrewProbeController.BattleVisibleMeters + "m、像素档 "
+                + "\n  可见 " + CrewProbeController.BattleVisibleMeters + "m、像素档 "
                 + CrewProbeController.BattlePixelScale + "×、俯角 " + CrewProbeController.PitchDegrees
                 + "°、方位 " + CrewProbeController.BaseAzimuthDegrees + "°。"
                 + "\n  编辑态直接看 Game 视图（rig.runInEditMode = true）；"
@@ -284,7 +257,7 @@ namespace PirateCrew.EditorTools
                 return;
             EditorSceneManager.OpenScene(ScenePath);
             // 不在编辑态启用 rig：编辑态的 OnEnable 会建一套 DontSave 相机/缓冲，
-            // 随后进 Play 容易留下陈旧相机（实拍：只剩绿背景、角色不进 G-buffer）。
+            // 随后进 Play 容易留下陈旧相机（实拍：只剩绿背景、角色没进像素画布）。
             // Play 态由 CrewProbeController.Start() 启用。
             EditorApplication.isPlaying = true;
         }
@@ -331,34 +304,6 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 相机渲染器索引（URP 14 没有公开读取口，走 m_RendererIndex 反射；
-        // 与 PixelartCameraRig.ReadRendererIndex 同一手法）
-        // ------------------------------------------------------------------
-
-        static int ReadRendererIndex(Camera camera)
-        {
-            if (camera == null)
-                return -1;
-            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
-            FieldInfo field = typeof(UniversalAdditionalCameraData).GetField(
-                "m_RendererIndex", BindingFlags.Instance | BindingFlags.NonPublic);
-            return field != null && field.GetValue(data) is int index ? index : -1;
-        }
-
-        static void WriteRendererIndex(Camera camera, int index)
-        {
-            if (camera == null)
-                return;
-            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
-            FieldInfo field = typeof(UniversalAdditionalCameraData).GetField(
-                "m_RendererIndex", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field == null)
-                return;
-            field.SetValue(data, index);
-            EditorUtility.SetDirty(data);
-        }
-
-        // ------------------------------------------------------------------
         // 接线断言
         // ------------------------------------------------------------------
 
@@ -382,13 +327,8 @@ namespace PirateCrew.EditorTools
                 Debug.LogError(LogTag + " 地面引用有空（flat/slopeToward/slopeAway/ridge）。");
                 missing++;
             }
-            if (rig.castCamera == null || rig.castRendererIndex < 0 || rig.screenRendererIndex < 0)
-            {
-                Debug.LogError(LogTag + " rig 的相机/渲染器索引未接全（castCamera/castIndex/screenIndex）。");
-                missing++;
-            }
             if (missing == 0)
-                Debug.Log(LogTag + " 接线断言通过：角色/相机/地面/渲染器引用齐全。");
+                Debug.Log(LogTag + " 接线断言通过：角色/相机/地面引用齐全。");
         }
     }
 }

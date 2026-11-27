@@ -36,7 +36,7 @@
 //   ② Bayer 抖动索引 = 画布像素 floor(SV_Position.xy / _PixelartSamplingScale)，
 //      不是参照库的全分辨率 SV_Position——规格 §8.2：2:1 降采后全分辨率索引只会踩到
 //      Bayer 矩阵的偶数行/列（4×4 图案退化为 2×2 且系统性偏暗）。
-//      _PixelartSamplingScale 与 PixelartPath.SamplingScaleId 同名（rig 每帧下发）；
+//      _PixelartSamplingScale 与 RenderGlobals.SamplingScaleId 同名（rig 每帧下发）；
 //      全局缺失（=0）时 max(·,1) 兜底成 k=1，即参照库行为。
 //   ③ 抖动幅度口径 = 本仓「满幅（强度 1）= ±0.5 个色带档间距」，不是参照库的
 //      *0.25（满幅 ±0.125 光照）——规格 §8.2【提案：按本仓口径】，换算与
@@ -53,7 +53,7 @@
 //      本仓文档里没有 _CloudShadowStrength 这个量。
 //
 // 【光照来源】主光方向/颜色优先吃 shader 全局 _PixelartLightDirWS / _PixelartLightColor
-//   （rig 每帧下发，PixelartPath.LightDirId/LightColorId 同名）；环境光优先吃三段全局
+//   （rig 每帧下发，RenderGlobals.LightDirId/LightColorId 同名）；环境光优先吃三段全局
 //   _PixelartAmbientSky/Equator/Ground（朝上的面吃天色、朝下的面吃地色，PostLineEnvironment
 //   下发），三段全 0（没人下发）时回退 _GlobalAmbientColor（**参照库实名全局，不是
 //   CellShade 的 _PixelartAmbientColor**）。
@@ -91,8 +91,8 @@ Shader "PirateCrew/PostLineToonLit"
         _ThresholdGradientSize ("色带边界平滑带（占一档的比例；0 = 硬边）", Range(0.0, 1.0)) = 0.2
 
         [Header(Dither)]
-        [ToggleUI] _UseDither ("Bayer 抖动", Float) = 1
-        _DitherStrength ("抖动强度（1 = 满幅 ±0.5 个档间距）", Range(0.0, 1.0)) = 0.008
+        [ToggleUI] _UseDither ("Bayer 抖动", Float) = 0
+        _DitherStrength ("抖动强度（1 = 满幅 ±0.5 个档间距）", Range(0.0, 1.0)) = 0.1
 
         [Header(Patch Layer 1)]
         // 【两道闸，差异①】颜色默认 = _BaseColor 默认；噪声图默认 "black"（采样恒 0，
@@ -115,7 +115,7 @@ Shader "PirateCrew/PostLineToonLit"
 
         [Header(Outline)]
         _OutlinePriority ("像素块归属优先级（描边用）", Range(0, 255)) = 128
-        _CreaseMode ("棱线（0 关 / 1 压暗 / 2 提亮 / 3 按底色明暗自动：亮色提亮、暗色压暗）", Range(0, 3)) = 3
+        _CreaseMode ("棱线（0 关 / 1 压暗 / 2 提亮 / 3 按底色明暗自动：亮色提亮、暗色压暗）", Range(0, 3)) = 2
         _NoOutline ("不描边（1 = 本材质物体跳过描边）", Float) = 0
     }
 
@@ -239,7 +239,7 @@ Shader "PirateCrew/PostLineToonLit"
             float4 _PixelartLightColor;    // 主光颜色（线性）
             float4 _GlobalAmbientColor;    // 环境光（线性加数；SetGlobalColor 不做 sRGB 转换，规格坑 15）
 
-            // 1 画布像素 = 几个屏幕像素（= pixelScale，rig 经 PixelartPath.SamplingScaleId 下发）。
+            // 1 画布像素 = 几个屏幕像素（= pixelScale，rig 经 RenderGlobals.SamplingScaleId 下发）。
             // Bayer 抖动索引按画布像素取（差异②，规格 §8.2）。
             float _PixelartSamplingScale;
 
@@ -569,7 +569,7 @@ Shader "PirateCrew/PostLineToonLit"
         //
         // 【alpha = 物体编号通道】alpha 写 _OutlineId/127。_OutlineId 是**码点**（编号 − 127）：
         // 法线贴图是带符号格式（[-1,1] 存取，码点 −127..127 共 255 个），全用上才够发——
-        // 解出来 127 = 背景（清屏值）、126 = 不描边的物体、其余 0..125 与 128..254 = 普通物体，
+        // 解出来 127 = 背景（清屏值）、126 留空、其余 0..125 与 128..254 = 物体，
         // 描边侧按它做像素块归属、棱线与接触线判据。_OutlineId 由描边登记组件按**渲染器**
         // MaterialPropertyBlock 下发——逐渲染器量，**不进 UnityPerMaterial**（逐材质
         // cbuffer 表达不了逐渲染器差异），只在本 pass 的 HLSLPROGRAM 里声明。
@@ -628,7 +628,7 @@ Shader "PirateCrew/PostLineToonLit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 // RGB 直写 [-1,1] 原值，SNorm 附件存取恒等，Outline 读回即世界法线；
-                // alpha = (编号 − 127)/127（解出来 127 = 背景，126 = 不描边，其余 = 普通物体）。
+                // alpha = (编号 − 127)/127（解出来 127 = 背景，其余 = 物体）。
                 return half4(normalize(input.normalWS), _OutlineId / 127.0);
             }
             ENDHLSL

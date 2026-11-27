@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using PirateCrew.EditorTools.BuildSystem;
 
 namespace PirateCrew.EditorTools
@@ -23,8 +24,8 @@ namespace PirateCrew.EditorTools
     ///       先 <see cref="PirateCrew.Battle.Levels.PendingLevel.SetPending"/>，
     ///       再开 Battle 进 Play（编辑器不是本会话启动、argv 里没有 -bootBattle 时用这条）；</item>
     /// <item><c>stop</c> → 停 Play；</item>
-    /// <item><c>diag</c> → 像素化路径现场取证：rig/三台相机状态 + Cast 视锥内物体数 +
-    ///       ResultBuffer / AlbedoBuffer 落 PNG + Game 视图落 PNG，全写 <c>external/pixelart-diag/</c>。</item>
+    /// <item><c>diag</c> → 像素化路径现场取证：rig/主相机状态 + 视锥内物体数 +
+    ///       Game 视图落 PNG，全写 <c>external/pixelart-diag/</c>。</item>
     /// </list>
     /// 进程参数里的 <c>-bootBattle</c> 照常生效（Bootstrapper 直跳那一关）。
     /// batchmode 下整趟禁用。
@@ -175,7 +176,7 @@ namespace PirateCrew.EditorTools
             string dir = Path.GetFullPath(DiagDir);
             Directory.CreateDirectory(dir);
 
-            PixelartCameraRig rig = PixelartPath.ActiveRig;
+            PixelartCameraRig rig = RenderGlobals.ActiveRig;
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("time=" + System.DateTime.Now.ToString("HH:mm:ss.fff")
                 + "  playing=" + EditorApplication.isPlaying);
@@ -189,60 +190,39 @@ namespace PirateCrew.EditorTools
 
             Camera screen = rig.ScreenCamera;
             sb.AppendLine("rig: IsReady=" + rig.IsReady
-                + " DeviceOK=" + PixelartCameraRig.DeviceSupportsPath
                 + " canvas=" + rig.RenderWidth + "x" + rig.RenderHeight
-                + " fine=" + rig.FineWidth + "x" + rig.FineHeight);
+                + " pixelScale=" + rig.PixelScale);
 
             AppendCamera(sb, "screen", screen);
-            AppendCamera(sb, "cast", FindCast(screen));
 
-            // Cast 视锥内到底有多少东西：把"看得见"从玄学变成数字。
+            // 相机视锥内到底有多少东西：把"看得见"从玄学变成数字。
             int pixelartTotal = 0, pixelartInFrustum = 0, activeWorldTotal = 0;
             if (screen != null)
             {
-                Camera cast = FindCast(screen);
-                Plane[] planes = cast != null
-                    ? GeometryUtility.CalculateFrustumPlanes(cast)
-                    : null;
+                Plane[] planes = GeometryUtility.CalculateFrustumPlanes(screen);
                 foreach (MeshRenderer r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                 {
                     if (r.sharedMaterial == null || r.sharedMaterial.shader == null)
                         continue;
-                    bool pixelart = r.sharedMaterial.shader.name == PixelartPath.ObjectShaderName;
+                    bool pixelart = r.sharedMaterial.shader.name
+                        == PirateCrew.Rendering.RenderGlobals.ToonLitShaderName;
                     if (pixelart) pixelartTotal++;
                     if (!r.enabled || !r.gameObject.activeInHierarchy)
                         continue;
                     activeWorldTotal++;
-                    if (pixelart && planes != null
-                        && GeometryUtility.TestPlanesAABB(planes, r.bounds))
+                    if (pixelart && GeometryUtility.TestPlanesAABB(planes, r.bounds))
                         pixelartInFrustum++;
                 }
                 sb.AppendLine("pixelartShader renderers: total=" + pixelartTotal
                     + " activeInHierarchy_world=" + activeWorldTotal
-                    + " inCastFrustum=" + pixelartInFrustum);
+                    + " inScreenFrustum=" + pixelartInFrustum);
             }
 
             File.WriteAllText(Path.Combine(dir, "rig-dump.txt"), sb.ToString());
 
-            // 两张缓冲各落一张 PNG：Result 有物 = 上屏链路问题；Result 空 / Albedo 有物 = 着色合成断了；
-            // Albedo 也空 = Cast 相机根本没画物体。
-            CaptureRT(rig.ResultBuffer, Path.Combine(dir, "result.png"));
-            CaptureRT(rig.AlbedoBuffer, Path.Combine(dir, "albedo.png"));
+            // 成图只在上屏画面：PostLine 没有低分辨率结果缓冲，也没有 G-buffer 可落。
             ScreenCapture.CaptureScreenshot(Path.GetFullPath(Path.Combine(dir, "gameview.png")));
             Debug.Log("[RemotePlayControl] diag 完成 → " + dir);
-        }
-
-        static Camera FindCast(Camera screen)
-        {
-            if (screen == null)
-                return null;
-            foreach (Transform child in screen.transform)
-            {
-                Camera c = child.GetComponent<Camera>();
-                if (c != null && c.name.Contains("Cast"))
-                    return c;
-            }
-            return null;
         }
 
         static void AppendCamera(StringBuilder sb, string tag, Camera c)
@@ -369,22 +349,6 @@ namespace PirateCrew.EditorTools
 
             File.WriteAllText(Path.Combine(dir, "cam-dump.txt"), sb.ToString());
             Debug.Log("[RemotePlayControl] camdiag 完成 → " + dir);
-        }
-
-        static void CaptureRT(RenderTexture rt, string path)
-        {            if (rt == null)
-            {
-                File.WriteAllText(path + ".txt", "null");
-                return;
-            }
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = rt;
-            Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = previous;
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
         }
     }
 }

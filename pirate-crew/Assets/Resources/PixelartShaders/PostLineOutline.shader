@@ -6,16 +6,26 @@
 // 【产物】RGBA 遮罩，四类线，优先级 剪影 > 接触 > 边缘光 > 棱线（同一像素只出一种）：
 //   · 剪影（深度断开）= 最近邻像素色 × _LineDarken（A = _LineAlpha）；
 //   · 接触（两物体贴着：编号不同、深度差没到剪影阈值）= 对侧物体色 × _LineDarken
-//     （A = _LineAlpha；只画一侧：优先级低的一侧，并列画在更近的一侧）；
-//   · 边缘光（轮廓线内侧、灯从那一侧照来）= 中心色 + 灯色 × 材质边缘光色（A = 1，加法）；
+//     （A = _LineAlpha；只画一侧：优先级低的一侧，并列画在更近的一侧）——物体感知开才有；
+//   · 边缘光（轮廓线内侧、灯从那一侧照来）= 中心色 + 灯色 × 材质边缘光色（A = 1，加法）
+//     ——物体感知开才有；
 //   · 棱线（同一物体内部的面转折）= 中心色 × (1 + _CreaseBrighten) 提亮或
 //     × (1 − _CreaseDarken) 压暗（A = 权重 × _CreaseAlpha；关/压暗/提亮由
-//     _OutlineProps[编号].y 逐材质定，材质默认按底色明暗自动：亮色提亮、暗色压暗）。其余 0。
+//     _OutlineProps[编号].y 逐材质定，材质默认提亮）。其余 0。
 //     合成趟（PostLineComposite）用 A 当混合因子——A 载线强度是硬要求。
 //
+// 【物体感知开关 _PostLineObjectAware】（渲染器资产 objectAware，默认关）关 = 旧口径——只有剪影线
+//   与棱线，棱线不按物体判（任意两邻都参与对比度）；开 = 按物体编号加接触线，棱线只在同一物体
+//   内部找。边缘光另有自己的开关 _PostLineRimLight（渲染器资产 rimLight，默认开），不依赖物体感知。
+//   「不描边」标记（_OutlineProps[编号].z）两种口径下都生效。
+// 【线色取色口径】线色 / 棱线色 / 边缘光底色按**画布像素中心**取（PostLineCanvasUv）；深度、法线、
+//   编号按与 Pass1 选中的同一枚**全分辨率纹素**中心取（PostLineTexelUv）。两者不能混用：颜色图是
+//   低分辨率画布，拿全分辨率纹素中心去采样会偏离画布纹素中心，双线性把邻格颜色混进线色。
+//
 // 【物体编号】DepthNormals 通道把编号写进法线纹理 alpha（(编号 − 127)/127）：127 = 背景、
-//   126 = 不描边的物体（它与谁相邻都不出线）、其余 0..125 与 128..254 = 普通物体。编号表
-//   _OutlineProps（x = 像素块归属优先级，y = 棱线模式）由 OutlineIdRegistry 逐材质读出后统一下发。
+//   126 留空、其余 = 物体。编号表 _OutlineProps（x = 像素块归属优先级，y = 棱线模式，
+//   z = 不描边标记）由 OutlineIdRegistry 逐材质读出后统一下发；一个"物体"默认是一个渲染器，
+//   父节点挂了 OutlineGroup 的部件共用编号（部件之间不出接触线）。
 //
 // 【与参照库的三处移植差异】
 //  · 死参数不搬：参照的 _DepthDiffLow/_DepthDiffHigh（算出后未被使用）与 tint/overlay/feather 族
@@ -62,7 +72,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
             // 代表纹素判据与 Pass1 降采样共用（_OutlineProps 运行时下标 → 至少 target 3.5）。
             #include "PostLineOutlineCommon.hlsl"
 
-            // ---- 参数族（feature 每帧 SetFloat；名字契约见 PostLinePath）----
+            // ---- 参数族（feature 每帧 SetFloat；名字契约见 RenderGlobals）----
             float _LineDarken;
             float _LineAlpha;
             float _ZDeltaCutoff;
@@ -72,8 +82,12 @@ Shader "Hidden/PirateCrew/PostLineOutline"
             float _CreaseAlpha;
             float _NormalSmoothLow;
             float _NormalSmoothHigh;
-            // 棱线压暗（棱线模式 1 的线色 = 中心色 × (1 − 本值)）；本仓新增参数，不进 PostLinePath 契约。
+            // 棱线压暗（棱线模式 1 的线色 = 中心色 × (1 − 本值)）；本仓新增参数，不进 RenderGlobals 契约。
             float _CreaseDarken;
+            // 物体感知开关（feature 每帧下发；见文件头）：接触线与棱线的同物体判据。
+            float _PostLineObjectAware;
+            // 边缘光开关（feature 每帧下发）：独立于物体感知——它只读编号判「这一侧是不是断开处」。
+            float _PostLineRimLight;
 
             // NDC(x,y) + 设备深度 → 视图空间位置。
             // 【矩阵口径】UNITY_MATRIX_I_P = unity_MatrixInvP，URP 每相机按 **GPU 投影**取逆下发
@@ -89,7 +103,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 return viewPos.xyz / viewPos.w;
             }
 
-            // 同一物体内部才算棱线：编号相同且都是普通物体（126 号不描边、127 号是背景）。
+            // 同一物体内部才算棱线：编号相同且都是物体（127 号是背景）。
             bool SameRealObject(int idA, int idB)
             {
                 return PostLineIsObject(idA) && idA == idB;
@@ -115,12 +129,14 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 float3 vn[9];
                 int ids[9];
                 float2 texelUv[9];
+                float2 colorUv[9];
                 [unroll]
                 for (int k = 0; k < 9; k++)
                 {
                     int2 pixel = centerPixel + int2(k % 3 - 1, k / 3 - 1);
                     int2 texel = PostLineSelectedTexel(pixel);
                     texelUv[k] = PostLineTexelUv(texel);
+                    colorUv[k] = PostLineCanvasUv(pixel);
 
                     vp[k] = ReconstructViewPos(texelUv[k], SampleSceneDepth(texelUv[k]));
 
@@ -137,8 +153,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
 
                 // ③ 棱线：4 正邻方向对比度（§2.2③）。参照同位的 depthDifference 累计量算出后
                 //    未被使用（规格 §9 坑 4），不搬；只保留"中心比正邻近多少"这一路。
-                //    编号不同或不是普通物体的正邻对**不参与**（物体交界处是接触线的地盘，
-                //    棱线只在同一物体内部找折痕）。
+                bool objectAware = _PostLineObjectAware > 0.5;
                 int cardinals[4] = { 1, 3, 5, 7 };
                 float invDepthDifference = 0.0;
                 [unroll]
@@ -157,19 +172,21 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 float d1 = 1.0 - dot(vn[4], vn[cardinals[1]]);
                 float d2 = 1.0 - dot(vn[4], vn[cardinals[2]]);
                 float d3 = 1.0 - dot(vn[4], vn[cardinals[3]]);
-                // 方向对比度：对面两邻的法线差取 max——曲面两侧等量变化 → ≈0，
-                // 真棱线单侧剧变 → 大（这是"棱线只画在折痕上"的机制核心）。
-                // 轴上一侧不是同物体就把整轴作废：曲面一侧贴着别物时，另一侧的曲率变化
-                // 会失去对面那半的抵消，照算会凭空多棱线。
+                // 轴上一侧是「不描边」的嵌入细节（鸟的眼睛）就把整轴作废——小点周围不该再描一圈棱线。
+                // 物体感知开时，轴上一侧不是同物体也作废：曲面一侧贴着别物时，另一侧的曲率变化
+                // 会失去对面那半的抵消，照算会凭空多棱线（物体交界处是接触线的地盘）。
                 float contrast = 0.0;
-                if (SameRealObject(ids[4], ids[cardinals[0]]) && SameRealObject(ids[4], ids[cardinals[3]]))
+                if (!PostLineNoOutline(ids[cardinals[0]]) && !PostLineNoOutline(ids[cardinals[3]])
+                    && (!objectAware || (SameRealObject(ids[4], ids[cardinals[0]]) && SameRealObject(ids[4], ids[cardinals[3]]))))
                     contrast = max(contrast, abs(d0 - d3));
-                if (SameRealObject(ids[4], ids[cardinals[1]]) && SameRealObject(ids[4], ids[cardinals[2]]))
+                if (!PostLineNoOutline(ids[cardinals[1]]) && !PostLineNoOutline(ids[cardinals[2]])
+                    && (!objectAware || (SameRealObject(ids[4], ids[cardinals[1]]) && SameRealObject(ids[4], ids[cardinals[2]]))))
                     contrast = max(contrast, abs(d1 - d2));
                 float normalDifference = smoothstep(_NormalSmoothLow, _NormalSmoothHigh, contrast);
                 float creaseWeight = saturate(normalDifference - invDepthDifference);
-                // 棱线模式逐材质（只有普通物体有）：0 = 关（权重清零），1 = 压暗，2 = 提亮。
-                // 材质的"自动"档由登记表发号时按底色明暗落成 1 / 2，这里不会再见到别的值。
+                // 棱线模式逐物体（查编号表）：0 = 关（权重清零），1 = 压暗，2 = 提亮。
+                // 材质的"自动"档由登记表发号时按底色明暗落成 1 / 2，这里不会再见到别的值；
+                // 不描边的物体表里恒 0。
                 float creaseMode = 0.0;
                 if (PostLineIsObject(ids[4]))
                     creaseMode = _OutlineProps[ids[4]].y;
@@ -177,7 +194,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                     creaseWeight = 0.0;
 
                 // ④ 剪影：8 邻域深度不连续（§2.2④）。比较发生在**视图空间米**，与分辨率无关
-                //    （规格 §8.1：阈值族原样搬运）。含"不描边物体（编号 126）"的邻对不出线。
+                //    （规格 §8.1：阈值族原样搬运）。含"不描边物体"的邻对不出线。
                 bool hasLine = false;
                 int closestIdx = 4;
                 float maxZ = vp[4].z;                       // 视图 z 越大越近（见①注）
@@ -186,7 +203,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 for (int s = 0; s < 8; s++)
                 {
                     int idx = neighbors[s];
-                    if (ids[4] != POSTLINE_NO_OUTLINE_ID && ids[idx] != POSTLINE_NO_OUTLINE_ID
+                    if (!PostLineNoOutline(ids[4]) && !PostLineNoOutline(ids[idx])
                         && vp[idx].z - vp[4].z > zThresh)
                         hasLine = true;                     // 邻居比中心近超过阈值 → 中心在剪影远侧
                     if (vp[idx].z > maxZ)
@@ -202,7 +219,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 //    多邻同时贴着时取扫描序第一枚（与④的 hasLine 累计同一风格，确定性）。
                 bool hasContact = false;
                 float3 contactColor = float3(0.0, 0.0, 0.0);
-                if (!hasLine && PostLineIsObject(ids[4]))
+                if (objectAware && !hasLine && PostLineIsObject(ids[4]) && !PostLineNoOutline(ids[4]))
                 {
                     float centerPriority = _OutlineProps[ids[4]].x;
                     [unroll]
@@ -210,7 +227,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                     {
                         int idx = neighbors[t];
                         int neighborId = ids[idx];
-                        if (!PostLineIsObject(neighborId) || neighborId == ids[4])
+                        if (!PostLineIsObject(neighborId) || neighborId == ids[4] || PostLineNoOutline(neighborId))
                             continue;
                         float zNear = vp[idx].z - vp[4].z;
                         if (zNear > zThresh)
@@ -221,7 +238,7 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                         if (centerPriority < neighborPriority || (centerPriority == neighborPriority && vp[4].z >= vp[idx].z))
                         {
                             hasContact = true;              // 中心是"低优先级/更近"一侧 → 画线
-                            contactColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[idx]).rgb;
+                            contactColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[idx]).rgb;
                             break;
                         }
                     }
@@ -232,9 +249,10 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 //    （灯方向在屏幕上的分量指向那一侧）→ 这一侧记一笔；累计值 × 表面朝灯的程度
                 //    两级量化成 0 / 1。逐盏算、颜色累加，最后乘材质的边缘光色与强度。
                 //    「不描边」物体与背景不出。判据里没有视线掠射角——朝上的地面不会被整片染色。
+                //    开关 _PostLineRimLight 独立于物体感知（默认开）。
                 float3 rimColor = float3(0.0, 0.0, 0.0);
                 float4 rimProp = PostLineIsObject(ids[4]) ? _OutlineRim[ids[4]] : float4(0.0, 0.0, 0.0, 0.0);
-                if (rimProp.a > 0.0)
+                if (_PostLineRimLight > 0.5 && rimProp.a > 0.0)
                 {
                     // 四个正邻（下标见①的 3×3 排布）：右 = 5、左 = 3、上 = 7、下 = 1。
                     // 画布上 y 向上、视图空间 y 向上，同一口径。
@@ -267,7 +285,8 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 if (hasLine)
                 {
                     // 线色 = 最近邻像素色 × _LineDarken：线自带物体固有色，不是固定墨色。
-                    float3 closestColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[closestIdx]).rgb;
+                    // 颜色一律按画布像素中心取（colorUv）——按全分辨率纹素中心取会被双线性混进邻格颜色。
+                    float3 closestColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[closestIdx]).rgb;
                     result = closestColor * _LineDarken;
                     alpha = _LineAlpha;
                 }
@@ -281,13 +300,13 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 {
                     // 边缘光是**加**在中心色上的（参照：outputColor += …）；遮罩的格式是
                     // "目标色 + 强度"，合成趟按强度插值，所以存加完的色、强度记 1。
-                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[4]).rgb;
+                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[4]).rgb;
                     result = centerColor + rimColor;
                     alpha = 1.0;
                 }
                 else if (creaseWeight > 0.0)
                 {
-                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[4]).rgb;
+                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[4]).rgb;
                     // 模式 2（默认）提亮，完全照参照写法；模式 1 压暗，量随 _CreaseDarken。
                     if (creaseMode < 1.5)
                         result = centerColor * (1.0 - _CreaseDarken);

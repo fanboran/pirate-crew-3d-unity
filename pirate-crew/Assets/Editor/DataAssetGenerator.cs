@@ -52,7 +52,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.Refresh();
 
             Debug.Log("[DataAssetGenerator] 数值资产生成完成："
-                + weaponCount + " 件武器 / " + crewCount + " 名船员 / 1 份平衡常数。\n"
+                + weaponCount + " 件武器 / " + crewCount + " 名单位 / 1 份平衡常数。\n"
                 + string.Join("\n", manifest));
         }
 
@@ -76,7 +76,7 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 船员（§4.2 每个导出符号一个；属性来自 §4.1 共享值）
+        // 单位（§4.2 每个导出符号一个；属性来自 §4.1 共享值）
         // ------------------------------------------------------------------
 
         static int GenerateCrews(List<string> manifest)
@@ -90,7 +90,7 @@ namespace PirateCrew.EditorTools
                 // 初始武器因关卡而异（见 LevelUnit.initialWeapons），故 asset 层留空栈。
                 asset.Apply(symbol, CrewCatalog.TeamIndexOf(symbol), CrewCatalog.SharedStats, new List<WeaponStack>());
                 EditorUtility.SetDirty(asset);
-                manifest.Add("  [船员] " + path);
+                manifest.Add("  [单位] " + path);
             }
             return symbols.Count;
         }

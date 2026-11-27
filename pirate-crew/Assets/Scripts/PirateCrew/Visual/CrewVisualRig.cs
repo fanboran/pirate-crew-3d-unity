@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering.PostLine;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -220,6 +221,15 @@ namespace PirateCrew.Visual
                 EnsureCached();
                 return _teamTintRenderers;
             }
+        }
+
+        void Awake()
+        {
+            // 一个单位是一整个物体：部件（身体 / 头 / 饰件）共用物体编号，部件之间不出接触线
+            //（脖子那条线不是"贴地、贴墙的接触处"）。预制体是编辑器建的，这里运行时补挂，
+            // 不必为此重建预制体。
+            if (GetComponent<OutlineGroup>() == null)
+                gameObject.AddComponent<OutlineGroup>();
         }
 
         void EnsureCached()

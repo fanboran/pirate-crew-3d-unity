@@ -18,7 +18,7 @@ namespace PirateCrew.Tests
     /// 【验证闭环】对应 <c>BattleSceneSetup</c> 的装配结果：
     ///   · 关键 <c>[SerializeField]</c> 引用非空（BattleController / TurnManager /
     ///     BattleInteractionController / TrajectoryPreview / BattleCameraDriver / BattleHud）；
-    ///   · 双方船员数量 = 样板第 1 关（云端漫步）数据（红 4 / 蓝 4）；
+    ///   · 双方单位数量 = 样板第 1 关（云端漫步）数据（红 4 / 蓝 4）；
     ///   · 单位站位落在 XZ 竞技场（<see cref="LevelGeometry.GridToArena"/>，脚底贴地、枢轴抬高）；
     ///   · 水面世界 Y = <see cref="LevelGeometry.WaterSurfaceY"/>（3D 化的全局水位常量）；
     ///   · 相机是真 3D：正交、俯角锁 30°（与出图口径同一常量）——**取景（ortho）归
@@ -67,7 +67,7 @@ namespace PirateCrew.Tests
         /// 【ortho 不在比对面（禁多镜头距离裁决收口后）】LastFrame.OrthoSize 只是 Driver 的
         /// 目标档读数；实况 orthographicSize 的写入者是 rig 的 derive 模式
         /// （<c>RenderHeight × worldPerPixel × 0.5</c>，见 PixelartCameraRig.Update），
-        /// 数学契约由 <see cref="BattleCamera_HasPixelartPathWired"/> 钉。
+        /// 数学契约由 <see cref="BattleCamera_HasRenderPathWired"/> 钉。
         /// </summary>
         static IEnumerator AssertBattleCameraDriverWired(BattleCameraDriver driver)
         {
@@ -112,26 +112,16 @@ namespace PirateCrew.Tests
         }
 
         [UnityTest]
-        public IEnumerator BattleCamera_HasPixelartPathWired()
+        public IEnumerator BattleCamera_HasRenderPathWired()
         {
             yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
             yield return null;
             yield return null;
 
             // ---- 像素化路径接线（创始人 2026-09-22：「以后走新管线」）----
-            // 断的是"装配有没有真的发生"，不是数值：索引由装配器从 URP 资产里查出来，
-            // 写死数字会在别人的机器上错位，所以只要求"解出来了"（-1 = 没解出来）。
+            // 断的是"装配有没有真的发生"：rig 挂在主相机上、取景模式与像素档契约成立。
             var rig = Object.FindObjectOfType<PixelartCameraRig>();
             Assert.IsNotNull(rig, "Battle 场景的主相机应挂 PixelartCameraRig（否则游戏还在旧管线上）");
-
-            Assert.GreaterOrEqual(rig.castRendererIndex, 0,
-                "Cast 渲染器索引没解出来（-1）——像素化路径的物体/着色 pass 不会跑");
-            Assert.GreaterOrEqual(rig.screenRendererIndex, 0,
-                "Screen 渲染器索引没解出来（-1）——上屏 blit 不会跑，画面会停在上屏前");
-            Assert.GreaterOrEqual(rig.overlayRendererIndex, 0,
-                "透明件叠加渲染器索引没解出来（-1）——FX / 危险虚线 / 接触阴影 / 弹道预览会整类看不见");
-            Assert.AreNotEqual(rig.castRendererIndex, rig.screenRendererIndex,
-                "Cast 与 Screen 必须是两个不同的渲染器（挂成同一个会让主相机重跑物体 pass 并冲掉结果）");
 
             // ---- R3（当前真实契约）：derive 取景模式 ----
             // BattleRig.prefab 序列化 deriveOrthographicSize: 1：取景（ortho）由 rig 按 worldPerPixel
@@ -194,10 +184,6 @@ namespace PirateCrew.Tests
                 "换档（2→4）前后可见世界高度应不变");
             Assert.That(visibleAtK3, Is.EqualTo(visibleAtK2).Within(1e-3f),
                 "k=3 中间点可见世界高度也应与 k=2 相同");
-
-            var converter = Object.FindObjectOfType<PixelartContentConverter>();
-            Assert.IsNotNull(converter,
-                "Battle 场景应有 PixelartContentConverter（否则旧链材质在新管线下不画：不是黑，是消失）");
         }
 
         [UnityTest]

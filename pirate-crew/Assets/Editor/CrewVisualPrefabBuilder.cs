@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Battle;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using PirateCrew.Visual;
 using UnityEditor;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace PirateCrew.EditorTools
     /// 配套网格资产（<c>Assets/Art/Models/Generated/</c>）与共享材质（<c>Assets/Art/Materials/Crew/</c>）。
     ///
     /// 【入口】
-    ///   菜单: PirateCrew/角色/生成船员视觉预制体
+    ///   菜单: PirateCrew/角色/生成单位视觉预制体
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.CrewVisualPrefabBuilder.BuildAll
     ///
     /// 【造型口径 — 用户裁决 2026-09-14；尺度口径 2026-09-14 修正（用户裁决②"角色为什么比木筏子小这么多"）】
@@ -27,7 +28,7 @@ namespace PirateCrew.EditorTools
     ///   演进史见 <c>docs/设计/美术/角色造型.md</c> 与 CrewMeshLibrary 各常量注释。）
     ///   材质：Head = 木色 <c>#D4A76A</c>（CrewWood），
     ///   Body = 阵营色（运行时由 UnitOutlineBinder 逐队写 <c>_BaseColor</c>）；
-    ///   全部 Crew 材质走**像素化路径**物体 shader（<see cref="PixelartPath.ObjectShaderName"/>，
+    ///   全部 Crew 材质走**像素化路径**物体 shader（<see cref="RenderGlobals.ToonLitShaderName"/>，
     ///   配方唯一来源 = <see cref="PixelartMaterialFactory"/>）——反壳描边（PirateOutline）已退役，
     ///   选中/悬停反馈由像素路径的屏幕空间描边承担。
     ///   职业差异只在数据（攻/防/技能）与 HUD，**不体现在造型上**（见 docs/设计/美术/角色造型.md）。
@@ -137,7 +138,7 @@ namespace PirateCrew.EditorTools
             CrewVisualAssetSet assetSet = BuildAssetSet(meshes, materials);
 
             var report = new System.Text.StringBuilder();
-            report.AppendLine("[CrewVisualPrefabBuilder] 船员视觉预制体生成完成（单一外观档；用户裁决：两件式 = 圆球 + 圆台柱）：");
+            report.AppendLine("[CrewVisualPrefabBuilder] 单位视觉预制体生成完成（单一外观档；用户裁决：两件式 = 圆球 + 圆台柱）：");
             report.AppendLine("  网格资产: " + MeshFolder + "（" + meshes.Count + " 个）");
             report.AppendLine("  材质资产: " + CrewMaterialFolder + "（" + materials.Length + " 个 + 接触阴影 1 个）");
             report.AppendLine("  Body 圆台柱: 顶 r " + CrewMeshLibrary.BodyTopRadius.ToString("0.00000")
@@ -239,9 +240,9 @@ namespace PirateCrew.EditorTools
         /// <summary>本路径物体 shader（缺失时报错返回 null，不静默拿别族 shader 顶上）。</summary>
         static Shader ResolvePixelShader()
         {
-            Shader shader = Shader.Find(PixelartPath.ObjectShaderName);
+            Shader shader = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (shader == null)
-                Debug.LogError("[CrewVisualPrefabBuilder] 未找到 shader " + PixelartPath.ObjectShaderName
+                Debug.LogError("[CrewVisualPrefabBuilder] 未找到 shader " + RenderGlobals.ToonLitShaderName
                     + "（被剔除/编译失败？），Crew 材质不换装。");
             return shader;
         }
@@ -286,7 +287,7 @@ namespace PirateCrew.EditorTools
         // 预制体
         // ------------------------------------------------------------------
 
-        /// <summary>船员视觉预制体文件名（不含扩展名）。单一外观档（2026-10-05 职业外观塌缩裁决）。</summary>
+        /// <summary>单位视觉预制体文件名（不含扩展名）。单一外观档（2026-10-05 职业外观塌缩裁决）。</summary>
         const string CrewPrefabName = "Crew";
 
         static GameObject BuildCrewPrefab(CrewVisualAssetSet assetSet,

@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 
 namespace PirateCrew.AssetInspect
 {
     /// <summary>
     /// **资产特写观察调试场**（`Assets/Scenes/Pixelart/PixelartAssetInspect.unity`）的运行时控制器。
     ///
-    /// 【这个场景是干什么的】把**任意一件游戏内资产**（船员预制体 / 云 / 岛体零件 / 装饰件…）
+    /// 【这个场景是干什么的】把**任意一件游戏内资产**（单位预制体 / 云 / 岛体零件 / 装饰件…）
     /// 单独摆进像素化路径的观察台，环绕、缩放、拨灯光与色带档看观感——渲染/建模/描边调参
     /// 不再依赖进战斗场景拍图（创始人 2026-10-07 提出）。
     ///
@@ -18,7 +19,7 @@ namespace PirateCrew.AssetInspect
     /// **仅开发集**、发行包不含 ⇒ AssetDatabase 直载在编辑器里可用即达标（播放器构建里
     /// 本场景不存在）。
     ///
-    /// 【机制全部复用既有口径】像素化路径（<see cref="PixelartPathInstaller"/> +
+    /// 【机制全部复用既有口径】像素化路径（像素化路径装配器 +
     /// <see cref="PixelartCameraRig"/>）、机位方向（<see cref="PixelartPilotScene.CameraDirection"/>，
     /// 30°/45° 与试点场景同源）、worldPerPixel 换算（同 CharCamDebugController）、
     /// 运行期材质派生（<see cref="PixelartMaterialFactory"/>，TryGetAlbedo 走
@@ -68,9 +69,6 @@ namespace PirateCrew.AssetInspect
             "Assets/Art/Models",
         };
 
-        /// <summary>抖动图案资产路径（编辑器域装载；与 PixelartStageKit.DitherFolder 指同一张）。</summary>
-        const string DitherPatternPath = "Assets/Pixelart/Textures/Dither/ToonDither_0.png";
-
         /// <summary>右键拖拽环绕的角速度（度/像素；横纵同灵敏度，两态相机 0.25°/px 同款）。</summary>
         const float OrbitDegreesPerMousePixel = 0.25f;
 
@@ -116,18 +114,16 @@ namespace PirateCrew.AssetInspect
         public Vector3 framingTarget = new Vector3(0f, 0.5f, 0f);
 
         [Header("渲染风格（默认值 = 场景装配口径）")]
-        [Tooltip("渲染路径：0 = 像素化着色路径（现役）；1 = URP 原生平滑渲染（对照档：rig 停用 + 材质换 URP/Lit）。")]
+        [Tooltip("渲染路径：0 = 像素化路径（现役）；1 = URP 原生平滑渲染（对照档：rig 停用 + 材质换 URP/Lit）。")]
         [Range(0, 1)] public int renderPath;
-        [Tooltip("抖动：0 = 关；1 = Bayer 4×4（渐变态）；2 = 1-bit 密度图案。")]
+        [Tooltip("抖动：0 = 关；1 = Bayer 4×4 默认强度；2 = Bayer 强档（1.0）。")]
         [Range(0, 2)] public int ditherMode = 1;
         [Tooltip("色带档数（主光 quantization 档）。")]
         [Range(2, 4)] public int bandCount = 4;
         [Tooltip("描边总开关（地面恒不描边——大平面加轮廓线只会全屏糊边，实现口径 §4.1）。")]
         public bool outlineOn = true;
-        [Tooltip("边缘光：拨亮逐物体 _RimLightColor（白）。")]
-        public bool rimOn;
-        [Tooltip("连通域降档阈值系数（rig.aaScaler）：0 = 内线降档永不成立。")]
-        [Range(0f, 2f)] public float aaScaler = 0.69f;
+        [Tooltip("边缘光：开 = 白 × 0.5（逐物体 _RimLightColor），关 = 强度 0。默认关。")]
+        public bool rimOn = true;
         [Tooltip("主光强度乘数（rig.lightIntensity，色带亮度整体旋钮）。")]
         [Range(0f, 2f)] public float lightIntensity = 1f;
         [Tooltip("太阳实时投影（硬阴影）。打开时自动切小物件口径的 bias（装配默认 0.06/0.65 是大平面口径，会把小件的影子推没）。")]
@@ -161,7 +157,6 @@ namespace PirateCrew.AssetInspect
 
         // 派生材质缓存（同一源材质只派生一次；换件重载不重复造）。
         readonly Dictionary<string, Material> _derived = new Dictionary<string, Material>();
-        Texture2D _ditherPattern;
 
         // ------------------------------------------------------------------
         // 生命周期
@@ -170,10 +165,6 @@ namespace PirateCrew.AssetInspect
         void Start()
         {
 #if UNITY_EDITOR
-            _ditherPattern = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(DitherPatternPath);
-            if (_ditherPattern == null)
-                global::PirateCrew.Core.Log.Warn("[AssetInspectController] 抖动图案没摸到："
-                    + DitherPatternPath + "（派生材质的抖动会退化成硬边色带）。");
             BuildCatalog();
             if (_filtered.Count > 0)
                 LoadEntry(_catalog.IndexOf(_filtered[0]));
@@ -346,7 +337,7 @@ namespace PirateCrew.AssetInspect
             {
                 Material original = renderers[i].sharedMaterial;
                 if (original != null && original.shader != null
-                    && original.shader.name == PixelartPath.ObjectShaderName)
+                    && original.shader.name == RenderGlobals.ToonLitShaderName)
                     continue;   // 已是本路径材质（如对照档还原后的原件）
 
                 Material derived = DeriveMaterial(original);
@@ -373,14 +364,6 @@ namespace PirateCrew.AssetInspect
             material = PixelartMaterialFactory.Create(PixelartMaterialFactory.DerivedName(key), albedo);
             if (material == null)
                 return null;
-
-            // 抖动图案运行期没有按路径加载入口（PixelartMaterialFactory 类头），编辑器域补挂——
-            // 本场景只在编辑器里跑，没有播放器退化路径。
-            if (_ditherPattern != null)
-            {
-                material.SetTexture("_DitherPattern", _ditherPattern);
-                material.SetFloat("_DitherPatternSize", _ditherPattern.width);
-            }
 
             _derived[key] = material;
             return material;
@@ -464,8 +447,6 @@ namespace PirateCrew.AssetInspect
             if (wantUrp)
             {
                 rig.enabled = false;
-                if (rig.castCamera != null)
-                    rig.castCamera.gameObject.SetActive(false);
 
                 Shader lit = Shader.Find("Universal Render Pipeline/Lit");
                 if (lit == null)
@@ -480,7 +461,7 @@ namespace PirateCrew.AssetInspect
                 {
                     Material original = renderers[i].sharedMaterial;
                     if (original == null || original.shader == null
-                        || original.shader.name != PixelartPath.ObjectShaderName)
+                        || original.shader.name != RenderGlobals.ToonLitShaderName)
                         continue;
 
                     var proxy = new Material(lit) { name = original.name + "_URPProxy" };
@@ -510,8 +491,6 @@ namespace PirateCrew.AssetInspect
                 _urpProxies.Clear();
                 _urpModeActive = false;
 
-                if (rig.castCamera != null)
-                    rig.castCamera.gameObject.SetActive(true);
                 rig.enabled = true;
                 _styleDirty = true;   // 回像素化：按面板状态重放材质旋钮
             }
@@ -528,7 +507,6 @@ namespace PirateCrew.AssetInspect
             if (rig == null || sceneRoot == null)
                 return;
 
-            rig.aaScaler = aaScaler;
             rig.lightIntensity = lightIntensity;
 
             Light sunLight = sun != null ? sun : RenderSettings.sun;
@@ -557,7 +535,7 @@ namespace PirateCrew.AssetInspect
                 MeshRenderer sceneRenderer = renderers[i];
                 if (sceneRenderer == null || sceneRenderer.sharedMaterial == null
                     || sceneRenderer.sharedMaterial.shader == null
-                    || sceneRenderer.sharedMaterial.shader.name != PixelartPath.ObjectShaderName)
+                    || sceneRenderer.sharedMaterial.shader.name != RenderGlobals.ToonLitShaderName)
                     continue;
 
                 Material material = sceneRenderer.material;   // 实例化副本，见方法注释
@@ -568,20 +546,22 @@ namespace PirateCrew.AssetInspect
 
                 switch (ditherMode)
                 {
-                    case 1:   // Bayer 4×4 渐变态
-                        material.SetFloat("_DitherMode", 0f);
-                        material.SetFloat("_DitherStrength", 0.5f);
+                    case 1:   // Bayer 4×4 默认强度
+                        material.SetFloat("_UseDither", 1f);
+                        material.SetFloat("_DitherStrength", PixelartMaterialFactory.DefaultDitherStrength);
                         break;
-                    case 2:   // 1-bit 密度图案，两态撕边
-                        material.SetFloat("_DitherMode", 1f);
+                    case 2:   // Bayer 强档（对照用）
+                        material.SetFloat("_UseDither", 1f);
                         material.SetFloat("_DitherStrength", 1f);
                         break;
                     default:
+                        material.SetFloat("_UseDither", 0f);
                         material.SetFloat("_DitherStrength", 0f);
                         break;
                 }
 
-                material.SetColor("_RimLightColor", rimOn ? Color.white : Color.black);
+                material.SetColor("_RimLightColor",
+                    rimOn ? PixelartMaterialFactory.RimLightOn : PixelartMaterialFactory.RimLightOff);
             }
         }
 
@@ -789,7 +769,6 @@ namespace PirateCrew.AssetInspect
             if (newOutline != outlineOn) { outlineOn = newOutline; _styleDirty = true; }
             if (newRim != rimOn) { rimOn = newRim; _styleDirty = true; }
 
-            aaScaler = LabeledSlider("内线降档", aaScaler, 0f, 2f, ref _styleDirty, "0.##");
             lightIntensity = LabeledSlider("主光强度", lightIntensity, 0f, 2f, ref _styleDirty, "0.##");
 
             GUI.enabled = true;

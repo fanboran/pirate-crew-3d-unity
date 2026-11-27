@@ -1,5 +1,6 @@
 using PirateCrew.Battle;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using UnityEngine;
 
 namespace PirateCrew.Water
@@ -49,11 +50,10 @@ namespace PirateCrew.Water
     /// 新 shader 按世界 XZ 采样，与水面网格的域无关，无需任何坐标映射适配。
     ///
     /// 【材质（像素化路径的替身海面，如实标注）】活海面 <c>PirateCrew/Ocean</c>（半透明 + 波浪顶点动画）
-    /// **进不了本路径**：G-buffer 没有混合，也拉不动它的网格。故 <paramref name="material"/> 缺省时
+    /// **进不了本路径**：前向不透明材质没有混合，也拉不动它的网格。故 <paramref name="material"/> 缺省时
     /// 用 <see cref="PixelartMaterialFactory"/> 造一块**不透明平色 + 色带**的替身海面，
-    /// 与海图试点场景的替身海面**同色同档**（<see cref="PixelartMaterialFactory.Sea"/> /
-    /// <see cref="PixelartMaterialFactory.SeaBandCount"/>）、**0 描边**（海是背景，出线会把画面切碎）。
-    /// 真正的 3D 波浪观感留给"像素海面方案"那条待定项。
+    /// 与海图试点场景的替身海面**同色同档**（<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
+    /// **0 描边**（海是背景，出线会把画面切碎）。真正的 3D 波浪观感留给"像素海面方案"那条待定项。
     ///
     /// 【当前实拍链的注意点】Battle 场景经由 <c>BattleController.worldOceanMaterial</c> 显式传入
     /// 落盘资产 <c>Ocean_Water.mat</c>（旧 shader），本处兜底只在那个字段为空时才生效——
@@ -62,6 +62,15 @@ namespace PirateCrew.Water
     [DisallowMultipleComponent]
     public sealed class OceanRig : MonoBehaviour
     {
+        /// <summary>
+        /// 替身海面色（2 档、不出描边）。与海图试点场景的替身海面同值——本路径没有混合，
+        /// 半透明活水面进不来，海面一律是"平色 + 色带"的这一档。
+        /// </summary>
+        static readonly Color SeaColor = PixelartMaterialFactory.Hex("2E5F84");
+
+        /// <summary>海面的色带档数（与试点替身一致：2 档足够读出水天分界，不会把平色打成条纹）。</summary>
+        const float SeaBands = 2f;
+
         static readonly int ArenaCenterId = Shader.PropertyToID(OceanGlobals.ArenaCenter);
         static readonly int GridCenterId = Shader.PropertyToID(OceanGlobals.GridCenter);
 
@@ -131,16 +140,16 @@ namespace PirateCrew.Water
 
         void BuildContent(Material material)
         {
-            // 【为什么"给了材质也可能不用"】本路径放不下半透明几何，半透明内容一律被交到叠加档
-            // 画在成图之上——一个旧链的半透明海洋（`Ocean_Water.mat`，Queue=Transparent）接进来，
-            // 结果就是**一层全屏旧水盖住整个新管线画面**（实测：场地与单位全看不见）。所以即使
+            // 【为什么"给了材质也可能不用"】本路径没有混合通道，半透明内容会被混进不透明前向队列、
+            // 按不透明方式画出来——一个旧链的半透明海洋（`Ocean_Water.mat`，Queue=Transparent）接进来，
+            // 结果就是**一层全屏旧水盖住整个画面**（实测：场地与单位全看不见）。所以即使
             // 调用方显式传了材质，只要它不是本路径的物体 shader，就拒绝并改用替身海面（并且吵闹地报）。
             if (material != null && material.shader != null
-                && material.shader.name != PixelartPath.ObjectShaderName)
+                && material.shader.name != RenderGlobals.ToonLitShaderName)
             {
                 global::PirateCrew.Core.Log.Error("[OceanRig] 传入的海面材质 \"" + material.name
                     + "\" 用的是 " + material.shader.name + "，不是本路径的物体 shader（"
-                    + PixelartPath.ObjectShaderName + "）：半透明海洋会被叠加档整屏画在像素化成图之上、"
+                    + RenderGlobals.ToonLitShaderName + "）：半透明海洋会按不透明画满全屏、"
                     + "把画面全盖住。已改用运行期造的不透明替身海面。"
                     + "修复：清空 BattleController.worldOceanMaterial（装配链第 ⑦ 步别再写它）。");
                 material = null;
@@ -157,8 +166,8 @@ namespace PirateCrew.Water
 
             var renderer = gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _material;
-            // 替身海面是不透明平色（本路径的 G-buffer 没有混合），不投影、靠深度参与遮挡；
-            // 光照在低分辨率域那几趟里按全局主光/环境色算，不看 URP 的 receiveShadows 开关。
+            // 替身海面是不透明平色，不投影、靠深度参与遮挡；光照由 PostLineToonLit 的前向趟
+            // 按全局主光/环境色算，不看 URP 的 receiveShadows 开关。
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
@@ -185,7 +194,7 @@ namespace PirateCrew.Water
             }
 
             global::PirateCrew.Core.Log.Error("[OceanRig] -oceanDebug=" + mode + " 未生效：当前是像素化路径的**替身海面**"
-                + "（物体 shader " + PixelartPath.ObjectShaderName + " 没有 _DebugMode 属性）。"
+                + "（PostLineToonLit 材质没有 _DebugMode 属性）。"
                 + "这个调试档只属于旧 PirateCrew/Ocean 材质——要逐档诊断旧海面，请显式传入 Ocean_Water.mat。");
         }
 
@@ -200,14 +209,15 @@ namespace PirateCrew.Water
 
             Material mat = PixelartMaterialFactory.Create(
                 "PixelartOcean_Sea",
-                PixelartMaterialFactory.Sea,
-                PixelartMaterialFactory.SeaBandCount,
+                SeaColor,
+                SeaBands,
                 outlinePixels: 0f);
             if (mat != null)
                 return mat;
 
-            global::PirateCrew.Core.Log.Error("[OceanRig] 替身海面材质未创建（物体 shader \"" + PixelartPath.ObjectShaderName
-                + "\" 不在包里），已回退 Sprites/Default。这是**构建包丢 shader 资产**，不是逻辑错误。");
+            global::PirateCrew.Core.Log.Error("[OceanRig] 替身海面材质未创建（物体 shader \""
+                + RenderGlobals.ToonLitShaderName + "\" 不在包里），已回退 Sprites/Default。"
+                + "这是**构建包丢 shader 资产**，不是逻辑错误。");
             Shader fallback = PixelartShaders.Find("Sprites/Default"); // 兜底：至少不是隐藏异常
             return new Material(fallback) { name = "Ocean_Water_Runtime_Fallback" };
         }
