@@ -141,19 +141,19 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 
 ---
 
-## 3. 已实现（M3，船员管理循环）
+## 3. 已实现（M3，单位管理循环）
 
 > 事件频道与载荷类型定义在
 > `Scripts/CrewManagement/CrewManagementEvents.cs` 与 `Scripts/Campaign/CampaignEvents.cs`。
-> M3 的模块间**命令**（关卡结算 → 发放船员奖励）走 `CampaignApi` 直接调 `CrewManagementApi` 的公开方法
+> M3 的模块间**命令**（关卡结算 → 发放单位奖励）走 `CampaignApi` 直接调 `CrewManagementApi` 的公开方法
 > （架构原则：跨模块调用的出口放各模块 `XxxApi`），**通知**才走下面的 EventBus 事件。
 
-### 3.1 船员管理模块广播
+### 3.1 单位管理模块广播
 
 | 频道 | 载荷类型 | 发布方 | 订阅方 |
 | --- | --- | --- | --- |
 | `CrewManagementEvents.RosterUpdated` | `RosterUpdatedPayload`（已拥有数 + 当前编成 id 数组） | `CrewManagementApi` | `UI/CrewManagementController`（重建名册列表） |
-| `CrewManagementEvents.CrewUnlocked` | `CrewUnlockedPayload`（船员 id + 显示名） | `CrewManagementApi.UnlockCrewsForStars` | `UI/CrewManagementController`、`UI/LevelSelectController`（提示新船员） |
+| `CrewManagementEvents.CrewUnlocked` | `CrewUnlockedPayload`（单位 id + 显示名） | `CrewManagementApi.UnlockCrewsForStars` | `UI/CrewManagementController`、`UI/LevelSelectController`（提示新单位） |
 | `CrewManagementEvents.RewardGranted` | `CrewRewardPayload`（关卡 id + 星级 + 每人经验 + 出战 id 数组 + 新招募 id 数组；**占位冻结线**） | `CrewManagementApi.GrantMapReward` | **暂无订阅方**：结算弹窗读 `CampaignApi.LastReward` 静态快照 |
 
 ### 3.2 战役模块广播
@@ -172,7 +172,7 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | --- | --- | --- |
 | `BattleEvents.BattleStarted` | `CampaignApi` | 每局开头把「玩家方阵亡计数」归零 |
 | `BattleEvents.CrewDied` | `CampaignApi` | 累计 `TeamIndex == 0` 的阵亡数，供 §9.3 星级评价 |
-| `BattleEvents.MatchFinished` | `CampaignApi` | 评价星级 → 写关卡进度 → 发放船员经验/招募 → 广播 `CampaignEvents.MapCompleted` → 落盘槽位 1 |
+| `BattleEvents.MatchFinished` | `CampaignApi` | 评价星级 → 写关卡进度 → 发放单位经验/招募 → 广播 `CampaignEvents.MapCompleted` → 落盘槽位 1 |
 
 > ⚠ **时序注意**：`CampaignApi` 的订阅是**静态订阅**（EventBus 的静态订阅表），跨场景存活；
 > 由组合根在进入播放时挂上（`Core/GameEntryPoint` → `CampaignApi.Install()`），不再依赖

@@ -30,7 +30,7 @@ Material:
     - _CreaseAlpha: 1
     - _CreaseBrighten: 0.5
     - _LineAlpha: 1
-    - _LineDarken: 0.15
+    - _LineDarken: 0.25
     - _NormalSmoothHigh: 0.15
     - _NormalSmoothLow: 0.02
     - _ZDeltaCutoff: 0.21

@@ -59,13 +59,13 @@ namespace PirateCrew.Rendering.Pixelart
         public const float DefaultBandCount = 4f;
 
         /// <summary>
-        /// 抖动默认 = **Bayer 4×4、幅度 0.21**（创始人 2026-09-30 定值：撕边质感保留、压住
-        /// 「整个亮面棋盘格」的观感；同日曾定 0.5，但旧施加式下 0.5 实际超过量化边界间距的一半，
-        /// 相邻翻转带互相重叠、全表面处处翻档——幅度单位已重定标为「强度 1 = ±0.5 个量化边界
-        /// 间距」，见 `PixelartShading.shader` 的 DiffuseShading）。分离观感若再现，
-        /// 逐关/逐材质走面板与装配器参数微调，不再动全仓默认。
+        /// 抖动默认 = **Bayer 4×4、幅度 0.008**（创始人 2026-11-26 定值）。幅度单位是
+        /// 「强度 1 = ±0.5 个量化边界间距」：实际施加量 = 强度 × 0.5 / 档数（见
+        /// `PixelartShading.shader` 的 DiffuseShading 与 `PostLineToonLit.shader` 的抖动趟），
+        /// 默认幅度只打散色带边界、远不到翻档量级。逐关 / 逐材质要更强的抖动走参数覆盖
+        /// （面板 / 装配器显式传参），不动全仓默认。
         /// </summary>
-        public const float DefaultDitherStrength = 0.21f;
+        public const float DefaultDitherStrength = 0.008f;
 
         /// <summary>
         /// 法线边加成档（**负 = 压暗**）。口径照参考库的 `_EdgeLevel` 默认值与演示非金属件 = -1：
@@ -88,6 +88,138 @@ namespace PirateCrew.Rendering.Pixelart
         /// 本路径几何直接渲进低分辨率域，1 是实打实可见的（渲染篇 §5）。
         /// </summary>
         public const float DefaultOutlinePixels = 1f;
+
+        // ---- 描边扩展属性默认（存量材质同步工具与运行时换装器同源）----
+        // shader 自带的默认值只管"不带这些属性的材质"；材质一旦显式带值就以材质为准，
+        // 所以默认值记在这里、由工具/换装器写进材质，不在两处各抄一份数字。
+
+        /// <summary>
+        /// 边缘光默认 = 白 × 强度 0.5。shader 自带的默认强度是 0（关）——运行时现做的材质
+        /// 不显式写这一项就吃不到边缘光。
+        /// </summary>
+        public static readonly Color DefaultRimLight = new Color(1f, 1f, 1f, 0.5f);
+
+        /// <summary>像素块归属：大面积表面让位（k×k 块里有别的物体就归别人）。</summary>
+        public const float OutlinePriorityGround = 64f;
+
+        /// <summary>像素块归属：道具等普通物体。</summary>
+        public const float OutlinePriorityDefault = 128f;
+
+        /// <summary>像素块归属：细小物体（少半个画布像素就认不出的那种）。</summary>
+        public const float OutlinePrioritySmall = 192f;
+
+        // ---- 棱线模式（材质 _CreaseMode；屏后描边趟按它定线色）----
+        /// <summary>不出棱线。</summary>
+        public const float CreaseModeOff = 0f;
+        /// <summary>线色 = 中心色 × (1 − 压暗量)。</summary>
+        public const float CreaseModeDarken = 1f;
+        /// <summary>线色 = 中心色 × (1 + 提亮量)。</summary>
+        public const float CreaseModeBrighten = 2f;
+        /// <summary>按底色明暗自动（shader 默认）：亮色材质提亮、暗色材质压暗，见 <see cref="CreaseModeFor"/>。</summary>
+        public const float CreaseModeAuto = 3f;
+
+        /// <summary>棱线自动分档的亮度分界：底色亮度（sRGB 分量按 Rec.709 加权）不低于它算亮色材质。</summary>
+        public const float CreaseBrightLuma = 0.5f;
+
+        /// <summary>
+        /// 棱线自动分档（创始人 2026-11-27 定）：亮色材质提亮、暗色材质压暗——亮面上压暗的线
+        /// 读作污渍，暗面上提亮的线读作划痕，各取读得顺的那一种。按材质底色判，不按屏幕上的
+        /// 明暗判（白 cloud 的背光面是暗的，它的棱线仍该是提亮的）。
+        /// </summary>
+        public static float CreaseModeFor(Color baseColor)
+        {
+            float luma = 0.2126f * baseColor.r + 0.7152f * baseColor.g + 0.1142f * baseColor.b;
+            return luma >= CreaseBrightLuma ? CreaseModeBrighten : CreaseModeDarken;
+        }
+
+        /// <summary>材质名带这些字样 = 大面积表面。</summary>
+        static readonly string[] GroundMarks =
+        {
+            "grass", "dirt", "sand", "soil", "stone", "rock", "concrete", "asphalt", "moss", "sea", "cloud",
+        };
+
+        /// <summary>材质名带这些字样 = 细小物体。</summary>
+        static readonly string[] SmallMarks = { "crew", "head", "bodyred", "dangerline" };
+
+        /// <summary>
+        /// 按材质角色定像素块归属优先级（<see cref="OutlinePriorityGround"/> /
+        /// <see cref="OutlinePriorityDefault"/> / <see cref="OutlinePrioritySmall"/>）。
+        /// 旧链留档的 <c>_Priority</c> 不能当依据——工厂给所有材质默认填 1（"可行走地面"），
+        /// 从没真分过地面；唯一有信息量的是 0（剪影贴片），由调用方经
+        /// <paramref name="legacyCutout"/> 传入。角色按材质名判（美术命名约定），
+        /// 判错的逐材质在面板改 <c>_OutlinePriority</c> 覆盖即可。
+        /// </summary>
+        public static float OutlinePriorityFor(string materialName, bool legacyCutout = false)
+        {
+            string lower = (materialName ?? string.Empty).ToLowerInvariant();
+
+            // 以 Ground / GroundFar 收尾的先认地面——名字里可能同时带 Crew/Probe 之类的场景前缀。
+            if (lower.EndsWith("ground") || lower.EndsWith("groundfar"))
+                return OutlinePriorityGround;
+
+            if (legacyCutout)
+                return OutlinePrioritySmall;
+            foreach (string mark in SmallMarks)
+            {
+                if (lower.Contains(mark))
+                    return OutlinePrioritySmall;
+            }
+
+            foreach (string mark in GroundMarks)
+            {
+                if (lower.Contains(mark))
+                    return OutlinePriorityGround;
+            }
+
+            return OutlinePriorityDefault;
+        }
+
+        /// <summary>材质名带这些字样 = 金属件。</summary>
+        static readonly string[] MetalMarks = { "brass", "iron", "steel", "silver", "copper", "gold" };
+
+        /// <summary>材质名带这些字样 = 玻璃 / 水晶这类光滑非金属。</summary>
+        static readonly string[] GlossMarks = { "crystal", "glass" };
+
+        /// <summary>
+        /// 按材质角色定光滑度 / 金属度，哑光 = 0 / 0。取值照参照库自己材质的配对：
+        /// 金属（金、银）= 光滑度 1、金属度 0.8；岩石 = 0.05 / 0.2；光滑非金属取参照示范球的 0.5。
+        /// 光滑度一身二任（高光大小 + 强度，光滑度 0 = 无高光），所以这一项也是"要不要高光"的开关。
+        /// </summary>
+        public static void PhysicalDefaultsFor(string materialName, out float smoothness, out float metallic)
+        {
+            smoothness = 0f;
+            metallic = 0f;
+            string lower = (materialName ?? string.Empty).ToLowerInvariant();
+
+            // 云团先排除——"PaleGold" 之类是云的配色名，不是金子。
+            if (lower.Contains("cloud"))
+                return;
+
+            foreach (string mark in MetalMarks)
+            {
+                if (lower.Contains(mark))
+                {
+                    smoothness = 1f;
+                    metallic = 0.8f;
+                    return;
+                }
+            }
+
+            foreach (string mark in GlossMarks)
+            {
+                if (lower.Contains(mark))
+                {
+                    smoothness = 0.5f;
+                    return;
+                }
+            }
+
+            if (lower.Contains("rock") || lower.Contains("stone"))
+            {
+                smoothness = 0.05f;
+                metallic = 0.2f;
+            }
+        }
 
         /// <summary>
         /// 用本路径的物体 shader 造一个材质并套上配方。shader 摸不到时**报错返回 null**
@@ -230,6 +362,96 @@ namespace PirateCrew.Rendering.Pixelart
             return "PixelartDerived_" + sourceMaterialName;
         }
 
+        // ------------------------------------------------------------------
+        // Toon 换底配方（材质底座换到 PostLineToonLit：配方烘焙进资产，运行时不再换装。
+        // 派生规则与 PostLineMaterialSwapper.GetOrCreate 同源，唯一不同的是抖动——
+        // 不取源材质的值、无云体特例，全部统一 DefaultDitherStrength，_UseDither 恒开）。
+        // ------------------------------------------------------------------
+
+        /// <summary>按材质名定影调：云体 / 海底自然物 / 普通。</summary>
+        public static ToonTone ToneFor(string materialName)
+        {
+            // 云体名单是字符串契约（拼错即静默失效），判定单源在 CloudSeaPath 的 case 表——
+            // 不能用 "Cloud" 前缀粗判：海草/岩石/鱼/木/金属也叫 Cloud_*（换装器同款口径）。
+            if (CloudSeaPath.IsCloudBodyMaterial(materialName))
+                return ToonTone.CloudBody;
+
+            // 云体之外、Cloud_ 前缀 = 海底自然物（海草/岩石/海床的 albedo 本来就深，
+            // 不开影调乘色会在暗环境整片压成黑块）。
+            if (!string.IsNullOrEmpty(materialName) && materialName.StartsWith("Cloud_"))
+                return ToonTone.SeabedNatural;
+
+            return ToonTone.Plain;
+        }
+
+        /// <summary>由旧参数得出配方（档数 = 四舍五入后钳到 1..8；抖动 = DefaultDitherStrength）。</summary>
+        public static ToonRecipe ToonRecipeFor(string materialName, Color baseColor, float legacyLightLevel)
+        {
+            int cuts = Mathf.Clamp(Mathf.RoundToInt(legacyLightLevel), 1, 8);
+            return new ToonRecipe(baseColor, cuts, ToneFor(materialName), DefaultDitherStrength);
+        }
+
+        /// <summary>
+        /// 把配方写进一个以 PostLineToonLit 为本体的材质（编辑器换底工具与运行时派生共用）。
+        /// 影调乘色的取值口径：<list type="bullet">
+        ///   <item>Plain：`_UseToneColors` 关——光色直乘分支；</item>
+        ///   <item>CloudBody（云体）：暗面 = albedo × 冷蓝灰、亮面 = 暖白——白云仍是白的，
+        ///         背光面读作天空反射的蓝；另设两层噪声斑块给大面积云顶做极轻冷白偏色
+        ///         （噪声图缺失时跳过那一层，"black" 默认图 = 无斑块）；</item>
+        ///   <item>SeabedNatural（海底自然物）：阴影取中性冷灰（不是云的冷蓝）、亮面回原色，
+        ///         只保证暗面仍有固有色，不改材质 hue。</item>
+        /// </list>
+        /// </summary>
+        public static void ApplyToonRecipe(Material material, ToonRecipe recipe)
+        {
+            if (material == null)
+                return;
+
+            material.SetColor("_BaseColor", recipe.BaseColor);
+            material.SetFloat("_Cuts", recipe.Cuts);
+            material.SetFloat("_UseDither", 1f);
+            material.SetFloat("_DitherStrength", recipe.DitherStrength);
+
+            if (recipe.Tone == ToonTone.Plain)
+            {
+                material.SetFloat("_UseToneColors", 0f);
+                return;
+            }
+
+            material.SetFloat("_UseToneColors", 1f);
+
+            if (recipe.Tone == ToonTone.CloudBody)
+            {
+                material.SetColor("_ShadowColor", new Color(0.58f, 0.68f, 0.80f, 1f));
+                material.SetColor("_HighlightColor", new Color(1f, 0.98f, 0.94f, 1f));
+
+                // 两层噪声只做极轻的冷白偏色，让大片云顶不是一整块死白（PostLineMaterialSwapper
+                // 云体分支同值）。噪声图按名从 Resources/PixelartNoise 取，缺失时跳过该层不报错。
+                Texture2D noise2 = Resources.Load<Texture2D>("PixelartNoise/Albedo2Noise");
+                if (noise2 != null)
+                {
+                    material.SetTexture("_Noise2", noise2);
+                    material.SetColor("_Color2", new Color(0.955f, 0.975f, 1f, 1f));
+                    material.SetFloat("_Noise2Scale", 0.02f);
+                    material.SetFloat("_Noise2Threshold", 0.55f);
+                }
+
+                Texture2D noise3 = Resources.Load<Texture2D>("PixelartNoise/Albedo3Noise");
+                if (noise3 != null)
+                {
+                    material.SetTexture("_Noise3", noise3);
+                    material.SetColor("_Color3", new Color(0.90f, 0.94f, 0.985f, 1f));
+                    material.SetFloat("_Noise3Scale", 0.006f);
+                    material.SetFloat("_Noise3Threshold", 0.62f);
+                }
+            }
+            else
+            {
+                material.SetColor("_ShadowColor", new Color(0.55f, 0.63f, 0.74f, 1f));
+                material.SetColor("_HighlightColor", new Color(1.02f, 1f, 0.96f, 1f));
+            }
+        }
+
         /// <summary>sRGB hex → Color（口径同 `SceneArtPalette` / 编辑器侧的 `PixelartStageKit.Hex`）。</summary>
         public static Color Hex(string hex)
         {
@@ -257,6 +479,45 @@ namespace PirateCrew.Rendering.Pixelart
                 int.Parse(hex.Substring(2, 2), System.Globalization.NumberStyles.HexNumber) / 255f,
                 int.Parse(hex.Substring(4, 2), System.Globalization.NumberStyles.HexNumber) / 255f,
                 1f);
+        }
+    }
+
+    /// <summary>Toon 换底配方的影调类别（按材质名判定，见 <see cref="PixelartMaterialFactory.ToneFor"/>）。</summary>
+    public enum ToonTone
+    {
+        /// <summary>普通：光色直乘分支（影调乘色关）。</summary>
+        Plain,
+        /// <summary>云体：暗面冷蓝灰 / 亮面暖白 + 两层噪声斑块（名单在 CloudSeaPath 的 case 表）。</summary>
+        CloudBody,
+        /// <summary>海底自然物：阴影中性冷灰、亮面回原色（Cloud_ 前缀但不在云体名单）。</summary>
+        SeabedNatural,
+    }
+
+    /// <summary>
+    /// Toon 换底配方（不可变值对象）：底色 / 色带档数 / 影调类别 / 抖动强度四项，
+    /// 由 <see cref="PixelartMaterialFactory.ToonRecipeFor"/> 从旧材质参数派生，
+    /// 由 <see cref="PixelartMaterialFactory.ApplyToonRecipe"/> 写进材质。
+    /// </summary>
+    public readonly struct ToonRecipe
+    {
+        /// <summary>固有色（旧材质的 _BaseColor 原样带入）。</summary>
+        public readonly Color BaseColor;
+
+        /// <summary>色带档数（旧 _MainLightLevel 四舍五入后钳到 1..8）。</summary>
+        public readonly int Cuts;
+
+        /// <summary>影调类别（按材质名判定）。</summary>
+        public readonly ToonTone Tone;
+
+        /// <summary>抖动强度（全仓统一 DefaultDitherStrength，不随影调与源材质漂移）。</summary>
+        public readonly float DitherStrength;
+
+        public ToonRecipe(Color baseColor, int cuts, ToonTone tone, float ditherStrength)
+        {
+            BaseColor = baseColor;
+            Cuts = cuts;
+            Tone = tone;
+            DitherStrength = ditherStrength;
         }
     }
 }

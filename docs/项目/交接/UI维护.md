@@ -21,7 +21,7 @@
 3. **菜单浮层栈**：新增 `UiModalStack`（`UiModalStack.Ensure` 运行时挂到画布）。
    主菜单设置/退出确认、选关结算已接入；Esc 关闭栈顶、设置关闭统一落盘。
    战斗内 Esc 保持 `InteractionRules.ResolveEsc` 矩阵，不并入本栈（避免两处消费）。
-4. **列表滚动**：新增 `UiScrollList`（`AseView` 内核 + 行产线）。选关/船员管理列表窗体的
+4. **列表滚动**：新增 `UiScrollList`（`AseView` 内核 + 行产线）。选关/单位管理列表窗体的
    内容区已换成滚动版；行数超过窗体高时右侧才出现 theme 滚动条。
 5. **世界锚点**：新增 `WorldUiAnchor`（世界点 → 屏幕画布投影、整数像素落位、画布内钳制、
    相机背后自动隐藏）。**刻意不用 World Space Canvas**——像素 UI 依赖恒定像素密度的屏幕画布，
@@ -55,7 +55,7 @@ raycastTarget/调试独立 Canvas/列表行复用（工程卫生）。选关星�
 ### 待办
 
 - [ ] 重烘三屏 Prefab：`SceneSetup.BuildAll`（主菜单）+ `ManagementSceneSetup.BuildAll`
-      （船员管理/选关）。**生成器改了必须重装配**，否则场景里还是旧 UI。
+      （单位管理/选关）。**生成器改了必须重装配**，否则场景里还是旧 UI。
 - [ ] 实机验收：①选关列表超过 10 行时可滚动（滚动条/滚轮）②主菜单设置 Esc 关闭并落盘
       ③退出确认 Esc 关闭 ④选关结算 Esc 关闭。
 - [ ] 世界空间 UI：`WorldUiAnchor` 已落（组件层），还差头顶面板本体与接线——

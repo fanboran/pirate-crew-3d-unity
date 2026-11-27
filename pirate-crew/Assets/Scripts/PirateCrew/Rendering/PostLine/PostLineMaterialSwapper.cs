@@ -146,7 +146,7 @@ namespace PirateCrew.Rendering.PostLine
             bool isNatural = !isCloud && source.name.StartsWith("Cloud_");
             if (isCloud || isNatural)
             {
-                converted.SetFloat("_UsePalette", 1f);
+                converted.SetFloat("_UseToneColors", 1f);
 
                 if (isCloud)
                 {
@@ -185,6 +185,28 @@ namespace PirateCrew.Rendering.PostLine
                     converted.SetColor("_HighlightColor", new Color(1.02f, 1f, 0.96f, 1f));
                     converted.SetFloat("_UseDither", 1f);
                 }
+            }
+
+            // 描边扩展属性：边缘光与像素块归属优先级显式写——shader 默认的边缘光强度是 0（关），
+            // 现做的材质不写就吃不到边缘光。默认值与存量材质同步工具同源（PixelartMaterialFactory）。
+            converted.SetColor("_RimLightColor", Pixelart.PixelartMaterialFactory.DefaultRimLight);
+            converted.SetFloat("_OutlinePriority",
+                Pixelart.PixelartMaterialFactory.OutlinePriorityFor(source.name));
+
+            // 光滑度 / 金属度：源材质带值（> 0）就用它的，否则按材质角色给默认（金属件 / 光滑非金属 / 岩石）。
+            float sourceSmoothness = source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : 0f;
+            float sourceMetallic = source.HasProperty("_Metallic") ? source.GetFloat("_Metallic") : 0f;
+            if (sourceSmoothness > 0f || sourceMetallic > 0f)
+            {
+                converted.SetFloat("_Smoothness", sourceSmoothness);
+                converted.SetFloat("_Metallic", sourceMetallic);
+            }
+            else
+            {
+                Pixelart.PixelartMaterialFactory.PhysicalDefaultsFor(source.name,
+                    out float smoothness, out float metallic);
+                converted.SetFloat("_Smoothness", smoothness);
+                converted.SetFloat("_Metallic", metallic);
             }
 
             s_Converted[source] = converted;

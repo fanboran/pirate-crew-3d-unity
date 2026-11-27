@@ -293,7 +293,8 @@ Shader "PirateCrew/CloudSea/CloudSeaSeabed"
 
         // ==================================================================
         // Pass 3 / DepthNormals：写法线纹理（PostLine 描边的棱线判据读它）。
-        // 直写归一化世界法线，与 PostLineToonLit / URP 自带 Lit 同口径。
+        // 直写归一化世界法线，与 PostLineToonLit / URP 自带 Lit 同口径；
+        // alpha 写物体编号（OutlineIdRegistry 逐渲染器下发），海床参与剪影/接触判据。
         // ==================================================================
         Pass
         {
@@ -310,6 +311,10 @@ Shader "PirateCrew/CloudSea/CloudSeaSeabed"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            // 物体编号码点（编号 − 127，取值 −127..127；OutlineIdRegistry 经 MaterialPropertyBlock
+            // 逐渲染器下发）。逐渲染器量进不了 UnityPerMaterial（SRP Batcher 的 cbuffer 约定），单独声明。
+            float _OutlineId;
 
             struct Attributes
             {
@@ -340,7 +345,9 @@ Shader "PirateCrew/CloudSea/CloudSeaSeabed"
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                return half4(normalize(input.normalWS), 0.0);
+                // RGB 直写归一化世界法线（SNorm 附件存取恒等）；alpha = (编号 − 127)/127
+                //（解出来 127 = 背景，描边判据按它区分"这枚纹素是谁的"）。
+                return half4(normalize(input.normalWS), _OutlineId / 127.0);
             }
             ENDHLSL
         }

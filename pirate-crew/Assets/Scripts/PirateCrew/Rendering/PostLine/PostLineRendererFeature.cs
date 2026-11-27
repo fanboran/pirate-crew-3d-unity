@@ -16,8 +16,10 @@ namespace PirateCrew.Rendering.PostLine
     ///
     /// 【五趟形状】（Pass0 可省，理由见 <see cref="PostLinePass.Execute"/> 注释）
     /// <list type="number">
-    ///   <item>Point 降采：全分辨率色 → 画布（点采样取每块一个角纹素，§2.1）；</item>
-    ///   <item>Outline：画布上算屏幕空间描边（剪影 + 棱线）→ RGBA 遮罩，深度/法线读全分辨率引擎缓冲；</item>
+    ///   <item>Point 降采：全分辨率色 → 画布（点采样；默认按物体编号优先级给每个 k×k 块
+    ///       选一枚代表纹素，可关——关闭档位与旧 CoreBlit nearest 趟逐像素同一枚纹素，§2.1）；</item>
+    ///   <item>Outline：画布上算屏幕空间描边（剪影 + 接触 + 棱线）→ RGBA 遮罩，深度/法线/编号
+    ///       在「与 Pass1 选中的同一枚代表纹素」上读全分辨率引擎缓冲；</item>
     ///   <item>Composite：<c>lerp(画布色, 遮罩色, 遮罩 alpha)</c>；</item>
     ///   <item>SharpUpscale：fwidth + smoothstep 锐利放大写回相机色目标（§2.4）。</item>
     /// </list>
@@ -46,6 +48,7 @@ namespace PirateCrew.Rendering.PostLine
             public Material outlineMaterial;
             public Material compositeMaterial;
             public Material upscaleMaterial;
+            public Material downsampleMaterial;
 
             [Header("描边——剪影（线色 = 最近邻像素色 × lineDarken）")]
             [Range(0f, 1f)] public float lineDarken = 0.5f;
@@ -62,9 +65,32 @@ namespace PirateCrew.Rendering.PostLine
             [Range(0f, 1f)] public float creaseAlpha = 1f;
             [Range(0f, 2f)] public float normalSmoothLow = 0.05f;
             [Range(0f, 2f)] public float normalSmoothHigh = 0.3f;
+
+            [Header("描边——棱线压暗（材质棱线模式 = 1 时，线色 = 中心色 × (1 − creaseDarken)）")]
+            [Range(0f, 1f)] public float creaseDarken = 0.5f;
+
+            [Header("降采样——像素块优先级归属（贴地/贴墙的接触处，k×k 块由优先级高的物体"
+                + "决定颜色；关闭 = 旧点采样口径，逐像素回到旧行为）")]
+            public bool priorityDownsample = true;
         }
 
         public Settings settings = new Settings();
+
+        // ---- 名字契约（本类新增的字面量）----
+        // 【为何不进 PostLinePath】shader/属性名字面量的单一登记处在 PostLinePath.cs；它不在本次
+        // 改动的文件域里，新增的降采样 shader 与两个新全局先登记在此，并入 Path 时一并搬。
+        /// <summary>Pass1 降采样 shader（优先级像素块归属开关 + 与 Outline 共用的代表纹素判据）。</summary>
+        const string DownsampleShaderName = "Hidden/PirateCrew/PostLineDownsample";
+
+        /// <summary>像素块优先级归属开关（降采样与 Outline 两趟共用同一全局，才会选中同一枚纹素）。</summary>
+        static readonly int PriorityDownsampleId = Shader.PropertyToID("_PriorityDownsample");
+
+        /// <summary>棱线压暗量（遮罩材质属性；棱线模式 1 的线色 = 中心色 × (1 − 本值)）。</summary>
+        static readonly int CreaseDarkenId = Shader.PropertyToID("_CreaseDarken");
+
+        /// <summary>全分辨率源宽/高（源色、深度、法线、编号四张纹理同一尺寸；代表纹素→uv 用）。</summary>
+        static readonly int SourceWidthId = Shader.PropertyToID("_PostLineSourceWidth");
+        static readonly int SourceHeightId = Shader.PropertyToID("_PostLineSourceHeight");
 
         PostLinePass m_Pass;
 
@@ -98,6 +124,7 @@ namespace PirateCrew.Rendering.PostLine
 
             m_Pass = new PostLinePass(
                 settings,
+                MaterialFor(settings.downsampleMaterial, DownsampleShaderName),
                 MaterialFor(settings.outlineMaterial, PostLinePath.OutlineShaderName),
                 MaterialFor(settings.compositeMaterial, PostLinePath.CompositeShaderName),
                 MaterialFor(settings.upscaleMaterial, PostLinePath.SharpUpscaleShaderName));
@@ -145,6 +172,7 @@ namespace PirateCrew.Rendering.PostLine
         sealed class PostLinePass : ScriptableRenderPass
         {
             readonly Settings m_Settings;
+            readonly Material m_Downsample;
             readonly Material m_Outline;
             readonly Material m_Composite;
             readonly Material m_Upscale;
@@ -160,9 +188,10 @@ namespace PirateCrew.Rendering.PostLine
             /// <summary>"色目标是后台缓冲"只响一次（逐帧都会命中，不刷屏）。</summary>
             bool m_WarnedBackbuffer;
 
-            public PostLinePass(Settings settings, Material outline, Material composite, Material upscale)
+            public PostLinePass(Settings settings, Material downsample, Material outline, Material composite, Material upscale)
             {
                 m_Settings = settings;
+                m_Downsample = downsample;
                 m_Outline = outline;
                 m_Composite = composite;
                 m_Upscale = upscale;
@@ -218,8 +247,13 @@ namespace PirateCrew.Rendering.PostLine
             void PushFrameGlobals(CommandBuffer cmd, ref RenderingData renderingData,
                 out int canvasWidth, out int canvasHeight)
             {
+                // 物体编号登记：每帧一调（内部按 Time.frameCount 节流，多相机重复调用安全）——
+                // 产出 _OutlineProps 全局表 + 逐渲染器 _OutlineId（降采样与描边两趟都读）。
+                OutlineIdRegistry.Tick();
+
                 Camera camera = renderingData.cameraData.camera;
                 PixelartCameraRig rig = PixelartPath.ActiveRig;
+                RenderTextureDescriptor sourceDescriptor = renderingData.cameraData.cameraTargetDescriptor;
                 int samplingScale;
 
                 if (rig != null && rig.IsReady && rig.RenderWidth > 1)
@@ -232,10 +266,18 @@ namespace PirateCrew.Rendering.PostLine
                 else
                 {
                     samplingScale = Mathf.Max(1, m_Settings.canvasPixelScale);
-                    RenderTextureDescriptor descriptor = renderingData.cameraData.cameraTargetDescriptor;
-                    canvasWidth = Mathf.Max(2, descriptor.width / samplingScale);
-                    canvasHeight = Mathf.Max(2, descriptor.height / samplingScale);
+                    canvasWidth = Mathf.Max(2, sourceDescriptor.width / samplingScale);
+                    canvasHeight = Mathf.Max(2, sourceDescriptor.height / samplingScale);
                 }
+
+                // 全分辨率源尺寸：源色/深度/法线/编号四张纹理同一张尺寸（URP14 的 DepthNormal
+                // 预通道与相机色目标共用同一描述符），降采样与描边按纹素中心读它们时换 uv 用。
+                cmd.SetGlobalFloat(SourceWidthId, sourceDescriptor.width);
+                cmd.SetGlobalFloat(SourceHeightId, sourceDescriptor.height);
+
+                // 像素块优先级归属开关：一份全局喂两趟（PostLineOutlineCommon.hlsl 的判据），
+                // 降采样写出画布色的那枚纹素与描边读邻域的纹素永远一致。
+                cmd.SetGlobalFloat(PriorityDownsampleId, m_Settings.priorityDownsample ? 1f : 0f);
 
                 // 可视正交高 ÷ 画布高（与 rig.UnitSize 同式）。PostLine 只承诺正交取景；
                 // 透视相机下该口径失真，但这只影响下游吸附件的精度，不影响本链正确性。
@@ -282,6 +324,8 @@ namespace PirateCrew.Rendering.PostLine
                     m_Outline.SetFloat(PostLinePath.CreaseAlphaId, m_Settings.creaseAlpha);
                     m_Outline.SetFloat(PostLinePath.NormalSmoothLowId, m_Settings.normalSmoothLow);
                     m_Outline.SetFloat(PostLinePath.NormalSmoothHighId, m_Settings.normalSmoothHigh);
+                    // 棱线压暗（模式 1 专用；名字契约在本类，见文件头新增字面量一节）。
+                    m_Outline.SetFloat(CreaseDarkenId, m_Settings.creaseDarken);
                 }
             }
 
@@ -324,9 +368,16 @@ namespace PirateCrew.Rendering.PostLine
                     //     cameraColorTargetHandle 与 final blit 读的附件不是同一张（实拍：
                     //     读回全黑/天空），这是唯一可靠的源。
                     //   · 后台缓冲（游戏内）：不能读 backbuffer，仍走 cameraColor handle。
-                    // 降采用 bilinear 是出图路径的妥协（点采样在 RT 直读下要另写 CoreBlit 配方）；
-                    // 2:1 下与点采样差异只在块角/块心，描边仍在低分辨率域。
-                    Blitter.BlitCameraTexture(cmd, cameraColor, m_LowResColor, 0f, false);
+                    // 走 PostLineDownsample：点采样（sampler_PointClamp）在「代表纹素」中心取色，
+                    // 判据与 Pass2 共用（PostLineOutlineCommon.hlsl），两趟选中的是同一枚纹素——
+                    // priorityDownsample 关：画布像素中心落在 floor((像素+0.5)×k) 号纹素，与旧
+                    // 直 blit（CoreBlit nearest 趟点采样）逐像素同一枚，画面与旧 Pass1 一致；
+                    // 开：k×k 块内按 _OutlineProps 优先级选一枚（贴地/贴墙的接触处，块归属谁说了算）。
+                    // 降采样材质缺失 → 退回旧直 blit（nearest 趟；即"关"的口径）。
+                    if (m_Downsample != null)
+                        Blitter.BlitCameraTexture(cmd, cameraColor, m_LowResColor, m_Downsample, 0);
+                    else
+                        Blitter.BlitCameraTexture(cmd, cameraColor, m_LowResColor, 0f, false);
 
                     // ---- Pass2 Outline（规格 §2.2）：画布上算剪影 + 棱线 → RGBA 遮罩。
                     if (m_Outline != null)

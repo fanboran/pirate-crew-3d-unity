@@ -2,11 +2,11 @@
 
 - 使用中文回答问题，用中文写提交信息和 Git 日志。
 - 参照游戏（Nitrome《Mutiny》/「海盗军团抢宝藏」）只作灵感库——玩法借概念，地图/关卡一律自研。
-- 角色模型不许改——现有程序化低模船员就是最终风格。
+- 角色模型不许改——现有程序化低模单位就是最终风格。
 - 场景/环境建模走 Blender——场景资产由 Blender 无头管线建模后导入（`tools/blender/scene/`，FBX 入 `Assets/Art/Models/SceneKit/`）。
 - 应用图标也已走 Blender 管线（`tools/blender/icon/`）。
 - 被文档引用的图与档案包入库到 `docs/images/`。
-- 渲染管线：**等距像素卡通**，唯一渲染路径 = **PostLine**（屏后描边线；CellShade 线已退役，口径见 [docs/技术/渲染/管线/渲染管线.md](docs/技术/渲染/管线/渲染管线.md)）；新写的物体 shader 一律自带标准前向通道（`UniversalForward`），不要再为 CellShade 写第二套通道；3D 物理用内置 PhysX，寻路用 AI Navigation 包（NavMesh）。
+- 渲染管线：**等距像素卡通**，唯一渲染路径 = **PostLine**（屏后描边线；CellShade 线已退役并删除，口径见 [docs/技术/渲染/管线/渲染管线.md](docs/技术/渲染/管线/渲染管线.md)）；新写的物体 shader 一律自带标准前向通道（`UniversalForward`）；3D 物理用内置 PhysX，寻路用 AI Navigation 包（NavMesh）。
 - 改进待办项：`docs/项目/待办事项.md` 只放**一行一条的索引**，每个任务的详情放
   `docs/项目/待办/<任务名>.md`（**一任务一文件**，格式 `# 标题` + `> 一句话现状/卡点` + `## 详情`）；
   任务收官时把该文件移入 `docs/项目/待办/归档/`，并在该目录 `README.md` 的清单里加一行

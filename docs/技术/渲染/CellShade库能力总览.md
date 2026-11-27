@@ -159,7 +159,7 @@
 |---|---|---|---|
 | 007 Dither Pattern | 有感的色带边界抖动：三球分别 2 / 3 / 8 档，抖动强度 0.18~0.21，三张不同抖动纹理 | `_DiffuseDitherPalette`（dither_7 / dither_0 / dither_4）+ `_DiffuseDitherStrength`；`_MainLightLevel` 到 8 档 | 水面、天空、雾的渐变过渡；核心三场景的抖动只有 0.008~0.038 |
 | 008 Tree | 叶簇专用通道 `Leaves.shader`：按灰度遮罩镂空（`clip`）、叶量、生长进度动画、法线贴图 | `_LeavesCount 4` / `_Progress`（`ProgressDisplay` 驱动）/ `_BumpMap` | 棕榈、灌木等镂空植被；核心三场景没有任何贴图和镂空 |
-| 003 Alignment | 父子层级的整体像素吸附：挂 `SloanePixelartObject` 后子物体（眼睛）跟父物体（身体）一起吸附到像素格 | 组件 `SloanePixelartObject` → 顶点着色器里的 `_SnapOffset`；左幽灵挂了、右幽灵没挂 | 多部件角色（船员）必须用，否则部件之间会相对抖动 |
+| 003 Alignment | 父子层级的整体像素吸附：挂 `SloanePixelartObject` 后子物体（眼睛）跟父物体（身体）一起吸附到像素格 | 组件 `SloanePixelartObject` → 顶点着色器里的 `_SnapOffset`；左幽灵挂了、右幽灵没挂 | 多部件角色（单位）必须用，否则部件之间会相对抖动 |
 | 003 Alignment | 多盏方向光：暖主光 + 蓝 + 紫三盏，后两盏作为附加光按硬编码 3 档参与 | 场景里 3 个 Directional Light | 火把 + 月光这类多光源场景 |
 | 004 UV | 带贴图的表面（`_BaseMap`）、优先级图 `_PriorityMap`、逐格跳变的旋转动画 | `DefaultBox.mat` / `DefaultLut.mat`；`SpinDisplay`（6 档/秒） | 有贴图的道具、前景遮挡时的前后关系 |
 | 001 DownSampling | 默认画布 320×180 + 正交 6.125 的基准画面；**不用库着色器的物体显示为洋红** | 对象趟只画 `LightMode = PixelartOpaque` | 场景里任何非 Sloane 材质都会变洋红，不能和 URP Lit 混用 |

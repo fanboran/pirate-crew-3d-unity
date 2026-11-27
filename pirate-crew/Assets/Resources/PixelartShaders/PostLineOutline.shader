@@ -3,16 +3,27 @@
 // 源级参照 external/ref/unity-isometric-pixel-pipeline 的 OutlineShader.shader
 //（MIT License, Copyright (c) 2026 bababuyyy——移植按其许可保留声明）。
 //
-// 【产物】RGBA 遮罩：剪影像素 = 最近邻像素色 × _LineDarken（A = _LineAlpha）；
-//         棱线像素 = 中心色 × (1 + _CreaseBrighten)（A = 权重 × _CreaseAlpha）；其余 0。
-//         合成趟（PostLineComposite）用 A 当混合因子——A 载线强度是硬要求。
+// 【产物】RGBA 遮罩，四类线，优先级 剪影 > 接触 > 边缘光 > 棱线（同一像素只出一种）：
+//   · 剪影（深度断开）= 最近邻像素色 × _LineDarken（A = _LineAlpha）；
+//   · 接触（两物体贴着：编号不同、深度差没到剪影阈值）= 对侧物体色 × _LineDarken
+//     （A = _LineAlpha；只画一侧：优先级低的一侧，并列画在更近的一侧）；
+//   · 边缘光（轮廓线内侧、灯从那一侧照来）= 中心色 + 灯色 × 材质边缘光色（A = 1，加法）；
+//   · 棱线（同一物体内部的面转折）= 中心色 × (1 + _CreaseBrighten) 提亮或
+//     × (1 − _CreaseDarken) 压暗（A = 权重 × _CreaseAlpha；关/压暗/提亮由
+//     _OutlineProps[编号].y 逐材质定，材质默认按底色明暗自动：亮色提亮、暗色压暗）。其余 0。
+//     合成趟（PostLineComposite）用 A 当混合因子——A 载线强度是硬要求。
+//
+// 【物体编号】DepthNormals 通道把编号写进法线纹理 alpha（(编号 − 127)/127）：127 = 背景、
+//   126 = 不描边的物体（它与谁相邻都不出线）、其余 0..125 与 128..254 = 普通物体。编号表
+//   _OutlineProps（x = 像素块归属优先级，y = 棱线模式）由 OutlineIdRegistry 逐材质读出后统一下发。
 //
 // 【与参照库的三处移植差异】
 //  · 死参数不搬：参照的 _DepthDiffLow/_DepthDiffHigh（算出后未被使用）与 tint/overlay/feather 族
-//    （声明了但不参与计算）一律删去——参数面收敛到实际生效的 9 个（规格 §9 坑 11）。
-//  · kernel 步长固定为 1 **画布**纹素：参照用 _BlitTexture_TexelSize 作步长基数，该伴生量
-//    Blitter 不保证填充且在 kernel≠1 时语义失真（规格 §9 坑 10）。本仓写死 kernel=1，
-//    步长从画布尺寸全局（_PixelartRTWidth/_PixelartRTHeight）推，语义明确为"按画布像素计"。
+//    （声明了但不参与计算）一律删去——参数面收敛到实际生效的 10 个（9 个沿参照的调优口径
+//    + _CreaseDarken 本仓为棱线压暗模式新增）。
+//  · kernel 步长固定为 1 **画布**像素：邻域按整数像素下标步进，深度/法线/编号都在
+//    「与 Pass1 降采样选中的同一枚全分辨率纹素」上读——判据在 PostLineOutlineCommon.hlsl
+//    （两趟共用一份），不再按画布 uv 采样全分辨率缓冲（旧写法在非整除尺寸下会跟 Pass1 错位）。
 //  · 深度/法线按 URP14 标准口径采样（法线纹理存的是归一化世界法线），**不复刻**参照
 //    ToonLit DepthNormals 的 n*0.5+0.5 偏置写法——那是参照自身"剪影阈值随相机方位角漂移"
 //    的根因（规格 §9 坑 7 / §8.3）。
@@ -46,10 +57,10 @@ Shader "Hidden/PirateCrew/PostLineOutline"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             // 全屏三角形与 uv 口径由官方 Blit.hlsl 提供（Vert / Varyings / _BlitTexture）。
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
-            // 深度/法线读**全分辨率引擎缓冲**（本趟 blit 源是画布色，uv 按 1 画布像素步进
-            // 去采样全分辨率缓冲——等价于"内部直接渲染"的邻域，规格 §9 坑 10）。
+            // 深度读**全分辨率引擎缓冲**（规格 §9 坑 10 的邻域口径）；法线纹理由共用头声明。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+            // 代表纹素判据与 Pass1 降采样共用（_OutlineProps 运行时下标 → 至少 target 3.5）。
+            #include "PostLineOutlineCommon.hlsl"
 
             // ---- 参数族（feature 每帧 SetFloat；名字契约见 PostLinePath）----
             float _LineDarken;
@@ -61,16 +72,8 @@ Shader "Hidden/PirateCrew/PostLineOutline"
             float _CreaseAlpha;
             float _NormalSmoothLow;
             float _NormalSmoothHigh;
-
-            // ---- 画布尺寸（feature 每帧下发；与 rig 的 _PixelartRTWidth/Height 同全局）----
-            float _PixelartRTWidth;
-            float _PixelartRTHeight;
-
-            // 1 画布像素的 uv 步长（kernel 恒 1；参照的 _KernelRadius 参数已删，见头注）。
-            float2 CanvasTexelStep()
-            {
-                return float2(1.0 / _PixelartRTWidth, 1.0 / _PixelartRTHeight);
-            }
+            // 棱线压暗（棱线模式 1 的线色 = 中心色 × (1 − 本值)）；本仓新增参数，不进 PostLinePath 契约。
+            float _CreaseDarken;
 
             // NDC(x,y) + 设备深度 → 视图空间位置。
             // 【矩阵口径】UNITY_MATRIX_I_P = unity_MatrixInvP，URP 每相机按 **GPU 投影**取逆下发
@@ -86,25 +89,44 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 return viewPos.xyz / viewPos.w;
             }
 
+            // 同一物体内部才算棱线：编号相同且都是普通物体（126 号不描边、127 号是背景）。
+            bool SameRealObject(int idA, int idB)
+            {
+                return PostLineIsObject(idA) && idA == idB;
+            }
+
+            // 边缘光的「这一侧对外开放」：正邻 idx 与中心不是同一物体（或深度断开），
+            // 且中心不比它远——断开 + 近侧 = 轮廓线内侧的像素。参照库同款两个条件
+            //（!connected && closer），只是"连通"在这里用物体编号 + 深度连续近似。
+            float PostLineRimOpenSide(int idx, float3 vp[9], int ids[9], float zThresh)
+            {
+                bool continuous = SameRealObject(ids[4], ids[idx]) && abs(vp[idx].z - vp[4].z) <= zThresh;
+                return (!continuous && vp[4].z >= vp[idx].z) ? 1.0 : 0.0;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
-                float2 uv = input.texcoord;
-                float2 stepUV = CanvasTexelStep();
+                // 画布像素下标：SV_Position 进片元即目标像素坐标（中心 = 下标 + 0.5）。
+                int2 centerPixel = (int2)input.positionCS.xy;
 
-                // ① 3×3 网格：9 点视图空间位置 + 视图空间法线（规格 §2.2①）。
+                // ① 3×3 网格：9 点的视图空间位置 + 视图空间法线 + 物体编号，全部按
+                //    「与 Pass1 降采样同一枚代表纹素」读（规格 §2.2①；判据共用头）。
                 float3 vp[9];
                 float3 vn[9];
-                float2 sampleUVs[9];
+                int ids[9];
+                float2 texelUv[9];
                 [unroll]
                 for (int k = 0; k < 9; k++)
                 {
-                    float2 offset = float2(k % 3 - 1, k / 3 - 1);
-                    sampleUVs[k] = uv + offset * stepUV;
+                    int2 pixel = centerPixel + int2(k % 3 - 1, k / 3 - 1);
+                    int2 texel = PostLineSelectedTexel(pixel);
+                    texelUv[k] = PostLineTexelUv(texel);
 
-                    vp[k] = ReconstructViewPos(sampleUVs[k], SampleSceneDepth(sampleUVs[k]));
+                    vp[k] = ReconstructViewPos(texelUv[k], SampleSceneDepth(texelUv[k]));
 
                     // 世界法线 → 视图空间。视图空间 +z 朝远离相机方向，故 vn.z 越大**越近**。
-                    vn[k] = mul((float3x3)UNITY_MATRIX_V, SampleSceneNormals(sampleUVs[k]));
+                    vn[k] = mul((float3x3)UNITY_MATRIX_V, SampleSceneNormals(texelUv[k]));
+                    ids[k] = PostLineObjectId(texel);
                 }
 
                 // ② 剪影角度自适应阈值（§2.2②）：facing 越大越掠射，掠射面的深度差天然偏大，
@@ -115,6 +137,8 @@ Shader "Hidden/PirateCrew/PostLineOutline"
 
                 // ③ 棱线：4 正邻方向对比度（§2.2③）。参照同位的 depthDifference 累计量算出后
                 //    未被使用（规格 §9 坑 4），不搬；只保留"中心比正邻近多少"这一路。
+                //    编号不同或不是普通物体的正邻对**不参与**（物体交界处是接触线的地盘，
+                //    棱线只在同一物体内部找折痕）。
                 int cardinals[4] = { 1, 3, 5, 7 };
                 float invDepthDifference = 0.0;
                 [unroll]
@@ -135,12 +159,25 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 float d3 = 1.0 - dot(vn[4], vn[cardinals[3]]);
                 // 方向对比度：对面两邻的法线差取 max——曲面两侧等量变化 → ≈0，
                 // 真棱线单侧剧变 → 大（这是"棱线只画在折痕上"的机制核心）。
-                float contrast = max(abs(d0 - d3), abs(d1 - d2));
+                // 轴上一侧不是同物体就把整轴作废：曲面一侧贴着别物时，另一侧的曲率变化
+                // 会失去对面那半的抵消，照算会凭空多棱线。
+                float contrast = 0.0;
+                if (SameRealObject(ids[4], ids[cardinals[0]]) && SameRealObject(ids[4], ids[cardinals[3]]))
+                    contrast = max(contrast, abs(d0 - d3));
+                if (SameRealObject(ids[4], ids[cardinals[1]]) && SameRealObject(ids[4], ids[cardinals[2]]))
+                    contrast = max(contrast, abs(d1 - d2));
                 float normalDifference = smoothstep(_NormalSmoothLow, _NormalSmoothHigh, contrast);
                 float creaseWeight = saturate(normalDifference - invDepthDifference);
+                // 棱线模式逐材质（只有普通物体有）：0 = 关（权重清零），1 = 压暗，2 = 提亮。
+                // 材质的"自动"档由登记表发号时按底色明暗落成 1 / 2，这里不会再见到别的值。
+                float creaseMode = 0.0;
+                if (PostLineIsObject(ids[4]))
+                    creaseMode = _OutlineProps[ids[4]].y;
+                if (creaseMode < 0.5)
+                    creaseWeight = 0.0;
 
                 // ④ 剪影：8 邻域深度不连续（§2.2④）。比较发生在**视图空间米**，与分辨率无关
-                //    （规格 §8.1：阈值族原样搬运）。
+                //    （规格 §8.1：阈值族原样搬运）。含"不描边物体（编号 126）"的邻对不出线。
                 bool hasLine = false;
                 int closestIdx = 4;
                 float maxZ = vp[4].z;                       // 视图 z 越大越近（见①注）
@@ -149,7 +186,8 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                 for (int s = 0; s < 8; s++)
                 {
                     int idx = neighbors[s];
-                    if (vp[idx].z - vp[4].z > zThresh)
+                    if (ids[4] != POSTLINE_NO_OUTLINE_ID && ids[idx] != POSTLINE_NO_OUTLINE_ID
+                        && vp[idx].z - vp[4].z > zThresh)
                         hasLine = true;                     // 邻居比中心近超过阈值 → 中心在剪影远侧
                     if (vp[idx].z > maxZ)
                     {
@@ -158,21 +196,103 @@ Shader "Hidden/PirateCrew/PostLineOutline"
                     }
                 }
 
-                // ⑤ 输出遮罩（§2.2⑤）：剪影优先于棱线——同一像素不会既压暗又提亮。
+                // ④b 接触（物体断开）：两普通物体（编号都 ≥ 2、不同）贴在一起——深度差没到
+                //    剪影阈值。线只画一侧：优先级低的一侧（_OutlineProps.x 查表），优先级并列
+                //    画在更近的一侧（视图 z 大者）。已因④出线的邻对以剪影为准，不再走这里。
+                //    多邻同时贴着时取扫描序第一枚（与④的 hasLine 累计同一风格，确定性）。
+                bool hasContact = false;
+                float3 contactColor = float3(0.0, 0.0, 0.0);
+                if (!hasLine && PostLineIsObject(ids[4]))
+                {
+                    float centerPriority = _OutlineProps[ids[4]].x;
+                    [unroll]
+                    for (int t = 0; t < 8; t++)
+                    {
+                        int idx = neighbors[t];
+                        int neighborId = ids[idx];
+                        if (!PostLineIsObject(neighborId) || neighborId == ids[4])
+                            continue;
+                        float zNear = vp[idx].z - vp[4].z;
+                        if (zNear > zThresh)
+                            continue;                       // 这一对已按剪影出线（④），跳过
+                        if (abs(zNear) > zThresh)
+                            continue;                       // 单向深度断开：线归远侧当中心时再判
+                        float neighborPriority = _OutlineProps[neighborId].x;
+                        if (centerPriority < neighborPriority || (centerPriority == neighborPriority && vp[4].z >= vp[idx].z))
+                        {
+                            hasContact = true;              // 中心是"低优先级/更近"一侧 → 画线
+                            contactColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[idx]).rgb;
+                            break;
+                        }
+                    }
+                }
+
+                // ④c 边缘光（参照 RimLight.hlsl）：只画在**轮廓线内侧**。本像素某一侧紧邻是断开处
+                //    （别的物体 / 背景 / 同物体的深度断开）且本像素更近，灯又恰好从那一侧照过来
+                //    （灯方向在屏幕上的分量指向那一侧）→ 这一侧记一笔；累计值 × 表面朝灯的程度
+                //    两级量化成 0 / 1。逐盏算、颜色累加，最后乘材质的边缘光色与强度。
+                //    「不描边」物体与背景不出。判据里没有视线掠射角——朝上的地面不会被整片染色。
+                float3 rimColor = float3(0.0, 0.0, 0.0);
+                float4 rimProp = PostLineIsObject(ids[4]) ? _OutlineRim[ids[4]] : float4(0.0, 0.0, 0.0, 0.0);
+                if (rimProp.a > 0.0)
+                {
+                    // 四个正邻（下标见①的 3×3 排布）：右 = 5、左 = 3、上 = 7、下 = 1。
+                    // 画布上 y 向上、视图空间 y 向上，同一口径。
+                    float openRight = PostLineRimOpenSide(5, vp, ids, zThresh);
+                    float openLeft = PostLineRimOpenSide(3, vp, ids, zThresh);
+                    float openUp = PostLineRimOpenSide(7, vp, ids, zThresh);
+                    float openDown = PostLineRimOpenSide(1, vp, ids, zThresh);
+
+                    float3 normalWS = mul((float3x3)UNITY_MATRIX_I_V, vn[4]);
+                    [unroll]
+                    for (int i = 0; i < POSTLINE_RIM_CAPACITY; i++)
+                    {
+                        if (i >= _RimLightCount)
+                            break;
+                        float2 screenDir = mul((float3x3)UNITY_MATRIX_V, _RimLightDirs[i].xyz).xy;
+                        screenDir /= max(length(screenDir), 1e-5);        // 正对相机的灯没有屏幕方向 → 不照任何一侧
+                        float modifier = openRight * saturate(screenDir.x)
+                                       + openLeft * saturate(-screenDir.x)
+                                       + openUp * saturate(screenDir.y)
+                                       + openDown * saturate(-screenDir.y);
+                        float facing = saturate(dot(normalWS, _RimLightDirs[i].xyz));
+                        rimColor += _RimLightColors[i].rgb * step(0.5, modifier * facing);
+                    }
+                    rimColor *= rimProp.rgb * rimProp.a;
+                }
+
+                // ⑤ 输出遮罩（§2.2⑤）：剪影 > 接触 > 边缘光 > 棱线——同一像素只出一种。
                 float3 result = float3(0.0, 0.0, 0.0);
                 float alpha = 0.0;
                 if (hasLine)
                 {
                     // 线色 = 最近邻像素色 × _LineDarken：线自带物体固有色，不是固定墨色。
-                    float3 closestColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, sampleUVs[closestIdx]).rgb;
+                    float3 closestColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[closestIdx]).rgb;
                     result = closestColor * _LineDarken;
                     alpha = _LineAlpha;
                 }
+                else if (hasContact)
+                {
+                    // 接触线色 = 对侧物体色 × _LineDarken：贴着谁，线就带谁的颜色。
+                    result = contactColor * _LineDarken;
+                    alpha = _LineAlpha;
+                }
+                else if (rimColor.x > 0.0 || rimColor.y > 0.0 || rimColor.z > 0.0)
+                {
+                    // 边缘光是**加**在中心色上的（参照：outputColor += …）；遮罩的格式是
+                    // "目标色 + 强度"，合成趟按强度插值，所以存加完的色、强度记 1。
+                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[4]).rgb;
+                    result = centerColor + rimColor;
+                    alpha = 1.0;
+                }
                 else if (creaseWeight > 0.0)
                 {
-                    // 棱线色 = 中心色 × (1 + _CreaseBrighten)，alpha 由对比度权重调制。
-                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, uv).rgb;
-                    result = centerColor * (1.0 + _CreaseBrighten);
+                    float3 centerColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, texelUv[4]).rgb;
+                    // 模式 2（默认）提亮，完全照参照写法；模式 1 压暗，量随 _CreaseDarken。
+                    if (creaseMode < 1.5)
+                        result = centerColor * (1.0 - _CreaseDarken);
+                    else
+                        result = centerColor * (1.0 + _CreaseBrighten);
                     alpha = creaseWeight * _CreaseAlpha;
                 }
 

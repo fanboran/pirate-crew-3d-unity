@@ -130,6 +130,40 @@ namespace PirateCrew.Rendering.PostLine
         /// <summary>云影对比度幂次（参照默认 1）。</summary>
         public static readonly int CloudPowerId = Shader.PropertyToID("_CloudPower");
 
+        // ==================== ToonLit 扩展着色全局（三段环境 / 掠射亮环 / 边缘光）====================
+        // 同上面的纪律：shader 只认这些实名全局，缺一个就静默退化（三段全 0 回退
+        // _GlobalAmbientColor、掠射环乘 0、边缘光循环 0 次），全部由
+        // <see cref="PostLineEnvironment"/> 每帧下发。
+
+        /// <summary>环境三段之一：天色（线性；朝上的面权重最高）。</summary>
+        public static readonly int AmbientSkyId = Shader.PropertyToID("_PixelartAmbientSky");
+
+        /// <summary>环境三段之二：中间色（线性；水平面附近）。</summary>
+        public static readonly int AmbientEquatorId = Shader.PropertyToID("_PixelartAmbientEquator");
+
+        /// <summary>环境三段之三：地色（线性；朝下的面权重最高）。</summary>
+        public static readonly int AmbientGroundId = Shader.PropertyToID("_PixelartAmbientGround");
+
+        /// <summary>掠射亮环起点：1 - N·V 超过它才进最外圈亮环。</summary>
+        public static readonly int RingThresholdId = Shader.PropertyToID("_RingThreshold");
+
+        /// <summary>掠射亮环幅度。</summary>
+        public static readonly int RingStrengthId = Shader.PropertyToID("_RingStrength");
+
+        // 边缘光方向灯族：消费端是屏后描边趟（PostLineOutline.shader，按参照 RimLight.hlsl
+        // 画在轮廓线内侧）——判据要看邻域，物体 shader 里做不了。
+        /// <summary>边缘光方向灯数量（shader 循环上限取 min(本值, <see cref="RimLightCapacity"/>)）。</summary>
+        public static readonly int RimLightCountId = Shader.PropertyToID("_RimLightCount");
+
+        /// <summary>边缘光方向灯方向数组（xyz = 指向灯的方向，世界空间已归一；容量 = <see cref="RimLightCapacity"/>）。</summary>
+        public static readonly int RimLightDirsId = Shader.PropertyToID("_RimLightDirs");
+
+        /// <summary>边缘光方向灯颜色数组（线性；下标与 <see cref="RimLightDirsId"/> 对齐）。</summary>
+        public static readonly int RimLightColorsId = Shader.PropertyToID("_RimLightColors");
+
+        /// <summary>边缘光方向灯数组容量（shader 数组声明尺寸与下发数组长度都按它，两处一致勿单边改）。</summary>
+        public const int RimLightCapacity = 8;
+
         // ==================== 与单元着色路径共用的契约全局（别名，见类注释）====================
 
         /// <summary>

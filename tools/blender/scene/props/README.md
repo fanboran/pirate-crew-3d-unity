@@ -53,7 +53,7 @@
 | BarrelWood | 199 | Iron + Wood×3(4) | 0.91×0.93×1.10 | prop_small | 木桶:12 棱竖板交替色、凹进桶口、铁箍×2(贴合桶身)、桶塞 |
 | CrateStack | 852 | Wood×3(3) | 1.74×1.52×1.60 | prop | 2 大 1 小错叠(上层旋转 14°/38°):暗芯+角柱+横框+横板交替色板缝 |
 | Campfire | 493 | Ember + Rock×3 + WoodDark(5) | 1.89×1.76×0.62 | prop_small | 篝火:石圈 10 块(岩三档)、交叉柴堆 6 根、Ember 余烬丘、4 片棱面火锥(渐高色不变) |
-| CannonEmplacement | 1458 | Brass + Iron + Rock×3 + Sand×2 + WoodDark(8) | 3.33×3.54×0.82 | prop | 炮位:沙袋圈 Ø3 双层错缝(缺口朝 -Y)+石垛 3、旧舰炮 2.2(铁身 3 箍/暗木架/铜毂辐轮×2) |
+| CannonEmplacement | 1458 | Brass + Iron + Rock×3 + Sand×2 + WoodDark(8) | 3.33×3.54×0.82 | prop | 炮位:沙袋圈 Ø3 双层错缝(缺口朝 -Y)+石垛 3、旧炮 2.2(铁身 3 箍/暗木架/铜毂辐轮×2) |
 | RuinColumnBroken | 395 | GrassDark + Rock×3(4) | 1.38×1.29×2.34 | prop | 残柱:20 棱竖刻槽(半径交替 0.46/0.31)、断裂斜口(与柱身同环闭合)、残饰带、柱础+碎石+苔片 |
 | RuinArch | 413 | Rock×3(3) | 5.14×1.40×3.20 | prop | 石拱:两锥度柱+14 楔块拱环、两块错位裂缝+一块缺角、落地碎石(跨按柱外缘 4.06,包围盒含碎石 5.14) |
 | ShipWheelPost | 290 | Brass + WoodDark + WoodMid(3) | 1.64×0.69×2.87 | prop_small | 舵轮立柱:柱 2.2+轮 Ø1.4(12 段环+5 辐+4 把手+黄铜毂;总高 2.87 含轮系) |
