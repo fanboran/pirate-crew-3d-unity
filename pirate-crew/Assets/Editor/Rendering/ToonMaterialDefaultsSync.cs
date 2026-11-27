@@ -30,7 +30,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/Rendering/同步 PostLineToonLit 材质默认值")]
         public static void ApplyAll()
         {
-            // 与换装器 GetOrCreate 同款取用口（Resources 持有为主路径，不用 Shader.Find）。
+            // 与运行时材质工厂同款取用口（Resources 持有为主路径，不用 Shader.Find）。
             Shader toon = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (toon == null)
             {

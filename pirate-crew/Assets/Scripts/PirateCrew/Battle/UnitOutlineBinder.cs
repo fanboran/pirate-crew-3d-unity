@@ -7,7 +7,7 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 单位表现绑定器：收集角色全部部件 renderer，用 <see cref="MaterialPropertyBlock"/> 逐部件写
     /// 阵营色 <c>_BaseColor</c>（红/蓝队身份）与受击白闪。
-    /// CellShade 描边线已退役，本类不再写描边状态；选中/悬停反馈由 PostLine 的屏幕空间描边承担。
+    /// 描边由 PostLine 的屏后描边承担，本类不再写描边状态。
     ///
     /// 【为什么用 MaterialPropertyBlock 而不是 renderer.material】
     ///   <c>renderer.material</c> 会为每个单位克隆一份材质实例（12 个单位 = 12 份克隆，

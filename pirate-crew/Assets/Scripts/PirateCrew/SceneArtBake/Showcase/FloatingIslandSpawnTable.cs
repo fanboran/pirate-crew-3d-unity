@@ -28,7 +28,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     /// <summary>
     /// 空岛顶面的**建议出生点表**（纯 C#，无头可测）：第 2 关把角色直接生在空岛上，
     /// 红蓝各 3-4 个、间距 ≥3 单位（用户验收口径），且不得压进任何构图预留区
-    /// （遗迹 / 瞭望台 / 老树 / 水潭，<see cref="FloatingIslandComposer.BuildKeepOutZones"/>）。
+    /// （遗迹 / 哨塔 / 老树 / 水潭，<see cref="FloatingIslandComposer.BuildKeepOutZones"/>）。
     ///
     /// 【算法（确定性，拒绝采样）】草皮穹顶的平缓带（r ∈ 0.52-0.72 椭圆比例）上按方位角扫锚点，
     /// 锚点有效 = 离所有预留区 ≥ 簇半径 + 预留区半径 + 点净距；红队取东半区最优锚点、

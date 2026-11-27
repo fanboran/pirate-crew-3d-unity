@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 // 类型别名：本文件多处要用试点场景的取景常量（俯角/可见米数/机位方向），
 // 全限定写太长、直接 using 整个命名空间又怕与既有类型重名，故用同类别名。
 using PixelartPilotScene = PirateCrew.Rendering.Pixelart.PixelartPilotScene;
-// 关卡/海图试点场景的取景表（`-pixelartLevel N` 档用；构图中心、可见米数与机位距离的唯一来源，
+// 关卡/世界图试点场景的取景表（`-pixelartLevel N` 档用；构图中心、可见米数与机位距离的唯一来源，
 // 俯角/方位仍与试点场景同源）。
 using PixelartLevelScene = PirateCrew.Rendering.Pixelart.PixelartLevelScene;
 using PixelartLevelView = PirateCrew.Rendering.Pixelart.PixelartLevelScene.View;
@@ -105,8 +105,8 @@ namespace PirateCrew.ArtReview
                 PixelartMode = true;
                 // 【拍哪个场景】默认 `PixelartPilot`（图元几何，验机制）；加 `-pixelartLevel N`
                 // 改拍该关的关卡试点场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
-                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及海图 101–108
-                // （海图号段有意不连续——1–33 是原版转写关卡号）。
+                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及世界图 101–108
+                // （世界图号段有意不连续——1–33 是原版转写关卡号）。
                 // 两个档共用同一条采集流程与同一个判据脚本，只有场景名/构图中心/档位前缀不同。
                 if (CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level))
                 {
@@ -118,7 +118,7 @@ namespace PirateCrew.ArtReview
                     else
                     {
                         global::PirateCrew.Core.Log.Error("[PlayerArtCapture] -pixelartLevel " + level
-                            + " 不在取景表里（现存样板关 1–4、海图 101–108）——回落到关卡 "
+                            + " 不在取景表里（现存样板关 1–4、世界图 101–108）——回落到关卡 "
                             + PixelartDefaultLevel + "。");
                         if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
                         {
@@ -342,7 +342,7 @@ namespace PirateCrew.ArtReview
                 ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f),
                 ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f),
                 ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                // 降档 A/B 的对照档保留为同机位重拍（CellShade 的连通域降档已删除，两个文件名保留
+                // 降档 A/B 的对照档保留为同机位重拍（连通域降档已随单链合并删除，两个文件名保留
                 // 供历史对照，画面与 pa-mid 相同）。
                 ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f),
             };
@@ -360,8 +360,8 @@ namespace PirateCrew.ArtReview
         {
             string p = view.ShotPrefix;
 
-            // 海图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
-            // 跨度 = 取景表里 Target.x × 2（海图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
+            // 世界图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
+            // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
             // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
             // 默认的 wide/mid/close 一律 32/14/7 m（人物为锚，与样板关同尺度，见取景表类头）。
             if (view.LevelNumber >= 101)
@@ -452,7 +452,7 @@ namespace PirateCrew.ArtReview
                 global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
                 global::PirateCrew.Rendering.Pixelart.PixelartLevelScene.AzimuthFor(PixelartLevelViewCache));
-            // 【机位距离也取自取景表，不再写死 60】海图的跨度 150–280 m，60 m 的基准只罩得住
+            // 【机位距离也取自取景表，不再写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
             // 40×30 的样板关：近侧半张图会落到正交相机背后被近平面裁掉（画面"少了半张地图"、无报错）。
             // 样板关算出来仍是 60 ⇒ 老场景出图逐字节不变（推导见 PixelartLevelScene.CameraDistanceFor）。
             float cameraDistance = levelMode
@@ -724,8 +724,8 @@ namespace PirateCrew.ArtReview
         /// 【为什么必须先选中】G-1 验收的是"选中态青色描边 #49D9D6"（规程:285、:295 的描边口径）；
         /// 未选中的画面里没有描边是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
         /// 走 <c>BattleController.SelectCharacter</c>（点选命中的公共入口）——它内部
-        /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位，
-        /// <c>UnitOutlineBinder</c> 每帧据此写 <c>_OutlineState</c>，选中描边才会入画。
+        /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位；描边由
+        /// PostLine 屏后按像素块统一出线，不再有逐单位的选中描边。
         /// </summary>
         void SelectFocusUnitForCloseup()
         {

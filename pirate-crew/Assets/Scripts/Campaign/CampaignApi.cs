@@ -48,10 +48,10 @@ namespace PirateCrew.Campaign
             }
         }
 
-        /// <summary>海图星级与结算进度。</summary>
+        /// <summary>世界图星级与结算进度。</summary>
         public static CampaignProgress Progress => Manager.Progress;
 
-        /// <summary>是否有待结算的海图（<c>BattleEvents.BattleStarted</c> 起算、<c>BattleEvents.MatchFinished</c> 消费）。</summary>
+        /// <summary>是否有待结算的世界图（<c>BattleEvents.BattleStarted</c> 起算、<c>BattleEvents.MatchFinished</c> 消费）。</summary>
         public static bool HasPendingMap => Manager.HasPendingMap;
 
         /// <summary>最近一次结算结果（供结算界面展示）；无则 null。</summary>
@@ -86,7 +86,7 @@ namespace PirateCrew.Campaign
         // 查询（UI 用）
         // ------------------------------------------------------------------
 
-        /// <summary>海图星级；未通关返回 0。</summary>
+        /// <summary>世界图星级；未通关返回 0。</summary>
         public static int GetStars(string mapId) => Progress.GetStars(mapId);
 
         /// <summary>清空「最近一次结算」展示数据（结算界面展示完调用）。</summary>
@@ -158,7 +158,7 @@ namespace PirateCrew.Campaign
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 把「海图星级 + 单位名册/经验」写进同一个存档数据对象（纯 C#，可无头断言）。
+        /// 把「世界图星级 + 单位名册/经验」写进同一个存档数据对象（纯 C#，可无头断言）。
         /// </summary>
         public static void WriteTo(SaveData data)
         {
@@ -166,7 +166,7 @@ namespace PirateCrew.Campaign
             CrewManagementApi.WriteTo(data);
         }
 
-        /// <summary>从存档数据恢复「海图星级 + 单位名册/经验」。</summary>
+        /// <summary>从存档数据恢复「世界图星级 + 单位名册/经验」。</summary>
         public static void ReadFrom(SaveData data)
         {
             CampaignSaveCodec.Read(data, Progress);

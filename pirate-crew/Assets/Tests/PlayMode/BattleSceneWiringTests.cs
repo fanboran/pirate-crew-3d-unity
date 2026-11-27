@@ -87,7 +87,7 @@ namespace PirateCrew.Tests
                 "近裁剪面应等于 CameraFraming.OrthoNearClip（原虚机 Lens 的实机值）");
             // far 断言**只断言契约、不写数**：需求量是 orthoSize 的纯函数（MinFarClipForOrthoSize），
             // 写死常量会与实现的推导脱钩——2026-09-30 前此处断言 == OrthoFarClip(200)，
-            // 而实现按需求推导再保底，两者不同步即假红（当时实现值 4500 由已删除的世界海图引入）。
+            // 而实现按需求推导再保底，两者不同步即假红（当时实现值 4500 由已删除的世界图引入）。
             float farNeeded = CameraFraming.MinFarClipForOrthoSize(CameraFraming.PanoramaMaxOrthoSize);
             Assert.GreaterOrEqual(mainCamera.farClipPlane, CameraFraming.OrthoFarClip - 0.5f,
                 "远裁剪面不得低于正交基线 CameraFraming.OrthoFarClip（SetFarClipForSpan 内部保底）");
@@ -250,7 +250,7 @@ namespace PirateCrew.Tests
             Assert.Greater(plan.CountForTeam(1), 0, "蓝队应有成员");
 
             // ---- 单位站位：XZ 竞技场（格索引与世界坐标是**包含关系**，不是格心等式）----
-            // 关卡数据是米制自由摆位（如 L1 船长 x=14 落在格边界而非格心），
+            // 关卡数据是米制自由摆位（如 L1 指挥官 x=14 落在格边界而非格心），
             // 正确不变量是 CellX = floor(世界X ÷ 采样格宽)；格心等式只对按格心摆放的数据成立。
             var pirates = controller.AllPirates;
             for (int i = 0; i < plan.Entries.Count; i++)
@@ -307,7 +307,7 @@ namespace PirateCrew.Tests
             var minimap = Object.FindObjectOfType<BattleMinimap>();
             Assert.IsNotNull(minimap, "Battle 场景应有 BattleMinimap 组件（WireMinimap 未跑？）");
             Assert.IsTrue(minimap.HasMinimapWiring,
-                "海图窗应完整接线（点位层 + 顶视底图 + 单位根）；跑 HudMinimapSceneSetup.WireMinimap");
+                "世界图窗应完整接线（点位层 + 顶视底图 + 单位根）；跑 HudMinimapSceneSetup.WireMinimap");
 
             // ---- 回合开始与推进 ----
             Assert.IsTrue(turnManager.Started, "TurnManager 应已开始第一回合");

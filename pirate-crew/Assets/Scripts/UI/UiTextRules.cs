@@ -102,7 +102,7 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 战斗数据层的 <c>CrewType</c>（如 <c>redPirate</c>）→ 中文职业名。
-        /// 通过 <see cref="CrewRosterCatalog.BattleSymbol"/> 反查；查不到回落「海盗」而不是回显英文。
+        /// 通过 <see cref="CrewRosterCatalog.BattleSymbol"/> 反查；查不到回落中文占位名（界面文案待产品名统一）。
         /// </summary>
         public static string CrewNameByBattleSymbol(string battleSymbol)
         {
@@ -141,7 +141,7 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 海图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理此前各持一份拷贝）
+        // 世界图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理此前各持一份拷贝）
         // ------------------------------------------------------------------
 
         /// <summary>结算线的关卡显示名（占位冻结：随 WorldMap 退役只剩 id 原样返回，见 CampaignApi 头注）。</summary>

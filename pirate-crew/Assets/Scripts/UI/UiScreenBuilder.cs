@@ -745,7 +745,7 @@ namespace PirateCrew.UI
             RectTransform chapters = RuntimeUiBuilder.CreateRect("ChapterContainer", canvas);
             RuntimeUiBuilder.SetAnchored(chapters, TopCenterAnchor, new Vector2(173f, 15f), new Vector2(0f, -72f));
 
-            // 海图列表容器：带标题窗体「关卡列表」（240 = 10 行×16 + 行缝 9×2 + view 内缩 14
+            // 世界图列表容器：带标题窗体「关卡列表」（240 = 10 行×16 + 行缝 9×2 + view 内缩 14
             // + 窗体边 46 + 余 2；中心 y=-35 与提示行互不叠印；宽 334 取偶）。
             RectTransform list = CreateTitledListPanel("LevelList", canvas,
                 CenterAnchor, new Vector2(0f, -35f), new Vector2(334f, 240f),

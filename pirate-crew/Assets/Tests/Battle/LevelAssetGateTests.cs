@@ -18,7 +18,7 @@ namespace PirateCrew.Battle.Tests
     /// 【它多验了什么（无头侧验不到的）】
     ///   ① 手写/generated 的 `.asset` YAML 真能被 Unity 反序列化成 <see cref="LevelDefinition"/> /
     ///   ② <c>Resources.Load("LevelCatalog")</c> 能取到清单，且清单把 3 张关卡资产全带进来
-    ///      （**海图 0 张**：八张世界海图 101–108 已删除待重做；现役三关号 1–3 连续）；
+    ///      （**世界图 0 张**：八张世界图 101–108 已删除待重做；现役三关号 1–3 连续）；
     ///   ③ 校验器（<see cref="PirateCrew.EditorTools.LevelAssetValidator"/>）在同一批资产上零错误。
     ///
     /// 跑法：Test Runner → EditMode；无头见 docs/项目/工业级重构总纲.md §5。
@@ -47,7 +47,7 @@ namespace PirateCrew.Battle.Tests
         {
             int checkedAssets = 0;
 
-            // 海图：资产反序列化出的载荷必须与 golden JSON 解析出的载荷逐字段一致
+            // 世界图：资产反序列化出的载荷必须与 golden JSON 解析出的载荷逐字段一致
             // （字段顺序/名字对不上、m_Script guid 指错脚本，都会在这里现形）。
             string[] levelGuids = AssetDatabase.FindAssets("t:LevelDefinition", new[] { LevelsFolder });
             for (int i = 0; i < levelGuids.Length; i++)
@@ -66,10 +66,10 @@ namespace PirateCrew.Battle.Tests
                 checkedAssets++;
             }
 
-            // 计数 = 上面两轮循环各自找到的资产数：0 张海图 + 3 张关卡 = 3
-            //（海图 101–108 已删除待重做；关卡 2 已删除、原第 4 关已并入第 3 关，不参与计数；
+            // 计数 = 上面两轮循环各自找到的资产数：0 张世界图 + 3 张关卡 = 3
+            //（世界图 101–108 已删除待重做；关卡 2 已删除、原第 4 关已并入第 3 关，不参与计数；
             //  关卡号不连续不影响这里——它只数文件）。
-            Assert.That(checkedAssets, Is.EqualTo(3), "应有 0 张海图 + 3 张关卡资产");
+            Assert.That(checkedAssets, Is.EqualTo(3), "应有 0 张世界图 + 3 张关卡资产");
         }
 
         [Test]

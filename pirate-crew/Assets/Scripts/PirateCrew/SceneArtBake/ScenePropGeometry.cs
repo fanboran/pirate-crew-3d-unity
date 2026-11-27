@@ -28,7 +28,7 @@ namespace PirateCrew.SceneArtBake
     /// </summary>
     public sealed class ScenePropBuffers
     {
-        /// <summary>木材中档 #A67B42：船舷、甲板、木箱、栈桥面、桅杆、旗杆。</summary>
+        /// <summary>木材中档 #A67B42：侧板、铺板、木箱、栈桥面、立柱、旗杆。</summary>
         public readonly MeshBuffers Wood = new MeshBuffers();
 
         /// <summary>木材暗档 #6B4C28：水线以下船板、桶身、栈桥桩。</summary>
@@ -37,7 +37,7 @@ namespace PirateCrew.SceneArtBake
         /// <summary>岩石档 #8C7B6A：礁石、掩体石、潮间带石、海床坡。</summary>
         public readonly MeshBuffers Rock = new MeshBuffers();
 
-        /// <summary>铁档 #5C4F42：锚、锚链、铁箍、箱角铁、桅顶铁环。</summary>
+        /// <summary>铁档 #5C4F42：锚、锚链、铁箍、箱角铁、柱顶铁环。</summary>
         public readonly MeshBuffers Metal = new MeshBuffers();
 
         /// <summary>植被档 #4A8C4A：棕榈叶、灌木、草丛。</summary>
@@ -58,7 +58,7 @@ namespace PirateCrew.SceneArtBake
         /// <summary>岸边暗水带（URP/Unlit 半透明 #1A4F7A）。</summary>
         public readonly MeshBuffers WaterDark = new MeshBuffers();
 
-        /// <summary>远景剪影岛/帆船（URP/Unlit 不透明）。</summary>
+        /// <summary>远景剪影岛/船影（URP/Unlit 不透明）。</summary>
         public readonly MeshBuffers Silhouette = new MeshBuffers();
 
         /// <summary>云带/低模积云（URP/Unlit 半透明白）。</summary>
@@ -97,7 +97,7 @@ namespace PirateCrew.SceneArtBake
         // 通用零件
         // ------------------------------------------------------------------
 
-        /// <summary>闭合圆环（桅顶铁环、锚环、链环）：轴 = <paramref name="axis"/>。</summary>
+        /// <summary>闭合圆环（柱顶铁环、锚环、链环）：轴 = <paramref name="axis"/>。</summary>
         public static void AddRingLoop(MeshBuffers b, Vector3 center, Vector3 axis, float radius,
             float tubeRadius, int segments = 8)
         {
@@ -525,11 +525,11 @@ namespace PirateCrew.SceneArtBake
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 搁浅断成两截的木船：船体主残骸（两截 + 断裂口）、倾斜甲板、船肋骨外露、
-        /// 断桅（向 -Z 倒）、横桁、缆绳、破帆、跳板（场景文档 §4.1）。
+        /// 搁浅断成两截的木船：船体主残骸（两截 + 断裂口）、倾斜铺板、船肋骨外露、
+        /// 断柱（向 -Z 倒）、横桁、缆绳、破布幔、斜板（场景文档 §4.1）。
         /// <paramref name="basePos"/> = 船体世界中点、**水面线高度**（船体绕该点侧倾）。
         /// </summary>
-        /// <param name="halfLength">单截长度（文档：整船长 12-14 → 半截 6-7）。</param>
+        /// <param name="halfLength">单截长度（文档：全船 12-14 → 半截 6-7）。</param>
         public static void AddWreck(ScenePropBuffers b, Vector3 basePos, float yawDegrees, float rollDegrees,
             float beam = 4.6f, float depth = 2.0f, float halfLength = 6.4f, int seed = 0)
         {
@@ -556,7 +556,7 @@ namespace PirateCrew.SceneArtBake
                 AddRibFrame(woodDark, gap + 0.1f, zPos, yPos, 0.16f);
             }
 
-            // ---- 甲板（倾斜、残缺、板缝可见）----
+            // ---- 铺板（倾斜、残缺、板缝可见）----
             for (int i = 0; i < 5; i++)
             {
                 float z = -beam * 0.36f + i * (beam * 0.72f / 4f);
@@ -564,22 +564,22 @@ namespace PirateCrew.SceneArtBake
                 wood.AddBox(new Vector3(halfLength * 0.5f, -0.5f, z), new Vector3(halfLength * 0.72f, 0.08f, 0.28f));
             }
 
-            // ---- 主桅（折断，残高 6.4，基径 0.45→0.28，向 -Z 倾斜 22°）----
-            // 桅杆落位矩阵被三处共用：桅杆本体、横桁挂点（下方 yardMatrix）、桅顶锚点
-            // （破帆顶缘 / 缆绳 / 桅顶铁环）——锚点必须走同一矩阵，才与倾斜后的桅尖严格对齐。
+            // ---- 主立柱（折断，残高 6.4，基径 0.45→0.28，向 -Z 倾斜 22°）----
+            // 立柱落位矩阵被三处共用：立柱本体、横桁挂点（下方 yardMatrix）、柱顶锚点
+            // （破布幔顶缘 / 缆绳 / 柱顶铁环）——锚点必须走同一矩阵，才与倾斜后的柱尖严格对齐。
             Matrix4x4 mastMatrix = SceneArtRot.Trs(
                 new Vector3(-halfLength * 0.42f, 0f, 0f), SceneArtRot.Euler(-22f, 0f, 0f), Vector3.one);
             var mast = new MeshBuffers();
             mast.AddFrustum(new Vector3(0f, -0.5f, 0f), 0.45f, 0.28f, 6.4f, 8);
             wood.AppendTransformed(mast, mastMatrix);
 
-            // ---- 副桅（上截断裂的残桩，向 -Z 倒 12°）----
+            // ---- 副立柱（上截断裂的残桩，向 -Z 倒 12°）----
             var stump = new MeshBuffers();
             stump.AddFrustum(new Vector3(0f, -0.5f, 0f), 0.38f, 0.3f, 2.1f, 8);
             wood.AppendTransformed(stump, SceneArtRot.Trs(
                 new Vector3(halfLength * 0.45f, 0f, 0f), SceneArtRot.Euler(-12f, 6f, 0f), Vector3.one));
 
-            // ---- 横桁：桅残高约 60% 处，水平，沿船宽方向（≈ 垂直相机视线）----
+            // ---- 横桁：柱残高约 60% 处，水平，沿船宽方向（≈ 垂直相机视线）----
             float mastHeight = 6.4f;
             var yard = new MeshBuffers();
             yard.AddFrustum(new Vector3(0f, 0f, -1.9f), 0.18f, 0.11f, 3.8f, 6, 0f);
@@ -590,9 +590,9 @@ namespace PirateCrew.SceneArtBake
                 * SceneArtRot.Trs(new Vector3(0f, mastHeight * 0.6f, 0f), Quaternion.identity, Vector3.one);
             woodDark.AppendTransformed(yardRotated, yardMatrix);
 
-            // ---- 破帆：2 片挂在横桁上（双面、带撕裂缺口）----
-            // 顶缘挂点 = 横桁在桅杆局部的高度（mastHeight*0.6）经桅杆倾斜矩阵变换——横桁随桅
-            // 一起倾斜（-22° 绕 X），破帆顶缘必须跟到同一处；帆布下垂形状仍在船体局部展开，
+            // ---- 破布幔：2 片挂在横桁上（双面、带撕裂缺口）----
+            // 顶缘挂点 = 横桁在立柱局部的高度（mastHeight*0.6）经立柱倾斜矩阵变换——横桁随立柱
+            // 一起倾斜（-22° 绕 X），破布幔顶缘必须跟到同一处；帆布下垂形状仍在船体局部展开，
             // 只旋转挂点、不旋转下垂偏移。
             Vector3 sailTopWorldLocal = mastMatrix.MultiplyPoint3x4(new Vector3(0f, mastHeight * 0.6f, 0f));
             for (int i = 0; i < 2; i++)
@@ -606,19 +606,19 @@ namespace PirateCrew.SceneArtBake
                     Vector3.right);
             }
 
-            // ---- 缆绳：桅顶斜拉到船体两端（2 条）+ 桅顶到副桅（1 条）----
-            // 桅顶锚点 = 桅杆局部顶点（基座 -0.5 + 残高 6.4 = 5.9）经桅杆倾斜矩阵变换：
-            // 倾斜 22° 后 y ≈ 5.9·cos22° ≈ 5.47、z ≈ -5.9·sin22° ≈ -2.21，与倾斜桅尖
-            // 严格一致（倾斜发生在桅杆局部原点，分量只落在 YZ 平面，不产生 X 向位移）。
+            // ---- 缆绳：柱顶斜拉到船体两端（2 条）+ 柱顶到副立柱（1 条）----
+            // 柱顶锚点 = 立柱局部顶点（基座 -0.5 + 残高 6.4 = 5.9）经立柱倾斜矩阵变换：
+            // 倾斜 22° 后 y ≈ 5.9·cos22° ≈ 5.47、z ≈ -5.9·sin22° ≈ -2.21，与倾斜柱尖
+            // 严格一致（倾斜发生在立柱局部原点，分量只落在 YZ 平面，不产生 X 向位移）。
             Vector3 mastTopLocal = mastMatrix.MultiplyPoint3x4(new Vector3(0f, -0.5f + 6.4f, 0f));
             cloth.AddRod(mastTopLocal, new Vector3(-halfLength * 0.95f, 0.2f, beam * 0.4f), 0.05f, 4);
             cloth.AddRod(mastTopLocal, new Vector3(halfLength * 0.9f, -0.2f, -beam * 0.35f), 0.05f, 4);
             cloth.AddRod(mastTopLocal, new Vector3(halfLength * 0.45f, 1.4f, 0f), 0.045f, 4);
 
-            // ---- 桅顶铁环 ----
+            // ---- 柱顶铁环 ----
             AddRingLoop(metal, mastTopLocal, Vector3.forward, 0.16f, 0.05f, 6);
 
-            // ---- 跳板：从舷侧斜搭到沙面（2 块）----
+            // ---- 斜板：从侧板外侧斜搭到沙面（2 块）----
             wood.AddBox(new Vector3(-2.2f, -1.1f, beam * 0.62f), new Vector3(3.4f, 0.08f, 0.5f));
             wood.AddBox(new Vector3(2.6f, -1.2f, -beam * 0.6f), new Vector3(2.8f, 0.08f, 0.45f));
 
@@ -711,7 +711,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         // ------------------------------------------------------------------
-        // M8 / P5：远景剪影岛与帆船剪影
+        // M8 / P5：远景剪影岛与船影
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -768,10 +768,10 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 远景帆船剪影：船身 (4-8 单位) + 2 片帆（场景文档 §6.3）。船身走**剪影档**、帆走**远帆白档**。
+        /// 远景船影：船身 (4-8 单位) + 2 片布幔（场景文档 §6.3）。船身走**剪影档**、布幔走**远船布幔白档**。
         ///
-        /// 【提案·帆色核验】旧版帆与云共用 <c>CloudWhite #FFFFFF</c>（会过曝纯白）；
-        /// 现帆单独走 <c>SailFarWhite #E8E8E0</c>（最大通道 232，非过曝），船身与近层剪影同色。
+        /// 【提案·布幔色核验】旧版布幔与云共用 <c>CloudWhite #FFFFFF</c>（会过曝纯白）；
+        /// 现布幔单独走 <c>SailFarWhite #E8E8E0</c>（最大通道 232，非过曝），船身与近层剪影同色。
         /// </summary>
         public static void AddFarShip(MeshBuffers hullTarget, MeshBuffers sailTarget, Vector3 basePos, float scale, int seed)
         {
@@ -793,7 +793,7 @@ namespace PirateCrew.SceneArtBake
 
             var sails = new MeshBuffers();
             float sailTop = 0.6f * scale + mast;
-            // 主帆（梯形）+ 前帆（三角）。
+            // 主布幔（梯形）+ 前布幔（三角）。
             sails.AddTrianglesDoubleSided(
                 new Vector3(-0.1f * scale, sailTop, 0f),
                 new Vector3(-0.1f * scale, sailTop - 2.6f * scale, 1.3f * scale),

@@ -52,7 +52,7 @@ namespace PirateCrew.Water
     /// 【材质（像素化路径的替身海面，如实标注）】活海面 <c>PirateCrew/Ocean</c>（半透明 + 波浪顶点动画）
     /// **进不了本路径**：前向不透明材质没有混合，也拉不动它的网格。故 <paramref name="material"/> 缺省时
     /// 用 <see cref="PixelartMaterialFactory"/> 造一块**不透明平色 + 色带**的替身海面，
-    /// 与海图试点场景的替身海面**同色同档**（<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
+    /// 与世界图试点场景的替身海面**同色同档**（<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
     /// **0 描边**（海是背景，出线会把画面切碎）。真正的 3D 波浪观感留给"像素海面方案"那条待定项。
     ///
     /// 【当前实拍链的注意点】Battle 场景经由 <c>BattleController.worldOceanMaterial</c> 显式传入
@@ -63,7 +63,7 @@ namespace PirateCrew.Water
     public sealed class OceanRig : MonoBehaviour
     {
         /// <summary>
-        /// 替身海面色（2 档、不出描边）。与海图试点场景的替身海面同值——本路径没有混合，
+        /// 替身海面色（2 档、不出描边）。与世界图试点场景的替身海面同值——本路径没有混合，
         /// 半透明活水面进不来，海面一律是"平色 + 色带"的这一档。
         /// </summary>
         static readonly Color SeaColor = PixelartMaterialFactory.Hex("2E5F84");
@@ -199,7 +199,7 @@ namespace PirateCrew.Water
         }
 
         /// <summary>
-        /// 造替身海面材质（见类头：不透明平色 + 色带、0 描边，与海图试点替身同色同档）。
+        /// 造替身海面材质（见类头：不透明平色 + 色带、0 描边，与世界图试点替身同色同档）。
         /// 物体 shader 缺失时退回 <c>Sprites/Default</c>——这是**构建包丢 shader**，不是逻辑错；
         /// 宁可看见一块能识别的水色，也不要品红/不可见（旧实现的兜底语义保留）。
         /// </summary>

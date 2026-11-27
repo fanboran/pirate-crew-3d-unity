@@ -40,16 +40,13 @@ namespace PirateCrew.EditorTools
     ///   · 光照 / 天空盒 / 环境光 / 雾 / 后处理 / 环境材质库 / URP 设置 → <see cref="BattleSceneLighting"/>；
     ///   · 三个「后续波次填充」的桩钩子（本文件只负责在正确的时机用容错方式调用）：
     ///       Assets/Editor/CrewVisualPrefabBuilder.cs → <see cref="CrewVisualPrefabBuilder.BuildAll"/>（波次 I2 角色建模）
-    ///       Assets/Editor/SceneArtBuilder.cs         → <see cref="SceneArtBuilder.Apply"/>（波次 I3 场景美术陈设）
     ///       Assets/Editor/BattleUiTheme.cs           → <see cref="BattleUiTheme.Apply"/>（波次 I4 UI 主题）
     ///     三者在当前提交里都是空实现；调用走 <see cref="RunArtHook"/>，空实现不报错、实现抛异常只记警告。
     ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由角色波次放 Crew/）。
     ///
-    /// 【场景美术 = 关卡无关（烘焙退位）】<see cref="SceneArtBuilder.Apply"/> 仍跑，但只保留两个职责：
-    ///   生成/更新材质资产、把湿沙材质接给 <see cref="BattleTerrainView"/>。它烘出的**关卡专属静态陈设**
-    ///   （关卡专属平台簇 / 道具合并网格）立即被删掉，改由运行时 <see cref="RuntimeSceneArt"/> 按
-    ///   **实际关卡号**重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）。
-    ///   本文件负责把烘焙 prefab 引用（SceneArtBaker 产物）写进场景里的该组件——
+    /// 【场景美术 = 关卡无关（烘焙退位）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
+    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；烘焙侧
+    ///   <see cref="SceneArtBaker"/> 只产出 prefab。本文件负责把这份烘焙 prefab 引用写进场景里的该组件——
     ///   材质/几何已烘焙进 prefab，原 21 槽材质数组随运行时几何生成退役（糖豆人式资产架构）。
     ///
     /// 【约定】UI 文本一律 TMP（TextMeshProUGUI），字体资产由 FontAssetBuilder 四档位图烘制。
@@ -127,7 +124,7 @@ namespace PirateCrew.EditorTools
             // 【为什么必须在本链内】BuildBattleScene 从零新建场景再 SaveScene 覆盖——
             // BattleMinimap 组件与 unitRoots 接线由 HudMinimapSceneSetup 增量补挂，
             // 只存在于旧场景文件里；单独跑 BuildAll 曾把组件整颗洗掉（c78fdea 复盘，
-            // 海图空白静默三轮），故每次重建后立即补接线，不再依赖 ArtGate ⑧ 单独跟跑。
+            // 世界图空白静默三轮），故每次重建后立即补接线，不再依赖 ArtGate 单独跟跑。
             RunArtHook("HudMinimapSceneSetup.WireMinimap", HudMinimapSceneSetup.WireMinimap);
 
             RegisterBuildSettings();
@@ -141,7 +138,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleSceneSetup] Battle 战斗场景重建完成。\n"
                 + "  场景: " + BattleScenePath + "（Build Settings index 2）\n"
                 + "  预制体: " + PiratePrefabPath + "\n"
-                + "  内容: 大海域海图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
+                + "  内容: 大海域世界图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
                 + "  渲染: 环境材质库 " + BattleSceneLighting.EnvironmentMaterialFolder
                 + " / 后处理 " + BattleSceneLighting.VolumeProfilePath
                 + " / URP " + BattleSceneLighting.UrpAssetPath + "（软阴影+深度图+MSAA2）\n"
@@ -634,7 +631,7 @@ namespace PirateCrew.EditorTools
             // 海面：**清掉场景里烘的旧活水材质**（`Ocean_Water.mat`，shader `PirateCrew/Ocean`）。
             // 新管线（创始人 2026-09-22「以后走新管线」）的几何只有"不透明数据 + 全屏着色"，
             // 半透明的活水面进不来；`OceanRig` 在运行期会用 `PixelartMaterialFactory` 造**不透明替身海面**
-            // （平色 + 色带，与海图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
+            // （平色 + 色带，与世界图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
             // ——症状是海面在新管线下**整块消失**（那个 shader 没有本路径的 `PixelartOpaque` pass，
             // 不报错、就是不画）。
             SetRef(so, "worldOceanMaterial", null);
@@ -941,9 +938,9 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 调一个"后续波次填充"的美术钩子。
         ///
-        /// 【为什么要容错】三个桩（<see cref="SceneArtBuilder"/> / <see cref="CrewVisualPrefabBuilder"/> /
-        /// <see cref="BattleUiTheme"/>）当前都是空实现，由波次 I2/I3/I4 并行填充；
-        /// 骨架重建不能被别人的半成品/异常打断，所以这里把异常降级为警告。
+        /// 【为什么要容错】美术钩子（<see cref="CrewVisualPrefabBuilder"/> / <c>HudMinimapSceneSetup</c> /
+        /// <see cref="BattleUiTheme"/>）由各自波次独立填充；骨架重建不能被别人的半成品/异常打断，
+        /// 所以这里把异常降级为警告。
         /// 反过来说：**钩子里的异常不会中断场景重建，但会在 Console 留下警告**，
         /// 实现方调完钩子后要 read_console 确认没有自己的警告。
         /// </summary>

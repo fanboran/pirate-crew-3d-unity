@@ -39,8 +39,8 @@ namespace PirateCrew.CrewProbe
     {
         public const string SceneName = "PixelartCrewProbe";
 
-        /// <summary>参考屏幕高（worldPerPixel 换算分母；与 rig 同源）。</summary>
-        public const int ReferenceScreenHeight = 1080;
+        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算分母）。</summary>
+        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>战斗恒档可见米数 = 2 × CameraFraming.CloseUpOrthoSize(11.25) = 22.5m
         /// （1m = 24 艺术像素；身/头栅格宽同奇偶 ⇒ 双轴重合在像素交界线 480.0）。</summary>
@@ -75,7 +75,7 @@ namespace PirateCrew.CrewProbe
         }
 
         /// <summary>
-        /// 历史调试档位（CellShade 的中间缓冲视图）。PostLine 没有 G-buffer 可看，
+        /// 历史调试档位（旧链的中间缓冲视图）。PostLine 没有 G-buffer 可看，
         /// 本枚举只为场景装配器的序列化字段保留；除 <see cref="DebugView.Final"/> 外不再生效。
         /// </summary>
         public enum DebugView
@@ -261,10 +261,10 @@ namespace PirateCrew.CrewProbe
             ApplyCamera();
         }
 
-        /// <summary>「可见多少米高」→ 一个艺术像素的世界尺寸（与 rig 的唯一换算式同源）。</summary>
+        /// <summary>「可见多少米高」→ 一个艺术像素的世界尺寸（算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
         public static float WorldPerPixel(float visible, int scale)
         {
-            return visible * Mathf.Max(1, scale) / ReferenceScreenHeight;
+            return PixelScaleContract.WorldPerPixelFor(visible, scale);
         }
 
         void ApplyBackground()

@@ -10,7 +10,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 角色视觉预制体生成器：程序化产出 7 个职业预制体（六职业 + 船长），
+    /// 角色视觉预制体生成器：程序化产出 7 个职业预制体（六职业 + 指挥官），
     /// 配套网格资产（<c>Assets/Art/Models/Generated/</c>）与共享材质（<c>Assets/Art/Materials/Crew/</c>）。
     ///
     /// 【入口】
@@ -363,7 +363,7 @@ namespace PirateCrew.EditorTools
             SetRef(so, "body", body);
             SetRef(so, "bodyCollider", collider);
             SetRef(so, "visualAnimator", animator);
-            // 预制体默认符号（运行时由 PirateBase.Initialize 按出战数据覆盖；单一外观档恒红方水手）。
+            // 预制体默认符号（运行时由 PirateBase.Initialize 按出战数据覆盖；单一外观档恒红方列兵）。
             SetString(so, "crewType", "redPirate");
             so.ApplyModifiedPropertiesWithoutUndo();
 

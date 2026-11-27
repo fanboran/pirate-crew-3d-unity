@@ -95,7 +95,7 @@ namespace PirateCrew.Rendering.Pixelart
 
         /// <summary>
         /// 全部"真实内容"试点场景的取景表（关卡 1/2 在前，随后是废弃化工厂 3·4；
-        /// 旧海图 101–108 已随 WorldMap 双轨退役删除，重做口径见 docs/项目/待办/地图重做.md）。
+        /// 旧世界图 101–108 已随 WorldMap 双轨退役删除，重做口径见 docs/项目/待办/地图重做.md）。
         ///
         /// 【关卡竖直取值的来路】云顶中位高 4.5（`CloudFieldSpec.HeroTopY`）/ 空岛草皮面 ≈ 13.3
         /// （`PlaceIntoBattleCenter` 的根高，与关卡 2 高度场 28 块 × 0.5 = 14.0 同档）。

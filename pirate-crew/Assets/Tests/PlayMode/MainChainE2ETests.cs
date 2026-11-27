@@ -33,10 +33,10 @@ namespace PirateCrew.Tests
     ///   因此本类两档覆盖：
     ///     · <see cref="MainMenu_LevelSelect_ShowcaseBattle_MatchFinishes"/> —— 全程真实链，
     ///       打到「样板关 MatchFinished」这个当前可达的最深点，并钉住「样板关不结算、
-    ///       不落进度」的既有口径（CampaignApi.OnMatchFinished 无待结算海图即返回）；
+    ///       不落进度」的既有口径（CampaignApi.OnMatchFinished 无待结算世界图即返回）；
     ///     · <see cref="BattleSettlement_WritesProgressSlot"/> —— 结算落盘链，用公共 API
     ///       CampaignApi.Manager.SelectMap 桥接①，真实跑 TrySettle → SaveProgress，
-    ///       断言槽位文件出现与结算结果；星记录落盘（断点②）待海图回归后补全链断言。
+    ///       断言槽位文件出现与结算结果；星记录落盘（断点②）待世界图回归后补全链断言。
     ///
     /// 【存档隔离（硬约束：绝不污染真实玩家档）】
     ///   SaveManager.SaveRootPath 是公开可注入的存档根（该属性注释明说"测试或特殊平台可注入
@@ -46,7 +46,7 @@ namespace PirateCrew.Tests
     /// </summary>
     public class MainChainE2ETests
     {
-        /// <summary>桥接用的海图归属 id（只作结算归属键；不要求在目录里，见类头断点②）。</summary>
+        /// <summary>桥接用的世界图归属 id（只作结算归属键；不要求在目录里，见类头断点②）。</summary>
         const string BridgedMapId = "e2e_bridged_map";
 
         /// <summary>Setup 换入的临时存档根（进程临时目录，TearDown 删除）。</summary>
@@ -146,7 +146,7 @@ namespace PirateCrew.Tests
             Assert.IsNotNull(turnManager, "Battle 场景应有 TurnManager");
             Assert.IsTrue(turnManager.Started, "TurnManager 应已开始第一回合");
 
-            // 本局内容路由：选关页点选的样板关（LevelSourceResolver ② 优先级），不是海图
+            // 本局内容路由：选关页点选的样板关（LevelSourceResolver ② 优先级），不是世界图
             Assert.AreEqual(levelNumber, controller.LevelNumber, "应加载点选的那一关");
 
             yield return KillTeamOne(controller);
@@ -157,9 +157,9 @@ namespace PirateCrew.Tests
             Assert.AreEqual(CampaignManager.PlayerWinOutcome, _finishedPayload.Value.Outcome,
                 "杀光 AI 队应判玩家胜（TurnRules.ComputeOutcome，Team0Win = 0）");
 
-            // 样板关不结算、不落进度：BattleStarted 时无待战海图（TryGetPending 被样板待战挡住），
+            // 样板关不结算、不落进度：BattleStarted 时无待战世界图（TryGetPending 被样板待战挡住），
             // MatchFinished 时 CampaignApi.OnMatchFinished 直接返回——这是设计口径，钉住它
-            Assert.IsNull(CampaignApi.LastSettlement, "样板关没有待结算海图，不应产生结算");
+            Assert.IsNull(CampaignApi.LastSettlement, "样板关没有待结算世界图，不应产生结算");
             Assert.IsFalse(SaveManager.Instance.SlotExists(CampaignApi.ProgressSlot), "样板关不应写进度槽");
         }
 
@@ -187,7 +187,7 @@ namespace PirateCrew.Tests
             Assert.IsNotNull(turnManager, "Battle 场景应有 TurnManager");
             Assert.IsTrue(turnManager.Started, "TurnManager 应已开始第一回合");
 
-            // 【桥接】结算归属：真实链路 = 海图行 SetPending → BattleStarted →
+            // 【桥接】结算归属：真实链路 = 世界图行 SetPending → BattleStarted →
             // CampaignApi.OnBattleStarted 走 TryGetPending 命中分支调 Manager.SelectMap(map.Id)。
             // 目录为空时那一支不可达，这里用同一公共 API 在战斗开始后补记归属，
             // 让 MatchFinished 之后的真实结算链（TrySettle → 发奖励 → SaveProgress）原样跑通。
@@ -204,7 +204,7 @@ namespace PirateCrew.Tests
             Assert.IsFalse(CampaignApi.HasPendingMap, "结算后应清空待结算归属");
             Assert.IsTrue(CampaignApi.LastSettlement != null, "结算应已发生");
             CampaignSettlement settlement = CampaignApi.LastSettlement.Value;
-            Assert.AreEqual(BridgedMapId, settlement.MapId, "结算归属应为桥接补记的海图 id");
+            Assert.AreEqual(BridgedMapId, settlement.MapId, "结算归属应为桥接补记的世界图 id");
             Assert.IsTrue(settlement.Cleared, "玩家胜应记为通关");
             Assert.IsTrue(settlement.FirstClear, "新档首胜应为首次通关");
             Assert.GreaterOrEqual(settlement.Stars, 2,

@@ -4,21 +4,21 @@ using PirateCrew.Campaign;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 海图进度（海图 id → 星级）的纯 C# 断言。一代的「顺序解锁链」随一代退场：
-    /// 8 张海图全部可出战，进度只剩「星级记录」一个职责（键 = 海图 id，值域由
+    /// 世界图进度（世界图 id → 星级）的纯 C# 断言。一代的「顺序解锁链」随一代退场：
+    /// 8 张世界图全部可出战，进度只剩「星级记录」一个职责（键 = 世界图 id，值域由
     /// 目录校验随 WorldMap 退役移除，任意 id 字符串可测（占位冻结线）。
     ///
-    /// 【零海图口径】八张世界海图已删除待重做、目录为空 ⇒ 一切 id 都在目录外，
-    /// "需要合法海图 id 才能写入"的用例没有可写对象（写入被目录校验拒掉）。
-    /// 这类用例以 <c>Assume</c> 前置跳成 Skipped（海图放回来自动生效）；
+    /// 【零世界图口径】八张世界图已删除待重做、目录为空 ⇒ 一切 id 都在目录外，
+    /// "需要合法世界图 id 才能写入"的用例没有可写对象（写入被目录校验拒掉）。
+    /// 这类用例以 <c>Assume</c> 前置跳成 Skipped（世界图放回来自动生效）；
     /// "空 id / 目录外 id 被拒"的用例本来就该通过，原样保留。
     /// </summary>
     public class CampaignProgressTests
     {
-        const string MapA = "wreck_hymn";   // 目录里的合法海图 id（零海图下不存在，见上面的口径）
+        const string MapA = "wreck_hymn";   // 目录里的合法世界图 id（零世界图下不存在，见上面的口径）
 
-        /// <summary>零海图时"需要可写 id"的用例统一以这条前置跳成 Skipped。</summary>
-        const string NoMapSkipReason = "当前工程零海图（八张世界海图已删除待重做），用例待重做后自动生效";
+        /// <summary>零世界图时"需要可写 id"的用例统一以这条前置跳成 Skipped。</summary>
+        const string NoMapSkipReason = "当前工程零世界图（八张世界图已删除待重做），用例待重做后自动生效";
 
         [Test]
         public void FreshProgress_IsEmpty()

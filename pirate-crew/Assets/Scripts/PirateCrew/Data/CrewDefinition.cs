@@ -30,11 +30,11 @@ namespace PirateCrew.Data
     }
 
     /// <summary>
-    /// 海盗种类的 ScriptableObject 定义。
+    /// 单位种类的 ScriptableObject 定义。
     ///
     /// 【口径】属性为本工程设计值（<b>【提案/待定】</b>：尚无已裁决文档为其取值背书）。
     ///
-    /// 【关键结论】所有海盗无属性差异——只有美术、luck（来自关卡 XML）和初始武器不同。
+    /// 【关键结论】所有单位无属性差异——只有美术、luck（来自关卡 XML）和初始武器不同。
     /// 因此本资产的属性字段对每个 crewId 都是同一份共享数值；差异化信息在关卡侧
     /// （<see cref="LevelUnit"/> 覆盖 luck 与初始武器）。
     ///
@@ -54,7 +54,7 @@ namespace PirateCrew.Data
         [SerializeField, Tooltip("显示名。暂无中文名，暂用导出符号名。")]
         string displayName;
 
-        [Header("属性（所有海盗共享同一份）")]
+        [Header("属性（所有单位共享同一份）")]
         [SerializeField, Tooltip("初始/最大生命。")]
         int maxHealth;
 

@@ -145,7 +145,7 @@ namespace PirateCrew.EditorTools
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
 
             // 渲染风格：本仓只有 PostLine 一条路径。PC3D_RENDER_STYLE 只做旧脚本兼容提示，
-            // 不再写任何风格真值（那个真值与切换入口已随 CellShade 线删除）。
+            // 不再写任何风格真值（切换入口已随单链合并删除）。
             string styleEnv = System.Environment.GetEnvironmentVariable("PC3D_RENDER_STYLE");
             if (!string.IsNullOrEmpty(styleEnv) && styleEnv != "postline")
                 Debug.LogWarning("[BattleHudScreenshot] PC3D_RENDER_STYLE=" + styleEnv
@@ -600,8 +600,7 @@ namespace PirateCrew.EditorTools
             _uiCam.targetTexture = _rtUi;
 
             // 【渲染器】UI 相机用**管线默认渲染器**（标准前向，不挂 PostLine 后处理）：
-            // 位图字体经像素化后处理会碎字，UI 必须走干净的前向趟。旧实现用的
-            // PixelartOverlay_Renderer 已随 CellShade 线删除，这里不再按名查表。
+            // 位图字体经像素化后处理会碎字，UI 必须走干净的前向趟；这里不按名查渲染器表。
             Debug.Log("[BattleHudScreenshot] UI 相机使用管线默认渲染器（不做像素化后处理）。");
 
             // 【所有根画布一起切】FindObjectOfType 只拿一个——拿到 SceneLoaderOverlay 而
@@ -767,7 +766,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：**已失效**——它写的是 CellShade 的
+        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：**已失效**——它写的是旧链的
         /// <c>_PixelartDebugMode</c> 全局，随那条链删除。保留环境变量读取只为旧脚本不报错，
         /// 非空时打一行提示。
         /// </summary>
@@ -776,7 +775,7 @@ namespace PirateCrew.EditorTools
             string raw = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_DEBUG");
             if (!string.IsNullOrEmpty(raw))
                 Debug.LogWarning("[BattleHudScreenshot] PC3D_CAPTURE_DEBUG=" + raw
-                    + " 已失效（CellShade 调试档随线删除），按正常画面出图。");
+                    + " 已失效（旧调试档随单链合并删除），按正常画面出图。");
         }
 
         /// <summary>取证：按对象名打印第一个子渲染器的材质 shader / 可见性 / 包围盒。</summary>

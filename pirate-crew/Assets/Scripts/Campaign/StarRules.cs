@@ -82,7 +82,7 @@ namespace PirateCrew.Campaign
     }
 
     /// <summary>
-    /// 一场海图战结算的结果（战役侧；单位奖励见 <c>CrewManagement.CrewRewardPayload</c>）。
+    /// 一场世界图战结算的结果（战役侧；单位奖励见 <c>CrewManagement.CrewRewardPayload</c>）。
     /// </summary>
     public readonly struct CampaignSettlement
     {

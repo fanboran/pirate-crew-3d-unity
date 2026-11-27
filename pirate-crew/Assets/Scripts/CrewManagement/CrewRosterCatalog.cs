@@ -18,7 +18,7 @@ namespace PirateCrew.CrewManagement
         /// 累计星数达到该值时招募开放；<c>0</c> 表示初始单位。
         /// 【口径】招募门槛 =「累计星数（8 图满分 24）」，
         /// 数值取「解锁」口径——量级恰好匹配
-        ///（3/5/7/10/13 星 ≈ 打通 1/2/3/4/5 张海图）。<b>提案/待定</b>：非逆向文档结论——
+        ///（3/5/7/10/13 星 ≈ 打通 1/2/3/4/5 张世界图）。<b>提案/待定</b>：非逆向文档结论——
         /// <b>原版 Flash 没有单位招募系统</b>
         ///（见 <c>docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c> §7.3 末「无金币/商店系统，只有关卡得分 + 解锁进度」），
         /// 因此本表整体属于本项目自创设计，需人工确认。
@@ -26,8 +26,8 @@ namespace PirateCrew.CrewManagement
         public readonly int UnlockStars;
 
         /// <summary>
-        /// 对应战斗数据层的海盗导出符号（<c>PirateCrew.Data.CrewCatalog.ExportSymbols</c>，§4.2）。
-        /// <b>提案/待定</b>：海图战用地图自带布阵，编成暂不注入战斗（见 <c>CampaignApi</c> 类头），
+        /// 对应战斗数据层的单位导出符号（<c>PirateCrew.Data.CrewCatalog.ExportSymbols</c>，§4.2）。
+        /// <b>提案/待定</b>：世界图战用地图自带布阵，编成暂不注入战斗（见 <c>CampaignApi</c> 类头），
         /// 该映射仅供后续打通时参考，未经确认。
         /// </summary>
         public readonly string BattleSymbol;
@@ -49,7 +49,7 @@ namespace PirateCrew.CrewManagement
     ///
     /// 【出处与性质】
     ///   · 初始 <c>["sailor"]</c>、编成上限 <c>4</c>。
-    ///   · ⚠ <b>原版 Flash 没有单位管理系统</b>（所有海盗属性相同，只有美术/初始武器差异，
+    ///   · ⚠ <b>原版 Flash 没有单位管理系统</b>（所有单位属性相同，只有美术/初始武器差异，
     ///     见 <c>docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c> §4.1/§4.2），
     ///     因此本表全部为<b>提案/待定</b>，实现按「最小可玩闭环」取，不当作已确认设定。
     /// </summary>

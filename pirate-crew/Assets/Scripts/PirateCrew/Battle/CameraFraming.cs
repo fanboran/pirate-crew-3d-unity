@@ -139,7 +139,7 @@ namespace PirateCrew.Battle
         ///
         /// 【不用于战斗相机】战斗侧海面跟随相机，其**可见部分**恒落在可见地面范围内（基准档 ≈42、
         /// 全景上限 ≈134），需求量由 <see cref="MinFarClipForOrthoSize"/> 推导；按整盘口径抬高会把
-        /// 远裁剪放大 20 余倍（2026-09-30 前 <c>BattleController</c> 即如此，为已删除的世界海图引入）。
+        /// 远裁剪放大 20 余倍（2026-09-30 前 <c>BattleController</c> 即如此，为已删除的世界图引入）。
         /// 【3D 侧口径，无逆向出处】原版 Flash 无远裁剪概念。
         /// </summary>
         public const float OceanFarClipMin = 4500f;

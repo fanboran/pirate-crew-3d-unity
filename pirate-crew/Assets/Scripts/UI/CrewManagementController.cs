@@ -267,7 +267,7 @@ namespace PirateCrew.UI
             return UiTextRules.CrewNameById(crewId);
         }
 
-        // 单位显示名 / 海图名的本地拷贝已收编进 UiTextRules（CrewDisplayNames / MapDisplayName，
+        // 单位显示名 / 世界图名的本地拷贝已收编进 UiTextRules（CrewDisplayNames / MapDisplayName，
         // 与结算 HUD、选关同源），本类只做调用。
     }
 }

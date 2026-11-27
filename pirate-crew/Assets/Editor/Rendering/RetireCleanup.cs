@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// CellShade 线物理退役的**资产清理工具**（编辑器专用，batchmode 可直接 -executeMethod 调用）。
+    /// 旧渲染线物理退役后的**资产清理工具**（编辑器专用，batchmode 可直接 -executeMethod 调用）。
     ///
     /// 【只做五件事，每件都是独立入口】
     ///   1. <see cref="StripRetiredComponents"/>：清掉预制体上的「丢失脚本」组件、重存挂了
@@ -70,7 +70,7 @@ namespace PirateCrew.EditorTools
                 GameObject contents = PrefabUtility.LoadPrefabContents(path);
                 try
                 {
-                    // 逐层查：丢失脚本可能挂在子物体上（BattleRig 的内容换装器就在子物体），
+                    // 逐层查：丢失脚本可能挂在子物体上（BattleRig 的旧子件就是一例），
                     // GameObjectUtility 的计数/移除都只作用在传入的这一个 GameObject。
                     int missing = 0;
                     foreach (Transform child in contents.GetComponentsInChildren<Transform>(true))

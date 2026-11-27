@@ -357,7 +357,7 @@ namespace PirateCrew.Ambient
         /// <summary>
         /// 顶点摆幅权重：
         /// <paramref name="weightDirection"/> &gt; 0 → 以 <paramref name="anchorY"/> 为根、向上权重从 0 增到 1（树/草）；
-        /// &lt; 0 → 以 <paramref name="anchorY"/> 为悬挂点、向下权重从 0 增到 1（旗/帆/垂下的缆绳）。
+        /// &lt; 0 → 以 <paramref name="anchorY"/> 为悬挂点、向下权重从 0 增到 1（旗/布幔/垂下的缆绳）。
         /// 权重取平方，让根部比末梢安静得多（否则整株平移像"滑步"）。
         /// </summary>
         public static float SwayWeight(float worldY, float anchorY, float scale, float weightDirection)

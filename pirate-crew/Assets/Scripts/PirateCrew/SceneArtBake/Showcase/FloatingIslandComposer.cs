@@ -132,8 +132,8 @@ namespace PirateCrew.SceneArtBake.Showcase
     ///   4. 生活：3 条悬瀑（崖沿凹口 + 水潭 + 溪流 + 末端雾团）→ 老树 + 树群 + 灌木 + 草簇 +
     ///      发光花 + 垂藤。
     ///   5. 遗迹：3 级台基 + 6 根石柱（2 断 1 倒）+ 断拱 + 台中石柱上悬浮主晶 + 环绕碎晶 + 散落石。
-    ///   6. 瞭望台：木台 + 围栏 + 桅杆 + 海盗旗 + 挂灯 + 爬梯 + 木箱木桶。
-    ///   7. 小径：遗迹 → 瞭望台的 16 块石板 + 3 盏灯柱 + 2 座石堆。
+    ///   6. 哨塔：木台 + 围栏 + 立柱 + 阵营旗 + 挂灯 + 爬梯 + 木箱木桶。
+    ///   7. 小径：遗迹 → 哨塔的 16 块石板 + 3 盏灯柱 + 2 座石堆。
     ///   8. 天外：9 悬浮晶 + 7 浮石（带草帽）+ 64 萤光尘 + 12 云团 + 岛底云裙 + 6 飞鸟。
     ///
     /// 【为什么全部按"确定性哈希"取随机】不用 <c>System.Random</c>：哈希是"由坐标/序号直接得到值"，
@@ -192,7 +192,7 @@ namespace PirateCrew.SceneArtBake.Showcase
             for (int i = 0; i < rim.Length; i++)
                 rim[i].y = PlateauY(spec, rim[i].x, rim[i].z);
 
-            // ---- 预留区：散布零件不得压到遗迹/瞭望台/水潭上 ----
+            // ---- 预留区：散布零件不得压到遗迹/哨塔/水潭上 ----
             var keepOut = new List<KeepOutZone>();
             Vector3 ruinCenter = OnPlateau(spec, spec.RuinAngle, 0.44f);
             Vector3 watchCenter = OnPlateau(spec, spec.WatchAngle, 0.70f);
@@ -214,7 +214,7 @@ namespace PirateCrew.SceneArtBake.Showcase
             // ---- 5：遗迹（先于植被，好把遗迹压在预留区里）----
             AddRuins(buffers, spec, ruinCenter, seed);
 
-            // ---- 6：瞭望台 ----
+            // ---- 6：哨塔 ----
             AddWatchPlatform(buffers, spec, watchCenter, seed);
             AddCampfire(buffers, spec, watchCenter, seed);
 
@@ -287,7 +287,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         }
 
         /// <summary>
-        /// 顶面**预留区**快照（不可站位/摆放的圆形区域）：遗迹台基、瞭望台、老树、两处水潭。
+        /// 顶面**预留区**快照（不可站位/摆放的圆形区域）：遗迹台基、哨塔、老树、两处水潭。
         /// <see cref="Compose"/> 内部的排斥圈与 <see cref="FloatingIslandSpawnTable"/> 的出生点
         /// 校验共用这一份——两处各写一遍必然漂移。
         /// </summary>
@@ -315,7 +315,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
         /// <summary>
         /// 第 <paramref name="index"/> 条悬瀑的方位角（AddWaterfalls 与 BuildKeepOutZones 共用，
-        /// 含"避开遗迹/瞭望台扇区"的两段偏移）。
+        /// 含"避开遗迹/哨塔扇区"的两段偏移）。
         /// </summary>
         static float WaterfallAngle(FloatingIslandSpec spec, int index, int count)
         {
@@ -600,7 +600,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
             for (int i = 0; i < count; i++)
             {
-                // 方位：均匀分布 + 抖动 + 避开遗迹/瞭望台扇区（公式在 WaterfallAngle，
+                // 方位：均匀分布 + 抖动 + 避开遗迹/哨塔扇区（公式在 WaterfallAngle，
                 // 与 BuildKeepOutZones 的水潭圈共用，两处永不漂移）。
                 float ang = WaterfallAngle(spec, i, count);
 
@@ -831,7 +831,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
             float deck = y0 + 0.76f;
 
-            // 石柱：6 根（朝一个"未完成的环"排布，缺口朝西 = 正对瞭望台方向）
+            // 石柱：6 根（朝一个"未完成的环"排布，缺口朝西 = 正对哨塔方向）
             float[] heights = { 3.7f, 3.1f, 2.5f, 1.55f, 0.95f, 3.3f };
             bool[] broken = { false, false, false, true, true, false };
             for (int i = 0; i < 6; i++)
@@ -954,12 +954,12 @@ namespace PirateCrew.SceneArtBake.Showcase
         }
 
         // ==================================================================
-        // 6：瞭望台（海盗味）
+        // 6：哨塔（航海冒险气质）
         // ==================================================================
 
         /// <summary>
-        /// 崖沿木制瞭望台：四柱高台 + 木铺板 + 围栏 + 桅杆（挂海盗旗）+ 挂灯 + 爬梯 + 木箱木桶。
-        /// 【为什么要有它】"浮空岛"+"海盗舰队"两个题材的交点就是这座台子——
+        /// 崖沿木制哨塔：四柱高台 + 木铺板 + 围栏 + 立柱（挂阵营旗）+ 挂灯 + 爬梯 + 木箱木桶。
+        /// 【为什么要有它】"浮空岛"+"船队"两个题材的交点就是这座台子——
         /// 一件木构把这座岛从"风景"变成"这个地方属于某个人"，也让旗帜在高处有风可吃。
         /// </summary>
         static void AddWatchPlatform(IslandBuffers buffers, FloatingIslandSpec spec, Vector3 center, int seed)
@@ -1001,7 +1001,7 @@ namespace PirateCrew.SceneArtBake.Showcase
                     new Vector3(0.10f, 0.86f, 0.10f), 0f);
             }
 
-            // 桅杆 + 横桁 + 海盗旗
+            // 立柱 + 横桁 + 阵营旗
             Vector3 mastBase = new Vector3(center.x + half * 0.82f, deckY + 0.06f, center.z + half * 0.82f);
             float mastH = 4.2f;
             wood.AddFrustum(mastBase, 0.11f, 0.075f, mastH, 6, 0f);
@@ -1026,7 +1026,7 @@ namespace PirateCrew.SceneArtBake.Showcase
                 IslandPrimitives.AddRibbon(buffers.Banner, fpts, fw, faceNormal);
             }
 
-            // 挂灯（桅杆下一盏 + 台角一盏）
+            // 挂灯（立柱下一盏 + 台角一盏）
             IslandPrimitives.AddLantern(buffers, new Vector3(center.x - half * 0.78f, deckY + 0.02f, center.z - half * 0.78f),
                 1.15f, seed + 41);
             {
@@ -1076,10 +1076,10 @@ namespace PirateCrew.SceneArtBake.Showcase
         // ==================================================================
 
         /// <summary>
-        /// 瞭望台脚下的营地篝火：石圈 + 三根交叉原木 + 火光芯 + 两缕余烟。
-        /// 【为什么值得单独做】瞭望台只证明"有人站岗"；篝火才证明"有人在这里过夜"——
-        /// 海盗叙事里信息量最大的小道具，成本不到百面。
-        /// 【位置约束】落进瞭望台预留区（3.4m）之内 → 不占出生点、也不与小径打架。
+        /// 哨塔脚下的营地篝火：石圈 + 三根交叉原木 + 火光芯 + 两缕余烟。
+        /// 【为什么值得单独做】哨塔只证明"有人站岗"；篝火才证明"有人在这里过夜"——
+        /// 场景叙事里信息量最大的小道具，成本不到百面。
+        /// 【位置约束】落进哨塔预留区（3.4m）之内 → 不占出生点、也不与小径打架。
         /// </summary>
         static void AddCampfire(IslandBuffers buffers, FloatingIslandSpec spec, Vector3 watchCenter, int seed)
         {
@@ -1120,7 +1120,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
         /// <summary>
         /// 老树下的宝箱：木箱体 + 两道铁箍 + 掀开的盖 + 溢出的金光。
-        /// 【为什么藏在老树下】岛上的三处人工件（遗迹 / 瞭望台 / 小径）都在东-西轴线上，
+        /// 【为什么藏在老树下】岛上的三处人工件（遗迹 / 哨塔 / 小径）都在东-西轴线上，
         /// 老树丘是唯一的"私角落"——宝箱在这，岛才读成"有主的藏宝地"，而不是布景板。
         /// 【位置约束】落在老树预留区（2.4m）之内 → 不占出生点、也不挡树根。
         /// </summary>
@@ -1168,7 +1168,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         // ==================================================================
 
         /// <summary>
-        /// 遗迹 → 瞭望台的 16 块石板（二次贝塞尔采样，逐块贴草皮面并朝切线偏转）+ 3 盏灯柱 + 2 座石堆。
+        /// 遗迹 → 哨塔的 16 块石板（二次贝塞尔采样，逐块贴草皮面并朝切线偏转）+ 3 盏灯柱 + 2 座石堆。
         /// 【为什么石板是"块"而不是"条"】低模里连续贴地的条带会与草皮面 z-fighting；
         /// 断续的石板既避开这个问题，也在俯视时给出"人走出来的路"的节奏感。
         /// </summary>
@@ -1669,7 +1669,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
     /// <summary>
     /// 空岛顶面的**预留区**（公开快照，<see cref="FloatingIslandComposer.BuildKeepOutZones"/> 产出）：
-    /// 遗迹台基 / 瞭望台 / 老树 / 水潭——出生点与任何"要站在顶面上的新零件"都必须避开它们。
+    /// 遗迹台基 / 哨塔 / 老树 / 水潭——出生点与任何"要站在顶面上的新零件"都必须避开它们。
     /// </summary>
     public readonly struct IslandKeepOutZone
     {

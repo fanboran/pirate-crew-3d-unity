@@ -42,8 +42,8 @@ namespace PirateCrew.CharCamDebug
         // 口径常量（跨"编辑器装配 / 运行时"两方的单一真源）
         // ------------------------------------------------------------------
 
-        /// <summary>参考屏幕高（worldPerPixel 换算的分母；1080p 口径）。</summary>
-        public const int ReferenceScreenHeight = 1080;
+        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算的分母）。</summary>
+        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>头球与柱顶的轴向重叠（米）——基准 0.05（`CrewVisualPrefabBuilder` 同值）。</summary>
         public const float HeadBodyOverlap = 0.05f;
@@ -66,10 +66,10 @@ namespace PirateCrew.CharCamDebug
         /// <summary>Head 球纬向分段——镜像 `HeadRings`（8）。</summary>
         public const int HeadRings = 8;
 
-        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米）。</summary>
+        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米；算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
         public static float WorldPerPixel(float visibleMeters, int pixelScale)
         {
-            return visibleMeters * Mathf.Max(1, pixelScale) / ReferenceScreenHeight;
+            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
         }
 
         // ------------------------------------------------------------------

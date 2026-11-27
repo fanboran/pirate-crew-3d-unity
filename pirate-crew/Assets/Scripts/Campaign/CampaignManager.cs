@@ -3,7 +3,7 @@ namespace PirateCrew.Campaign
     /// <summary>
     /// 战役推进器（纯 C#）。本类不持有自己的关卡目录——
     /// 【占位冻结】星级/结算从未被设计（创始人 2026-10-23），本模块休眠待解冻；「选哪关」由 <c>PendingLevel</c> 待战通道决定，本类只负责
-    /// 「记下本局要结算哪张海图」与「把一次战斗结果折算成 <see cref="CampaignSettlement"/>」。
+    /// 「记下本局要结算哪张世界图」与「把一次战斗结果折算成 <see cref="CampaignSettlement"/>」。
     /// 不含 UI 与事件（那是 <see cref="CampaignApi"/> 的事）。
     /// </summary>
     public sealed class CampaignManager
@@ -14,13 +14,13 @@ namespace PirateCrew.Campaign
         /// </summary>
         public const int PlayerWinOutcome = 0;
 
-        /// <summary>海图星级与结算进度。</summary>
+        /// <summary>世界图星级与结算进度。</summary>
         public CampaignProgress Progress { get; } = new CampaignProgress();
 
-        /// <summary>已选定、等待进战斗结算的海图 id；无则 null。</summary>
+        /// <summary>已选定、等待进战斗结算的世界图 id；无则 null。</summary>
         public string PendingMapId { get; private set; }
 
-        /// <summary>是否有待结算海图。</summary>
+        /// <summary>是否有待结算世界图。</summary>
         public bool HasPendingMap => !string.IsNullOrEmpty(PendingMapId);
 
         /// <summary>
@@ -32,11 +32,11 @@ namespace PirateCrew.Campaign
         }
 
         /// <summary>
-        /// 结算当前待挑战海图：评价星级、写入进度、清空待结算状态。
+        /// 结算当前待挑战世界图：评价星级、写入进度、清空待结算状态。
         /// </summary>
         /// <param name="result">战斗结果（胜负 / 阵亡 / 宝箱 / 得分）。</param>
         /// <param name="settlement">结算结果（失败时 <c>default</c>）。</param>
-        /// <returns>有待结算海图并完成结算返回 true；没有待结算海图返回 false。</returns>
+        /// <returns>有待结算世界图并完成结算返回 true；没有待结算世界图返回 false。</returns>
         public bool TrySettle(CampaignResult result, out CampaignSettlement settlement)
         {
             settlement = default;
@@ -62,7 +62,7 @@ namespace PirateCrew.Campaign
             return true;
         }
 
-        /// <summary>放弃当前待结算海图（不计进度）。</summary>
+        /// <summary>放弃当前待结算世界图（不计进度）。</summary>
         public void AbortLevel()
         {
             PendingMapId = null;

@@ -18,7 +18,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【产物】
     ///   Assets/Data/Weapons/*.asset          17 件武器
-    ///   Assets/Data/Crews/*.asset            每种海盗符号一个（属性共享，仅种类/队伍不同）
+    ///   Assets/Data/Crews/*.asset            每种单位符号一个（属性共享，仅种类/队伍不同）
     ///   Assets/Data/Balance/BalanceConfig.asset
     ///
     /// 【幂等】同名资产已存在时复用该实例并覆盖字段，不产生重名副本。

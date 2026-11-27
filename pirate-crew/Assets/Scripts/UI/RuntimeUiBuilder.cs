@@ -32,7 +32,7 @@ namespace PirateCrew.UI
     ///     禁用走 CanvasGroup alpha，全由控件本体承担）；
     ///   · 列表容器/面板底、窗体标题带等结构性件由 Editor 装配方出（<see cref="UiKit.EnsurePanel"/> / <see cref="UiKit.EnsureWindow"/>）。
     ///
-    /// 【列表行数随名册/海图变化】运行时生成比摆 Prefab 更省接线；行数少、非高频，
+    /// 【列表行数随名册/世界图变化】运行时生成比摆 Prefab 更省接线；行数少、非高频，
     ///  不构成性能顾虑。
     /// </summary>
     public static class RuntimeUiBuilder

@@ -25,7 +25,7 @@ namespace PirateCrew.EditorTools
     ///   · 配 <c>useFileUnits = true</c> + <c>globalScale = 1</c> 才是 1 FBX 单位 = 1 米 1:1。
     ///
     /// 【坐标口径（与 tools/blender/scene/build_scene_kit.py 头注同源）】
-    ///   船原点 = 船长中点水线 → 水面 y=-0.4 时根节点放 y=-0.4；
+    ///   船原点 = 船身中点水线 → 水面 y=-0.4 时根节点放 y=-0.4；
     ///   桥原点 = 桥面顶面中心（桥面在其上方 0.65）→ 根节点放 y = -0.4 + 0.65 = 0.25。
     ///   导入后船艏朝 Unity +Z（FBX -Z 前，bakeAxisConversion 折算）。
     ///

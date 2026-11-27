@@ -223,7 +223,7 @@ namespace PirateCrew.Battle
         /// RebuildSceneArt / SetupBattleEnvironment 四处，战斗根类同时是内容路由器）。
         ///
         /// 解析结果把出战计划、逻辑高度场、水位、图幅、氛围档全部算好，本方法只做两件本地事：
-        /// 取出计划/地形（供 <see cref="Plan"/> / <see cref="Terrain"/> 查询），以及给非海图路径
+        /// 取出计划/地形（供 <see cref="Plan"/> / <see cref="Terrain"/> 查询），以及给非世界图路径
         /// 建碰撞层（<c>BattleTerrainView</c> 只建隐形 BoxCollider，不建格子渲染层）。
         /// </summary>
         /// <returns>取到关卡内容返回 true；资产缺失（构建配置错误）返回 false 并报错。</returns>

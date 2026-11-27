@@ -66,7 +66,7 @@ namespace PirateCrew.EditorTools
                 SceneAssetManifestBuilder.BuildAll),
 
             // ⑤ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
-            //    必须在 ① 之后（① 重建场景会洗掉这份接线，c78fdea 海图空白三轮的根因）。
+            //    必须在 ① 之后（① 重建场景会洗掉这份接线，c78fdea 世界图空白三轮的根因）。
             new Step("⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 

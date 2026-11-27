@@ -39,7 +39,7 @@ namespace PirateCrew.SceneArt
         public const string RockDark = "#5C4F42";
 
         // ---- 木材（GDD §10.4 木材三档）----
-        /// <summary>木材亮档 `#D4A76A`（木板/桅杆/箱体亮面）。</summary>
+        /// <summary>木材亮档 `#D4A76A`（木板/立柱/箱体亮面）。</summary>
         public const string WoodLight = "#D4A76A";
         /// <summary>木材中档 `#A67B42`。</summary>
         public const string WoodMid = "#A67B42";
@@ -85,9 +85,9 @@ namespace PirateCrew.SceneArt
         public const string FarSilhouetteNear = "#7E93A8";
         /// <summary>远景剪影岛远档 `#AFC2D4`。</summary>
         public const string FarSilhouetteFar = "#AFC2D4";
-        /// <summary>云 / 远帆白 `#FFFFFF`。</summary>
+        /// <summary>云 / 远船布幔白 `#FFFFFF`。</summary>
         public const string CloudWhite = "#FFFFFF";
-        /// <summary>远帆帆布白 `#E8E8E0`。</summary>
+        /// <summary>远船布幔白 `#E8E8E0`。</summary>
         public const string SailFarWhite = "#E8E8E0";
 
         /// <summary>

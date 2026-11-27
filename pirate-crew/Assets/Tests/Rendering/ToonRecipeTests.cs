@@ -34,7 +34,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ToneFor_CloudPrefixButNotCloudBody_IsSeabedNatural()
         {
-            // Cloud_ 前缀但不在云体 case 表：海底自然物（海草/岩石/鱼/蟹，换装器 isNatural 同名判定）。
+            // Cloud_ 前缀但不在云体 case 表：海底自然物（海草/岩石/鱼/蟹，材质工厂同族判定）。
             Assert.That(PixelartMaterialFactory.ToneFor("Cloud_Sea_Weed"),
                 Is.EqualTo(ToonTone.SeabedNatural), "海草是海底自然物，不得染成云色");
             Assert.That(PixelartMaterialFactory.ToneFor("Cloud_FishSchool_A"),
@@ -63,7 +63,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ToonRecipeFor_RoundsLegacyLightLevel_ThenClampsTo1to8()
         {
-            // 四舍五入后钳到 1..8（换装器 GetOrCreate 的 _Cuts 同式）。
+            // 四舍五入后钳到 1..8（材质工厂 ToonRecipeFor 的 _Cuts 同式）。
             Assert.That(PixelartMaterialFactory.ToonRecipeFor("Mat_Hull", Color.red, 3.4f, 0.21f).Cuts,
                 Is.EqualTo(3), "3.4 四舍五入为 3");
             Assert.That(PixelartMaterialFactory.ToonRecipeFor("Mat_Hull", Color.red, 3.6f, 0.21f).Cuts,
@@ -77,7 +77,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ToonRecipeFor_DitherFollowsLegacyStrength_ExceptCloudBody()
         {
-            // 与运行时换装器（PostLineMaterialSwapper.GetOrCreate）同一规则：抖动取旧材质的强度，
+            // 与运行时材质工厂（PixelartMaterialFactory.ToonRecipeFor）同一规则：抖动取旧材质的强度，
             // 云体是大面积白面、固定收到云体值。
             Assert.That(PixelartMaterialFactory.ToonRecipeFor("Mat_Hull", Color.white, 4f, 0.21f).DitherStrength,
                 Is.EqualTo(0.21f), "普通材质沿用旧强度");

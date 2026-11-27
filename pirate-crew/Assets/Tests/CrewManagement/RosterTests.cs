@@ -15,7 +15,7 @@ namespace PirateCrew.Tests
             var roster = new Roster();
 
             Assert.That(roster.MaxSize, Is.EqualTo(4), "编成上限 = 4");
-            Assert.That(roster.IsUnlocked(CrewRosterCatalog.InitialCrewId), Is.True, "默认解锁水手");
+            Assert.That(roster.IsUnlocked(CrewRosterCatalog.InitialCrewId), Is.True, "默认解锁列兵");
             Assert.That(roster.UnlockedCount, Is.EqualTo(CrewRosterCatalog.InitialCrewIds.Count));
             Assert.That(roster.Active, Is.EquivalentTo(CrewRosterCatalog.InitialCrewIds));
         }

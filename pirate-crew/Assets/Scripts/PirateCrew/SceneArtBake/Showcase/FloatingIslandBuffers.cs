@@ -35,7 +35,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         public readonly MeshBuffers Dirt = new MeshBuffers();
         /// <summary>石工面（遗迹）。</summary>
         public readonly MeshBuffers Stone = new MeshBuffers();
-        /// <summary>木料面（瞭望台/木箱/踏板）。</summary>
+        /// <summary>木料面（哨塔/木箱/踏板）。</summary>
         public readonly MeshBuffers Wood = new MeshBuffers();
         /// <summary>水帘面（半透明）。</summary>
         public readonly MeshBuffers Water = new MeshBuffers();

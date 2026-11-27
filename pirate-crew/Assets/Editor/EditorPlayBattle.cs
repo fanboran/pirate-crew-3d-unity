@@ -18,7 +18,7 @@ namespace PirateCrew.EditorTools
     /// <list type="bullet">
     ///   <item>菜单：<c>PirateCrew/评审/进战斗（打开 Battle 并 Play）</c>；</item>
     ///   <item>命令行（编辑器会开着、不退出）：<c>-executeMethod PirateCrew.EditorTools.EditorPlayBattle.EnterBattle</c>。
-    ///         想直接进某一关就再加 <c>-bootBattle &lt;关卡号|海图id&gt;</c>：此时改走
+    ///         想直接进某一关就再加 <c>-bootBattle &lt;关卡号|世界图id&gt;</c>：此时改走
     ///         <see cref="BootScenePath"/>，与播放器完全同一条路（Bootstrapper 直跳该关，
     ///         <see cref="PirateCrew.Battle.Levels.PendingLevel"/> 读同一个开关），验收画面与 exe 一致。</item>
     /// </list>

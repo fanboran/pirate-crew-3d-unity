@@ -70,7 +70,7 @@ namespace PirateCrew.Visual
         /// <summary>皮肤 #E8B98A。</summary>
         public static readonly Color Skin = new Color(0.910f, 0.725f, 0.541f, 1f);
 
-        /// <summary>骨骼 #E6DFC8（gdd.md:412 骷髅海盗）。</summary>
+        /// <summary>骨骼 #E6DFC8（gdd.md:412 骷髅单位）。</summary>
         public static readonly Color Bone = new Color(0.902f, 0.875f, 0.784f, 1f);
 
         /// <summary>铁 #6E6A63。</summary>

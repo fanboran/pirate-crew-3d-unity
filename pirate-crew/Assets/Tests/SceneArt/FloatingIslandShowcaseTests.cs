@@ -293,7 +293,7 @@ namespace PirateCrew.SceneArt.Tests
                 float nz = p.Position.z / spec.RadiusZ;
                 Assert.LessOrEqual(Mathf.Sqrt(nx * nx + nz * nz), 0.8f, "出生位出顶面（r>0.8）");
 
-                // 不压任何构图预留区（遗迹/瞭望台/老树/水潭）。
+                // 不压任何构图预留区（遗迹/哨塔/老树/水潭）。
                 foreach (IslandKeepOutZone zone in zones)
                 {
                     float d = Vector2.Distance(
@@ -325,7 +325,7 @@ namespace PirateCrew.SceneArt.Tests
             FloatingIslandSpec spec = DefaultSpec();
             IslandKeepOutZone[] zones = FloatingIslandComposer.BuildKeepOutZones(spec);
 
-            Assert.GreaterOrEqual(zones.Length, 5, "预留区缺失（遗迹/瞭望台/老树/水潭至少 5 处）");
+            Assert.GreaterOrEqual(zones.Length, 5, "预留区缺失（遗迹/哨塔/老树/水潭至少 5 处）");
             foreach (IslandKeepOutZone zone in zones)
             {
                 // 区域中心必须真在草皮面上（公式漂移会浮空或入地）。

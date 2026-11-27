@@ -13,7 +13,7 @@ namespace PirateCrew.Tests
     /// 影调乘色开关 / 影调暗面色）。用 <c>AssetDatabase.FindAssets</c> 遍历真实材质资产，
     /// 只有 Unity 里能跑——无头验证台按 fixture 名排除本类，由 Unity batchmode 收口。
     /// 识别"换底材质"的标志位是留档的旧档数属性 `_MainLightLevel` >= 1（换底时原样写回的
-    /// 附加属性；运行时换装器派生的 PostLine 材质没有它，不进断言面）。
+    /// 附加属性；运行时材质工厂派生的 PostLine 材质没有它，不进断言面）。
     /// </summary>
     public class ToonMaterialRebaseAssetTests
     {

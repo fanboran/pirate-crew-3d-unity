@@ -253,7 +253,7 @@ namespace PirateCrew.Rendering.Pixelart
                 screenData.renderPostProcessing = false;
             }
 
-            // 渲染器按名解析（旧实现靠场景里序列化的下标，删除 CellShade 后索引会移位）。
+            // 渲染器按名解析（旧实现靠场景里序列化的下标，渲染器列表一变索引就会移位）。
             _savedRendererIndex = ReadRendererIndex(_screenCamera);
             ApplyPostLineRenderer();
 

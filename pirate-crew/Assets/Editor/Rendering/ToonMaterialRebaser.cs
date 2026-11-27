@@ -32,13 +32,13 @@ namespace PirateCrew.EditorTools
             "_AAScale", "_Smoothness", "_Metallic", "_OutlinePixels", "_Priority",
         };
 
-        /// <summary>同上，贴图属性（旧链的抖动图案槽；贴图资产已随 CellShade 线删除，只留法线图留档）。</summary>
+        /// <summary>同上，贴图属性（旧链的抖动图案槽；贴图资产已随单链合并删除，只留法线图留档）。</summary>
         static readonly string[] LegacyTextureProps = { "_BumpMap" };
 
         [MenuItem("PirateCrew/Rendering/材质底座换到 PostLineToonLit")]
         public static void RebaseAll()
         {
-            // 与换装器 GetOrCreate 同款取用口（Resources 持有为主路径，不用 Shader.Find）。
+            // 与运行时材质工厂同款取用口（Resources 持有为主路径，不用 Shader.Find）。
             Shader toon = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (toon == null)
             {
@@ -67,7 +67,7 @@ namespace PirateCrew.EditorTools
 
                 // 旧链换底对象的判据：带旧链留档属性 `_MainLightLevel`（以旧物体 shader 为本体的
                 // 材质都写这一项；换底后 ToonLit 不声明它，重跑即跳过）。**不按旧 shader 名判**——
-                // 那个 shader 资产已随 CellShade 线删除，名字引用会立刻过时。
+                // 那个 shader 资产已随单链合并删除，名字引用会立刻过时。
                 if (material.shader == null || !material.HasProperty("_MainLightLevel"))
                 {
                     skipped++;

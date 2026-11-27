@@ -41,8 +41,8 @@ namespace PirateCrew.AssetInspect
         // 口径常量（装配器与运行时同一份真源）
         // ------------------------------------------------------------------
 
-        /// <summary>参考屏幕高（worldPerPixel 换算的分母；同 CharCamDebugController 的 1080p 口径）。</summary>
-        public const int ReferenceScreenHeight = 1080;
+        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算的分母）。</summary>
+        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>机位到构图中心的距离（正交相机下只影响裁剪面）。</summary>
         public const float CameraDistance = 60f;
@@ -72,10 +72,10 @@ namespace PirateCrew.AssetInspect
         /// <summary>右键拖拽环绕的角速度（度/像素；横纵同灵敏度，两态相机 0.25°/px 同款）。</summary>
         const float OrbitDegreesPerMousePixel = 0.25f;
 
-        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米）。</summary>
+        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米；算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
         public static float WorldPerPixel(float visibleMeters, int pixelScale)
         {
-            return visibleMeters * Mathf.Max(1, pixelScale) / ReferenceScreenHeight;
+            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
         }
 
         // ------------------------------------------------------------------

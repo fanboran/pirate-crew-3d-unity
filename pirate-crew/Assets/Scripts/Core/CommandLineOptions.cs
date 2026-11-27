@@ -6,7 +6,7 @@ namespace PirateCrew.Core
     /// <summary>
     /// 运行期命令行开关的**唯一解析处**（进程级只读快照）。
     ///
-    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定海图试玩…）原先各自在
+    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）原先各自在
     /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 被解析七八遍、
     /// 解析规则各写各的（有的认 <c>-flag value</c>、有的漏判缺参），而且"命令行解析"
     /// 这条启动路径藏在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
@@ -229,7 +229,7 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// `-pixelartOut` 的法线边加成档覆盖：<c>-pixelartNormalEdgeLevel &lt;-1..1&gt;</c>。
-        /// **已失效**（CellShade 的法线内墨线随线删除）：常量保留只为旧脚本不报错，出图时忽略。
+        /// **已失效**（法线内墨线随单链合并删除）：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeLevel = "-pixelartNormalEdgeLevel";
 

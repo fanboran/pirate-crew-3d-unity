@@ -19,7 +19,7 @@ namespace PirateCrew.EditorTools
     /// 【前置】先跑 <see cref="BattleSceneSetup.BuildAll"/> 生成 Battle.unity；
     ///         本脚本只做增量接线，若场景/装配根缺失会明确报错而不是静默造半个场景。
     ///
-    /// 【顶视缩略方案】海图窗内容 = 顶视底图（RawImage，运行时按关卡号贴
+    /// 【顶视缩略方案】世界图窗内容 = 顶视底图（RawImage，运行时按关卡号贴
     /// <c>Resources/Minimaps/level-&lt;关卡号&gt;</c>，PNG 由播放器出图组件
     /// <c>MinimapTopViewCapture</c> 产出）+ 单位动态点位层。本脚本：
     ///   ① <see cref="BattleHudBuilder.EnsureMinimapContent"/> 重建内容子树（幂等）；

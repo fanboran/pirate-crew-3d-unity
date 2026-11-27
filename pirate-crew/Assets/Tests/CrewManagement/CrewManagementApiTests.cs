@@ -80,7 +80,7 @@ namespace PirateCrew.Tests
         public void GrantMapReward_RewardCarriesActiveCrew()
         {
             CrewManagementApi.Recruit("gunner");
-            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 水手下阵
+            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 列兵下阵
 
             CrewRewardPayload reward = CrewManagementApi.GrantMapReward("wreck_hymn", stars: 3, totalStars: 3);
 

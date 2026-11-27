@@ -20,7 +20,7 @@ namespace PirateCrew.EditorTools
     /// 一行一条命令，读到即删（防重复触发）：
     /// <list type="bullet">
     /// <item>场景名（如 <c>Bootstrapper</c>）→ 打开该场景并进 Play；</item>
-    /// <item><c>play:&lt;关卡号|海图id&gt;</c> → **不依赖启动参数**直达样板关：
+    /// <item><c>play:&lt;关卡号|世界图id&gt;</c> → **不依赖启动参数**直达样板关：
     ///       先 <see cref="PirateCrew.Battle.Levels.PendingLevel.SetPending"/>，
     ///       再开 Battle 进 Play（编辑器不是本会话启动、argv 里没有 -bootBattle 时用这条）；</item>
     /// <item><c>stop</c> → 停 Play；</item>
