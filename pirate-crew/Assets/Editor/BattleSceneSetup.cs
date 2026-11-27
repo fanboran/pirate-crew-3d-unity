@@ -179,8 +179,8 @@ namespace PirateCrew.EditorTools
             go.transform.localScale = new Vector3(
                 LevelGeometry.PixelsToUnits(12f), LevelGeometry.PixelsToUnits(16f), LevelGeometry.PixelsToUnits(12f));
 
-            // 单位材质 = PirateOutline（本体 Pass + inverted hull 描边 Pass 一体），
-            // 由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _OutlineState。
+            // 单位材质：旧单立方体结构沿用 PirateOutline（本体 Pass + inverted hull 描边 Pass 一体）；
+            // 阵营色由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _BaseColor。
             var meshRenderer = go.GetComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = EnsureOutlineMaterial();
 
@@ -191,7 +191,7 @@ namespace PirateCrew.EditorTools
 
             var collider = go.GetComponent<BoxCollider>();
             var pirate = go.AddComponent<PirateBase>();
-            // §4.5 选中/悬停描边：状态位 → 材质属性的每帧绑定。
+            // §4.5 阵营色/受击白闪：逐单位 MaterialPropertyBlock 绑定。
             go.AddComponent<UnitOutlineBinder>();
 
             // 显式接线（PirateBase.Awake 也会兜底自动绑定，这里保证预制体上非空）。
@@ -1027,7 +1027,6 @@ namespace PirateCrew.EditorTools
             material.SetFloat("_OutlineWidthHover", 0.0042f);
             material.SetFloat("_OutlineWidthSelected", 0.010f);
 
-            material.SetFloat("_OutlineState", 0f);
             material.SetFloat("_OutlineAlpha", 1f);
             material.SetFloat("_OutlineExpandMode", 0f);              // 0 = 屏幕空间恒定粗细
             material.SetFloat("_OutlineDistanceAttenuation", 0.4f);   // 默认 0.4

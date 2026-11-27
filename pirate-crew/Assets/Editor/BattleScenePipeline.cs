@@ -5,10 +5,10 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的八步收成一条有名字、有顺序、
+    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的七步收成一条有名字、有顺序、
     /// 可单独重跑的函数，链尾是折叠（场景 → `BattleRig.prefab` 的实例）。
     ///
-    /// 【为什么把顺序写成代码】这八步原本散在 <see cref="ArtGate"/> 的步骤表与文档里，
+    /// 【为什么把顺序写成代码】这七步原本散在 <see cref="ArtGate"/> 的步骤表与文档里，
     /// 顺序靠人记（审计报告 F-1：`①重建` 之后必须 `②接线`，而没有任何东西钉住它）。
     /// 顺序是**真实的依赖**——每一步都读写上一步落在场景里的东西——所以它应该是一条语句接一条语句，
     /// 而不是一张要背的表。收进本类之后：
@@ -70,14 +70,14 @@ namespace PirateCrew.EditorTools
             new Step("⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 
-            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.aimThrow /
-            //    BattleHud.cameraController / WaterSimulationDriver.sunLight）。
+            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
+            //    BattleHud.interaction / WaterSimulationDriver.sunLight）。
             //    同样必须在 ① 之后。**注意**：本步原先不在 ArtGate 的步骤表里——
             //    整条资产管线重跑后场景会缺这三条线，只是运行时有一次性的 Find 兜底把它们盖住了，
             //    于是缺陷表现为"安静地多跑几次全场景查找"而不是报错。收进本链即修复。
             new Step("⑥ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
 
-            // ⑧ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
+            // ⑦ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
             //    **必须是最后一步**：折叠之后任何往场景写字段的动作都会产生 Prefab 实例覆盖。
             new Step("⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
                 ScenePrefabCollapse.CollapseBattle),

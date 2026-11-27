@@ -96,7 +96,7 @@ namespace PirateCrew.EditorTools
 
         // ------------------------------------------------------------------
         // 选中反馈（像素路径）：Crew 材质不再携带描边壳参数
-        // 反壳描边（PirateOutline + _OutlineState/_DashFrequency/_OutlineWidth* 一族）
+        // 反壳描边（PirateOutline 及其 _DashFrequency/_OutlineWidth* 一族）
         // 已随 PBR 根除退役，反馈由像素路径的屏幕空间描边承担；材质侧只保留
         // 物体配方（PixelartMaterialFactory.Configure）。
         // ------------------------------------------------------------------

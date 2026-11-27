@@ -6,6 +6,7 @@ using PirateCrew.Battle;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace PirateCrew.EditorTools
@@ -13,7 +14,7 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// CellShade 线物理退役的**资产清理工具**（编辑器专用，batchmode 可直接 -executeMethod 调用）。
     ///
-    /// 【只做四件事，每件都是独立入口】
+    /// 【只做五件事，每件都是独立入口】
     ///   1. <see cref="StripRetiredComponents"/>：清掉预制体上的「丢失脚本」组件、重存挂了
     ///      <c>PixelartCameraRig</c>（或有丢失脚本）的场景，把已不存在的序列化字段洗掉；
     ///   2. <see cref="FixTrajectoryMaterial"/>：把 <c>Trajectory.mat</c> 就地换到
@@ -21,8 +22,10 @@ namespace PirateCrew.EditorTools
     ///   3. <see cref="CensusAssets"/>：全 Assets 引用普查，把没被引用的 .mat / 贴图 / 网格 /
     ///      .asset 清单写到 <c>%TEMP%/render-unify/dead-assets.txt</c>（**只输出，不删**）；
     ///   4. <see cref="DeleteDeadMaterials"/>：按 <c>%TEMP%/render-unify/dead-materials-allow.txt</c>
-    ///      白名单逐个删材质（清单外的绝不删）。
-    /// <see cref="RunAll"/> 串起 1→2→3（协调者的单次 Unity 冷启动入口）。
+    ///      白名单逐个删材质（清单外的绝不删）；
+    ///   5. <see cref="StripNullRendererFeatures"/>：清掉 URP 渲染器数据资产里的空特性槽
+    ///      （<c>m_RendererFeatures</c> 的 <c>fileID: 0</c> 项，含 <c>m_RendererFeatureMap</c>）。
+    /// <see cref="RunAll"/> 串起 1→2→3→5（协调者的单次 Unity 冷启动入口）。
     ///
     /// 【为什么不重存全工程】整工程重存会改写大量无关资产的序列化（diff 噪声、丢本地改动）。
     /// 预制体只在真有丢失脚本时另存；场景只在挂了本 rig 脚本或真有丢失脚本时打开再存。
@@ -33,12 +36,13 @@ namespace PirateCrew.EditorTools
         const string DeadAssetsFileName = "dead-assets.txt";
         const string AllowListFileName = "dead-materials-allow.txt";
 
-        /// <summary>总入口：清组件 → 修弹道材质 → 资产普查 → 落盘。</summary>
+        /// <summary>总入口：清组件 → 修弹道材质 → 资产普查 → 清渲染器空特性槽 → 落盘。</summary>
         public static void RunAll()
         {
             StripRetiredComponents();
             FixTrajectoryMaterial();
             CensusAssets();
+            StripNullRendererFeatures();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[RetireCleanup] RunAll 完成。");
@@ -547,6 +551,96 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[RetireCleanup] DeleteDeadMaterials：删 " + deleted + " 个，失败/跳过 " + failed + " 个。");
+        }
+
+        // ==================================================================
+        // e) 清渲染器数据资产里的空特性槽
+        // ==================================================================
+
+        const string UrpSettingsFolder = "Assets/Settings/URP";
+
+        /// <summary>
+        /// 清掉渲染器数据资产 <c>m_RendererFeatures</c> 里的空槽（序列化后是 <c>{fileID: 0}</c>）。
+        ///
+        /// 【为什么要清】特性被删/脚本丢失后，列表项会退化成 null 槽且没人回收；URP 的
+        /// <c>ScriptableRendererData.ValidateRendererFeatures</c> 在编辑器启用时发现列表仍含 null，
+        /// 就每次启动都报「&lt;渲染器名&gt; is missing RendererFeatures」。这不是运行时错误，
+        /// 但会持续污染日志、掩盖真正的接线问题。
+        ///
+        /// 【feature map 同步】<c>m_RendererFeatureMap</c> 与 <c>m_RendererFeatures</c> 按下标一一对应
+        /// （值是特性子资产的 localId，空槽为 0）。删空槽必须删同一 map 下标，否则 map 与列表错位，
+        /// URP 会判定 map 失效并重新映射。两侧原本就不同长（map 无效）时只清列表，交给 URP 重建 map。
+        ///
+        /// 【不删子资产】只清列表槽位；游离的特性子资产仍留在 .asset 里（可能被人工恢复），
+        /// 需要时另行按引用普查处理。
+        /// </summary>
+        public static void StripNullRendererFeatures()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:ScriptableRendererData", new[] { UrpSettingsFolder });
+            int scanned = 0, cleaned = 0, removed = 0;
+
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var data = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(path);
+                if (data == null)
+                    continue;
+                scanned++;
+
+                var so = new SerializedObject(data);
+                so.Update();
+                SerializedProperty features = so.FindProperty("m_RendererFeatures");
+                if (features == null)
+                {
+                    Debug.LogError("[RetireCleanup] " + path + " 找不到 m_RendererFeatures，未清空槽。");
+                    continue;
+                }
+
+                SerializedProperty map = so.FindProperty("m_RendererFeatureMap");
+                bool mapInSync = map != null && map.arraySize == features.arraySize;
+
+                // 倒序删：下标不受后续删除影响。
+                int removedHere = 0;
+                for (int i = features.arraySize - 1; i >= 0; i--)
+                {
+                    if (features.GetArrayElementAtIndex(i).objectReferenceValue != null)
+                        continue;
+
+                    int removedNow = DeleteArrayElement(features, i);
+                    if (removedNow == 0)
+                        continue;
+                    removedHere += removedNow;
+                    if (mapInSync)
+                        DeleteArrayElement(map, i);
+                }
+
+                if (removedHere == 0)
+                    continue;
+
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(data);
+                cleaned++;
+                removed += removedHere;
+                Debug.Log("[RetireCleanup] 渲染器空特性槽已清：" + path + "（移除 " + removedHere + " 个）");
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[RetireCleanup] StripNullRendererFeatures：渲染器扫 " + scanned
+                + "（改 " + cleaned + "，移除空槽 " + removed + " 个）。");
+        }
+
+        /// <summary>
+        /// 删序列化数组的一项，返回实际删掉的条数。
+        /// 对象引用项的 <c>DeleteArrayElementAtIndex</c> 可能只把引用置空而不缩表（Unity 的既定行为），
+        /// 故按 arraySize 是否变化兜底再删一次；值类型项一次即删。
+        /// </summary>
+        static int DeleteArrayElement(SerializedProperty array, int index)
+        {
+            int before = array.arraySize;
+            array.DeleteArrayElementAtIndex(index);
+            if (array.arraySize == before)
+                array.DeleteArrayElementAtIndex(index);
+            return before - array.arraySize;
         }
     }
 }

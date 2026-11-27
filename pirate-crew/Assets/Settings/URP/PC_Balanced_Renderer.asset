@@ -83,20 +83,8 @@ MonoBehaviour:
     hdrDebugViewPS: {fileID: 4800000, guid: 573620ae32aec764abd4d728906d2587, type: 3}
   m_RendererFeatures:
   - {fileID: 4683910265188104660}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
   - {fileID: -2381632183993034469}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 2338365518886396087}
-  m_RendererFeatureMap: d4b957dc91970041e5d042bb5b54737f9cca2068d473044839993216f262f557defce58f39c1ae4161c68b6983af42349e109ef0ca6c63011b1975a725bef2de830c2452961fe8d4cebb5f780a5202302a86f606d6a270e31dfe87c179c2f1a81bcd906eeaf29b9eb7e03edc0c8b7320
+  m_RendererFeatureMap: d4b957dc919700411b1975a725bef2de
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   shaders:
