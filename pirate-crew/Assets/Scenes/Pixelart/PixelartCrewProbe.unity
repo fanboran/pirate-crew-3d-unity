@@ -648,14 +648,11 @@ MonoBehaviour:
   screenOffsetYPixels: 0
   headOffsetXPixels: 0
   headOffsetYPixels: 0
-  screenOffsetXSubpixels: 0
-  snapSubjectToPixelGrid: 1
   debugView: 0
   subjectOutline: 1
   showPanel: 1
   outputRoot: export/crew-probe
   sweepStepDegrees: 5
-  sweepDumpFullWorst: 1
   captureScreenPng: 1
 --- !u!1 &977335903
 GameObject:
@@ -935,14 +932,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   pixelScale: 2
   runInEditMode: 1
-  worldPerPixel: 0.039214816
+  worldPerPixel: 0.041666668
   deriveOrthographicSize: 1
-  aaScaler: 1.5
-  inkColor: {r: 0.05098, g: 0.05098, b: 0.058824, a: 1}
-  castRendererIndex: 1
-  screenRendererIndex: 2
-  castCamera: {fileID: 1621006012}
-  overlayRendererIndex: -1
   sun: {fileID: 828391768}
   lightIntensity: 1
 --- !u!114 &1934263419
@@ -1029,10 +1020,10 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.1
-  far clip plane: 300
+  far clip plane: 200
   field of view: 60
   orthographic: 1
-  orthographic size: 10.588
+  orthographic size: 5
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2

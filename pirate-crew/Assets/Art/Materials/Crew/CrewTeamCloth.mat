@@ -66,7 +66,7 @@ Material:
     - _DetailNoiseStrength: 0
     - _DitherMode: 0
     - _DitherPatternSize: 4
-    - _DitherStrength: 0.008
+    - _DitherStrength: 0.21
     - _MainLightLevel: 4
     - _Metallic: 0
     - _NoOutline: 0
@@ -101,6 +101,6 @@ Material:
     - _OutlineColor: {r: 0.286, g: 0.851, b: 0.839, a: 0}
     - _OutlineColorHover: {r: 1, g: 1, b: 1, a: 0.22}
     - _OutlineColorSelected: {r: 0.286, g: 0.851, b: 0.839, a: 0.949}
-    - _RimLightColor: {r: 1, g: 1, b: 1, a: 0.5}
+    - _RimLightColor: {r: 1, g: 1, b: 1, a: 0}
     - _ShadowColor: {r: 0.29999998, g: 0.29999998, b: 0.39999998, a: 1}
   m_BuildTextureStacks: []

@@ -323,14 +323,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   pixelScale: 2
+  runInEditMode: 0
   worldPerPixel: 0.05925926
   deriveOrthographicSize: 1
-  aaScaler: 1.5
-  inkColor: {r: 0.05098, g: 0.05098, b: 0.058824, a: 1}
-  castRendererIndex: 1
-  screenRendererIndex: 2
-  castCamera: {fileID: 1710500853}
-  overlayRendererIndex: -1
   sun: {fileID: 1994064715}
   lightIntensity: 1
 --- !u!81 &1529282106

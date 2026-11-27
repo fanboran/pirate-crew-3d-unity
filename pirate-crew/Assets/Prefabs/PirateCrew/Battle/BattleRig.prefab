@@ -20796,7 +20796,6 @@ GameObject:
   - component: {fileID: 3113655877893188633}
   - component: {fileID: 5356509449096179744}
   - component: {fileID: 3056478169925470658}
-  - component: {fileID: 833580536927137993}
   - component: {fileID: 1968539457376681166}
   m_Layer: 0
   m_Name: Main Camera
@@ -20895,29 +20894,8 @@ MonoBehaviour:
   runInEditMode: 0
   worldPerPixel: 0.0416667
   deriveOrthographicSize: 1
-  aaScaler: 1.5
-  inkColor: {r: 0.05098, g: 0.05098, b: 0.058824, a: 1}
-  castRendererIndex: 1
-  screenRendererIndex: 2
-  castCamera: {fileID: 0}
-  overlayRendererIndex: 3
   sun: {fileID: 641533304358930988}
   lightIntensity: 1
---- !u!114 &833580536927137993
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5559668813930054008}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9b30b4542b467104da587f9693895216, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  rescanIntervalSeconds: 1
-  rescanDurationSeconds: 30
-  maxNamesInLog: 12
 --- !u!114 &1968539457376681166
 MonoBehaviour:
   m_ObjectHideFlags: 0
