@@ -17,8 +17,8 @@ namespace PirateCrew.Settings
     /// </summary>
     public static class VideoSettingsStore
     {
-        /// <summary>与音频设置共用的设置槽位（见 AudioSettingsStore.SettingsSlot）。</summary>
-        public const int SettingsSlot = 9;
+        /// <summary>与音频设置共用的设置槽位（编号见 <see cref="SaveSlot9"/>）。</summary>
+        public const int SettingsSlot = SaveSlot9.Slot;
 
         /// <summary>槽位显示名。</summary>
         public const string SettingsDisplayName = "视频设置";

@@ -1,5 +1,6 @@
 using System.Globalization;
 using PirateCrew.Core;
+using PirateCrew.Settings;
 
 namespace PirateCrew.Audio
 {
@@ -22,8 +23,8 @@ namespace PirateCrew.Audio
     /// </summary>
     public static class AudioSettingsStore
     {
-        /// <summary>音频设置槽位（提案/待定；见类头占用说明）。</summary>
-        public const int SettingsSlot = 9;
+        /// <summary>音频设置槽位（编号见 <see cref="SaveSlot9"/>）。</summary>
+        public const int SettingsSlot = SaveSlot9.Slot;
 
         /// <summary>槽位显示名。</summary>
         public const string SettingsDisplayName = "音频设置";
@@ -94,13 +95,7 @@ namespace PirateCrew.Audio
             if (save == null || mixer == null)
                 return false;
 
-            if (!save.SlotExists(SettingsSlot))
-                return false;
-
-            SaveData data = save.TryLoadSlotQuiet(SettingsSlot);
-            if (data == null)
-                return false;
-
+            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
             return TryApplyFrom(data, mixer);
         }
 
@@ -116,12 +111,9 @@ namespace PirateCrew.Audio
             if (save == null || mixer == null)
                 return false;
 
-            SaveData data = save.SlotExists(SettingsSlot) ? save.TryLoadSlotQuiet(SettingsSlot) : null;
-            if (data == null)
-                data = new SaveData();
-
+            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
             WriteTo(data, mixer);
-            return save.SaveToSlot(SettingsSlot, data, SettingsDisplayName);
+            return SaveSlot9.Save(save, data, SettingsDisplayName);
         }
 
         /// <summary>四类默认音量的便捷写入（首次启动/重置设置用；环境/音乐出厂偏低，见上）。</summary>
