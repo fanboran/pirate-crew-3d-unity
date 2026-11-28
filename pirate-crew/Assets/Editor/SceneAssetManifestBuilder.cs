@@ -78,8 +78,8 @@ namespace PirateCrew.EditorTools
                 Source = "tools/blender/scene/horizon/（Blender 无头批量，style_tokens.py 统一风格）" },
         };
 
-        /// <summary>standable 站面 manifest（GENERATED 文件，独立于 FBX 本体登记）。</summary>
-        const string StandableSource = "tools/blender/scene/sync_standables.py（GENERATED，勿手改）";
+        /// <summary>WorldKit 站面 manifest（随 WorldKit 资产入库，独立于 FBX 本体登记）。</summary>
+        const string StandableSource = "WorldKit 资产随件入库（站面 manifest）";
 
         [MenuItem("PirateCrew/烘焙/场景资产总清单")]
         public static void BuildAll()
@@ -149,7 +149,7 @@ namespace PirateCrew.EditorTools
                 Collect(sub.Replace('\\', '/'), assets);
         }
 
-        /// <summary>最长前缀匹配上游登记表；standable.json 优先走 GENERATED 上游。</summary>
+        /// <summary>最长前缀匹配上游登记表；standable.json 优先走随件入库口径。</summary>
         static void ResolveUpstream(string relative, out string origin, out string source)
         {
             if (relative.EndsWith(".standable.json", System.StringComparison.Ordinal))

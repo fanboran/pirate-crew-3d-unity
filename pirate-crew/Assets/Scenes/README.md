@@ -1,12 +1,11 @@
 # 场景目录与装配契约
 
 > 本文件回答一个问题：**这个目录里的场景，内容在哪、由谁生成、改的时候该动谁。**
-> 背景与证据见 [`docs/项目/审计/场景接线审计报告.md`](../../../docs/项目/审计/场景接线审计报告.md)；
 > 分层总览见 [`docs/技术/架构/架构总览.md`](../../../docs/技术/架构/架构总览.md) §7。
 
 ## 一、两种形态：Battle 折叠，菜单/管理屏烘焙为 Screen Prefab 实例
 
-**Battle** 仍是「场景 = 一个 Prefab 实例」：场景文件 18,772 → 186 行，全部内容搬进
+**Battle** 仍是「场景 = 一个 Prefab 实例」：场景文件里只有场景级设置，全部内容在
 `BattleRig.prefab`——场景 diff 能读、内容可在 Prefab 模式里单独打开调、Prefab 能被别的场景复用。
 
 **三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**：页面（含设置面板/退出确认/结算模态）由
@@ -46,9 +45,9 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 | --- | --- | --- |
 | ① | `BattleSceneSetup.BuildAll` | `NewScene(EmptyScene)` 全量重建——它敢扔掉旧场景，因为后面每步都会把该补的补回来 |
 | ② | `FloatingIslandShowcaseMenu.PlaceIntoBattleCenter` | 空岛样板件（第 2 关地面）；在 ① 之后，否则被重建洗掉 |
-| ③ | `SceneArtBaker.BuildAll` | 样板场景件烘焙（云场 → prefab + 接线） |
+| ③ | `SceneArtBaker.BuildAll` | 场景套件烘焙：遍历套件注册表（`SceneKitBakeRegistry`，条目 = 挂 `SceneKitBaker` 特性的烘焙器）逐套烘件、写 kit、重建套件清单；任一套件失败则清单保持上一版 |
 | ④ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
-| ⑤ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后（曾因此静默坏过三轮，c78fdea） |
+| ⑤ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后，否则被重建洗掉 |
 | ⑥ | `BattleLookupWiring.WireScene` | 运行期查找清退的三条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction` / `WaterSimulationDriver.sunLight`） |
 | ⑦ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
 
@@ -70,6 +69,10 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 "下一次重跑链会覆盖它"。顺序与步骤数由 `Assets/Tests/Battle/SceneAssemblyContractTests.cs`
 冻结，换序会红。
 
+**步骤函数不终止进程**：装配步骤（连同它调用的每个 `BuildAll`）做完自己那步就返回，失败就抛异常；
+`EditorApplication.Exit` 只属于顶层命令行入口。步骤里退出进程，等于把「我这步跑完了」说成
+「整条链到此为止」——不报错，后面的步骤静默不跑。
+
 ## 三、折叠态契约（场景必须保持「纯实例」）
 
 折叠不是一次性动作，而是一条**要一直成立**的不变量：
@@ -77,6 +80,9 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 1. 场景里 **0 个裸对象**——没有 GameObject 块，内容全部来自 Prefab 实例；
 2. **恰好 1 个 Prefab 实例块**，源指向该场景对应的 Prefab；
 3. 实例 **不带任何"非默认"覆盖**——覆盖会把接线/参数散回场景文件，正是折叠要消灭的状态。
+4. **实例有没有覆盖，问引擎**：判定用 `PrefabUtility.HasPrefabInstanceAnyOverrides(实例, false)`，
+   不在 YAML 文本里列白名单——引擎写实例时总会带几项等值的默认项，文本白名单会把它们误报成覆盖；
+   而运行期解析后写回实例的值是真覆盖，文本白名单又看不出来。
 
 为什么这条不变量值得守：折叠后往场景里写字段，等于把"接线知识"从 Prefab 挪回场景文件，
 `ScenePrefabCollapse` 的校验会当场报出来，而不是等到某天发现"小地图又空了"。
@@ -100,30 +106,35 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 折叠不改变这三类的划分——它只改变了"落盘形态"（场景 → Prefab），划分本身照旧：
 
-### (a) 稳定结构 —— 与关卡无关（16 个根）
+### (a) 稳定结构 —— 与关卡无关（14 个根）
 
-`Main Camera` / `CameraTarget` / `BattleVCam` / `Directional Light` /
-`GlobalVolume` / `EventSystem` / `BattleCanvas`(HUD 全树，含 `BattleHud`、`BattleMinimap`) /
-`BattleController` / `TurnManager` / `AimThrowController` / `BattleCameraController` /
-`TrajectoryPreview` / `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
+`Main Camera` / `Directional Light` / `GlobalVolume` / `EventSystem` /
+`BattleCanvas`(HUD 全树，含 `BattleHud`、`BattleMinimap`) /
+`BattleController` / `TurnManager` / `BattleInteraction` / `BattleCameraDriver` / `TrajectoryPreview` /
+`Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
 
-### (a.5) 关卡 2 的空岛地面（1 个根）
+### (a.5) 第 2 关的空岛地面（1 个根）
 
-`FloatingIslandShowcase`（16 个按材质分组的子物体）由链内第 ② 步 `PlaceIntoBattleCenter` 摆入，
-并在同一处接给 `RuntimeSceneArt.skyIslandRoot`——**运行期由它按关卡号开关可见性（只有第 2 关激活）**，
-所以它进 Prefab 是正确的，不该当成"多出来的东西"删掉。
+`FloatingIslandShowcase`（多个按材质分组的子物体）由链内第 ② 步 `PlaceIntoBattleCenter` 摆入，
+并在同一处接给 `RuntimeSceneArt.skyIslandRoot`——**运行期由 `RuntimeSceneArt.RebuildFor` 按关卡号
+开关可见性（只有第 2 关激活）**，所以它进 Prefab 是正确的，不该当成「多出来的东西」删掉。
 
 ### (b) 按关卡参数定尺寸的几何（1 个根）
 
-`Water` 的平面尺寸由 `LevelCatalog` 推出（装配时烘兜底关的尺寸）；
-相机与 `CameraTarget` 的位置同源。运行期 `BattleController` 还会按实际关卡再校正一次
-（水面高度、世界地图的相机 span 与海洋 rig）。
+`Water` 的平面尺寸由 `LevelCatalog` 推出（装配时烘兜底关的尺寸），相机位置同样由竞技场尺寸推出。
+`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是常驻 `WaterSimulationDriver`
+（水模拟）的宿主——看得见的海面在运行期建（见 (c)）。运行期 `BattleController.SetupBattleEnvironment`
+再按实际关卡重配水模拟域、铺全局海面、校正远裁剪面。
 
 ### (c) 运行时生成（场景里只有根/容器，内容不落盘）
 
-地形块、场景陈设、单位、世界地图灰盒与 kit、海洋 rig、远景环带、弹体、FX、小地图点阵——
-生成者与时机逐条见审计报告 §二(c)。
+| 容器 | 生成者与时机 |
+| --- | --- |
+| `Terrain` | `BattleController` 建关卡源时调 `BattleTerrainView.RenderCollidersOnly`：按逻辑高度场给每个实心采样格建一个隐形碰撞块，只做物理地面，不渲染 |
+| `SceneArt` | 开局 `BattleController.RebuildSceneArt` → `RuntimeSceneArt.RebuildFor(关卡号)`：按关卡资产的摆位表取 pieceId，经套件清单（`LevelSceneKitCatalog`）查到 prefab 实例化 |
+| `Team0_Red` / `Team1_Blue` | `BattleController.SpawnTeams` 按关卡出生表实例化单位 |
+| `BattleController` 下 | `SetupBattleEnvironment` 铺全局海面（`Water.OceanRig.Create`，按竞技场图幅外扩的圆盘；场景件自带 `CloudSeaWater` 的关不铺）；弹体在发射时实例化 |
 
 **切分原则**（改装配脚本前先对齐这条）：Prefab 持"结构 + 相对关系 + 资产引用"；
 装配期只写"关卡参数"；运行期只造"内容"。Prefab 里**不许出现关卡数据**

@@ -21,7 +21,7 @@ namespace PirateCrew.Battle.Tests
     ///      （清单条数与 <c>AssetDatabase</c> 找到的关卡资产数自洽比较，不写死关数）；
     ///   ③ 校验器（<see cref="PirateCrew.EditorTools.LevelAssetValidator"/>）在同一批资产上零错误。
     ///
-    /// 跑法：Test Runner → EditMode；无头见 docs/项目/工业级重构总纲.md §5。
+    /// 跑法：Test Runner → EditMode；无头跑法见 AGENTS.md「调试规范」。
     /// </summary>
     [TestFixture]
     public class LevelAssetGateTests

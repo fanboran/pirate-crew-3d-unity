@@ -131,7 +131,7 @@ namespace PirateCrew.EditorTools
             ShotsLeft = SeqFrames > 0 ? 1 : ShotCount;
             ShotIndex = 0;
             Countdown = FirstShotDelayTicks;
-            // 拍图关卡（环境变量 PC3D_CAPTURE_LEVEL，如 3 = 天空之岛）：存 SessionState，
+            // 拍图关卡（环境变量 PC3D_CAPTURE_LEVEL，如 3 = 废弃化工厂）：存 SessionState，
             // 由静态构造在 Play 域里写成关卡覆写（见其注释的时序说明）。
             CaptureLevel = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_LEVEL") is string lvRaw
                 && int.TryParse(lvRaw, out int lv) && lv > 0 ? lv : 0;
