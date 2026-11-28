@@ -9,7 +9,7 @@
 | --- | --- |
 | [像素纹理.md](像素纹理.md) | **现行资产生产口径**：纹素密度 / 尺寸 / 导入落地（目录判定规则、导入五项设置、AssetPostprocessor 强制、EditMode 门禁、新资产接入步骤）；§4/§5 量化链已随 锁板定案取消、保留存档 |
 | [调研.md](调研.md) | 量化调研：OkLab 锁板映射、Yliluoma 任意板抖动、密度校验公式、BC7 除名定案、行业先例（已核 17 来源） |
-| [UI九宫格.md](UI九宫格.md) | **UI 换装的实现口径**：九段几何（u 基本单位，现役 3px）、七 tone 令牌派生、九宫格切片契约、与参照的逐段实测对照（UI 像素参照档案见 [images/ui-pixel-ref](../../images/ui-pixel-ref/README.md)） |
+| [UI九宫格.md](UI九宫格.md) | **UI 贴图的实现口径**：像素比 2:1（1 设计格 = 1 画布像素 = 2 屏幕像素）与换算链、Aseprite 直切件管线、tone 取色令牌、九宫格切片契约、运行时取用与判据（UI 像素参照档案见 [images/ui-pixel-ref](../../images/ui-pixel-ref/README.md)） |
 
 ## 操作手册（按角色）
 
