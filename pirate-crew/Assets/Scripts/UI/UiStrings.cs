@@ -55,8 +55,8 @@
         // 主菜单（§6.2）
         // ==================================================================
 
-        /// <summary>主菜单标题（品牌名 3D 保留半角，规范允许）。</summary>
-        public const string MainTitle = "军团夺宝 3D";
+        /// <summary>主菜单标题（品牌名，不带技术后缀）。</summary>
+        public const string MainTitle = "军团夺宝";
 
         /// <summary>主菜单：进入战斗（非战役快捷入口）。</summary>
         public const string MainBattle = "进入战斗";

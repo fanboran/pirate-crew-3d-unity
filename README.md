@@ -1,4 +1,4 @@
-# 军团夺宝 3D · Pirate Crew 3D
+# 军团夺宝 · Pirate Crew 3D
 
 ![云端漫步战斗全景](docs/images/readme/battle-cloudsea-wide.gif)
 
