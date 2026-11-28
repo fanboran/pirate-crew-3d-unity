@@ -13,7 +13,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void CellCount_UsesTargetCellSize()
         {
-            // 90 世界单位 @ 0.8 → 113 格（向上取整）。
+            // 90 米 @ 0.8 → 113 格（向上取整）。
             int cells = WaterMeshRules.CellCount(90f, 0.8f, 256);
             Assert.AreEqual(113, cells);
             Assert.That(WaterMeshRules.CellSize(90f, cells), Is.LessThanOrEqualTo(0.8f));

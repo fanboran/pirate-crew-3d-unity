@@ -13,16 +13,15 @@ namespace PirateCrew.Battle.Tests
 {
     /// <summary>
     /// 关卡数据资产的**内容门禁**（无头可跑）：资产文本 ↔ golden JSON 的等价、
-    /// 全部资产过校验器、以及"迁移没有改变任何数值"的冻结期望值。
+    /// 全部资产过校验器、以及关卡内容零漂移的冻结期望值。
     ///
     /// 【三层证据】
     ///   ① 载体一致性：`Assets/Data/**/*.asset` 的正文 == golden JSON 经同一写出器渲染的正文
     ///      （逐字节；行尾归一化）。它保证"资产是唯一真源"这句话可机器复核，而不是口号。
     ///   ② 数据自洽/玩法硬约束：<see cref="LevelAssetRules"/>（与编辑器校验器同一份实现）。
-    ///   ③ **语义零漂移**：下面这张冻结期望值表是手抄自迁移前的 C# 目录表
-    ///      （`ShowcaseLevels.cs`，迁移后只存在于 git 历史）。
-    ///      这张表独立于资产与 golden JSON——即使有人用漂移过的数据重跑迁移器，
-    ///      这里也会红。改关卡内容属于设计裁决，必须同时更新这张表和 golden JSON。
+    ///   ③ **语义零漂移**：下面这张冻结期望值表独立于资产与 golden JSON——
+    ///      即使资产与 golden JSON 被同源漂移，这里也会红。
+    ///      改关卡内容属于设计裁决，必须同时更新这张表和 golden JSON。
     /// </summary>
     public class LevelAssetTests
     {
@@ -63,7 +62,7 @@ namespace PirateCrew.Battle.Tests
 
         /// <summary>
         /// golden JSON 的确定性：载荷 → 文本 → 载荷 → 文本必须逐字节一致
-        /// （重复跑迁移器不产生 diff）。
+        /// （写出与回读无损）。
         /// </summary>
         [Test]
         public void GoldenJson_RoundTripIsStable()
@@ -192,36 +191,31 @@ namespace PirateCrew.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // ③ 语义零漂移：冻结期望值（抄自迁移前的 C# 表）
+        // ③ 语义零漂移：冻结期望值
         // ------------------------------------------------------------------
 
         /// <summary>
         /// 关卡（现存样板关）骨架：关卡号|资产名|显示名|尺幅（米）|waterWorldY
         /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖高度场（实心格数/块高总和/加权摘要）‖烘焙件。
-        /// 数值出处：迁移前 `ShowcaseLevels.cs` 与各关设计文档 docs/设计/关卡/NN-*.md。
+        /// 数值出处：各关设计文档 docs/设计/关卡/NN-*.md。
         /// 现役三关的关卡号 1–3 连续、无空号，表里三行按关卡号排列。
         ///
         /// 【为什么高度场仍报"格/块"】资产的岛形地形按采样粒度栅格化后折回**米高度**，
-        /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——目的正是让摘要值与换单位前**逐字相同**，
-        /// 从而把"换单位没有动任何一处地形"变成可机器复核的证据（不是靠人肉看米数对不对）。
+        /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——摘要以块数表达，
+        /// 地形有任何改动都会体现为摘要变化（不是靠人肉看米数对不对）。
         /// </summary>
         static readonly string[] FrozenLevelSignatures =
         {
-            // L1 云端漫步：5 坛（主角云+环1）+ 第二环 6 朵可站面（16 边形贴云台；solid 48→112）。
-            // 【前排防遮挡】45° 机位下前排两朵压到 y3/y5、16 块档挪正南深处（translate_cloudfield.py
-            // 的布局裁决）——total/digest 随高度重算重冻，solid 不变（坛形未动）。
-            // 2026-11-11 云端漫步重做：旧 11 朵环形云 → 7 座云台（海水切片场景），
-            // 红队 4 人 South、蓝队 3 人 North；terrain/units 由 rebuild_cloudsea_terrain.py 生成。
+            // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
+            // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redPirate/0/23/23.5/5;redPirate/0/25/23.5/5;redPirate/0/23/26.5/5;redPirateCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
-            // L2 重冻（逐格高度入 LevelData）：穹顶烘进数据面后岛面从恒 28 块平顶变为
-            // 0.5 m 量化台阶（27/28/29 块）——solid 不变（96 格仍是岛），total/digest 随台阶重算。
+            // L2 天空之岛：穹顶烘进数据面，岛面为 0.5 m 量化台阶（27/28/29 块），solid 96 格。
             "2|sky_island|天空之岛|40x30|-0.4||units=redPirate/0/23/11/5;redPirate/0/27/13/5;redPirate/0/23/17/5;redPirateCaptain/0/25/13/5;cabinBoy/1/13/11/5;cabinBoy/1/17/11/5;cabinBoy/1/11/15/5;cabinBoy/1/17/17/5;cabinBoyCaptain/1/13/17/5|air=TidalWave:10|Anchor:10|Seagull:10|raster=solid96/total2689/digest404694|pieces=",
-            // L3 废弃化工厂（两关合并版，2026-11-20）：96×68 m 大场地；两套化工厂 kit 的建筑零件
-            // 彻底重排（不是整场件并排），不规则围墙 + 墙外视觉延伸区（墙外逻辑不可达）；
+            // L3 废弃化工厂：96×68 m 大场地；两套化工厂 kit 的建筑零件
+            // 按不规则围墙 + 墙外视觉延伸区排布（墙外逻辑不可达）；
             // 平地 2 块（单位踩在地坪顶 y=1.0）+ 13 个设备足印抬高 14 块（+7 m 掩体）。
             // 整场件 pieceId 4 = ChemPlantMergedYard（SceneKit/ChemPlantMerged.fbx）；
             // 轴向：Blender −Y → Unity +Z ⇒ 关卡 z = 34 − Blender y（足印与出生点均按此换算）。
-            // 原第 4 关「六件版」已并入本关，关卡号 4 退役（现役 1–3 连续）。
             "3|chem_plant|废弃化工厂|96x68|-0.4||units=redPirate/0/12/4.5/5;redPirate/0/16/5.5/5;redPirate/0/20/4/5;redPirateCaptain/0/24/5/5;cabinBoy/1/50/64/5;cabinBoy/1/54/64.5/5;cabinBoy/1/58/64/5;cabinBoy/1/62/64.5/5;cabinBoyCaptain/1/66/64/5|air=Dynamite:10|raster=solid1443/total12522/digest9664512|pieces=4/ChemPlantMergedYard",
         };
 
@@ -250,7 +244,7 @@ namespace PirateCrew.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // 关卡来源解析（B3 的收口点）
+        // 关卡来源解析
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -324,8 +318,8 @@ namespace PirateCrew.Battle.Tests
                   .Append(Number(u.x)).Append('/').Append(Number(u.z)).Append('/').Append(u.luck);
             }
 
-            // 岛形栅格化回米高度再折回运行时块数（÷ blockWorldHeight）：摘要值与迁移前逐字相同
-            // = 地形零漂移的证据（岛形数据与旧采样数组表达同一场地）。
+            // 岛形栅格化回米高度再折回运行时块数（÷ blockWorldHeight）：摘要以块数表达
+            // = 地形零漂移的证据（与冻结快照对账）。
             int solid = 0, total = 0;
             long digest = 0;
             List<float> heights = TerrainShapeRasterizer.ToHeights(p.terrain, p.sizeX, p.sizeZ);

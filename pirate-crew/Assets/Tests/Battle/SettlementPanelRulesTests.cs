@@ -6,10 +6,9 @@ namespace PirateCrew.UI.Tests
     /// <summary>
     /// <see cref="SettlementPanelRules"/> 纯规则测试（无头验证台可跑：不碰 MonoBehaviour/UI）。
     ///
-    /// 【为什么值得测】"结算面板显示哪几行"原来是 <c>BattleHud.ShowSettlement</c> 里的一串 <c>if</c>，
-    /// 只有跑起来、开一局战役、看面板才知道对不对。抽成纯规则后，**行集合与顺序**都被断言钉住——
-    /// 顺序尤其重要（评分 → 关卡 / 星级 / 招募 / 首通 这条顺序按旧实现逐字保持，
-    /// 改动会改变玩家看到的信息排列）。
+    /// 【为什么值得测】「结算面板显示哪几行」由纯规则算，**行集合与顺序**都被断言钉住——
+    /// 否则只能跑起来、开一局战役、看面板才知道对不对。顺序尤其重要
+    /// （评分 → 关卡 / 星级 / 招募 / 首通 这条顺序被改动就会改变玩家看到的信息排列）。
     /// </summary>
     [TestFixture]
     public class SettlementPanelRulesTests
@@ -73,7 +72,7 @@ namespace PirateCrew.UI.Tests
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    SettlementPanelRules.RowKind.Score,      // 旧实现把评分加在战役块之前 → 顺序不可变
+                    SettlementPanelRules.RowKind.Score,      // 评分加在战役块之前 → 顺序不可变
                     SettlementPanelRules.RowKind.Level,
                     SettlementPanelRules.RowKind.Stars,
                     SettlementPanelRules.RowKind.Unlock,

@@ -7,7 +7,7 @@ namespace PirateCrew.EditorTools.SceneKits
     ///
     /// 【为什么不做成自包含 prefab】这关的件直接以 FBX 本体充当 prefab：运行时材质补扫与
     /// 试点装配器（<c>PixelartChemPlantSetup</c>）的手调色是两套口径，合成一套要给整张图做
-    /// 逐材质对比，超出这次「统一件登记」的范围——等这张图重做时再收口成自包含 prefab。
+    /// 逐材质对比，超出「统一件登记」的范围——等这张图重做时再收口成自包含 prefab。
     ///
     /// 【入口】装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）经套件注册表调 <see cref="Bake"/>；
     /// 只对齐导入设置另有菜单 <c>PirateCrew/烘焙/化工厂合并件导入设置</c>（ChemPlantMergedImport）。

@@ -10,7 +10,7 @@ style_tokens —— 世界套件（WorldKit）统一风格参数，单一事实�
 
 契约文档（已归档）：docs/项目/归档/M4-世界化/大海域世界化.md §4（尺度契约见 §1，站面平直机制见 §4.2）。
 调色板真源：pirate-crew/Assets/Data/Palette/（共享核心板 pirate_palette.json + 域板 palette_<域>.json，
-分域两层体系见 docs/技术/资产管线/调色板.md）——本文件不再散写板内色值，槽位表按（域, 槽 id）引用。
+分域两层体系见 docs/技术/资产管线/调色板.md）——本文件不散写板内色值，槽位表按（域, 槽 id）引用。
 预览渲染与 FBX 参数出处：tools/blender/scene/build_scene_kit.py（样板）。
 """
 
@@ -19,7 +19,7 @@ import math
 import os
 
 # ---------------------------------------------------------------------------
-# 0. 尺度与网格纪律（docs/M4 §1）
+# 0. 尺度与网格纪律（大海域世界化 §1）
 # ---------------------------------------------------------------------------
 
 #: 1 Blender 单位 = 1 米 = 1 Unity unit。
@@ -59,7 +59,7 @@ POLY_BUDGETS = {
 #    · domain "core"                 = 共享核心板（跨关共用：墨线/金属/布缆/点缀/远景…）
 #    · domain "caribbean"/"chemplant" = 域板（palette_<域>.json，每关/每生物群系的地形风格档）
 #    标【板外】的槽尚未入板，暂留字面值；要收编先在共享核心板登记槽位。
-#    标【提】的槽为 M4 新增提案槽，Unity 侧表由协调者同步扩展。
+#    标【提】的槽为提案槽，Unity 侧表需同步扩展。
 # ---------------------------------------------------------------------------
 
 _PALETTE_DIR = os.path.join(
@@ -114,7 +114,7 @@ _SLOT_DECLS = {
     "Kit_Coral":      {"domain": "core", "slot": "CORAL", "roughness": 0.70},   # 珊瑚/贝彩点缀
     # 工业/废弃【提】——第三样板关「废弃化工厂」用（kit: tools/blender/scene/chemplant/）
     # —— 化工厂域板 CONCRETE/RUST/STEEL/GLASS/PAINT 族；Unity 侧同源表：
-    #    pirate-crew/Assets/Editor/WorldMapAssetSetBuilder.cs（Slots）
+    #    pirate-crew/Assets/Pixelart/Editor/PixelartChemPlantSetup.cs（SlotHex）
     "Kit_ConcreteLight": {"domain": "chemplant", "slot": "CONCRETE_LIGHT", "roughness": 0.84},
     "Kit_ConcreteMid":   {"domain": "chemplant", "slot": "CONCRETE_MID", "roughness": 0.84},
     "Kit_ConcreteDark":  {"domain": "chemplant", "slot": "CONCRETE_DARK", "roughness": 0.84},
@@ -155,8 +155,7 @@ _SLOT_DECLS = {
     "Kit_FarSail":    {"hex": "#E8E8E0", "roughness": 1.00},
 
     # ------------------------------------------------------------------
-    # 云端漫步 Cloud_* 自然物槽（2026-11-22 从 CloudSea 材质 _BaseColor 反推恢复；
-    # 这批槽此前只在工作区、未入库，色卡表被回退后整块丢失）。
+    # 云端漫步 Cloud_* 自然物槽（色值从 CloudSea 材质的 _BaseColor 反推）。
     # ------------------------------------------------------------------
     "Cloud_Black":      {"hex": "#20242A", "roughness": 0.80},
     "Cloud_Blue":       {"hex": "#A8C4DD", "roughness": 0.80},
@@ -254,7 +253,9 @@ def slot(name):
 
 
 # ---------------------------------------------------------------------------
-# 2. 站面平直机制（docs/M4 §4.2）
+# 2. 站面平直机制（大海域世界化 §4.2）
+#    现役：archipelago / marine kit 导出前调用；Unity 侧无运行期碰撞消费者，
+#    manifest 由 SceneAssetManifestBuilder 随件收集。
 # ---------------------------------------------------------------------------
 
 def check_standable_boxes(boxes, asset_name=""):
@@ -283,7 +284,7 @@ def check_standable_boxes(boxes, asset_name=""):
 def write_standable_manifest(asset_name, boxes, fbx_path):
     """把站面 box 表写为 <FBX同目录>/<资产名>.standable.json。返回 JSON 路径。
 
-    Unity 侧 WorldMapAssetBuilder 按 manifest 生成 BoxCollider（视觉自由、碰撞平直两解耦）。
+    Unity 侧由场景资产清单随件收集（视觉自由、碰撞平直两解耦）。
     """
     check_standable_boxes(boxes, asset_name)
     out = os.path.join(os.path.dirname(os.path.abspath(fbx_path)), asset_name + ".standable.json")

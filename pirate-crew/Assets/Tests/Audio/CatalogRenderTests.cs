@@ -43,8 +43,8 @@ namespace PirateCrew.Tests.Audio
         [Test]
         public void Catalog_EveryEnumValueIsRegistered()
         {
-            // 逐枚举成员对账（而非"行数 = 最大值+1"）：SfxId 编号允许有历史空洞
-            // （已删音效的编号不复用），稠密假设会在删条目时误报。
+            // 逐枚举成员对账（而非"行数 = 最大值+1"）：SfxId 编号允许空洞
+            // （不复用已删编号），稠密假设会在删条目时误报。
             SfxId[] ids = (SfxId[])Enum.GetValues(typeof(SfxId));
             Assert.That(SfxCatalog.All.Length, Is.EqualTo(ids.Length),
                 "SfxCatalog 行数应与 SfxId 成员数一致");

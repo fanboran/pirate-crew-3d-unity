@@ -21,19 +21,18 @@ namespace PirateCrew.EditorTools.BuildSystem
     /// </list>
     /// 代价是清单改动要重编译——对「一版加几个场景」的频率来说可以忽略。
     ///
-    /// 【与 Build Settings 的关系】<b>构建时不再读写 <c>EditorBuildSettings</c></b>：场景列表经
+    /// 【与 Build Settings 的关系】<b>构建时不读写 <c>EditorBuildSettings</c></b>：场景列表经
     /// <c>BuildPlayerOptions.scenes</c> 显式传给 <c>BuildPipeline.BuildPlayer</c>。这样做的两个理由：
     /// ① 本机 batchmode 下 <c>EditorBuildSettings.scenes</c> 的 API 写入不落盘（已有事故记录，
-    /// 见 <c>Assets/Editor/ToonPilotSetup.cs</c> 的注释——该装配器已随 ToonPilot 场景退役，
-    /// 但事故教训仍适用于所有 batchmode 写 Build Settings 的路径），显式传参天然绕开这个坑；
+    /// 显式传参天然绕开这个坑）；
     /// ② Build Settings 是「编辑器里按 Play 想看什么」的列表，而发行包范围由这里单独裁决——
     /// 两者诉求可以不同，所以不该共用一个列表。
     /// 想让 Build Settings 与这里一致时用菜单 <c>PirateCrew/Build/同步 Build Settings…</c>（显式动作，不是副作用）。
     ///
-    /// 【编辑器登记集单一真源（2026-09-28 UI 重构 W1C 收口）】三个场景装配器
-    /// （SceneSetup / ManagementSceneSetup / BattleSceneSetup）历史上各持硬编码清单互写
-    /// Build Settings——UIShowcase 被砍四次的根因（BattleSceneSetup 残留 5 场景表最凶）。
-    /// 现统一走 <see cref="EditorRegistrationScenes"/>，并由
+    /// 【编辑器登记集单一真源】三个场景装配器
+    /// （SceneSetup / ManagementSceneSetup / BattleSceneSetup）一律经
+    /// <see cref="EditorRegistrationScenes"/> 写 Build Settings，不许自带清单——
+    /// 三处硬编码互写会互相覆盖，把 UIShowcase 剔出。由
     /// <c>Assets/Tests/Battle/BuildScenesContractTests</c> 钉住。
     /// </summary>
     public static class BuildScenes
@@ -159,9 +158,9 @@ namespace PirateCrew.EditorTools.BuildSystem
         /// 显式传 <see cref="ReleaseSet"/>，不读 EditorBuildSettings。
         /// **场景装配器的唯一写表出口**：SceneSetup / ManagementSceneSetup / BattleSceneSetup
         /// 的 RegisterBuildSettings 一律调 <see cref="EditorRegistrationScenes"/>，不许自带清单
-        /// （三处硬编码互相覆盖砍掉 UIShowcase 四次的教训，2026-09-28 收口）。
-        /// 【2026-10-05 走查】曾按仅发行集登记，场景装配链每次重建都把 Build Settings 里的
-        /// 调试场/出图试点剔掉——「角色镜头调试场」启动器报「场景不存在或未加入 Build Settings」。
+        /// （否则三处硬编码互相覆盖会把 UIShowcase 剔出）。
+        /// 必须登记开发集而非仅发行集：装配链每次重建都会重写 Build Settings，只登记发行集会把
+        /// 调试场/出图试点剔掉，「角色镜头调试场」启动器会报「场景不存在或未加入 Build Settings」。
         /// </summary>
         public static string[] EditorRegistrationSet()
         {

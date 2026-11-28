@@ -393,8 +393,8 @@ def is_canonical(palette):
 def validate_palette(palette):
     """结构性校验；返回 (errors, warnings) 两个字符串列表。
 
-    色数不设任何区间检查——创始人 2026-09-29 裁决取消「全局锁色数」机制后，
-    板的职能是取色令牌真源（UI 换装/材质取色），不再服务纹理量化锁板。"""
+    色数不设任何区间检查——板的职能是取色令牌真源（UI 换装/材质取色），
+    不服务纹理量化锁板。"""
     errors, warnings = [], []
 
     seen_id, seen_hex = {}, {}

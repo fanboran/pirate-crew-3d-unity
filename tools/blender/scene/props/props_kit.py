@@ -13,7 +13,7 @@
   同族三档差由 §2.1 明度纪律(亮:中:暗 ≈ 1:0.75:0.5)承担——逐件配对表见 props/README.md;
 - 面数预算:prop ≤3000 tri / prop_small ≤600 tri(ST.POLY_BUDGETS;RockM/RockFlat/Driftwood/CrateStack/
   RuinColumnBroken 按任务书"升 prop"档);
-- 道具无站面 manifest、无碰撞(纯视觉,WorldMapComposer 统一摆)。
+- 道具无站面 manifest、无碰撞(纯视觉,由场景装配统一摆)。
 
 复现(仓库根 F:/VSCode/pirate-crew-3d-unity/ 执行):
     "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \

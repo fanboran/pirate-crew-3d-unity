@@ -5,11 +5,11 @@
 CloudFieldGeometry.cs）已过审的 11 朵环形 blob 云田（主角云 + 第一环 4 + 第二环 6，
 暖白 / 淡金按高度分带），本脚本把它**逐行移植**到 Blender：伪随机哈希逐位复刻
 （LowpolyHash 是纯 uint32 位运算）、布局 / blob 结构 / 削平 / 抖动 / 分带全部照抄
-C# 实现，几何与旧视觉一致（顶点误差仅来自 float32→double 的三角函数精度，< 1e-4 m）。
+C# 实现，几何与 C# 实现一致（顶点误差仅来自 float32→double 的三角函数精度，< 1e-4 m）。
 
 【碰撞不在本件】可站 / 落水判定走逻辑层地形数据（BattleTerrainView 运行时按
-terrain 逐格生成 BoxCollider），视觉件零碰撞职责；第二环 6 朵的可站面随本批次
-补进 golden 的 terrain 段（tools/level-design/patch_cloud_ring2.py）。
+terrain 逐格生成 BoxCollider），视觉件零碰撞职责；第二环 6 朵的可站面
+补在 golden 的 terrain 段（tools/level-design/patch_cloud_ring2.py）。
 
 【坐标口径】C# 几何在 Unity 世界系（云场中心 = 原点）；映射 Unity(x,y,z) →
 Blender(x,−z,y)（与 export_fbx + bakeAxisConversion 链一致，保定向，面绕序原样保留）。
@@ -17,6 +17,7 @@ Unity 侧实例摆 (20, 0, 15)（bakedPieces 现值，不动）。
 
 【产物】（重跑幂等覆盖）
     Assets/Art/Models/SceneKit/CloudWalk.fbx    2 节点（WarmWhite / PaleGold 两槽）
+    **这是现役第 1 关同路径资产——重跑会覆盖它，不要跑。**
     docs/images/level-islands/cloud_field-{top,front34,side}
 """
 
@@ -38,14 +39,13 @@ ASSET = "CloudWalk"
 FBX_DIR = os.path.join(_ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
 IMG_DIR = os.path.join(_ROOT, "docs", "images", "level-islands")
 
-# 材质 = 旧运行时槽的同名同色翻译（槽名出处：LowpolyStageBuilder.cs 的 SlotColor）。
-# 【色值已退役】槽名保留（split_by_height 的两条分带路径不变），但基色以
-# Assets/Art/Materials/Lowpoly/ 下的 .mat 为准——2026-10-07 创始人裁决"云彩应该是白色"：
-# WarmWhite = 纯白 #FFFFFF、PaleGold = #F2F2F2 微灰白（分带靠明度，不发黄），色带档 4。
+# 材质 = 运行时槽名的同名翻译（槽名出处：LowpolyStageBuilder.cs 的 SlotColor）。
+# 槽名保留（split_by_height 的两条分带路径不变），基色以
+# Assets/Art/Materials/Lowpoly/ 下的 .mat 为准：WarmWhite = #EDF4FB（冷白）、
+# PaleGold = #FFFFFF（分带靠明度，不发黄），色带档 4。
 SLOTS = [
-    # 2026-11-09 地图审计：分带方向修正为"顶白、底冷"（旧值两个都近白，
-    # 实拍读作白顶白墙）。运行时基色单源仍是 Assets/Art/Materials/Lowpoly/*.mat，
-    # 这里只服务 Blender 预览，两处必须同步。
+    # 分带方向为"顶白、底冷"（两档都近白会在实拍里读作白顶白墙）。运行时基色单源
+    # 仍是 Assets/Art/Materials/Lowpoly/*.mat，这里只服务 Blender 预览，两处必须同步。
     ("Lowpoly_CloudWarmWhite", "#EDF4FB"),
     ("Lowpoly_CloudPaleGold", "#FFFFFF"),
 ]
@@ -155,10 +155,10 @@ def make_platform_ellipse(index, center, ang, radius_x, radius_z, top_y, min_hal
 def layout(seed_ignored=None):
     """布局：确定性云台面表（主角云 + 环1 ×4 + 环2 ×6，共 11 朵）。
 
-    【散开布局（创始人 2026-10-07 裁决"云朵均匀分布、散开、尽量不相互遮挡"）】
-    环1 从正方位（0/90/180/270°）转到斜方位（45/135/225/315°）且半径 6.5→10.5——
-    旧布局环1 云嵌进主角云 3.5m、与环2 间隙不足；环2 改椭圆（x 半径 16 / z 半径 11.5，
-    场地 40×30 的 z 向没余量）向东西散开。高度随方位重排：45° 机位视线朝 +x+z，
+    【散开布局（云朵均匀分布、散开、尽量不相互遮挡）】
+    环1 在斜方位（45/135/225/315°）、半径 10.5——正方位、半径 6.5 会让环1 云嵌进
+    主角云 3.5 m、与环2 间隙不足；环2 用椭圆（x 半径 16 / z 半径 11.5，
+    场地 40×30 的 z 向没余量）向东西散开。高度随方位定：45° 机位视线朝 +x+z，
     **视线走廊侧（东北/东南）一律低位 2.5**，制高点 7.5 放西北 135°（视线侧后方，永不盖人）、
     西南 225° 放 6.5 中继（在视线近侧但不切主角云，投影遮挡判定全项预验 7 单位 0% 遮挡）。
     """
@@ -196,8 +196,8 @@ def add_cloud_blob(target, center, radius, squash, lat_rings, lon_segments,
         ring = []
         for s in range(lon_segments):
             a = math.pi * 2.0 * s / lon_segments
-            # 【抖动 ±4%】原 C# 件 ±8%（翻译期逐位复刻）；2026-10-07 创始人裁决"云朵不均
-            # 更均匀一点"——金白分带边界与轮廓的犬牙来自径向抖动，减半后斑块与剪影都齐整。
+            # 【抖动 ±4%】C# 件是 ±8%；金白分带边界与轮廓的犬牙来自径向抖动，
+            # 减半后斑块与剪影更齐整。
             jitter = 1.0 + 0.04 * signed_hash(seed, r * 37 + s, salt)
             ring.append((center[0] + math.cos(a) * radius * rr * jitter, y,
                          center[2] + math.sin(a) * radius * rr * jitter))
@@ -235,7 +235,7 @@ def compose_cloud(warm_buf, gold_buf, p, seed):
     blob_count = 5 if p["hero"] else (4 if half > 3.6 else 3)
     temp = MeshBuffersPy()
 
-    # 【2026-11-09 地图审计·形状层】分段数上调：7/9 段在近景读作六边形石台，
+    # 【形状】分段数：7/9 段在近景读作六边形石台，
     # 9/11 段 + 下面的边缘云球让剪影读作"云"而不是"削平的石块"。三角面预算仍很低。
     add_cloud_blob(temp, (p["cx"], top_y - r0 * 0.32, p["cz"]),
                    r0, 0.55, 5, 11 if p["hero"] else 9, seed, 1, base_y, top_y)
@@ -254,11 +254,11 @@ def compose_cloud(warm_buf, gold_buf, p, seed):
     add_cloud_blob(temp, (p["cx"], base_y + 0.7, p["cz"]),
                    r0 * 0.82, 0.5, 4, 9, seed, 19, base_y, top_y)
 
-    # 【2026-11-09 地图审计·边缘云球】沿台面轮廓一圈小球，圆心略低于台面、
+    # 【边缘云球】沿台面轮廓一圈小球，圆心略低于台面、
     # 半径外鼓——只改剪影与侧壁的云絮感，顶部仍被 flat_top_y 削平，
     # 不抬高站立面、不改变可站范围（碰撞在逻辑地形，不在这份视觉件）。
-    # 【第三轮修正】上一版 9–12 个小球圆心贴顶面，PostLine 的剪影描边把每颗都描成
-    # 台面上的"鹅卵石"。改成 6/8 颗**大而低**的云球（顶面以下 0.6 m、半径 1.0–1.3），
+    # 9–12 个小球圆心贴顶面时，PostLine 的剪影描边会把每颗都描成
+    # 台面上的"鹅卵石"；6/8 颗**大而低**的云球（顶面以下 0.6 m、半径 1.0–1.3）
     # 只把侧壁剪影读成云絮，不碰台面，描边也只落在侧壁轮廓上。
     rim_count = 8 if p["hero"] else 6
     for j in range(rim_count):
@@ -290,15 +290,15 @@ def split_by_height(source, below, above, threshold_y):
 def compose_distant_towers(warm, gold):
     """远景云塔（纯视觉、竞技场外）：给探针/战斗镜头一个地平线层次。
 
-    【2026-11-09 地图审计】原图只有 11 朵可玩云台，背景是空的天空/海面，
+    【云塔】11 朵可玩云台之外的背景原只有天空/海面，
     近景云台像"白纸片贴在纯色背景上"。这圈云塔放在半径 48–74 m（可玩区
     40×30 m 之外），高度 1.5–7 m，只进视觉 FBX，不参与碰撞与逻辑地形。
     材质仍走 WarmWhite/PaleGold 两槽（按高度分带），不需要新材质。
     """
     for i in range(8):
         ang = i * (math.pi * 2.0 / 8.0) + 0.18 * signed_hash(900, i, 301)
-        # 2026-11-09 第二轮：48–74 落在探针镜头（可见 22.5 m）之外，等于白加；
-        # 收到 34–54（仍在 40×30 竞技场外），探针背景能看见一层云塔。
+        # 半径 34–54：48–74 落在探针镜头（可见 22.5 m）之外，等于白加；
+        # 34–54 仍在 40×30 竞技场外，探针背景能看见一层云塔。
         dist = 34.0 + 20.0 * hash01(900, i, 302)
         cx = math.cos(ang) * dist
         cz = math.sin(ang) * dist

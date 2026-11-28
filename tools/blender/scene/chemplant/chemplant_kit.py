@@ -3,7 +3,8 @@
 
 风格/参数唯一来源：style_tokens.py（ST.SLOTS / print_stats / export_fbx / PREVIEW_*）——
 本脚本不散写色值、粗糙度、导出参数；工业槽位（Kit_Concrete*/Kit_Rust*/Kit_Steel*/Kit_GlassDark/
-Kit_PaintYellow）见 ST.SLOTS 的「工业/废弃【提】」段，Unity 侧同源表 = WorldMapAssetSetBuilder.Slots。
+Kit_PaintYellow）见 ST.SLOTS 的「工业/废弃【提】」段，Unity 侧同源表 =
+pirate-crew/Assets/Pixelart/Editor/PixelartChemPlantSetup.cs（SlotHex）。
 
 【硬口径】
 - 1 单位 = 1 米，Z 朝上；每件原点 = 落地接触面中心、底面 Z=0，整体向上生长，X/Y 居中；
@@ -51,7 +52,7 @@ LEVEL_W, LEVEL_H = 1920, 1080  # 场地成品图（块边长 2 → 艺术画布 
 PIXEL_BLOCK = 2              # 像素块边长（屏幕像素；与 PixelartCameraRig.PixelScaleDefault 同值）
 CULL_BACKFACES = True        # 预览是否按实机口径剔背面（像素路径物体 pass 单面渲染）
                              # 【为什么默认开】Cycles 默认双面渲染：任何**朝向朝内/开壳**的面在预览里
-                             # 照常可见，进实机却因背面剔除变成"透视洞"（冷却塔 2026-09-29 实测：
+                             # 照常可见，进实机却因背面剔除变成"透视洞"（冷却塔实机实测：
                              # 预览是实心塔、实机是镂空壳）。开这一档，预览才会提前暴露这类缺陷。
 PIXEL_STEPS = 0              # 全图色阶量化档数（0 = 只像素化不做量化；>1 才挂 Posterize 节点）
                              # 【为什么默认关】游戏里的色带作用在**光照**上、逐物体量化；
@@ -64,7 +65,7 @@ GAME_WIDE_M = 28.0           # 像素化路径"广角"可见米数锚（Pixelart
 EXPOSURE_LEVEL = -0.45       # 场地成图曝光补偿（浅色砼在暖 key 下会糊到近白，压一档）
 EXPOSURE_KIT = -0.10         # 分件预览（影棚中性档，与其它 kit 预览一致）
 
-# 槽上限：分件 12（本 kit 件是**关卡美术**，不是 WorldKit 换装单元——8 槽纪律针对随海图换装的
+# 槽上限：分件 12（本 kit 件是**关卡美术**，不是 WorldKit 换装单元——8 槽纪律针对随世界图换装的
 # kit；本 kit 里锈/砼/钢多档共存正是"废弃质感"的载体，故显式放宽并记录实际值）；总装件 20（一整关）
 LEVEL_SLOT_LIMIT = 20
 PIECE_SLOT_LIMIT = 12
@@ -152,11 +153,11 @@ def join_to_object(acc, obj_name, mats):
             bf.smooth = sm
         except ValueError:
             pass
-    # 【不跑 recalc_face_normals，2026-09-29 实机实测】它对本 kit 大量存在的**开口面**（壳体/盘/条）
+    # 【不跑 recalc_face_normals，实机实测】它对本 kit 大量存在的**开口面**（壳体/盘/条）
     # 是启发式的：会把整片翻成朝内 ⇒ 实机（像素路径物体 pass，剔背面）直接变成"透视洞"，
     # 而 Blender 双面渲染与 recalc 前的作者朝向都看不出来（塔壳/罐体/球罐/烟囱/地面水池全中过）。
-    # 改为**按构造保证外法线**：loft / fan / annulus / cyl / sphere_shell / patch_poly / wall_seg
-    # 的绕序已逐条核对；sbox 的面表已按右手定则改写。新增图元请照此自查（预览用
+    # 做法是**按构造保证外法线**：loft / fan / annulus / cyl / sphere_shell / patch_poly / wall_seg
+    # 的绕序已逐条核对；sbox 的面表按右手定则写。新增图元请照此自查（预览用
     # `--double-sided` 关掉剔除可看双面效果，默认按实机口径剔背面）。
     bm.to_mesh(me)
     bm.free()
@@ -215,7 +216,7 @@ def make_materials():
 # ============================================================================
 
 def sbox(acc, c, s, mat, rot=None):
-    """盒体（rot = XYZ 欧拉弧度，可倾斜；闭合体，法线由 recalc 收口）。"""
+    """盒体（rot = XYZ 欧拉弧度，可倾斜；闭合体，面表按右手定则写外法线）。"""
     hx, hy, hz = s[0] * .5, s[1] * .5, s[2] * .5
     m = mathutils.Euler(rot if rot else (0.0, 0.0, 0.0), 'XYZ').to_matrix()
     pts = []
@@ -224,12 +225,12 @@ def sbox(acc, c, s, mat, rot=None):
             for dz in (-hz, hz):
                 v = m @ Vector((dx, dy, dz))
                 pts.append((c[0] + v.x, c[1] + v.y, c[2] + v.z))
-    # 面表按**右手定则**写对（外法线）：本 kit 不再靠 recalc_face_normals 兜朝向，见 join_to_object 注释
+    # 面表按**右手定则**写对（外法线）：本 kit 不靠 recalc_face_normals 兜朝向，见 join_to_object 注释
     acc.add(pts, [(1, 3, 2, 0), (6, 7, 5, 4), (4, 5, 1, 0), (3, 7, 6, 2), (2, 6, 4, 0), (5, 7, 3, 1)], mat)
 
 
 def cyl(acc, p0, p1, r0, r1, sides, mat, cap0=True, cap1=True, smooth=True):
-    """圆台/圆柱杆（休闲化：最低 16 段 + 平滑侧面，不再是棱面杆）。"""
+    """圆台/圆柱杆（休闲化：最低 16 段 + 平滑侧面，不是棱面杆）。"""
     sides = max(int(sides), 16)
     d = Vector(p1) - Vector(p0)
     if d.length < 1e-6:
@@ -274,8 +275,8 @@ def ring_pts(cx, cy, r, z, sides, phase=0.0, roff=None):
 def loft(acc, rings, matf, cap_bot=None, cap_top=None, smooth=False):
     """环放样：rings 自下而上、俯视逆时针；matf(band, sector) → 槽名。
     smooth=True = 平滑着色（弧面用）：实机三档色带下，平滑法线让色带沿曲面**连续弯**，
-    逐面 flat 则每面各落一档（竖直曲面上就是逐面跳档）。创始人 2026-09-29：
-    「圆柱形建筑要不在弧形面上精准使用一下细分曲面」。"""
+    逐面 flat 则每面各落一档（竖直曲面上就是逐面跳档）。口径：
+    「圆柱形建筑要在弧形面上精准使用一下细分曲面」。"""
     n = len(rings[0])
     for k in range(len(rings) - 1):
         a, b = rings[k], rings[k + 1]
@@ -563,8 +564,8 @@ def weeds(acc, cx, cy, n, seed, spread=1.2, mat_a='Kit_CpGrass', mat_b='Kit_CpMo
           hmin=0.25, hmax=0.75):
     """荒草/灌木丛：低多边形圆球簇（休闲化）。
 
-    旧实现是 4 根薄板草叶，在像素管线里会被描成黑刺、在近景读成锯齿；
-    现在每簇两颗半埋圆球，圆润、无尖角，和合并场地的新草丘同一语言。
+    4 根薄板草叶在像素管线里会被描成黑刺、在近景读成锯齿；
+    每簇两颗半埋圆球，圆润、无尖角，和合并场地的新草丘同一语言。
     """
     rng = random.Random(seed)
     for i in range(n):
@@ -1085,7 +1086,7 @@ def build_stack(acc, dress=True):
 
 def build_cooling_tower(acc, dress=True):
     """冷却塔：双曲面壳（棱槽）h=22、r 底 8.0→喉 4.8→顶 5.6；底部 12 腿架空、壳内暗色。"""
-    S = 40                                   # 弧面细分（创始人 2026-09-29：弧面要圆）
+    S = 40                                   # 弧面细分（弧面要圆）
     h, r0, rt, rtop = 22.0, 8.0, 4.8, 5.60
     zs = [2.60, 4.0, 6.0, 9.0, 12.0, 15.0, 18.0, 20.5, h]
 
@@ -1097,10 +1098,10 @@ def build_cooling_tower(acc, dress=True):
         return rt + (rtop - rt) * (u ** 1.6)
 
     rs = [_rr(z) for z in zs]
-    # 【实机口径修正 2026-09-29，两轮实测】壳体**不做周向棱槽**：在近似竖直的曲面上，
+    # 【实机口径，两轮实测】壳体**不做周向棱槽**：在近似竖直的曲面上，
     # 任何幅度的交替半径都会让相邻扇区的法线差几度，而像素路径的漫反射只有三档 ⇒
     # 相邻扇区互相翻档，读成"棋盘格"（±5.5%）乃至"镂空壳"（±1.5%）；Blender 的连续渲染看不出这个。
-    # 改法照厂房压型墙的成功做法：壳体光滑，装饰改成**外凸细肋条**（见下方 ribs），
+    # 做法照厂房压型墙的成功做法：壳体光滑，装饰做成**外凸细肋条**（见下方 ribs），
     # 肋条自身是单一面朝向、只落一档色，不参与翻档。
     roff = None
 
@@ -1112,7 +1113,7 @@ def build_cooling_tower(acc, dress=True):
         return patch_matf('Kit_ConcreteLight', 111, 'Kit_ConcreteMid', rate=6,
                           light='Kit_ConcreteLight')(band, sector)
 
-    # 【闭合实体，2026-09-29 实测】壳体必须**双壁 + 顶口环盖 + 底环盖**闭合成实体：
+    # 【闭合实体，实测】壳体必须**双壁 + 顶口环盖 + 底环盖**闭合成实体：
     # 单面开壳（只有外壁）在 `recalc_face_normals` 下判不准朝向——实机剔背面后塔身成"镂空壳"
     # （Blender 双面渲染完全看不出来）。闭合体的法线收口是确定的，这才是可判的。
     rings = [ring_pts(0, 0, r, z, S, roff=roff) for r, z in zip(rs, zs)]
@@ -1347,7 +1348,7 @@ def build_fence(acc, toppled=False):
         sbox(acc, (px, 0.0, 0.20), (0.5, 0.5, 0.40), 'Kit_ConcreteMid')
         lean = -0.10 if k == 2 else 0.0
         sbox(acc, (px, 0.0, 1.30), (0.10, 0.10, 2.20), 'Kit_Rust', rot=(lean, 0.0, 0.0))
-    # 【实机口径修正 2026-09-29】横杆/竖条由 Rust 压到 RustDark：实机里长杆上的亮锈橙太抢眼
+    # 【实机口径】横杆/竖条由 Rust 压到 RustDark：实机里长杆上的亮锈橙太抢眼
     # （连成排的围栏把整片场地染成橙色），暗锈更贴"多年失修"。
     for z in (0.55, 2.20):
         sbox(acc, (0.0, 0.0, z), (L, 0.07, 0.07), 'Kit_RustDark')

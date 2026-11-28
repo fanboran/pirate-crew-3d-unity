@@ -17,14 +17,13 @@ namespace PirateCrew.EditorTools.BuildSystem
     ///   <item>脚本是**真源**：每个字段为什么取这个值，理由写在字段旁的注释里，可以 review。</item>
     ///   <item>CI 需要它：干净机器上的 ProjectSettings 必须由脚本收敛到同一状态，否则「CI 绿」不代表本地行为。</item>
     /// </list>
-    /// 唯一需要人手的例外：<c>bundleVersion</c> 已经与 <see cref="BuildVersion.Current"/> 对齐
-    /// （<c>ProjectSettings/ProjectSettings.asset</c> 里手改成 0.1.0），本类只负责把它**写回**同一值并校验，
+    /// <c>bundleVersion</c> 以 <see cref="BuildVersion.Current"/> 为准：本类把它**写回**同一值并校验，
     /// 不指望人来维持。
     ///
     /// 【与 ReleaseGate 的关系】<c>Assets/Editor/ReleaseGate.cs</c> 也写图标与版本，两者重叠但语义不同：
     /// 它写的是「一次性发布资产」（程序化画图标 PNG），本类写的是「每次构建都要成立的配置」。
-    /// 两者图标指向同一张 <c>Assets/Art/Textures/AppIcon.png</c>，所以先后顺序不影响结果；
-    /// **版本号是冲突点**（ReleaseGate 的常量是旧值 1.0.0，重跑会把 bundleVersion 回写）——已登记给主控，本轨道不改它。
+    /// 两者图标指向同一张 <c>Assets/Art/Textures/AppIcon.png</c>、版本号同源
+    /// （<see cref="BuildVersion.Current"/>），所以先后顺序不影响结果。
     /// </summary>
     public static class PlayerPreset
     {
@@ -49,7 +48,7 @@ namespace PirateCrew.EditorTools.BuildSystem
 
         /// <summary>
         /// 默认全屏模式。<c>FullScreenWindow</c>（无边框全屏）取的是项目既有行为
-        /// （<c>fullScreenMode: 1</c>），改成独占全屏会改变已有玩家的切屏体验，不在本次范围内。
+        /// （<c>fullScreenMode: 1</c>），改成独占全屏会改变玩家的切屏体验，故不采用。
         /// </summary>
         public const FullScreenMode ScreenMode = FullScreenMode.FullScreenWindow;
 

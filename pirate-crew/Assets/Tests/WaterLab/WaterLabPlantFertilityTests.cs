@@ -46,7 +46,7 @@ namespace PirateCrew.WaterLab.Tests
                 Assert.That(ReplicaPlantSystem.MenuFertilityField.GetFertility(1, 3), Is.EqualTo(31f / 63f).Within(1e-6f));
                 Assert.That(ReplicaPlantSystem.MenuFertilityField.GetFertility(1, 1), Is.EqualTo(0f).Within(1e-6f));
 
-                // 装载后 SnapshotGroundField 直读该场（不再回退恒 1）
+                // 装载后 SnapshotGroundField 直读该场（有数据时不回退恒 1）
                 var ground = new ReplicaPlantSystem.SnapshotGroundField();
                 ground.GetCell(1, 1, out _, out float frt, out _, out _);
                 Assert.That(frt, Is.EqualTo(0f).Within(1e-6f), "装载后肥力应来自数据场而非恒 1");

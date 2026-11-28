@@ -4,13 +4,13 @@ namespace PirateCrew.Battle.Tests
 {
     /// <summary>
     /// InteractionRules 测试 = 交互操作契约 §A/§C 的可执行形式：
-    /// 两态状态机迁移表（T1–T8）与 Esc 矩阵逐条钉死。
+    /// 两态状态机转移表（T1–T8）与 Esc 矩阵逐条钉死。
     /// </summary>
     [TestFixture]
     public class InteractionRulesTests
     {
         // ------------------------------------------------------------------
-        // 迁移表（交互操作契约 §A：T1–T8）
+        // 转移表（交互操作契约 §A：T1–T8）
         // ------------------------------------------------------------------
 
         [Test]

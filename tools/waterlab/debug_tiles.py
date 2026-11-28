@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """解码 WaterLab 水面 PS 的 3x3 诊断格（`PC3D_WATERLAB_OCEAN_DEBUG=1`）。
 
-出图链写 PNG 时做了显示编码（r48-dbg 实测为标准 sRGB 曲线）。直接拿 PNG 字节/255
+出图链写 PNG 时做了显示编码（实测为标准 sRGB 曲线）。直接拿 PNG 字节/255
 当线性值会得到「幻影相机」：LabCamera 真值 (10.019, 26.265, 21.019) 被读成
-(21.2, 43.2, 27.0)，1920x1080 被读成 2923x2249——第十八轮「相机常量异常」的根因。
-本工具先按 sRGB EOTF 反解，再按 shader 内的编码式还原物理量。
+(21.2, 43.2, 27.0)，1920x1080 被读成 2923x2249。本工具先按 sRGB EOTF 反解，
+再按 shader 内的编码式还原物理量。
 
 用法：
   python tools/waterlab/debug_tiles.py <png> [<png> ...]
@@ -39,7 +39,7 @@ def decode(med_rgb, encoding):
     if encoding == "pow22":
         return pow22_to_linear(u)
     if encoding == "srgb2":
-        # r58-dbg 实测：PNG 字节是 sRGB(sRGB(shader 值))——单次反解会再次得到
+        # 实测：PNG 字节是 sRGB(sRGB(shader 值))——单次反解会再次得到
         # 「幻影相机 (32,48,14) / 2902x2210」，两次反解才回到 (31.8,34.2,0)/1920x1080。
         return srgb_to_linear(srgb_to_linear(u))
     return srgb_to_linear(u)

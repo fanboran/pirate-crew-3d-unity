@@ -85,8 +85,8 @@ namespace PirateCrew.Tests
         [Test]
         public void Publish_MethodGroup_TInferredFromChannel()
         {
-            // 字符串键时代方法组无法推断 T（契约文档 §0），类型化频道把频道与处理器锁定到同一个 T
-            // 后方法组可以直接推断——这是调用点清扫时"删掉 <T> 即完成迁移"的语义基础。
+            // 类型化频道把频道与处理器锁定到同一个 T，方法组因此可直接推断 T
+            // （字符串键下推断不出）。
             EventBus.Subscribe(IntChannel, OnPayload);
 
             EventBus.Publish(IntChannel, 5);
@@ -330,7 +330,7 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // 动态逃生口（迁移期内供订阅表驱动型系统过桥）
+        // 动态逃生口（供订阅表驱动型系统过桥）
         // ------------------------------------------------------------------
 
         [Test]

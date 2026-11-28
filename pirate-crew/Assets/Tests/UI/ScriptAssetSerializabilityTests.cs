@@ -14,13 +14,9 @@ namespace PirateCrew.Tests
     ///
     /// 【它在防什么】Unity 的脚本-资产映射规则是硬的：**一个 .cs 一个 MonoScript，类名必须等于文件名，
     /// 且类不能嵌套**。违反它不会编译报错，代价是引擎在**序列化环节**才翻脸：
-    ///   · 存 Prefab 直接失败——`You are trying to save a Prefab that contains the script
-    ///     'SketchSeparator/WavyLineGraphic', which does not derive from MonoBehaviour. This is not allowed.`
-    ///   · 场景/构建产物重新加载时该组件还原不回来——**分隔线静默消失，不报错、不留日志**。
-    /// 本项目真实踩过：`WavyLineGraphic` 嵌在 `SketchSeparator` 里，直到做场景 Prefab 化、
-    /// 引擎拒绝给它存 Prefab 才暴露；而那时的 MainMenu / LevelSelect 里已经躺着 3 个
-    /// 还原不回来的失效组件。另一处 `SketchSliderGraphic` 与宿主同文件（名字不匹配），
-    /// 属同一类问题，只是还没被存进场景。
+    ///   · 存 Prefab 直接失败——嵌在宿主类里的 graphic 组件不能作为 MonoBehaviour 存盘；
+    ///   · 场景/构建产物重新加载时该组件还原不回来——**组件静默消失，不报错、不留日志**。
+    /// 所以必须在源头用反射 + AssetDatabase 拦住，而不是等引擎在序列化环节翻脸。
     ///
     /// 【为什么用反射 + AssetDatabase 而不是正则扫源码】"类名 = 文件名"这件事的权威定义在
     /// MonoScript 的映射里，不在文本里——正则可以找出"嵌套类"，但找不出"同文件不同名"，
@@ -36,12 +32,11 @@ namespace PirateCrew.Tests
         static readonly string[] ScriptRoots = { "Assets/Scripts", "Assets/Editor" };
 
         /// <summary>
-        /// **棘轮白名单：已知存量违规，冻结不再增长。**
+        /// **棘轮白名单：登记已知存量违规，冻结不再增长。**
         ///
         /// 这不是"允许"，是"登记在案的债"：列表里的类型确实不满足 Unity 的脚本-资产映射规则，
         /// 只是在当前工程里它们要么不进场景、要么只在运行期挂（详见逐条理由）。
-        /// 一次性清掉它们的代价与收益不成比例（其中两个 <c>ToastFader</c> 同名重复，谁留谁删是设计决定），
-        /// 故登记为待办（`docs/项目/待办事项.md`），本测试只负责**不再多一条**。
+        /// 本测试只负责**不再多一条**。
         ///
         /// 【怎么用】清掉一条就从这里删一行；新增一条必须先修代码，不要往这里加——
         /// 加一行等于把"组件在构建产物里还原不回来"的故障永久合法化。
@@ -161,7 +156,7 @@ namespace PirateCrew.Tests
         }
 
         /// <summary>
-        /// 白名单不许留僵尸项：一个已修好的类型还留在 <see cref="KnownOffenders"/> 里，
+        /// 白名单不许留僵尸项：一个已不存在（改名/删掉/修好）的类型还留在 <see cref="KnownOffenders"/> 里，
         /// 等于给下一个同类违规留了后门（棘轮会悄悄松一格）。
         /// </summary>
         [Test]

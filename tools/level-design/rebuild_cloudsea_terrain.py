@@ -100,7 +100,7 @@ def load_platforms():
 
 
 def world_xz(p):
-    # 【2026-11-20 翻号】视觉管线（bakeAxisConversion）Blender y 直通 Unity z，
+    # 【轴向】视觉管线（bakeAxisConversion）Blender y 直通 Unity z，
     # 本表 cy 即 Unity z 偏移——与 mod_clouds/mod_sea 摆位同约定。
     return CX + p.cx, CZ + p.cy
 

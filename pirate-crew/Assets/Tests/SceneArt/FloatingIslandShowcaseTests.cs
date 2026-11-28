@@ -13,8 +13,8 @@ namespace PirateCrew.SceneArt.Tests
     ///   · 确定性（同 seed 两次合成三角面逐槽一致——"同一座岛"的无头判据）；
     ///   · 预算（≤ 4 万面；J2 设计注记约 2 万面）与包围盒合理域；
     ///   · <see cref="FloatingIslandComposer.PlacementHeight"/> 的净空契约：
-    ///     按"抖动后最深的悬瀑末端 + 雾团"验证岛体最低件仍高于竞技场净空 9 单位
-    ///     （回归用例：标称值口径曾把净空 9 漏成约 4）；
+    ///     按"抖动后最深的悬瀑末端 + 雾团"验证岛体最低件仍高于竞技场净空 9 米
+    ///     （若按标称值而非实算最深处，净空会漏成约 4）；
     ///   · <see cref="FloatingIslandScenePlan"/> 的装配契约（路径 / 组名 / 展示位 / 投影口径）。
     /// </summary>
     public class FloatingIslandShowcaseTests
@@ -165,7 +165,7 @@ namespace PirateCrew.SceneArt.Tests
             Assert.True(FloatingIslandScenePlan.ReceivesShadows(IslandMaterial.Wood));
             Assert.True(FloatingIslandScenePlan.ReceivesShadows(IslandMaterial.Stone));
             Assert.True(FloatingIslandScenePlan.ReceivesShadows(IslandMaterial.Banner));
-            // 晶/光自 2026-10-07 改受光像素材质（加色在亮天空前必截顶成白片），随实体档收影；
+            // 晶/光用受光像素材质（加色在亮天空前必截顶成白片），随实体档收影；
             // 像素材质不采样 Unity 阴影贴图，这一位只作场景存档口径。
             Assert.True(FloatingIslandScenePlan.ReceivesShadows(IslandMaterial.Crystal));
             Assert.True(FloatingIslandScenePlan.ReceivesShadows(IslandMaterial.Glow));
@@ -192,7 +192,7 @@ namespace PirateCrew.SceneArt.Tests
                 else
                 {
                     Assert.False(string.IsNullOrEmpty(recipe.Hex), slot + " 缺单基色");
-                    // 云/沫禁用纯白 255（SceneArtBuilder 的 r2 教训）：单基色每个通道 ≤ 250。
+                    // 云/沫禁用纯白 255：亮天空前会截顶烧成白洞；单基色每个通道 ≤ 250。
                     if (recipe.Kind == IslandShaderKind.UnlitTransparent)
                     {
                         Color c = SceneArtPalette.Hex(recipe.Hex);
@@ -209,8 +209,8 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void MaterialCatalog_CrystalAndGlow_AreLitPixelSurfaces()
         {
-            // 加色档在亮天空前必把 G/B 推过 1 截顶成"没有明暗的惨白片"（创始人实拍：
-            // "为什么我们的水晶变成这样了"）——晶/光两槽锁在实体像素档 = 与试点场景的派生观感同源。
+            // 加色档在亮天空前必把 G/B 推过 1 截顶成"没有明暗的惨白片"——
+            // 晶/光两槽锁在实体像素档 = 与试点场景的派生观感同源。
             Assert.AreEqual(IslandShaderKind.SurfaceSolid, IslandMaterialCatalog.For(IslandMaterial.Crystal).Kind);
             Assert.AreEqual(IslandShaderKind.SurfaceSolid, IslandMaterialCatalog.For(IslandMaterial.Glow).Kind);
             Assert.AreEqual("#7CF0E4", IslandMaterialCatalog.For(IslandMaterial.Crystal).HexDark,
@@ -537,7 +537,7 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void SkyIslandLevel_DataHeights_MatchDome_WithinCellDropPlusQuantization()
         {
-            // 出生站位单源化的收口判据：第 2 关 golden 带逐格高度后，「光栅化数据高度」与
+            // 出生站位单源判据：第 2 关 golden 带逐格高度后，「光栅化数据高度」与
             // 「穹顶公式逐点值」的差 ≤ 该单位所在采样格内的穹顶落差 + 半块量化（0.25）。
             // 两条路径都活、数据赢——这条钉住它们没有分叉（采样口径漂移会立刻爆掉）。
             Assert.IsTrue(PirateCrew.Data.LevelAssetLibrary.TryGetLevel(2,

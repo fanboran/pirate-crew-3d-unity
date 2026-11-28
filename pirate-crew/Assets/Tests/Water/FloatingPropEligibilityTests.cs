@@ -6,7 +6,7 @@ using UnityEngine;
 namespace PirateCrew.Water.Tests
 {
     /// <summary>
-    /// <see cref="FloatingPropView.EligibleForFloatingView"/> 资格判定测试（批次 F）：
+    /// <see cref="FloatingPropView.EligibleForFloatingView"/> 资格判定测试：
     /// 保守白名单（Buoy / Boat|Ship 且非 Beached）+ 贴水检查（|y − WaterSurfaceY| ≤ 0.5）。
     /// 判定纯函数、无实例化（MonoBehaviour 类型只调静态方法，无头安全）。
     /// </summary>

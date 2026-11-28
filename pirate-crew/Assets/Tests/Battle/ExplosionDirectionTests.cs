@@ -5,13 +5,13 @@ using PirateCrew.Combat;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// 爆炸结算的方向/分量测试（§5.3 + 交付约束 C）。3D 化后（2026-09-13）的语义：
+    /// 爆炸结算的方向/分量测试（§5.3 + 交付约束 C）。语义：
     ///
     /// <see cref="ExplosionResolver"/> 仍在 Flash 的**平面**约定下算平面分量（单位 px/帧）：
     ///   · <c>DeltaVx</c> / <c>DeltaVy</c> = 3D 径向单位向量的**平面两分量** × 5k —— 它们落到世界的 (X, Z)；
     ///   · <c>DeltaVUp</c> = 径向竖直分量 × 5k + 原版"总是额外上抛"的 6k —— 它落到世界的 **+Y**。
-    /// 2D 时代 <c>-6k</c> 是混在 <c>DeltaVy</c> 里的（配合 y 取负表达"向上"），3D 化后已拆出来，
-    /// 否则"把人掀起"会被塞进纵深方向（见 docs/3D空间模型对齐.md §5）。
+    /// <c>-6k</c> 必须走 <c>DeltaVUp</c> 而非 <c>DeltaVy</c>：混进平面分量会把"把人掀起"
+    /// 塞进纵深方向（见 docs/技术/3D空间模型对齐.md §5）。
     ///
     /// 本测试同时断言 Flash 原始分量与合成后的 Unity 世界增量（<see cref="ToWorldDelta"/>，
     /// 与 <c>BattleController.ResolveExplosion</c> 的合成方式逐行一致）。
@@ -21,7 +21,7 @@ namespace PirateCrew.Battle.Tests
     {
         const float Size = 100f;        // radius = 100/2 + 20 = 70
         const float MaxDamage = 50f;
-        const float Scale = LevelGeometry.FlashSpeedScale;   // 1.5625（= 1/(16×0.04)，格 1→2 单位后由 0.78125 ×2）
+        const float Scale = LevelGeometry.FlashSpeedScale;   // 1.5625（= 1/(16×0.04)，PixelsPerUnit 16）
 
         static ExplosionResult ResolveOne(float cx, float cy, float tx, float ty)
         {

@@ -297,7 +297,7 @@ def _broken_rail(m, pts, z, skip_spans, h=1.05, mat="Kit_Rust"):
 
 def _plat(m, size, z, at, rail_sides="nesw", mat="Kit_Rust", rail_mat=None,
           rail_h=1.1, thick=0.08):
-    """操作平台修正版（kit_common.platform 的踏板与栏杆错位半格，见收工汇报）。
+    """操作平台（kit_common.platform 的踏板与栏杆错位半格，故本地自实现）。
     at = 平台中心的地面投影；rail_sides ⊂ "nesw"。"""
     w, d = size
     rail_mat = rail_mat or mat
@@ -338,7 +338,7 @@ def _grat(m, size, at, thick=0.05, bar=0.05, mat="Kit_RustDark", direction="x",
 
 
 def _stairs2(m, at, h, run, w=1.0, mat="Kit_RustDark", rail_mat="Kit_Rust"):
-    """直跑楼梯修正版（kit_common.stairs 踏步偏移半格）。at = 梯段底端中心，向 +Y 上行。"""
+    """直跑楼梯（本地自实现：kit_common.stairs 踏步偏移半格）。at = 梯段底端中心，向 +Y 上行。"""
     steps = max(3, int(round(h / 0.22)))
     rise = h / steps
     tread = run / steps

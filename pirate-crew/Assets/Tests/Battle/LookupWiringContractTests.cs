@@ -8,15 +8,15 @@ using UnityEngine;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 「接线清退」的**无头可跑**契约测试：断言三个新的显式注入字段**存在、类型对、且真的可序列化**
+    /// 显式注入接线的**无头可跑**契约测试：断言三个新的显式注入字段**存在、类型对、且真的可序列化**
     /// （带 <see cref="SerializeFieldAttribute"/> 且非 public）。
     ///
-    /// 【为什么必须是无头测试也跑这条】这四处依赖原来是运行时的 <c>FindObjectOfType</c> 兜底，
-    /// 改成 <c>[SerializeField]</c> 之后，字段名与"可序列化"就成了一份**跨文件契约**：
+    /// 【为什么必须是无头测试也跑这条】这四处依赖走 <c>[SerializeField]</c> 显式注入，
+    /// 字段名与"可序列化"就成了一份**跨文件契约**：
     ///   · <c>Assets/Editor/BattleLookupWiring.cs</c> 按字段名写值（<c>SerializedObject.FindProperty</c>）；
     ///   · 被测类按同一个字段名读它。
     /// 任一侧漂移（改字段名、把 <c>[SerializeField]</c> 删掉、把字段改成属性/静态）都不会编译报错，
-    /// 只会在 Unity 里**静默不接线**——正是本轨道要消灭的那类故障。反射读类型不实例化任何对象，
+    /// 只会在 Unity 里**静默不接线**——正是本测试要拦的故障。反射读类型不实例化任何对象，
     /// 所以这条契约能在无头验证台（不启动 Unity）里守住。
     ///
     /// 【Unity 侧的门禁在别处】"场景里真的连上了"由 PlayMode 的
@@ -91,7 +91,7 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // WaterSimulationDriver（原"扫全场最亮平行光"）
+        // WaterSimulationDriver（平行光注入）
         // ------------------------------------------------------------------
 
         [Test]
@@ -104,8 +104,8 @@ namespace PirateCrew.Tests
         [Test]
         public void WaterSimulationDriver_DroppedFullSceneLightScan()
         {
-            // 清退前的实现细节：私有字段 _sunLight + 负缓存 _sunSearchAllowedTime + 扫全场的方法。
-            // 它们必须整体消失——留着就意味着"扫全场找平行光"随时可能被再启用。
+            // 禁止回退的形态：私有字段 _sunLight + 负缓存 _sunSearchAllowedTime + 扫全场的方法。
+            // 留着就意味着"扫全场找平行光"随时可能被再启用。
             Assert.IsNull(typeof(WaterSimulationDriver).GetField("_sunLight", PrivateInstance),
                 "WaterSimulationDriver._sunLight 应已随清退删除（改用 [SerializeField] sunLight）。");
             Assert.IsNull(typeof(WaterSimulationDriver).GetField("_sunSearchAllowedTime", PrivateInstance),

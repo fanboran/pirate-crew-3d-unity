@@ -34,7 +34,7 @@ namespace PirateCrew.Tests.Settings
         [Test]
         public void LegacyFixedScales_NormalizeToDefault()
         {
-            // 手动 3×/4× 已退役：旧档读入归一为 2×，写回也写 2×。
+            // 手动档只允许 1×/2×：旧档里的 3×/4× 读入归一为 2×，写回也写 2×。
             foreach (int legacy in new[] { 3, 4 })
             {
                 var data = new SaveData();

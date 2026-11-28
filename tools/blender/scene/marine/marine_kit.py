@@ -2,7 +2,7 @@
 """marine_kit.py —— 船与码头 kit（WorldKit-Marine）无头建模（Blender 无头，纯程序化，零外部素材）。
 
 与样板 tools/blender/scene/build_scene_kit.py（Flagship/Dock）同风格同质量线的"残破/功能性扩展"：
-9 件资产，槽/预算/站面工具一律走 style_tokens（ST），配色零散写。规格见任务书（M4 §4.3 marine 域）。
+9 件资产，槽/预算/站面工具一律走 style_tokens（ST），配色零散写。规格见 docs/项目/归档/M4-世界化/大海域世界化.md §4.3（marine 域）。
 
 资产清单（FBX 名固定；原点：大件=足印中心 z=0 海平面、水下做到 z≈-3；小件=落地接触面中心）：
     WreckBowHalf     搁浅巨舰艏半截 14×6，艏翘 6°，甲板 3 段平台阶 +0.5/+1.0/+1.5，
@@ -20,9 +20,9 @@
 
 站面 manifest（<名>.standable.json，与 ST.write_standable_manifest 格式完全一致）：
     全部 box 过 ST.check_standable_boxes 时直接走 ST 写出；含水平最小边 < MIN_STANDABLE_SIZE(4.0)
-    的窄站面（桅桥走道 1.6 / 灯室平台 3.5 / 艏段第 3 级台阶）经用户裁决走本地放宽校验——仍强制
-    顶面 0.5 档 / 平面度容差 / 正高度 / 有限数，仅 min-size 降级为告警（用户 2026-09-17 裁决）。
-    每 box 支持可选 "yaw"（度，绕资产本地原点；协调者 2026-09-17 约定）；本套件几何全部正交，yaw 未用。
+    的窄站面（桅桥走道 1.6 / 灯室平台 3.5 / 艏段第 3 级台阶）走本地放宽校验——仍强制
+    顶面 0.5 档 / 平面度容差 / 正高度 / 有限数，仅 min-size 降级为告警。
+    每 box 支持可选 "yaw"（度，绕资产本地原点）；本套件几何全部正交，yaw 未用。
 
 复现（仓库根 F:/VSCode/pirate-crew-3d-unity/ 执行）：
     "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
@@ -105,7 +105,7 @@ LH_ISLAND_BOT = -1.3    # 岛台裙边底
 LH_TOWER_TOP = 7.5      # 塔身锥柱顶（高 7：0.5→7.5）
 LH_TOWER_R0 = 1.65      # 塔底半径（Ø3.3）
 LH_TOWER_R1 = 1.02      # 塔顶半径（Ø2.05）
-LH_RING_TOP = 4.0       # 中段环台顶（Ø4；0.5→4.0→7.5 两跳各 3.5 = MaxUpStep 达标，M4 §2.2）
+LH_RING_TOP = 4.0       # 中段环台顶（Ø4；0.5→4.0→7.5 两跳各 3.5 = MaxUpStep 达标，大海域世界化 §2.2）
 LH_RING_RO = 2.0
 LH_LAMP_TOP = 7.5       # 灯室平台顶（Ø3.5）
 LH_LAMP_RO = 1.75
@@ -190,13 +190,13 @@ def srgb_hex(hex_str):
 
 
 # ============================================================================
-# 站面 manifest（ST 优先；窄站面走用户裁决的本地放宽校验；支持可选 yaw）
+# 站面 manifest（ST 优先；窄站面走本地放宽校验；支持可选 yaw）
 # ============================================================================
 
 def standable_write(name, boxes, fbx_path):
     """优先 ST.write_standable_manifest（全过 ST 校验）；含 <4.0 窄站面时本地放宽校验后写出。
 
-    放宽口径（用户 2026-09-17 裁决）：仍强制顶面 0.5 档 / MIN_TOP_Z / 正高度 / 有限数，
+    放宽口径：仍强制顶面 0.5 档 / MIN_TOP_Z / 正高度 / 有限数，
     仅 MIN_STANDABLE_SIZE 降级为告警；JSON 格式与 ST 完全一致，box 可带可选 'yaw'（度）。
     """
     try:
@@ -1089,7 +1089,7 @@ def build_mast_bridge(acc, M):
              (0.4, half - 0.8, trunk_top - 0.1), 0.9, 0.02, RP, segs=7, end_fray=True)
     ax_box(acc, (0.15, 3.6, trunk_top - 0.75), (0.12, 0.2, 0.26), IR)      # 断滑轮壳
 
-    # 站面 manifest：走道两段（1.6 宽 → 放宽档；顶 +1.5）+ 瞭望斗平台 3×3（顶 +4.5，返工单补入）
+    # 站面 manifest：走道两段（1.6 宽 → 放宽档；顶 +1.5）+ 瞭望斗平台 3×3（顶 +4.5）
     boxes = []
     for w0, w1 in walks:
         boxes.append({"c": [0.0, (w0 + w1) * 0.5, MB_WALK_TOP - 0.7],

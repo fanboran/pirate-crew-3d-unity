@@ -105,9 +105,8 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 场内摆 3 个单位当**尺度参照**（人的高度就是这关的尺度锚）。
         /// 坐标 = Unity 系（= Blender 的 X / Z / -Y）：全落在场地地坪（y=0）上，
-        /// 且都取在**主厂房东侧空地 ~ 主路**这条宽景/中景都看得见的开阔带里
-        /// （2026-11-21：原先的 (0,14)/(-20,14)/(15,-4) 分别落进大罐与管廊内部，
-        /// 三个尺度参照在成图里全被设备挡住，等于没有）。
+        /// 且都取在**主厂房东侧空地 ~ 主路**这条宽景/中景都看得见的开阔带里——
+        /// 尺度参照不能被大罐/管廊挡住，否则等于没有。
         /// </summary>
         static readonly Vector3[] CrewSpots =
         {
@@ -133,7 +132,7 @@ namespace PirateCrew.EditorTools
             if (!ApplyImportSettings())
                 return;
 
-            // 材质重映射（2026-10-08「合并件偏暗、红太深」修复）：同关3 的修法——把 18 个 Kit_ 槽
+            // 材质重映射：同关3 的修法——把 18 个 Kit_ 槽
             // 外链到本路径着色材质。FBX 内嵌材质携带的是**线性值**（Kit_Rust=(0.262,0.068,0.021)），
             // 而像素材质的 _BaseColor 口径是 **sRGB 原值**（PixelartChemPlantMerged_Kit_Rust.mat =
             // (0.549,0.290,0.157)）——战斗路径（RuntimeSceneArt 直接实例化、不换装）拿到线性值
@@ -201,7 +200,7 @@ namespace PirateCrew.EditorTools
 
             // 光 / 相机（俯角 30° = 规则像素阶梯，口径见 PixelartLevelScene）
             // 【castShadows = true】化工厂这种大件场地**必须开实时投影**，否则整场没有光影
-            // （并行线 r16 定的口径与根因：投影默认关是"完全没有光影"的来源；见 d5e7aec3）。
+            // （投影默认关是"完全没有光影"的来源）。
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
             // 光照朝向走 PixelartSceneContract.SunEulerDegrees（58°/140°）的单一真源，
             // 装配器不要另改方位角——改成 32° 会把太阳转到厂房背面，正面墙直接黑掉。
@@ -219,9 +218,9 @@ namespace PirateCrew.EditorTools
             QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
             QualitySettings.shadowProjection = UnityEngine.ShadowProjection.StableFit;
 
-            // 【环境光不是"越亮越休闲"】上一版把环境光抬到 #B7C6C8（线性 ≈0.47）后，
-            // 4 档色带的中间档与亮档一起被加到 1.0 以上截白——整场只剩"白片 + 灰片"，
-            // 阴影也掉不下来。这里回到暗蓝灰档：亮面 = 太阳 1.0 + 环境 0.12，暗面 = 0.12，
+            // 【环境光不是"越亮越休闲"】把环境光抬到 #B7C6C8（线性 ≈0.47）会把
+            // 4 档色带的中间档与亮档一起加到 1.0 以上截白——整场只剩"白片 + 灰片"，
+            // 阴影也掉不下来。故用暗蓝灰档：亮面 = 太阳 1.0 + 环境 0.12，暗面 = 0.12，
             // 四档之间是**整档分离**的，投影才有戏。比契约 #333C4A 略亮一点，偏冷蓝。
             RenderSettings.ambientLight = PixelartStageKit.Hex("5C6978");
 
@@ -240,7 +239,7 @@ namespace PirateCrew.EditorTools
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 300f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            // 浅天空蓝（休闲游戏底色），不再是近黑夜空；比上一版压深一档，避免和受光面抢白。
+            // 浅天空蓝（休闲游戏底色）；比受光面压深一档，避免抢白。
             camera.backgroundColor = PixelartStageKit.Hex("A6D3E6");
             camGo.AddComponent<AudioListener>();
 
@@ -268,14 +267,14 @@ namespace PirateCrew.EditorTools
         /// <summary>导入设置：与 `PixelartChemPlantSetup` 的导入口径
         /// 逐项同值（含两条实测坑：ImportStandard 才读得到槽名、useFileScale=true 吃掉根上的 100×）。</summary>
         /// <summary>
-        /// 【2026-10-08「合并件偏暗、红太深」修复】把 FBX 导入器的材质重映射表（meta 的
+        /// 【材质重映射】把 FBX 导入器的材质重映射表（meta 的
         /// externalObjects）的 23 个 <c>Kit_</c> 槽外链到本路径的着色像素材质
         /// （<c>PixelartChemPlantMerged_Kit_*.mat</c>）。
         ///
         /// 【为什么】FBX 内嵌材质携带**线性值**（Kit_Rust=(0.262,0.068,0.021)），而像素材质
         /// _BaseColor 的口径是 **sRGB 原值**（Team_Kit_Rust=(0.549,0.290,0.157)）——战斗路径
-        /// （RuntimeSceneArt 直接实例化模型预制、不换装）随之整关偏暗一档 gamma
-        /// （实测 V 0.49→0.28、锈红 (144,77,42)→(83,24,2)），试点路径靠按槽名换装从未受影响。
+        /// （RuntimeSceneArt 直接实例化模型预制、不换装）会整关偏暗一档 gamma
+        /// （实测 V 0.49→0.28、锈红 (144,77,42)→(83,24,2)），试点路径靠按槽名换装不受影响。
         /// 与关3 的 PixelartChemPlantSetup.BindImporterMaterialRemap 同机制、同修法。
         /// </summary>
         [MenuItem("PirateCrew/Pixelart/关3 合并件 FBX 材质重映射绑定")]

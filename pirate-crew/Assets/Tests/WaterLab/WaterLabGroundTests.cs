@@ -7,9 +7,9 @@ using UnityEngine;
 namespace PirateCrew.WaterLab.Tests
 {
     /// <summary>
-    /// 活沙 Ground（D 流件1）+ obstaclesMap 泵（D 流件2）+ Air 蒸发（D 流件3）的行为契约。
+    /// 活沙 Ground、obstaclesMap 泵、Air 蒸发三项的行为契约。
     ///
-    /// 【稳定性门槛（任务验收口径）】域 30 m 下 46 s 模拟不发散、swash 带形态演化量级与
+    /// 【稳定性门槛】域 30 m 下 46 s 模拟不发散、swash 带形态演化量级与
     /// B2 活沙实测（22 s ≈0.018 m，snapshot_meta.json stability[0] 的 groundHeight
     /// maxAbs 0.018010616）同数量级。CPU 参考走 <see cref="WaterLabRules.ReferenceSim.GroundStep"/>
     /// （与 compute 的 Ground* kernel 公式同源）；网格取 128² 保格距（2.93 cm）粗化域——

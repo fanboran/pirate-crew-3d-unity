@@ -8,27 +8,22 @@ using PirateCrew.Combat;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 星级评价、结算与 M3 闭环接线（<c>BattleEvents.BattleStarted</c> / <c>BattleEvents.CrewDied</c> /
+    /// 星级评价、结算与战斗事件闭环接线（<c>BattleEvents.BattleStarted</c> / <c>BattleEvents.CrewDied</c> /
     /// <c>BattleEvents.MatchFinished</c> → 进度 + 奖励）。
-    /// 【占位冻结】星级/战役结算从未被设计（创始人 2026-10-23），本文件钉的是冻结线的纯数学；
+    /// 【占位冻结】星级/战役结算尚未设计，本文件钉的是冻结线的纯数学；
     /// <c>CampaignApi</c> 在 <c>BattleEvents.BattleStarted</c> 时收养它为待结算归属。
     ///
     /// 【零世界图口径】八张世界图已删除待重做，待战世界图通道在数据上恒不可用
-    /// （<c>SetPending</c> 一律返回 false）——故本文件里"结算归属"这一前置改由
+    /// （<c>SetPending</c> 一律返回 false）——故本文件里"结算归属"这一前置由
     /// <c>CampaignApi.Manager.SelectMap</c> **直接注入**（等效于"待战世界图已就位"），
-    /// 事件序列与结算链路本身一字不变；被删掉的那一段是"从待战通道收养 id"，
-    /// 它仍由 <c>WorldMapRuntime</c> 单测与世界图重做后的用例覆盖。
+    /// 事件序列与结算链路照常覆盖。
     ///
-    /// 另：进度写入（<c>CampaignProgress</c>）按目录校验 id，零世界图下一切 id 都在目录外 ⇒
-    /// **断言"星数/首通/改进被记下"的用例没有可写对象**，以 <c>Assume</c> 前置跳成 Skipped
-    /// （世界图重做后自动生效）；只断言"没有归属就不结算""失败局不记进度"的用例照常跑。
     /// 纯 C#：发事件不触发 Unity API（无 SaveManager / 无 SceneLoader 时安全）。
     /// </summary>
     public class CampaignSettlementTests
     {
-        const string MapA = "wreck_hymn";   // 结算归属键（= 目录里的合法世界图 id；零世界图下不存在）
+        const string MapA = "wreck_hymn";   // 结算归属键（任意非空 id 均可）
 
-        /// <summary>零世界图时"要写入进度"的用例统一以这条前置跳成 Skipped。</summary>
         const string NoMapSkipReason = "当前工程零世界图（八张世界图已删除待重做），用例待重做后自动生效";
 
         CampaignMapCompletedPayload? _lastCompleted;
@@ -145,7 +140,7 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // M3 闭环接线（CampaignApi 订阅战斗事件；结算归属由测试直接注入，见类头）
+        // 战斗事件闭环接线（CampaignApi 订阅战斗事件；结算归属由测试直接注入，见类头）
         // ------------------------------------------------------------------
 
         [Test]
@@ -285,7 +280,7 @@ namespace PirateCrew.Tests
         {
 
             var progress = new CampaignProgress();
-            // id 域校验随 WorldMap 目录退役移除（占位冻结线）：任意非空 id 可读入；
+            // id 域不校验（占位冻结线）：任意非空 id 可读入；
             // 残缺段（无冒号/非数字星级/空段）仍必须跳过。
             CampaignSaveCodec.ReadInto("wreck_hymn:3||level_99:2|broken|wreck_hymn:abc", progress);
 

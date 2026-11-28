@@ -3,15 +3,9 @@ using System;
 namespace PirateCrew.EditorTools.BuildSystem
 {
     /// <summary>
-    /// 版本号与产物命名的**单一真源**（轨道 E）。
+    /// 版本号与产物命名的**单一真源**。
     ///
-    /// 【为什么要有它】重构前版本号散在三处且互相矛盾（2026-09-21 实测快照）：
-    /// <list type="bullet">
-    ///   <item><c>ProjectSettings/ProjectSettings.asset</c> 的 <c>bundleVersion</c> = 1.1.0</item>
-    ///   <item><c>Assets/Editor/ReleaseGate.cs</c> 常量 = "1.0.0"（重跑该菜单会把 bundleVersion 回写成旧值）</item>
-    ///   <item><c>README.md</c> 声明 v0.2.0（对应已发行的 GitHub release tag）</item>
-    /// </list>
-    /// 用户裁决（2026-09-21 设立单一真源；2026-09-23 起为 0.2.0）：以 <see cref="Current"/> 为准，与 README 及已发行 tag 对齐。
+    /// 【为什么要有它】版本号只写这一处：以 <see cref="Current"/> 为准，与 README 及已发行 tag 对齐。
     ///
     /// 【谁读它】构建脚本（写 PlayerSettings.bundleVersion、算产物名、写构建报告）、CI 的 release job、
     /// 文档中的版本号。**任何地方都不许再写字面版本号**——新增一处派生点就多一点漂移。

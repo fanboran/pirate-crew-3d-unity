@@ -19,7 +19,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【幂等】<see cref="Ensure{T}"/> 已有同类实例直接返回，不重复添加；
     /// <see cref="Add"/> 已在列表里则不动列表，只补 map；<see cref="RemoveAll(UniversalRendererData, Type)"/>
-    /// 连游离子资产（此前接线残留、已不在列表里的同类子资产）一并清掉。
+    /// 连游离子资产（不在列表里的同类子资产）一并清掉。
     ///
     /// 【调用方职责】参数钉值、材质/compute 回填、日志、SaveAssets/Refresh 都留在各安装脚本
     /// 原处——本类只做装配动作，不猜任何业务配置。

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """patch_cloud_ring2 —— 云场第二环 6 朵补进关卡 1 的可站面（terrain 段）。
 
-背景：旧云田视觉（CloudFieldGeometry.Default）是 11 朵环形 blob 云，地形数据只覆盖
-5 坛（主角云 + 第一环 4），第二环 6 朵「看着能站、实际会掉」。用户定夺：把第二环
-做成可站立。本脚本照云田布局参数（与 translate_cloudfield.py 同一 Layout/哈希源）
+云田视觉（CloudFieldGeometry.Default）是 11 朵环形 blob 云，地形数据覆盖
+5 坛（主角云 + 第一环 4），第二环 6 朵「看着能站、实际会掉」，需要补可站面。
+本脚本照云田布局参数（与 translate_cloudfield.py 同一 Layout/哈希源）
 为每朵第二环云补一块可站面：16 边形轮廓（半径 = 云台面半径，边界处收缩不出场地）、
 顶面高度 = 云顶。
 

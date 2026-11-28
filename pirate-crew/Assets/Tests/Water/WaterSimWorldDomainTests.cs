@@ -4,10 +4,10 @@ using UnityEngine;
 namespace PirateCrew.Water.Tests
 {
     /// <summary>
-    /// <see cref="WaterSimRules.WorldDomainSizeForSpan"/> 测试：世界地图模拟域边长的等比伸缩
-    /// （×0.9【提案/待定】）与 clamp 边界（下限 = 旧竞技场域 128、上限 256），以及
+    /// <see cref="WaterSimRules.WorldDomainSizeForSpan"/> 测试：世界图模拟域边长的等比伸缩
+    /// （×0.9【提案/待定】）与 clamp 边界（下限 128、上限 256），以及
     /// "域扩大不破坏 CFL 稳定域"的性质——域边长只影响格距 dx，dx 变大 → 库朗数变小。
-    /// 覆盖世界地图目录的典型跨度 150/190/220/260（M4 八图的 150–260u 跨度带）。
+    /// 覆盖世界图的典型跨度 150/190/220/260 m（150–260 m 跨度带）。
     /// </summary>
     [TestFixture]
     public class WaterSimWorldDomainTests

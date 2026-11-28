@@ -9,12 +9,11 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// 关卡资产迁移器：**golden JSON ⇄ `.asset`** 的双向工具。
     ///
-    /// 【它是什么】本次「数据外化」的交付工具。关卡数据从 C# 硬编码表搬出后，
-    /// 唯一真源是 `Assets/Data/**/*.asset`；`Assets/Data/**/_golden/*.json` 是同一份数据的
+    /// 【它是什么】关卡资产的双向迁移工具。唯一真源是 `Assets/Data/**/*.asset`；
+    /// `Assets/Data/**/_golden/*.json` 是同一份数据的
     /// 文本锚点（逐字节对拍用，见 <c>Assets/Tests/Battle/LevelAssetTests.cs</c>）。
     ///
-    /// 【为什么不是"C# → 资产"的单向脚本】那一步在迁移时只跑过一次，输入（旧 C# 表）已按判据 5
-    /// 从源码里删除，只留在 git 历史。留下来的、必须能重复跑的是**改数据之后的重新落盘**：
+    /// 【为什么不是"C# → 资产"的单向脚本】C# 硬编码表已不存在，需要能重复跑的是**改数据之后的重新落盘**：
     ///   ① 策划/设计改 golden JSON（或直接改资产的 Inspector）→ 跑迁移器 → 资产重写 + 清单重写；
     ///   ② 反向：资产在 Inspector 里被调过 → 跑「资产 → golden JSON」把文本锚点同步回去。
     /// 两条方向都走同一个 YAML 写出器（<see cref="LevelAssetYaml"/>），所以无论从哪边改，
@@ -84,10 +83,8 @@ namespace PirateCrew.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            // 不要在这里重入 MigrateAll：曾经从 BakeVoxelHeights 迁过来的
-            // `if (problems.Count == 0) MigrateAll();` 是无终止条件的自递归
-            // （2026-11-09 云端漫步地形重建时实测；BakeVoxelHeights 自己负责在落盘后
-            // 重跑本方法，迁移本身不需要再调自己）。
+            // 不要在这里重入 MigrateAll：`if (problems.Count == 0) MigrateAll();` 是无终止条件的自递归
+            // （BakeVoxelHeights 自己负责在落盘后重跑本方法，迁移本身不需要再调自己）。
 
             Report("迁移关卡资产", "写 " + levelAssets.Count + " 张关卡 + 1 份清单",
                 problems);

@@ -18,7 +18,7 @@ namespace PirateCrew.EditorTools
     ///   ③ 语义层：连通性 / 出生点落位 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
     ///      站位是否在实心格 / 编成双方非空——规则体在 <see cref="LevelAssetRules"/>，
     ///      与内容门禁测试（<c>Assets/Tests/Battle/LevelAssetTests.cs</c>）**共用同一份实现**；
-    ///   ④ 尺度：【告警】双方出生质心间距超 120u（提案/待定的平衡口径，不阻断）；
+    ///   ④ 尺度：【告警】双方出生质心间距超 120 m（提案/待定的平衡口径，不阻断）；
     ///   ⑤ 套件层：<see cref="LevelSceneKitCatalog"/> 的结构自检、件 prefab 非空、
     ///      每关每个摆位件都能按「关卡号 + 件 id」解析到 prefab（套件清单只读，不在校验里重建）。
     ///

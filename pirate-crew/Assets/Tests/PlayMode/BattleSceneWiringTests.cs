@@ -18,12 +18,12 @@ namespace PirateCrew.Tests
     /// 【验证闭环】对应 <c>BattleSceneSetup</c> 的装配结果：
     ///   · 关键 <c>[SerializeField]</c> 引用非空（BattleController / TurnManager /
     ///     BattleInteractionController / TrajectoryPreview / BattleCameraDriver / BattleHud）；
-    ///   · 双方单位数量 = 样板第 1 关（云端漫步）数据（红 4 / 蓝 4）；
+    ///   · 双方单位数量 = 样板第 1 关（云端漫步）数据（红 4 / 蓝 3）；
     ///   · 单位站位落在 XZ 竞技场（<see cref="LevelGeometry.GridToArena"/>，脚底贴地、枢轴抬高）；
-    ///   · 水面世界 Y = <see cref="LevelGeometry.WaterSurfaceY"/>（3D 化的全局水位常量）；
+    ///   · 水面世界 Y = <see cref="LevelGeometry.WaterSurfaceY"/>（全局水位常量）；
     ///   · 相机是真 3D：正交、俯角锁 30°（与出图口径同一常量）——**取景（ortho）归
     ///     <c>PixelartCameraRig</c> 的 derive 模式按 worldPerPixel 自反推，
-    ///     <see cref="BattleCameraDriver"/> 只写位置/朝向（创始人 2026-10-07「禁多镜头距离」裁决）；
+    ///     <see cref="BattleCameraDriver"/> 只写位置/朝向（「禁多镜头距离」）；
     ///   · TurnManager 已开始回合，且 end go 后能推进到另一队。
     ///
     /// 【说明】私有序列化字段用反射读取，避免为了测试扩大运行时 API；字段名与装配脚本
@@ -58,13 +58,13 @@ namespace PirateCrew.Tests
 
         /// <summary>
         /// 复核相机是**等距像素卡通口径**（正交 + 斜 45° 方位 + 俯角 30°），
-        /// 且已**去 Cinemachine 化**（2026-09-23 重构）：主相机无 Brain、场景无虚机/中转目标、
+        /// 且已**去 Cinemachine 化**：主相机无 Brain、场景无虚机/中转目标、
         /// Driver 是位姿唯一写入者。
         ///
         /// 【单一写入者守卫】跑几帧后主相机的实况 transform 必须逐位等于
         /// <see cref="BattleCameraDriver.LastFrame"/>——若有别的系统在 Driver 之后改写相机，
         /// 两者会分叉，这条当场红。
-        /// 【ortho 不在比对面（禁多镜头距离裁决收口后）】LastFrame.OrthoSize 只是 Driver 的
+        /// 【ortho 不在比对面（禁多镜头距离）】LastFrame.OrthoSize 只是 Driver 的
         /// 目标档读数；实况 orthographicSize 的写入者是 rig 的 derive 模式
         /// （<c>RenderHeight × worldPerPixel × 0.5</c>，见 PixelartCameraRig.Update），
         /// 数学契约由 <see cref="BattleCamera_HasRenderPathWired"/> 钉。
@@ -81,20 +81,19 @@ namespace PirateCrew.Tests
             Assert.IsNull(GameObject.Find("BattleVCam"), "场景不应再有 BattleVCam（虚机已退役）");
             Assert.IsNull(GameObject.Find("CameraTarget"), "场景不应再有 CameraTarget（Cinemachine 中转件已退役）");
 
-            // ---- 正交口径 + 裁剪面（原链 Brain 每帧推送 0.1/200；far 另有 SetFarClipForSpan 例外口）----
+            // ---- 正交口径 + 裁剪面（近/远裁剪来自 CameraFraming 契约；far 另有 SetFarClipForSpan 例外口）----
             Assert.IsTrue(mainCamera.orthographic, "相机应为正交（等距像素卡通口径）");
             Assert.AreEqual(CameraFraming.OrthoNearClip, mainCamera.nearClipPlane, 1e-3f,
                 "近裁剪面应等于 CameraFraming.OrthoNearClip（原虚机 Lens 的实机值）");
             // far 断言**只断言契约、不写数**：需求量是 orthoSize 的纯函数（MinFarClipForOrthoSize），
-            // 写死常量会与实现的推导脱钩——2026-09-30 前此处断言 == OrthoFarClip(200)，
-            // 而实现按需求推导再保底，两者不同步即假红（当时实现值 4500 由已删除的世界图引入）。
+            // 写死常量会与实现的推导脱钩，两者不同步即假红。
             float farNeeded = CameraFraming.MinFarClipForOrthoSize(CameraFraming.PanoramaMaxOrthoSize);
             Assert.GreaterOrEqual(mainCamera.farClipPlane, CameraFraming.OrthoFarClip - 0.5f,
                 "远裁剪面不得低于正交基线 CameraFraming.OrthoFarClip（SetFarClipForSpan 内部保底）");
             Assert.GreaterOrEqual(mainCamera.farClipPlane, farNeeded - 0.5f,
                 "远裁剪面须覆盖远景档可见的地面范围（两档取景制，CameraFraming.MinFarClipForOrthoSize）");
 
-            // ---- 运行时默认 = 近景基准档（两档取景制：Tab/滚轮切换见交互操作契约 §B16/B17）----
+            // ---- 运行时默认 = 近景基准档（取景恒定一档；滚轮 / Tab 无相机职责，见交互操作契约 B14/B15）----
             Assert.AreEqual(Mathf.RoundToInt(CameraFraming.CloseUpOrthoSize), driver.RuntimeOrthoSize,
                 "开局取景应为近景基准档（远景档 = PanoramaOrthoSizeForSpan；档数按 OrthoSize 四舍五入）");
 
@@ -118,15 +117,14 @@ namespace PirateCrew.Tests
             yield return null;
             yield return null;
 
-            // ---- 像素化路径接线（创始人 2026-09-22：「以后走新管线」）----
+            // ---- 像素化路径接线 ----
             // 断的是"装配有没有真的发生"：rig 挂在主相机上、取景模式与像素档契约成立。
             var rig = Object.FindObjectOfType<PixelartCameraRig>();
             Assert.IsNotNull(rig, "Battle 场景的主相机应挂 PixelartCameraRig（否则游戏还在旧管线上）");
 
-            // ---- R3（当前真实契约）：derive 取景模式 ----
+            // ---- derive 取景模式 ----
             // BattleRig.prefab 序列化 deriveOrthographicSize: 1：取景（ortho）由 rig 按 worldPerPixel
-            // 自反推，BattleCameraDriver 只写位置/朝向（ApplyFrame，禁多镜头距离裁决）。
-            // 旧断言「derive 必须关 + 档位 3×」是 derive 收口前的反置口径，按当前契约重写。
+            // 自反推，BattleCameraDriver 只写位置/朝向（ApplyFrame，禁多镜头距离）。
             Assert.IsTrue(rig.deriveOrthographicSize,
                 "BattleRig 装配应为 derive 取景模式（prefab 序列化 1）：ortho 由 rig 按 worldPerPixel 反推，"
                 + "BattleCameraDriver 只写位置/朝向");
@@ -137,7 +135,7 @@ namespace PirateCrew.Tests
                 "像素档应被钳在契约域 [" + PixelartCameraRig.PixelScaleMin + ", "
                 + PixelartCameraRig.PixelScaleMax + "]（运行期真值 = PixelScaleState.Unit，rig 每帧对齐）");
 
-            // ---- worldPerPixel 的 k 形状口径（审计 R2 修复后，全仓唯一换算式 WorldPerPixelFor）----
+            // ---- worldPerPixel 的 k 形状口径（全仓唯一换算式 WorldPerPixelFor）----
             // wpp = 可见米数 × k ÷ 1080；可见米数美术锚 = CloseUpOrthoSize×2 = 21.6m。
             // 推导「可见高度 = (屏幕高÷k) × wpp」在屏高恒定时与 k 无关——换档取景不动、只变颗粒。
             float visibleMeters = CameraFraming.CloseUpOrthoSize * 2f;   // 21.6m
@@ -146,9 +144,9 @@ namespace PirateCrew.Tests
                 "k=2 的换算值应与 CameraFraming.WorldPerPixel 逐位同源（21.6m ÷ 540 行 @1080p·2×）");
 
             // ---- 运行时换档保取景（k=2 → 3 → 4 逐档验证）----
-            // 【前提摆位】prefab 的 (pixelScale=3, worldPerPixel=0.04) 是旧标定残留、两者不配对
-            // （0.04 是 k=2 形状值，运行时 3→2 对齐还会被换档重写再歪一次），装配侧数据缺陷
-            // 已登记转交；本用例先把 rig 摆到自洽前提（k=2 + 21.6m 口径）再钉 rig 数学，不背资产残留的锅。
+            // 【前提摆位】prefab 的 (pixelScale=3, worldPerPixel=0.04) 两者不配对
+            // （0.04 是 k=2 形状值，运行时 3→2 对齐还会被换档重写再歪一次）；
+            // 本用例先把 rig 摆到自洽前提（k=2 + 21.6m 口径）再钉 rig 数学，不与资产数据耦合。
             rig.pixelScale = 2;
             rig.worldPerPixel = PixelartCameraRig.WorldPerPixelFor(visibleMeters, 2);
             PixelScaleState.Unit = 2;
@@ -179,7 +177,7 @@ namespace PirateCrew.Tests
             Assert.That(rig.worldPerPixel, Is.EqualTo(visibleMeters * 4f / PixelartCameraRig.ReferenceScreenHeight).Within(1e-6f),
                 "k=4 时 wpp 应呈「32m×4÷1080」形状");
 
-            // 换档保取景：可见世界高度与 k 无关（取景不动、只变颗粒粗细——审计 R2 契约）。
+            // 换档保取景：可见世界高度与 k 无关（取景不动、只变颗粒粗细）。
             Assert.That(VisibleAt(4), Is.EqualTo(visibleAtK2).Within(1e-3f),
                 "换档（2→4）前后可见世界高度应不变");
             Assert.That(visibleAtK3, Is.EqualTo(visibleAtK2).Within(1e-3f),
@@ -221,10 +219,9 @@ namespace PirateCrew.Tests
             Assert.IsNotNull(camDriver, "Battle 场景应有 BattleCameraDriver");
             Assert.IsNotNull(Field(camDriver, "mainCamera"), "BattleCameraDriver.mainCamera 未接线");
 
-            // ---- 运行期查找清退后的显式接线（2026-09-21「接线清退」轨道）----
-            // 这三条原来是运行时的 FindObjectOfType 兜底（BattleCameraDriver 甚至每帧扫），
-            // 现改为 [SerializeField] 显式注入 + Awake 一次性兜底。这里断言"确实来自装配接线"
-            // （WiredByAssembly），而不是"兜底也能跑"——兜底是给旧场景的降级通道，不是合格标准。
+            // ---- 显式接线（[SerializeField] 注入）----
+            // 这三条走 [SerializeField] 显式注入 + Awake 一次性兜底。这里断言"确实来自装配接线"
+            // （WiredByAssembly），而不是"兜底也能跑"——兜底是场景缺引用时的降级通道，不是合格标准。
             // 修复命令：PirateCrew.EditorTools.BattleLookupWiring.Wire（会写 Battle.unity）。
             Assert.IsNotNull(Field(camDriver, "interaction"),
                 "BattleCameraDriver.interaction 未接线（跑 BattleLookupWiring.Wire）");
@@ -236,7 +233,7 @@ namespace PirateCrew.Tests
 
             // ---- 相机：等距像素卡通 + 去 Cinemachine 化 + Driver 唯一写入者（含跑帧比对）----
             // 【放在单位站位断言之前】相机守卫是本测试的相机域结论，不应被
-            // 单位出生物理滑移这类场景内容/物理的环境性失败挡在后面跑不到（2026-09-23）。
+            // 单位出生物理滑移这类场景内容/物理的环境性失败挡在后面跑不到。
             yield return AssertBattleCameraDriverWired(camDriver);
 
             // ---- 关卡数据驱动的出征数量一致 ----
@@ -263,9 +260,9 @@ namespace PirateCrew.Tests
                     "计划条目的 CellY 应 = floor(世界Z ÷ 采样格宽)");
 
                 Vector3 actual = pirates[i].transform.position;
-                // 物理落点按**半格**界（格 2u 宽）：出生体在斜坡/挤碰下的物理滑移是已知环境性
-                // 行为（2026-09-23 案；2026-10-05 实测断言窗口内未静止、可漂 0.2~0.3u 且逐轮
-                // 不同），断言意图是"落在自己的格子里"而非毫米级钉死——计划坐标的毫米级精确
+                // 物理落点按**半格**界（格 2 m 宽）：出生体在斜坡/挤碰下的物理滑移是已知环境性
+                // 行为（断言窗口内未静止、可漂 0.2~0.3 m 且逐轮不同），断言意图是"落在自己的格子里"
+                // 而非毫米级钉死——计划坐标的毫米级精确
                 // 已由上面 entry.WorldPosition 两条数据域断言守住。
                 Assert.AreEqual(expectedPos.x, actual.x, 1.0f,
                     "单位 " + i + " 应落在自己格位的 X 域内（物理滑移半格界）");
@@ -275,7 +272,7 @@ namespace PirateCrew.Tests
                 Assert.Greater(actual.y, LevelGeometry.GroundTopY - 0.01f, "单位 " + i + " 不应沉到地面之下");
             }
 
-            // ---- 水位：3D 化后是全局常量 WaterSurfaceY（不再是关卡 waterTileY 推出）----
+            // ---- 水位：全局常量 WaterSurfaceY（不由关卡 waterTileY 推出）----
             var waterPlane = (Transform)Field(controller, "waterPlane");
             Assert.AreEqual(LevelGeometry.WaterSurfaceY, controller.WaterWorldY, 1e-4f, "计划水位应为 WaterSurfaceY");
             Assert.AreEqual(controller.WaterWorldY, waterPlane.position.y, 1e-3f, "水面 y 应等于计划水位");
@@ -290,8 +287,8 @@ namespace PirateCrew.Tests
                 "BattleHud.interaction 未经装配接线，只在跑一次性兜底"
                 + "（跑 PirateCrew.EditorTools.BattleLookupWiring.Wire 写入 Battle.unity）");
 
-            // 水面太阳方向：第三档"扫全场找最亮平行光"已退役，来源改为
-            // RenderSettings.sun（AmbientDirector 运行时登记）→ 装配注入的 sunLight → 静态正午方向。
+            // 水面太阳方向来源：RenderSettings.sun（AmbientDirector 运行时登记）
+            // → 装配注入的 sunLight → 静态正午方向。
             var waterDriver = Object.FindObjectOfType<PirateCrew.Water.WaterSimulationDriver>();
             Assert.IsNotNull(waterDriver, "Battle 场景应有 WaterSimulationDriver（水面波动模拟）");
             Assert.IsNotNull(Field(waterDriver, "sunLight"),
@@ -302,7 +299,7 @@ namespace PirateCrew.Tests
             Assert.IsTrue(hud.HasTeamBarWiring, "HUD 双队血条（段+pips）未全部接线");
             Assert.IsTrue(hud.HasOperationWiring, "HUD 操作面板（三读数 + 发射/取消）未全部接线");
 
-            // ---- 小地图（c78fdea 复盘：组件在必须成为门禁；顶视缩略方案：底图 RawImage +
+            // ---- 小地图（组件必须在场即门禁；顶视缩略方案：底图 RawImage +
             //      点位层双接线，见 MinimapRules.TopViewMapping）----
             var minimap = Object.FindObjectOfType<BattleMinimap>();
             Assert.IsNotNull(minimap, "Battle 场景应有 BattleMinimap 组件（WireMinimap 未跑？）");

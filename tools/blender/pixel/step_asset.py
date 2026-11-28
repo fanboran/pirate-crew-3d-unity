@@ -128,7 +128,7 @@ def run_self_test():
     if not any("Jacobian" in p for p in r_neg2.problems) and r_neg2.density_ok:
         failures.append("负对照 2 既没判 Jacobian 也没判密度：%s" % r_neg2.problems)
 
-    # --- 平滑法线：硬边立方体的角顶点应得到**连续**法线（不再一分为三） ---
+    # --- 平滑法线：硬边立方体的角顶点应得到**连续**法线（不是一分为三） ---
     fresh()
     cube = build_control_cube()
     cube.data.polygons.foreach_set("use_smooth", [False] * len(cube.data.polygons))

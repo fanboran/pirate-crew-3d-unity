@@ -8,8 +8,7 @@ namespace PirateCrew.Tests.UI
 {
     /// <summary>
     /// <see cref="UiSkin"/> 的无头断言：内容语义色（武器/职业）覆盖率 + 字号/几何档位锁。
-    /// （纯 Color 数学，不触碰 GameObject，可在 harness 无头跑。旧底色系 WCAG 门禁随
-    /// StickTokens 遗留层根除退役——现役观感取色走 theme 对拍。）
+    /// （纯 Color 数学，不触碰 GameObject，可在 harness 无头跑；现役观感取色走 theme 对拍。）
     /// </summary>
     public sealed class UiSkinTests
     {
@@ -42,8 +41,8 @@ namespace PirateCrew.Tests.UI
         [Test]
         public void CrewColor_KnownBattleSymbols_NonFallback()
         {
-            // §4.2 导出符号 → 职业短名（UI 独立映射；3D 外观侧已塌缩为单一档，
-            // 同源；r9 出图事故回归锁：cabinBoy 曾落 unknown → 钢灰底+舵轮占位）。
+            // §4.2 导出符号 → 职业短名（UI 独立映射，与 3D 外观侧的单一档无关）。
+            // cabinBoy 若落 unknown 会画成钢灰底+舵轮占位，故逐条锁死映射。
             Assert.AreEqual("sniper", UiSkin.CrewKey("cabinBoy"));
             Assert.AreEqual("captain", UiSkin.CrewKey("cabinBoyCaptain"));
             Assert.AreEqual("gunner", UiSkin.CrewKey("soldier"));
@@ -81,8 +80,8 @@ namespace PirateCrew.Tests.UI
         [Test]
         public void FontScale_FreeSized_ReadabilityTable()
         {
-            // 【裁决 2026-09-24】原生档纪律：字号只取像素字体原生设计档——有什么字号
-            // 做什么字号，没有的档不硬凑、绝不放大（12px 烘 24/36 = 翻倍，被否决）。
+            // 原生档纪律：字号只取像素字体原生设计档——有什么字号
+            // 做什么字号，没有的档不硬凑、绝不放大（12px 烘 24/36 的整倍放大会破坏原生字形）。
             // 现役四档：16 正格点黑16 / 12、10、8 缝合像素（cmap 实测全过，见 FontAssetBuilder）。
             // 层级靠颜色与留白表达，不靠字号。
             Assert.AreEqual(16, UiSkin.Font.Display);
@@ -100,7 +99,7 @@ namespace PirateCrew.Tests.UI
         {
             // 像素几何令牌（×1 终局：1 设计格 = 1 贴图像素 = 1 画布像素）。
             // 条 10 = 凹槽描边 1+1 + 槽底 8；按钮渲染高 24 = 正文档 12 + theme button
-            // 上下切片 10 + 2（参考库 OK 钮实测）；头像 16、小地图 64（2026-09-24 收档）。
+            // 上下切片 10 + 2（参考库 OK 钮实测）；头像 16、小地图 64。
             Assert.AreEqual(24, UiSkin.Px.Button);
             Assert.AreEqual(10, UiSkin.Px.Bar);
             Assert.AreEqual(8, UiSkin.Px.ButtonPadX);

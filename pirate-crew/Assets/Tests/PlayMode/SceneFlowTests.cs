@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// M1 端到端流转验证：Bootstrapper 启动 → MainMenu → Battle → go_back 回 MainMenu，
+    /// 端到端流转验证：Bootstrapper 启动 → MainMenu → Battle → go_back 回 MainMenu，
     /// 并验证全局服务（SceneLoader/SaveManager）在切场景后存活（DontDestroyOnLoad）。
     ///
     /// 等待原语（internal）供同目录其余 PlayMode 测试复用（如 MainChainE2ETests），不各写一份。
@@ -40,8 +40,7 @@ namespace PirateCrew.Tests
 
         /// <summary>
         /// 等待服务 <typeparamref name="T"/> 在 Services 注册表就绪（Bootstrapper.EnsureInstalled 登记）。
-        /// 【签名语义修正】原实现泛型参数未参与解析，方法体只盯 SceneLoader/SaveManager 两个
-        /// 具体单例——现在真正按 T 解析（走 TryGet，静默轮询不刷错误日志），调用点需要
+        /// 【语义】按 T 解析（走 TryGet，静默轮询不刷错误日志），调用点需要
         /// 哪个服务就等哪个（本文件用例依赖两个服务，因此依次等 SceneLoader 与 SaveManager）。
         /// </summary>
         internal static IEnumerator WaitForService<T>() where T : class
@@ -109,7 +108,7 @@ namespace PirateCrew.Tests
             yield return WaitForTransitionEnd();
             Assert.IsNotNull(SceneLoader.Instance, "切场景后 SceneLoader 应存活");
 
-            // Battle 占位场景的返回按钮走 SceneEvents.GoBack（频道与 payload 与 BattlePlaceholder 一致）
+            // Battle 场景的返回按钮走 SceneEvents.GoBack（无载荷事件）
             EventBus.Publish(SceneEvents.GoBack);
             yield return WaitForScene(SceneNames.MainMenu);
             yield return WaitForTransitionEnd();
@@ -121,16 +120,15 @@ namespace PirateCrew.Tests
     /// <summary>
     /// PlayMode 无头域的相机噪声豁免（**测试基建，不是产品豁免**；同目录四个测试类共用）。
     ///
-    /// 【根因（2026-10 全灭日志的追查结论，现状已部分收敛）】batchmode <c>-nographics</c> 下
+    /// 【根因】batchmode <c>-nographics</c> 下
     ///   设备只支持 1 张渲染目标，尺寸推导可能得到 <c>RenderHeight</c> = 0：
-    ///   1. rig 现在带 <c>RenderHeight &gt; 0</c> 守卫——尺寸算不出来时不推 <c>orthographicSize</c>，
-    ///      视锥不再退化成 0（守卫前的旧写法每帧推 <c>ortho = 0</c>）；
+    ///   1. rig 带 <c>RenderHeight &gt; 0</c> 守卫——尺寸算不出来时不推 <c>orthographicSize</c>，
+    ///      视锥不会退化成 0；
     ///   2. 仍可能有 batchmode 特有的引擎噪声：鼠标悬停探测对 (0,0) 调
     ///      <c>Camera.ScreenPointToRay</c> 时撞上退化视锥，报
     ///      「Screen position out of view frustum (screen pos 0, 0) (Camera rect 0 0 640 480)」
     ///      （640×480 = batchmode 默认屏幕），以及无渲染设备下粒子系统等的引擎级 Error。
-    ///      测试框架把未预期 Error 判死用例——一条错误即整套全灭（历史结果 XML 同款 572 处，
-    ///      至少 2026-10-22 起就有，非本轮引入）。
+    ///      测试框架把未预期 Error 判死用例——一条错误即整套全灭。
     ///   产品实机（真 GPU + 真窗口）RenderHeight &gt; 0、orthoSize = 16，**无此错**——按处置分级
     ///   把 batchmode 特有的引擎噪声留在测试域豁免。
     ///

@@ -12,15 +12,14 @@ namespace PirateCrew.EditorTools
     /// **像素化着色路径试点场景**装配（`Assets/Scenes/Pixelart/PixelartPilot.unity`）。
     ///
     /// 【这个场景是干什么的】给像素化路径（低分辨率画布前向着色 → 屏后描边 → 上采样）
-    /// 一个**几何正确、内容最小**的载体，用来回答"v3 的观感在**本仓**长什么样"。
-    /// 它刻意不复用既有试点场景的内容：已删除的 `ToonPilot` 试点链（岛壳/单位/描边装配）自身有未决缺陷，
-    /// 拿它当基准会把"新路径的问题"和"旧装配的问题"混在一起。
+    /// 一个**几何正确、内容最小**的载体，用来回答"这条像素路径的观感在**本仓**长什么样"。
+    /// 它刻意不复用既有试点场景的内容：那套装配自身有未决缺陷，
+    /// 拿它当基准会把"新路径的问题"和"装配的问题"混在一起。
     ///
     /// 【尺寸口径：场景要"扛得住一次跳跃"】角色高 1.82m（人的尺度），场地 160×160、中央台阶 18×18。
-    /// 这条是创始人两次纠正的结果：先是"角色在画面里太小"，改大角色之后又变成
-    /// "角色为什么这么大 / 场景为什么这么小"——**根因是把镜头推近了**（正交 size 一度只有 3.2，
-    /// 可见高度 6.4m，一个 2m 的角色占了 31% 屏高）。现在镜头可见高度 28m，角色占 6.5%，
-    /// 一次 2m 的跳跃在 18m 的台子上只挪一小段。
+    /// 镜头可见高度 28m，角色占 6.5% 屏高：镜头推近会把尺度判读带偏（正交 size 3.2 → 可见高度 6.4m，
+    /// 一个 2m 的角色占 31% 屏高，于是"角色为什么这么大 / 场景为什么这么小"盖过内容本身）。
+    /// 28m 下一次 2m 的跳跃在 18m 的台子上只挪一小段。
     ///
     /// 【内容全是图元】地面 + 三级台阶（三面朝向不同 → 色带切分一眼可辨）+ 两根立柱 + 三个木箱
     /// + 两名单位（**方块拼的台柱身 + 球形头**）。不引程序化网格生成器、不依赖任何既有装配脚本
@@ -32,7 +31,7 @@ namespace PirateCrew.EditorTools
     /// 【取景口径不在这里】俯角/方位/机位距离/构图中心全在 <see cref="PixelartPilotScene"/>
     /// ——出图脚本也要读同一份（各写一份的后果：场景 35.264°、出图脚本 30°，比对结论全错）。
     ///
-    /// 【本机 batchmode 的两条教训照旧适用】File IO 必须绝对路径；Build Settings 走
+    /// 【本机 batchmode 的两条约束】File IO 必须绝对路径；Build Settings 走
     /// ProjectSettings 资产而不是 <c>EditorBuildSettings.scenes</c>（后者在 batchmode 下可能不落盘）。
     ///
     /// 入口：菜单 <c>PirateCrew/Pixelart/烘焙像素化试点场景</c>；
@@ -65,9 +64,9 @@ namespace PirateCrew.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // ---------------- 材质（第二个参数 = 色带档数，第三个 = 是否参与描边）----------------
-            // 【描边不再与队列有关】描边已从"反向壳几何"改成**艺术画布上的屏幕空间 4 邻域膨胀**
-            // （创始人 2026-09-22 裁决）：几何只靠深度测试分前后，renderQueue 不再参与任何判断，
-            // 大平面的"必须小于 2000"那条约束随之作废。地面照样不描边（`outlinePixels: 0`）——
+            // 【描边与队列无关】描边是**艺术画布上的屏幕空间 4 邻域膨胀**：
+            // 几何只靠深度测试分前后，renderQueue 不参与任何判断，大平面没有"必须小于 2000"的约束。
+            // 地面照样不描边（`outlinePixels: 0`）——
             // 铺满画面的大平台加一圈轮廓线没有观感意义，只是把画面四边糊上墨色。
             Material ground = PixelartStageKit.EnsureMaterial("PixelartPilot_Ground", PixelartStageKit.Hex("4A6E86"), 2f, outlinePixels: 0f);
             Material rock = PixelartStageKit.EnsureMaterial("PixelartPilot_Rock", PixelartStageKit.Hex("D8BE8A"), 3f);
@@ -100,9 +99,8 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.AddBox(root.transform, "PillarB", new Vector3(-12.0f, 3.0f, 7.5f), new Vector3(1.4f, 6.0f, 1.4f), pillar);
 
             // 木箱：地面上的两个 + 二级台面外圈的一个（脚底各自贴在所在的面上）。
-            // 【落点必须在台阶足迹之外】上一版把地面木箱放在 (7.5, ·, -8.5)、蓝单位放在 (-7.5, 0, 6)——
-            // 两处都在 step1 的 ±9 足迹**之内**，等于埋进 0.5m 高的台体里（画面上只剩上半身）。
-            // 地面件一律给到 |x| 或 |z| > 9。
+            // 【落点必须在台阶足迹之外】地面木箱/单位落进 step1 的 ±9 足迹之内，
+            // 就等于埋进 0.5m 高的台体里（画面上只剩上半身）。地面件一律给到 |x| 或 |z| > 9。
             PixelartStageKit.AddBox(root.transform, "CrateGroundA", new Vector3(7.5f, 0.7f, -12.5f), new Vector3(1.4f, 1.4f, 1.4f), crate);
             PixelartStageKit.AddBox(root.transform, "CrateGroundB", new Vector3(-6.5f, 0.6f, 12.5f), new Vector3(1.2f, 1.2f, 1.2f), crate);
             PixelartStageKit.AddBox(root.transform, "CrateOnStep2", new Vector3(5.2f, StepHeight + 0.45f, -5.2f),
@@ -110,7 +108,7 @@ namespace PirateCrew.EditorTools
 
             // ---------------- 角色（几何 = 游戏里那个单位预制体；摆法见 PixelartStageKit.PlaceCrew）----------------
             // - 红：二级台阶台面（y=1.0；x/z=4.6 在足迹 ±6.5 内、±4.0 外 ⇒ 不在三级体积里，也不会被箱子压到）
-            // - 蓝：地面，台阶足迹之外（**必须 |x|>9**；上一版给 -7.5 就埋进台体里了）
+            // - 蓝：地面，台阶足迹之外（**必须 |x|>9**，否则会埋进 0.5m 台体）
             PixelartStageKit.PlaceCrew(root.transform, "CrewRed", new Vector3(4.6f, StepHeight * 2f, 4.6f), 200f, crewRed, crewHead, LogTag);
             PixelartStageKit.PlaceCrew(root.transform, "CrewBlue", new Vector3(-11.0f, 0f, 6.0f), -30f, crewBlue, crewHead, LogTag);
 
@@ -180,8 +178,7 @@ namespace PirateCrew.EditorTools
         /// 站在台阶上的件必须在"本级足迹内、上一级足迹外"的环上。
         ///
         /// 【为什么要写成断言】"蓝单位埋进台体 0.5m"这种错误，出图上是"角色只剩上半身"，
-        /// 很容易被当成渲染问题查半天（真人踩过：创始人两次用不同措辞报同一件事——
-        /// "角色和场景比太小" 与 "平底的角色站到地面和内容了"）。装配期直接点名最省事。
+        /// 很容易被当成渲染问题查半天。装配期直接点名最省事。
         /// </summary>
         static void AssertPlacements(Transform root)
         {

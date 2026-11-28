@@ -4,8 +4,7 @@
 用法:
   python replica_gate.py <capture.png> [--targets targets.json] [--json out.json]
 
-目标锚点默认取主菜单参考口径（浅水水泽）；I8 相机矩阵级对齐后会用
-「原作截图 vs 我方出图」的同机位探针重新生成 targets.json 替换默认值。
+目标锚点默认取主菜单参考口径（浅水水泽）。
 退出码 0=全过 1=有 fail（可挂 CI/集成脚本）。
 """
 import sys, io, json, argparse
@@ -13,7 +12,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 import numpy as np
 from PIL import Image
 
-# 默认目标：值域锚点（历史稳定口径；I8 后由同机位探针重定）
+# 默认目标：值域锚点（主菜单参考口径）
 DEFAULT_TARGETS = {
     "sand_mean": {"target": [252, 226, 167], "tol": 12},
     "water_frac": {"min": 0.35, "max": 0.90},

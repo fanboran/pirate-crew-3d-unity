@@ -56,8 +56,8 @@ namespace PirateCrew.Tests
         [Test]
         public void TryGet_OutOfRegistryLevel_ReturnsFalse()
         {
-            // 3/4/5 = 可玩关卡号与已退役的旧试点号（化工厂并入第 3 关后，各美术路线改用 201–203）；
-            // 6 = 草坪验收场已退役；100/101 = 世界图号段（101–108 已删除待重做）；
+            // 3/4/5 = 尚未登记的关卡号（美术试点走 201–203 号段）；
+            // 6 = 尚未登记；100/101 = 世界图号段（世界图待重做）；
             // 0/-1 = 非法号。查不到就返回 false（"未知关卡号返回 false（不静默兜底到别的关）"），
             // PlayerArtCapture.Install 依赖它走回落分支并打 error 日志。
             foreach (int level in new[] { 0, 3, 4, 5, 6, 100, 101, -1 })
@@ -186,7 +186,7 @@ namespace PirateCrew.Tests
         public void CameraDistanceFor_KeepsBaselineWhenContentNarrow_ExtendsWhenContentDeep()
         {
             // 规则（PixelartLevelScene.CameraDistanceFor 注释）：max(基准 60, wide × 1.1)——
-            // 基准保证样板关老场景逐字节不变；深跨内容（如假想的 280 m 世界图）必须把机位
+            // 基准保证样板关场景的序列化值逐字节不变；深跨内容（如假想的 280 m 世界图）必须把机位
             // 推到内容半跨度之外，否则近侧半张图被正交近平面裁掉且不报错。
             // View 是纯数据容器，这里的 101 只作假想深跨行的标识、不进取景表。
             var narrow = new PixelartLevelScene.View(1, "S", PixelartLevelScene.Kind.Playable,

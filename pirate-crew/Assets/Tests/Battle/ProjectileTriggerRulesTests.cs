@@ -10,10 +10,10 @@ namespace PirateCrew.Battle.Tests
     /// <summary>
     /// <see cref="ProjectileTriggerRules"/> 引爆判定测试。
     ///
-    /// 【断言口径（B6 审计修正）】运行时弹体（<c>WeaponProjectile.Update</c>）恒以
+    /// 【断言口径】运行时弹体（<c>WeaponProjectile.Update</c>）恒以
     /// <see cref="StandardBombRules.Trigger"/>（= OnContact | OnRest，与武器目录无关）喂给
     /// <see cref="ProjectileTriggerRules.ShouldDetonateThisFrame"/>——所以本测试的引爆行为
-    /// 断言一律钉<b>运行时真实入参</b>，不再按每武器目录的 Trigger 断言（那是假覆盖：
+    /// 断言一律钉<b>运行时真实入参</b>，不按每武器目录的 Trigger 断言（那是假覆盖：
     /// 目录值在单一弹体路径下不被消费）。
     /// 每武器 Trigger 字段只测它真正被消费的那条：<c>WeaponProjectile.TriggersOnBlast</c>
     /// → <see cref="ProjectileTriggerRules.CanChainFromBlast"/>（连锁引爆）。

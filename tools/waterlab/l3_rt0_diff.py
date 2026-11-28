@@ -14,7 +14,7 @@
     我方最终 PNG vs 原作 swapchain raw（2560×1440 RGBA8，行序按 L2 §5 的
     PNG 首行对照法对齐）；尺寸一致直接比，不一致沿用 BOX 面积缩放。
 
-用法（Python = 交接档 §1.4 指定解释器，带 numpy/PIL）:
+用法（需要带 numpy/PIL 的解释器）:
   python l3_rt0_diff.py [--ours-dir <capture 目录>] [--thresh 0.05] [--out <json>]
 详细参数见 --help。输出: JSON（全帧/水区/沙区逐通道统计 + worst20 + 1/8 网格粗定位）
 + l3_rt0_masks.npy（2560 原生 water/sand 布尔掩码）+ stdout 表格。
@@ -28,7 +28,7 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# worktree 根（temp/water-lab）与主仓根（external 所在）
+# 当前工作区根与主仓根（external 所在）
 WORKTREE_ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 MAIN_ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 

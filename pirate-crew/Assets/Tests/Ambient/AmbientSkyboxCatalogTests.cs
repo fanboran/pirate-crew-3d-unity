@@ -5,14 +5,14 @@ using PirateCrew.SceneArt;
 namespace PirateCrew.Ambient.Tests
 {
     /// <summary>
-    /// 三档天空盒预设的纯 C# 用例（视觉审计遗留 #6 的参数方案）。
+    /// 三档天空盒预设的纯 C# 用例。
     ///
     /// 【为什么要有这些测试】天空盒三色一旦接进 <c>RenderSettings.ambientMode = Skybox</c>，
     /// 环境光的 SH 就完全由它卷积而来——改一个色值等于改全场景的间接光。这些断言把"方案里
     /// 有意的形状"钉住（地平线=雾色、下半球是暖反弹、三档单调性），防止后续调参时把设计意图改掉。
     ///
     /// 【数值全部是【提案/待定】】本文件钉的是"关系"而非"观感"：关系错了是真错，
-    /// 观感好不好要实拍（判据见 docs/隔壁交接-3-天空盒环境光驱动.md）。
+    /// 观感好不好要实拍（判据见 docs/项目/交接/归档/天空盒环境光驱动.md）。
     /// </summary>
     [TestFixture]
     public class AmbientSkyboxCatalogTests
@@ -71,7 +71,8 @@ namespace PirateCrew.Ambient.Tests
 
         /// <summary>
         /// 档位 → 原版天空档号（1/2/3）的映射：正午=1、黄昏=2、阴云=3。
-        /// 出处：三档本就照原版 <c>skyColour</c> 分配（docs/参考游戏逆向-海盗军团抢宝藏-静态.md:676
+        /// 出处：三档本就照原版 <c>skyColour</c> 分配
+        /// （docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md:676
         /// 与 SkyTierCatalog 类头：1 = 关卡 1-5/16-21、2 = 6-10/22-27、3 = 11-15/28-33）。
         /// </summary>
         [Test]
@@ -217,14 +218,11 @@ namespace PirateCrew.Ambient.Tests
         }
 
         /// <summary>
-        /// **接线开关当前默认是 Skybox**（2026-09-17 用户拍板翻转）。
+        /// **环境光来源默认是三灯分层（Trilight），不是 Skybox。**
         ///
-        /// 【这条测试的历史】它最初叫 <c>Switch_DefaultsToTrilight_SoBaselineIsUnchanged</c>，钉的是
-        /// 任务书前置门——"视觉批次 A–F 实拍转正前不动全局参数"。用户拍板"你自己干"后翻转；
-        /// A–F 与天空盒由此改为**同一轮实拍验收**（此前没有已转正的基线图，不存在被作废的调参轮）。
-        /// 【2026-10-06 翻回 Trilight】创始人裁决"暗面色板别那么暗"——Skybox SH 模式下暗面
-        /// 采样过弱（实拍崖壁 (53,56,56)）；翻回后暗面亮度由 AmbientDirector 写目录正午档
-        /// AmbientColor 承载（ApplyPreset 尾部 ambientLight 覆写，强度旋钮非 Skybox 模式不参与）。
+        /// 理由：Skybox SH 模式下暗面采样过弱（实拍崖壁 (53,56,56) 偏黑）。暗面亮度改由
+        /// AmbientDirector 写目录正午档 AmbientColor 承载（ApplyPreset 尾部 ambientLight 覆写，
+        /// 强度旋钮非 Skybox 模式不参与）。
         /// </summary>
         [Test]
         public void DefaultsToTrilight_ForDarkFacePalette()
@@ -254,8 +252,8 @@ namespace PirateCrew.Ambient.Tests
         }
 
         /// <summary>
-        /// 命令行档位覆盖解析（纯函数）：大小写不敏感、Storm 是 Overcast 的别名（与世界地图
-        /// <c>AmbientTier</c> 字段同一套叫法）、未提供或档名不合法都返回 false——后者由调用方告警，
+        /// 命令行档位覆盖解析（纯函数）：大小写不敏感、Storm 是 Overcast 的别名、
+        /// 未提供或档名不合法都返回 false——后者由调用方告警，
         /// 不静默吞（拼错档名却继续跑会让人以为在拍目标档）。
         /// </summary>
         [Test]
@@ -269,7 +267,7 @@ namespace PirateCrew.Ambient.Tests
                 new[] { "exe", "-ambientTimeOfDay", "dusk" }, out tier));
             Assert.AreEqual(AmbientTimeOfDay.Dusk, tier);
 
-            // Storm 别名：与世界地图 AmbientTier 的写法对齐。
+            // Storm 别名归到 Overcast。
             Assert.IsTrue(AmbientTimeOfDayCatalog.TryParseCommandLineTier(
                 new[] { "exe", "-ambientTimeOfDay", "STORM" }, out tier));
             Assert.AreEqual(AmbientTimeOfDay.Overcast, tier);

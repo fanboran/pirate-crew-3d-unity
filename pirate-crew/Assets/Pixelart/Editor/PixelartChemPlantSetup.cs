@@ -14,17 +14,16 @@ namespace PirateCrew.EditorTools
     /// 供播放器出图链（`-pixelartOut -pixelartLevel 201`）产出**实机管线成图**。
     ///
     /// 【为什么需要这个装配器】`PixelartPilot` 是图元几何（验机制）、其余行是真实玩法内容；
-    /// 本次要回答的是"这套观感用在这座化工厂上是什么样"——本关用**单独一件总装件**
+    /// 本场景回答的是"这套观感用在这座化工厂上是什么样"——本关用**单独一件总装件**
     /// （`ChemPlant_Level.fbx`）出图，与 `PixelartLevelPilotSetup` 直接摆件的做法一致
     /// （见 `docs/设计/关卡/03-废弃化工厂.md`）。取景仍走 `PixelartLevelScene`
     /// 的同一张表（本文件不写任何机位数字）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——
     /// 与游戏内物体材质同一条配方（`PostLineToonLit` shader + 色带档数 + 描边），色值镜像
-    /// `tools/blender/scene/style_tokens.py` 的 SLOTS（两处同源，改一处必改另一处；
-    /// 另一份镜像在 `WorldMapAssetSetBuilder.Slots`）。
+    /// `tools/blender/scene/style_tokens.py` 的 SLOTS（两处同源，改一处必改另一处）。
     ///
-    /// 【不做的事】不碰 `WorldMapAssetSet` 资产表、不碰 `Battle.unity`（那是
+    /// 【不做的事】不碰 `Battle.unity`（那是
     /// 「接进玩法」那一步的职责，本关还没到）。
     ///
     /// 用法（仓库根执行，一次只跑一个 Unity 进程）：
@@ -102,7 +101,7 @@ namespace PirateCrew.EditorTools
             if (!ApplyImportSettings())
                 return;
 
-            // 材质重映射（2026-10-08「关3 灰盒」修复）：把 16 个 Kit_ 槽外链到本路径着色材质，
+            // 材质重映射：把 16 个 Kit_ 槽外链到本路径着色材质，
             // 战斗路径（RuntimeSceneArt 直接实例化模型预制、不换装）靠它才有色，见方法注释。
             BindImporterMaterialRemap();
 
@@ -137,7 +136,7 @@ namespace PirateCrew.EditorTools
             {
                 GameObject seaMesh = PixelartStageKit.NewPrimitive(
                     PrimitiveType.Plane, "Sea", root.transform, sea);
-                // 海面是大平面：**只承接、不投影**（当年关掉投影就是这个自遮挡的老问题）。
+                // 海面是大平面：**只承接、不投影**（大平面在阴影贴图里自遮挡）。
                 var seaRenderer = seaMesh.GetComponent<MeshRenderer>();
                 if (seaRenderer != null)
                 {
@@ -164,7 +163,7 @@ namespace PirateCrew.EditorTools
             }
 
             // ---------------- 光 / 相机（俯角 30° = 规则像素阶梯，口径见 PixelartLevelScene）----------------
-            // 打开实时投影（2026-09-29）：没有投影 = 只有三档明暗、没有任何落地影，观感上就是"没光影"。
+            // 打开实时投影：没有投影 = 只有三档明暗、没有任何落地影，观感上就是"没光影"。
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
 
             var camGo = new GameObject("PixelartLevelCamera");
@@ -206,16 +205,16 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 【2026-10-08「关3 灰盒」修复】把 FBX 导入器的材质重映射表（meta 的 externalObjects）
+        /// 【材质重映射】把 FBX 导入器的材质重映射表（meta 的 externalObjects）
         /// 的 16 个 <c>Kit_</c> 槽外链到本路径的着色像素材质（<c>PixelartChemPlant_Kit_*.mat</c>）。
         ///
-        /// 【为什么必须这么做】Level.fbx 的导出把 16 个材质写成了 FBX 占位灰（实测内嵌 _BaseColor
-        /// 全 = 0.800 默认灰；同管线的关4 ChemPlant.fbx 内嵌色正常）——**战斗路径**（RuntimeSceneArt
-        /// 直接实例化模型预制、不换装）随之全灰；**试点路径**靠本文件的按槽名换装从未受影响
-        /// （r14 起一直有色），所以问题只在实机。
-        /// 重导出 FBX 有几何风险（创始人对现几何已过目），改走导入器重映射——与
-        /// <c>WorldMapAssetSetBuilder</c>「按槽写入 Kit_* 材质」同机制，零几何风险、随 meta 入库；
-        /// 重导后任何实例化（战斗/未来装配）直接拿到着色材质。
+        /// 【为什么必须这么做】Level.fbx 的 16 个材质是 FBX 占位灰（内嵌 _BaseColor
+        /// 全 = 0.800；同管线的关4 ChemPlant.fbx 内嵌色正常）——**战斗路径**（RuntimeSceneArt
+        /// 直接实例化模型预制、不换装）会全灰；**试点路径**靠本文件的按槽名换装不受影响，
+        /// 所以问题只在实机。
+        /// 重导出 FBX 有几何风险，改走导入器重映射——
+        /// 按槽写入 Kit_* 材质，零几何风险、随 meta 入库；
+        /// 任何实例化（战斗/未来装配）直接拿到着色材质。
         /// 串色防线：槽名匹配已兼容重映射后的 <c>PixelartChemPlant_</c> 前缀（见 SlotIndex）。
         /// </summary>
         [MenuItem("PirateCrew/Pixelart/关3 FBX 材质重映射绑定")]
@@ -357,7 +356,7 @@ namespace PirateCrew.EditorTools
             int index;
             if (s_SlotIndex.TryGetValue(slotName, out index))
                 return index;
-            // 【2026-10-08】材质重映射生效后槽名带外链前缀（PixelartChemPlant_Kit_Rust）——
+            // 材质重映射生效后槽名带外链前缀（PixelartChemPlant_Kit_Rust）——
             // 后缀匹配回同槽；否则会跌进按槽序兜底而串色（按槽序假设的是"名字不可读"场景，
             // 与重映射后的真实槽名无关）。
             foreach (var pair in s_SlotIndex)

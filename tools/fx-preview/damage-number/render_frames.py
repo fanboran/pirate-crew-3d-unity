@@ -9,7 +9,7 @@ W, H = 960, 540
 PX_PER_METER = 36.0  # Battle 默认取景的艺术像素密度（1080p·2× 档，1/0.027778）
 GROUND = 120.0
 CENTER_X = 480.0
-SPAWN_HEIGHT = 1.5  # 出字点 = 角色原点 + 1.5 世界单位（米）
+SPAWN_HEIGHT = 1.5  # 出字点 = 角色原点 + 1.5 米
 
 
 def Y(y_up):
@@ -39,7 +39,7 @@ def make_background():
 
 def make_dummy(d):
     straw, dark, rope, wood = (201, 162, 94), (122, 90, 46), (138, 106, 53), (107, 74, 47)
-    # 木柱 / 身体 / 手臂 / 头（≈1.45 世界单位高）
+    # 木柱 / 身体 / 手臂 / 头（≈1.45 米高）
     d.rectangle([468, Y(150), 489, Y(GROUND)], fill=wood)
     d.rectangle([468, Y(150), 474, Y(GROUND)], fill=(128, 90, 57))
     d.rounded_rectangle([438, Y(214), 519, Y(150)], radius=16, fill=straw, outline=dark, width=3)

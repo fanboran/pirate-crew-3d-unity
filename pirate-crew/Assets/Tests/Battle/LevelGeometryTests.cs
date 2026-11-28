@@ -4,23 +4,23 @@ using UnityEngine;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="LevelGeometry"/> 测试（3D 重投影版，契约见 docs/技术/3D空间模型对齐.md）。
-    /// 覆盖：px→单位换算、px/py→XZ 水平面、水位常量、武器/爆炸域的 px 速度增量换算，
-    /// 以及"预览=实弹"的 3D 半隐式欧拉等价性。投掷链已米制化（初速/重力单源
-    /// StandardThrowRules，见 StandardThrowRulesTests），旧投掷换算测试随 API 退役删除。
+    /// <see cref="LevelGeometry"/> 测试（3D 重投影，契约见 docs/技术/3D空间模型对齐.md）。
+    /// 覆盖：px→米换算、px/py→XZ 水平面、水位常量、武器/爆炸域的 px 速度增量换算，
+    /// 以及"预览=实弹"的 3D 半隐式欧拉等价性。投掷链是米制的（初速/重力单源
+    /// StandardThrowRules，见 StandardThrowRulesTests）。
     /// </summary>
     [TestFixture]
     public class LevelGeometryTests
     {
         // ------------------------------------------------------------------
-        // px → 单位 / px、py → XZ 平面
+        // px → 米 / px、py → XZ 平面
         // ------------------------------------------------------------------
 
         [Test]
         public void PixelsToUnits_ThirtyTwoPixels_IsTwoUnits()
         {
-            // 决策 1：1 瓦片 = 32px；格 1→2 单位后 1 瓦片 = 2 世界单位（LevelGeometry.SampleCellSize=2，
-            // PixelsPerUnit = 32/2 = 16）。故 32px = 32/16 = 2 单位。
+            // 决策 1：1 瓦片 = 32px；格边长 2 米（LevelGeometry.SampleCellSize = 2，
+            // PixelsPerUnit = 32/2 = 16）。故 32px = 32/16 = 2 米。
             Assert.AreEqual(2f, LevelGeometry.PixelsToUnits(32f), 1e-6f);
         }
 
@@ -72,8 +72,8 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void WaterSurfaceY_IsGlobalMinusPointFour()
         {
-            // §4.4 3D 化：水面改为全局常量 WaterSurfaceY = -0.4（比地面低 0.4 单位 = 6.4px，
-            // 格 1→2 单位后由 -0.2 乘 2；LevelGeometry.cs:197），不再由关卡 waterTileY 推出。
+            // §4.4：水面是全局常量 WaterSurfaceY = -0.4（比地面低 0.4 米 = 6.4px；
+            // LevelGeometry.cs:197），不由关卡 waterTileY 推出。
             Assert.AreEqual(-0.4f, LevelGeometry.WaterSurfaceY, 1e-5f);
         }
 
@@ -94,7 +94,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void FlashSpeedScale_IsOnePoint5625()
         {
-            // 1 / (16 * 0.04) = 1 / 0.64 = 1.5625（格 1→2 单位后 PixelsPerUnit 32→16，比例由 0.78125 翻倍）。
+            // 1 / (16 * 0.04) = 1 / 0.64 = 1.5625（PixelsPerUnit = 16）。
             Assert.AreEqual(1.5625f, LevelGeometry.FlashSpeedScale, 1e-7f);
         }
 
@@ -102,8 +102,8 @@ namespace PirateCrew.Battle.Tests
         public void FlashVelocityDeltaToArena_MapsToPlaneComponents()
         {
             // 击退/爆炸的速度增量同样落在平面：Flash (dvx, dvy) → 世界 (X, Z)，y = 0。
-            // §5 的 3D 化：原先塞在 vy 里的 -6k 抬升项改由 ExplosionResolver 的三维泛化
-            // 作为独立的 +Y 输出（见 docs/3D空间模型对齐.md §5），本函数只管平面两分量。
+            // §5：抬升项（-6k）由 ExplosionResolver 的三维泛化
+            // 作为独立的 +Y 输出（见 docs/技术/3D空间模型对齐.md §5），本函数只管平面两分量。
             // dvx=2 → 3.125；dvy=-6 → -9.375。
             Vector3 dv = LevelGeometry.FlashVelocityDeltaToArena(2f, -6f);
             Assert.AreEqual(3.125f, dv.x, 1e-5f);

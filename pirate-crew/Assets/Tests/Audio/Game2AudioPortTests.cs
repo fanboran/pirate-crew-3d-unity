@@ -192,13 +192,12 @@ namespace PirateCrew.Tests.Audio
 
         /// <summary>
         /// **源已消费**登记表（测试侧，键 = 搬运表里的源相对路径）：上游正本与残本快照
-        /// 都已不存在，本工程的搬运目标资产是该音频的唯一存续——存在性检查对它没有可对的源。
+        /// 都不存在，本工程的搬运目标资产是该音频的唯一存续——存在性检查对它没有可对的源。
         ///
         /// BedPad（<c>bgm/ambient_pad.wav</c>）：源在 game-2 的 bgm 系统重做（单文件垫底 →
-        /// <c>music_manifest.json</c> 分层 OGG）后已从规范资产树移除；曾存于其构建备份快照的
-        /// 残本与本工程已搬运的 <c>AmbientBedPad.wav</c> 逐字节相同（MD5 4aa22883022587a05ff98a0455226141，
-        /// 2026-09-14 核对）——搬运无损已有凭据；快照其后被清理，本工程
-        /// <c>Resources/PirateCrewAudio/AmbientBedPad.wav</c> 即唯一正本。
+        /// <c>music_manifest.json</c> 分层 OGG）后不在规范资产树里；搬运目标
+        /// <c>AmbientBedPad.wav</c> 与残本逐字节相同（MD5 4aa22883022587a05ff98a0455226141）——
+        /// 搬运无损已有凭据，本工程 <c>Resources/PirateCrewAudio/AmbientBedPad.wav</c> 即唯一正本。
         /// </summary>
         static readonly HashSet<string> ConsumedSources =
             new HashSet<string>(StringComparer.Ordinal)
@@ -310,7 +309,7 @@ namespace PirateCrew.Tests.Audio
 
             // Unity EditMode：dataPath = <工程>/Assets，其父目录即工程根。
             // 必须走【反射】：无头验证台没有 Unity 运行时，直接 call icall 会在 JIT 编译期炸出
-            // SecurityException（try/catch 拦不住，本文件 2026-09-14 实测）；反射调用则把同一错误
+            // SecurityException（try/catch 拦不住，实测）；反射调用则把同一错误
             // 包成可捕获的 TargetInvocationException。
             try
             {

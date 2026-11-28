@@ -27,8 +27,8 @@ namespace PirateCrew.Tests
     ///   → EventBus.MatchFinished → CampaignApi.OnMatchFinished（TrySettle → 发奖励 → SaveProgress）
     ///   → SaveManager.SaveToSlot(1)（CampaignApi.ProgressSlot）。
     ///
-    /// 【占位冻结（创始人 2026-10-23 裁决）】星级/战役结算从未被设计，结算链休眠
-    ///   （WorldMap 双轨退役后结算归属无数据来源，见 CampaignApi 头注与
+    /// 【占位冻结】星级/战役结算尚未设计，结算链休眠
+    ///   （结算归属无数据来源，见 CampaignApi 头注与
     ///   docs/项目/待办/地图重做.md）——星记录落盘链待跨关卡玩法设计后解冻。
     ///   因此本类两档覆盖：
     ///     · <see cref="MainMenu_LevelSelect_ShowcaseBattle_MatchFinishes"/> —— 全程真实链，
@@ -36,7 +36,7 @@ namespace PirateCrew.Tests
     ///       不落进度」的既有口径（CampaignApi.OnMatchFinished 无待结算世界图即返回）；
     ///     · <see cref="BattleSettlement_WritesProgressSlot"/> —— 结算落盘链，用公共 API
     ///       CampaignApi.Manager.SelectMap 桥接①，真实跑 TrySettle → SaveProgress，
-    ///       断言槽位文件出现与结算结果；星记录落盘（断点②）待世界图回归后补全链断言。
+    ///       断言槽位文件出现与结算结果；星记录落盘（断点②）待世界图重做后补全链断言。
     ///
     /// 【存档隔离（硬约束：绝不污染真实玩家档）】
     ///   SaveManager.SaveRootPath 是公开可注入的存档根（该属性注释明说"测试或特殊平台可注入
@@ -129,7 +129,7 @@ namespace PirateCrew.Tests
             yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
             yield return SceneFlowTests.WaitForTransitionEnd();
 
-            // 选关页必有可出战内容（数据驱动，不写死张数——现役 4 张手作样板关）
+            // 选关页必有可出战内容（数据驱动，不写死张数）
             Assert.Greater(LevelAssetLibrary.Levels.Count, 0, "选关页应至少有一张样板关");
 
             // 选关页行点击的同一动作链（OnLevelClicked 的域调用，不模拟点击）
@@ -220,7 +220,7 @@ namespace PirateCrew.Tests
                 "单位名册键应已写入（CrewManagementApi.WriteTo）");
 
             // 【占位冻结线】真实链路的结算归属仍休眠（无人调 SelectMap），但本用例的桥接
-            // 显式补记了归属，且 CompleteLevel 的目录门卫已随 WorldMap 退役移除 ⇒ 桥接 id 能记星。
+            // 显式补记了归属，且 CompleteLevel 不校验目录归属 ⇒ 桥接 id 能记星。
             // 断言「存档含本次桥接记录」，钉住冻结线机件的端到端正确性（解冻设计跨关卡玩法时
             // 只换桥接为真实入口，此断言不用动）。
             Assert.That(saved.GetData(CampaignSaveCodec.StarsKey, "<缺键>"),

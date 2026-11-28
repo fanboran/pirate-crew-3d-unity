@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """assemble_chemplant.py —— 第三样板关「废弃化工厂」总装 + FBX 导出 + 成品渲染。
 
-分件脚本（`mod_*.py`，各由一名 Agent 独立产出）只管在自己的分区里建模；本脚本负责：
+分件脚本（`mod_*.py`）只管在自己的分区里建模；本脚本负责：
     ① 逐件 build → 单件网格对象（局部坐标系）→ 按 `K.AREAS[名]['center']` 平移就位；
     ② 打印每件 + 全场的 STAT（三角面 / 材质槽 / 包围盒）；
     ③ 导出 FBX（`Assets/Art/Models/SceneKit/ChemPlant.fbx`，一场景多节点）；
@@ -300,7 +300,7 @@ def pixel_reference(view, out_dir, res, block):
 def verify_bounds(objs, tolerance=1.5):
     """越界校验：每件的包围盒必须落在自己分区盒 + tolerance 内（悬挑/管口允许的越界量）。
 
-    六件由六名队员**并行**建模（互相看不见对方），越界/错位只有在这一步才会现形——
+    各分件独立建模（互相看不见对方），越界/错位只有在这一步才会现形——
     这是分区契约的验收判据，不是可选项。
     """
     bad = 0

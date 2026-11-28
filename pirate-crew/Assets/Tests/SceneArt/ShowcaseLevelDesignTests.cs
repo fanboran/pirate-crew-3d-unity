@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PirateCrew.SceneArt.Tests
 {
     /// <summary>
-    /// 样板关**设计契约测试**（关卡制作管线阶段 2 门禁：R 规则的可测项落成用例）。
+    /// 样板关**设计契约测试**（关卡制作管线门禁：R 规则的可测项落成用例）。
     /// 设计真源 = docs/设计/关卡/NN-*.md；这里钉住「数据层 ↔ 设计文档」不无声分叉——
     /// 改设计先改文档，再改关卡资产（golden JSON），然后让这里的断言跟着新口径走。
     /// 规则出处：docs/设计/关卡/00-管线与设计语言.md 与各关设计文档。
@@ -123,9 +123,9 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void L02_SkyIsland_DomeSteps_WithinThreeTiers()
         {
-            // 穹顶已烘焙进 LevelData 逐格高度（v4 类体素）：岛面从恒 28 块平顶变为
-            // 0.5 m 量化的穹顶台阶（27/28/29 块，y13.5–14.5）——判定场与可见穹顶同源，
-            // 视觉零改动（创始人裁决口径）；至少出现两档才证明「穹顶真的进了数据」。
+            // 穹顶已烘焙进 LevelData 逐格高度（v4 类体素）：岛面是 0.5 m 量化的穹顶台阶
+            // （27/28/29 块，y13.5–14.5）——判定场与可见穹顶同源，视觉零改动；
+            // 至少出现两档才证明「穹顶真的进了数据」。
             HeightfieldGrid grid = ShowcaseLevels.BuildLogicGrid(2);
             int solid = 0;
             var tiers = new HashSet<int>();

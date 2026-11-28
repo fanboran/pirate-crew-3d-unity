@@ -6,9 +6,8 @@ using UnityEditor;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 编辑器 Build Settings 场景表回归（机制性堵漏，2026-09-28 UI 重构 W1C）：
-    /// EditorBuildSettings.scenes 历史上被砍四次（UIShowcase 三度被摘 + 早期截断），
-    /// 根因是三个场景装配器各持硬编码清单互写。现已收口到
+    /// 编辑器 Build Settings 场景表回归（机制性堵漏）：
+    /// 根因是场景装配器各持硬编码清单互写，写表收口到
     /// <c>PirateCrew.EditorTools.BuildScenes.EditorRegistrationScenes()</c> 单一真源；
     /// 本测试钉住底线——**任何**写场景表的代码跑完后，全部「运行时按名载入」的场景
     /// 必须都在表内且 enabled。缺一个当场红，而不是等某天发现组件展示又白了。

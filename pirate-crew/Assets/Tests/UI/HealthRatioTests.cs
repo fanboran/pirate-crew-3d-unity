@@ -7,7 +7,7 @@ namespace PirateCrew.Tests
     /// <summary>
     /// <see cref="BattleHud.HealthRatio"/>（血量 → 血条长度比例，public static 纯函数）的边界钉子。
     ///
-    /// 【出处】原版逆向 <c>docs/技术/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c> §4.1
+    /// 【出处】原版逆向 <c>docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c> §4.1
     /// 的 28 帧口径：血条长度（帧数）= 1 + ceil(27 · hp / max)，折算比例 = 帧数 / 28。
     /// hp<=0 与 max<=0 一律 0（空条），hp>max 夹到满。
     /// 全部不碰 GameObject，无头验证台可跑。

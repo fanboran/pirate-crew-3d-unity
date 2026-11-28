@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// **资产特写观察调试场**装配（`Assets/Scenes/Pixelart/PixelartAssetInspect.unity`）。
     ///
     /// 【这个场景是干什么的】创始人要一个"任意游戏内资产单独上台、环绕/缩放/灯光档观察"的场
-    /// （2026-10-07 提出）——渲染/建模/描边调参不再依赖进战斗场景拍图。机制全部复用既有口径：
+    /// ——渲染/建模/描边调参无需进战斗场景拍图。机制全部复用既有口径：
     /// 像素化路径（<see cref="PixelartCameraRig"/>）、
     /// 材质配方（<see cref="PixelartStageKit"/>）、机位方向（<see cref="PixelartPilotScene"/> 常量）。
     /// 资产装载/换装/取景的运行时逻辑在 <see cref="AssetInspectController"/>，本装配器只负责

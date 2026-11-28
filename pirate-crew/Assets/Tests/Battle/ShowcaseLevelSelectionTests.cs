@@ -17,7 +17,7 @@ namespace PirateCrew.Battle.Tests
     /// </summary>
     public class ShowcaseLevelSelectionTests
     {
-        /// <summary>现役关卡号：1 云端漫步 / 2 天空之岛 / 3·4 废弃化工厂。</summary>
+        /// <summary>现役关卡号：1 云端漫步 / 2 天空之岛 / 3 废弃化工厂。</summary>
         const int CloudWalk = 1;
         const int SkyIsland = 2;
 

@@ -60,7 +60,7 @@ namespace PirateCrew.EditorTools.BuildSystem
     /// </summary>
     public sealed class BuildConfig
     {
-        /// <summary>本平台唯一支持的目标（轨道 E 只做 Windows 64 位，其余平台未验证不假装支持）。</summary>
+        /// <summary>本平台唯一支持的目标（只做 Windows 64 位，其余平台未验证不假装支持）。</summary>
         public const string TargetWin64 = "win64";
 
         /// <summary>参数总表（解析 + 用法文本的唯一来源）。</summary>

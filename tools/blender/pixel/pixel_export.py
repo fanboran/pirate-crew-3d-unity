@@ -28,7 +28,7 @@ pixel_export —— 等距像素卡通资产导出模板（资产篇 §6 的三�
 
 【与 Python 侧量化工具的一致性】
     OkLab 矩阵与加权距离在 tools/palette/palette_tool.py 里有一份等价实现。两份**故意不共享代码**
-    （Blender 里没有 PIL，共享会把 blender 侧拖进无效依赖），改为各自用 Ottosson 官方测试表钉住 ——
+    （Blender 里没有 PIL，共享会把 blender 侧拖进无效依赖），而是各自用 Ottosson 官方测试表钉住 ——
     两个独立实现同时通过同一张官方表，比共享一份实现更能证明转换没写错。
     本模块每次 import 都会跑一次该回归（oklab_selftest），漂移在运行期就暴露。
 
@@ -393,7 +393,7 @@ def check_texel_density(objects, texel_size_px, target=TARGET_PX_PER_METER,
                         name=None):
     """核算纹素密度与 texel 方正性；**不合规写进 problems，由调用方决定是否抛**。
 
-    公式（资产篇 §6 第 3 条 / 调研 §4）：
+    公式（资产篇 §6 第 3 条）：
         density = tex_size × √(uv_area ÷ world_area)      [px/米] —— **必须开方**
         （`uv_area × tex_size ÷ world_area` 的量纲是 px²/m²，只在 world_area=1 时数值碰巧相等）
         每面 Jacobian 长短轴比 = σ_max/σ_min（世界→UV 的 2×2 线性映射的奇异值比）
@@ -444,7 +444,7 @@ def check_texel_density(objects, texel_size_px, target=TARGET_PX_PER_METER,
 
     if result.world_area <= 0.0:
         if result.uvless_meshes:
-            # 无 UV 时世界面积必然也是 0 —— 只报一次根因（"没有 UV"），不再补一条同源的
+            # 无 UV 时世界面积必然也是 0 —— 只报一次根因（"没有 UV"），不补一条同源的
             # "世界面积非正"，免得报告里同一件事报两遍、把人往"网格退化"的错误方向带。
             pass
         else:
@@ -566,7 +566,7 @@ def export_fbx(objects, fbx_path, use_selection=True, colors_type="SRGB",
         所以必须选 `SRGB`。名字听起来像"要加 gamma"，实为"文件里的数值就是作者数值"。
 
       · `mesh_smooth_type`：本版枚举只有 OFF/FACE/EDGE/SMOOTH_GROUP ——
-        **没有旧文档（资产篇 §6 / 反向壳描边 §6）写的 "Normals Only"**（那是 Blender 2.8x 的选项名）。
+        **没有 "Normals Only"**（那是 Blender 2.8x 的选项名）。
         自定分裂法线在本版经 SMOOTH_GROUP（锐边标记）传递，故默认用它；
         传 smooth_type=None 则不传该参数，完全交给 Blender 默认值。
 

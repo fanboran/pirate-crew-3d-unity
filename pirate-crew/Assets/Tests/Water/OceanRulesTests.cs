@@ -6,7 +6,7 @@ using UnityEngine;
 namespace PirateCrew.Water.Tests
 {
     /// <summary>
-    /// <see cref="OceanRules"/> 测试：M4 大海域的波表契约（长涌 60-120u/0.5-1.2）、波峰硬约束
+    /// <see cref="OceanRules"/> 测试：大海域的波表契约（长涌 60-120 m / 0.5-1.2）、波峰硬约束
     /// （近岸 &lt; -0.10）、长涌近岸包络、白帽规则、远场/地平线淡出、几何解析淡出。
     /// 数值依据写在断言旁；shader（PirateOcean.shader）内嵌同式，改一边必须改另一边。
     /// </summary>
@@ -17,7 +17,7 @@ namespace PirateCrew.Water.Tests
         static WaterWave[] Swells => OceanRules.DefaultSwellWaves;
 
         // ------------------------------------------------------------------
-        // 长涌波表：任务书契约（波长 60-120u、振幅 0.5-1.2，两组）
+        // 长涌波表：契约（波长 60-120 m、振幅 0.5-1.2，两组）
         // ------------------------------------------------------------------
 
         [Test]
@@ -126,7 +126,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void ProtectRadius_CoversLargestM4Map()
         {
-            // M4 §2.3 最大跨度 280u：半对角 = 280/√2 ≈ 198。默认竞技场半径必须罩住它。
+            // 最大海洋跨度 280 m：半对角 = 280/√2 ≈ 198。默认竞技场半径必须罩住它。
             float halfDiagonal = 280f * Mathf.Sqrt(0.5f);
             Assert.That(OceanRules.DefaultArenaRadius, Is.GreaterThanOrEqualTo(halfDiagonal));
 
@@ -147,7 +147,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void EnvelopeConstants_PinVisibleSeaBudgetValues()
         {
-            // 钉住"可见海域预算"（docs/审计/视觉审计报告.md §三）采用的包络常量：
+            // 钉住"可见海域预算"（docs/项目/审计/归档/视觉审计报告.md §三）采用的包络常量：
             // 保护余量 12 + 爬坡 110 → 全涌起点 = 竞技场半径+122。改常量必须先过审计文档契约表。
             Assert.AreEqual(12f, OceanRules.ShorePadding);
             Assert.AreEqual(110f, OceanRules.SwellRampWidth);
@@ -156,12 +156,12 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void FullSwellRadius_EntersVisibleSeaBudget()
         {
-            // 契约（【提案/待定】，实拍验收后转正）：全涌起点（图心系）≤310u，
-            // 且须落在 55° 俯角画面可见斜距 ≤~350u 内——长涌必须在玩家看得到的距离全涌。
-            // 默认竞技场口径（半径 200）：200+12+110 = 322，钉住 ramp 总量不超 122。
+            // 契约（【提案/待定】，实拍验收后转正）：全涌起点（图心系）≤310 m，
+            // 且须落在 55° 俯角画面可见斜距 ≤~350 m 内——长涌必须在玩家看得到的距离全涌。
+            // 默认竞技场口径（半径 200 m）：200+12+110 = 322，钉住 ramp 总量不超 122。
             Assert.That(OceanRules.FullSwellRadius(OceanRules.DefaultArenaRadius),
                 Is.LessThanOrEqualTo(322f));
-            // 最大 M4 世界地图（跨度 260u → 图心半对角 ≈184）：184+122 ≈306 ≤ 310 ✓。
+            // 最大世界图（跨度 260 m → 图心半对角 ≈184）：184+122 ≈306 ≤ 310 ✓。
             float largestWorldRadius = 260f * Mathf.Sqrt(0.5f);
             Assert.That(OceanRules.FullSwellRadius(largestWorldRadius),
                 Is.LessThanOrEqualTo(310f));
@@ -192,7 +192,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void HorizonFade_CompletesBeforeSkirtEdge()
         {
-            // 地平线融合必须在裙边半径之前完成，否则 4200u 处的网格硬边会露出来。
+            // 地平线融合必须在裙边半径之前完成，否则 4200 m 处的网格硬边会露出来。
             Assert.AreEqual(0f, OceanRules.HorizonFade(OceanRules.HorizonFadeStart), 1e-5f);
             Assert.AreEqual(1f, OceanRules.HorizonFade(OceanRules.HorizonFadeEnd), 1e-5f);
             Assert.That(OceanRules.HorizonFadeEnd, Is.LessThan(OceanGridRules.HorizonRadius));
@@ -202,7 +202,7 @@ namespace PirateCrew.Water.Tests
         public void HorizonFade_PinVisibleSeaBudgetValues()
         {
             // 钉住"可见海域预算"的融合窗：1000→1400（正午雾 150→1200 饱和区前后收干净海天线）。
-            // 旧 2600→3900 在新雾纲下形同虚设；改这两个值必须先改审计文档契约表。
+            // 改这两个值必须先改审计文档契约表。
             Assert.AreEqual(1000f, OceanRules.HorizonFadeStart);
             Assert.AreEqual(1400f, OceanRules.HorizonFadeEnd);
             // 融合终点必须压住雾终点（1200）：海面在雾色全饱和前已开始并入雾色。
@@ -290,7 +290,7 @@ namespace PirateCrew.Water.Tests
         public void WaveGeometricFade_FullAtSamplingAdequacy_ZeroWhenUnderresolved()
         {
             const float cell = OceanGridRules.CellSize;
-            // 最短 chop 4.8u 恰好 = 3×1.6（旧 WaterMeshRules 的达标线）→ 必须全额位移（不砍半）。
+            // 最短 chop 4.8 m 恰好 = 3×1.6 m（3 顶点/波达标线）→ 必须全额位移（不砍半）。
             Assert.AreEqual(1f, OceanRules.WaveGeometricFade(4.8f, cell), 1e-5f);
             Assert.AreEqual(1f, OceanRules.WaveGeometricFade(120f, cell), 1e-5f);
             // 跌破 2.1 顶点/波 → 淡到 0。
@@ -315,7 +315,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void RingRadii_ReachHorizonRadius()
         {
-            // M4 §1/§5 硬契约：裙边 ≥ 4000u（本工程取 4200）。
+            // 硬契约：裙边 ≥ 4000 m（本工程取 4200）。
             float[] radii = OceanGridRules.RingRadii();
             Assert.That(radii[radii.Length - 1], Is.GreaterThanOrEqualTo(OceanGridRules.HorizonRadius));
             Assert.That(OceanGridRules.HorizonRadius, Is.GreaterThanOrEqualTo(4000f));
@@ -408,16 +408,16 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void LongSwell_FullyResolvedAtFullSwellStart()
         {
-            // 可见海域预算核心验证：全涌起点（最大世界地图 ≈184+122 ≈306u，图心系）处，
+            // 可见海域预算核心验证：全涌起点（最大世界图 ≈184+122 ≈306 m，图心系）处，
             // λ120 长涌必须被网格完整解析（几何淡出 = 1.0），否则"全涌进画面"只是包络数值游戏——
-            // 位移早就被网格密度枪毙了。λ120 全解析的充要条件：环宽 ≤ λ/3 = 40u。
+            // 位移早就被网格密度枪毙了。λ120 全解析的充要条件：环宽 ≤ λ/3 = 40 m。
             float largestWorldRadius = 260f * Mathf.Sqrt(0.5f);
             float swellStart = OceanRules.FullSwellRadius(largestWorldRadius);
             float cell = OceanGridRules.RingWidthAtRadius(swellStart);
             Assert.That(cell, Is.LessThanOrEqualTo(40f),
                 $"全涌起点 {swellStart:F0}u 处环宽 {cell:F1}u 超过 λ120 的 3 顶点/波上限 40u");
             Assert.AreEqual(1f, OceanRules.WaveGeometricFade(120f, cell), 1e-5f);
-            // 锚点核对（RingGrowth=1.15 口径）：300u 处环宽 ≈26u（旧 1.25 时 ≈45u，位移只剩 62%）。
+            // 锚点核对（RingGrowth=1.15 口径）：300 m 处环宽 ≈26 m。
             float cell300 = OceanGridRules.RingWidthAtRadius(300f);
             Assert.That(cell300, Is.LessThanOrEqualTo(30f), $"300u 处环宽 {cell300:F1}u 应 ≈26u 量级");
             Assert.AreEqual(1f, OceanRules.WaveGeometricFade(120f, cell300), 1e-5f);

@@ -11,7 +11,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools.BuildSystem
 {
     /// <summary>
-    /// 一键出包（轨道 E 的主入口）：把「场景集 + PlayerSettings + 版本号 + 构建报告」收成一次调用。
+    /// 一键出包（主入口）：把「场景集 + PlayerSettings + 版本号 + 构建报告」收成一次调用。
     ///
     /// <para><b>两个入口，同一份逻辑</b></para>
     /// <list type="bullet">

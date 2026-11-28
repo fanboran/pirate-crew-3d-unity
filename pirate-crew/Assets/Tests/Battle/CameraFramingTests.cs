@@ -6,19 +6,17 @@ namespace PirateCrew.Battle.Tests
     /// <summary>
     /// <see cref="CameraFraming"/> 纯数学测试（无头验证台可跑，不实例化 MonoBehaviour）。
     ///
-    /// 【等价性基准】机位断言值来自 2026-09-23 的实机探针：旧 Cinemachine 链
-    /// （Transposer 阻尼 0 + Aim 档为空）的 FollowOffset 与本项目纯函数逐位一致——
-    ///   · yaw 0 偏移 = (18.3712, 15, 18.3712)（= 实机 transposer.m_FollowOffset）；
-    ///   · yaw 60° 偏移 = (25.096, 15, -6.724)（= 实机探针 posB − target）。
-    /// 【朝向规格已改（2026-09-23 裁决）】旧实机行为「朝向恒烘焙机位（环绕不重瞄）」被创始人
-    /// 裁决推翻——环绕必须重瞄（画面绕焦点转动），朝向断言按新规格写（见 Rotation_LooksAtFocus）。
-    /// 教训留档：等价性锚点只能锚"已裁决为正确"的行为；本文件曾把错误行为断言成测试。
+    /// 【等价性基准】机位断言值对的是探针实测值，纯函数与之逐位一致——
+    ///   · yaw 0 偏移 = (18.3712, 15, 18.3712)；
+    ///   · yaw 60° 偏移 = (25.096, 15, -6.724)（= 探针 posB − target）。
+    /// 【朝向规格】环绕必须重瞄（画面绕焦点转动），朝向断言按此写（见 Rotation_LooksAtFocus）。
+    /// 等价性锚点只能锚"已裁决为正确"的行为，不能把观测到的行为直接当契约。
     /// </summary>
     [TestFixture]
     public class CameraFramingTests
     {
         // ------------------------------------------------------------------
-        // 机位偏移（与实机 Transposer 的 FollowOffset 逐位等价）
+        // 机位偏移（与探针实测的 FollowOffset 逐位等价）
         // ------------------------------------------------------------------
 
         [Test]
@@ -59,9 +57,8 @@ namespace PirateCrew.Battle.Tests
         public void Rotation_LooksAtFocus_AndFollowsYaw()
         {
             // 【行为契约 docs/技术/相机行为契约.md】右键环绕 = 画面绕焦点转动：
-            // 无论 yaw 多少，视线方向必须 = 从机位指向焦点的方向（重瞄）。
-            // 旧断言"朝向恒烘焙视线（不重瞄）"是错误规格的可执行形式——把平移拖拽固化成了测试，
-            // 连"防顺手修正"的反向断言都有；裁决后整段改写（教训见交接档 §七）。
+            // 无论 yaw 多少，视线方向必须 = 从机位指向焦点的方向（重瞄），
+            // 否则环绕会退化成平移拖拽。
             for (int yaw = 0; yaw <= 60; yaw += 30)
             {
                 Vector3 forwardToFocus = (-CameraFraming.ComputeFocusOffset(
@@ -72,7 +69,7 @@ namespace PirateCrew.Battle.Tests
                     "yaw " + yaw + "°：视线必须正对焦点（环绕重瞄）");
             }
 
-            // 防"退回旧语义"：yaw 0 → 60° 的视线必须大幅转动（旧实现的视线恒定不变）。
+            // yaw 0 → 60° 的视线必须大幅转动（视线恒定即退化为平移拖拽）。
             Vector3 viewAt0 = CameraFraming.Rotate(CameraFraming.ComputeRotationLooking(
                 (-CameraFraming.ComputeFocusOffset(0f, CameraFraming.BasePitchDegrees, CameraFraming.BaseDistance)).normalized, 0f),
                 Vector3.forward);
@@ -86,7 +83,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Rotation_RollRotatesAroundCameraForward()
         {
-            // 滚转 = 绕相机本地 forward（与原 LensSettings.Dutch 的应用方式一致）。
+            // 滚转 = 绕相机本地 forward。
             // 断言用 Rotate + 向量夹角（纯托管）：滚转 10° 后，相机 up 绕视线轴恰好转 10°。
             Vector3 forwardToFocus = (-CameraFraming.ComputeFocusOffset(
                 0f, CameraFraming.BasePitchDegrees, CameraFraming.BaseDistance)).normalized;
@@ -106,7 +103,7 @@ namespace PirateCrew.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // OrthoSize 合成（推近当量；Scope/旁观已随两态重构退役）
+        // OrthoSize 合成（推近当量）
         // ------------------------------------------------------------------
 
         [Test]
@@ -118,8 +115,8 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void ComposeOrthoSize_PushInPeak_ScalesByFovRatio()
         {
-            // 【距离恒定收口（创始人 2026-10-07 裁决禁多镜头距离）】推近当量退役——任何参数下
-            // 都返回 manualOrthoSize 本身，不再按 FOV 比率缩放。
+            // 【禁多镜头距离】推近当量不改变距离——任何参数下
+            // 都返回 manualOrthoSize 本身，不按 FOV 比率缩放。
             float pushInPeak = CameraFraming.ComposeOrthoSize(7f, true, 0.15f, 0.3f, 1.5f);
             Assert.AreEqual(7f, pushInPeak, 1e-4f, "推近不再改变距离");
         }
@@ -127,7 +124,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void ComposeOrthoSize_NeverBelowOne()
         {
-            // 小手动档 + 推近峰值也不许穿透 1（原 ApplyFov 的 max(1, …) 兜底）。
+            // 小手动档 + 推近峰值也不许穿透 1（max(1, …) 兜底）。
             Assert.GreaterOrEqual(CameraFraming.ComposeOrthoSize(1f, true, 0.15f, 0.3f, 30f), 1f);
         }
 

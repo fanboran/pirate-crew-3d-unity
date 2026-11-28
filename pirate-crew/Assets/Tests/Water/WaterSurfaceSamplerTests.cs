@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PirateCrew.Water.Tests
 {
     /// <summary>
-    /// <see cref="WaterSurfaceSampler"/> 测试（批次 F）：与 PirateOcean.shader 的 OceanGerstner
+    /// <see cref="WaterSurfaceSampler"/> 测试：与 PirateOcean.shader 的 OceanGerstner
     /// 同口径的高度合成契约——近岸包络压 0 长涌、|高度| ≤ 有效振幅和、同输入确定性、
     /// 远场几何淡出把短 chop 归零。波参单一事实源 = DefaultSwellWaves/DefaultWaves，
     /// 本文件不抄数值副本。
@@ -45,7 +45,7 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void TaskSignatureOverload_MatchesExplicitArenaCenter()
         {
-            // 任务书 4 参签名 = 5 参精确口径在"竞技场中心≈网格中心"近似下的快捷方式。
+            // 4 参签名 = 5 参精确口径在"竞技场中心≈网格中心"近似下的快捷方式。
             var xz = new Vector2(31.4f, -15.9f);
             float a = WaterSurfaceSampler.HeightAt(xz, Center, ArenaRadius, 2.718f);
             float b = WaterSurfaceSampler.HeightAt(xz, Center, Center, ArenaRadius, 2.718f);

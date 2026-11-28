@@ -8,10 +8,11 @@ using PirateCrew.UI;
 namespace PirateCrew.UI.Tests
 {
     /// <summary>
-    /// 结算乐句口径一致性（审计 代码审计报告 §一.4 + 测试缺口 1）：
+    /// 结算乐句口径一致性（代码审计报告 §一.4 + 测试缺口 1，见
+    /// docs/项目/审计/归档/代码审计报告.md）：
     /// HUD 的乐句决策（<see cref="BattleHud.SettlementJingleFor"/>）必须与音频层唯一真值
     /// <see cref="AudioEventMapper.MusicForMatchOutcome"/> 对全部 (outcome, team1IsAi) 组合完全一致——
-    /// 2P 热座蓝队（玩家 2）获胜时<b>不放任何乐句</b>，不得回落「非红队胜即失败」的旧旁路。
+    /// 2P 热座蓝队（玩家 2）获胜时<b>不放任何乐句</b>，不得回落「非红队胜即失败」的旁路。
     /// </summary>
     [TestFixture]
     public class SettlementJingleTests

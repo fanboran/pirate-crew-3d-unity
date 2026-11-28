@@ -12,8 +12,7 @@ namespace PirateCrew.EditorTools.Art
     /// 一次性脚本改完的设置在下一次重导就会丢——只有挂在导入管线上才是**收敛的**。
     ///
     /// 【范围纪律（这条最关键）】只在 <c>OnPreprocessTexture</c> 里判断路径前缀，目录外**完全不碰**：
-    /// 存量 55 张贴图（写实期产物，多数开 mip + 双线性）不在约定目录内，因此本处理器对它们
-    /// 零影响 —— 现有画面不会被回溯改动（重构总纲 §7 的缓解措施）。
+    /// 约定目录之外的贴图（多数开 mip + 双线性）零影响，现有画面不会被回溯改动。
     ///
     /// 【触发时机与幂等】OnPreprocessTexture 在导入写盘**之前**触发，改 importer 的值即改最终 .meta；
     /// 重复导入同一张图结果相同（设置是绝对赋值，不是增量）。
@@ -38,7 +37,7 @@ namespace PirateCrew.EditorTools.Art
             // 想核对结果跑 PixelArtTextureValidator.ValidateAll，它按资产逐个断言并汇总。
             if (assetPath.EndsWith(".px.png", System.StringComparison.OrdinalIgnoreCase))
             {
-                // 命名后缀不是约定（约定只有目录一条），但撞上了说明有人按旧提案命名——
+                // 命名后缀不是约定（约定只有目录一条）；命中 .px.png 说明文件用了已废弃的后缀命名，
                 // 提一句，避免"两条规则并存"的误解。
                 Debug.Log("[PixelArtTexturePostprocessor] 提示：" + assetPath
                     + " 命中了已废弃的 .px.png 后缀命名；现行约定只有目录一条（" 

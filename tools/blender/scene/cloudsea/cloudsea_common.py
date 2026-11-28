@@ -6,14 +6,14 @@
 
 【坐标（Blender Z-up，1 单位 = 1 m）】
     · 所有模块共用**本地原点 = 竞技场中心**：Unity 世界摆放 (20, 0, 15)。
-    · 【2026-11-20 翻号】FBX bakeAxisConversion 把 Blender y 直通 Unity z（不取负），
+    · 【轴向】FBX bakeAxisConversion 把 Blender y 直通 Unity z（不取负），
       本地 Blender(x, y) = Unity(x, z) 偏移；Unity +Z（南/镜头侧）= Blender +Y。
-      旧约定（Unity z = −Blender y）会在 Unity 里把整场镜像，角色全部悬在海面上。
+      Unity z = −Blender y 的约定会把整场镜像，角色全部悬在海面上。
     · 水面 z=-0.4（= 现役死亡线），水底 z=-3.2；可玩云台顶 z=2.5–7.5。
     · 默认相机从东南方看（Blender +X/+Y）→ 正对主云台与海面。
 
 【模块】mod_sea（海水切片/海床/海草/气泡）/ mod_clouds（7 座云台 + 云瀑）/
-        mod_sky（远景云岛/薄云）/ mod_life（停栖海鸥/羽毛等自然小品）/
+        mod_sky（远景云岛/积云塔）/ mod_life（停栖海鸥/羽毛等自然小品）/
         mod_creatures（鱼群/大鱼/水母/蟹/海星等活动物）。
 """
 
@@ -48,7 +48,7 @@ SEA_TOP_Z = -0.4
 SEA_BOTTOM_Z = -3.2
 
 #: 7 座可玩云台：name, cx, cy, top_z, half_x, half_y, role
-#: 【by = Unity z 偏移（2026-11-20 翻号）】FBX bakeAxisConversion 把 Blender y 直通 Unity z
+#: 【by = Unity z 偏移】FBX bakeAxisConversion 把 Blender y 直通 Unity z
 #: （不取负），本表 by 必须直接写 Unity z 偏移，视觉才与逻辑地形/设计表对位。
 PLATFORMS = [
     ("Hero",      0.0,   0.0, 4.5, 6.5, 5.5, "主战场"),
@@ -63,8 +63,8 @@ PLATFORMS = [
 #: 云瀑：从 East 云台边缘泻下、落入海面（自然物）
 WATERFALL = ((13.8, -2.0, 7.2), (15.0, -1.0, SEA_TOP_Z))
 
-#: 远景小云岛（自然云岛，无建筑）。【2026-11-20 翻号 + 重锚】翻号后四角让位给翻过来的
-#: 可玩平台，三座远景岛重锚到不与平台/云带相撞的远端（西/东/北各一）。
+#: 远景小云岛（自然云岛，无建筑）。【轴向 + 锚点】四角让位给翻过来的
+#: 可玩平台，三座远景岛锚定在不与平台/云带相撞的远端（西/东/北各一）。
 DISTANT_ISLETS = [
     ("Far_W", -16.0,  13.0, 1.5, 4.0),
     ("Far_E",  16.0, -13.0, 2.0, 5.0),
@@ -91,7 +91,7 @@ BIRD_PERCHES = [
 
 
 def u2b(x, y, z):
-    """Unity 偏移 → Blender 本地：新约定下 Blender x/y 直接等于 Unity x/z（z 是高度）。"""
+    """Unity 偏移 → Blender 本地：Blender x/y 直接等于 Unity x/z（z 是高度）。"""
     return (x, z, y)
 
 

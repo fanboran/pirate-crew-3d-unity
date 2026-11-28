@@ -4,7 +4,7 @@ using PirateCrew.Data;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="ProjectileLifetimeRules"/> 复用/寿命规则测试（B9 审计回填，49dc3288 误删后恢复）。
+    /// <see cref="ProjectileLifetimeRules"/> 复用/寿命规则测试。
     /// 覆盖：跨回合常驻 vs 限本回合、引爆即离场、piecesOfEight 8 次复用的规则侧口径。
     /// 库存槽位的消耗行为（ConsumeAt 语义）由 <see cref="WeaponInventoryTests"/> 钉住，此处不重复。
     /// </summary>

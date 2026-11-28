@@ -6,13 +6,13 @@ namespace PirateCrew.Tests
 {
     /// <summary>
     /// <see cref="PixelScaleContract"/> 的纯函数面断言（无 GameObject——无头验证台 All 域真跑）。
-    /// 判据 = 从相机装配器抽出之前的**原公式**（下方 <c>Legacy*</c> 系列逐字抄写），
+    /// 判据 = 与实现分开手写的参照公式（下方 <c>Legacy*</c> 系列逐字抄写），
     /// 覆盖 1080p 各档、奇数高度、极小目标与档位上下界/步进——算式任何一处漂移都会在这里失配。
     /// </summary>
     public class PixelScaleContractTests
     {
         // ------------------------------------------------------------------
-        // 旧式判据：抽出前 PixelartCameraRig.ComputeTargetSize 的算式（逐字抄写）
+        // 参照判据：PixelartCameraRig 侧的算式（逐字抄写，与 PixelScaleContract 的实现分开写）
         // ------------------------------------------------------------------
 
         static void LegacyTargetCanvas(int targetWidth, int targetHeight, int pixelScale,
@@ -32,7 +32,7 @@ namespace PirateCrew.Tests
             height = Math.Max(2, screenHeight / k);
         }
 
-        /// <summary>抽出前 PixelartCameraRig.SteppedPixelScale 的算式（边界 = 2026-09-24 裁决的 1:2–1:5）。</summary>
+        /// <summary>PixelartCameraRig.SteppedPixelScale 的参照算式（边界 1:2–1:5，与 PixelScaleContract 同口径）。</summary>
         static int LegacySteppedPixelScale(int current, int direction)
         {
             const int min = 2;
@@ -44,7 +44,7 @@ namespace PirateCrew.Tests
             return current;
         }
 
-        /// <summary>抽出前 PixelartCameraRig.WorldPerPixelFor 的算式。</summary>
+        /// <summary>PixelartCameraRig.WorldPerPixelFor 的参照算式。</summary>
         static float LegacyWorldPerPixelFor(float visibleMeters, int pixelScale)
         {
             return visibleMeters * Math.Max(1, pixelScale) / 1080f;
@@ -87,7 +87,7 @@ namespace PirateCrew.Tests
         [Test]
         public void TargetCanvas_ArbitraryAndOddSizes_MatchLegacyFormula()
         {
-            // 奇数高/宽、非整除分辨率、极小目标都按旧式逐值对齐（余数落在右/下一条边上）。
+            // 奇数高/宽、非整除分辨率、极小目标都按参照式逐值对齐（余数落在右/下一条边上）。
             int[][] targets =
             {
                 new[] { 1920, 1081 },
@@ -132,7 +132,7 @@ namespace PirateCrew.Tests
         [Test]
         public void TargetCanvas_DegenerateTargets_ClampSourceAndCanvasToTwo()
         {
-            // 旧式的两道 Max(2, …)：目标尺寸先夹、画布再夹。1×1 在任意档位都得到 2×2。
+            // 参照式的两道 Max(2, …)：目标尺寸先夹、画布再夹。1×1 在任意档位都得到 2×2。
             foreach (int scale in new[] { 1, 2, 5, 9 })
             {
                 CanvasMetrics canvas = PixelScaleContract.TargetCanvas(1, 1, scale);
@@ -146,7 +146,7 @@ namespace PirateCrew.Tests
         [Test]
         public void TargetCanvas_NonPositiveScale_UsesOneLikeLegacyFormula()
         {
-            // 旧式的 Mathf.Max(1, pixelScale)：0/负档按 1 算，不会除零。
+            // 参照式的 Mathf.Max(1, pixelScale)：0/负档按 1 算，不会除零。
             foreach (int scale in new[] { 0, -1, -7 })
             {
                 CanvasMetrics canvas = PixelScaleContract.TargetCanvas(1920, 1080, scale);
@@ -177,7 +177,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ContractBounds_AreTheRuledRange()
         {
-            // 2026-09-24 裁决：滚轮只在 1:2–1:5 间步进，默认 2。
+            // 滚轮只在 1:2–1:5 间步进，默认 2。
             Assert.That(PixelScaleContract.PixelScaleMin, Is.EqualTo(2));
             Assert.That(PixelScaleContract.PixelScaleMax, Is.EqualTo(5));
             Assert.That(PixelScaleContract.PixelScaleDefault, Is.EqualTo(2));

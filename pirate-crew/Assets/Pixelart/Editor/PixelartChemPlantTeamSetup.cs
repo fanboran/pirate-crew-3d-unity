@@ -110,7 +110,7 @@ namespace PirateCrew.EditorTools
             if (!ApplyImportSettings())
                 return;
 
-            // 材质重映射（2026-10-08「关4 偏暗、红太深」修复）：同关3 的修法——把 18 个 Kit_ 槽
+            // 材质重映射：同关3 的修法——把 18 个 Kit_ 槽
             // 外链到本路径着色材质。FBX 内嵌材质携带的是**线性值**（Kit_Rust=(0.262,0.068,0.021)），
             // 而像素材质的 _BaseColor 口径是 **sRGB 原值**（PixelartChemPlantTeam_Kit_Rust.mat =
             // (0.549,0.290,0.157)）——战斗路径（RuntimeSceneArt 直接实例化、不换装）拿到线性值
@@ -167,7 +167,7 @@ namespace PirateCrew.EditorTools
 
             // 光 / 相机（俯角 30° = 规则像素阶梯，口径见 PixelartLevelScene）
             // 【castShadows = true】化工厂这种大件场地**必须开实时投影**，否则整场没有光影
-            // （并行线 r16 定的口径与根因：投影默认关是"完全没有光影"的来源；见 d5e7aec3）。
+            // （投影默认关是"完全没有光影"的来源）。
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
 
             var camGo = new GameObject("PixelartLevelCamera");
@@ -212,14 +212,14 @@ namespace PirateCrew.EditorTools
         /// <summary>导入设置：与 `PixelartChemPlantSetup` 的导入口径
         /// 逐项同值（含两条实测坑：ImportStandard 才读得到槽名、useFileScale=true 吃掉根上的 100×）。</summary>
         /// <summary>
-        /// 【2026-10-08「关4 偏暗、红太深」修复】把 FBX 导入器的材质重映射表（meta 的
+        /// 【材质重映射】把 FBX 导入器的材质重映射表（meta 的
         /// externalObjects）的 18 个 <c>Kit_</c> 槽外链到本路径的着色像素材质
         /// （<c>PixelartChemPlantTeam_Kit_*.mat</c>）。
         ///
         /// 【为什么】FBX 内嵌材质携带**线性值**（Kit_Rust=(0.262,0.068,0.021)），而像素材质
         /// _BaseColor 的口径是 **sRGB 原值**（Team_Kit_Rust=(0.549,0.290,0.157)）——战斗路径
-        /// （RuntimeSceneArt 直接实例化模型预制、不换装）随之整关偏暗一档 gamma
-        /// （实测 V 0.49→0.28、锈红 (144,77,42)→(83,24,2)），试点路径靠按槽名换装从未受影响。
+        /// （RuntimeSceneArt 直接实例化模型预制、不换装）会整关偏暗一档 gamma
+        /// （实测 V 0.49→0.28、锈红 (144,77,42)→(83,24,2)），试点路径靠按槽名换装不受影响。
         /// 与关3 的 PixelartChemPlantSetup.BindImporterMaterialRemap 同机制、同修法。
         /// </summary>
         [MenuItem("PirateCrew/Pixelart/关4 FBX 材质重映射绑定")]

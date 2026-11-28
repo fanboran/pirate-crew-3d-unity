@@ -8,7 +8,7 @@ using UnityEngine;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 材质底座换底（<c>ToonMaterialRebaser.RebaseAll</c>）的**资产级契约**：全库材质不再以
+    /// 材质底座换底（<c>ToonMaterialRebaser.RebaseAll</c>）的**资产级契约**：全库材质不得以
     /// 旧渲染线物体 shader 为本体；PostLineToonLit 材质带着烘焙好的配方（档数 / 抖动 /
     /// 影调乘色开关 / 影调暗面色）。用 <c>AssetDatabase.FindAssets</c> 遍历真实材质资产，
     /// 只有 Unity 里能跑——无头验证台按 fixture 名排除本类，由 Unity batchmode 收口。

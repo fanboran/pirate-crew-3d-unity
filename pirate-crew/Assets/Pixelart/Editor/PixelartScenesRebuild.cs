@@ -17,7 +17,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 入口：菜单 <c>PirateCrew/Pixelart/重烘角色与全部像素场景</c>；
     /// 无头 <c>-executeMethod PirateCrew.EditorTools.PixelartScenesRebuild.FromCommandLine</c>。
-    /// （Battle / M1 / M3 不在本类范围——走 ArtGate.BuildAll 整链。）
+    /// （Battle 及菜单/管理场景不在本类范围——走 ArtGate.BuildAll 整链。）
     /// </summary>
     public static class PixelartScenesRebuild
     {

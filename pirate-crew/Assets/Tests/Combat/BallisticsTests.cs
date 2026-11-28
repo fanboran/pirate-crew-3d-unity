@@ -3,8 +3,8 @@ using NUnit.Framework;
 namespace PirateCrew.Combat.Tests
 {
     /// <summary>
-    /// Ballistics 测试（米制重立后只覆盖撞地/撞墙积分——弹弓 twang 三件已随投掷米制重立退役，
-    /// 初速口径见 PirateCrew.Battle.StandardThrowRules 与其测试）。
+    /// Ballistics 测试：只覆盖撞地/撞墙积分，
+    /// 初速口径见 PirateCrew.Battle.StandardThrowRules 与其测试。
     /// </summary>
     [TestFixture]
     public class BallisticsTests

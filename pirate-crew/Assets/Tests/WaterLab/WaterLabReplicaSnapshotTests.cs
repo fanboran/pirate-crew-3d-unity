@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PirateCrew.WaterLab.Tests
 {
     /// <summary>
-    /// <see cref="WaterLabReplicaSnapshot"/> 契约：主菜单快照（I7 数据底座）的加载
+    /// <see cref="WaterLabReplicaSnapshot"/> 契约：主菜单快照的加载
     /// 四角自检、采样语义（格心恒等/值域包络/穿岸单调）、水量量程与统计对账。
     /// 统计基准 = frida 运行时只读 dump3 的元数据
     /// <c>external/sandcastle-ref/rt/dumps/menu-snapshot/snapshot_meta.json</c>
