@@ -118,6 +118,9 @@ namespace PirateCrew.Water
         Texture2D _fallbackObstacle;
         bool _subscribed;
 
+        /// <summary>已发布到 shader 的开关值（-1 = 未知）；只在状态变化时写全局，避免禁用态逐帧写。</summary>
+        int _publishedEnabled = -1;
+
         /// <summary>模拟是否在运行（供测试/报告读取）。</summary>
         public bool IsRunning => enableSimulation && _field != null;
 
@@ -257,6 +260,7 @@ namespace PirateCrew.Water
             {
                 // 组件被禁用/物体失活后 Update 不再跑：显式关掉全局，避免 shader 采到冻结的旧纹理。
                 Shader.SetGlobalFloat(GlobalEnabled, 0f);
+                _publishedEnabled = 0;
                 Instance = null;
             }
         }
@@ -268,6 +272,7 @@ namespace PirateCrew.Water
                 Instance = null;
             if (Shader.GetGlobalFloat(GlobalEnabled) != 0f)
                 Shader.SetGlobalFloat(GlobalEnabled, 0f);
+            _publishedEnabled = 0;
 
             // 【资源泄漏防线】_heightTexture / _fallbackObstacle 都是运行时 new 的纹理
             // （独立原生对象，不随场景卸载立即释放），销毁时显式释放（模式同 OceanRig.OnDestroy）。
@@ -290,13 +295,14 @@ namespace PirateCrew.Water
         {
             PublishSunDirection();
 
-            if (!enableSimulation || _field == null)
+            int enabled = enableSimulation && _field != null ? 1 : 0;
+            if (_publishedEnabled != enabled)
             {
-                Shader.SetGlobalFloat(GlobalEnabled, 0f);
-                return;
+                _publishedEnabled = enabled;
+                Shader.SetGlobalFloat(GlobalEnabled, enabled);
             }
-
-            Shader.SetGlobalFloat(GlobalEnabled, 1f);
+            if (enabled == 0)
+                return;
 
             _accumulator += Time.deltaTime;
             // 最多补 4 步，防止卡顿后追帧雪崩。
@@ -402,6 +408,7 @@ namespace PirateCrew.Water
             }
 
             Shader.SetGlobalFloat(GlobalEnabled, enableSimulation ? 1f : 0f);
+            _publishedEnabled = enableSimulation ? 1 : 0;
             PublishSunDirection();
             PublishOrigin();
         }
