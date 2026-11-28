@@ -44,4 +44,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartChemPlantMerged.unity
     guid: ee9ca14245dd350469334979c8420663
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartMechDemo.unity
+    guid: 38ca3d048e9dd974dad344d8350ad135
   m_configObjects: {}

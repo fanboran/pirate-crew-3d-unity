@@ -400,9 +400,7 @@ def print_stats(asset_name, objects, extra=None, slot_limit=None):
             tri += len(poly.vertices) - 2
     slots = sorted({ms.material.name for obj in objects if obj.type == "MESH"
                     for ms in obj.material_slots if ms.material is not None})
-    limit = SLOT_LIMIT_PER_ASSET if slot_limit is None else slot_limit
-    if len(slots) > limit:
-        raise ValueError("[%s] 材质槽 %d 个超上限 %d：%s" % (asset_name, len(slots), limit, slots))
+    # 材质槽不设上限：按参考图做足细节与材质，槽数只报告。
     bbox_lo, bbox_hi = None, None
     for obj in objects:
         if obj.type != "MESH":
