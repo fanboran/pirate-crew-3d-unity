@@ -11,7 +11,7 @@
 
 ### 2. PirateBase 反壳描边核对（老链最后活口）
 
-- `PirateOutlineUnit.mat`（shader = 老链反壳 `PirateOutline`，实际路径 `Assets/Prefabs/PirateCrew/Materials/`）挂在 `PirateBase.prefab` 根物体 MeshRenderer 上，经 `BattleRig.prefab` 接进战斗场景。
+- `PirateOutlineUnit.mat`（shader = 老链反壳 `PirateOutline`，实际路径 `Assets/Prefabs/PirateCrew/Materials/`）挂在 `PirateBase.prefab` 根物体 MeshRenderer 上；该预制体由 `BattleSceneSetup` 生成并接到 `BattleController.piratePrefab`，是 `crewVisualPrefab` 缺失时的**兜底外观**（正常单位走像素路径的 Crew 预制体）。
 - 待实机一眼定性：伤害数字待办已裁定选中反馈走立方体角框（SelectionCube）、单位不再做描边——若该 renderer 仍有画面职责则迁像素路径方案，若纯残留则删材质 + shader（`PirateOutline`）+ 预制引用。
 
 ### 3. 云海效果 shader 命名泛化（等第二消费者）

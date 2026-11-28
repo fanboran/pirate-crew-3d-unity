@@ -1,8 +1,8 @@
-# Blender 导出模板使用说明（平滑法线 / 量化 / 纹素密度）
+# Blender 导出模板使用说明（平滑法线 / 纹素密度；量化工具存档）
 
 > **这份文档是什么**：`tools/blender/pixel/` 这套**像素化导出模板**的用法与实测口径——
 > 三个函数各做什么、命令行怎么调、kit 脚本怎么接入、有哪些 Blender 版本差异必须知道。
-> 它是 [像素纹理.md](像素纹理.md) §6「Blender 导出模板新增」三件事的落地说明。
+> 它是 [像素纹理.md](像素纹理.md) §5「Blender 导出模板新增」三件事的落地说明。
 > **注意**：三件事中的 ②（顶点色量化锁板）属「纹理量化锁板」层，已取消
 > （[风格指南 §3.2](../../设计/美术.md)）——功能仍在库且自证通过，kit 脚本已无调用；①③ 现役。
 >
@@ -13,7 +13,7 @@
 
 ---
 
-## 1. 三个函数（资产篇 §6 的三件事）
+## 1. 三个函数（资产篇 §5 的三件事）
 
 | # | 函数 | 解决的问题 | 不做它会怎样 |
 | --- | --- | --- | --- |
@@ -119,13 +119,13 @@ SELFTEST PASSED
 
 | 判据 | 口径 | 为什么 |
 | --- | --- | --- |
-| **聚合**密度 ∈ 32px/m ±0.5% | **硬失败** | 资产篇 §6 的断言；一个资产一个数，与 UV 布局相关 |
+| **聚合**密度 ∈ 32px/m ±0.5% | **硬失败** | 资产篇 §5 的断言；一个资产一个数，与 UV 布局相关 |
 | 每面 Jacobian 长短轴比 < 1.01 | **硬失败** | texel 方正性；点采样下非方形 texel 比密度误差更显眼（调研 §4） |
 | 单面密度对聚合值的偏离 | **只计数**（`outliers` 列） | 非均匀 UV 展开（浮雕/倒角面）天然有分布；把它当失败会让判据失去意义。数字供人判断展开质量 |
 | 无 UV 网格 | **硬失败**（记一条 problem） | 密度无从核算 —— 这不是"密度不对"，而是"缺一道工序"（§4） |
 
 `density = tex_size × √(uv_area ÷ world_area)` —— **必须开方**：
-`uv_area × tex_size ÷ world_area` 的量纲是 px²/m²，只在 `world_area = 1` 时数值碰巧相等（资产篇 §6）。
+`uv_area × tex_size ÷ world_area` 的量纲是 px²/m²，只在 `world_area = 1` 时数值碰巧相等（资产篇 §5）。
 
 **注意聚合口径的边界**：聚合 `uv_area` 包含 UV 岛之间的 padding。
 打包得很松的 UV（大量空白）会把聚合密度**抬高**（同样的世界面积摊到更多 UV 面积上），
@@ -135,11 +135,10 @@ SELFTEST PASSED
 
 ## 4. UV 展开与密度锁定（存量资产的补齐步骤）
 
-**实测发现（）**：`Assets/Art/Models/` 下 **49 件 FBX 全部没有 UV 层**
-（WorldKit 47 件 + SceneKit 的 `Flagship` / `Dock`），逐件清单见
-`check_worldkit_density.py` 的 JSON 报告。批量体检结果：**不合规 49/49，根因全是"没有 UV"**。
+**实测发现**：`Assets/Art/Models/` 下的存量 FBX（含 WorldKit 与早期 `SceneKit` 样板件）普遍没有 UV 层，
+逐件清单与合规状态以 `check_worldkit_density.py` 的 JSON 报告为准。
 
-⇒ 资产篇 §6 假设的"按纹素密度展开 UV"这一步在现有资产里**从未发生**：
+⇒ 资产篇 §5 假设的"按纹素密度展开 UV"这一步在现有资产里**从未发生**：
 kit 脚本只出几何与 `Kit_*` 材质槽，不展开 UV。所以像素纹理管线对存量资产的第一个真实动作
 是**建模工序（UV 展/拆缝）**，不是调密度。
 
@@ -191,7 +190,7 @@ alpha 通道在两种模式都不转换（`0.749`）。
 ### 5.2 `mesh_smooth_type`：本版**没有** "Normals Only"
 
 Blender 5.2.2 的枚举是 `OFF / FACE / EDGE / SMOOTH_GROUP`。
-资产篇 §6 与反向壳描边 §6 写的 **"Smoothing: Normals Only" 是 Blender 2.8x 时代的选项名**，
+资产篇 §5 与反向壳描边 §6 写的 **"Smoothing: Normals Only" 是 Blender 2.8x 时代的选项名**，
 在本版不存在。自定分裂法线在本版经 **`SMOOTH_GROUP`（锐边标记）**传递，故本模块默认用它；
 传 `smooth_type=None` 则不传该参数、完全交给 Blender 默认值。
 **这条口径以本文为准**（`pixel_export.export_fbx` 的探测式传参是执行体：只传目标 Blender
@@ -201,26 +200,25 @@ Blender 5.2.2 的枚举是 `OFF / FACE / EDGE / SMOOTH_GROUP`。
 
 ## 6. kit 脚本怎么接入
 
-kit 脚本（`tools/blender/scene/<kit>/*.py`）在导出前加三步即可：
+kit 脚本（`tools/blender/scene/<kit>/*.py`）在导出前加两步即可：
 
 ```python
 import sys, os
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "blender", "export"))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "blender", "pixel"))
 import pixel_export as PX
 
 PX.oklab_selftest() # 转换自检（漂移即抛错，别让污染过夜）
 for obj in export_objects:
     PX.bake_smooth_normals_to_vertex_colors(obj) # ① 平滑法线 → 顶点色
-    if obj.data.color_attributes.get(PX.FLAT_COLOR_ATTRIBUTE):
-        PX.quantize_vertex_colors(obj, PX.load_palette_lab()) # ② 平涂色锁板（有才做）
-PX.assert_texel_density(export_objects, texel_size_px=128) # ③ 密度硬门禁（不达标就抛）
+PX.assert_texel_density(export_objects, texel_size_px=128) # ② 密度硬门禁（不达标就抛）
 PX.export_fbx(export_objects, fbx_path) # 导出（单位/轴向铁律不变）
 ```
 
 `assert_texel_density` 是**硬版本**（有问题就抛），`check_texel_density` 是返回结果的软版本
 （批量体检用）——"不达标要报错而不是警告"这条要求落在硬版本上。
-**注意**：现有 kit 资产没有 UV，直接接 ③ 会让所有 kit 脚本导出即失败。
-接入顺序建议：先接 ①②（不动几何、不阻塞现有产出），UV 展开完成后再接 ③。
+**注意**：现有 kit 资产没有 UV，直接接 ② 会让所有 kit 脚本导出即失败。
+接入顺序建议：先接 ①（不动几何、不阻塞现有产出），UV 展开完成后再接 ②。
+顶点色量化（`quantize_vertex_colors`）已退出生产链，不接。
 
 ---
 
@@ -238,7 +236,7 @@ PX.export_fbx(export_objects, fbx_path) # 导出（单位/轴向铁律不变）
 
 ## 8. 遗留（登记不改，属 M3 资产批次）
 
-1. **49 件 FBX 无 UV**（见 §4）——像素纹理管线对存量资产的第一道工序是建模（UV 展/拆缝），
+1. **存量 FBX 普遍无 UV**（见 §4）——像素纹理管线对存量资产的第一道工序是建模（UV 展/拆缝），
    不是调参数。这是本轨道**最重要的交付发现**；
 2. **Smart UV Project 过不了 Jacobian 判据** ⇒ 需要接缝规划（M3 逐件处理）；
 3. 现有 `style_tokens.export_fbx` 与 `build_scene_kit.py` 的导出参数仍是旧口径

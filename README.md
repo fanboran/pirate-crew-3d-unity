@@ -1,4 +1,4 @@
-# 军团夺宝 3D · Pirate Crew 3D
+# 海盗军团夺宝 3D · Pirate Crew 3D
 
 ![云端漫步战斗全景](docs/images/readme/battle-cloudsea-wide.gif)
 
@@ -73,7 +73,7 @@ Blender 无头管线手作建模的工业废墟关：两套化工厂 kit 的建�
 
 ![主菜单与调试菜单](docs/images/readme/ui-menu.png)
 
-*UI 组件陈列廊实机窗口（theme.xml 全量 345 件直切件，原生尺寸陈列 + 九宫切片标注）：*
+*UI 组件陈列廊实机窗口（theme.xml 全量直切件，原生尺寸陈列 + 九宫切片标注）：*
 
 ![UI 组件陈列廊](docs/images/readme/ui-showcase.png)
 
@@ -87,7 +87,7 @@ Blender 无头管线手作建模的工业废墟关：两套化工厂 kit 的建�
 
 - **纯 C# 核心 + 自研无头验证台**：战斗数值/回合规则刻意写成纯 C# 静态类，配套 harness（`dotnet` 直引 Unity 编译产物 + NUnit）——**不启动引擎**即可编译全工程并跑纯逻辑测试（秒级），多 agent 并行开发时绕开 `Library/` 独占锁
 - **分级无头运行器 + 七步装配链**：战斗场景由一条命令无头重烘，场景折叠态（场景 = Prefab 实例）由 EditMode 契约测试冻结，改场景必跑接线转储比对
-- **数值三层架构**：纯 C# Catalog 是唯一真值来源（可无头测试）→ ScriptableObject 序列化投影 → Editor 幂等生成器，数值永不分叉
+- **数值三层架构**：武器与单位数值以纯 C# Catalog 为唯一真值（可无头测试）→ ScriptableObject 序列化投影 → Editor 幂等生成器；关卡数据则以 `Assets/Data/Levels/` 的 SO 资产为唯一真源，golden JSON 逐字节对拍
 - **视觉迭代闭环**：播放器自截图 → 程序化像素判据（洋红/对比度/色相扫描）→ 修复 → 重拍，每轮迭代有实拍归档（`docs/images/pixelart-path/`）
 - **模块化架构**：asmdef 编译期强制模块边界，跨模块通信只走登记在册的 EventBus 事件契约
 - **AI 辅助开发流程**：协调者 agent 把关关键模块、并行 subagent 按互斥文件域分工、无头内循环 + batchmode 外循环收口，决策全部落档 `docs/`
@@ -124,10 +124,10 @@ pirate-crew/Assets/
 ├── Scripts/
 │   ├── Core/              # 引导器、EventBus、场景流转、存档
 │   ├── PirateCrew/
-│   │   ├── Data/          # 纯 C# 数值目录（真值来源）+ SO 定义
+│   │   ├── Data/          # 纯 C# 数值目录（武器/单位真值）+ 关卡与数值 SO 资产
 │   │   ├── Combat/        # 战斗纯逻辑：弹道/爆炸/回合规则
 │   │   ├── Battle/        # 组装层：MonoBehaviour 薄壳 + 相机/交互/场景装配
-│   │   ├── SceneArt/      # 自由几何样板关（放样/低模云场）
+│   │   ├── SceneArt/      # 场景美术运行时件（云海/活物/浮岛）
 │   │   ├── SceneArtBake/  # 程序化浮岛合成与烘焙（种子稳定复现）
 │   │   └── Rendering/     # 像素化渲染（PostLine，独立 asmdef）
 │   ├── Campaign/ CrewManagement/ UI/
@@ -141,8 +141,9 @@ pirate-crew/Assets/
 ## 开发状态与路线图
 
 - 🚧 **进行中**：武器系统重做（现为标准炸弹占位）、AI 对手重建、两态交互手感数值定案（实机走查）、像素化路径余项（资产翻新 / 暗部色与线宽裁决）
-- ✅ **v0.4.0（当前发行）**：等距像素卡通确立为唯一渲染路径（全场景 + UI 同颗粒度）；天空之岛程序化浮岛接进正式战斗关；战斗 HUD 墨盘化；两态交互 + 投掷米制重立；废弃化工厂两关入库；UI 按 Aseprite 参考库全量复刻
-- ✅ **v0.3.0（上一发行）**：17 武器、AI 对手、8 张大海域世界图、写实 PBR 时代——世界图已整删、AI 已随武器重做退役，17 武器表留作概念底稿
+- ✅ **v0.4.0**：等距像素卡通确立为唯一渲染路径（全场景 + UI 同颗粒度）；天空之岛程序化浮岛接进正式战斗关；战斗 HUD 墨盘化；两态交互 + 投掷米制重立；废弃化工厂两关入库；UI 按 Aseprite 参考库全量复刻
+- ✅ **v0.3.0**：17 武器、AI 对手、8 张大海域世界图、写实 PBR 时代——世界图已整删、AI 已随武器重做退役，17 武器表留作概念底稿
+- 已发行 tag 与下载包以 [Releases](https://github.com/fanboran/pirate-crew-3d-unity/releases) 为准
 - 🔜 **下一步**：手感 juice（hit-stop/屏震/运镜）、世界图重做、武器逐值定案
 - 🗺️ **远期**：本地化（英文）、手柄支持
 

@@ -1,4 +1,4 @@
-# tools/blender/pixel —— 像素化导出模板（平滑法线 / 量化 / 纹素密度）
+# tools/blender/pixel —— 像素化导出模板（平滑法线 / 纹素密度；量化工具存档）
 
 > **完整用法、参数、实测口径与版本差异见**
 > [docs/技术/资产管线/Blender导出.md](../../../docs/技术/资产管线/Blender导出.md)。
@@ -17,13 +17,13 @@
 "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
     -P tools/blender/pixel/step_asset.py -- --self-test
 
-# 全量密度体检（47 件 WorldKit + 报告）
+# 全量密度体检（整个 WorldKit 目录 + 报告）
 "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
     -P tools/blender/pixel/check_worldkit_density.py -- \
     --root pirate-crew/Assets/Art/Models/WorldKit --tex-size 64
 ```
 
-## 三条硬边界（改代码前先看
+## 三条硬边界（改代码前先看）
 
 1. **顶点色两个用途互斥**：`SmoothNormal`（GBA=平滑法线、R=阈值偏移）是**数据**，禁止量化；
    `Col` 是平涂色，才可以上板。量化器对前者直接抛错。

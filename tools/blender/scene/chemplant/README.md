@@ -1,4 +1,4 @@
-# tools/blender/scene/chemplant —— 第三样板关「废弃化工厂」无头建模管线
+# tools/blender/scene/chemplant —— 第 3 关「废弃化工厂」无头建模管线
 
 > **本目录有三条产物线**：
 > ① **六件并行分件式（本文件所述）**：`kit_common.py` + `mod_{site,towers,tanks,pipes,building,props}.py`
