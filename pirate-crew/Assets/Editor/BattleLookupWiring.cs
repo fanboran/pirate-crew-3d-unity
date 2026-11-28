@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.UI;
 using PirateCrew.Water;
 using UnityEditor;
@@ -51,7 +52,7 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class BattleLookupWiring
     {
-        static readonly string BattleScenePath = BuildScenes.PathOf("Battle");
+        static readonly string BattleScenePath = BuildScenes.PathOf(SceneNames.Battle);
 
         /// <summary>一条"目标组件字段 ← 源对象"的接线描述。</summary>
         struct WireAssignment

@@ -27,8 +27,8 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class EditorPlayBattle
     {
-        static readonly string BattleScenePath = BuildScenes.PathOf("Battle");
-        static readonly string BootScenePath = BuildScenes.PathOf("Bootstrapper");
+        static readonly string BattleScenePath = BuildScenes.PathOf(SceneNames.Battle);
+        static readonly string BootScenePath = BuildScenes.PathOf(SceneNames.Bootstrapper);
 
         [MenuItem("PirateCrew/评审/进战斗（打开 Battle 并 Play）", priority = 0)]
         public static void EnterBattle()

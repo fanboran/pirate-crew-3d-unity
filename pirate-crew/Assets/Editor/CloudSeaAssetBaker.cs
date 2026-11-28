@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.EditorTools.BuildSystem;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
@@ -976,7 +977,7 @@ namespace PirateCrew.EditorTools
             }
 
             // ② 回退：展开态（折叠前的旧形态）——打开 Battle 场景找组件接线后存盘。
-            string battleScenePath = BuildScenes.PathOf("Battle");
+            string battleScenePath = BuildScenes.PathOf(SceneNames.Battle);
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(battleScenePath) == null)
             {
                 problems.Add("找不到接线承接体：" + BattleRigPath + " 与 "
