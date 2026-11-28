@@ -185,13 +185,25 @@ namespace PirateCrew.Rendering.Pixelart
         /// 金属（金、银）= 光滑度 1、金属度 0.8；岩石 = 0.05 / 0.2；光滑非金属取参照示范球的 0.5。
         /// 光滑度一身二任（高光大小 + 强度，光滑度 0 = 无高光），所以这一项也是"要不要高光"的开关。
         /// </summary>
+        /// <summary>
+        /// 角色高光总开关。当前为 **false（全材质哑光）**：金属件是生锈的、岛屿与化工厂不再区分
+        /// 材质反光；角色规则（金属 1/0.8、玻璃水晶 0.5、岩石 0.05/0.2）保留在下方，要恢复时改这里。
+        /// </summary>
+        public static readonly bool EnableRoleSpecular = false;
+
         public static void PhysicalDefaultsFor(string materialName, out float smoothness, out float metallic)
         {
             smoothness = 0f;
             metallic = 0f;
+            if (!EnableRoleSpecular)
+                return;
             string lower = (materialName ?? string.Empty).ToLowerInvariant();
 
-            // 云团先排除——"PaleGold" 之类是云的配色名，不是金子。
+            // 云海世界整组哑光：这是**世界级美术规则**，不是名字巧合——
+            // Cloud_Silver 是银色鱼、"Cloud_Rock" 是云石、Cloud_Glass 是水泡，金属/玻璃/岩石
+            // 角色规则在这里全是误伤；云海要的是软、哑、无镜面。岛屿遗迹（FloatingIsland_*）
+            // 与化工厂（PixelartChemPlant*）才按角色给高光。
+            // 同时这也排除了云的配色名（PixelartLevel_CloudPaleGold 之类）误命中金属词。
             if (lower.Contains("cloud"))
                 return;
 

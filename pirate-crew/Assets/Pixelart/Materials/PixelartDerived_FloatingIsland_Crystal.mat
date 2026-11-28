@@ -61,7 +61,7 @@ Material:
     - _OutlinePixels: 1
     - _OutlinePriority: 128
     - _Priority: 1
-    - _Smoothness: 0.5
+    - _Smoothness: 0
     - _SnapToPixelGrid: 1
     - _Steepness: 1
     - _ThresholdGradientSize: 0.2

@@ -50,7 +50,7 @@ Material:
     - _DitherPatternSize: 4
     - _DitherStrength: 0.21
     - _MainLightLevel: 4
-    - _Metallic: 0.2
+    - _Metallic: 0
     - _NoOutline: 0
     - _Noise2Scale: 0.005
     - _Noise2Threshold: 0.604
@@ -61,7 +61,7 @@ Material:
     - _OutlinePixels: 1
     - _OutlinePriority: 64
     - _Priority: 1
-    - _Smoothness: 0.05
+    - _Smoothness: 0
     - _SnapToPixelGrid: 1
     - _Steepness: 1
     - _ThresholdGradientSize: 0.2
