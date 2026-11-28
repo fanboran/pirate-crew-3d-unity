@@ -24,13 +24,13 @@ namespace PirateCrew.Battle
     ///   · **落点准星**：17×17 px 块状像素准星（四角括号 + 两帧交替的虚线菱形环 + 中心十字）；
     ///   · **起手**：角色根部（transform.position）放 5×5 px 菱形锚点，并用 1 px 虚线引线
     ///     连到实际出手点（手部）——视觉从脚下起弧，物理弹道仍严格从手部起算。
-    ///   起手锚点/引线是 UI 语义的覆盖标记（`_DepthTest = 0`），保证不被角色本体盖住；
-    ///   光带本体仍吃逐像素深度遮挡。
+    ///   起手锚点/引线是 UI 语义的覆盖标记（`_ZTest = 8`，纯覆盖），保证不被角色本体盖住；
+    ///   光带本体吃深度遮挡（`_ZTest = 4`，被地形挡住）。
     ///
-    /// 【遮挡机制（像素化域透明趟接管）】本件材质走 <c>PirateCrew/Pixelart/PixelartTransparent</c>
-    /// （本仓透明趟专用路径），由 Cast 渲染器的透明趟（<see cref="global::PirateCrew.Rendering.Pixelart.PixelartTransparentFeature"/>，
-    /// 着色合成之后）画进**艺术画布**：与画面同像素化，并由 shader 手动比细像素深度实现
-    /// 逐像素遮挡（崖后光带被 clip 掉）。
+    /// 【材质】本件走 <c>PirateCrew/PostLineTransparent</c>（标准前向透明，颜色 = 贴图 × 顶点色 ×
+    /// _BaseColor）：颜色全烘在网格顶点色里，材质只当通道。组件上序列化了源材质
+    /// （预制件 LineRenderer 的 sharedMaterial）时以它为源克隆；没有时现造一份
+    /// （<see cref="BuildFallbackMaterial"/>）。
     ///
     /// 【预览 = 实弹】初速与重力由调用方（<see cref="BattleInteractionController"/>）从
     /// <see cref="StandardThrowRules"/> 取**与执行同源**的值传入；本类不自算任何弹道参数。
@@ -287,7 +287,7 @@ namespace PirateCrew.Battle
         /// <summary>
         /// 运行期资源释放：本类懒建的 Mesh/Material 全是运行期 new 的孤儿资产，不随场景卸载
         /// 自动回收，销毁时显式逐个释放——播放期 Destroy、编辑器 DestroyImmediate
-        /// （口径同 <c>PixelartContentConverter.OnDestroy</c>）。每件只登记一份、只销毁一次：
+        /// （与工程内其它运行期资源登记同一条口径）。每件只登记一份、只销毁一次：
         /// 脉冲材质被全部脉冲渲染器共享、环材质被两帧虚线环共享，销毁一次即全体失效；
         /// 兜底源材质只在它是新建件（<see cref="_fallbackBaseMaterial"/>）时销毁，
         /// 来自资产（legacyLine.sharedMaterial）的不在此列。子件 GO 播放期随本物体销毁，
@@ -420,7 +420,7 @@ namespace PirateCrew.Battle
                 if (_pulseMaterial != null)
                 {
                     float a = 0.80f + 0.20f * Mathf.Sin(time * 8f);
-                    _pulseMaterial.color = new Color(1f, 1f, 1f, a);
+                    _pulseMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, a));
                 }
             }
 
@@ -796,6 +796,15 @@ namespace PirateCrew.Battle
                 _fallbackBaseMaterial = baseMaterial;
             }
 
+            if (baseMaterial == null)
+            {
+                // 兜底 shader 取不到（构建包丢资源）：不再往下走——new Material(null) 会抛异常，
+                // 而工厂已经响亮报过错，这里只补一句"预览不显示"。
+                global::PirateCrew.Core.Log.Error(
+                    "[TrajectoryPreview] 源材质为空（PostLineTransparent 不可用？），弹道预览不显示。");
+                return;
+            }
+
             _arcMesh = new Mesh { name = "TrajectoryArc" };
             _arcMesh.MarkDynamic();
             var arcGo = new GameObject("TrajectoryArc");
@@ -895,9 +904,10 @@ namespace PirateCrew.Battle
         Material EffectMaterial(Material source, string name, bool depthTest)
         {
             var material = new Material(source) { name = name };
-            material.color = Color.white;
-            if (material.HasProperty("_DepthTest"))
-                material.SetFloat("_DepthTest", depthTest ? 1f : 0f);
+            if (material.HasProperty("_BaseColor"))
+                material.SetColor("_BaseColor", Color.white);
+            if (material.HasProperty("_ZTest"))
+                material.SetFloat("_ZTest", depthTest ? 4f : 8f);
             return material;
         }
 
@@ -905,18 +915,18 @@ namespace PirateCrew.Battle
         {
             // 无序列化材质时的兜底（正常装配链都带 Trajectory.mat）；着色全靠顶点色，材质保白。
             // 本件新建材质的所有权由调用方（EnsureVisuals）登记进 _fallbackBaseMaterial 随本物体释放。
-            // shader 全走 PixelartShaders 取用口（全仓裸 Shader.Find 只许在该类内部）：
-            // 本工程透明路径走 Load（Resources 持有，防播放器剥离）；Sprites/Default 这类引擎内置
-            // 走 Find；两路都落空退 Unlit/Color——Find 口对丢失会响亮报错，不静默。
-            var shader = global::PirateCrew.Rendering.Pixelart.PixelartShaders.Load(
-                global::PirateCrew.Rendering.Pixelart.PixelartPath.TransparentShaderName);
-            if (shader == null)
-                shader = global::PirateCrew.Rendering.Pixelart.PixelartShaders.Find("Sprites/Default");
-            var material = shader != null
-                ? new Material(shader)
-                : new Material(global::PirateCrew.Rendering.Pixelart.PixelartShaders.Find("Unlit/Color"));
-            material.color = Color.white;
-            return material;
+            return BuildFallbackMaterial(Color.white);
+        }
+
+        /// <summary>
+        /// 弹道预览的独立材质（供本类兜底与编辑器工具复用）：<c>PirateCrew/PostLineTransparent</c>，
+        /// 基色 <paramref name="baseColor"/>、深度测试开（吃地形遮挡）。颜色主体在网格顶点色里，
+        /// 基色只做整体乘色（白色 = 顶点色原样）。
+        /// </summary>
+        public static Material BuildFallbackMaterial(Color baseColor)
+        {
+            return global::PirateCrew.Rendering.Pixelart.PixelartMaterialFactory.CreateTransparentUnlit(
+                "Trajectory", baseColor, depthTest: true);
         }
 
         // ------------------------------------------------------------------

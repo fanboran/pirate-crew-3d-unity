@@ -6,7 +6,7 @@ using PirateCrew.Core;
 namespace PirateCrew.CrewManagement
 {
     /// <summary>
-    /// 船员管理模块的存档编解码（纯 C#，走 <see cref="SaveData"/> 现有的字符串键值 API）。
+    /// 单位管理模块的存档编解码（纯 C#，走 <see cref="SaveData"/> 现有的字符串键值 API）。
     ///
     /// 【为什么这么写】Core 的 <see cref="SaveData"/> 只提供 <c>SetData/GetData</c>（字符串键值）与
     ///   <c>List&lt;StringKVEntry&gt;</c>；JsonUtility 不支持 Dictionary，而 M3 的数据量很小，
@@ -18,20 +18,20 @@ namespace PirateCrew.CrewManagement
     ///   解码时对空段、非法段一律跳过（不抛异常），保证坏档不会让游戏起不来。
     ///
     /// 【与 CampaignSaveCodec 的分歧：键存在但值为空串】名册侧**保持现状**不清空
-    ///   （Read 里空串视为"没有可用数据"）——因为名册经 Reset 后至少有初始船员，
+    ///   （Read 里空串视为"没有可用数据"）——因为名册经 Reset 后至少有初始单位，
     ///   本模块永远写不出空名册，读到的空串必是异常/外来档，保守处理优于把玩家名册清掉。
     ///   而战役进度模块对空串按**清空进度**执行（它的 Write 空字典就写空串，写读对称），
     ///   理由见该类注释。两侧语义有意不同，勿"顺手对齐"。
     /// </summary>
     public static class CrewManagementSaveCodec
     {
-        /// <summary>已拥有船员列表的存档键。</summary>
+        /// <summary>已拥有单位列表的存档键。</summary>
         public const string UnlockedKey = "crew_roster_unlocked";
 
         /// <summary>编成阵容的存档键。</summary>
         public const string ActiveKey = "crew_roster_active";
 
-        /// <summary>船员经验的存档键。</summary>
+        /// <summary>单位经验的存档键。</summary>
         public const string XpKey = "crew_xp";
 
         /// <summary>id 列表分隔符。</summary>
@@ -73,7 +73,7 @@ namespace PirateCrew.CrewManagement
                 throw new ArgumentNullException(nameof(roster));
 
             string unlockedRaw = data.GetData(UnlockedKey);
-            // 空串视为「没有可用数据」（正常档至少会有初始船员），保持现状而不是把名册清空。
+            // 空串视为「没有可用数据」（正常档至少会有初始单位），保持现状而不是把名册清空。
             if (!string.IsNullOrEmpty(unlockedRaw))
             {
                 roster.Reset();

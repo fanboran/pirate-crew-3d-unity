@@ -12,7 +12,7 @@ namespace PirateCrew.UI
         Dense = 1,
         /// <summary>暖白牌（标题板 / 浅按钮 / Toast）。</summary>
         Light = 2,
-        /// <summary>海图（小地图 / 航海容器）。</summary>
+        /// <summary>世界图（小地图 / 航海容器）。</summary>
         Sea = 3,
         /// <summary>主行动点（黄铜，深字）。</summary>
         Primary = 4,

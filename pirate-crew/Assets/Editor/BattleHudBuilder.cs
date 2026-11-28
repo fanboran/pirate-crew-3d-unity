@@ -15,7 +15,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【本波裁决（创始人 2026-09-28）】游戏内 UI 整体切到菜单系统已定稿的 Aseprite dark
     /// 设计语言，窗口布局彻底重排（"完全不适配新的UI风格"）：
-    ///   · **海图窗**：theme window 直切窗体 + 标题带「海图」；内容子树 = **顶视图缩略**
+    ///   · **世界图窗**：theme window 直切窗体 + 标题带「海图」；内容子树 = **顶视图缩略**
     ///     （编辑器出图的关卡顶视平色 PNG 打底，运行时贴图不实时渲染）+ 单位动态点位层，
     ///     见 <see cref="EnsureMinimapContent"/>；
     ///   · **武器面板**：窗体化（标题带「选择武器」），格宽 52→64（「降落伞炸弹」5 字此前
@@ -41,7 +41,7 @@ namespace PirateCrew.EditorTools
         /// <summary>小地图面板名（必须与 HudMinimapSceneSetup.MinimapPanelName 一致，且为 Canvas 直接子节点）。</summary>
         public const string MinimapPanelName = "MinimapPanel";
 
-        /// <summary>海图窗内容子树节点名（接线契约：BattleMinimap 的 topViewImage / dotLayer
+        /// <summary>世界图窗内容子树节点名（接线契约：BattleMinimap 的 topViewImage / dotLayer
         /// 引用由 HudMinimapSceneSetup 写入，指向本子树下的 <see cref="MinimapTopViewName"/> /
         /// <see cref="MinimapDotLayerName"/>）。</summary>
         public const string MinimapContentName = "MinimapContent";
@@ -236,8 +236,8 @@ namespace PirateCrew.EditorTools
 
             float barTop = BattleHudZones.TopBandFromTop - BattleHudZones.TeamBarHeight * 0.5f;
             RectTransform barRoot = UiKit.CreateRect("TeamBar_" + teamName, hudRoot);
-            // 双条锚**屏幕中轴**（非屏缘）：海图居顶部正中，红/蓝条贴其两侧，
-            // 任意画布宽度下条与海图的缝恒 8（锚屏缘会在高分画布下与海图脱开）。
+            // 双条锚**屏幕中轴**（非屏缘）：世界图居顶部正中，红/蓝条贴其两侧，
+            // 任意画布宽度下条与世界图的缝恒 8（锚屏缘会在高分画布下与世界图脱开）。
             if (mirror)
             {
                 barRoot.anchorMin = barRoot.anchorMax = new Vector2(0.5f, 1f);
@@ -775,7 +775,7 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 海图窗内容子树：顶视底图（RawImage，运行时由 <c>BattleMinimap</c> 按
+        /// 世界图窗内容子树：顶视底图（RawImage，运行时由 <c>BattleMinimap</c> 按
         /// <c>Resources/Minimaps/level-&lt;关卡号&gt;</c> 贴图；PNG 由播放器出图组件
         /// <c>MinimapTopViewCapture</c> 产出）+ 点位层（单位动态点）。
         ///
@@ -847,7 +847,7 @@ namespace PirateCrew.EditorTools
             if (legacyCaption != null)
                 Object.DestroyImmediate(legacyCaption.gameObject);
 
-            // 海图容器 = theme window 直切窗体（标题带「海图」；无窗控钮——海图不是可关窗）。
+            // 世界图容器 = theme window 直切窗体（标题带「海图」；无窗控钮——世界图不是可关窗）。
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.BattleMinimapTitle,
                 MenuUiBuilder.TitleFont, UiSkin.Font.Body, helpButton: false, closeButton: false);
 

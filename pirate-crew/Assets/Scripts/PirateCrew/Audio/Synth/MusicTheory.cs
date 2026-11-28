@@ -18,7 +18,7 @@ namespace PirateCrew.Audio.Synth
     /// <summary>音阶类型（用于按级数取和弦/旋律）。</summary>
     public enum ScaleType
     {
-        /// <summary>自然小调：0,2,3,5,7,8,10（海盗味主调，GDD §1.4 支柱 4「海盗味」）。</summary>
+        /// <summary>自然小调：0,2,3,5,7,8,10（航海冒险气质主调，GDD §1.4 支柱 4「航海冒险气质」）。</summary>
         NaturalMinor = 0,
 
         /// <summary>多利亚：0,2,3,5,7,9,10（比自然小调明亮一点，适合胜利乐句）。</summary>
@@ -41,7 +41,7 @@ namespace PirateCrew.Audio.Synth
     /// 【出处】十二平均律换算与音阶半音集为通用乐理常识；
     /// 具体调性/进行的选取（A 小调、i-VI-III-VII 等）为 **AI 提案/待定**，
     /// 依据是 GDD 支柱 4「船歌小调」（F:\VSCode\game-3\docs\gdd.md:113）——
-    /// 小调式是船歌/海盗题材的通用听觉符号。
+    /// 小调式是船歌/航海题材的通用听觉符号。
     /// </summary>
     public static class MusicTheory
     {

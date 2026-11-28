@@ -90,7 +90,7 @@ namespace PirateCrew.SceneArt
         public static bool IsShowcase(int levelNumber) =>
             LevelAssetLibrary.TryGetLevel(levelNumber, out _);
 
-        /// <summary>样板关的出战数据；无对应资产时返回 null（调用方回落海图或兜底关）。</summary>
+        /// <summary>样板关的出战数据；无对应资产时返回 null（调用方回落世界图或兜底关）。</summary>
         public static LevelData? BuildLevelData(int levelNumber)
         {
             if (!LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload))

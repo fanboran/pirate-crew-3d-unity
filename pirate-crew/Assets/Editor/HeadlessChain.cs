@@ -36,8 +36,8 @@ namespace PirateCrew.EditorTools
             {
                 // full：日常验收装配链——字体重建 → Battle 子链 → 菜单场景。
                 //   ① 字体重建（删旧 TMP 资产再生成，图集落位）；
-                //   ② Battle 八步子链（骨架→空岛摆件→场景件烘焙→资产清单→小地图→运行期接线→
-                //      WorldKit 资产表→折叠 BattleRig.prefab），任一步失败能跑的跑完后汇总抛出；
+                //   ② Battle 七步子链（骨架→空岛摆件→场景件烘焙→资产清单→小地图→运行期接线→
+                //      折叠 BattleRig.prefab），任一步失败能跑的跑完后汇总抛出；
                 //   ③ M1 菜单场景（Bootstrapper/MainMenu 重建 + Build Settings 登记）。
                 // 三步均为纯资产/场景操作（各入口自身注释均写明支持 -batchmode -nographics 无头跑），
                 // 不含需要真 GfxDevice 的截图类步骤（如 BattleScenePipeline.CrewRebakeCapture）。

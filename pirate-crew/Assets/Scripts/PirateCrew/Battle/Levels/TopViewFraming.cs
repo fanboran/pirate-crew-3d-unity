@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PirateCrew.Battle.Levels
 {
     /// <summary>
-    /// 海图窗顶视缩略的**取景/映射规则**（纯 C#，无头可测）：关卡 XZ → 顶视图归一化坐标。
+    /// 世界图窗顶视缩略的**取景/映射规则**（纯 C#，无头可测）：关卡 XZ → 顶视图归一化坐标。
     ///
     /// 【是什么】战斗小地图的底图是编辑器出图的关卡顶视平色 PNG（播放器出图
     /// <c>-minimapOut</c>，见 <c>MinimapTopViewCapture</c>）；运行时只贴图 + 单位点。

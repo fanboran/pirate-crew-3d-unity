@@ -17,7 +17,7 @@
 //
 // 【与参照库的移植差异】
 //  · 平移补偿量：参照叫 _PixelPanOffset；本仓接 rig 预留的 _PixelartSnapOffsetUv
-//   （PixelartPath.SnapOffsetUvId，规格 §10"避免双全局"）。未下发时全局为 0 = 不补偿。
+//   （RenderGlobals.SnapOffsetUvId，规格 §10"避免双全局"）。未下发时全局为 0 = 不补偿。
 //  · 纹素尺寸：参照读 _BlitTexture_TexelSize；本仓从画布尺寸全局推（与 Outline 同理由：
 //    Blitter 不保证填充该伴生量；本趟 blit 源即画布尺寸的合成图，数值等价）。
 Shader "Hidden/PirateCrew/PostLineSharpUpscale"
@@ -38,10 +38,10 @@ Shader "Hidden/PirateCrew/PostLineSharpUpscale"
             // 全屏三角形与 uv 口径由官方 Blit.hlsl 提供（Vert / Varyings / _BlitTexture）。
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-            // 亚纹素平移补偿（xy，画布 uv 空间；名字契约见 PostLinePath.PanOffsetId）。
+            // 亚纹素平移补偿（xy，画布 uv 空间；名字契约见 RenderGlobals.SnapOffsetUvId）。
             float4 _PixelartSnapOffsetUv;
 
-            // 画布尺寸（feature 每帧下发；名字契约见 PostLinePath.CanvasWidthId/CanvasHeightId）。
+            // 画布尺寸（feature 每帧下发；名字契约见 RenderGlobals.CanvasWidthId/CanvasHeightId）。
             float _PixelartRTWidth;
             float _PixelartRTHeight;
 

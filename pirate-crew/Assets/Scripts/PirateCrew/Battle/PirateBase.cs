@@ -9,7 +9,7 @@ using UnityEngine;
 namespace PirateCrew.Battle
 {
     /// <summary>
-    /// 战斗中的海盗角色运行时（3D 语义）。
+    /// 战斗中的单位运行时（3D 语义）。
     ///
     /// 【对应章节】§4.1（maxHealth 100 / weight 1 / evilness / canThrow / canShoot）、
     ///             §4.4（SubtractHealth 四舍五入、死亡、<b>落水即死全局规则</b>）、
@@ -219,7 +219,7 @@ namespace PirateCrew.Battle
             teamIndex = entry.TeamIndex;
             luck = entry.Luck;
 
-            maxHealth = CrewCatalog.MaxHealth;   // §4.1 所有海盗统一 100
+            maxHealth = CrewCatalog.MaxHealth;   // §4.1 所有单位统一 100
             weight = CrewCatalog.Weight;         // §4.1 统一 1
             _health = maxHealth;
             _alive = true;

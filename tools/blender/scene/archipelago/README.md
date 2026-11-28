@@ -28,7 +28,7 @@
 | 路径 | 内容 |
 | --- | --- |
 | `pirate-crew/Assets/Art/Models/WorldKit/Archipelago/<名>.fbx` | 12 件地形（单网格多 Kit_ 槽） |
-| `pirate-crew/Assets/Art/Models/WorldKit/Archipelago/<名>.standable.json` | 站面 manifest（WorldMapAssetBuilder 按 box 生成 BoxCollider） |
+| `pirate-crew/Assets/Art/Models/WorldKit/Archipelago/<名>.standable.json` | 站面 manifest（WorldMap 双轨已退役，当前无运行期 BoxCollider 生成器；清单由 `SceneAssetManifestBuilder` 登记） |
 | `docs/images/worldkit-archipelago/<名>-{front34,side,back}.jpg` | 预览 1024² q90（Cycles + Standard 视图变换 + ST 灰底三灯） |
 | `external/worldkit-archipelago-work/archipelago_debug.blend` | 调参 GUI 缓存（gitignored） |
 
@@ -121,7 +121,7 @@
   `tools/blender/scene/README.md`）；材质由 Kit_ 槽名重建（URP/Lit），
   本 kit 新增用到的槽：SandLight/Mid/Dark、WetSand、GrassLight/Mid/Dark、
   RockLight/Mid/Dark、Ember、Coral、WoodDark、Sail（色值/粗糙度全部同源 `style_tokens.SLOTS`）。
-- `WorldMapAssetBuilder` 按 `<名>.standable.json` 生成 BoxCollider：box 带 `yaw` 时
+- 原 `WorldMapAssetBuilder`（已随 WorldMap 双轨退役）按 `<名>.standable.json` 生成 BoxCollider：box 带 `yaw` 时
   BoxCollider 的 localRotation = 绕本地竖直轴转 yaw（Blender +Z CCW 度 → Unity +Y 同值度），
   c 为旋转后坐标系内的最终中心（先 yaw 后平移 c）。
 - SunkenPlaza 的池带（|y|<4.4）有意无碰撞（落入按落水处理）；MangroveHummock 根须裙、

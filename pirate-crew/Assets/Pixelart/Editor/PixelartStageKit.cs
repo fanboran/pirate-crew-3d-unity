@@ -1,5 +1,7 @@
 using System.IO;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;   // AmbientMode（RenderSettings.ambientMode 的枚举）
@@ -7,30 +9,27 @@ using UnityEngine.Rendering;   // AmbientMode（RenderSettings.ambientMode 的�
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 像素化路径**试点场景装配的共用件**：物体材质配方 / 船员摆放 / Build Settings 登记。
+    /// 像素化路径**试点场景装配的共用件**：物体材质配方 / 单位摆放 / Build Settings 登记。
     ///
     /// 【为什么要有这一份】这条路径现在有两个试点场景——`PixelartPilot`（图元几何，验证机制）
     /// 与 `PixelartCloud`（云彩关 L01 真实内容，验证"这一套管线的观感用在真关卡上是什么样"）。
-    /// 两者必须**用同一份材质配方与同一套船员摆放口径**，否则"云场画面和试点画面不一样"时
+    /// 两者必须**用同一份材质配方与同一套单位摆放口径**，否则"云场画面和试点画面不一样"时
     /// 分不清是内容差异还是装配差异。本仓已经为"两处各写一份常量"付过学费
     /// （`PixelartPilotScene` 的类头：场景写 35.264°、出图脚本写 30°，那张对照图根本不是同一机位），
     /// 故材质/摆放/登记三件事都只留这一个实现。
     ///
-    /// 【材质是这条路径的硬约束，不是"建议统一"】物体 pass 用 <c>DrawRenderers</c> 按层拉全部
-    /// 不透明物体，**不按 shader 过滤**：场景里只要有一个 renderer 挂着别的 shader（它不会写
-    /// 7 张 MRT），那张像素的其余 MRT 通道就是未定义内容——表现是"局部花屏 / 莫名颜色"，
-    /// 且不会有任何报错。所以装配器收尾必须跑 <see cref="AssertObjectShaderOnly"/>。
+    /// 【材质是这条路径的硬约束，不是"建议统一"】本路径的物体材质统一走 PostLine 的物体
+    /// shader（<see cref="RenderGlobals.ToonLitShaderName"/>）：混进旧渲染线的材质会让这张场景
+    /// 的画面口径与其余像素场景劈叉，且不会有任何报错。所以装配器收尾必须跑
+    /// <see cref="AssertObjectShaderOnly"/>。
     /// </summary>
     public static class PixelartStageKit
     {
         /// <summary>本路径的材质目录（装配器创建，调色板种子也从这里扫）。</summary>
         public const string MaterialFolder = "Assets/Pixelart/Materials";
 
-        /// <summary>抖动图案目录（v3 的 1-bit 密度图案）。</summary>
-        public const string DitherFolder = "Assets/Pixelart/Textures/Dither";
-
         /// <summary>
-        /// 船员预制体（角色几何的唯一来源）。用它是为了**试点的角色就是游戏里的角色**——
+        /// 单位预制体（角色几何的唯一来源）。用它是为了**试点的角色就是游戏里的角色**——
         /// 造型早有裁决（两件式 = 圆球 + 圆台柱，见 `CrewVisualPrefabBuilder` 类头），
         /// 自己拼图元必然走样（试过：方块 + 帽檐平板，被连着驳回两次）。
         /// 【2026-10-21 修正】`3fb1b152` 起职业外观塌缩为单一 `Crew.prefab`，旧值指向的
@@ -59,7 +58,7 @@ namespace PirateCrew.EditorTools
         /// <summary>蓝队衣色（像素化口径；见 <see cref="CrewRed"/> 的说明）。</summary>
         public static Material CrewBlue() => EnsureMaterial("PixelartCrew_Blue", Hex("#598CD9"), 3f);
 
-        /// <summary>球头木色 = 船员自己的木色 <c>#D4A76A</c>（与 `CrewVisualPrefabBuilder` 同值）。</summary>
+        /// <summary>球头木色 = 单位自己的木色 <c>#D4A76A</c>（与 `CrewVisualPrefabBuilder` 同值）。</summary>
         public static Material CrewHead() => EnsureMaterial("PixelartCrew_Head", Hex("#D4A76A"), 3f);
 
         // ------------------------------------------------------------------
@@ -79,10 +78,10 @@ namespace PirateCrew.EditorTools
             float outlinePixels = 1.0f, float aaScale = 1.0f)
         {
             string path = MaterialFolder + "/" + name + ".mat";
-            Shader shader = Shader.Find(PixelartPath.ObjectShaderName);
+            Shader shader = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (shader == null)
             {
-                Debug.LogError("[PixelartStageKit] 找不到 shader \"" + PixelartPath.ObjectShaderName
+                Debug.LogError("[PixelartStageKit] 找不到 shader \"" + RenderGlobals.ToonLitShaderName
                     + "\"（编译失败？），材质 " + name + " 未创建。");
                 return null;
             }
@@ -97,14 +96,8 @@ namespace PirateCrew.EditorTools
             mat.shader = shader;
 
             // 配方只有一份：运行期的 `PixelartMaterialFactory`（游戏本体在运行期造材质也要用它）。
-            // 本类只负责"把它落成资产"与"挂上抖动图案"（图案是工程内 png，运行期没有按路径加载的入口）。
+            // 本类只负责"把它落成资产"。
             PixelartMaterialFactory.Configure(mat, albedo, bandCount, outlinePixels, aaScale);
-            var pattern = AssetDatabase.LoadAssetAtPath<Texture2D>(DitherFolder + "/ToonDither_0.png");
-            if (pattern != null)
-            {
-                mat.SetTexture("_DitherPattern", pattern);
-                mat.SetFloat("_DitherPatternSize", pattern.width);
-            }
 
             EditorUtility.SetDirty(mat);
             return mat;
@@ -135,8 +128,8 @@ namespace PirateCrew.EditorTools
             // 空岛的岩/草/土/石/木九个槽位都在这一档上（实测：只看 _BaseColor 时它们全部"取不到色"，
             // 报错 9 行、材质一个都没换——这类"字段名选错⇒整类材质落空"是这一层的典型坑）。
             Color albedo;
-            if (source.HasProperty("_BaseColor"))
-                albedo = source.GetColor("_BaseColor");
+            if (source.HasProperty(MaterialProps.BaseColor))
+                albedo = source.GetColor(MaterialProps.BaseColor);
             else if (source.HasProperty("_Color"))
                 albedo = source.GetColor("_Color");
             else if (source.HasProperty("_BaseColorA"))
@@ -210,7 +203,7 @@ namespace PirateCrew.EditorTools
                     unmapped++;
                     Debug.LogError(logTag + " 材质未登记：物体 \"" + renderer.name + "\" 挂的是 \""
                         + (original != null ? original.name : "<无>") + "\"（不在映射表里）——"
-                        + "它不会写 7 张 G-buffer，那一带像素的 MRT 通道是未定义内容（花屏且无报错）。"
+                        + "它不会走本路径的物体材质配方，场景口径会与其余像素场景不一致。"
                         + "要么在本装配器的映射表里补一条，要么用 deriveMissing: true 走派生档。");
                 }
             }
@@ -223,8 +216,8 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 断言场景里**所有启用的 renderer 都挂本路径的物体 shader**。
         ///
-        /// 这条是硬门禁：物体 pass 按层拉全部不透明物体、不按 shader 过滤，混进一个旧 shader 的
-        /// renderer 就是"那片像素花屏，一行报错都没有"。装在装配期，出图前就红。
+        /// 这条是硬门禁：材质口径必须全场景统一走本路径的物体 shader，混进旧渲染线的
+        /// 材质会让这张场景与其余像素场景的口径劈叉。装在装配期，出图前就红。
         /// </summary>
         public static void AssertObjectShaderOnly(GameObject root, string logTag)
         {
@@ -235,12 +228,12 @@ namespace PirateCrew.EditorTools
                 Material mat = renderer.sharedMaterial;
                 string shaderName = mat != null && mat.shader != null ? mat.shader.name : "<无>";
                 total++;
-                if (shaderName != PixelartPath.ObjectShaderName)
+                if (shaderName != RenderGlobals.ToonLitShaderName)
                 {
                     foreign++;
                     Debug.LogError(logTag + " 异物 shader：\"" + renderer.name + "\" 挂的是 \""
-                        + shaderName + "\"（应为 " + PixelartPath.ObjectShaderName + "）——"
-                        + "它不进本路径的 G-buffer，会留下未定义的 MRT 内容。");
+                        + shaderName + "\"（应为 " + RenderGlobals.ToonLitShaderName + "）——"
+                        + "它不是本路径的物体材质，场景口径与其余像素场景不一致。");
                 }
             }
 
@@ -283,8 +276,8 @@ namespace PirateCrew.EditorTools
         /// ndotl 只差 0.23、量化后同档 ⇒ 所有台面糊成一整块菱形）。58° 时三者 ≈ 0.85 / 0.41 / 0.0，
         /// 恰好三档。方位角沿用本仓"左上光"惯例 140°。
         ///
-        /// 【实时阴影：机制接通、场景暂时关掉】机制侧已经齐（Cast 相机 <c>renderShadows = true</c>、
-        /// 着色四趟的 shadow 关键字族与 <c>GetMainLight(shadowCoord)</c>、URP 资产的开关）。
+        /// 【实时阴影：机制接通、场景暂时关掉】机制侧已经齐（URP 主光阴影开关、
+        /// 着色 shader 的 shadow 关键字族与 <c>GetMainLight(shadowCoord)</c>、URP 资产的开关）。
         /// 但出图实测：**铺满画面的大平面整片被判在阴影里**——判据是解析式核对过的（地面 albedo
         /// 实测色 ≈ 纯环境项 albedo × 环境色的 sRGB 值，而台面顶面是受光的）⇒ 不是"没画"而是
         /// "阴影贴图自遮挡"。那是**阴影覆盖范围/偏移量级的调参问题**（160m 大平面 + 正交 cast 相机 +
@@ -329,14 +322,14 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 船员摆放
+        // 单位摆放
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 摆一个船员：**直接用游戏里那个船员预制体的几何**（只换材质），脚底落在
+        /// 摆一个单位：**直接用游戏里那个单位预制体的几何**（只换材质），脚底落在
         /// <paramref name="feetPosition"/>。
         ///
-        /// 【为什么要剥组件】船员预制体的根上带 **Rigidbody + BoxCollider**。
+        /// 【为什么要剥组件】单位预制体的根上带 **Rigidbody + BoxCollider**。
         /// 编辑态不跑物理 ⇒ 编辑器里量到的世界包围盒完全正确（脚底 y=1.0），
         /// 进播放器后 Rigidbody 带重力自由落体，而采集发生在载入后约 1.5 秒，
         /// 下落距离 ½·9.81·1.5² ≈ **11m** —— 与实测"角色比场景低 11.441m、被地面挡住看不见"逐位对上。
@@ -349,7 +342,7 @@ namespace PirateCrew.EditorTools
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CrewPrefabPath);
             if (prefab == null)
             {
-                Debug.LogError(logTag + " 找不到船员预制体 " + CrewPrefabPath
+                Debug.LogError(logTag + " 找不到单位预制体 " + CrewPrefabPath
                     + "（跑过一次 PirateCrew/角色/生成职业视觉预制体 吗？），角色 " + name + " 未摆放。");
                 return null;
             }
@@ -399,7 +392,7 @@ namespace PirateCrew.EditorTools
                     + "（Rigidbody 会自由落体、PirateBase 会按战斗网格重摆设），必须清掉。");
             }
 
-            // 接触阴影面片是半透明的，本路径的 G-buffer 没有混合，索性删掉。
+            // 接触阴影面片是半透明的，本路径的物体材质不参与混合，索性删掉。
             Transform contactShadow = crewRoot.transform.Find("Visual/ContactShadow");
             if (contactShadow == null)
                 contactShadow = crewRoot.transform.Find("ContactShadow");
@@ -424,7 +417,7 @@ namespace PirateCrew.EditorTools
 
             if (swapped < 2)
             {
-                Debug.LogError(logTag + " 船员预制体的 Body/Head renderer 没有认全（只换了 "
+                Debug.LogError(logTag + " 单位预制体的 Body/Head renderer 没有认全（只换了 "
                     + swapped + " 个）——本路径的材质没挂上，角色会以旧材质出现在试点里。"
                     + "请核对预制体层级是否仍为 Visual/BodyPivot/TorsoPivot/Body + HeadPivot/Head。");
             }

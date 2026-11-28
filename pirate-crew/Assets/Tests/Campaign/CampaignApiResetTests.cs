@@ -16,18 +16,18 @@ namespace PirateCrew.Tests
     /// 【占位冻结】战役结算链休眠（见 CampaignApi 头注）；待战通道（<c>PendingLevel.SetPending</c>）
     /// 在数据上恒不可用，故「结算归属」这一前置改由 <c>CampaignApi.Manager.SelectMap</c> 直接注入；
     /// 结算链路与订阅纪律本身不变（见 <c>CampaignSettlementTests</c> 类头同一口径）。
-    /// 又：进度写入按海图目录校验 id，零海图下"星数写进了进度表"这一断言没有可写对象 ⇒
+    /// 又：进度写入按世界图目录校验 id，零世界图下"星数写进了进度表"这一断言没有可写对象 ⇒
     /// 该用例以 <c>Assume</c> 前置跳成 Skipped；只依赖 <c>LastSettlement</c> 的两条（双订阅症状
     /// 体现在星级读数上，与进度写入无关）照常跑。
     /// 纯 C#：只碰 EventBus / CampaignApi / CrewManagementApi 静态态，无 Unity 对象，无头可跑。
     /// </summary>
     public class CampaignApiResetTests
     {
-        /// <summary>结算归属键（= 目录里的合法海图 id；零海图下不存在）。</summary>
+        /// <summary>结算归属键（= 目录里的合法世界图 id；零世界图下不存在）。</summary>
         const string SettlementKey = "wreck_hymn";
 
-        /// <summary>零海图时"要写入进度"的用例统一以这条前置跳成 Skipped。</summary>
-        const string NoMapSkipReason = "当前工程零海图（八张世界海图已删除待重做），用例待重做后自动生效";
+        /// <summary>零世界图时"要写入进度"的用例统一以这条前置跳成 Skipped。</summary>
+        const string NoMapSkipReason = "当前工程零世界图（八张世界图已删除待重做），用例待重做后自动生效";
 
         [SetUp]
         public void SetUp()

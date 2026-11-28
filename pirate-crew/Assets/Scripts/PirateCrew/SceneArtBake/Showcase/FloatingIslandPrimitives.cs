@@ -693,7 +693,7 @@ namespace PirateCrew.SceneArtBake.Showcase
             }
         }
 
-        /// <summary>木灯柱（路径旁/瞭望台挂灯）：细木柱 + 顶部发光球 + 一盏小窗格。</summary>
+        /// <summary>木灯柱（路径旁/哨塔挂灯）：细木柱 + 顶部发光球 + 一盏小窗格。</summary>
         public static void AddLantern(IslandBuffers buffers, Vector3 basePos, float height, int seed)
         {
             if (buffers == null || height <= 0f)

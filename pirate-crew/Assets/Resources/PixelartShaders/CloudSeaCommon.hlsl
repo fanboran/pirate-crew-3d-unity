@@ -21,7 +21,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "CloudSeaAnim.hlsl"
 
-// rig 每帧下发的全局（与 PixelartPath.SamplingScaleId / UnitSizeId / LightDirId 同名）。
+// rig 每帧下发的全局（与 RenderGlobals.SamplingScaleId / UnitSizeId / LightDirId 同名）。
 // 全局缺失（材质预览等未接线场合）时各处都有兜底。
 float  _PixelartSamplingScale;   // 1 个艺术像素 = 几个屏幕像素
 float  _PixelartUnitSize;        // 1 个艺术像素 = 多少米（地面平面上）

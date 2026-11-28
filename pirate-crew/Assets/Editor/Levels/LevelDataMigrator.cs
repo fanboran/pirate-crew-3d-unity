@@ -67,7 +67,7 @@ namespace PirateCrew.EditorTools
                 }
 
                 string assetPath = LevelsFolder + "/" + payload.assetName + ".asset";
-                LevelDefinition asset = EnsureAsset<LevelDefinition>(assetPath);
+                LevelDefinition asset = SceneBootstrap.EnsureAsset<LevelDefinition>(assetPath);
                 asset.Apply(payload);
                 WriteAssetText(assetPath, LevelAssetYaml.WriteLevel(
                     payload, payload.assetName, LevelAssetYaml.GuidFor(LevelScriptPath)));
@@ -76,7 +76,7 @@ namespace PirateCrew.EditorTools
 
             SortByLevelNumber(levelAssets);
 
-            LevelCatalog catalog = EnsureAsset<LevelCatalog>(CatalogPath);
+            LevelCatalog catalog = SceneBootstrap.EnsureAsset<LevelCatalog>(CatalogPath);
             catalog.Apply(levelAssets);
             WriteAssetText(CatalogPath, LevelAssetYaml.WriteCatalog(
                 "LevelCatalog", LevelAssetYaml.GuidFor(CatalogScriptPath),
@@ -311,16 +311,6 @@ namespace PirateCrew.EditorTools
         static void SortByLevelNumber(List<LevelDefinition> assets)
         {
             assets.Sort((a, b) => a.LevelNumber.CompareTo(b.LevelNumber));
-        }
-
-        static T EnsureAsset<T>(string path) where T : ScriptableObject
-        {
-            T asset = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (asset != null)
-                return asset;
-            asset = ScriptableObject.CreateInstance<T>();
-            AssetDatabase.CreateAsset(asset, path);
-            return asset;
         }
 
         static void EnsureFolder(string path)

@@ -56,13 +56,13 @@
         // ==================================================================
 
         /// <summary>主菜单标题（品牌名 3D 保留半角，规范允许）。</summary>
-        public const string MainTitle = "海盗军团夺宝 3D";
+        public const string MainTitle = "军团夺宝 3D";
 
         /// <summary>主菜单：进入战斗（非战役快捷入口）。</summary>
         public const string MainBattle = "进入战斗";
 
-        /// <summary>主菜单：船员管理。</summary>
-        public const string MainCrew = "船员管理";
+        /// <summary>主菜单：单位管理。</summary>
+        public const string MainCrew = "单位管理";
 
         /// <summary>主菜单：设置。</summary>
         public const string MainSettings = "设置";
@@ -85,62 +85,62 @@
         public const string MainStatusSettingsSaved = "设置已保存。";
 
         // ==================================================================
-        // 船员管理（§6.3）
+        // 单位管理（§6.3）
         // ==================================================================
 
-        /// <summary>船员管理标题。</summary>
-        public const string CrewTitle = "船员管理";
+        /// <summary>单位管理标题。</summary>
+        public const string CrewTitle = "单位管理";
 
-        /// <summary>船员管理：名册列表窗体的标题带文字。</summary>
-        public const string CrewRosterTitle = "船员名册";
+        /// <summary>单位管理：名册列表窗体的标题带文字。</summary>
+        public const string CrewRosterTitle = "单位名册";
 
-        /// <summary>船员管理顶部概况模板。</summary>
+        /// <summary>单位管理顶部概况模板。</summary>
         public const string CrewSummaryFormat = "编成 {0}/{1}：{2}　已拥有 {3}/{4}　总星数 {5}";
 
-        /// <summary>船员管理：未编成占位。</summary>
+        /// <summary>单位管理：未编成占位。</summary>
         public const string CrewSummaryEmpty = "（未编成）";
 
-        /// <summary>船员管理行文本模板（未解锁）。</summary>
+        /// <summary>单位管理行文本模板（未解锁）。</summary>
         public const string CrewRowLockedFormat = "{0}　（累计 {1} 星后招募）";
 
-        /// <summary>船员管理按钮：选择关卡。</summary>
+        /// <summary>单位管理按钮：选择关卡。</summary>
         public const string CrewLevelSelect = "选择关卡";
 
-        /// <summary>船员管理按钮：保存进度。</summary>
+        /// <summary>单位管理按钮：保存进度。</summary>
         public const string CrewSave = "保存进度";
 
-        /// <summary>船员管理状态：换下。</summary>
+        /// <summary>单位管理状态：换下。</summary>
         public const string CrewStatusRemovedFormat = "已把 {0} 换下。";
 
-        /// <summary>船员管理状态：编入。</summary>
+        /// <summary>单位管理状态：编入。</summary>
         public const string CrewStatusEnlistedFormat = "已把 {0} 编入阵容。";
 
-        /// <summary>船员管理状态：满编。</summary>
+        /// <summary>单位管理状态：满编。</summary>
         public const string CrewStatusFullFormat = "编成上限 {0} 人，先换下一名再编入。";
 
-        /// <summary>船员管理状态：空名册。</summary>
-        public const string CrewStatusEmptyRoster = "至少要编入 1 名船员才能出战。";
+        /// <summary>单位管理状态：空名册。</summary>
+        public const string CrewStatusEmptyRoster = "至少要编入 1 名单位才能出战。";
 
-        /// <summary>船员管理状态：存档成功。</summary>
+        /// <summary>单位管理状态：存档成功。</summary>
         public const string CrewStatusSavedFormat = "已保存进度到槽位 {0}。";
 
-        /// <summary>船员管理状态：存档失败（去 Bootstrapper 术语）。</summary>
+        /// <summary>单位管理状态：存档失败（去 Bootstrapper 术语）。</summary>
         public const string CrewStatusSaveFailed = "存档不可用，请从主菜单重新进入。";
 
-        /// <summary>船员管理状态：新船员加入。</summary>
-        public const string CrewStatusNewCrewFormat = "新船员加入：{0}";
+        /// <summary>单位管理状态：新单位加入。</summary>
+        public const string CrewStatusNewCrewFormat = "新单位加入：{0}";
 
-        /// <summary>船员管理状态：通关。</summary>
+        /// <summary>单位管理状态：通关。</summary>
         public const string CrewStatusClearedFormat = "{0} 通关（{1} 星），经验已发放给编成阵容。";
 
-        /// <summary>船员管理状态：挑战失败。</summary>
+        /// <summary>单位管理状态：挑战失败。</summary>
         public const string CrewStatusFailedFormat = "{0} 挑战失败，编成保留，可再战。";
 
         // ==================================================================
         // 六职业描述（§6.3；描述取自 GDD §5.2）
         // ==================================================================
 
-        /// <summary>职业描述：水手。</summary>
+        /// <summary>职业描述：列兵。</summary>
         public const string CrewSailorDesc = "均衡基准，没有特技，什么都能干。";
 
         /// <summary>职业描述：炮手。</summary>
@@ -155,7 +155,7 @@
         /// <summary>职业描述：纵火狂。</summary>
         public const string CrewArsonistDesc = "火焰路径：移动后原地留下持续 2 回合的火焰区域。";
 
-        /// <summary>职业描述：骷髅海盗。</summary>
+        /// <summary>职业描述：骷髅兵。</summary>
         public const string CrewSkeletonDesc = "不死之身：被击杀后 1 回合原地复活一次（50% 生命）。";
 
         // ==================================================================
@@ -177,8 +177,8 @@
         /// <summary>选关动作：再战。</summary>
         public const string LevelReplay = "再战";
 
-        /// <summary>选关状态：新船员加入。</summary>
-        public const string LevelStatusNewCrewFormat = "新船员已加入名册：{0}";
+        /// <summary>选关状态：新单位加入。</summary>
+        public const string LevelStatusNewCrewFormat = "新单位已加入名册：{0}";
 
         /// <summary>选关状态：出战加载说明（与实际行为一致：选哪关加载哪关）【AI 提案/待定】。</summary>
         public const string LevelStatusFixedArena = "提示：出战会加载所选关卡的竞技场，结算记到该关。";
@@ -201,7 +201,7 @@
         public const string Chapter1 = "第一章 · 加勒比新手海域";
 
         /// <summary>章节名 2。</summary>
-        public const string Chapter2 = "第二章 · 海盗黄金航线";
+        public const string Chapter2 = "第二章 · 黄金航线";
 
         /// <summary>章节名 3。</summary>
         public const string Chapter3 = "第三章 · 传奇宝藏";

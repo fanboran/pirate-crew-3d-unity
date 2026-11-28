@@ -18,9 +18,9 @@ namespace PirateCrew.Rendering.Pixelart
     ///     响亮报错，绝不让"shader 丢了"退化成无声的黑块/洋红。
     ///
     /// 【两个入口怎么选】
-    ///   · <see cref="Load"/>：持有于 Resources 的本工程 shader（Pixelart 四件套等）。
+    ///   · <see cref="Load"/>：持有于 Resources 的本工程 shader（PostLine 四件套与云海家族等）。
     ///   · <see cref="Find"/>：**不**持有于 Resources 的 shader——引擎/URP 内置
-    ///     （<c>Hidden/Universal/CoreBlit</c>、<c>Sprites/Default</c>、URP Unlit 等，
+    ///     （<c>Sprites/Default</c>、URP Unlit 等，
     ///     是包资产或引擎常驻，塞不进也塞不该进 Resources），以及由 ArtGate ⓪
     ///     登记进 Always Included Shaders 保障入包的本工程 shader
     ///     （PirateGradientSky——文件在 Assets/Art/Shaders/，
@@ -44,7 +44,7 @@ namespace PirateCrew.Rendering.Pixelart
         public static Shader Load(string shaderName)
         {
             // 约定：Resources/PixelartShaders/ 下文件名 = shader 内部名末段
-            //（"PirateCrew/Pixelart/PixelartObject" → "PixelartShaders/PixelartObject"）。
+            //（"PirateCrew/PostLineToonLit" → "PixelartShaders/PostLineToonLit"）。
             string resourcePath = ResourceFolder + "/" + FileNameOf(shaderName);
             Shader shader = Resources.Load<Shader>(resourcePath);
             if (shader != null)
@@ -78,7 +78,7 @@ namespace PirateCrew.Rendering.Pixelart
             return shader;
         }
 
-        /// <summary>shader 内部名末段（"PirateCrew/Pixelart/PixelartObject" → "PixelartObject"）。</summary>
+        /// <summary>shader 内部名末段（"PirateCrew/PostLineToonLit" → "PostLineToonLit"）。</summary>
         static string FileNameOf(string shaderName)
         {
             int lastSlash = shaderName.LastIndexOf('/');

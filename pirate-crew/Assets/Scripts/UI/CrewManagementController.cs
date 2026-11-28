@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace PirateCrew.UI
 {
     /// <summary>
-    /// 船员管理界面（M3）：展示名册、招募状态、编成（上阵/取消），并提供「选关」「保存」「返回」入口。
+    /// 单位管理界面（M3）：展示名册、招募状态、编成（上阵/取消），并提供「选关」「保存」「返回」入口。
     ///
     /// 【界面性质】本界面是 M3 新增的最小可用版。
     ///
@@ -103,7 +103,7 @@ namespace PirateCrew.UI
         // 列表
         // ------------------------------------------------------------------
 
-        /// <summary>重建备选船员列表与顶部概况文本。</summary>
+        /// <summary>重建备选单位列表与顶部概况文本。</summary>
         public void Refresh()
         {
             RefreshSummary();
@@ -131,7 +131,7 @@ namespace PirateCrew.UI
             if (crewListContainer == null)
                 return;
 
-            UiTextUtil.WarnIfMissing(bodyFont, "船员管理列表");
+            UiTextUtil.WarnIfMissing(bodyFont, "单位管理列表");
             RuntimeUiBuilder.ClearChildren(crewListContainer);
 
             for (int i = 0; i < CrewManagementApi.AllCrews.Count; i++)
@@ -267,7 +267,7 @@ namespace PirateCrew.UI
             return UiTextRules.CrewNameById(crewId);
         }
 
-        // 船员显示名 / 海图名的本地拷贝已收编进 UiTextRules（CrewDisplayNames / MapDisplayName，
+        // 单位显示名 / 世界图名的本地拷贝已收编进 UiTextRules（CrewDisplayNames / MapDisplayName，
         // 与结算 HUD、选关同源），本类只做调用。
     }
 }

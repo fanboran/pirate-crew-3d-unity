@@ -6,7 +6,7 @@ namespace PirateCrew.Data
     /// <summary>
     /// 单场战斗的数据快照（纯 C#）。世界海域图与样板关共用这一载体：
     /// 出战计划（<c>LevelGeometry.BuildBattlePlan</c>）只认它，不关心数据来自
-    /// 海图资产还是关卡资产。
+    /// 世界图资产还是关卡资产。
     ///
     /// 【坐标口径】一切数值**全米**：<see cref="SizeX"/> / <see cref="SizeZ"/> 是场地尺幅（米），
     /// <see cref="WaterWorldY"/> 是水面世界 Y（米，低于即落水），<see cref="Units"/> 里的
@@ -14,7 +14,7 @@ namespace PirateCrew.Data
     /// </summary>
     public readonly struct LevelData
     {
-        /// <summary>本场战斗的序号（海图 101–108 / 手作样板关 1–4）。</summary>
+        /// <summary>本场战斗的序号（世界图 101–108 / 手作样板关 1–4）。</summary>
         public readonly int LevelNumber;
 
         /// <summary>战斗名（选关页/结算展示用）。</summary>

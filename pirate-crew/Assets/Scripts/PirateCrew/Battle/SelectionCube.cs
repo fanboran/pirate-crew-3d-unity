@@ -12,14 +12,12 @@ namespace PirateCrew.Battle
     /// 每条短臂用一条面向相机的细长四边形表示，宽度 = **1 艺术像素**
     /// （<see cref="CameraFraming.WorldPerPixel"/>），和场景像素同一颗粒度。
     ///
-    /// 【像素化透明趟】角框走 <c>PixelartTransparent</c>（与弹道预览同一趟）：画进 540p
-    /// 艺术画布，再随场景一起点采样上屏；因此它的像素大小就是艺术像素，不会出现
-    /// “全分辨率细线比场景像素更细”的割裂。材质名带 SelectionCube，命中
-    /// <c>PixelartContentConverter</c> 的效果件白名单，不会被转成不透明像素化材质。
+    /// 【透明覆盖件】角框走 <c>PirateCrew/PostLineTransparent</c>（与弹道预览同一个 shader）：
+    /// 标准前向透明、乘顶点色、深度测试开（被角色/地形挡住），不写深度、不进描边判据。
+    /// 像素大小仍是 1 艺术像素（几何宽度按 UnitSize 换算），与场景颗粒一致。
     ///
-    /// 【覆盖关系】透明趟 shader 手动采样 Cast 路径发布的 `_PixelartDepthBuffer` 做逐像素
-    /// 比较：角色身体/地形在前时，后面的棱被 clip（等效 ZTest LEqual）。角框不进 G-buffer，
-    /// 不会触发屏幕空间描边。
+    /// 【覆盖关系】深度测试 LEqual（`_ZTest = 4`）：角色身体/地形在前时，后面的棱被裁掉。
+    /// 角框不参与物体编号登记，不会触发屏幕空间描边。
     ///
     /// 【挂载】由 <see cref="PirateBase.Awake"/> 自动追加。线框物体**不挂在单位下**：
     /// 单位根带 0.375×0.5×0.375 的非均匀缩放，父级会把它剪切变形；改为世界空间独立物体，
@@ -185,31 +183,23 @@ namespace PirateCrew.Battle
                 DestroyImmediate(_cube.gameObject);
         }
 
-        /// <summary>像素化透明趟材质（按阵营各一份）；线宽由几何保证 1 艺术像素。</summary>
+        /// <summary>透明覆盖件材质（按阵营各一份）；线宽由几何保证 1 艺术像素。</summary>
         static Material SharedMaterial(int teamIndex)
         {
             int slot = teamIndex == 0 ? 0 : 1;
             if (_sharedMaterials[slot] != null)
                 return _sharedMaterials[slot];
 
-            Shader shader = PixelartShaders.Load(PixelartPath.TransparentShaderName);
-            if (shader == null)
+            Color color = slot == 0 ? CrewVisualCatalog.TeamRed : CrewVisualCatalog.TeamBlue;
+            color.a = 1f;
+            Material material = PixelartMaterialFactory.CreateTransparentUnlit(
+                slot == 0 ? "SelectionCube_Red" : "SelectionCube_Blue", color, depthTest: true);
+            if (material == null)
             {
-                global::PirateCrew.Core.Log.Error(
-                    "[SelectionCube] 找不到像素透明 shader「" + PixelartPath.TransparentShaderName
-                    + "」，选中框不会显示。");
+                global::PirateCrew.Core.Log.Error("[SelectionCube] 透明覆盖件材质未创建，选中框不会显示。");
                 return null;
             }
 
-            Color color = slot == 0 ? CrewVisualCatalog.TeamRed : CrewVisualCatalog.TeamBlue;
-            color.a = 1f;
-            var material = new Material(shader)
-            {
-                name = slot == 0 ? "SelectionCube_Red" : "SelectionCube_Blue",
-            };
-            material.SetColor("_Color", color);
-            if (material.HasProperty("_DepthTest"))
-                material.SetFloat("_DepthTest", 1f);
             _sharedMaterials[slot] = material;
             return material;
         }

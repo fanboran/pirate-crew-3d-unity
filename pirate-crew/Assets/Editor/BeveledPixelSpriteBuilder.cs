@@ -98,7 +98,7 @@ namespace PirateCrew.EditorTools
     ///   Frame   （面板）    UI_BEVEL_HI / UI_PANEL    / UI_BEVEL_LO
     ///   Dense   （内容片）  UI_PANEL    / UI_BEVEL_LO  / 派生（面板最暗档再压一档）
     ///   Light   （暖白牌）  WHITE_HOT   / SAND_LIGHT  / NEUTRAL_LIGHT
-    ///   Sea     （海图）    SEA_SHALLOW / SEA_MID     / SEA_DEEP
+    ///   Sea     （世界图）    SEA_SHALLOW / SEA_MID     / SEA_DEEP
     ///   Primary （主行动点）SAND_LIGHT  / BRASS       / WOOD_DARK
     ///   Danger  （危险）    HERO_RED    / UI_DANGER   / SHADOW_DEEP
     ///   Warn    （警告）    GLOW_WARM   / UI_WARN     / SHADOW_WARM

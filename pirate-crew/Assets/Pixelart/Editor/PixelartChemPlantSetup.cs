@@ -4,7 +4,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using PirateCrew.EditorTools.BuildSystem;
-using UnityEngine.Rendering.Universal;   // GetUniversalAdditionalCameraData 是这里的扩展方法
 
 namespace PirateCrew.EditorTools
 {
@@ -21,12 +20,12 @@ namespace PirateCrew.EditorTools
     /// 的同一张表（本文件不写任何机位数字）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——
-    /// 与游戏内物体材质同一条配方（`PixelartObject` shader + 色带档数 + 描边），色值镜像
+    /// 与游戏内物体材质同一条配方（`PostLineToonLit` shader + 色带档数 + 描边），色值镜像
     /// `tools/blender/scene/style_tokens.py` 的 SLOTS（两处同源，改一处必改另一处；
     /// 另一份镜像在 `WorldMapAssetSetBuilder.Slots`）。
     ///
     /// 【不做的事】不碰 `WorldMapAssetSet` 资产表、不碰 `Battle.unity`（那是
-    /// `WorldMapAssetSetBuilder.BuildAll` 的职责，属"接进玩法"那一步，本关还没到）。
+    /// 「接进玩法」那一步的职责，本关还没到）。
     ///
     /// 用法（仓库根执行，一次只跑一个 Unity 进程）：
     ///   Unity.exe -batchmode -nographics -quit -projectPath pirate-crew \
@@ -80,7 +79,7 @@ namespace PirateCrew.EditorTools
             { "Kit_WoodDark", "6B4C28" },
         };
 
-        /// <summary>场内摆 3 个船员当尺度参照（人的高度就是这关的尺度锚：厂房檐 7.2 m ≈ 4 人高）。</summary>
+        /// <summary>场内摆 3 个单位当尺度参照（人的高度就是这关的尺度锚：厂房檐 7.2 m ≈ 4 人高）。</summary>
         static readonly Vector3[] CrewSpots =
         {
             new Vector3(4f, 0f, 6f),
@@ -97,18 +96,9 @@ namespace PirateCrew.EditorTools
                 return;
             }
 
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(PixelartStageKit.DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
-
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
 
-            // ---------------- 模型：导入口径与 WorldKit 全套一致（WorldMapAssetSetBuilder.ApplyImportSettings）----------------
+            // ---------------- 模型：导入口径与 WorldKit 全套一致----------------
             if (!ApplyImportSettings())
                 return;
 
@@ -159,7 +149,7 @@ namespace PirateCrew.EditorTools
                 seaMesh.transform.localScale = new Vector3(SeaPlaneScale, 1f, SeaPlaneScale);
             }
 
-            // ---------------- 尺度参照：3 个船员 ----------------
+            // ---------------- 尺度参照：3 个单位 ----------------
             Material crewRed = PixelartStageKit.CrewRed();
             Material crewBlue = PixelartStageKit.CrewBlue();
             Material crewHead = PixelartStageKit.CrewHead();
@@ -195,31 +185,21 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             LogFraming(view, content, root.transform);
-            // 物体 pass 按层拉全部不透明物体、不按 shader 过滤：混进一个旧 shader 的 renderer
-            // 就是"那片像素花屏、一行报错都没有"（口径见 PixelartStageKit 类头）。
+            // 材质口径收口：场景里所有物体材质统一走本路径的物体 shader
+            // （口径见 PixelartStageKit 类头）。
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
 
             string scenePath = BuildScenes.PathOf(SceneName);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scenePath);
             PixelartStageKit.RegisterScene(scenePath, LogTag);
 
-            Debug.Log(LogTag + " 场景完成：" + scenePath + "（Cast 渲染器 " + castIndex
-                + " / Screen 渲染器 " + screenIndex + "；放大倍数 " + PixelartPilotScene.PixelScale
+            Debug.Log(LogTag + " 场景完成：" + scenePath + "（放大倍数 " + PixelartPilotScene.PixelScale
                 + "×；俯角 " + PixelartPilotScene.PitchDegrees + "°；构图中心 "
                 + view.Target.ToString("0.##") + "；宽机位可见 " + view.WideVisibleMeters
                 + " m）。出图：播放器 -pixelartOut <目录> -pixelartLevel " + LevelNumber);
@@ -268,7 +248,7 @@ namespace PirateCrew.EditorTools
                 + " 槽 → PixelartChemPlant_Kit_*.mat（战斗路径实例化即着色）。");
         }
 
-        /// <summary>导入设置：与 WorldMapAssetSetBuilder.ApplyImportSettings 逐项同值（含那两条实测注释的坑）。</summary>
+        /// <summary>导入设置：与 WorldKit 导入口径逐项同值（含那两条实测注释的坑）。</summary>
         static bool ApplyImportSettings()
         {
             if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) == null)

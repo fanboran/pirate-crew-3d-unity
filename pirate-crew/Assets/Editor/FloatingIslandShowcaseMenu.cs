@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using PirateCrew.Battle;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using PirateCrew.SceneArt;
 using PirateCrew.SceneArtBake.Showcase;
 using UnityEditor;
@@ -481,7 +482,7 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// SurfaceSolid 槽就地换血成像素物体材质：配方唯一来源 = <see cref="PixelartMaterialFactory"/>
         /// （与 SceneArtBaker 同口径）。albedo 取配方**暗档**（HexDark）——
-        /// 与 PixelartContentConverter 从旧 PirateSurface 材质派生 PixelartDerived_* 的取色口径一致
+        /// 与运行期按源材质派生 PixelartDerived_* 的取色口径一致
         /// （TryGetAlbedo 对三档色材质取 _BaseColorA），重跑装配链与已迁移的场景引用颜色不漂移。
         /// 物体 shader 缺失时报错返回 null（调用方跳过该槽），不静默拿别族 shader 顶上。
         /// </summary>
@@ -499,11 +500,11 @@ namespace PirateCrew.EditorTools
                 return created;
             }
 
-            Shader shader = Shader.Find(PixelartPath.ObjectShaderName);
+            Shader shader = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             if (shader == null)
             {
                 global::PirateCrew.Core.Log.Error("[FloatingIslandShowcase] 找不到 shader \""
-                    + PixelartPath.ObjectShaderName + "\"（被剔除/编译失败？），材质 " + slot + " 未更新。");
+                    + RenderGlobals.ToonLitShaderName + "\"（被剔除/编译失败？），材质 " + slot + " 未更新。");
                 return null;
             }
 

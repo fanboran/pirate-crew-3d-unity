@@ -8,13 +8,13 @@ namespace PirateCrew.Campaign
     /// 【约定】跨模块通信只走 <c>PirateCrew.Core.EventBus</c> 的类型化频道；
     ///         本类是战役事件的唯一声明处，人读登记表在 <c>docs/技术/架构/EventBus事件契约.md</c>。
     ///
-    /// 【契约】海图结算事件 <see cref="MapCompleted"/> 的载荷只有海图 id
-    /// （海图没有序号与章节），id 值域为海图 id。
+    /// 【契约】世界图结算事件 <see cref="MapCompleted"/> 的载荷只有世界图 id
+    /// （世界图没有序号与章节），id 值域为世界图 id。
     /// </summary>
     public static class CampaignEvents
     {
         /// <summary>
-        /// 一场海图战的**对局结算完成**（载荷 <see cref="CampaignMapCompletedPayload"/>）。
+        /// 一场世界图战的**对局结算完成**（载荷 <see cref="CampaignMapCompletedPayload"/>）。
         /// <b>挑战失败（Cleared=false）也走此频道</b>：失败结算的 Stars=0、FirstClear=false，
         /// 同样广播——消费方须按 <see cref="CampaignMapCompletedPayload.Cleared"/> 区分成败，
         /// 不要拿"收到本频道"当通关信号。

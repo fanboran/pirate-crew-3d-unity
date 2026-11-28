@@ -98,7 +98,7 @@ namespace PirateCrew.Battle
         /// <summary>
         /// 单位视觉总高（世界单位）= <c>CrewVisualPrefabBuilder</c> 两件式常量推导值
         /// **2.0321**（身体 1.3215 + 头心 1.7321 + 头半径 0.3，见其 <c>HeadSphereCenterY</c>）。
-        /// 镜像原因：运行时不引用 Editor 程序集。2026-10-05 创始人裁决"船员 = 标定人偶体格"
+        /// 镜像原因：运行时不引用 Editor 程序集。2026-10-05 创始人裁决"单位 = 标定人偶体格"
         /// 后，预制体重烘落盘补偿（Visual ×2 抵消根压缩），此镜像随之定案（旧值 1.85 的
         /// 【待标定】标记销号）。
         /// </summary>
@@ -139,7 +139,7 @@ namespace PirateCrew.Battle
         ///
         /// 【不用于战斗相机】战斗侧海面跟随相机，其**可见部分**恒落在可见地面范围内（基准档 ≈42、
         /// 全景上限 ≈134），需求量由 <see cref="MinFarClipForOrthoSize"/> 推导；按整盘口径抬高会把
-        /// 远裁剪放大 20 余倍（2026-09-30 前 <c>BattleController</c> 即如此，为已删除的世界海图引入）。
+        /// 远裁剪放大 20 余倍（2026-09-30 前 <c>BattleController</c> 即如此，为已删除的世界图引入）。
         /// 【3D 侧口径，无逆向出处】原版 Flash 无远裁剪概念。
         /// </summary>
         public const float OceanFarClipMin = 4500f;

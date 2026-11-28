@@ -1,7 +1,7 @@
 // ============================================================================
-// PirateMinimapTopFlat.shader —— 海盗军团夺宝 3D / 战斗小地图顶视平色
+// PirateMinimapTopFlat.shader —— 军团夺宝 3D / 战斗小地图顶视平色
 //
-// 【用途】海图窗体（HUD 顶部正中）的顶视缩略底图：播放器出图组件
+// 【用途】世界图窗体（HUD 顶部正中）的顶视缩略底图：播放器出图组件
 //   MinimapTopViewCapture 把场景 renderer 临时换成本 shader 的平色材质、
 //   从正上方渲一帧低分辨率图存 PNG（Resources/Minimaps/level-<关卡号>.png）。
 //   运行时只贴图 + 单位点，不做任何实时渲染。
@@ -11,9 +11,9 @@
 //   见 ArtGate.RuntimeFindShaderNames 注释里 Particles-Unlit 连爆 OOM 的教训）。
 //
 // 【Pass 与 LightMode】单 Pass，用 "UniversalForward"——顶视相机走普通 URP
-//   前向渲染器（不是像素化管线的 PixelartCast 渲染器，那条路的 PixelartOpaque
-//   材质只写 G-buffer、没有可被普通相机取用的颜色 pass）。同 shader 内不得再
-//   出现同 LightMode 的 Pass（会被 URP 静默丢弃，见 docs/描边Shader调试.md §八-2）。
+//   前向渲染器；场景材质带色带/抖动，直接拍会把它们带进小地图，所以采图时临时
+//   换成平色材质。同 shader 内不得再
+//   出现同 LightMode 的 Pass（会被 URP 静默丢弃，见 （原《描边 Shader 调试》，文档已删） §八-2）。
 //
 // 【入构建保障】只被运行时按名 Shader.Find 取用、无材质资产引用，
 //   由 ArtGate.RuntimeFindShaderNames 登记进 Always Included Shaders

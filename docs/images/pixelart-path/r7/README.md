@@ -2,7 +2,7 @@
 
 > 本轮把 v3 蓝本的 **P4（连通域三阶段 + 边缘光 + 四趟着色 + 合成）** 与 **P5（帧级调色板）**
 > 全部落地，并按创始人 2026-09-22 的六项裁决调整了口径。图在这里，口径在
-> [P4/P5 接口契约](../../../技术/渲染/管线/接口契约.md)。
+> 原《P4/P5 接口契约》（文档已随 CellShade 退役删除）。
 
 ## 1. 本轮的架构变化（相对 r6）
 
@@ -77,7 +77,7 @@ dbg-connect  连通比例 5 个取值（连通域判据算出分布了）
   `Editor/PixelartPathInstaller.cs`（七特征 + 资产引用 + 调色板 + URP 光照开关）、
   `Editor/PixelartPilotSetup.cs`（材质属性集 + 附加光 + 阴影开关）、
   `PlayerArtCapture.cs`（12 档出图：含 pa-rim 边缘光档、pa-mid-nodowngrade 降档 A/B 对照）
-- 契约：`docs/技术/渲染/像素化着色路径/接口契约-P4P5.md`（新建，冻结名字/分辨率/格式/语义）
+- 契约：原 `接口契约-P4P5.md`（已删，冻结名字/分辨率/格式/语义的口径见渲染管线.md）
 - 判据：`tools/pixel-review/judge_pixelart_pilot.py`（自校准底色 + 降档 A/B + dbg 两档专属判据）、
   `tools/pixel-review/ink_gap_probe.py`（新建，墨线缺口定位）
 - 并行 agent 交付：连通域三阶段（`Connectivity.hlsl` + 3 个 compute + Feature）、

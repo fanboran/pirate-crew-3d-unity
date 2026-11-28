@@ -3,7 +3,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.EditorTools.BuildSystem;
 
@@ -12,9 +11,9 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// **像素化着色路径试点场景**装配（`Assets/Scenes/Pixelart/PixelartPilot.unity`）。
     ///
-    /// 【这个场景是干什么的】给新路径（物体 pass 写 G-buffer → 低分辨率域着色 → 点采样上屏）一个
-    /// **几何正确、内容最小**的载体，用来回答"v3 的观感在**本仓**长什么样"。
-    /// 它刻意不复用既有试点场景的内容：已删除的 `ToonPilot` 试点链（岛壳/船员/描边装配）自身有未决缺陷，
+    /// 【这个场景是干什么的】给像素化路径（低分辨率画布前向着色 → 屏后描边 → 上采样）
+    /// 一个**几何正确、内容最小**的载体，用来回答"v3 的观感在**本仓**长什么样"。
+    /// 它刻意不复用既有试点场景的内容：已删除的 `ToonPilot` 试点链（岛壳/单位/描边装配）自身有未决缺陷，
     /// 拿它当基准会把"新路径的问题"和"旧装配的问题"混在一起。
     ///
     /// 【尺寸口径：场景要"扛得住一次跳跃"】角色高 1.82m（人的尺度），场地 160×160、中央台阶 18×18。
@@ -24,7 +23,7 @@ namespace PirateCrew.EditorTools
     /// 一次 2m 的跳跃在 18m 的台子上只挪一小段。
     ///
     /// 【内容全是图元】地面 + 三级台阶（三面朝向不同 → 色带切分一眼可辨）+ 两根立柱 + 三个木箱
-    /// + 两名船员（**方块拼的台柱身 + 球形头**）。不引程序化网格生成器、不依赖任何既有装配脚本
+    /// + 两名单位（**方块拼的台柱身 + 球形头**）。不引程序化网格生成器、不依赖任何既有装配脚本
     /// ——几何正确性由 Unity 图元保证。
     ///
     /// 【材质】全部新建（`Assets/Pixelart/Materials/`），只吃本路径的物体 shader；
@@ -49,9 +48,6 @@ namespace PirateCrew.EditorTools
         /// <summary>材质目录（实现在 <see cref="PixelartStageKit"/>，这里只做本地别名）。</summary>
         const string MaterialFolder = PixelartStageKit.MaterialFolder;
 
-        /// <summary>抖动图案目录（两场景共用，见 <see cref="PixelartStageKit.DitherFolder"/>）。</summary>
-        const string DitherFolder = PixelartStageKit.DitherFolder;
-
         /// <summary>每级台阶的高度（三级台阶的总高 1.5m ≈ 角色高，走上去有"台地"的读法）。</summary>
         const float StepHeight = 0.5f;
 
@@ -63,18 +59,6 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/Pixelart/烘焙像素化试点场景")]
         public static void BuildAll()
         {
-            // 渲染器与索引先备齐：场景要把两个索引写进 PixelartCameraRig，否则运行时相机挂错渲染器。
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError("[PixelartPilotSetup] 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            // 抖动图案（v3 的 1-bit 密度图案）先备齐，材质里挂好、_DitherMode 留在 0，
-            // 想试 v3 口径就把材质上的 _DitherMode 拨到 1（不必重烘场景）。
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
-
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(MaterialFolder);
 
@@ -116,7 +100,7 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.AddBox(root.transform, "PillarB", new Vector3(-12.0f, 3.0f, 7.5f), new Vector3(1.4f, 6.0f, 1.4f), pillar);
 
             // 木箱：地面上的两个 + 二级台面外圈的一个（脚底各自贴在所在的面上）。
-            // 【落点必须在台阶足迹之外】上一版把地面木箱放在 (7.5, ·, -8.5)、蓝船员放在 (-7.5, 0, 6)——
+            // 【落点必须在台阶足迹之外】上一版把地面木箱放在 (7.5, ·, -8.5)、蓝单位放在 (-7.5, 0, 6)——
             // 两处都在 step1 的 ±9 足迹**之内**，等于埋进 0.5m 高的台体里（画面上只剩上半身）。
             // 地面件一律给到 |x| 或 |z| > 9。
             PixelartStageKit.AddBox(root.transform, "CrateGroundA", new Vector3(7.5f, 0.7f, -12.5f), new Vector3(1.4f, 1.4f, 1.4f), crate);
@@ -124,7 +108,7 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.AddBox(root.transform, "CrateOnStep2", new Vector3(5.2f, StepHeight + 0.45f, -5.2f),
                 new Vector3(0.9f, 0.9f, 0.9f), crate);                           // 二级顶面 y=1.0 + 半个箱高
 
-            // ---------------- 角色（几何 = 游戏里那个船员预制体；摆法见 PixelartStageKit.PlaceCrew）----------------
+            // ---------------- 角色（几何 = 游戏里那个单位预制体；摆法见 PixelartStageKit.PlaceCrew）----------------
             // - 红：二级台阶台面（y=1.0；x/z=4.6 在足迹 ±6.5 内、±4.0 外 ⇒ 不在三级体积里，也不会被箱子压到）
             // - 蓝：地面，台阶足迹之外（**必须 |x|>9**；上一版给 -7.5 就埋进台体里了）
             PixelartStageKit.PlaceCrew(root.transform, "CrewRed", new Vector3(4.6f, StepHeight * 2f, 4.6f), 200f, crewRed, crewHead, LogTag);
@@ -171,24 +155,14 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
 
-            // Cast 相机：编辑器侧建好并写进场景（索引可序列化），运行时由 rig 同步视野/清屏等。
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);   // local 恒等
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();        // 确保存在（URP 才会认它的渲染器索引）
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.worldPerPixel = PixelartPilotScene.WorldPerPixel(PixelartPilotScene.WideVisibleMeters);
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             AssertPlacements(root.transform);
-            // 材质口径收口：物体 pass 按层拉全部不透明物体、不按 shader 过滤，混进一个旧 shader 的
-            // renderer 就是"那片像素花屏、一行报错都没有"（细节见 PixelartStageKit 类头）。
+            // 材质口径收口：场景里所有物体材质统一走本路径的物体 shader
+            // （细节见 PixelartStageKit 类头）。
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
@@ -197,8 +171,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[PixelartPilotSetup] 试点场景烘焙完成：" + ScenePath
-                + "（Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；放大倍数 " + PixelartPilotScene.PixelScale + "×"
+                + "（放大倍数 " + PixelartPilotScene.PixelScale + "×"
                 + "；俯角 " + PixelartPilotScene.PitchDegrees + "°）。");
         }
 
@@ -206,7 +179,7 @@ namespace PirateCrew.EditorTools
         /// 落点不变式：**站在地面上的件必须在台阶足迹之外**（否则埋进台体里），
         /// 站在台阶上的件必须在"本级足迹内、上一级足迹外"的环上。
         ///
-        /// 【为什么要写成断言】"蓝船员埋进台体 0.5m"这种错误，出图上是"角色只剩上半身"，
+        /// 【为什么要写成断言】"蓝单位埋进台体 0.5m"这种错误，出图上是"角色只剩上半身"，
         /// 很容易被当成渲染问题查半天（真人踩过：创始人两次用不同措辞报同一件事——
         /// "角色和场景比太小" 与 "平底的角色站到地面和内容了"）。装配期直接点名最省事。
         /// </summary>

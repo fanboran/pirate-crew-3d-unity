@@ -1,5 +1,6 @@
 // ============================================================================
-// PirateOutline.shader —— 海盗军团夺宝 3D / M2 单位选中·悬停单体描边
+// PirateOutline.shader —— 军团夺宝 3D / 反壳描边（现在只给 PirateBase 的备用立方体壳用；
+// 单位走 PostLine 屏后描边，不读本 shader）
 //
 // 【设计参照】三条并行描边路径，按状态选用：
 //   - 悬停：inverted hull（复制一圈网格 + 法线外扩 + 只画背面）
@@ -17,7 +18,7 @@
 //   第 2 个 Pass（Outline）：Cull Front 只画背面，顶点沿法线外扩，得到一圈描边。
 //   第 3 个 Pass（DepthOnly）：写入 URP 深度（_CameraDepthTexture / 深度预通道）。
 //   第 4 个 Pass（ShadowCaster）：写入主光阴影图 —— 单位投影的来源（2026-09-13 补，
-//     补前单位不投影、画面"平"；见 docs/描边Shader调试.md §七-2）。
+//     补前单位不投影、画面"平"；见 （原《描边 Shader 调试》，文档已删） §七-2）。
 //
 // 【四个 Pass 的 LightMode 唯一性（2026-09-13 补 ShadowCaster 时特意复核）】
 //   Base        = "UniversalForward"
@@ -39,7 +40,7 @@
 //
 // 【_DebugMode 分档】图形学调试截图规范要求 shader 内含 debug_mode 拆分管线步骤。
 //   注意：本环境无可用渲染路径，实际逐层截图待有图形界面的编辑器会话补跑，
-//         采集脚本见 Assets/Editor/OutlineDebugCapture.cs，说明见 docs/描边Shader调试.md。
+//         采集脚本见 Assets/Editor/OutlineDebugCapture.cs，说明见 （原《描边 Shader 调试》，文档已删）。
 //   // [DEBUG] 档位语义（每一档的预期画面写在各 Pass 对应分支处）：
 //     0  关闭调试 = 正常合成（本体 + 描边）
 //     1  只显示本体不描边
@@ -72,7 +73,7 @@
 //   （_MAIN_LIGHT_SHADOWS / _SHADOWS_SOFT / _FOG），这是光照本身需要的变体；
 //   描边 Pass / DepthOnly / ShadowCaster 仍保持零关键字。
 //
-// 【[CHECK] 本地 URP 包核对结果】（完整清单见 docs/描边Shader调试.md）
+// 【[CHECK] 本地 URP 包核对结果】（完整清单见 （原《描边 Shader 调试》，文档已删））
 //   以下每个 #include / 宏都已在
 //   Library/PackageCache/com.unity.render-pipelines.universal@14.0.12 与
 //   Library/PackageCache/com.unity.render-pipelines.core@14.0.12 中逐条核实存在：
@@ -220,7 +221,7 @@ Shader "PirateCrew/PirateOutline"
             // 【必须在 Lighting.hlsl 之后】Shadows.hlsl:298 用 LerpWhiteTo（来自 core 的
             //   CommonMaterial.hlsl，而 Shadows.hlsl 自身不 include 它）；Lighting.hlsl 的
             //   第 4 行先引入 BRDF.hlsl → CommonMaterial.hlsl，顺序才自洽。反序会复现
-            //   `undeclared identifier 'LerpWhiteTo'`（2026-09-13 实测 d3d11，见 docs/描边Shader调试.md §八）。
+            //   `undeclared identifier 'LerpWhiteTo'`（2026-09-13 实测 d3d11，见 （原《描边 Shader 调试》，文档已删） §八）。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             // CBUFFER 字段顺序必须与 Properties 声明顺序一致，否则 SRP Batcher 会判定不兼容。

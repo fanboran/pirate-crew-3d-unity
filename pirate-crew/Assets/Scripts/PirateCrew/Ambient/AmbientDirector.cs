@@ -215,7 +215,7 @@ namespace PirateCrew.Ambient
             _arena = ResolveArena();
             _noFly = AmbientNoFlyZone.ForArena(_arena);
 
-            ApplySkyLevelAmbientOverride();
+            ApplyAmbientOverride();
 
             _materials = new AmbientMaterialSet();
             _meshes = new AmbientMeshSet();
@@ -670,36 +670,33 @@ namespace PirateCrew.Ambient
         int _levelNumber = -1;
 
         /// <summary>
-        /// 空中关（第 1 关云端漫步）的环境色覆写。
+        /// 全部关卡的环境色覆写（创始人 2026-11-28 裁定：第 2/3 关也套第 1 关这一档）。
         ///
         /// 【为什么需要】战斗场景按 2026-10-07 裁决关掉了 <c>applyPresetOnStart</c>
         /// （对齐调试关观感），环境色因此一直是场景烘焙的深暖棕
         /// （ambientSkyColor #3C3834 → 线性 0.045）。这对贴地的沙岸关成立，但对
-        /// 全白云台是灾难：所有背光面 = albedo × 0.045 ≈ 近黑，两套 shader 都只剩
+        /// 全白云台是灾难：所有背光面 = albedo × 0.045 ≈ 近黑，单链下只剩
         /// "白顶 + 黑墙"，云台的体积感与棱线全丢（2026-11-09 地图审计实拍确认）。
         /// 空中关给一个天空环境色（正午档 #9BABB8 × 0.85，本来就是设给"暗面亮度旋钮"
         /// 的那一档），背光面读作冷蓝灰而不是黑，同时保住"云是白的"裁决。
-        /// 只改第 1 关；其余关的光照基线不动。
+        /// 三关统一；后续若要按地图区分，走 MapAtmosphere 层而不是各关手改。
         /// </summary>
-        void ApplySkyLevelAmbientOverride()
+        void ApplyAmbientOverride()
         {
-            if (_levelNumber != 1)
-                return;
-
-            RenderSettings.ambientLight = SkyLevelAmbientColor;
-            RenderSettings.ambientIntensity = SkyLevelAmbientIntensity;
-            global::PirateCrew.Core.Log.Info("[AmbientDirector] 关卡 1（云端）环境色覆写为天空色 "
-                + "#7E90A3 × 0.85（背光面冷蓝灰，不再是烘焙深棕）。");
+            RenderSettings.ambientLight = AmbientOverrideColor;
+            RenderSettings.ambientIntensity = AmbientOverrideIntensity;
+            global::PirateCrew.Core.Log.Info("[AmbientDirector] 关卡 " + _levelNumber
+                + " 环境色覆写为天空色 #7E90A3 × 0.85（背光面冷蓝灰，不再是烘焙深棕）。");
         }
 
         /// <summary>
-        /// 空中关环境色。比正午档 #9BABB8 深一档（#7E90A3）：实拍 #9BABB8 把 CellShade
+        /// 统一环境色。比正午档 #9BABB8 深一档（#7E90A3）：实拍 #9BABB8 会把
         /// 云台侧壁抬到近白，顶/侧分不开；深到这一档后侧壁落在中蓝灰，白顶仍白。
         /// </summary>
-        static readonly Color SkyLevelAmbientColor = new Color(0.494f, 0.565f, 0.639f, 1f);
+        static readonly Color AmbientOverrideColor = new Color(0.494f, 0.565f, 0.639f, 1f);
 
-        /// <summary>空中关环境强度（= 正午档 0.85）。</summary>
-        const float SkyLevelAmbientIntensity = 0.85f;
+        /// <summary>统一环境强度（= 正午档 0.85）。</summary>
+        const float AmbientOverrideIntensity = 0.85f;
 
         void SpawnCrabs(AmbientRandom rng)
         {

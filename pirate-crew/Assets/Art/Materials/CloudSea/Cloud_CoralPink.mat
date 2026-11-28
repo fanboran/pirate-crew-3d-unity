@@ -63,7 +63,7 @@ Material:
     - _BaseColor: {r: 1, g: 0.381326, b: 0.5149177, a: 1}
     - _HighlightColor: {r: 1.04, g: 1.02, b: 0.96, a: 1}
     - _IslandShadowTint: {r: 0.6399999, g: 0.76, b: 0.86, a: 1}
-    - _RimLightColor: {r: 0, g: 0, b: 0, a: 1}
+    - _RimLightColor: {r: 0, g: 0, b: 0, a: 0}
     - _ShadowColor: {r: 0.68, g: 0.74, b: 0.92, a: 1}
     - _SwayDirection: {r: 1, g: 0.35, b: 0, a: 0}
   m_BuildTextureStacks: []

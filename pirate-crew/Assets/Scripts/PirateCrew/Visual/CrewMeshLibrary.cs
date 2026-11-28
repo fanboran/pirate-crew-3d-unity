@@ -110,7 +110,7 @@ namespace PirateCrew.Visual
             map[TorsoWide] = CrewMeshFactory.Frustum(0.052f, 0.115f, 0.200f, 10);      // 炮手
             map[TorsoNarrow] = CrewMeshFactory.Frustum(0.052f, 0.080f, 0.200f, 10);    // 狙击手
             map[TorsoRib] = CrewMeshFactory.Frustum(0.045f, 0.070f, 0.185f, 10);       // 骷髅胸腔
-            map[TorsoCaptain] = CrewMeshFactory.Frustum(0.055f, 0.098f, 0.210f, 10);   // 船长加长
+            map[TorsoCaptain] = CrewMeshFactory.Frustum(0.055f, 0.098f, 0.210f, 10);   // 指挥官加长
 
             // 头巾（顶封口、底开口的薄壳，规格 §3.2/§3.3/§3.4）。
             map[BandanaStandard] = CrewMeshFactory.Frustum(0.055f, 0.082f, 0.045f, 10, capTop: true, capBottom: false);

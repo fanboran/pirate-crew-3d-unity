@@ -253,7 +253,7 @@ namespace PirateCrew.UI
             if (string.IsNullOrEmpty(crewType))
                 return "sailor";
 
-            // 船长变体优先（redPirateCaptain / cabinBoyCaptain / bossGuy...）。
+            // 指挥官变体优先（redPirateCaptain / cabinBoyCaptain / bossGuy...）。
             if (crewType.IndexOf("Captain", System.StringComparison.Ordinal) >= 0)
                 return "captain";
 
@@ -307,13 +307,13 @@ namespace PirateCrew.UI
         {
             switch (CrewKey(crewType))
             {
-                case "sailor": return Rgb(0x4F, 0xA3, 0xD9);       // 水手·天蓝
+                case "sailor": return Rgb(0x4F, 0xA3, 0xD9);       // 列兵·天蓝
                 case "gunner": return Rgb(0xE8, 0x84, 0x2E);       // 炮手·橙
                 case "sniper": return Rgb(0x3F, 0xBF, 0xA8);       // 狙击手·青
                 case "hooker": return Rgb(0xB0, 0x9A, 0x6A);       // 钩子手·黄铜
                 case "arsonist": return Rgb(0xE0, 0x52, 0x38);     // 纵火狂·火红
                 case "skeleton": return Rgb(0xD9, 0xD4, 0xC5);     // 骷髅·骨白
-                case "captain": return Rgb(0xF2, 0xC1, 0x4E);      // 船长·金
+                case "captain": return Rgb(0xF2, 0xC1, 0x4E);      // 指挥官·金
                 default: return Rgb(0x8A, 0x97, 0xA8);             // 未知·钢灰
             }
         }

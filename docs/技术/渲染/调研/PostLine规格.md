@@ -5,7 +5,7 @@
 > 昼夜/云影的全部公式与实测参数、移植到本仓 2:1 像素比（960×540 @1080p）的换算、已知坑与落点清单。
 > **地位**：PostLine 是本仓唯一的渲染路径；现行实现口径在 [管线/渲染管线.md](../管线/渲染管线.md)，
 > 本文是它的一手依据。移植建议（【提案】）里已经落地的部分以代码为准。
-> 另一参照库（Sloane，代号 CellShade）那条线已退役，其规格 [v3蓝本.md](v3蓝本.md) 只作沿革。
+> 另一参照库（Sloane，代号 CellShade）那条线已退役并整条删除，仓内不再留它的规格文档。
 >
 > | 项 | 值 |
 > |---|---|
@@ -25,8 +25,7 @@
 在这一档上做屏幕空间描边（剪影=最近邻色压暗、棱线=方向对比度提亮），合成后用 fwidth+smoothstep 锐利放大上屏**。
 描边在低分辨率上算，所以线宽恒等于 1 个低分辨率像素（`R/README.md:31-44`）。
 
-与 CellShade 的分野：PostLine 不改物体 pass（`UniversalForward` 照常出色）、没有 G-buffer/连通域，
-"像素化"只发生在后处理链；CellShade 是物体 pass 写数据、着色搬进低分辨率域（该线已退役，口径不再维护）。
+PostLine 不改物体 pass（`UniversalForward` 照常出色）、没有 G-buffer / 连通域，"像素化"只发生在后处理链。
 
 **README 与源码的三处出入**（以源码为准）：
 
@@ -83,8 +82,9 @@ Pass3 采样的 `_OutlineTexture` 是 `SetGlobalTextureAfterPass` 注入的全�
 
 两趟都是无材质 `Blitter.BlitTexture(cmd, src, Vector4(1,1,0,0), mipLevel:0, bilinear:false)`（:155、:170）。
 scaleBias (1,1,0,0) = UV 1:1 映射；`bilinear:false` 选 Blit shader 的 `FragNearest`（PointClamp）。
-**Pass1 实为点采样降采**：每个低分辨率像素取全分辨率块的一个角纹素（非块中心）。对本仓 2:1（偶数 k）
-意味着取的是偶数行/列——与连通域 BlockPatch 锚点选择（偏 (1,1) 角格，渲染篇 §5）同族问题，见 §8。
+**Pass1 实为点采样降采**：每个低分辨率像素取全分辨率块的一个角纹素（非块中心）。本仓没有沿用角采样：
+Pass1 换成「像素块归属」的代表纹素判据（按物体优先级挑代表纹素，可关——关闭档与角采样逐像素同一枚），
+见 §12；分辨率相关的换算见 §8。
 
 ### 2.2 Pass2 Outline（剪影 + 棱线）
 
@@ -603,8 +603,8 @@ moonColor (0.083,0.096,0.142)→(0.6,0.702,1)（:330-331）；ambientColor (0.02
 
 | 量 | 参照库实况 | 2:1 移植动作 |
 |---|---|---|
-| 降采采样点 | Pass1 点采样取全分辨率块**角纹素**（§2.1；640×360 vs 1920×1080 非整数比 → 角纹素位置逐块漂移） | k=2 整数倍 → 角纹素恒为偶数行/列；描边在该网格上算与参照"内部直接渲染"同性质；若要块中心语义需在 blit scaleBias 上加半纹素偏移【提案：不加，保持角采样 + 让描边读全分辨率深度/法线，无块锚问题】 |
-| Bayer 索引 | `SV_Position` 是**全分辨率**像素（ToonLit :199）→ 2:1 点降采后每个画布块只覆盖矩阵的偶数行/列 = 索引 {0,1,2,3}/16、均值 -0.406（系统性偏暗且图案从 4×4 退化为 2×2）【换算】 | 抖动坐标改为**画布像素**：`floor(positionHCS.xy / _PixelartSamplingScale)`（本仓已有该全局，`PixelartPath.cs:239-241`）或由后处理链下发 `_PixelartRTWidth/Height` 换算【提案】 |
+| 降采采样点 | Pass1 点采样取全分辨率块**角纹素**（§2.1；640×360 vs 1920×1080 非整数比 → 角纹素位置逐块漂移） | 本仓终态：**优先级像素块归属**——块里按物体优先级挑一枚代表纹素，判据在 `PostLineOutlineCommon.hlsl`、降采与描边两趟共用（§12）；关闭档与角采样逐像素同一枚 |
+| Bayer 索引 | `SV_Position` 是**全分辨率**像素（ToonLit :199）→ 2:1 点降采后每个画布块只覆盖矩阵的偶数行/列 = 索引 {0,1,2,3}/16、均值 -0.406（系统性偏暗且图案从 4×4 退化为 2×2）【换算】 | 抖动坐标改为**画布像素**：`floor(positionHCS.xy / _PixelartSamplingScale)`（本仓已有该全局，`RenderGlobals.SamplingScaleName`）或由后处理链下发 `_PixelartRTWidth/Height` 换算【提案】 |
 | `_DitherStrength` 的 0.25 系数 | `(b-0.5)*strength*0.25`（ToonLit:201）：满幅=±0.125 光照 | 若对齐本仓"满幅 Bayer=±0.5 个档间距"口径（渲染篇 §6），系数改 `0.5/level`；若逐像素照搬参照观感则保留 0.25【提案：按本仓口径】 |
 | 草叶/道具的世界尺寸 → 画布像素 | 草 0.35×0.4-0.6 m @ wpp 0.0278（ortho5/360）= 12.6×14.4-21.6 art px | 本仓 wpp = 22.5/540 = 0.04167 m/px → 同世界尺寸 = **8.4×9.6-14.4 art px**（细 2/3）。保持世界尺寸（艺术像素世界尺寸固定口径）则草更细；要像素观感一致需 scale ×1.5【提案：保持世界尺寸，草量与尺寸重调归场景设计】 |
 | `_PixelPanOffset` 单位 | 画布 UV（0..1） | 不变；snap 的 texel 用本仓 `rig.UnitSize`（米/画布像素，`PixelartCameraRig.cs:308`）替换参照的 `ortho*2/height` |
@@ -629,13 +629,12 @@ yaw135/315 ∈[0.21,0.75]。表现为**环绕相机时描边忽粗忽无**——
 
 ### 8.4 相机与 snap
 
-- 本仓已是双相机 + Transform/矩阵双层 snap（渲染篇 §4、`PixelartBeforeRenderFeature.cs:55-62`）。PostLine 链
-  是**单相机全分辨率渲染**（见 [渲染管线.md](../管线/渲染管线.md) §4），snap 必须像参照那样**改 Transform**（LateUpdate，§7.1）——
-  本仓 `cmd.SetViewProjectionMatrices` 方案依赖 BeforeRendering 块先于 `SetPerCameraProperties` 的 URP14
-  执行序（`URP14/Runtime/ScriptableRenderer.cs:1189-1203`，相机矩阵在其后才写入 shader），单相机 + 标准
-  `UniversalForward` 几何下不该复用【提案】。
-- `_PixelPanOffset` 与本仓预留的 `SnapOffsetUvId`（`PixelartPath.cs:244-245`，注释即"上采样 UV 补偿量"）对接：
-  PostLine 链首次让这个预留量有了消费者。
+- 本仓是**单相机全分辨率渲染**（[渲染管线.md](../管线/渲染管线.md) §4），snap 像参照那样**改 Transform**
+  （LateUpdate，§7.1）：参照的 `cmd.SetViewProjectionMatrices` 方案依赖 BeforeRendering 块先于
+  `SetPerCameraProperties` 的 URP14 执行序（`URP14/Runtime/ScriptableRenderer.cs:1189-1203`，相机矩阵在
+  其后才写入 shader），单相机 + 标准 `UniversalForward` 几何下不该复用【提案】。
+- `_PixelPanOffset` 与本仓预留的 `SnapOffsetUvId`（`RenderGlobals.SnapOffsetUvId`，注释即"上屏 UV 补偿量"）
+  对接：平移补偿是这条预留量的唯一消费者，**下发方尚未接线**（渲染管线 §10）。
 - 正交尺寸变化（本仓无滚轮缩放，恒 11.25）：参照的"缩放中 snap 漂移"问题不存在。
 
 ### 8.5 后处理域次序
@@ -714,34 +713,37 @@ README 自述（`R/README.md:412-424`）：
 
 | 文件 | 内容 | 对应参照 |
 |---|---|---|
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/PostLineRendererFeature.cs` | 5 pass：CopyColor（可省——URP14 中间纹理模式下相机色目标已可读）/ Point 降采 / Outline / Composite / SharpUpscale；`RenderPassEvent.AfterRenderingPostProcessing`；RT 手管（`RenderingUtils.ReAllocateIfNeeded`，`URP14/Runtime/RenderingUtils.cs:596`）；outline/composite/upscale 材质序列化字段 | PRF 全文件 |
-| `.../PostLine/PostLineOutline.shader`（Hidden） | §2.2 全公式；**直写归一化法线的配套**（采样端不变）；死参数不搬；step 固定画布纹素 | OutlineShader.shader |
-| `.../PostLineComposite.shader`（Hidden） | `lerp(color, outline.rgb, outline.a)` | CompositeShader.shader |
-| `.../PostLineSharpUpscale.shader`（Custom） | fwidth+smoothstep + `_PixelPanOffset`（接 `PixelartPath.SnapOffsetUvId` 已有名，避免双全局） | SharpUpscaleShader.shader |
-| `.../PostLine/PostLinePath.cs` | shader 全局 ID 常量（`_PixelPanOffset`/outline 参数族/云影族），仿 `PixelartPath.cs` | — |
-| `.../PostLine/PostLineCameraSnap.cs` | Transform 级 texel snap + UV 误差下发（LateUpdate；挂在战斗相机驱动侧或 rig 的 PostLine 分支） | IsometricCameraController.cs:121-164 |
-| `pirate-crew/Assets/Art/Shaders/PostLine/PostLineToonLit.shader` | 4 pass（ForwardLit/ShadowCaster/DepthOnly/DepthNormals）；DepthNormals 直写归一化法线；Bayer 按画布像素；Patch 默认 `_Color2/3 = _BaseColor`；`_PixelartLightDirWS/_PixelartLightColor/_GlobalAmbientColor` 兼容 rig 下发 | ToonLit.shader |
-| `pirate-crew/Assets/Art/Materials/PostLine/*.mat` | outline/composite/upscale 三张管线材质 + Toon 示例材质（参数按 §5.1 表） | Pipeline/*.mat、Toon/*.mat |
-| `pirate-crew/Assets/Art/Textures/PostLine/` | 自制平铺噪声 ×3（云影/风/Patch）+ 草/点缀精灵（按 8.4 的 art px 目标尺寸重绘）；**导入参数照 §6.7**（噪声 sRGB+Bilinear+Repeat，精灵 Point） | Textures/*.png（参照 PNG 不入库） |
-| `pirate-crew/Assets/Settings/URP/PostLine_Renderer.asset` | 单相机渲染器：仅 PostLine feature；注册进 `PC_Balanced_URPAsset.asset` 的 `m_RendererDataList` | PC_Renderer.asset |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/PostLineRendererFeature.cs` | 四趟后处理（Pass0 省略——URP14 中间纹理模式下相机色目标已可读）：像素块归属降采 / Outline / Composite / SharpUpscale；`RenderPassEvent.AfterRenderingPostProcessing`；RT 手管；各趟材质序列化字段 | PRF 全文件 |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineDownsample.shader`（Hidden） | Pass1 优先级像素块归属降采（参照库无此趟，本仓新增；关闭档 = 角采样） | — |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineOutline.shader`（Hidden） | 四类线：剪影 / 接触 / 边缘光 / 棱线（§12）；**直写归一化法线的配套**（采样端不变）；死参数不搬；step 固定画布纹素 | OutlineShader.shader + 本仓扩展 |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineOutlineCommon.hlsl` | 代表纹素判据（优先级 / 并列规则），Pass1 与 Pass2 共用一份 | — |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineComposite.shader`（Hidden） | `lerp(color, outline.rgb, outline.a)` | CompositeShader.shader |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineSharpUpscale.shader`（Custom） | fwidth+smoothstep + 平移补偿（补偿量未接线，见渲染管线 §10） | SharpUpscaleShader.shader |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/OutlineIdRegistry.cs` | 物体编号：每 15 帧扫场景发号、码点写进法线纹理 alpha、`_OutlineProps` / `_OutlineRim` 两张编号表、经 `MaterialPropertyBlock` 逐渲染器下发 | — |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/OutlineGroup.cs` / `OutlineSeparate.cs` | 描边物体归组组件：挂归组的节点整棵子树是一个描边物体，挂分离的节点及其后代另成一体 | — |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/PostLineEnvironment.cs` | 氛围 / 云影 / 三段环境（默认关）/ 掠射亮环 / 边缘光三盏方向灯每帧下发 | CloudShadowManager 常量版 + 本仓扩展 |
+| `pirate-crew/Assets/Resources/PixelartShaders/PostLineToonLit.shader` | 4 pass（ForwardLit/ShadowCaster/DepthOnly/DepthNormals）；DepthNormals 直写归一化法线 + 编号码点进 alpha；Bayer 按画布像素；三段环境 / 高光 / 金属度 / 掠射亮环；Patch 默认 `_Color2/3 = _BaseColor` | ToonLit.shader |
+| `pirate-crew/Assets/Settings/URP/PostLine_Renderer.asset` | 单相机渲染器：仅 PostLine feature；注册进 URP 资产的 `m_RendererDataList` | PC_Renderer.asset |
 | （可选，单列评估）`.../PostLineGrass/`：PostLineGrassBlade.shader + PostLineGrassSpawner.cs | §4 全套 + §7.4；`_TerrainNormal` 实例法线、1023/批 DrawMeshInstanced | GrassBlade.shader、GrassSpawner.cs |
-| （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本次范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
+| （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本方案范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
+
+未搬：Transform 级 texel snap 与平移补偿下发（见渲染管线 §10 待办）、GrassBlade 全套（草坪线待办）、昼夜周期。
 
 ### 修改
 
 | 文件 | 动作 |
 |---|---|
-| `pirate-crew/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PixelartPathInstaller.cs:472` 已有同款改列表先例） |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs` | 按 `RenderStyleState.Current`（`RenderStyleState.cs:21-31`）分支：PostLine → 单相机 + snap 组件 + PostLine 渲染器 index；CellShade → 现状 |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartPath.cs` | 若复用 `SnapOffsetUvId` 则无改；PostLine 专属 ID 放 `PostLinePath.cs` |
-| 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；材质以 ToonLit 为本体（过渡期靠运行时换装，见 [待办/CellShade线退役.md](../../../项目/待办/CellShade线退役.md)） |
+| `pirate-crew/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PostLineInstaller` 是改该列表的入口） |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs` | 单相机 + PostLine 渲染器 index（相机装配器只装配 PostLine） |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`），HLSL 侧对应 `RenderGlobals.hlsl` |
+| 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；存量材质以 ToonLit 为本体、由烘焙器与配方同步工具直接落盘；运行时现做的材质（`AmbientLibrary` / `CloudSeaLife` / 弹道等）由工厂直接建 ToonLit 材质，**没有运行时换装环节** |
 | `pirate-crew/Assets/Tests/Rendering/` | 纯函数测试：色带量化（GLSLmod/梯度带）、z_thresh 公式、snap 换算、2:1 换算表（§8.3 数值可作断言） |
 | 文档 | `渲染管线.md` §4 增补 PostLine 分支一行索引；本档从「提案」转正时在文首去标注 |
 
 ### 不搬清单（明确排除）
 
 独立版 OutlineRendererFeature（§2.5）、全部死参数（§9 坑 11）、Mobile RP/质量档（参照库 Mobile_RPAsset
-与本仓结构不同）、昼夜周期（本次范围外）、`Assets/Editor/V3DemoCapture.cs`（参照库工作区临时出图脚本）。
+与本仓结构不同）、昼夜周期（不在本方案范围）、`Assets/Editor/V3DemoCapture.cs`（参照库工作区临时出图脚本）。
 
 ---
 
@@ -754,3 +756,61 @@ README 自述（`R/README.md:412-424`）：
 - URP17 Render Graph 下 Pass3 的实际排序行为未在参照库实机验证（静态读码结论，§2.0 ⚠）。
 - 无实机性能数据（参照库与 URP17 的帧率/profiling 均未采集；本仓移植后的帧耗需自行实测）。
 - 参照库 itch.io demo 与 GitHub 视频素材未取（无法访问外链视频内容）。
+
+---
+
+## 12. 本仓终态：描边与降采的现行口径
+
+移植已越过参照库的形：描边从两类线扩到**四类线**，降采换成**优先级像素块归属**，物体靠**编号**参与
+判据。本节是这些扩展的一手口径；逐行实现在 `PostLineOutline.shader` / `PostLineOutlineCommon.hlsl` /
+`OutlineIdRegistry.cs`，现行总口径在 [渲染管线.md §6.1](../管线/渲染管线.md)。
+
+### 12.1 物体编号通道编码
+
+物体 shader（`PostLineToonLit`）与云海海床（`CloudSeaSeabed`）的 DepthNormals 通道把物体编号写进
+法线纹理 alpha：**alpha 是 8 位有符号归一化，码点 −127..127 全用上，下发/写入的都是码点 =
+编号 − 127**（shader 端只做 `alpha = _OutlineId / 127`，读端解回码点再 +127）。编码分配：
+**127 = 背景**（清屏值）、**126 留空**、其余共 **254 个号**可用，用满时后来的物体领不到号并大声告警。
+编号由 `OutlineIdRegistry` 每 15 帧扫一次场景发号，经 `MaterialPropertyBlock` 逐渲染器下发
+`_OutlineId`（先 Get 再 Set，保留属性块里别人的属性）。不描边（材质 `_NoOutline`）的物体照常领号，
+只在编号表里记标记——它要有自己的优先级。归组语义（`OutlineGroup` / `OutlineSeparate`）与两张编号表
+（`_OutlineProps` = 优先级 / 棱线模式 / 不描边标记，`_OutlineRim` = 边缘光色）见渲染管线 §6.1。
+
+### 12.2 四类线与优先级
+
+描边趟产物是 RGBA 遮罩，**优先级 剪影 > 接触 > 边缘光 > 棱线**（同一像素只出一种）：
+
+**物体感知开关**（`PostLine_Renderer` 的 `objectAware`，默认关）：关 = 旧口径，只有剪影线与棱线（棱线不按物体判）；
+开 = 按物体编号加接触线，棱线只在同一物体内部找。边缘光另有自己的开关（`rimLight`，默认开），
+不依赖物体感知。「不描边」标记两种口径下都生效。
+
+| 线 | 判据 | 线色 |
+|---|---|---|
+| 剪影 | 深度断开（阈值 0.21 视图米，掠射面放大——§2.2② 公式不变），线画在远侧像素 | 最近邻像素色 × `_LineDarken`（现 0.15） |
+| 接触（物体感知开才有） | 两个**不同物体**相贴（编号不同、深度差没到剪影阈值）；只画像素块归属优先级低的一侧，并列画更近的一侧 | 对侧物体色 × `_LineDarken` |
+| 边缘光（自己的开关 `rimLight`，默认开） | 轮廓线内侧（某侧紧邻是断开处且自己更近）且灯在屏幕上的方向指向那一侧，乘表面朝灯的程度后两级量化（0/1）；与视线掠射角无关；灯 = 三盏按相机定向的方向灯（`PostLineEnvironment`，方向与颜色是本仓自定常数；三盏只有亮度差、无红蓝等色相） | 中心色 + 灯色 × 材质边缘光色（按编号查 `_OutlineRim`，A = 强度；加法）；A 默认 0（关），只有登记在 `PixelartMaterialFactory.RimLightAllowedFor` 的特定物品开 |
+| 棱线 | 面转折（对面两邻法线差取 max，近剪影带内抑制；物体感知开时只在同一物体内部找），过阈值（平滑下限 / 上限 0.05 / 0.3） | 按 `_CreaseMode`：0 关 / 1 压暗（中心色 × (1 − 0.5)）/ 2 提亮（中心色 × (1 + 0.5)，默认） |
+
+**棱线模式 3 = 按底色明暗自动（可选项，材质默认模式 2 提亮）**：材质底色的明度（sRGB 分量里最亮与最暗分量的平均值）
+≥ 0.5 算亮色 ⇒ 提亮，否则压暗。明度取 (最亮 + 最暗) / 2 而不用按绿光加权的亮度——加权亮度会把
+饱和的红、蓝压得很低（纯红的阵营布料按加权亮度只有 0.45，会被划成暗色、棱线压暗成一道暗线；大红布
+直觉上是亮色，它的棱线该提亮）。按材质底色判、不按屏幕明暗判（白云的背光面是暗的，棱线仍提亮）。
+「自动」不在描边趟里判：`OutlineIdRegistry` 发号时就把它落成 1 或 2 写进 `_OutlineProps.y`
+（判据在 `PixelartMaterialFactory.CreaseModeFor`，分界常数 `CreaseBrightLightness`），描边趟只认
+0/1/2。
+
+### 12.3 代表纹素判据（像素块归属）
+
+一个画布像素占 k×k 个全分辨率纹素，判据只有一份（`PostLineOutlineCommon.hlsl`），降采趟与描边趟
+共用——两趟必须选中同一枚纹素，颜色与描边判据才一致：
+
+- **归属开**：块里按物体优先级（`_OutlineProps.x`，来源是逐材质 `_OutlinePriority`）选代表纹素，
+  优先级大者赢；并列取离块中心最近，再取 x 小、再取 y 小。
+- **归属关（默认）**：取画布像素中心落进的那枚——即参照库的点采样口径（§2.1）；块里有
+  「不描边的嵌入细节」时改取离块中心最近的那一枚。
+
+优先级按材质名角色分三档（单源 `PixelartMaterialFactory.OutlinePriorityFor`，面板可逐材质覆盖）：
+**地面 64**（名字含 ground / grass / dirt / sand / soil / stone / rock / concrete / asphalt / moss /
+sea / cloud，或以 ground、groundfar 收尾）、**普通 128**、**细小物体 192**（crew / head / bodyred /
+dangerline / eye，及旧链留档优先级为 0 的剪影贴片如草卡片）；背景恒 0。按名字分是因为旧链留档的
+优先级标记给所有材质默认填 1、从没真分过地面，不能当依据。

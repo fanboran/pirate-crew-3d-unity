@@ -1279,9 +1279,6 @@ namespace PirateCrew.EditorTools
             Debug.Log($"[WaterLabSetup] 模拟驱动：ReplicaMode={(sim.ReplicaMode ? "开" : "关（程序剖面）")}（Awake 后以模拟侧加载为准）");
         }
 
-        /// <summary>白水出画 Feature 幂等注入现役渲染器资产（Balanced+Performant，
-        /// WaterLab 取景跟随质量档）。实例以子资产形式存进 .asset（URP 惯例），
-        /// 清单/映射同步补位；白水材质随注（已有实例缺材质也补）。</summary>
         /// <summary>
         /// I4 后处理（F 流定案：原作实际生效仅 DoF + Vignette，无 tonemap/bloom/曝光）。
         /// DoF{focus 37.49（autofocus 每帧 raycast 回写的静止值——B 流已把机制移植为
@@ -1562,6 +1559,10 @@ namespace PirateCrew.EditorTools
             return mesh;
         }
 
+        /// <summary>白水出画 Feature 幂等注入现役渲染器资产（Balanced+Performant，
+        /// WaterLab 取景跟随质量档）。实例以子资产形式存进 .asset（URP 惯例），
+        /// 清单/映射同步由 <see cref="RendererFeatureInstaller"/> 负责；白水材质随注
+        /// （已有实例缺材质也补）。</summary>
         static void EnsureWhitewaterFeature()
         {
             foreach (var path in new[]
@@ -1577,39 +1578,24 @@ namespace PirateCrew.EditorTools
                     continue;
                 }
 
-                bool found = false;
-                foreach (var existing in data.rendererFeatures.OfType<WaterLabRefractionFeature>())
+                var existing = RendererFeatureInstaller.FindAll<WaterLabRefractionFeature>(data);
+                if (existing.Count > 0)
                 {
-                    found = true;
                     // 材质后到：已有 Feature 但没挂白水材质（如早前轮次注入的）也补上
-                    if (existing.WhitewaterMaterial == null)
+                    foreach (WaterLabRefractionFeature feature in existing)
                     {
-                        existing.WhitewaterMaterial = LoadOrCreateMaterial("WaterLab_Whitewater", ShaderPathWhitewater);
-                        EditorUtility.SetDirty(existing);
+                        if (feature.WhitewaterMaterial == null)
+                        {
+                            feature.WhitewaterMaterial = LoadOrCreateMaterial("WaterLab_Whitewater", ShaderPathWhitewater);
+                            EditorUtility.SetDirty(feature);
+                        }
                     }
+                    continue;
                 }
 
-                if (found)
-                    continue;
-
-                var feature = ScriptableObject.CreateInstance<WaterLabRefractionFeature>();
-                feature.name = "WaterLabRefraction";
-                feature.WhitewaterMaterial = LoadOrCreateMaterial("WaterLab_Whitewater", ShaderPathWhitewater);
-                AssetDatabase.AddObjectToAsset(feature, data);
-                AssetDatabase.ImportAsset(path); // 子资产登记后才有 localId（map 语义 = localId）
-
-                var so = new SerializedObject(data);
-                var list = so.FindProperty("m_RendererFeatures");
-                int idx = list.arraySize;
-                list.InsertArrayElementAtIndex(idx);
-                list.GetArrayElementAtIndex(idx).objectReferenceValue = feature;
-                var map = so.FindProperty("m_RendererFeatureMap");
-                map.arraySize++;
-                map.GetArrayElementAtIndex(map.arraySize - 1).longValue =
-                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId)
-                        ? localId : 0;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(data);
+                RendererFeatureInstaller.Ensure<WaterLabRefractionFeature>(data, "WaterLabRefraction",
+                    feature => feature.WhitewaterMaterial =
+                        LoadOrCreateMaterial("WaterLab_Whitewater", ShaderPathWhitewater));
                 Debug.Log($"[WaterLabSetup] 已挂真折射 Feature：{path}");
             }
 
@@ -1617,7 +1603,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// L3 工具件（L3 工具轮加法，手法同 <see cref="EnsureWhitewaterFeature"/>）：
+        /// L3 工具件（L3 工具轮加法，挂载走 <see cref="RendererFeatureInstaller"/>）：
         /// <see cref="WaterLabColorDumpFeature"/> 幂等注入 <c>PC_Balanced_Renderer.asset</c>
         /// ——WaterLab_URPAsset 的默认 renderer（index 0，出图相机实际渲染所在）。
         /// 【为什么只装 Balanced 不装 Performant/Pixelart】出图链固定走默认 index 0，
@@ -1638,26 +1624,10 @@ namespace PirateCrew.EditorTools
                 Debug.LogError($"[WaterLabSetup] 找不到渲染器资产：{path}（rt0 dump 件未挂）");
                 return;
             }
-            if (data.rendererFeatures.OfType<WaterLabColorDumpFeature>().Any())
+            if (RendererFeatureInstaller.Has<WaterLabColorDumpFeature>(data))
                 return; // 已装：幂等
 
-            var feature = ScriptableObject.CreateInstance<WaterLabColorDumpFeature>();
-            feature.name = "WaterLabColorDump";
-            AssetDatabase.AddObjectToAsset(feature, data);
-            AssetDatabase.ImportAsset(path); // 子资产登记后才有 localId（map 语义 = localId）
-
-            var so = new SerializedObject(data);
-            var list = so.FindProperty("m_RendererFeatures");
-            int idx = list.arraySize;
-            list.InsertArrayElementAtIndex(idx);
-            list.GetArrayElementAtIndex(idx).objectReferenceValue = feature;
-            var map = so.FindProperty("m_RendererFeatureMap");
-            map.arraySize++;
-            map.GetArrayElementAtIndex(map.arraySize - 1).longValue =
-                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId)
-                    ? localId : 0;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(data);
+            RendererFeatureInstaller.Ensure<WaterLabColorDumpFeature>(data, "WaterLabColorDump");
             AssetDatabase.SaveAssets();
             Debug.Log($"[WaterLabSetup] 已挂 rt0 dump 件（WaterLabColorDumpFeature）：{path}");
         }

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PirateCrew.Data
 {
     /// <summary>
-    /// 单场战斗（非海图）的关卡资产：编成 / luck / 武器池 / 逻辑高度场 / 烘焙件摆位。
+    /// 单场战斗（非世界图）的关卡资产：编成 / luck / 武器池 / 逻辑高度场 / 烘焙件摆位。
     ///
     /// 【唯一真源】本资产是这些数据的唯一真源；运行时（<c>SceneArt.ShowcaseLevels</c> 的外观）
     /// 与 golden JSON 都从它派生。数据内容只能由迁移器从 `_golden/*.json` 写入，

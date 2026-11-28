@@ -150,14 +150,14 @@ namespace PirateCrew.UI.DebugUi
 
             // 公共件工厂：sunken 凹槽 + TMP 输入（theme textedit 语义；名字字段＝标准文本）
             float x = ContentW + DebugWindowKit.Pad - 180f;
-            AseWidgetKit.SunkenEntry(window, "NameEntry", x, y, 180f, "海盗",
+            AseWidgetKit.SunkenEntry(window, "NameEntry", x, y, 180f, "单位",
                 TMPro.TMP_InputField.ContentType.Standard);
             return y + 18f;
         }
 
         static float BuildTabs(RectTransform window, float y)
         {
-            string[] titles = { "船员", "战利品" };
+            string[] titles = { "单位", "战利品" };
             var tabs = new Image[titles.Length];
             var labels = new TextMeshProUGUI[titles.Length];
             float x = DebugWindowKit.Pad;
@@ -190,7 +190,7 @@ namespace PirateCrew.UI.DebugUi
 
             TextMeshProUGUI[] pages =
             {
-                DebugWindowKit.PlaceLabel(content, "第一页：船员列表（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
+                DebugWindowKit.PlaceLabel(content, "第一页：单位列表（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
                 DebugWindowKit.PlaceLabel(content, "第二页：战利品（示意）", UiSkin.Font.Tiny, PixelSkin.Theme.Text, 6f, 4f, ContentW),
             };
 

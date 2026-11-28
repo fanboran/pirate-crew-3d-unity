@@ -10,7 +10,7 @@ namespace PirateCrew.UI
     /// 战斗小地图（UGUI）：**顶视图缩略**——关卡顶视平色底图（编辑器出图的静态 PNG，
     /// 见 <see cref="TopViewFraming.TopViewResourcePath"/>）+ 双方单位动态点位。
     ///
-    /// 【口径】海图窗 = 顶视底图（<c>TopViewMapping</c> 信箱适配，
+    /// 【口径】世界图窗 = 顶视底图（<c>TopViewMapping</c> 信箱适配，
     /// 与出图取景同一份数学，点位与底图像素级对齐）+ 单位点（红/蓝队色、死亡淡出）。
     /// 常量与映射规则见 <see cref="MinimapRules"/>（本工程设计值，<b>【提案/待定】</b>）。
     ///

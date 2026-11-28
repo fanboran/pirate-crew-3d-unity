@@ -40,7 +40,10 @@ namespace PirateCrew.EditorTools.BuildSystem
         /// <summary>游戏场景目录（Bootstrapper/MainMenu/LevelSelect/CrewManagement/Battle/UIShowcase）。</summary>
         public const string GameFolder = PirateCrew.Core.SceneNames.GameFolder;
 
-        /// <summary>像素化试点/验收场景目录（Pixelart* 前缀的 8 张）。</summary>
+        /// <summary>
+        /// 像素化试点/验收场景目录（目录内 10 个场景：8 个进开发场景集，
+        /// 另有 GeometryProbe / PixelartCrewProbe 两个探针场）。
+        /// </summary>
         public const string PixelartFolder = PirateCrew.Core.SceneNames.PixelartFolder;
 
         /// <summary>【兼容旧名】游戏场景目录——存量代码引用它；新代码请用 <see cref="PathOf"/>。</summary>
@@ -50,8 +53,9 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string Extension = ".unity";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点场景：开发/测试专用，**不进发行包**。
-        /// 它是 <c>-pixelartOut</c> 出图入口的载体（物体 pass 写 G-buffer → 低分辨率域着色 → 上屏）。
+        /// 像素化渲染的试点场景：开发/测试专用，**不进发行包**。
+        /// 它是 <c>-pixelartOut</c> 出图入口的载体（PostLine：物体全分辨率前向着色 →
+        /// 后处理降采/描边/合成/锐利上采样 → 上屏）。
         /// </summary>
         public const string PixelartPilot = "PixelartPilot";
 
@@ -82,9 +86,8 @@ namespace PirateCrew.EditorTools.BuildSystem
             "PixelartChemPlant",    // 关卡 4 废弃化工厂（提案/待定：美术件试点，尚未接玩法数据）
             "PixelartChemPlantTeam",// 关卡 5 废弃化工厂·六件并行版（历史试点）
             "PixelartChemPlantMerged",// 关卡 5 废弃化工厂·两关合并版（现役第 3 关的美术件）
-            // 【海图试点场景：当前 0 张】八张世界海图（关卡 101–108）已删除待重做，
-            // 旧海图试点场景（`PixelartWorldMapPilotSetup`，101–108）已随 WorldMap 双轨退役删除，
-            // 必须进**播放器**场景集（出图链按场景名 LoadScene）。海图重做后在这里补回场景名。
+            // 【世界图试点场景：当前清单为空】关卡 101–108 的世界图已删除待重做；
+            // 重做后把场景名补回这里（出图链按场景名 LoadScene，必须进**播放器**场景集）。
         };
 
         /// <summary>

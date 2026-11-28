@@ -6,7 +6,7 @@ namespace PirateCrew.Core
     /// <summary>
     /// 运行期命令行开关的**唯一解析处**（进程级只读快照）。
     ///
-    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定海图试玩…）原先各自在
+    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）原先各自在
     /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 被解析七八遍、
     /// 解析规则各写各的（有的认 <c>-flag value</c>、有的漏判缺参），而且"命令行解析"
     /// 这条启动路径藏在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
@@ -229,16 +229,13 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// `-pixelartOut` 的法线边加成档覆盖：<c>-pixelartNormalEdgeLevel &lt;-1..1&gt;</c>。
-        /// **出图对照用**：负值 = 面转折处**压暗**成内墨线（参考库 `_EdgeLevel` 的默认与演示值都是 -1），
-        /// 正值 = 提亮（本仓现役是 +0.5）。本仓 shader 的属性声明是 `Range(0,1)` 表达不了负值，
-        /// 故只能经 MPB 覆盖——这正是本档存在的理由。
+        /// **已失效**（法线内墨线随单链合并删除）：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeLevel = "-pixelartNormalEdgeLevel";
 
         /// <summary>
         /// `-pixelartOut` 的法线边阈值覆盖：<c>-pixelartNormalEdgeThreshold &lt;0..2&gt;</c>。
-        /// **出图对照用**：参考库默认与演示非金属件均为 1.0（≈要 60° 以上转折才触发），
-        /// 本仓现役 0.5（≈29° 就触发，触发面大得多）。
+        /// **已失效**（同上）：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeThreshold = "-pixelartNormalEdgeThreshold";
 

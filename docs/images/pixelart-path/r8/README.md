@@ -22,7 +22,7 @@
 实现是 `CrewVisualPrefabBuilder.BodyBottomRadius` 一个常量，重烘 7 个职业预制体 + 网格资产
 （幂等就地覆写，GUID 不变，场景引用不漂）。
 
-**实拍**：[pa-mid](pa-mid.jpg)（中机位全景，红/蓝船员都能看出上窄下宽）、
+**实拍**：[pa-mid](pa-mid.jpg)（中机位全景，红/蓝单位都能看出上窄下宽）、
 [pa-close](pa-close.jpg)（近机位，台柱与球头的三段明暗清楚）。判据读数与改前同档
 （块边长 3 / 平坦占比 0.954 / 亮暗跨度 0.82），说明只动了造型、没动渲染口径。
 
@@ -33,17 +33,17 @@
 | 内容 | 来源 | 实测 |
 | --- | --- | --- |
 | 云场 `CloudField.prefab`、落水危险虚线 `ShowcaseDangerBorder.prefab` | 关卡资产的烘焙件摆位表（`ShowcaseLevels.BakedPlacements(1)`），与主战斗场景 `RuntimeSceneArt` 同一张表 | 2 件全部摆入，材质换装 3 个 renderer 无未登记项 |
-| 7 个船员 | 关卡出生表（`cloud_walk` 的 `units`：格坐标 + 阵营）+ 逻辑高度场 `SurfaceWorldY` | 脚底 y = 4.5 / 4.5 / 6.5 / 7.5 / 4.5 / 4.5 / 2.5，**7/7 在云台上打到支撑面**（对云场碰撞盒打向下射线验的） |
+| 7 个单位 | 关卡出生表（`cloud_walk` 的 `units`：格坐标 + 阵营）+ 逻辑高度场 `SurfaceWorldY` | 脚底 y = 4.5 / 4.5 / 6.5 / 7.5 / 4.5 / 4.5 / 2.5，**7/7 在云台上打到支撑面**（对云场碰撞盒打向下射线验的） |
 | 镜头 | `PixelartCloudScene.Target` = (20, 4.5, 15) = 竞技场心 + 云顶中位高 | 装配期断言：**镜头中心 = 关卡场心 = 云场实例摆位**（三处同值才放行） |
 
 **海面是替身（如实标注）**：关卡的活水面（OceanRig）是自带 shader 的运行时系统，**不在本路径的
 材质口径里**（本路径的物体 pass 按层拉全部不透明物体，非本路径 shader 的 renderer 会留下未定义的
 MRT 内容），故本场景用一块同高度（`WaterSurfaceY` = −0.4）的平色海面占位。
-它只影响观感的丰富度，不影响"云台 / 船员 / 构图"这三件要判的事。
+它只影响观感的丰富度，不影响"云台 / 单位 / 构图"这三件要判的事。
 
 **实拍**：[pc-wide](pc-wide.jpg)（整片云场 + 危险虚线 + 全景比例）、
 [pc-mid](pc-mid.jpg)（云台各有闭合墨线、7 人的阵营色可辨）、
-[pc-close](pc-close.jpg)（云上船员的台柱与描边细节）、
+[pc-close](pc-close.jpg)（云上单位的台柱与描边细节）、
 [pc-dbg-outline](pc-dbg-outline.jpg)（墨线缓冲，**34434 个墨线像素**）。
 
 ## 3. 判据（两套档位，程序化跑）
@@ -97,6 +97,6 @@ python tools/pixel-review/judge_pixelart_pilot.py export/pixelart-cloud-r8  # pc
    嫌平可调 `Assets/Pixelart/Materials/PixelartCloud_CloudWarmWhite` 的 `_BaseColor`（压到 `#EFE0C4`
    一带）或把 `_MainLightLevel` 降到 2。
 2. **海面是单色平涂**：平面只有一个朝向 ⇒ 只有一档。真海面要等 OceanRig 走 Blender/本路径的材质口径。
-3. **船员没有投影**（实时阴影本轮仍默认关，理由见 r7 与 `PixelartStageKit.CreateSunAndAmbient`）——
+3. **单位没有投影**（实时阴影本轮仍默认关，理由见 r7 与 `PixelartStageKit.CreateSunAndAmbient`）——
    所以角色"贴"在云上的感觉偏弱。这是阴影那一项修好之后会一起解决的问题。
 4. **危险虚线的红是画面里最响的颜色**：它是关卡内容（禁行边界），是否在本路径里降饱和属美术裁决。

@@ -149,7 +149,7 @@ namespace PirateCrew.SceneArt
         /// <summary>
         /// 圆台/圆柱（低多边形）：底面中心 <paramref name="baseCenter"/>、底面半径
         /// <paramref name="radiusBottom"/>、顶面半径 <paramref name="radiusTop"/>、高 <paramref name="height"/>。
-        /// <paramref name="segments"/> 段侧面 + 两端封盖。用于桅杆/棕榈干/火药桶/木桶。
+        /// <paramref name="segments"/> 段侧面 + 两端封盖。用于立柱/棕榈干/火药桶/木桶。
         /// </summary>
         public void AddFrustum(Vector3 baseCenter, float radiusBottom, float radiusTop, float height,
             int segments, float yawDegrees = 0f, bool capTop = true, bool capBottom = true)
@@ -350,8 +350,8 @@ namespace PirateCrew.SceneArt
         }
 
         /// <summary>
-        /// 双面四边形（帆/叶/旗/破帆）：正面绕序按 <paramref name="normalHint"/> 定，再叠一份反向绕序，
-        /// 使 45° 俯视下正反两面都可看见（帆与叶是零厚度贴片，单面会被背面剔除吃掉）。
+        /// 双面四边形（布幔/叶/旗/破布幔）：正面绕序按 <paramref name="normalHint"/> 定，再叠一份反向绕序，
+        /// 使 45° 俯视下正反两面都可看见（布幔与叶是零厚度贴片，单面会被背面剔除吃掉）。
         /// </summary>
         public void AddTrianglesDoubleSided(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normalHint)
         {
@@ -482,7 +482,7 @@ namespace PirateCrew.SceneArt
 
         /// <summary>
         /// 把另一个缓冲区的三角面经 <paramref name="matrix"/> 变换后追加进来。
-        /// 用途：把"零件"先在局部坐标里搭好（桅杆沿 +Y、船体沿 +X），再整体侧倾/平移/转向，
+        /// 用途：把"零件"先在局部坐标里搭好（立柱沿 +Y、船体沿 +X），再整体侧倾/平移/转向，
         /// 避免在每个生成函数里手推旋转变换。
         /// </summary>
         public void AppendTransformed(MeshBuffers source, Matrix4x4 matrix)

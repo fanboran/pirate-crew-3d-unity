@@ -204,7 +204,7 @@ namespace PirateCrew.Visual
         {
             // 溺亡收尾走完后表现已到终点（收拢缩放到底、Body 沉在水下）：整段停写。
             // 【必须连 ResetPose 一起停】复位会把 Body 拉回基准姿势——只停 ApplyDrown 不停复位，
-            // 沉底的船员每帧都会弹回基准位再沉一次。
+            // 沉底的单位每帧都会弹回基准位再沉一次。
             if (_drownSettled && state == CrewVisualState.Drown)
                 return;
 

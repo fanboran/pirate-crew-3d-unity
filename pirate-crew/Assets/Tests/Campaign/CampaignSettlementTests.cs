@@ -13,23 +13,23 @@ namespace PirateCrew.Tests
     /// 【占位冻结】星级/战役结算从未被设计（创始人 2026-10-23），本文件钉的是冻结线的纯数学；
     /// <c>CampaignApi</c> 在 <c>BattleEvents.BattleStarted</c> 时收养它为待结算归属。
     ///
-    /// 【零海图口径】八张世界海图已删除待重做，待战海图通道在数据上恒不可用
+    /// 【零世界图口径】八张世界图已删除待重做，待战世界图通道在数据上恒不可用
     /// （<c>SetPending</c> 一律返回 false）——故本文件里"结算归属"这一前置改由
-    /// <c>CampaignApi.Manager.SelectMap</c> **直接注入**（等效于"待战海图已就位"），
+    /// <c>CampaignApi.Manager.SelectMap</c> **直接注入**（等效于"待战世界图已就位"），
     /// 事件序列与结算链路本身一字不变；被删掉的那一段是"从待战通道收养 id"，
-    /// 它仍由 <c>WorldMapRuntime</c> 单测与海图重做后的用例覆盖。
+    /// 它仍由 <c>WorldMapRuntime</c> 单测与世界图重做后的用例覆盖。
     ///
-    /// 另：进度写入（<c>CampaignProgress</c>）按目录校验 id，零海图下一切 id 都在目录外 ⇒
+    /// 另：进度写入（<c>CampaignProgress</c>）按目录校验 id，零世界图下一切 id 都在目录外 ⇒
     /// **断言"星数/首通/改进被记下"的用例没有可写对象**，以 <c>Assume</c> 前置跳成 Skipped
-    /// （海图重做后自动生效）；只断言"没有归属就不结算""失败局不记进度"的用例照常跑。
+    /// （世界图重做后自动生效）；只断言"没有归属就不结算""失败局不记进度"的用例照常跑。
     /// 纯 C#：发事件不触发 Unity API（无 SaveManager / 无 SceneLoader 时安全）。
     /// </summary>
     public class CampaignSettlementTests
     {
-        const string MapA = "wreck_hymn";   // 结算归属键（= 目录里的合法海图 id；零海图下不存在）
+        const string MapA = "wreck_hymn";   // 结算归属键（= 目录里的合法世界图 id；零世界图下不存在）
 
-        /// <summary>零海图时"要写入进度"的用例统一以这条前置跳成 Skipped。</summary>
-        const string NoMapSkipReason = "当前工程零海图（八张世界海图已删除待重做），用例待重做后自动生效";
+        /// <summary>零世界图时"要写入进度"的用例统一以这条前置跳成 Skipped。</summary>
+        const string NoMapSkipReason = "当前工程零世界图（八张世界图已删除待重做），用例待重做后自动生效";
 
         CampaignMapCompletedPayload? _lastCompleted;
 
@@ -59,7 +59,7 @@ namespace PirateCrew.Tests
 
         /// <summary>
         /// 把一局战斗的事件序列打完（可选阵亡数）。<paramref name="mapId"/> 非空时在
-        /// <c>BattleStarted</c> 之后注入结算归属（见类头的「零海图口径」）；为空 = 无归属一局。
+        /// <c>BattleStarted</c> 之后注入结算归属（见类头的「零世界图口径」）；为空 = 无归属一局。
         /// </summary>
         static void PlayBattle(string mapId, int outcome, int score, int playerDeaths)
         {
@@ -125,10 +125,10 @@ namespace PirateCrew.Tests
             Assert.That(settlement.Improved, Is.True);
             Assert.That(settlement.Score, Is.EqualTo(1200));
             Assert.That(manager.Progress.GetStars(MapA), Is.EqualTo(3));
-            Assert.That(manager.HasPendingMap, Is.False, "结算后应清空待结算海图");
+            Assert.That(manager.HasPendingMap, Is.False, "结算后应清空待结算世界图");
 
             Assert.That(manager.TrySettle(new CampaignResult(true, 0, 0, 0, 1200), out _), Is.False,
-                "没有待结算海图时不应重复结算");
+                "没有待结算世界图时不应重复结算");
         }
 
         [Test]
@@ -158,10 +158,10 @@ namespace PirateCrew.Tests
             Assert.That(_lastCompleted?.MapId, Is.EqualTo(MapA));
             Assert.That(_lastCompleted?.Stars, Is.EqualTo(2));
 
-            // 奖励载荷带编成阵容（初始只有水手）；累计 2 星还不到炮手的 3 星门槛。
+            // 奖励载荷带编成阵容（初始只有列兵）；累计 2 星还不到炮手的 3 星门槛。
             Assert.That(CrewManagementApi.Roster.UnlockedCount, Is.EqualTo(1));
             Assert.That(CampaignApi.LastReward?.CrewIds, Is.EqualTo(new[] { CrewRosterCatalog.InitialCrewId }));
-            Assert.That(CampaignApi.HasPendingMap, Is.False, "结算后待结算海图应清空");
+            Assert.That(CampaignApi.HasPendingMap, Is.False, "结算后待结算世界图应清空");
         }
 
         [Test]
@@ -232,9 +232,9 @@ namespace PirateCrew.Tests
             // 场景：上一局没打完就退 → 待结算归属还挂着 → 下一局没有归属（BattleStarted 未收养到任何东西）。
             CampaignApi.Manager.SelectMap(MapA);
 
-            // 新一局开局：BattleStarted 无待战海图可收养 → 陈旧待结算必须被清掉。
+            // 新一局开局：BattleStarted 无待战世界图可收养 → 陈旧待结算必须被清掉。
             EventBus.Publish(BattleEvents.BattleStarted, new BattleStartedPayload(1, 2));
-            Assert.That(CampaignApi.HasPendingMap, Is.False, "无待战海图的新一局应丢弃陈旧待结算");
+            Assert.That(CampaignApi.HasPendingMap, Is.False, "无待战世界图的新一局应丢弃陈旧待结算");
 
             EventBus.Publish(BattleEvents.MatchFinished, new MatchFinishedPayload(
                 CampaignManager.PlayerWinOutcome, 800, true));
