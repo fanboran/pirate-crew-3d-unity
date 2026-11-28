@@ -1,4 +1,5 @@
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -38,7 +39,7 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class HudMinimapSceneSetup
     {
-        static readonly string BattleScenePath = BuildScenes.PathOf("Battle");
+        static readonly string BattleScenePath = BuildScenes.PathOf(SceneNames.Battle);
         const string CanvasName = "BattleCanvas";
         const string MinimapPanelName = "MinimapPanel";
         const string Team0RootName = "Team0_Red";

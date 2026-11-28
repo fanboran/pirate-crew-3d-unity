@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using PirateCrew.Core;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -44,7 +45,7 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class SceneWiringAudit
     {
-        static readonly string DefaultScene = BuildScenes.PathOf("Battle");
+        static readonly string DefaultScene = BuildScenes.PathOf(SceneNames.Battle);
 
         /// <summary>默认输出目录（仓库根的 external/ 下，该目录不入库）。</summary>
         static string DefaultOutDir

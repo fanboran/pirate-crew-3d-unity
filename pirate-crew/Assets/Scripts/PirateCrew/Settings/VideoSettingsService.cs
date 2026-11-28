@@ -66,10 +66,10 @@ namespace PirateCrew.Settings
             int width = ResolutionWidth;
             int height = ResolutionHeight;
             SaveManager save = SaveManager.Instance;
-            if (save != null && save.SlotExists(VideoSettingsStore.SettingsSlot))
+            if (save != null)
             {
                 // D14 静默通道：启动读档是拿数据的中间步骤，不广播 LoadCompleted。
-                SaveData data = save.TryLoadSlotQuiet(VideoSettingsStore.SettingsSlot);
+                SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
                 VideoSettingsStore.TryReadFrom(data, ref fullscreen, ref quality);
                 VideoSettingsStore.TryReadDisplayFrom(data, ref width, ref height);
                 Fullscreen = fullscreen;
@@ -132,17 +132,12 @@ namespace PirateCrew.Settings
             if (save == null)
                 return false;
 
-            // 读改写：保留同槽里音频设置的键（AudioSettingsStore 同一策略）。
-            // 合并读走 TryLoadSlotQuiet：保存前的旧档读取不广播 LoadCompleted。
-            SaveData data = save.SlotExists(VideoSettingsStore.SettingsSlot)
-                ? save.TryLoadSlotQuiet(VideoSettingsStore.SettingsSlot)
-                : null;
-            if (data == null)
-                data = new SaveData();
+            // 读改写：保留同槽里音频设置的键。合并读走静默通道（D14），不广播 LoadCompleted。
+            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
 
             VideoSettingsStore.WriteTo(data, Fullscreen, QualityIndex);
             VideoSettingsStore.WriteDisplayTo(data, ResolutionWidth, ResolutionHeight);
-            return save.SaveToSlot(VideoSettingsStore.SettingsSlot, data, VideoSettingsStore.SettingsDisplayName);
+            return SaveSlot9.Save(save, data, VideoSettingsStore.SettingsDisplayName);
         }
 
         void ApplyFullscreen()

@@ -44,10 +44,10 @@ namespace PirateCrew.UI
         public static void LoadFromSave()
         {
             SaveManager save = SaveManager.Instance;
-            if (save == null || !save.SlotExists(PixelScaleStore.SettingsSlot))
+            if (save == null)
                 return;
 
-            SaveData data = save.LoadFromSlot(PixelScaleStore.SettingsSlot);
+            SaveData data = SaveSlot9.LoadOrNew(save, quiet: false);
             int index = ScaleIndex;
             if (PixelScaleStore.TryReadFrom(data, ref index))
                 ScaleIndex = index;
@@ -77,14 +77,9 @@ namespace PirateCrew.UI
             if (save == null)
                 return false;
 
-            SaveData data = save.SlotExists(PixelScaleStore.SettingsSlot)
-                ? save.LoadFromSlot(PixelScaleStore.SettingsSlot)
-                : null;
-            if (data == null)
-                data = new SaveData();
-
+            SaveData data = SaveSlot9.LoadOrNew(save, quiet: false);
             PixelScaleStore.WriteTo(data, ScaleIndex);
-            return save.SaveToSlot(PixelScaleStore.SettingsSlot, data, PixelScaleStore.SettingsDisplayName);
+            return SaveSlot9.Save(save, data, PixelScaleStore.SettingsDisplayName);
         }
 
         /// <summary>

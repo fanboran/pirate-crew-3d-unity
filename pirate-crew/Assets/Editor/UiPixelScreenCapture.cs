@@ -3,6 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using PirateCrew.Core;
 using PirateCrew.EditorTools.BuildSystem;
 
 namespace PirateCrew.EditorTools
@@ -29,13 +30,13 @@ namespace PirateCrew.EditorTools
         const string AutoQuitKey = "UiPixelScreenCapture.AutoQuit";
 
         /// <summary>主菜单。</summary>
-        public static void CaptureMainMenu() => Start("MainMenu");
+        public static void CaptureMainMenu() => Start(SceneNames.MainMenu);
         /// <summary>选关。</summary>
-        public static void CaptureLevelSelect() => Start("LevelSelect");
+        public static void CaptureLevelSelect() => Start(SceneNames.LevelSelect);
         /// <summary>单位管理。</summary>
-        public static void CaptureCrewManagement() => Start("CrewManagement");
+        public static void CaptureCrewManagement() => Start(SceneNames.CrewManagement);
         /// <summary>战斗 HUD。</summary>
-        public static void CaptureBattle() => Start("Battle");
+        public static void CaptureBattle() => Start(SceneNames.Battle);
 
         /// <summary>按场景名单采（遥控桥 capture:&lt;场景名&gt; 用；需要编辑器 GUI）。
         /// 场景名带 <c>+settings</c> / <c>+confirm</c> 后缀：进 Play 第 60 帧激活
@@ -47,9 +48,9 @@ namespace PirateCrew.EditorTools
         /// （**非 batchmode**：ScreenCapture 需要图形设备，挂 GUI 编辑器启动参数即可）。</summary>
         public static void CaptureAllFour()
         {
-            SessionState.SetString(QueueKey, string.Join("|", new[] { "MainMenu", "LevelSelect", "CrewManagement", "Battle" }));
+            SessionState.SetString(QueueKey, string.Join("|", new[] { SceneNames.MainMenu, SceneNames.LevelSelect, SceneNames.CrewManagement, SceneNames.Battle }));
             SessionState.SetInt(QueueIndexKey, 0);
-            Start("MainMenu");
+            Start(SceneNames.MainMenu);
         }
 
         /// <summary>调试面板四连采（遥控通道独立跑不动时挂 GUI 编辑器启动参数用）：
@@ -58,10 +59,10 @@ namespace PirateCrew.EditorTools
         public static void CaptureDebugPanels()
         {
             SessionState.SetString(QueueKey, string.Join("|", new[]
-                { "MainMenu+dbg-widget", "MainMenu+dbg-newsprite", "MainMenu+dbg-menubar", "MainMenu+dbg-parts", "MainMenu+dbg-dup" }));
+                { SceneNames.MainMenu + "+dbg-widget", SceneNames.MainMenu + "+dbg-newsprite", SceneNames.MainMenu + "+dbg-menubar", SceneNames.MainMenu + "+dbg-parts", SceneNames.MainMenu + "+dbg-dup" }));
             SessionState.SetInt(QueueIndexKey, 0);
             SessionState.SetBool(AutoQuitKey, true);
-            Start("MainMenu+dbg-widget");
+            Start(SceneNames.MainMenu + "+dbg-widget");
         }
 
         static void Start(string sceneName)
@@ -219,7 +220,7 @@ namespace PirateCrew.EditorTools
                 case 2:
                     UiShowcaseSceneSetup.ForceGameViewSizePublic(1920, 1080);
                     if (EditorApplication.isPlaying && Time.frameCount >= 80
-                        && sceneName == "Battle" && !SessionState.GetBool(SelectedKey, false))
+                        && sceneName == SceneNames.Battle && !SessionState.GetBool(SelectedKey, false))
                     {
                         // 走查用：把交互控制器切到「选中」态，让底部武器面板入画。
                         // 只调 BattleController.SelectCharacter 不够——它不发布 SelectionChanged，

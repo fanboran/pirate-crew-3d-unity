@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using PirateCrew.Core;
 using PirateCrew.Data;
 using UnityEditor;
 using UnityEngine;
@@ -237,7 +238,7 @@ namespace PirateCrew.EditorTools
         static Vector3? FindSkyIslandRootWorld(List<string> problems)
         {
             var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
-                BuildSystem.BuildScenes.PathOf("Battle"), UnityEditor.SceneManagement.OpenSceneMode.Additive);
+                BuildSystem.BuildScenes.PathOf(SceneNames.Battle), UnityEditor.SceneManagement.OpenSceneMode.Additive);
             try
             {
                 PirateCrew.Battle.RuntimeSceneArt sceneArt =

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
 using PirateCrew.SceneArt;
@@ -102,7 +103,7 @@ namespace PirateCrew.EditorTools
         public static void PlaceIntoBattleCenter()
         {
             var scene = EditorSceneManager.OpenScene(
-                BuildScenes.PathOf("Battle"), OpenSceneMode.Single);
+                BuildScenes.PathOf(SceneNames.Battle), OpenSceneMode.Single);
 
             // 幂等重建：清上一座空岛与格板时代的残根（SkyIsland.fbx 路线产物）。
             Remove();

@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.IO;
+using PirateCrew.Core;
 using PirateCrew.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -20,7 +21,7 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class UiShowcaseSceneSetup
     {
-        static readonly string ScenePath = BuildScenes.PathOf("UIShowcase");
+        static readonly string ScenePath = BuildScenes.PathOf(SceneNames.UIShowcase);
         const string CaptureDir = "export/ui-pixel-4a";
         const string CaptureFile = "showcase-live.png";
 

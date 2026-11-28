@@ -1,6 +1,7 @@
 using System.IO;
 using PirateCrew.Ambient;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.Data;
 using PirateCrew.Rendering;
 using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
@@ -75,7 +76,7 @@ namespace PirateCrew.EditorTools
         const string CrewPrefabFileName = "Crew";
         const string OutlineMaterialPath = MaterialFolder + "/PirateOutlineUnit.mat";
         const string OutlineShaderName = "PirateCrew/PirateOutline";
-        static readonly string BattleScenePath = BuildSystem.BuildScenes.PathOf("Battle");
+        static readonly string BattleScenePath = BuildSystem.BuildScenes.PathOf(SceneNames.Battle);
         /// <summary>地形块父节点名（BattleTerrainView 挂在其下）。</summary>
         const string TerrainRootName = "Terrain";
 

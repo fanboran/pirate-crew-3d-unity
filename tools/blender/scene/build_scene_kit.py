@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""build_scene_kit.py —— 《军团夺宝 3D》场景资产样板无头建模（Blender 5.2，纯程序化，零外部素材）。
+"""build_scene_kit.py —— 《军团夺宝》场景资产样板无头建模（Blender 5.2，纯程序化，零外部素材）。
 
-两件资产：
-    ① Flagship.fbx  战垒：放样船体 + 平坦开阔甲板 + 艏楼/艉楼 + 双桅双横帆 + 三角帆
+两件资产（美术验收清单 r8+ 登记的缺口：大帆船含白帆、木栈桥入水立柱）：
+    ① Flagship.fbx  大帆船：放样船体 + 平坦开阔甲板 + 艏楼/艉楼 + 双桅双横帆 + 三角帆
                     + 缆绳 + 黄铜炮/艉灯/舷窗 + 锚 + 舵；
     ② Dock.fbx      木栈桥：错缝甲板（几何缝=凹槽感）+ 6 根入水立柱（插到水面以下）
                     + 系船柱绳圈 + 斜撑 + 尾端下水梯。
@@ -11,14 +11,14 @@
     Blender 场景：+Z 为上、船长沿 Y（船艏朝 -Y）、船宽沿 X。
     FBX 导出（axis_forward='-Z', axis_up='Y'）后：**FBX 空间 +Y 为上、-Z 为前**——
     船艏在 FBX 的 -Z 方向；Unity 导入（bakeAxisConversion=true）后船艏朝 Unity +Z。
-    · 战垒原点 = 船长中点水线处（z=0 即水线；Unity 里根节点放 y=-0.4 的水面高度）；
+    · 大帆船原点 = 船长中点水线处（z=0 即水线；Unity 里根节点放 y=-0.4 的水面高度）；
       总长 15.6（ hull 13.0 + 艏斜桁悬出 2.6 ）、船宽 4.5、甲板走道高 1.4、主桅顶 z=6.5。
     · 木栈桥原点 = 桥面顶面中心（z=0 即桥面顶；Unity 里根节点放 y = -0.4 + 0.65 = 0.25，
       桥面顶即落在水面上方 0.65）；长 6 × 宽 2，立柱插到 z=-1.2（水面在 -0.65）。
 
 【材质纪律】零贴图，Principled BSDF 纯色；槽名 Kit_ 前缀（Unity 侧换装键，C# 常量表同源色值）：
     Kit_WoodMid #A67B42 / Kit_WoodDark #6B4C28 / Kit_Sail #F5E8C8 /
-    Kit_Brass #C9A227 / Kit_Rope #8A6F4D（项目调色板，docs/设计/美术.md）。
+    Kit_Brass #C9A227 / Kit_Rope #8A6F4D（项目调色板，docs/设计/美术/风格指南.md §2.1）。
 
 复现（仓库根 F:/VSCode/pirate-crew-3d-unity/ 执行）：
     "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
@@ -58,7 +58,7 @@ C_SAIL = 0xF5E8C8       # 帆布暖白
 C_BRASS = 0xC9A227      # 黄铜：炮/艉灯/舷窗框/锚环
 C_ROPE = 0x8A6F4D       # 缆绳
 
-# ---- 战垒主尺度（米；z=0 为水线）----
+# ---- 大帆船主尺度（世界单位=米；z=0 为水线）----
 SHIP_LEN = 13.0         # 船体总长（艏柱到艉板；不含艏斜桁悬出）
 SHIP_HALF_BEAM = 2.25   # 最大半宽（船宽 4.5）
 SHIP_DECK_Z = 1.4       # 主甲板走道高（水线上方；任务口径 1.2~1.6）
@@ -252,7 +252,7 @@ def name_to_index(mats):
 M_WOODMID, M_WOODDARK, M_SAIL, M_BRASS, M_ROPE = 0, 1, 2, 3, 4
 
 # ============================================================================
-# ① 战垒
+# ① 大帆船
 # ============================================================================
 
 def hull_half_width(t):
@@ -309,7 +309,7 @@ def station_y(t):
 
 
 def build_flagship(acc):
-    """战垒：船壳放样 + 甲板 + 艏艉楼 + 横桅帆 + 缆绳 + 黄铜件。"""
+    """大帆船：船壳放样 + 甲板 + 艏艉楼 + 横桅帆 + 缆绳 + 黄铜件。"""
     st = SHIP_STATIONS
     ts = [i / (st - 1) for i in range(st)]
 

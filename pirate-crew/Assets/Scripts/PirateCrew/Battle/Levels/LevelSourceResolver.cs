@@ -85,11 +85,17 @@ namespace PirateCrew.Battle.Levels
         /// <param name="pendingLevel">待战关卡号；&lt;= 0 = 无。</param>
         public static LevelSource Resolve(int overrideLevel, int pendingLevel)
         {
+            string notice = null;
             if (overrideLevel > 0)
             {
                 // ① 出图覆盖：命中即用；命中不了（关号已不存在）也**不**改走 ②，直接落 ③。
                 if (LevelAssetLibrary.TryGetLevel(overrideLevel, out LevelAssetPayload asset))
                     return FromLevel(overrideLevel, asset, null);
+
+                // 出图只拍现役关卡；4/5 关已废弃时不能再静默装成第 1 关的样子。
+                notice = "[LevelSourceResolver] 出图覆盖关卡 " + overrideLevel
+                    + " 不存在（可拍关卡以关卡资产库为准），回落关卡资产 "
+                    + FallbackLevelNumber + "。";
             }
             else
             {
@@ -102,8 +108,11 @@ namespace PirateCrew.Battle.Levels
             if (!LevelAssetLibrary.TryGetLevel(FallbackLevelNumber, out LevelAssetPayload fallback))
                 return null;
 
-            string notice = "[LevelSourceResolver] 无待战关卡，回落关卡资产 "
-                + FallbackLevelNumber + "（正常出海走选关页或播放器 -bootBattle <关卡号>）。";
+            if (notice == null)
+            {
+                notice = "[LevelSourceResolver] 无待战关卡，回落关卡资产 "
+                    + FallbackLevelNumber + "（正常出海走选关页或播放器 -bootBattle <关卡号>）。";
+            }
             return FromLevel(FallbackLevelNumber, fallback, notice);
         }
 

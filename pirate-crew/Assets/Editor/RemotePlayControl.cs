@@ -35,7 +35,7 @@ namespace PirateCrew.EditorTools
     {
         const string FlagPath = "../external/editor-remote-play.flag";
         const string DiagDir = "../external/pixelart-diag";
-        static readonly string BattleScene = BuildScenes.PathOf("Battle");
+        static readonly string BattleScene = BuildScenes.PathOf(SceneNames.Battle);
         const double PollInterval = 0.25;
         static double _nextPoll;
         static bool _busy;

@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using PirateCrew.Core;
 using PirateCrew.EditorTools.BuildSystem;
 
 namespace PirateCrew.EditorTools
@@ -67,7 +68,7 @@ namespace PirateCrew.EditorTools
             new Entry
             {
                 Key = "Battle",
-                ScenePath = BuildScenes.PathOf("Battle"),
+                ScenePath = BuildScenes.PathOf(SceneNames.Battle),
                 PrefabPath = "Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab",
                 RootName = "BattleRig",
             },
@@ -83,7 +84,7 @@ namespace PirateCrew.EditorTools
         /// </summary>
         public static void CollapseBattle()
         {
-            RunOrThrow(new[] { "Battle" }, true);
+            RunOrThrow(new[] { SceneNames.Battle }, true);
         }
 
         [MenuItem("PirateCrew/Scenes/折叠为 Prefab/③ 折叠全部目标", false, 42)]
