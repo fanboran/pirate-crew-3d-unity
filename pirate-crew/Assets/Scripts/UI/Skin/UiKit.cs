@@ -196,7 +196,7 @@ namespace PirateCrew.UI
             Image image = CreateRect(name, parent).gameObject.AddComponent<Image>();
             image.sprite = PixelSkin.WidgetFocus;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 1f;   // ppum 固定 1：九宫格纹素补偿已退役；贴图 ×Unit2 落盘与渲染令牌的错位悬案见 UiSkin.Px 类头
+            image.pixelsPerUnitMultiplier = 1f;   // ppum 固定 1：贴图 1:1 设计格，见 UiSkin.Px 类头
             image.color = Color.white;
             image.raycastTarget = false;
             RectTransform rect = image.rectTransform;
@@ -246,7 +246,7 @@ namespace PirateCrew.UI
                 plate = CreateRect("Plate", panel).gameObject.AddComponent<Image>();
             plate.sprite = PixelSkin.Ase("menu");   // theme.xml window_without_title 边框件（3/10/3×3/9/4）
             plate.type = Image.Type.Sliced;
-            plate.pixelsPerUnitMultiplier = 1f;   // ppem 固定 1：九宫格纹素补偿已退役；贴图 ×Unit2 落盘与渲染令牌的错位悬案见 UiSkin.Px 类头
+            plate.pixelsPerUnitMultiplier = 1f;   // ppem 固定 1：贴图 1:1 设计格，见 UiSkin.Px 类头
             plate.color = Color.white;
             plate.raycastTarget = true;   // 面板本体挡点击（内容件画在其上，不受影响）
             Stretch(plate.rectTransform);

@@ -29,8 +29,8 @@ namespace PirateCrew.EditorTools
     /// 图集目录也分开（<c>Assets/Art/Sprites/UI/Pixel/</c> vs <c>.../UI/</c>），互不覆盖。
     ///
     /// 【几何从哪来：量出来的，不是想出来的】几何关系（基本单位 u / 层带结构 / 同一色相 3 档明暗）
-    /// 逐条来自 [UI 像素化标准参照](../../../docs/images/ui-pixel-ref/README.md) 与
-    /// [Beveled Pixel 九宫格规范](../../../docs/技术/资产管线/UI九宫格.md) §一 的逐像素竖切表，
+    /// 逐条来自 [UI 像素参照与量测档案](../../../docs/images/ui-pixel-ref/README.md) 与
+    /// [UI 九宫格与 Aseprite 直切件](../../../docs/技术/资产管线/UI九宫格.md) 里已退役几何一节的逐像素竖切表，
     /// 那两张表是对创始人指定的参照截图取竖切量出来的。
     /// **参照里有互不相同的两套语法，别互相推广**（本类第一版的教训）：
     ///   · **条槽语法**（金框血条）：实测自 `ref-bars-life-mana.png` —— 描边/外环/斜面/内暗线/槽底 五段，
@@ -42,7 +42,7 @@ namespace PirateCrew.EditorTools
     /// <c>Assets/Data/Palette/</c> 调色板真源（共享核心板 + 域板）合并视图的槽位（本工程色板），
     /// 于是"换主题只换色相"成立。
     ///
-    /// 【一、两套边带语法（单位 u = 3px，从外缘向内）】
+    /// 【一、两套边带语法（单位 u = 1 设计格 = 1 画布像素，默认 2× 档下 1u = 2 屏幕像素；从外缘向内）】
     /// <code>
     ///   条槽 Track（条槽语法，参照 bars）
     ///     ① 描边    INK（近黑，四周同色）        u

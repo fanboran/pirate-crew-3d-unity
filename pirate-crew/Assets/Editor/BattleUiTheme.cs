@@ -17,10 +17,8 @@ namespace PirateCrew.EditorTools
     ///      <c>[SerializeField]</c> 引用重新指向新节点。
     ///
     /// 【契约】只改外观与节点归属，不改 Canvas 的 RenderMode / CanvasScaler
-    /// （现行口径：**ScaleWithScreenSize，参考分辨率 960×540 = 1080p÷2，match=1**，
-    /// 由 <see cref="BattleSceneSetup.CreateCanvas"/> 统一建立——1080p 下整数 ×2 放大；
-    /// 2026-09-24 曾裁决过 ConstantPixelSize 1:1 的 3:1 铆定口径，同日晚间低清画布栈
-    /// 切换时已被推翻，以画布工厂实际代码为准），
+    /// （现行口径：**ConstantPixelSize × PixelSkin.Unit**，画布 = 屏幕 ÷ 档，1080p 下 960×540、
+    /// 整数 ×2 放大；由 <see cref="BattleSceneSetup.CreateCanvas"/> 统一建立，以画布工厂实际代码为准），
     /// 不新增/变更 EventBus 事件。可重复调用（每次场景重建都会调一次）。
     /// </summary>
     public static class BattleUiTheme
