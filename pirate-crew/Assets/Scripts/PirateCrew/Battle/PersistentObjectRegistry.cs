@@ -19,7 +19,7 @@ namespace PirateCrew.Battle
         /// <summary>登记时的世界位置快照（常驻物默认静置；动态同步需求属逐格定案）。</summary>
         public readonly Vector3 Position;
 
-        /// <summary>碰撞盒半尺寸（世界单位；爆炸波及按 AABB 最近点距离判定的几何输入）。</summary>
+        /// <summary>碰撞盒半尺寸（米；爆炸波及按 AABB 最近点距离判定的几何输入）。</summary>
         public readonly Vector3 HalfExtents;
 
         /// <summary>归属队伍索引（-1 = 无归属；殉爆的施暴者归属语义属逐格定案）。</summary>
@@ -48,7 +48,7 @@ namespace PirateCrew.Battle
     ///     离场只有显式 <see cref="Remove"/>（常驻物自爆/被破坏）与整场 <see cref="Clear"/>。
     ///
     /// 【与现役弹体列表的分工】BattleController._projectiles 是弹体域（MonoBehaviour 引用、
-    /// 回合结束按寿命清理）；本容器是放置物域（纯数据、跨回合）。骨架期两者并存、互不接管，
+    /// 回合结束按寿命清理）；本容器是放置物域（纯数据、跨回合）。当前两者并存、互不接管，
     /// 将来常驻武器格（mine/gunpowderBarrel/woodenCrate/cannon）在放置时登记进来。
     ///
     /// 【胶水】MonoBehaviour 侧见 <see cref="PersistentObjectHandle"/>（登记/注销自身，

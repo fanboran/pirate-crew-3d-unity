@@ -10,7 +10,7 @@ namespace PirateCrew.SceneArt.CloudSea
     /// 【做什么】实现 <see cref="IWaterLabTerrain"/>：把 Blender 出库的海床高度场
     /// （mod_sea.py 的 <c>bed_z</c> 公式族，含岩簇丘包与边缘下沉）移植成纯 C# 采样，
     /// 供模拟核的初始水柱 / BlurFloor / 潮位目标读取。公式逐行对照 mod_sea.py
-    /// （2026-11-20 翻号后的 Blender 本地系 = Unity 世界系，bakeAxisConversion：
+    /// （Blender 本地系 = Unity 世界系，bakeAxisConversion：
     /// Blender (x, y, z) → Unity (x, z, y)，本文档内统一写 Unity 系）。
     ///
     /// 【坐标约定】模拟核内部以原点为中心（compute/格距口径不变），世界偏移全在
@@ -140,7 +140,7 @@ namespace PirateCrew.SceneArt.CloudSea
 
         /// <summary>
         /// 沙丘形态场（mod_sea._ridge_valley）：h(t) 软夹三档——脊顶平台化、洼底持平、
-        /// 坡面陡。值域 [−1.15, −0.75]（2026-11-22 浅海化：水深 0.35–0.75 m）。
+        /// 坡面陡。值域 [−1.15, −0.75]（浅海化：水深 0.35–0.75 m）。
         /// </summary>
         static float RidgeValley(float x, float z)
         {
@@ -151,8 +151,8 @@ namespace PirateCrew.SceneArt.CloudSea
                 + 0.07f * Mathf.Sin(x * 1.15f - z * 0.9f + 1.6f)
                 + 0.05f * Mathf.Sin(x * 2.30f + z * 1.90f + 0.3f);
             t = Mathf.Clamp01(t);
-            // 2026-11-22 浅海化（与 mod_sea._ridge_valley 同步）：水面 −0.4，
-            // 海床 −1.52..−0.94 → 水深 0.54–1.12 m（原作 σ 的浅滩光学段）。
+            // 浅海化（与 mod_sea._ridge_valley 同步）：水面 −0.4，
+            // 海床 −1.15..−0.75 → 水深 0.35–0.75 m（原作 σ 的浅滩光学段）。
             if (t < 0.36f)
             {
                 float u = t / 0.36f;

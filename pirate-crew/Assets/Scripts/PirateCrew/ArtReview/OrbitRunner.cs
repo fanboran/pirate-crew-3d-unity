@@ -8,9 +8,8 @@ using UnityEngine.SceneManagement;
 namespace PirateCrew.ArtReview
 {
     /// <summary>
-    /// 【临时诊断工具】绕场环绕采集的运行载体（原为 ChemPlantOrbitCapture 的嵌套类，
-    /// 因 Unity「类名 = 文件名、不嵌套」规则提为顶级——嵌套 MonoBehaviour 存不进 Prefab、
-    /// Unity 找不到它的 MonoScript）。用完即删，不入库口径。
+    /// 【临时诊断工具】绕场环绕采集的运行载体。MonoBehaviour 必须挂在顶级类上
+    /// （嵌套 MonoBehaviour 存不进 Prefab、Unity 找不到它的 MonoScript）。用完即删。
     /// </summary>
     internal sealed class OrbitRunner : MonoBehaviour
     {

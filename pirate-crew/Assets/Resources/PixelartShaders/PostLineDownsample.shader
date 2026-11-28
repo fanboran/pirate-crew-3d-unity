@@ -3,8 +3,8 @@
 //
 // 【采样口径】点采样（sampler_PointClamp），在「本画布像素的代表纹素」中心取色。
 // 代表纹素的选取判据与 Pass2（PostLineOutline）共用 PostLineOutlineCommon.hlsl，两趟不脱节：
-//   · _PriorityDownsample 关：取画布像素中心落进的那枚纹素——与旧直 blit（CoreBlit 的
-//     nearest 趟按画布像素中心点采样）逐像素同一个纹素，画面与旧 Pass1 完全一致；
+//   · _PriorityDownsample 关：取画布像素中心落进的那枚纹素——即 CoreBlit 的
+//     nearest 趟按画布像素中心点采样时选中的同一个纹素（两条路径逐像素一致）；
 //   · 开：k×k 块内按物体编号的优先级选一枚（贴地/贴墙的接触处由"块里说了算的那个物体"
 //     决定这块画布像素的颜色），编号/优先级同读 _CameraNormalsTexture 的 alpha 与 _OutlineProps。
 // 源纹理尺寸（_PostLineSourceWidth/Height）与开关由 feature 每帧 SetGlobalFloat 下发。

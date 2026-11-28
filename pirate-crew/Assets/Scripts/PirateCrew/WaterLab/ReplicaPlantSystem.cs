@@ -391,7 +391,7 @@ namespace PirateCrew.WaterLab
                 float waterH = SampleWaterBilinear(p.position.x, p.position.z, wres);
 
                 // ---- 水深门（L231-232）：max(waterH − 0.05, 0)。
-                //      【F1 闭合】原 waterCells 语义疑案已解：B2 定案原作水格 h = 水柱量
+                //      【waterCells 语义（B2 定案）】原作水格 h = 水柱量
                 //      （潮位松弛 target−h 形式，target=max(level−floor+…)），Plant Update
                 //      直取 h 门控 5cm 结合水带——反汇编无 −groundH 是对的（G §3.3「水面高」
                 //      措辞不确）；我方实时水场按 (η−ground)+0.05 还原水柱量（见

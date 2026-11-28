@@ -4,8 +4,8 @@ namespace PirateCrew.Battle.Levels
 {
     /// <summary>
     /// 本局关卡来源的**解析结果**：出战计划、地形栅格、水位、图幅全部已算好。
-    /// 消费方（<c>BattleController</c>）只读这里的数据，不再判断"这局是什么内容种类"——
-    /// 关卡=唯一概念（创始人 2026-10-23 裁决），本局来源永远是某个关卡资产。
+    /// 消费方（<c>BattleController</c>）只读这里的数据，不判断"这局是什么内容种类"——
+    /// 关卡=唯一概念（创始人裁决），本局来源永远是某个关卡资产。
     /// </summary>
     public sealed class LevelSource
     {

@@ -14,13 +14,13 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 放置模组（骨架槽）：摆位不抛——将来宿主：火药桶 / 木箱（§2 放置模组组）。
-        /// 瞄准与逐件放置计数留 TODO 桩，骨架期只验证调度链路。
+        /// 瞄准与逐件放置计数留 TODO 桩，当前只验证调度链路。
         /// </summary>
         Place = 1,
 
         /// <summary>
         /// 直线发射模组（骨架槽）：原作加农炮走直线——将来宿主：加农炮（§2 直线发射组）。
-        /// 拖拽炮尾手势/蓄力阈值留 TODO 桩，骨架期只验证调度链路。
+        /// 拖拽炮尾手势/蓄力阈值留 TODO 桩，当前只验证调度链路。
         /// </summary>
         LineLaunch = 2,
     }
@@ -29,8 +29,7 @@ namespace PirateCrew.Battle
     /// 武器格 → 操作模组的路由注册表（纯 C#，武器系统地基）。
     ///
     /// 【空表回退】现役没有任何武器格定案专用模组（17 格全部走标准投掷的单一弹体口径）——
-    /// 未登记武器一律路由 <see cref="OperationModuleKind.StandardThrow"/>，与路由表引入前
-    /// 的行为一致。逐格定案时在此登记（放置类 → Place、加农炮 → LineLaunch 等）。
+    /// 未登记武器一律路由 <see cref="OperationModuleKind.StandardThrow"/>。逐格定案时在此登记（放置类 → Place、加农炮 → LineLaunch 等）。
     /// 调度消费方：<see cref="BattleInteractionController"/>（SelectWeapon 查表后按模组分派）。
     /// </summary>
     public static class OperationModuleRegistry

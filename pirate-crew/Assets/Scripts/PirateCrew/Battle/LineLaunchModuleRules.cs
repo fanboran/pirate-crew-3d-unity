@@ -27,7 +27,7 @@ namespace PirateCrew.Battle
     /// 速率与夹取取同档常数）作为占位；正式交互（拖拽炮尾同时调角度与蓄力、
     /// 发射阈值 fireStrength）是加农炮格的逐格定案项，TODO 留桩。
     /// 发射方向恒水平（原作加农炮走直线）；是否加仰角属逐格定案。
-    /// 常数为骨架期占位工程值（直接固定常数口径）。
+    /// 常数为当前占位工程值（直接固定常数口径）。
     /// </summary>
     public static class LineLaunchModuleRules
     {

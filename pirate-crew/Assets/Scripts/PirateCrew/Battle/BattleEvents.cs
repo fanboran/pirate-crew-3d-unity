@@ -163,7 +163,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 本次操作的模组（操作与交互 §6 模组体系；默认 StandardThrow——
-        /// 未显式传模组的旧调用点/武器格即标准投掷，行为不变）。
+        /// 未显式传模组的调用点/武器格即标准投掷，行为不变）。
         /// HUD 状态钮/参数面板按它分派模组名与读数形态。
         /// </summary>
         public readonly OperationModuleKind Module;

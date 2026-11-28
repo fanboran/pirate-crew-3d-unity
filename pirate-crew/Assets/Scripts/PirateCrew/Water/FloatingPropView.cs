@@ -4,18 +4,18 @@ using UnityEngine;
 namespace PirateCrew.Water
 {
     /// <summary>
-    /// 漂浮道具的水面起伏视图（批次 F，**纯表现**）：每帧采样
+    /// 漂浮道具的水面起伏视图（**纯表现**）：每帧采样
     /// <see cref="WaterSurfaceSampler"/>（与 PirateOcean.shader 顶点位移同口径的水面高度），
     /// 把相对初始位置的 Y 偏移（clamp ±<see cref="MaxBobOffset"/>）与可选微倾
     /// （roll/pitch ≤ <see cref="MaxTiltDegrees"/>【提案/待定】）应用到自身 transform。
     ///
-    /// 【批次契约】模拟/视觉结果**不参与任何玩法判定**：不碰刚体、碰撞体、导航与任何
+    /// 【表现契约】模拟/视觉结果**不参与任何玩法判定**：不碰刚体、碰撞体、导航与任何
     /// 玩法组件，落水/立足判定照旧用标量 <see cref="LevelGeometry.WaterSurfaceY"/>
     /// （审计报告 §二.3：玩法层与水解耦是既有工程契约，本组件只解决"chop 在船体/浮标
     /// 水线上下穿模"的表现问题）。挂载资格由保守白名单判定，见
     /// <see cref="EligibleForFloatingView"/>。
     ///
-    /// 【旧竞技场模式】<see cref="OceanRig.Instance"/> == null（无大海域海面）→ 每帧早退、
+    /// 【无大海域模式】<see cref="OceanRig.Instance"/> == null（无大海域海面）→ 每帧早退、
     /// 不动 transform——道具停在放置时的静态位置，与无海面画面自洽。
     ///
     /// 【性能】每帧 0 GC：无 LINQ/闭包/字符串拼接；基线（Y、旋转）在 OnEnable 缓存一次，
@@ -80,7 +80,7 @@ namespace PirateCrew.Water
 
         void LateUpdate()
         {
-            // 旧竞技场模式（无大海域海面）：不动 transform，零采样开销。
+            // 无大海域模式（无大海域海面）：不动 transform，零采样开销。
             OceanRig rig = OceanRig.Instance;
             if (rig == null || !_captured)
                 return;

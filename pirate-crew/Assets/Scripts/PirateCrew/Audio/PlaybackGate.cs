@@ -77,7 +77,7 @@ namespace PirateCrew.Audio
         /// <summary>
         /// 只做去抖判定：同 key 在窗口内重复调用返回 false。
         /// key 为音效 id 的整型值（调用方传 <c>(int)SfxId</c>）：整型直存字典，
-        /// 播放热路径零装箱、零字符串分配（旧版 string key 每次播放都要 <c>id.ToString()</c>，
+        /// 播放热路径零装箱、零字符串分配（string key 每次播放都要 <c>id.ToString()</c>，
         /// 受击/地雷蜂鸣这类高频音效吃 GC）。key 唯一性由调用方保证（同一音效恒用同一 id）。
         /// 放行时会记录本次时间，被拒绝时不记录（保证窗口内第一次请求总能过）。
         /// </summary>

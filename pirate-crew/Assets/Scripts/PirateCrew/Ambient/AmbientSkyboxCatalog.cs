@@ -86,14 +86,13 @@ namespace PirateCrew.Ambient
     }
 
     /// <summary>
-    /// 三档天空盒预设目录（纯 C#）。**数值全部为【提案/待定】**——本目录是视觉审计
-    /// 遗留 #6「环境光从 Trilight 平铺升级为天空盒驱动」的参数方案，须实拍验收后转正。
+    /// 三档天空盒预设目录（纯 C#）。**数值全部为【提案/待定】**——本目录是「环境光从
+    /// Trilight 平铺改为天空盒驱动」的参数方案，须实拍验收后转正。
     ///
     /// 【接线开关：<see cref="DefaultAmbientSource"/>】它是本功能唯一的开关，**默认 <see cref="AmbientSkySource.Trilight"/>**
-    /// ——即默认不改变现役画面基准。理由：任务书的前置门要求"视觉批次 A–F 实拍转正后"才动全局参数
-    /// （环境光一换全场景观感基准就变，两轮调参会互相覆盖）；把开关做成常量而不是场景里的序列化字段，
-    /// 是为了让"翻转"成为**一处改动**（序列化字段会被旧值钉住，改代码默认值对已存场景无效——这是本项目
-    /// 踩过的坑）。翻转步骤见 `docs/技术/渲染/调研/环境光天空盒化-预研与接线清单.md` §6。
+    /// ——即默认不改变现役画面基准：环境光一换全场景观感基准就变。把开关做成常量而不是场景里的
+    /// 序列化字段，是为了让翻转成为**一处改动**（序列化字段会被旧值钉住，改代码默认值对已存场景无效
+    /// ——这是本项目踩过的坑）。翻转步骤见 `docs/技术/渲染/调研/环境光天空盒化-预研与接线清单.md` §6。
     ///
     /// 【为什么色值不另起一套】三色直接取既有单一事实源，避免"同一档天空两处色值"：
     ///   · 天顶色   = <see cref="SkyTierCatalog"/> 该档的 <c>ZenithHex</c>
@@ -132,16 +131,15 @@ namespace PirateCrew.Ambient
         /// <summary>
         /// **环境光来源开关**（本功能唯一的开关）。
         ///
-        /// 【2026-09-17 翻转】用户拍板"你自己干"→ 翻为 <see cref="AmbientSkySource.Skybox"/>：
-        /// 环境光改由天空盒卷积驱动（有方向与色彩变化），Trilight 三色路径保留为回退锚点未删。
-        /// 此前默认 Trilight 是任务书前置门（A–F 实拍转正前不动全局参数）的钉子，对应测试
-        /// `Switch_DefaultsToSkybox_AmbientUpgradeLanded` 记录了这次翻转；A–F 与天空盒改为
-        /// **同一轮实拍验收**。翻转操作三步见 `docs/技术/渲染/调研/环境光天空盒化-预研与接线清单.md` §6。
+        /// 默认 <see cref="AmbientSkySource.Trilight"/>：环境光走三色烘焙值。切成
+        /// <see cref="AmbientSkySource.Skybox"/> 后环境光由天空盒卷积驱动（有方向与色彩变化），
+        /// Trilight 三色路径保留为回退锚点。切档操作三步见
+        /// `docs/技术/渲染/调研/环境光天空盒化-预研与接线清单.md` §6。
         ///
-        /// 【2026-10-06 翻回 Trilight】创始人裁决"暗面色板别那么暗"：Skybox 模式下暗面
-        /// （侧/朝下法线）的 SH 采样过弱（实拍崖壁 (53,56,56) 炭黑）。注意战斗场景的暗面
-        /// 亮度现役旋钮是 AmbientTimeOfDayCatalog 正午档 AmbientColor（ApplyPreset 每局写
-        /// ambientLight 覆写一切）；ambientIntensity 在非 Skybox 模式下不参与（0.85→1.15
+        /// 默认留在 Trilight 的理由：Skybox 模式下暗面（侧/朝下法线）的 SH 采样过弱
+        /// （实拍崖壁 (53,56,56) 炭黑）。战斗场景的暗面亮度现役旋钮是
+        /// AmbientTimeOfDayCatalog 正午档 AmbientColor（ApplyPreset 每局写 ambientLight
+        /// 覆写一切）；ambientIntensity 在非 Skybox 模式下不参与（0.85→1.15
         /// 实拍暗面纹丝不动正是此故），本烘焙三色只在 director 缺席时兜底上屏。
         /// </summary>
         public const AmbientSkySource DefaultAmbientSource = AmbientSkySource.Trilight;

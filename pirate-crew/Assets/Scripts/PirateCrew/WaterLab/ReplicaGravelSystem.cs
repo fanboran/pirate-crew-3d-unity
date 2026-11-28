@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace PirateCrew.WaterLab
 {
     // =========================================================================
-    // ReplicaGravelSystem —— Sandcastle Gravel GPU 粒子层移植（C 流，§4b 批次）。
+    // ReplicaGravelSystem —— Sandcastle Gravel GPU 粒子层移植（C 流）。
     //
     // 翻译源（全部第一手，出处见各成员注释）：
     //   * C# 结构   cs-full/Gravel.cs + Particle.cs（capacity 32768 /

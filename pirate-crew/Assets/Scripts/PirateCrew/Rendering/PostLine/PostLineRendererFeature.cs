@@ -191,7 +191,7 @@ namespace PirateCrew.Rendering.PostLine
             RTHandle m_LowResOutline;
             RTHandle m_LowResComposite;
 
-            // （全分辨率终点直接写相机色目标；Auto 中间纹理下与原实现一致。）
+            // （全分辨率终点直接写相机色目标；Auto 中间纹理下行为相同。）
 
             /// <summary>"色目标是后台缓冲"只响一次（逐帧都会命中，不刷屏）。</summary>
             bool m_WarnedBackbuffer;
@@ -251,7 +251,7 @@ namespace PirateCrew.Rendering.PostLine
             /// 每帧全局下发（光族 / 尺寸族）+ 描边参数族推给遮罩材质；出参为画布尺寸。
             ///
             /// 【推送归属】rig 在场且**当前相机就是 rig 的屏幕相机**时，光族与尺寸族由 rig 在
-            /// <c>Update</c> 里单推（<c>PushLightGlobals</c>），本趟不再各推导一份、也不再重复写；
+            /// <c>Update</c> 里单推（<c>PushLightGlobals</c>），本趟不各推导一份、也不重复写；
             /// rig 缺位（SceneView / 无 rig 镜头 / rig 未就绪）时本趟兜底。
             ///
             /// 【SceneView 尺寸】兜底一律按**当前渲染相机**的 target descriptor ÷ 档位算画布/取样，
@@ -347,7 +347,7 @@ namespace PirateCrew.Rendering.PostLine
 
                 // 描边参数族：Settings 是普通序列化字段、没有变更检测，对齐参照 PRF 每帧 SetFloat。
                 // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——它由相机 snap 侧
-                // （规格 §10 的 PostLineCameraSnap，未在本次范围）写；未写时全局为 0 = 不补偿。
+                // （规格 §10 的 PostLineCameraSnap，尚未实现）写；未写时全局为 0 = 不补偿。
                 if (m_Outline != null)
                 {
                     m_Outline.SetFloat(RenderGlobals.LineDarkenId, m_Settings.lineDarken);

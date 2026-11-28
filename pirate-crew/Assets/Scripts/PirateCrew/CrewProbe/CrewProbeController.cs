@@ -14,7 +14,7 @@ namespace PirateCrew.CrewProbe
     /// 【这个场是干什么的】把同一个单位几何单独放到绿幕前，用**与实机同一套取景/像素档**
     /// 放大观察：改变方位角、地面形态、角色相对像素格的整数相位，逐角度抓图对照观感。
     /// 渲染就是现役的 PostLine 单相机前向链（<see cref="PixelartCameraRig"/> 只负责取景与
-    /// 尺寸/光照全局），没有第二条渲染路径，也不再落任何 G-buffer/中间缓冲。
+    /// 尺寸/光照全局），没有第二条渲染路径，也不落任何 G-buffer/中间缓冲。
     ///
     /// 【和战斗同源的部分】（不要在这里另写一份近似口径）
     ///   · 角色：`Assets/Prefabs/PirateCrew/Crew/Crew.prefab` 的两件式几何，材质用队伍红 +
@@ -75,8 +75,8 @@ namespace PirateCrew.CrewProbe
         }
 
         /// <summary>
-        /// 历史调试档位（旧链的中间缓冲视图）。PostLine 没有 G-buffer 可看，
-        /// 本枚举只为场景装配器的序列化字段保留；除 <see cref="DebugView.Final"/> 外不再生效。
+        /// 调试档位（中间缓冲视图）。PostLine 没有 G-buffer 可看，
+        /// 本枚举只为场景装配器的序列化字段保留；除 <see cref="DebugView.Final"/> 外不生效。
         /// </summary>
         public enum DebugView
         {

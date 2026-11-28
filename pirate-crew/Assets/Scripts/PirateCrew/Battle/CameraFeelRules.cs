@@ -65,7 +65,7 @@ namespace PirateCrew.Battle
     /// <summary>一次震屏的强度参数（相机局部空间）。</summary>
     public readonly struct ShakeProfile
     {
-        /// <summary>峰值位移（世界单位，作用于相机局部水平/竖直轴）。</summary>
+        /// <summary>峰值位移（米，作用于相机局部水平/竖直轴）。</summary>
         public readonly float Amplitude;
 
         /// <summary>峰值滚转（度）。</summary>
@@ -96,7 +96,7 @@ namespace PirateCrew.Battle
     ///         可在无头验证台（<c>external/harness-*</c>）直接断言；胶水层是
     ///         <see cref="BattleCameraDriver"/>（订阅 EventBus、读写 Transform/Lens/Time）。
     ///
-    /// 【对应章节】震屏强度借用 <c>docs/设计/3D空间模型对齐.md</c> §5 爆炸 falloff 的线性衰减形状；
+    /// 【对应章节】震屏强度借用 <c>docs/技术/3D空间模型对齐.md</c> §5 爆炸 falloff 的线性衰减形状；
     ///             相机优先级见 §8.1（决策/演出时段停止滚动 → 本类的"旁观"态）；
     ///             回合节奏按 inactivity &gt; 10 帧 ≈ 0.4s 取聚焦时长量级。
     ///
@@ -104,8 +104,8 @@ namespace PirateCrew.Battle
     ///   因此本类全部强度/时长参数都是<b>提案/待定</b>，量级参照"回合节奏"：
     ///   · 回合推进阈值 = 10 帧 @25fps = 0.4s，所以任何聚焦动画应在 ≲0.4s 内完成；
     ///   · 动作发布后先给镜头再执行（0.2s 量级），故跟随回焦也要短；
-    ///   · 震屏幅度取"不遮挡 30px 选中判定"的量级：峰值 ≈ 0.7 世界单位 ≈ 11px
-///     （px 口径不变；格 1→2 单位后世界值 ×2，见 <see cref="DefaultMaxShakeAmplitude"/>）。
+    ///   · 震屏幅度取"不遮挡 30px 选中判定"的量级：峰值 ≈ 0.7 米 ≈ 11px
+    ///     （px 口径不随格世界尺寸变化，见 <see cref="DefaultMaxShakeAmplitude"/>）。
     /// </summary>
     public static class CameraFeelRules
     {
@@ -119,7 +119,7 @@ namespace PirateCrew.Battle
         /// <summary>默认震屏频率（Hz，提案；≈ 每 3.3 帧一次往复）。</summary>
         public const float DefaultShakeFrequencyHz = 18f;
 
-        /// <summary>默认震屏峰值位移（世界单位，提案）：0.7 ≈ 11px（px 口径不变），小于 30px 选中半径。</summary>
+        /// <summary>默认震屏峰值位移（米，提案）：0.7 ≈ 11px（px 口径不变），小于 30px 选中半径。</summary>
         public const float DefaultMaxShakeAmplitude = 0.7f;
 
         /// <summary>默认峰值滚转（度，提案）：1.2° 属"轻微"，不产生晕动。</summary>
@@ -256,7 +256,7 @@ namespace PirateCrew.Battle
         // 落水 / 死亡的下压
         // ------------------------------------------------------------------
 
-        /// <summary>落水时相机焦点下压的位移（世界单位，提案）：0.9 ≈ 14px（px 口径不变），克制、不抢戏。</summary>
+        /// <summary>落水时相机焦点下压的位移（米，提案）：0.9 ≈ 14px（px 口径不变），克制、不抢戏。</summary>
         public const float DrownDipWorldUnits = 0.9f;
 
         /// <summary>下压持续时长（秒，提案）。</summary>
@@ -265,7 +265,7 @@ namespace PirateCrew.Battle
         /// <summary>落水后镜头停留在落水点的时长（秒，提案）：够看清下沉，随即回焦。</summary>
         public const float DrownFocusHoldSeconds = 0.45f;
 
-        /// <summary>普通死亡（非落水）的轻微震屏峰值（世界单位，提案）：0.36 ≈ 5.8px（px 口径不变）。</summary>
+        /// <summary>普通死亡（非落水）的轻微震屏峰值（米，提案）：0.36 ≈ 5.8px（px 口径不变）。</summary>
         public const float DeathShakeAmplitude = 0.36f;
 
         /// <summary>
@@ -280,7 +280,7 @@ namespace PirateCrew.Battle
         }
 
         // ------------------------------------------------------------------
-        // 弹体追焦（M4 §3.2：抛出后镜头轻跟弹体，带迟滞）
+        // 弹体追焦（抛出后镜头轻跟弹体，带迟滞）
         // ------------------------------------------------------------------
 
         /// <summary>

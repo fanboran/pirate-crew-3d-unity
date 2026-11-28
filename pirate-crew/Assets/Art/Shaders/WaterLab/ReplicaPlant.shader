@@ -1,23 +1,22 @@
 // ============================================================================
-// ReplicaPlant.shader —— Sandcastle "Lit/Plant" 八面体视向 imposter 植物着色器（I6a）
+// ReplicaPlant.shader —— Sandcastle "Lit/Plant" 八面体视向 imposter 植物着色器
 // ============================================================================
 // 翻译源：external/sandcastle-ref/rt/out/Lit_Plant/seg00(VS Forward)/seg04(PS Forward)/
 //         seg08(VS ShadowCaster)/seg12(PS ShadowCaster)，逐指令对表见
 //         rt/reports/G-plants.md §2（行号引用均为该反汇编文件的行序）。
-// 底稿 G-plant.hlsl 在落成时按 seg04 原文修正三处：
+// 底稿 G-plant.hlsl 按 seg04 原文落笔，三处与 G 报告不同（以反汇编为准）：
 //   ① 八面体投影取局部视向 (x,z) 分量（seg04 L44 `div r0.xy, r0.xzxx`，非 x/y）；
 //   ② 三格第二格偏移 = (k, 1−k)（seg04 L106-107，k=ceil(fx−fy)∈{0,1}，即
-//      fx>fy 取右邻、否则取上邻；G 报告/底稿的 (k,−k) 系笔误）；
+//      fx>fy 取右邻、否则取上邻；G 报告/底稿的 (k,−k) 与反汇编不符）；
 //   ③ 切线基 tA/tB 按 L62-68 字面转录（底稿的 cross(n.zxy,up) 与反汇编不符）。
-// 带 [真值] = 反汇编字面量/材质直读；带 [URP] = 换槽位（语义等价，I6b/L2 对账清单见
-// G-plants.md §6）。装配（材质/凸包网格/挂点）由 I6b 接，本文件只定 shader。
+// 带 [真值] = 反汇编字面量/材质直读；带 [URP] = 换槽位（语义等价，对账清单见
+// G-plants.md §6）。装配（材质/凸包网格/挂点）不在本文件范围，本文件只定 shader。
 //
-// 【A 流变更（GI 消费端闭合）】Forward 环境项 _WaterLabPlantAmbient 占位退役，换 E 流
-// idiom：indirect = albedo × lerp(unity_AmbientSky, giVoxels, inDomain)（E 报告
-// rt/reports/E-gi-pipeline.md §1.3③；Lit_Plant GI 变体 seg05 同构——G-plants.md 变体表
-// 「世界位 xz/cb0[116].xz+0.5 双线性采地形色调图，界内环境色替换为 t2.rgb，界外回退
-// cb0[40]」，t2 正身 = giVoxels 全局纹理，Gi.cs:186）。另新增 Voxelizer pass（体素化
-// rgb/w 来源，见该 pass 注释）。
+// 【Forward 环境项（GI 消费端）】indirect = albedo × lerp(unity_AmbientSky, giVoxels, inDomain)
+// （E 报告 rt/reports/E-gi-pipeline.md §1.3③；Lit_Plant GI 变体 seg05 同构——G-plants.md
+// 变体表「世界位 xz/cb0[116].xz+0.5 双线性采地形色调图，界内环境色替换为 t2.rgb，界外
+// 回退 cb0[40]」，t2 正身 = giVoxels 全局纹理，Gi.cs:186）。Voxelizer pass 提供体素化
+// rgb/w（见该 pass 注释）。
 // ============================================================================
 Shader "WaterLab/PlantImposter"
 {
@@ -63,16 +62,14 @@ Shader "WaterLab/PlantImposter"
         CBUFFER_END
 
         // ---- 全局（$Globals，由 ReplicaPlantSystem 下发）----
-        float4 _WaterLabPlantBoundsSize;  // [URP↔cb0[116].xz] 沙滩世界 XZ 尺寸（B 流 30×30；.y 备用）
-        // 【A 流退役】_WaterLabPlantAmbient（[↔cb0[40]] 环境色占位）不再被本 shader 消费；
-        // 环境项正身 = 下式 WaterLabGiAmbient（域内 giVoxels / 域外 unity_AmbientSky）。
-        // ReplicaPlantSystem 侧的 SetVector 变惰性 no-op，清理归 F1。
+        float4 _WaterLabPlantBoundsSize;  // [URP↔cb0[116].xz] 沙滩世界 XZ 尺寸（30×30；.y 备用）
+        // 环境项 = WaterLabGiAmbient（域内 giVoxels / 域外 unity_AmbientSky）。
 
-        // ---- GI 输入（A 流）----
+        // ---- GI 输入 ----
         // giVoxels 全局纹理（名字面 = 原作 SetGlobalTexture("giVoxels", giVoxelsBlurred)，
         // Gi.cs:186；ReplicaGiSystem.Render 每帧发布）＝ BlurGi 模糊输出，双线性 + Clamp。
         TEXTURE2D(giVoxels); SAMPLER(sampler_giVoxels);
-        // 域掩码 uniform（I3a 发布）：g_GiDomainMin=(−15,0,−15)、g_GiDomainSize=(30,0,30)。
+        // 域掩码 uniform：g_GiDomainMin=(−15,0,−15)、g_GiDomainSize=(30,0,30)。
         float4 g_GiDomainMin;
         float4 g_GiDomainSize;
         // 顶视视线起点（仅 Voxelizer pass 消费；ReplicaGiFeature 手动 DrawRenderers 覆写
@@ -80,7 +77,7 @@ Shader "WaterLab/PlantImposter"
         // 在 cmd.SetViewProjectionMatrices 之外单独设矩阵/常量，见 ScriptableRenderer.cs）。
         float3 g_WaterLabVoxelEye;
 
-        // ---- GI 环境项（A 流：E 报告 rt/reports/E-gi-pipeline.md §1.3③ idiom）----
+        // ---- GI 环境项（E 报告 rt/reports/E-gi-pipeline.md §1.3③ idiom）----
         // 返回 lerp(unity_AmbientSky, giVoxels, inDomain)：
         //   PS:103-104 div world.xz/beachSize.xz; add_sat +0.5 → uv
         //   PS:106      sample_l t2(giVoxels), s1, LOD 0（双线性）
@@ -90,7 +87,7 @@ Shader "WaterLab/PlantImposter"
         // cb0[40] 正身 = unity_AmbientSky：URP 每相机上传 ConvertSRGBToActiveColorSpace(
         // RenderSettings.ambientSkyColor)（URP 14 UniversalRenderPipeline.cs:1695）＝原作
         // SetupPerFrameShaderConstants 同源（E 报告 §1.1 表）；主菜单 t=1/3 定值由装配侧
-        // RenderSettings 承担（H 流固定时刻）。
+        // RenderSettings 承担（固定时刻）。
         float3 WaterLabGiAmbient(float3 worldPos)
         {
             float2 center = g_GiDomainMin.xz + g_GiDomainSize.xz * 0.5;
@@ -105,7 +102,7 @@ Shader "WaterLab/PlantImposter"
 
         struct Attributes
         {
-            float3 position : POSITION;   // 代理凸包顶点（mesh=<植物>_01_Collider，I6b 由 placement JSON 生成）
+            float3 position : POSITION;   // 代理凸包顶点（mesh=<植物>_01_Collider，由 placement JSON 生成）
             float3 normal   : NORMAL;
             uint   instance : SV_InstanceID;
         };
@@ -304,7 +301,7 @@ Shader "WaterLab/PlantImposter"
                 float3 lit = saturate(dot(IN.normalW, -main.direction)) * main.color * main.shadowAttenuation;
                 Light moon = GetAdditionalLight(0, planeW);        // [↔cb0[124]/[126] MoonLight]
                 lit += saturate(dot(IN.normalW, -moon.direction)) * moon.color;
-                // 【A 流 GI 闭合】环境项 = lerp(cb0[40], t2.rgb, inDomain)（E §1.3③；采样点
+                // 【GI 闭合】环境项 = lerp(cb0[40], t2.rgb, inDomain)（E §1.3③；采样点
                 // = planeW 世界位，Lit_Plant seg05 的「世界位 xz/beachSize+0.5」同口径）。
                 float3 col = albedo * lit + albedo * WaterLabGiAmbient(planeW);  // [↔cb0[40]/giVoxels]
 
@@ -317,7 +314,7 @@ Shader "WaterLab/PlantImposter"
 
         // ====================================================================
         // ShadowCaster（seg08 VS + seg12 PS）。差异三处 [真值]：
-        //   ① 视图原点 = 阴影虚拟相机位 cb0[57].xyz/w（URP 无直暴露——TODO(I6b/L2)：要恒等时
+        //   ① 视图原点 = 阴影虚拟相机位 cb0[57].xyz/w（URP 无直暴露——TODO：要恒等时
         //     脚本注入级联原点，草稿按主相机位处理）；
         //   ② 覆盖阈值 K=10（seg12 mul_sat l(10.0)）；
         //   ③ 深度拉回 z' = centerVS.z − (depthOff + size·shadowDepthBiais)（seg12，cb1[2].x，
@@ -391,7 +388,7 @@ Shader "WaterLab/PlantImposter"
             ENDHLSL
         }
 
-        // 【GI-calib §7-2 定案】原 Voxelizer pass 已删：原作顶视 150 draw 零植物
+        // 【GI-calib §7-2 定案】本 shader 不设 Voxelizer pass：原作顶视 150 draw 零植物
         //（零 indirect 实证，plants 不进 sceneVoxels）；AlphaTest 队列本在 opaque
         // 范围内，属画了不该画的。
     }

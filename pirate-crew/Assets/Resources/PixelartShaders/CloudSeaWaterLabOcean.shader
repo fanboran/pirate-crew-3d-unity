@@ -1,9 +1,9 @@
 // ============================================================================
 // CloudSeaWaterLabOcean.shader —— 云端漫步海面的 **WaterLab 复刻水**（标准前向透明）
 //
-// 【它是什么】WaterLabOcean.shader（Sandcastle Lit/Water 逐指令移植，验收帧
-//   export/waterlab-r110-final）接到第 1 关海面：模拟核/公式/常量一个都不动
-//   （WaterLabRules + WaterLabSim.compute + WaterLabReplicaGlobals 真值链全部照旧），
+// 【它是什么】WaterLabOcean.shader（Sandcastle Lit/Water 逐指令移植）接到第 1 关海面：
+//   模拟核/公式/常量一个都不动（WaterLabRules + WaterLabSim.compute +
+//   WaterLabReplicaGlobals 真值链不变），
 //   本 shader 就是 WaterLabOcean 正身（_CameraOpaqueTexture + _CameraDepthTexture +
 //   主光阴影），逐字照抄（含 T=exp2(−8.65617·σ·dist)、散射/镜面/α= sat(depth×100)）。
 //
@@ -16,8 +16,8 @@
 // 【渲染状态】Blend SrcAlpha OneMinusSrcAlpha + ZWrite Off（R 流 draw 3093 实锤的
 //   原作状态；ZWrite On 版在 Transparent+10 会把海面深度写进 _CameraDepthTexture，
 //   折射安全门自照自）。ocean 网格 90 m 盖住相机可见海面（±43 m 足迹），α = 0.78
-//   半透；30 m 模拟域外由 shader 钳位采样域缘 η/地形平延，**不再做域缘 α 渐隐**
-//   （旧渐隐会在画面临一圈方形域界）。简版水只做 90 m 外的远景兜底。
+//   半透；30 m 模拟域外由 shader 钳位采样域缘 η/地形平延，**不做域缘 α 渐隐**
+//   （渐隐会在画面上留一圈方形域界）。简版水只做 90 m 外的远景兜底。
 // ============================================================================
 
 Shader "PirateCrew/CloudSea/WaterLabOcean"
@@ -28,16 +28,16 @@ Shader "PirateCrew/CloudSea/WaterLabOcean"
         _EdgeFade ("域缘 α 渐隐宽度（米，与域外简版水衔接）", Range(0.0, 8.0)) = 2.0
         // σ 缩放。云海浅海水柱 0.5–2.5 m，实验室真值 σ=(0.993,0.175,0.056)（exp2 语义
         // ≈6σ/m）会把红通道吸没（2 m 水柱 e^−12）→ 整片发黑；云海走原作自己的
-        // σ≡0 分支（A 流定案：原作此槽无上传者，T ≡ waterColor）→ 默认 0。
+        // σ≡0 分支（原作此槽无上传者，T ≡ waterColor）→ 默认 0。
         // 恢复实验室深水吸收行为改回 1。
         _SigmaScale ("σ 缩放（0 = 原作无吸收分支 T≡水色）", Range(0.0, 1.0)) = 0.0
         // 水不透明度增益：**原作为不透明水面**（α = saturate(可见水深×100) ≡ 1），
-        // 「透感」来自折射底图（bg×T 染色），不是 alpha 混合——2026-11-21 创始人
-        // 「透明度没必要这么低」定案：改回 1.0，域内彻底接管水面（简版水在下层不可见）。
-        // 小于 1 会出现「水色+简版水+海床」三层混色（首轮灰绿浑浊根因），只作调试旋钮。
+        // 「透感」来自折射底图（bg×T 染色），不是 alpha 混合。默认 1.0：域内彻底接管
+        // 水面（简版水在下层不可见）；小于 1 会出现「水色+简版水+海床」三层混色
+        // （灰绿浑浊），只作调试旋钮。
         _AlphaGain ("水不透明度（1 = 原作不透明口径）", Range(0.0, 1.0)) = 1.0
         // 高透下的海浪动态可见度：折射偏移乘子（实验室正身 0.0121 屏幕 UV 在俯视
-        // 取景里太含蓄——乘 2.5 让波纹位移一眼可读，创始人 2026-11-21"海浪动态一下"）。
+        // 取景里太含蓄——乘 2.5 让波纹位移一眼可读）。
         _RefractionGain ("折射波纹增益（倍）", Range(1.0, 6.0)) = 2.5
         // 水体焦散：**库内 Demo 的 3D 焦散体**（Art/Textures/WaterLab/Caustics.asset，
         // WaterLabSand 同源同式：worldXZ×0.25 + 半相位交叉淡化）——焦散加到折射底图
@@ -59,7 +59,7 @@ Shader "PirateCrew/CloudSea/WaterLabOcean"
         _WaveShadeStrength ("波浪明暗强度", Range(0.0, 1.0)) = 0.35
         // 云影强度（公式与全局族 = 参照库 CloudShadowManager 原样，只做线性混合）：
         // 1 = 参照库原强度（影底 0.55）；云海浅水+俯视取景下整域噪声值偏低时会把
-        // 水压成暗橄榄（2026-11-21 实拍），默认 0.6 保留可见影斑、不压死水色。
+        // 水压成暗橄榄，默认 0.6 保留可见影斑、不压死水色。
         _CloudShadowStrength ("云影强度（0..1，公式=参照库）", Range(0.0, 1.0)) = 0.6
         // 场景水色染色（**本仓场景色，不是模拟参数**）：库内 Demo 的水是近水平视角、
         // 靠散射读青色；本关俯视取景下散射项 (1−NdotV)^5 几乎为 0，水面只剩「清澈
@@ -396,8 +396,8 @@ Shader "PirateCrew/CloudSea/WaterLabOcean"
 
                 col *= lerp(1.0, cloudLight, _CloudShadowStrength);
 
-                // 全域同 α：ocean 网格 90 m 已盖住相机足迹，不再按 30 m 模拟域缘渐隐
-                // （旧渐隐会在画面上留一圈方形域界）；域外简版水退到 90 m 外的远景兜底。
+                // 全域同 α：ocean 网格 90 m 已盖住相机足迹，不按 30 m 模拟域缘渐隐
+                // （渐隐会在画面上留一圈方形域界）；域外简版水退到 90 m 外的远景兜底。
                 float alpha = saturate(IN.visibleDepth * 100.0) * _AlphaGain;
 
                 return float4(col, alpha);

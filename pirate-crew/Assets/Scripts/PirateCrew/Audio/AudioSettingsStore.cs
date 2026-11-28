@@ -40,17 +40,17 @@ namespace PirateCrew.Audio
         /// <summary>音乐音量键。</summary>
         public const string MusicKey = "audio.music";
 
-        // ---- 出厂默认音量（提案/待定；2026-09-16 用户实测反馈"背景音乐有点大"后下调环境/音乐两路）----
+        // ---- 出厂默认音量（提案/待定；环境/音乐两路刻意压低——实测背景音乐偏响）----
         /// <summary>总音量默认。</summary>
         public const float DefaultMasterVolume = 0.8f;
 
         /// <summary>音效默认。</summary>
         public const float DefaultSfxVolume = 0.8f;
 
-        /// <summary>环境默认（浪/风/垫底 pad——用户口中的"背景音乐"主体，0.8 → 0.5）。</summary>
+        /// <summary>环境默认（浪/风/垫底 pad——用户口中的"背景音乐"主体，0.5）。</summary>
         public const float DefaultAmbientVolume = 0.5f;
 
-        /// <summary>音乐默认（胜负短乐句，0.8 → 0.7）。</summary>
+        /// <summary>音乐默认（胜负短乐句，0.7）。</summary>
         public const float DefaultMusicVolume = 0.7f;
 
         /// <summary>旧总开关默认（兜底路径用；新代码按上面四路分别取默认）。</summary>
@@ -106,7 +106,7 @@ namespace PirateCrew.Audio
 
         /// <summary>
         /// 把混音器当前音量落盘到音频槽位；无 SaveManager 实例或写失败返回 false。
-        /// 读改写：保留同槽里视频设置（<c>video.*</c>）的键——旧版整槽替换会把它们抹掉，
+        /// 读改写：保留同槽里视频设置（<c>video.*</c>）的键——整槽替换会把它们抹掉，
         /// 导致"改一次音量，全屏/画质设置被重置"。合并读走 <see cref="SaveManager.TryLoadSlotQuiet"/>
         /// （D14）：保存前的旧档读取不广播 LoadCompleted。
         /// </summary>

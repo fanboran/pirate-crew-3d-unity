@@ -5,8 +5,8 @@ namespace PirateCrew.Battle.Levels
 {
     /// <summary>
     /// 待战关卡槽：选关页点哪关、启动即进哪关（<c>-bootBattle N</c>）都写在这里，
-    /// 进战斗由 <see cref="LevelSourceResolver"/> 读取。关卡=唯一概念（创始人 2026-10-23 裁决），
-    /// 不再有按内容种类分的多个待战槽。
+    /// 进战斗由 <see cref="LevelSourceResolver"/> 读取。关卡=唯一概念（创始人裁决），
+    /// 不按内容种类分多个待战槽。
     ///
     /// 【与 BattleController 的契约】进图优先级由 <c>LevelSourceResolver</c> 一处决定：
     /// 出图覆盖（-artReviewLevel）&gt; 待战关卡 &gt; 兜底关 1（直接 Play）。

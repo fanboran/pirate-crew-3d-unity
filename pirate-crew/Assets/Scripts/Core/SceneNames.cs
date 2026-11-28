@@ -35,13 +35,13 @@ namespace PirateCrew.Core
         /// <summary>战斗场景（index 2，完整战斗与 HUD）。</summary>
         public const string Battle = "Battle";
 
-        /// <summary>单位管理场景（index 3；招募 / 编成，M3）。</summary>
+        /// <summary>单位管理场景（index 3；招募 / 编成）。</summary>
         public const string CrewManagement = "CrewManagement";
 
-        /// <summary>关卡选择场景（index 4；选关 → 进 Battle，M3）。</summary>
+        /// <summary>关卡选择场景（index 4；选关 → 进 Battle）。</summary>
         public const string LevelSelect = "LevelSelect";
 
-        /// <summary>组件展示场景（运行时部件陈列廊 + 旧演示页；主菜单「组件展示」钮进入）。</summary>
+        /// <summary>组件展示场景（运行时部件陈列廊；主菜单「组件展示」钮进入）。</summary>
         public const string UIShowcase = "UIShowcase";
 
         /// <summary>

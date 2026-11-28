@@ -10,14 +10,14 @@ namespace PirateCrew.Water
     /// 把高度/法线/泡沫打包进一张 128×128 的 <see cref="Texture2D"/> 上传给水面 shader，
     /// 并注入三类扰动（域边缘涌浪 / 爆炸事件 / 落水事件）。
     ///
-    /// 【域契约：驱动常驻、旧水面渲染定向退役】本驱动是海洋 shader 高度场全局变量
+    /// 【域契约：驱动常驻】本驱动是海洋 shader 高度场全局变量
     /// （<c>_WaterHeightField/_WaterObstacleMap/_WaterSimOrigin/_WaterSimEnabled</c>）的唯一发布者，
     /// 因此**必须常驻运行**：物体失活会停掉 Update 并触发 <see cref="OnDisable"/> 把
     /// <c>_WaterSimEnabled</c> 置 0，涟漪/泡沫累积/障碍绕射路径随之整体静默失效。
-    /// 退役同物体上的旧水面（MeshRenderer + <see cref="WaterTessellator"/>）只能做**组件级禁用**，
+    /// 同物体上的水面渲染（MeshRenderer + <see cref="WaterTessellator"/>）只能做**组件级禁用**，
     /// 不能对 GameObject SetActive(false)；世界地图装配期由 <see cref="BattleController"/>
     /// 调 <see cref="ConfigureWorldDomain"/> 把模拟域搬到图心（默认域由关卡目录推出，
-    /// 只对旧竞技场成立）。
+    /// 只对竞技场成立）。
     ///
     /// 【分工，避免双重计高】
     ///   · 宏观形状（浪的几何轮廓、菲涅尔/镜面的低频倾斜）：<c>PirateWater.shader</c> 的
@@ -169,7 +169,7 @@ namespace PirateCrew.Water
         /// <see cref="PublishOrigin"/>）→ 立即 <see cref="UploadTexture"/> 填一帧有效像素。
         /// 事件注入（<see cref="InjectSplashInternal"/> 的 uv 判定）读的正是本类的 center/size，随新域自动生效。
         ///
-        /// 【为什么需要】Awake 推出的默认域由关卡目录/自定义中心决定（旧竞技场口径），
+        /// 【为什么需要】Awake 推出的默认域由关卡目录/自定义中心决定（竞技场口径），
         /// 与世界地图 150–260u 的跨度对不上；装配方在世界地图模式调用本方法完成搬迁。
         /// 防御分支：Awake 尚未执行时只把新值落进序列化字段（自定义中心绕开关卡推导），初始化交给 Awake。
         /// </summary>
@@ -182,9 +182,9 @@ namespace PirateCrew.Water
         /// 带地形数据的域重载（审计 视觉§四.2 的修复）：世界地图模式由装配方传入
         /// <see cref="BattleController"/> 已栅格化的站面 <see cref="HeightfieldGrid"/> 与水面/图幅，
         /// 掩码改由 <see cref="ObstacleMapRules.Bake"/> 按"地表高于水面 → 障碍"实时烘焙——
-        /// 不再采样 M2 烘焙的旧竞技场 PNG（域扩大后旧图只盖住一小角，岛缘无反射、涟漪穿岛）。
+        /// 不再采样预烘焙的竞技场 PNG（域扩大后那张图只盖住一小角，岛缘无反射、涟漪穿岛）。
         /// <paramref name="terrainGrid"/> 为 null 时回落序列化 <paramref name="obstacleMap"/> PNG 路径
-        /// （旧关卡行为不变）。
+        /// （该路径行为不变）。
         /// </summary>
         public void ConfigureWorldDomain(Vector2 center, float spanUnits,
             HeightfieldGrid terrainGrid, float waterWorldY, float arenaWidth, float arenaDepth)
@@ -417,7 +417,7 @@ namespace PirateCrew.Water
         /// 把太阳方向发布成全局 uniform（供 <c>PirateWater.shader</c> 的太阳光路用）。
         /// 语义 = **从水面指向光源**的世界方向 L = <c>-sun.transform.forward</c>，
         /// 与 URP 主光 <c>GetMainLight().direction</c>（= <c>_MainLightPosition.xyz</c> = <c>-light.forward</c>）同向，
-        /// shader 里直接用它的 dot 做镜面，不能再取负（r3 的符号错误正是"画面里完全没有光路"的元凶之一）。
+        /// shader 里直接用它的 dot 做镜面，不能再取负（取负会让画面完全没有光路）。
         ///
         /// 【为什么 sun 需要专门传】水面是 Transparent、SRP Batcher 走的材质 uniform 里没有太阳方向；
         /// 而 <c>GetMainLight()</c> 在 ForwardLit 里可用，但场景主光由 <see cref="RenderSettings.sun"/>
@@ -429,11 +429,6 @@ namespace PirateCrew.Water
         /// 若 sun 为空就永远发固定 Euler(48,140) 的 L，切到其它时段后水面光路方向
         /// 会与真实主光相反/错位。故解析顺序为
         /// <c>RenderSettings.sun</c> → 装配注入的 <see cref="sunLight"/> → 静态正午兜底。
-        ///
-        /// 【2026-09-21 清退】旧实现第三档是"扫全场找最亮平行光"（<c>FindObjectsOfType&lt;Light&gt;</c>
-        /// + 负缓存限频），已随接线清退删除：它找的就是 <see cref="sunLight"/> 这个槽
-        /// （由装配接线从 AmbientDirector 抄写），而 <c>RenderSettings.sun</c> 已覆盖运行时主路径。
-        /// 详见 docs/审计/专项/运行期查找清退报告.md。
         /// </summary>
         void PublishSunDirection()
         {
@@ -514,7 +509,7 @@ namespace PirateCrew.Water
 
         void OnProjectileDetonated(ProjectileDetonatedPayload detonated)
         {
-            // 距水面 1.0 世界单位以上算"空中爆炸"（格 1→2 单位后 0.5 → 1.0）。
+            // 距水面 1.0 m 以上算"空中爆炸"。
             if (detonated.Position.y > LevelGeometry.WaterSurfaceY + 1.0f)
                 return; // 空中爆炸不搅水
 

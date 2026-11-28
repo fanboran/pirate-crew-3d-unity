@@ -27,7 +27,7 @@ namespace PirateCrew.SceneArt
         /// <summary>确定性种子：同种子必得同一座岛（无头测试据此断言）。</summary>
         public int Seed = 20260914;
 
-        /// <summary>草皮顶面椭圆的 X 半径（世界单位）。</summary>
+        /// <summary>草皮顶面椭圆的 X 半径（米）。</summary>
         public float RadiusX = 14.5f;
 
         /// <summary>草皮顶面椭圆的 Z 半径。略小于 X → 岛形是椭圆，不是圆盘。</summary>

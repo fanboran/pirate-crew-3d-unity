@@ -29,7 +29,7 @@ namespace PirateCrew.Core
     ///   默认 SaveRootPath = Application.persistentDataPath/saves；测试或特殊平台可注入覆盖。
     ///
     /// 【键值持久化】键值随档写入（<see cref="SaveData.GetData"/> / <see cref="SaveData.SetData"/>），
-    ///   不再单开全局文件。
+    ///   不另开全局文件。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SaveManager : MonoBehaviour

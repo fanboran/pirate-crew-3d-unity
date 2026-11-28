@@ -52,11 +52,9 @@
 // 【光照来源】主光方向/颜色优先吃 shader 全局 _PixelartLightDirWS / _PixelartLightColor
 //   （rig 每帧下发，RenderGlobals.LightDirId/LightColorId 同名）；环境光优先吃三段全局
 //   _PixelartAmbientSky/Equator/Ground（朝上的面吃天色、朝下的面吃地色，PostLineEnvironment
-//   下发），三段全 0（没人下发）时回退 _GlobalAmbientColor（**参照库实名全局，不是
-//   CellShade 的 _PixelartAmbientColor**）。
+//   下发），三段全 0（没人下发）时回退 _GlobalAmbientColor（**参照库实名全局**）。
 //   环境与云影由 PostLineEnvironment 在 PostLineRendererFeature.PushFrameGlobals 里每帧
 //   下发（云影按参照 CloudShadowManager 的常数；三段环境 / 掠射环是本仓自定常数）。
-//   （2026-11-09 接线；此前这两族零写入，环境恒 0 → 未受光面纯黑）。
 //   【缺失回退】「已下发」判据照 PixelartShading 的同款：方向向量长度平方 > 1e-8。
 //   未接线（材质预览/feature 未挂）时回退 GetMainLight() + SampleSH()——
 //   不回退的话预览里主光与环境全为 0，画面全黑且无报错（本仓记过的静默失效类）。
@@ -208,7 +206,7 @@ Shader "PirateCrew/PostLineToonLit"
             // GetMainLight / SampleSH / TransformWorldToShadowCoord 的标准入口。
             // 【顺序自洽，勿拆】Lighting.hlsl 第 4 行先引 BRDF.hlsl（→ core CommonMaterial.hlsl），
             // RealtimeLights.hlsl（→ Shadows.hlsl）排在其后——Shadows.hlsl 里 LerpWhiteTo
-            // 依赖 CommonMaterial 却不自引的坑（PirateOutline 2026-09-13 实测事故同款）
+            // 依赖 CommonMaterial 却不自引的坑（PirateOutline 同款事故）
             // 由这条链自洽。只 include Shadows.hlsl 会复现 undeclared identifier。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 

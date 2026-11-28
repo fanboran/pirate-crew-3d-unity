@@ -7,7 +7,7 @@ namespace PirateCrew.Battle
     /// </summary>
     public struct PlaceParams
     {
-        /// <summary>放置点世界坐标（骨架期 = 单位前方占位点；逐格定案后由瞄准交互推进）。</summary>
+        /// <summary>放置点世界坐标（当前 = 单位前方占位点；逐格定案后由瞄准交互推进）。</summary>
         public Vector3 TargetPosition;
 
         public PlaceParams(Vector3 targetPosition)
@@ -22,7 +22,7 @@ namespace PirateCrew.Battle
     /// 【骨架边界】只定参数结构与初始占位点；瞄准交互（点选地面/吸附可放置面/
     /// 重叠校验）与逐件放置计数（WeaponStats.PlaceableCount）是火药桶/木箱格的
     /// 逐格定案项，TODO 留桩，不在地基实现。
-    /// 常数为骨架期占位工程值（直接固定常数口径，逐格定案时随规格重立）。
+    /// 常数为当前占位工程值（直接固定常数口径，逐格定案时随规格重立）。
     /// </summary>
     public static class PlaceModuleRules
     {

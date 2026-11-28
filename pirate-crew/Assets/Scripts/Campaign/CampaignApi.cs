@@ -9,12 +9,12 @@ using UnityEngine;
 namespace PirateCrew.Campaign
 {
     /// <summary>
-    /// 战役模块的跨模块公共出口 + M3 管理循环的接线点（纯静态外观）。
+    /// 战役模块的跨模块公共出口 + 管理循环的接线点（纯静态外观）。
     ///
-    /// 【占位冻结（创始人 2026-10-23 裁决）】星级/战役结算/跨关卡进度从未被设计过——
+    /// 【占位冻结（创始人裁决）】星级/战役结算/跨关卡进度从未被设计过——
     /// 本模块是占位实现，**冻结**：不投新功能、不当设计依据引用；解冻待创始人设计
-    /// 跨关卡玩法时再定去留（裁决记录见 docs/项目/待办/地图重做.md）。随 WorldMap 双轨
-    /// 退役，结算归属不再有数据来源（<c>Manager.SelectMap</c> 无调用方），整条结算链
+    /// 跨关卡玩法时再定去留（裁决记录见 docs/项目/待办/地图重做.md）。结算归属
+    /// 没有数据来源（<c>Manager.SelectMap</c> 无调用方），整条结算链
     /// 静态休眠；星级/存档/招募的纯规则与测试保留，解冻时的数学底子不受影响。
     ///
     /// 【接线（休眠中）】三个战斗事件频道：BattleStarted（清阵亡计数、清无主陈旧待结算）
@@ -68,8 +68,8 @@ namespace PirateCrew.Campaign
         /// 订阅战斗事件、接上结算流程。幂等。
         ///
         /// 【谁调用】组合根（<see cref="Install"/>，由 <c>Core/GameEntryPoint</c> 装配）——
-        /// 重构前由 UI 层三个控制器在 <c>Awake</c> 里调用，那是"接线藏在表现层、
-        /// 换一个进入路径就少一份接线"的隐式初始化（架构审计 P0-3）。测试与诊断仍可直接调用。
+        /// 接线必须留在组合根：藏在表现层会变成"换一个进入路径就少一份接线"的隐式初始化。
+        /// 测试与诊断仍可直接调用。
         /// </summary>
         public static void EnsureBootstrapped()
         {
@@ -105,7 +105,7 @@ namespace PirateCrew.Campaign
             // 每一局开打都从 0 计阵亡（不区分是哪个入口进的战斗）；本事件载荷（关卡/队伍数）此处不用。
             _playerDeaths = 0;
 
-            // 结算归属随 WorldMap 双轨退役失去数据来源（SelectMap 无调用方，结算链休眠）；
+            // 结算归属没有数据来源（SelectMap 无调用方，结算链休眠）；
             // 仍守住「没打完就退出的那一局不能被误结算」的防线。
             if (Manager.HasPendingMap)
                 Manager.AbortLevel();
@@ -245,7 +245,7 @@ namespace PirateCrew.Campaign
         {
             EnsureBootstrapped();
 
-            // 进度读档从 UI 层（MainMenuController.Awake）上移到组合根：进度的所有者是本类，
+            // 进度读档放在组合根：进度的所有者是本类，
             // 不该由"哪个界面先被打开"决定它有没有被载入（无存档时静默返回 false）。
             LoadProgress();
         }

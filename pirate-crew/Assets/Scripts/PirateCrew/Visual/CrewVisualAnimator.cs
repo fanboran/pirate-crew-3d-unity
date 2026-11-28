@@ -208,7 +208,7 @@ namespace PirateCrew.Visual
             if (_drownSettled && state == CrewVisualState.Drown)
                 return;
 
-            // 单一外观档（2026-10-05 职业外观塌缩裁决）：呼吸参数表保留分档接口，恒取 0 档。
+            // 单一外观档：呼吸参数表保留分档接口，恒取 0 档。
             int professionIndex = 0;
 
             // 复位到基准姿势，再按状态叠加（状态间不会残留）。
@@ -388,7 +388,7 @@ namespace PirateCrew.Visual
                 rig.Body.localScale = _bodyBaseScale * scale;
 
                 // 表现终点 = 收尾时长走完（前半下沉+摇摆，后半收拢缩放；收尾值 0.15 已缩到不可辨）。
-                // 置位后 ApplyPose 整段停写——_deadElapsed 会无限增长，旧实现此后仍每帧写
+                // 置位后 ApplyPose 整段停写——_deadElapsed 会无限增长，不停写的话此后仍每帧写
                 // Transform（且下沉位移无界，Body 一直往深处掉）。
                 if (_deadElapsed >= total)
                     _drownSettled = true;

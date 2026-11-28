@@ -30,7 +30,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>场景根节点名（清除菜单与烘焙流程都按它定位，改名即破坏幂等重建）。</summary>
         public const string RootName = "FloatingIslandShowcase";
 
-        /// <summary>材质资产目录（与 SceneArtBuilder 的 Scene_* 同目录，按 FloatingIsland_ 前缀区分）。</summary>
+        /// <summary>材质资产目录（材质按 FloatingIsland_ 前缀区分）。</summary>
         public const string MaterialFolder = "Assets/Art/Materials/Scene";
 
         /// <summary>网格资产目录（同上）。</summary>
@@ -106,7 +106,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 岛体边缘与竞技场远缘之间的最小净空（世界单位）。【AI 提案】
+        /// 岛体边缘与竞技场远缘之间的最小净空（米）。【AI 提案】
         /// 足够让崖沿垂帘/层理散石的外扩轮廓不压到远缘的危险虚线，又不必把岛推出雾外。
         /// </summary>
         public const float FarEdgeGap = 6f;
@@ -114,7 +114,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>
         /// 展示位（背景位）：悬在**竞技场远缘外侧**的云海上方——根节点位置即岛局部原点
         /// （草皮穹顶中心平面），岛尖/悬瀑由 <see cref="FloatingIslandComposer.PlacementHeight"/>
-        /// 保证高于竞技场 <see cref="FloatingIslandComposer.ArenaClearance"/>（9 单位）净空。
+        /// 保证高于竞技场 <see cref="FloatingIslandComposer.ArenaClearance"/>（9 m）净空。
         ///
         /// 【为什么放远缘外侧而不是竞技场正上方（三条硬理由，都可在无头断言）】
         /// ① **遮挡**：战斗相机（pitch 45° / 距离 30 / FOV 60）的视野上缘只到"前方 15° 仰角"，
@@ -123,7 +123,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         ///    广角/拉远/摇镜时岛作为云海背景入画。
         /// ② **影子**：平行光 Euler(48°,140°,0°) 的影子朝 (+X, −Z)——岛在远缘（−Z）外侧时，
         ///    整片影子落进海里，不压竞技场的可玩采光（竞技场暗部透气是验收红线）。
-        /// ③ **雾**：距战斗相机约 70 单位，线性雾（起点 50 / 终点 280）只吃约 9% ——
+        /// ③ **雾**：距战斗相机约 70 m，线性雾（起点 50 / 终点 280）只吃约 9% ——
         ///    拿到一层天然的空气透视，而不是"贴脸的背景板"或"雾里一个影子"。
         ///
         /// 水平回收量取 1.25 × 岛体长半径 + <see cref="FarEdgeGap"/>：岛体半径带 ±13% 抖动、
@@ -143,12 +143,11 @@ namespace PirateCrew.SceneArtBake.Showcase
         }
 
         /// <summary>
-        /// 按样板第 1 关（云端漫步）的竞技场取默认展示位（与 SceneArtBuilder 的构建口径同源：
-        /// 场地中心 X / 远缘 Z = 0 / 地面 y = 0）。
+        /// 按样板第 1 关（云端漫步）的竞技场取默认展示位（场地中心 X / 远缘 Z = 0 / 地面 y = 0）。
         /// </summary>
         public static Vector3 DefaultBackdropRootPosition(FloatingIslandSpec spec)
         {
-            // 样板第 1 关的场地：ShowcaseLevels.WidthCells × DepthCells（20×15 格，1 格 = 2 单位）。
+            // 样板第 1 关的场地：ShowcaseLevels.WidthCells × DepthCells（20×15 格，1 格 = 2 m）。
             float halfWidth = LevelGeometry.TileToWorld(ShowcaseLevels.WidthCells) * 0.5f;
             float farEdgeZ = 0f;   // GridToArena 的 Z 从 0 起（见 LevelGeometry 类头），远缘即 Z=0。
             return BackdropRootPosition(spec, halfWidth, farEdgeZ, LevelGeometry.GroundTopY);

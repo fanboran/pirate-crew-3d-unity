@@ -7,8 +7,8 @@ namespace PirateCrew.Rendering.Pixelart
     ///
     /// 【为什么单独一个类】这些量同时被三方读：编辑器侧的装配器（`PixelartPilotSetup` 造场景）、
     /// 运行时的出图脚本（`PlayerArtCapture` 摆机位）。
-    /// 各写一份的后果实测过——装配器写 35.264°、出图脚本写 30°，于是"30° 那张对照图"根本不是
-    /// 同一个场景的机位，比对结论全是错的。**凡是跨"编辑器装配 / 运行时采集 / 判据"的常量都放这里。**
+    /// 各写一份会让两者分叉，对照图不是同一个场景的机位，比对结论全错。
+    /// **凡是跨"编辑器装配 / 运行时采集 / 判据"的常量都放这里。**
     ///
     /// 【像素口径：锁"放大倍数"，不锁"画布高度"】见 <see cref="PixelScale"/> 的注释——
     /// 锁画布高度只在屏幕高是它的整数倍时成立，非整数放大就是"全屏像素不齐、放大看却正常"。
@@ -28,8 +28,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 当前值 **2**：1920×1080 → 960×540。常见分辨率下非整数倍（如 2560×1440）
         /// 会"像素不齐"（块边长混排），所以这个数一旦定下就不要按分辨率去改它。
         ///
-        /// 【沿革】2026-09-22 裁决全局锁 3×（640×360）；2026-09-24 深夜低清画布栈切换
-        /// 改为 2×。`PixelSkin.Unit` 与 `BeveledPixelSpriteBuilder` 的 u 对齐判据与本值
+        /// `PixelSkin.Unit` 与 `BeveledPixelSpriteBuilder` 的像素对齐判据与本值
         /// 保持一致（三处现值均为 2）。
         /// </summary>
         public const int PixelScale = 2;   // 与 PixelScaleStore.ScaleDefault 同源(2×+拉远超采样口径)
@@ -72,7 +71,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 把"可见多少米高"换算成一个艺术像素的世界尺寸（米），按本场景锁定的
         /// <see cref="PixelScale"/>（2×）档：口径 = 可见米数 × 档位 ÷ 1080
         /// （<see cref="PixelartCameraRig.WorldPerPixelFor"/> 同源）。**别写成裸的「÷540」**——
-        /// 那会把档数焊死在分母里，将来改档必漂（审计 R2 的另一半）；参考画布高
+        /// 那会把档数焊死在分母里，将来改档必漂；参考画布高
         /// <see cref="ReferenceRenderHeight"/>（540）只是 1080p·2× 下这条式的等价读法。
         /// </summary>
         public static float WorldPerPixel(float visibleMeters)

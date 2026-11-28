@@ -45,9 +45,9 @@ namespace PirateCrew.Data
                 throw new ArgumentNullException(nameof(payload));
 
             var data = new Node(NodeKind.Map);
-            // schema 版本（D3 载体守卫）：与 golden JSON 顶层 schema 字段同源（LevelAssetSchema.Version）。
+            // schema 版本（载体守卫）：与 golden JSON 顶层 schema 字段同源（LevelAssetSchema.Version）。
             // Unity 反序列化回 payload.schema，迁移器「资产 → golden」回写前据此拒绝旧载体
-            //（data 块没写本行的存量资产回填 0），不再静默按当前 schema 写出文本锚点。
+            //（data 块没写本行的存量资产回填 0），不会静默按当前 schema 写出文本锚点。
             data.Add("schema", LevelAssetSchema.Version);
             data.Add("levelNumber", payload.levelNumber);
             data.Add("assetName", payload.assetName);

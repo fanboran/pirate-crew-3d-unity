@@ -355,10 +355,10 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// </summary>
         /// <summary>
         /// 岩钟乳 / 石笋：**上粗下钝**的锥（不是针）。
-        /// 【钝头纪律（创始人 2026-10-07 实拍："这TM三角片你叫这石笋？"）】
-        /// 早先 5 段 + 尖端 0.09r 的写法，在近机位就是两根细针/薄片——低段数的细锥侧面只有几条
+        /// 【钝头纪律（实拍："这TM三角片你叫这石笋？"）】
+        /// 5 段 + 尖端 0.09r 在近机位就是两根细针/薄片——低段数的细锥侧面只有几条
         /// 狭长三角形，像素管线再把每个面的内线勾出来，读起来就是"三角片"。
-        /// 现在 7 段 + 尖端 0.18r（更钝）+ 由调用方控制长粗比：近处（浮石上）短粗、远处（岛底）可长。
+        /// 故取 7 段 + 尖端 0.18r（更钝）+ 由调用方控制长粗比：近处（浮石上）短粗、远处（岛底）可长。
         /// </summary>
         public static void AddStalactite(MeshBuffers b, Vector3 rootPos, float length, float radius,
             float yawDegrees, float tiltDegrees, int seed)

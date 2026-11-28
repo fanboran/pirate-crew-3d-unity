@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PirateCrew.SceneArt
 {
     /// <summary>
-    /// **近裁剪守卫**（创始人 2026-10-07 裁决："碰到的物件整个消失，别切成一半"）：
+    /// **近裁剪守卫**（"碰到的物件整个消失，别切成一半"）：
     /// 当本物体与相机近平面相交（会被切掉一部分）时，把整件渲染器关掉——宁可整件不见，
     /// 也不出现"半个石头"。相交解除（物体整体回到近平面之前）时立刻恢复。
     ///
@@ -73,7 +73,7 @@ namespace PirateCrew.SceneArt
         void LateUpdate()
         {
             // 相机缓存：Awake 一次解析，仅缓存失效（被销毁，Unity 假 null）时重取——
-            // 每个浮件每帧都进这里，不能帧帧打 Camera.main（审计 R6/E 单元登记的清账点）。
+            // 每个浮件每帧都进这里，不能帧帧打 Camera.main。
             if (_camera == null)
                 _camera = Camera.main;
             Camera cam = _camera;

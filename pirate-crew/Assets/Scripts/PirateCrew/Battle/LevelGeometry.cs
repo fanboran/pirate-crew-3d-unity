@@ -84,7 +84,7 @@ namespace PirateCrew.Battle
             WidthCells = widthTiles;
             DepthCells = depthTiles;
             WaterWorldY = waterWorldY;
-            // 1 瓦片 = SampleCellSize 世界单位（见 LevelGeometry 类头的 px→单位换算决策）。
+            // 1 瓦片 = SampleCellSize 米（见 LevelGeometry 类头的 px→单位换算决策）。
             WorldWidth = LevelGeometry.TileToWorld(widthTiles);
             WorldDepth = LevelGeometry.TileToWorld(depthTiles);
             _entries = entries ?? new List<SpawnPlanEntry>();
@@ -109,41 +109,41 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗坐标/尺度换算与出战计划生成（纯 C# 静态工具）。
     ///
-    /// 【本文件是空间模型的唯一权威】完整契约见 <c>docs/设计/3D空间模型对齐.md</c>，改前必读。
+    /// 【本文件是空间模型的唯一权威】完整契约见 <c>docs/技术/3D空间模型对齐.md</c>，改前必读。
     ///
-    /// 【坐标模型（3D 重投影，2026-09-13 修正）】
-    ///   原第一版把 Flash 的 2D 侧视坐标 1:1 搬进 Unity 的 XY **竖直**平面、并冻结 Z，
-    ///   结果是"披着 3D 引擎的 2D 游戏"。现行模型：
+    /// 【坐标模型（3D 重投影）】
+    ///   Flash 的 2D 侧视坐标不能 1:1 搬进 Unity 的 XY **竖直**平面、并冻结 Z——
+    ///   那是"披着 3D 引擎的 2D 游戏"。现行模型：
     ///     · 竞技场 = <b>XZ 水平面</b>；重力沿 <b>-Y</b>；地面顶面 y = 0，水面 y = <see cref="WaterSurfaceY"/>。
     ///     · Flash 的 px（横向）→ 世界 X；Flash 的 py（原侧视的"竖直"轴）→ 世界 <b>Z（纵深）</b>。
     ///       即把原版 2D 关卡当作**平面图**重新投影，`cellY` 从"平台高度"变成"纵深位置"。
     ///     · **y 不取负**：侧视图里"越往下"= 越靠近观众；平面图里"越靠近观众"= +Z（相机在 +Z 侧），
     ///       方向天然一致，故 <c>PixelToArena</c> 直接映射而不翻转。
-    ///   这一改动使空间结构成为真 3D（XZ 地面 + 45° 相机 + 单位沿 Z 分路），
+    ///   空间结构因此是真 3D（XZ 地面 + 45° 相机 + 单位沿 Z 分路），
     ///   而**数值仍全部取自 Flash 逆向文档**（弹道/伤害层为自相矛盾的占位实现，不可作数值依据）。
     ///
-    /// 【3D 化决策 1：px→单位换算】原版 1 瓦片 = 32px。本工程定 <b>1 瓦片 = 2 Unity 单位</b>
-    ///   （用户裁决 2026-09-14：格子世界尺寸 1→2 单位，岛 4-8 格 = 8-16 单位才够厚重；
+    /// 【3D 化决策 1：px→单位换算】原版 1 瓦片 = 32px。本工程定 <b>1 瓦片 = 2 m</b>
+    ///   （岛 4-8 格 = 8-16 m 才够厚重；
     ///   **角色自身尺寸 2.03 不随格变化**），即
     ///   常量集中在 <see cref="TilePixels"/> / <see cref="SampleCellSize"/>，
-    ///   <see cref="PixelsPerUnit"/>（= 16，1 单位 = 16px）由两者相除得到。
-    ///   <b>凡是"由 Flash px / 格语义换算成世界单位"的量都必须走这里的换算</b>：
+    ///   <see cref="PixelsPerUnit"/>（= 16，1 米 = 16px）由两者相除得到。
+    ///   <b>凡是"由 Flash px / 格语义换算成米"的量都必须走这里的换算</b>：
     ///   · 距离类（选中半径、爆炸半径、水距）→ <see cref="PixelsToUnits"/> / <see cref="TileToWorld"/>；
     ///   · 速度增量类（击退/翻滚/下沉，武器数值域）→ <see cref="FlashSpeedScale"/>（随 PixelsPerUnit 缩放）；
     ///   · **格号 → 世界坐标** → <see cref="GridToArena"/> / <see cref="TileToWorld"/> / <see cref="TileCenterWorld"/>；
         ///   · 反向（世界 → 格号）→ <see cref="PixelsToTiles"/> / <see cref="WorldToTileIndex"/>（**不是** PixelsToUnits）。
-    ///   格语义（射程多少格、水距多少格）在本次扫荡里逐项不变——只有"一格有几个世界单位"变了。
+    ///   格语义（射程多少格、水距多少格）只由格数表达，与"一格有几米"相互独立。
     ///
-    /// 【投掷口径（米制重立，2026-10-03 创始人裁决）】投掷链的初速/重力/仰角不再走 Flash px 换算：
+    /// 【投掷口径（米制）】投掷链的初速/重力/仰角不走 Flash px 换算：
     ///   单源 <see cref="StandardThrowRules"/>（MaxLaunchSpeed=30 m/s、LaunchGravity=−30 m/s²、
     ///   三参数=方向角/仰角/力度）。本类只保留**武器/爆炸/翻滚数值域**的 px 换算
     ///   （FlashVelocityDeltaToArena / ArenaVelocityToFlash / FlashSpeedScale），随武器系统重做再迁米制。
-    ///   物理步率 25 Hz（<see cref="FrameSeconds"/>）保留——回合/像素节奏，非 Flash 专属；
+    ///   物理步率 25 Hz（<see cref="FrameSeconds"/>）——回合/像素节奏，非 Flash 专属；
     ///   PhysX 半隐式欧拉与预览积分器同 dt 同重力 → <b>预览 = 实弹</b>（不变量沿用）。
     ///
     /// 【3D 化决策 4：落水即死】§4.1/§4.3：原版每关都有 water 对象，落水即死是<b>全局规则</b>。
     ///   Unity 取全局：<see cref="IsBelowWater"/>，由 BattleController 每帧对所有存活角色判定。
-    ///   水面高度改为常量（不再由关卡 waterTileY 推出）——地图已平坦化为一块 XZ 地面，
+    ///   水面高度是常量（不由关卡数据推出）——地图已平坦化为一块 XZ 地面，
     ///   从 X 或 Z 任一侧掉出地面都会落到水面以下，方向无关。
     /// </summary>
     public static class LevelGeometry
@@ -152,15 +152,14 @@ namespace PirateCrew.Battle
         public const float TilePixels = 32f;
 
         /// <summary>
-        /// 1 格的**世界尺寸**（Unity 单位）。用户裁决 2026-09-14：格子世界尺寸 1→2 单位
-        /// （"岛 4-8 格 = 8-16 单位才够厚重"；角色自身尺寸 2.03 不乘）。
-        /// <b>改这一个数即等于给全工程所有"格语义 → 世界单位"的量乘同一个系数</b>。
+        /// 1 格的**世界尺寸**（米）。岛 4-8 格 = 8-16 m 才够厚重（角色自身尺寸 2.03 不乘）。
+        /// <b>改这一个数即等于给全工程所有"格语义 → 米"的量乘同一个系数</b>。
         /// </summary>
         public const float SampleCellSize = 2f;
 
         /// <summary>
-        /// 1 世界单位对应多少 Flash 像素 = <see cref="TilePixels"/> / <see cref="SampleCellSize"/>
-        /// = 32 / 2 = <b>16</b>（旧口径是 32）。所有 px ↔ 世界单位的换算的唯一来源。
+        /// 1 米对应多少 Flash 像素 = <see cref="TilePixels"/> / <see cref="SampleCellSize"/>
+        /// = 32 / 2 = <b>16</b>。所有 px ↔ 米的换算的唯一来源。
         /// </summary>
         public const float PixelsPerUnit = TilePixels / SampleCellSize;
 
@@ -174,22 +173,22 @@ namespace PirateCrew.Battle
         public const float GroundTopY = 0f;
 
         /// <summary>
-        /// 单个地形块的世界高度 = 8px = <b>0.5 单位</b>（可玩性优先的竖直压缩）。
+        /// 单个地形块的世界高度 = 8px = <b>0.5 m</b>（可玩性优先的竖直压缩）。
         /// 全工程块高语义的单一来源：站位高度场与视图层的方块尺寸都取它。
         /// </summary>
         public static float BlockWorldHeight => PixelsToUnits(8f);
 
         /// <summary>
         /// 水面世界 Y。落水即死（§4.4）的判据基准；低于地面顶面一点。
-        /// 比地面低 <b>0.4 单位</b>（= 6.4px；格 1→2 单位后 px 语义不变，故由 0.2 乘 2），
-        /// 角色掉出地面后下落约 0.9 单位即判定落水。
+        /// 比地面低 <b>0.4 m</b>（= 6.4px；px 语义不随格世界尺寸变化，故由 0.2 乘 2），
+        /// 角色掉出地面后下落约 0.9 m 即判定落水。
         /// </summary>
         public const float WaterSurfaceY = -0.4f;
 
         /// <summary>
         /// Flash 速度（px/帧）→ 世界速度（单位/秒）的比例：
         /// <c>1 / (PixelsPerUnit * FrameSeconds) = 1 / 0.64 = 1.5625</c>。
-        /// 【口径归属】投掷链已随米制重立退役本比例（初速/重力单源 <see cref="StandardThrowRules"/>）；
+        /// 【口径归属】投掷链不走本比例（初速/重力单源 <see cref="StandardThrowRules"/>）；
         /// 现役消费方是**武器/爆炸/翻滚数值域**（击退增量、翻滚角速度、下沉速度——数值仍以 Flash px/帧
         /// 表达，随武器系统重做再迁米制），故保留。
         /// </summary>
@@ -198,13 +197,13 @@ namespace PirateCrew.Battle
         /// <summary>§3.4 选中/拖拽的隐式阈值：30px（<c>minD2 = 900</c>）。屏幕空间量，与维度、格大小无关。</summary>
         public const float SelectionRadiusPixels = 30f;
 
-        /// <summary>30px 对应的世界距离（30 / 16 = 1.875 单位；格 1→2 单位后由 0.9375 乘 2）。</summary>
+        /// <summary>30px 对应的世界距离（30 / 16 = 1.875 m）。</summary>
         public const float SelectionRadiusWorld = SelectionRadiusPixels / PixelsPerUnit;
 
         /// <summary>
         /// 单位枢轴离地高度：Flash 的 <c>py = (cellY+0.5)*32 + 16 - bottomExtent</c> 里那半格偏移
         /// （§4.3）。它是**格内偏移**（半格 = 16px），故随格世界尺寸一起放大：16px / 16px每单位
-        /// = 0.5 单位（旧口径 0.25）。角色碰撞箱半高（RootScale 0.5→1.0 × BoxCollider 1）同为 0.5，
+        /// = 0.5 m。角色碰撞箱半高（RootScale 0.5→1.0 × BoxCollider 1）同为 0.5，
         /// 脚底因此贴地。
         /// </summary>
         public static float UnitPivotHeight => PixelsToUnits(16f - CrewCatalog.BottomExtent);
@@ -213,13 +212,13 @@ namespace PirateCrew.Battle
         // px / 格 ↔ 单位
         // ------------------------------------------------------------------
 
-        /// <summary>像素 → 世界单位（1 单位 = 16px）。</summary>
+        /// <summary>像素 → 米（1 米 = 16px）。</summary>
         public static float PixelsToUnits(float px)
         {
             return px / PixelsPerUnit;
         }
 
-        /// <summary>世界单位 → 像素。</summary>
+        /// <summary>米 → 像素。</summary>
         public static float UnitsToPixels(float units)
         {
             return units * PixelsPerUnit;
@@ -227,7 +226,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 像素 → **格号**（栅格索引，**与格世界尺寸无关**；恒为 px / 32）。
-        /// 与 <see cref="PixelsToUnits"/> 的区别是本轮扫荡的核心：格号语义不随"1 格几个单位"变，
+        /// 与 <see cref="PixelsToUnits"/> 的区别是本类空间模型的核心：格号语义不随"1 格几米"变，
         /// 凡是拿 px 去查 (cellX, gridZ) 的地方（AI 放置判定等）都必须用本函数。
         /// </summary>
         public static float PixelsToTiles(float px)
@@ -235,7 +234,7 @@ namespace PirateCrew.Battle
             return px / TilePixels;
         }
 
-        /// <summary>格号（含小数）→ 世界单位（× <see cref="SampleCellSize"/>）。</summary>
+        /// <summary>格号（含小数）→ 米（× <see cref="SampleCellSize"/>）。</summary>
         public static float TileToWorld(float tiles)
         {
             return tiles * SampleCellSize;
@@ -349,7 +348,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 由纯 C# 关卡数据 <see cref="LevelData"/> 生成出战计划（无头可测路径）。
-        /// 数据已是全米口径：出生点直接用 <c>x/z</c>（世界 X / Z），不再做格→米换算；
+        /// 数据已是全米口径：出生点直接用 <c>x/z</c>（世界 X / Z），不做格→米换算；
         /// 采样格号（<see cref="SpawnPlanEntry.CellX"/>/<see cref="SpawnPlanEntry.CellY"/>）由米反推，
         /// 仅供运行时地形查询（<c>HeightfieldGrid.SurfaceWorldY</c>）使用。
         /// </summary>

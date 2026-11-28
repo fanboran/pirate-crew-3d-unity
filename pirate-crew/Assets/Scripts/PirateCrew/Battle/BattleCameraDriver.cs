@@ -9,13 +9,12 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗相机 **Driver**（主相机的唯一写入者）。
     ///
-    /// 【位姿全目标化（两态重构核心不变量，相机行为契约）】
+    /// 【位姿全目标化（核心不变量，相机行为契约）】
     ///   相机位姿 = {焦点, 方位, 俯角, 取景档} 四元目标 + 指数平滑的现实值。
     ///   除**对局开局的首次落位**外，全工程不存在直写现实值的路径——任何状态切换
     ///   （选人/换人/取消/回合 pan）都是目标变更，跳变在结构上不可构造。
     ///   · 取景恒定一档（禁多镜头距离裁决）：Tab 无相机职责；
-    ///   · 俯角恒 30°——**无任何玩家偏离通道**（自由镜头飞行式俯仰随飞行一起退役，
-    ///     创始人裁决：拖动只转方位角，俯仰角不变）。
+    ///   · 俯角恒 30°——**无任何玩家偏离通道**（创始人裁决：拖动只转方位角，俯仰角不变）。
     ///
     /// 【模式表（相机行为契约 #1）】由 <see cref="BattleInteractionController.State"/> 拉模型分派：
     ///   FreeCamera → **FreeOrbit**（拖拽绕当前焦点转方位；焦点默认开局场地中心，
@@ -43,7 +42,7 @@ namespace PirateCrew.Battle
         [SerializeField] Camera mainCamera;
 
         [Tooltip("像素化相机 rig（主相机同物体；worldPerPixel 由本类按取景实况逐帧同步——"
-                 + "像素密度与取景自洽契约，装配期静态标定退役）。")]
+                 + "像素密度与取景自洽契约）。")]
         [SerializeField] PixelartCameraRig pixelRig;
 
         [Header("组装引用（手感数据源；留空时跟随/死亡反馈降级，其余仍工作）")]
@@ -119,7 +118,7 @@ namespace PirateCrew.Battle
         float _targetYaw;
         float _pitch;
         float _targetPitch;
-        // 取景恒定一档（禁多镜头距离裁决）：运行时目标档不再被任何输入改写，
+        // 取景恒定一档（禁多镜头距离裁决）：运行时目标档不被任何输入改写，
         // 仅出图路径（ApplyCaptureFraming）可覆写；平滑通道为它保留。
         float _targetOrthoSize = CameraFraming.CloseUpOrthoSize;
         float _orthoSize = CameraFraming.CloseUpOrthoSize;
@@ -206,7 +205,7 @@ namespace PirateCrew.Battle
         public float RuntimeVisibleMeters => _targetOrthoSize * 2f;
 
         /// <summary>
-        /// 当前全景档 OrthoSize。【禁多镜头距离裁决】后全景档已收口 = 近景基准档（恒定），
+        /// 当前全景档 OrthoSize（禁多镜头距离：全景档 = 近景基准档，恒定），
         /// 读数保留只为 camdiag 打印兼容（<c>RemotePlayControl</c>）。
         /// </summary>
         public int PanoramaOrthoSize => Mathf.RoundToInt(CameraFraming.CloseUpOrthoSize);
@@ -311,7 +310,7 @@ namespace PirateCrew.Battle
 
         void OnDisable()
         {
-            // 【退订，不是再订阅】订阅/退订必须成对（历史上曾把 Subscribe 原样抄进 OnDisable）。
+            // 【退订，不是再订阅】订阅/退订必须成对（把 Subscribe 抄进 OnDisable 会让订阅表翻倍）。
             EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Unsubscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
@@ -391,7 +390,7 @@ namespace PirateCrew.Battle
             Vector3 basePosition = CameraFraming.ComputePosition(
                 appliedFocus, _yaw, _pitch, CameraFraming.BaseDistance);
 
-            // 朝向 = 看向焦点（环绕必须重瞄 = 画面绕焦点转动，2026-09-23 裁决沿用）。
+            // 朝向 = 看向焦点（环绕重瞄 = 画面绕焦点转动）。
             Quaternion rotation = CameraFraming.ComputeRotationLooking(
                 (appliedFocus - basePosition).normalized, roll);
 
@@ -418,9 +417,9 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 把一帧取景写到主相机。**全工程只有这里写主相机的 transform**——
-        /// 【距离不写（创始人 2026-10-07 裁决禁多镜头距离）】ortho 由 rig 的
+        /// 【距离不写（禁多镜头距离）】ortho 由 rig 的
         /// <c>deriveOrthographicSize</c> 模式按 <see cref="CameraFraming.WorldPerPixel"/> 自反推，
-        /// 本驱动只管位置/朝向；取景/聚焦/全景的距离语义已在 <see cref="CameraFraming"/> 收口恒定。
+        /// 本驱动只管位置/朝向；取景/聚焦/全景的距离语义在 <see cref="CameraFraming"/> 恒定。
         /// </summary>
         void ApplyFrame(in CameraFrame frame)
         {
@@ -446,7 +445,7 @@ namespace PirateCrew.Battle
                 _targetYaw += intent.LookYawDelta;
         }
 
-        /// <summary>位姿平滑：方位与俯角目标一律指数逼近（自由/环绕两态同手感，直写路径已随飞行退役）。</summary>
+        /// <summary>位姿平滑：方位与俯角目标一律指数逼近（自由/环绕两态同手感）。</summary>
         void SmoothManualCamera(float deltaTime)
         {
             float t = CameraFeelRules.ApproachAlpha(orbitSmoothingPerSecond, deltaTime);
@@ -461,7 +460,7 @@ namespace PirateCrew.Battle
         // ------------------------------------------------------------------
 
         /// <summary>本帧的焦点目标：跟随弹体 > 环绕选中单位（取景点）> 自由/操作/执行态的 _goalPosition
-        ///（自由态的 _goalPosition = 上次引导点，开局为场地中心；飞行挪动通道已退役）。</summary>
+        ///（自由态的 _goalPosition = 上次引导点，开局为场地中心）。</summary>
         Vector3 ResolveGoalPosition(InteractionState state)
         {
             switch (_followState)
@@ -895,11 +894,11 @@ namespace PirateCrew.Battle
         }
 
         /// <summary>
-        /// 爆炸半径（世界单位）：<b>单源</b> <see cref="StandardBombRules.ExplosionSize"/>——
+        /// 爆炸半径（米）：<b>单源</b> <see cref="StandardBombRules.ExplosionSize"/>——
         /// 与伤害结算（<c>WeaponProjectile.Detonate → BattleController.ResolveExplosion</c> 的
         /// <c>PixelsToUnits(Radius(size))</c>）同一份 size、同一条换算式，震屏/顿帧的衰减圈
-        /// 才与真实命中圈自洽（每武器目录的旧 ExplosionSize 只是数据锚，不参与表现衰减——
-        /// 「点哪把都是它」后运行时所有爆炸都是标准口径）。
+        /// 才与真实命中圈自洽（每武器目录的 ExplosionSize 只是数据锚，不参与表现衰减——
+        /// 运行时所有爆炸都是标准口径，「点哪把都是它」）。
         /// </summary>
         static float ExplosionRadiusWorld()
         {

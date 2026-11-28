@@ -6,11 +6,11 @@ namespace PirateCrew.Core
     /// <summary>
     /// 运行期命令行开关的**唯一解析处**（进程级只读快照）。
     ///
-    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）原先各自在
-    /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 被解析七八遍、
+    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）若各自在
+    /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 会被解析七八遍、
     /// 解析规则各写各的（有的认 <c>-flag value</c>、有的漏判缺参），而且"命令行解析"
-    /// 这条启动路径藏在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
-    /// 现在由 <see cref="GameEntryPoint"/> 进入播放前调一次 <see cref="Parse()"/>，
+    /// 这条启动路径散在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
+    /// 由 <see cref="GameEntryPoint"/> 进入播放前调一次 <see cref="Parse()"/>，
     /// 其它人只读 <see cref="Has"/> / <see cref="GetValue"/> / 类型化取值。
     ///
     /// 【解析规则】<c>-flag value</c> 形式的裸参数对（Unity 自己传的 <c>-logFile</c>、
@@ -19,8 +19,7 @@ namespace PirateCrew.Core
     ///
     /// 【可见的开关名单】见 <see cref="ToolFlags"/>。模块自己私有的调试档（如
     /// <c>AmbientTimeOfDayCatalog.CommandLineTierSwitch</c>、<c>OceanRig</c> 的 <c>-oceanDebug</c>）
-    /// 仍由模块自己解释取值，但输入一律取 <see cref="RawArgs"/>，不再各自调
-    /// <c>Environment.GetCommandLineArgs()</c>——argv 只有这一处读。
+    /// 仍由模块自己解释取值，但输入一律取 <see cref="RawArgs"/>——argv 只有这一处读。
     ///
     /// 【跨播放残留】关闭 Domain Reload 时静态字典跨播放存活，由 <see cref="GameEntryPoint"/>
     /// 在进入播放前 <see cref="Reset"/>。
@@ -173,7 +172,7 @@ namespace PirateCrew.Core
     public static class ToolFlags
     {
         /// <summary>
-        /// **启动即进战斗**：<c>-bootBattle &lt;关卡号&gt;</c>（评审/试玩用，创始人 2026-09-22 要求）。
+        /// **启动即进战斗**：<c>-bootBattle &lt;关卡号&gt;</c>（评审/试玩用，创始人要求）。
         /// 不加这个开关时启动流程是「Bootstrapper → 主菜单」，要点好几下才能进到战斗；
         /// 加了这个开关就直接进该关的战斗场景，双击 exe 即可看到目标画面。
         /// </summary>
@@ -200,7 +199,7 @@ namespace PirateCrew.Core
         public const string MinimapLevel = "-minimapLevel";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
+        /// 像素化着色路径试点出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
         /// 进 <c>PixelartPilot</c> 场景，机位与抖动档见 <c>PlayerArtCapture.RunPixelartCapture</c>。
         /// </summary>
         public const string PixelartOut = "-pixelartOut";
@@ -229,7 +228,7 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// `-pixelartOut` 的法线边加成档覆盖：<c>-pixelartNormalEdgeLevel &lt;-1..1&gt;</c>。
-        /// **已失效**（法线内墨线随单链合并删除）：常量保留只为旧脚本不报错，出图时忽略。
+        /// **已失效**：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeLevel = "-pixelartNormalEdgeLevel";
 

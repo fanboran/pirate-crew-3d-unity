@@ -123,7 +123,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     ///   · 岩/草/木三族的**中档** = <see cref="SceneArtPalette"/> 既有值（GDD §10.4 调色板转写）；
     ///   · 其余暗/亮档、石工、水、沫、云、晶、光 = 【AI 提案】，按"同一色相 ± 明度"派生，
     ///     使一座自洽的低多边形浮空岛在无贴图前提下仍有色彩层次；
-    ///   · 云/沫**禁用纯白 255**（沿用 SceneArtBuilder 的 r2 教训：硬边纯白在天空前会"烧"出一个白洞）。
+    ///   · 云/沫**禁用纯白 255**（硬边纯白在天空前会"烧"出一个白洞）。
     /// </summary>
     public static class IslandMaterialCatalog
     {
@@ -148,8 +148,8 @@ namespace PirateCrew.SceneArtBake.Showcase
         };
 
         // ---- 岩层三档（中档 = SceneArtPalette.RockMid #8C7B6A）----
-        // 【棕色纪律（创始人 2026-10-07 裁决）】岩体整族**棕土化**：岛底的墙是背光面，
-        // 反照率不抬高就整片塌成黑（此前 #4A4038/#6E6154 在流水线色阶量化下就是"黑块"）；
+        // 【棕色纪律】岩体整族**棕土化**：岛底的墙是背光面，
+        // 反照率不抬高就整片塌成黑（#4A4038/#6E6154 在流水线色阶量化下就是"黑块"）；
         // 抬到棕土族后，同一套光照下背光墙落在"深棕"、朝上/朝光的台面落在"浅棕"，
         // 整座岛才是"一块浮起来的土石"而不是"黑剪影 + 一圈圈棕线"。
         // 三档仍保留明度序（上亮下暗），但档距收窄——档距大就是"一环一环"的读法来源。
@@ -248,16 +248,14 @@ namespace PirateCrew.SceneArtBake.Showcase
         static readonly IslandMaterialRecipe CloudRecipe = new IslandMaterialRecipe
         {
             Kind = IslandShaderKind.UnlitTransparent,
-            // 云团走"带一点天空青灰的白"：#E4EAF0（最大通道 240，与 SceneArtBuilder 的云核同口径）
+            // 云团走"带一点天空青灰的白"：#E4EAF0（最大通道 240，与云核同口径）
             Hex = "#E4EAF0", Alpha = 0.52f, CastShadows = false,
         };
 
         // 【晶体/暖光为什么是实体像素档而不是加色】
         // 加色（SrcAlpha One）在亮天空/浅色岩面前，G/B 两个通道必然被推过 1 而截顶——晶体、光环、萤光尘
-        // 整片读成"没有明暗、没有描边的惨白纸片"（创始人实拍："为什么我们的水晶变成这样了"）。
-        // 试点场景（调试关）走 SwapMaterials 派生：取原材质的 _Color 当反照率、走像素材质，
-        // 于是同一条水晶在调试关是青蓝晶体、在 Battle 是白片——两场景观感就此分叉。
-        // 现在两个槽位直接落成像素物体档（albedo = HexDark），Battle 与试点同观感：
+        // 整片读成"没有明暗、没有描边的惨白纸片"（实拍："为什么我们的水晶变成这样了"）。
+        // 两个槽位直接落成像素物体档（albedo = HexDark）：Battle 与试点同观感——
         // 晶体有三档明暗 + 墨线描边，萤光尘读成青/琥珀小亮点而不是白菱形。
         static readonly IslandMaterialRecipe CrystalRecipe = new IslandMaterialRecipe
         {

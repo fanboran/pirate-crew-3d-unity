@@ -36,8 +36,8 @@ namespace PirateCrew.Rendering.PostLine
         const string CloudNoiseResourcePath = "PixelartNoise/CloudNoise";
 
         // ---- 云影参数（参照 CloudShadowManager 默认值；世界空间语义，与像素比无关）----
-        // 【2026-11-09 调值】白雲台上的云影不能照搬默认 0.3 影底：整片云顶会被压到
-        // 色带 1/4 档、白面读成灰面（实拍：两整块云台同时发灰）。影底抬到 0.55、
+        // 白雲台上的云影不能照搬默认 0.3 影底：整片云顶会被压到
+        // 色带 1/4 档、白面读成灰面（实拍：两整块云台同时发灰）。影底取 0.55、
         // 对比度 1.6——仍能看出云影在跑，但白顶保持白。
         const float CloudScale = 50f;          // 噪声世界尺度（米 / 平铺）
         const float CloudWorldY = 20f;         // 云层平面高度（米）
@@ -127,9 +127,9 @@ namespace PirateCrew.Rendering.PostLine
         /// 【不读场景烘焙的三色】<c>ambientSkyColor</c> 那一组是装配期占位（深暖棕），不是美术定值；
         /// 读它等于把暗面亮度旋钮旁路掉——第 1 关实测：单位暗面从暗红掉到近黑。
         /// 这是 AmbientDirector 与 PixelartCameraRig 早就立下的口径（"环境色 = ambientLight × 强度，
-        /// 不再读烘焙三色"），三段环境光只是在它之上按朝向拆开，不换数值源。
+        /// 不读烘焙三色"），三段环境光只是在它之上按朝向拆开，不换数值源。
         /// 显式 .linear：SetGlobal 不做 sRGB 转换，数值本身必须已经是线性语义。
-        /// 档位色为 0（没人接管环境光的场景）时三段全 0，shader 回退 <c>_GlobalAmbientColor</c> 原链。
+        /// 档位色为 0（没人接管环境光的场景）时三段全 0，shader 回退 <c>_GlobalAmbientColor</c>。
         /// </summary>
         static void PushTriAmbient(CommandBuffer cmd)
         {

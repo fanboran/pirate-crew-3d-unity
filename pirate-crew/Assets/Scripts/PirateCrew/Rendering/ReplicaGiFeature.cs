@@ -50,7 +50,7 @@ namespace PirateCrew.Rendering
     ///     "BeforeRenderingOpaques 之前完成派发"，且 opaque 序的 Lit/Sand GI 变体是
     ///     深水亮度真身载体（E §3）。先 draw 后 dispatch，与原作 beach.Draw 内
     ///     TopView 先于 gi.Draw 的序一致。
-    /// 任务书括号里"AfterRenderingOpaques 之后、透明水之前"曾评估并否决：晚于
+    /// 不能挂在"AfterRenderingOpaques 之后、透明水之前"：晚于
     /// opaque 的挂点会让 opaque 消费者读到上一帧 giVoxels，偏离原作时序。
     ///
     /// 【顶视采集方案决策（A 流，任务书"选实现最短者"）】原作=顶视正交相机以
@@ -86,7 +86,7 @@ namespace PirateCrew.Rendering
         // :161-182）。植物 Voxelizer 的 unproject 读 UNITY_MATRIX_I_V（= unity_MatrixInvV，
         // URP Input.hlsl:192 引擎常量），覆写后须显式补、用后须显式还。
         // 【TagToID 禁入 cctor】ScriptableObject 构造/反序列化上下文里 Shader.PropertyToID
-        // 抛 UnityException（Install() 的 CreateInstance 首次触发，I3 潜伏 bug）——
+        // 抛 UnityException（Install() 的 CreateInstance 会首次触发）——
         // 改惰性：首次渲染调用时求值（合法上下文）。
         static int _unityMatrixInvVId;
         static int UnityMatrixInvVId => _unityMatrixInvVId != 0

@@ -1,4 +1,4 @@
-// WaterLabGi.compute — Sandcastle "Gi" 系统 compute 内核移植（I3a）。
+// WaterLabGi.compute — Sandcastle "Gi" 系统 compute 内核移植。
 //
 // 真值底稿（逐指令转写，不做"看起来等价"的改写）：
 //   [E]  external/sandcastle-ref/rt/out/Gi/E-gi.compute.hlsl（4 kernel 移植草稿，
@@ -6,16 +6,16 @@
 //   [ER] external/sandcastle-ref/rt/reports/E-gi-pipeline.md（§1 kernel 语义、
 //        §1.3 问题单、§4 URP 移植清单）
 // 移植纪律：凡代码与直觉写法不符处（Gi kernel 的方向基、tMax 重算式）一律按 [E]
-//   字面抄并保留其 [ASM] 行号注记——L2 恒等门禁以原作数值为准，不"修正"。
-// 【GI-audit 修正（rt/reports/GI-audit.md）】E 草稿与第一手反汇编不符处已按
-//   Gi.Gi.hlslasm 字面改回：①高度场梯度符号（asm L44-45，E 注记把 ±1 邻居标反）；
+//   字面抄并保留其 [ASM] 行号注记——恒等门禁以原作数值为准，不"修正"。
+// 【GI-audit 复核（rt/reports/GI-audit.md）】以下按 Gi.Gi.hlslasm 字面：
+//   ①高度场梯度符号（asm L44-45；E 注记把 ±1 邻居标反）；
 //   ②DDA 初始化（asm L115-137：步进向量=+sign(dir.xz)、首步融合进初始化、delta
 //   div_sat、invH=max(|h|,0)）；③爬 mip 的 tMax 减项=爬前 wp.xz（asm L184）；
 //   ④第二支哈希无 xor 61（asm L89-98）；⑤best 更新=按 facing 增量黎曼累积
-//   （asm L165-168，E 的「保留最大 facing 颜色」误读 = K 报告 ×1.29 主源）。
-//   天空项 sd⁵（X-exp2 §5）此前已修。
-// 【R2 定案并入（rt/reports/R2-sampler.md §5.1）】voxelsResolution=(256,256) 运行时
-//   实读（E 推断 128 作废）；samples=48/precision=5/lerpSpeed=0.2 逐位证实。
+//   （asm L165-168；E 的「保留最大 facing 颜色」误读 = K 报告 ×1.29 主源）。
+//   天空项 sd⁵（X-exp2 §5）。
+// 【R2 实读（rt/reports/R2-sampler.md §5.1）】voxelsResolution=(256,256)（E 推断 128
+//   不成立）；samples=48/precision=5/lerpSpeed=0.2 逐位证实。
 // Raycast kernel 不移植：发行路径死代码（零派发点/零上传者/零消费者，[ER] §1.2；
 // DoF 对焦是 CameraRig 的 Physics.Raycast，与本 compute 无关）。
 //
@@ -36,8 +36,8 @@
 //   Initialization: u0=giVoxels, u1=giVoxelsBlurred
 //   Gi:             t0=sceneVoxels（带 mip 链，管线 GenerateMips 生成）, u0=giVoxels
 //   BlurGi:         u0=giVoxels, u1=giVoxelsBlurred
-// 三张 RT 格式 = R16G16B16A16_SFloat（A 流修正：E 报告 §0.5 的 B10G11R11_UFloatPack32
-// 系静态推断，被 R 抓帧第一手推翻——原作相机 HDR RT 实测 R16G16B16A16_TYPELESS，
+// 三张 RT 格式 = R16G16B16A16_SFloat（E 报告 §0.5 的 B10G11R11_UFloatPack32
+// 系静态推断；R 抓帧第一手实测原作相机 HDR RT 为 R16G16B16A16_TYPELESS，
 // rt/reports/R-framedump.md:88；且 .w=世界 Y 语义需要 alpha 通道，B10G11R11 无 alpha，
 // RGBA16F 自洽。出处链与终验项见 ReplicaGiSystem.NewVoxelRT 注释）。
 // requirements=50241 含 typed UAV load——giVoxels 必须支持 UAV 读回，这正是该格式的
@@ -51,17 +51,16 @@ RWTexture2D<float4>    giVoxelsBlurred : register(u1); // BlurGi 输出 = 全局
 // C# 下发 uniform（ReplicaGiSystem.PushConstants 逐帧下发；名字对齐 E 表槽位语义，
 // 槽位号本身不复刻——恒等门禁看数值不看寄存器号，[ER] §4.1）
 // ---------------------------------------------------------------------------
-float4 g_GiDomainSize;   // [E] beachSize cb0[116]：xz=沙盘域 XZ 边长=30（WaterLabRules.DomainSize，B 流实测域 [−15,+15]²）
+float4 g_GiDomainSize;   // [E] beachSize cb0[116]：xz=沙盘域 XZ 边长=30（WaterLabRules.DomainSize，实测域 [−15,+15]²）
                          // 命名与消费侧 in-domain 掩码 uniform（g_GiDomainMin/g_GiDomainSize，
-                         // 全局版由 ReplicaGiSystem 同帧 SetGlobalVector 发布）对齐；
-                         // 与 WaterLabSand.shader 的 GI TODO（L287-294）互指。
+                         // 全局版由 ReplicaGiSystem 同帧 SetGlobalVector 发布）对齐。
 float4 _AmbientSky;      // [E] cb0[40] unity_AmbientSky——原作由管线 SetupPerFrameShaderConstants
                          // 从 RenderSettings.ambientSkyColor 上传（BeachRenderPipeline.cs:1804-1807），
                          // 本仓同源直读（E 报告 §1.1 上传者列）。
 float3 _SunDirection;    // [E] cb0[123]（DayCycler.cs:304，指向太阳）——本仓单源 = _WaterLabSunDir
                          // 全局（WaterLabSimulation.PublishSunDir 每帧发布），此处只消费不另设真值。
 float3 _SunColor;        // [E] cb0[125]（DayCycler.cs:298）——本仓单源 = _WaterLabSunColor 全局
-                         // （WaterLabReplicaGlobals，I1；其内部留有 A 表 vs H 表时刻对账 TODO，
+                         // （WaterLabReplicaGlobals；其内部留有 A 表 vs H 表时刻对账 TODO，
                          // GI 侧自动跟随该对账结果）。
 int   _FrameCount;       // [E] cb0[113].w：Unity 内建帧计数（哈希种子因子）——compute 无内建帧号，
                          // 由 C# 侧 Time.frameCount 下发。
@@ -71,8 +70,8 @@ int   _Precision;        // [E] cb0[139].y：High 档 5 = 每 mip 层步数上�
 float _LerpSpeed;        // [E] cb0[139].z：High 档 0.2 = 时间域混合系数（每帧 0.2 收敛，
                          // 兼抑 GI 反馈闭环爆炸，[ER] §3 附注）。
 
-// [E→R2 定案] voxelsResolution cb0[138].xy：**运行时实读 (256,256)**（R2-sampler.md §5.1，
-// eid 1773 Gi dispatch 的 cbuffer 第一手；E 流静态推断 128=512>>2 修正为 256=512>>1，
+// [R2 实读] voxelsResolution cb0[138].xy：**运行时实读 (256,256)**（R2-sampler.md §5.1，
+// eid 1773 Gi dispatch 的 cbuffer 第一手；E 报告的 128=512>>2 不成立，256=512>>1
 // sceneVoxels 256²/9 mips 实测互证）。与 ReplicaGiSystem.VoxelsResolution 成对改。
 static const int2 voxelsResolution = int2(256, 256);
 
@@ -117,7 +116,7 @@ float u01(uint bits)
 // 2D DDA（Amanatides-Woo）步进，命中辐射按 facing 增量黎曼累积（GI-audit 定案，
 // 非"保留最大 facing 的颜色"）→ 与天空项（sky·(1−f_max)）合成 → 按样本数平均
 // → 与上一帧值按 _LerpSpeed 时间混合写回 giVoxels。
-// 语义总述见 [ER] §1.2（六步；其中第 4 步的 best 语义被 GI-audit/R2 复核修正）。
+// 语义总述见 [ER] §1.2（六步；其中第 4 步的 best 语义见 GI-audit/R2 复核）。
 // ===========================================================================
 [numthreads(32,32,1)]
 void Gi(uint3 tid : SV_DispatchThreadID)
@@ -133,7 +132,7 @@ void Gi(uint3 tid : SV_DispatchThreadID)
     float hU = sceneVoxels.Load(int3((int)tid.x, (int)tid.y + 1, 0)).w; // [ASM L42-43] ld r2.x ← (x,y+1)（t0.wxyz 位置 0='w'）
     // GI-audit 定案（出处=Gi.Gi.hlslasm L44-45）：grad = (hL−hR, hD−hU)，即 slope=−∂h/2cell
     //（法线斜率正身）。E 草稿 L115-116 的 [ASM] 注记把 ±1 邻居标反（ld r0.w 实为 −1 邻居、
-    // ld r1.z 实为 +1 邻居），旧转写 (hR−hL, hU−hD) 与第一手符号相反 → Nb 向上坡侧倾。
+    // ld r1.z 实为 +1 邻居），直觉的 (hR−hL, hU−hD) 与第一手符号相反 → Nb 向上坡侧倾。
     float2 grad  = float2(hL - hR, hD - hU);                          // [ASM L44-45] add r3.x, r0.w, -r1.z ; add r3.y, r1.w, -r2.x
     float2 slope = grad * invCell * 0.5f;                             // [E L120] mul r1.xy, r1, r3 ; mul r1.xy, r1, l(.5,.5)
 
@@ -166,7 +165,7 @@ void Gi(uint3 tid : SV_DispatchThreadID)
         float u1 = u01(hash31(s));                                    // [ASM L78-88] 第一支（xor 61 → … → bfi）
         // GI-audit 定案（出处=Gi.Gi.hlslasm L89-98）：第二支**不走 xor 61**——
         // t = s^(s>>16)（L79 的 ushr 读原始 s）→ ^0x005b5c68 → *9 → ^>>4 →
-        // *0x27d4eb2d → ^>>15；旧转写经 hash31 注入了第一支独有的首行 s^=61。
+        // *0x27d4eb2d → ^>>15；若复用 hash31，会把第一支独有的首行 s^=61 注进第二支。
         uint  t2 = s ^ (s >> 16) ^ 0x005b5c68u;                       // [ASM L89-90]
         t2 *= 9u; t2 ^= (t2 >> 4); t2 *= 0x27d4eb2du; t2 ^= (t2 >> 15); // [ASM L91-96]
         float u2 = u01(t2);                                           // [ASM L97-98] bfi/add −1
@@ -181,12 +180,12 @@ void Gi(uint3 tid : SV_DispatchThreadID)
         // GI-audit 定案（出处=Gi.Gi.hlslasm L115-137 逐指令重排）：
         //   ① DXBC 比较掩码 = 0xFFFFFFFF/0（iadd 视作 int：−1/0），asm L121
         //      `iadd r11.xy, -r9.zw, r10.zw` = (posD?+1:0)+(negD?−1:0) = **+sign(dir.xz)**
-        //      ——步进向量是带符号的 sign，不是旧转写的 posD 布尔偏置（负方向分量为 0）；
+        //      ——步进向量是带符号的 sign，不是 posD 布尔偏置（负方向分量为 0）；
         //   ② asm L125-134 把首步融合进初始化：movc 按 tMax0.x<tMax0.y 选中轴从 tid 推进
-        //      一格、该轴 tMax+=tDel，之后才进采样循环——旧转写 cell=tid+posD（两轴同时按
-        //      正负号偏置、可能斜跳两格）且 tMax 不预推进，首采格与首步语义都与第一手不同；
-        //   ③ asm L118 是 div_sat——旧转写 delta 缺 saturate（角点越界时未钳到 [0,1]）；
-        //   ④ asm L113 是 max(|h|,0)——旧转写 1e-9 下限非字面（退化 |h|=0 时原作走 inf 链）。
+        //      一格、该轴 tMax+=tDel，之后才进采样循环——若写成 cell=tid+posD（两轴同时按
+        //      正负号偏置、可能斜跳两格）且 tMax 不预推进，首采格与首步语义都会偏离第一手；
+        //   ③ asm L118 是 div_sat——delta 若漏 saturate（角点越界时未钳到 [0,1]）；
+        //   ④ asm L113 是 max(|h|,0)——用 1e-9 下限非字面（退化 |h|=0 时原作走 inf 链）。
         float2 h     = dir.xz * rsqrt(dot(dir.xz, dir.xz));           // [ASM L110-112] dp2/rsq/mul r4.xy
         float2 invH  = 1.0f / max(abs(h), 0.0f);                      // [ASM L113-114] max |r4|,0 ; div 1
         bool2  posD  = dir.xz > 0.0f;                                 // [ASM L115] lt r9, 0, r8.xzxz
@@ -230,7 +229,7 @@ void Gi(uint3 tid : SV_DispatchThreadID)
             // 颜色」——mad r19.yzw = smp.rgb·(fc−best.x) + best.rgb，movc 选中后
             // best = (fc, Σ smpₖ·(fₖ−fₖ₋₁))：命中辐射按 facing 增量黎曼累积，合成端再以
             // sky·(1−f_max) 补天空份额。E 读法把命中项抬高 ≈1/f_max（f_max≈0.775 时
-            // ×1.29，即 K 报告 GI 量级差的主源）；R2 实测旧语义 +11/+24/+19%。
+            // ×1.29，即 K 报告 GI 量级差的主源）；R2 实测：按该读法会偏 +11/+24/+19%。
             float3 to = normalize(wp - p0);                           // [ASM L160-163] add r19, −p0 ; dp3/rsq/mul
             float  fc = dot(to, Nb);                                  // [ASM L164] dp3 r19.x, r19, r1
             if (best.x < fc)                                          // [ASM L165] lt r7.w, r14.x, r19.x
@@ -250,7 +249,7 @@ void Gi(uint3 tid : SV_DispatchThreadID)
                 float2 uv2   = saturate((corner + 0.5f) / (float2)mres2 - 0.5f); // [ASM L181-183]
                 // GI-audit 定案（出处=Gi.Gi.hlslasm L184）：mad 的减项是 r16.xz = **爬 mip 前**
                 // 本拍采样格的 wp.xz（L155 每拍覆写、L174 只动 r16.yw），不是新格中心——
-                // 旧转写减 shift 后的 (cell+0.5)/mres2·domain，与第一手差半个新格尺寸。
+                // 若减 shift 后的 (cell+0.5)/mres2·domain，与第一手差半个新格尺寸。
                 tMax = abs(uv2 * g_GiDomainSize.xz - wp.xz) * invH2;  // [ASM L184-185] mad −r16.xz ; mul r4.xy·|·|
                 tDel = cs2 * invH2;                                   // [ASM L186/L193] mul r10.xy / mov r5.xz
                 continue;                                             // [E L205] continue（跳过越界检查一拍，与原作一致）
@@ -269,11 +268,11 @@ void Gi(uint3 tid : SV_DispatchThreadID)
         }
 
         // ---- 天空项 + 命中项合成：contrib = sky·(1−f_max) + 累积命中辐射（GI-audit 定案，
-        //      见上方 best 更新注记；E 报告 §1.2 第 5 步「保留最朝向颜色」读法作废）----
+        //      见上方 best 更新注记；E 报告 §1.2 第 5 步「保留最朝向颜色」读法与第一手不符）----
         float miss = saturate(1.0f - best.x);                         // [E L218] add_sat r2.w, -r14.x, 1
         float  sd  = max(0.0f, dot(-_SunDirection, dir));             // [E L219] dp3 r4.x, -cb0[123], r8 ; max 0
-        // 太阳聚束 = sd⁵（X 流对 DXBC 第一手复核：mul 链第二操作数是未覆写原值 sd，
-        // 即 sd²→sd⁴→(sd⁴·sd)=sd⁵；E 草稿 [ASM] 注记的 sd⁸ 与 I3a 的反向判定均误，
+        // 太阳聚束 = sd⁵（X-exp2.md 对 DXBC 第一手复核：mul 链第二操作数是未覆写原值 sd，
+        // 即 sd²→sd⁴→(sd⁴·sd)=sd⁵；E 草稿 [ASM] 注记的 sd⁸ 不成立，
         // sd=0.7 时差 2.9 倍——X-exp2.md §5）。
         float  p5  = sd * sd; p5 = p5 * p5; p5 = p5 * sd;
         float3 sky = p5 * _SunColor + _AmbientSky.rgb;                // [E L221] mad r5.xzw, r4.x, cb0[125], cb0[40]

@@ -18,7 +18,6 @@ namespace PirateCrew.Rendering.Pixelart
     /// 【为什么两段必须分开】可玩关卡的号随新关增长（3、4、5…），而美术试点是同一座场地的
     /// 多条美术路线、本身不是关卡。共用一个号空间会撞号：试点行被当成"第 N 关"，
     /// 装配器也会拿它去读并不存在的关卡资产。分开后两段各自演进，互不影响。
-    /// 旧世界图 101–108 已随 WorldMap 双轨退役删除（重做口径见 docs/项目/待办/地图重做.md）；
     /// 新增行一律归入上面某一段，不新开号段。
     ///
     /// 【这一族场景在回答什么】<see cref="PixelartPilotScene"/>（图元几何）证明的是"机制对不对"；
@@ -37,7 +36,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///
     /// 【构图中心：位置由坐标系的来源决定】
     /// <list type="bullet">
-    ///   <item>关卡：本工程的格 → 世界换算（`LevelGeometry.TileToWorld`，1 格 = 2 世界单位）
+    ///   <item>关卡：本工程的格 → 世界换算（`LevelGeometry.TileToWorld`，1 格 = 2 m）
     ///         把 20×15 格的竞技场映射到世界 [0,40]×[0,30]，场心 = (20, ·, 15)。共用这一条，
     ///         差别只在**看多高**（每关内容的高度不同，见下表）。</item>
     /// </list>
@@ -48,11 +47,10 @@ namespace PirateCrew.Rendering.Pixelart
     /// <list type="bullet">
     ///   <item><b>wide / mid / close = 32 / 14 / 7 m（不随跨度缩放）</b>：
     ///         **人物大小才是锚**——同一档在不同关卡里角色必须一样大，否则"横向比观感"这件事本身不成立
-    ///         （实测踩过：把 mid 绑成 0.35×跨度时，280 m 的地图里角色只有 150 m 地图里的一半大）。
+    ///         （mid 若绑成 0.35×跨度，280 m 的地图里角色只有 150 m 地图里的一半大）。
     ///         32 m 是"一处台面群落 + 若干单位"的取景，与 README 成图同尺度、可直接对比；
-    ///         mid 取 **13.7 m**（创始人 2026-09-30 定值，原 14 m；再往前 2026-09-22 从 16 m 收紧）——
-    ///         纯出图构图档（游戏内已收口为恒定基准档 16 = 可见 32 m、无滚轮缩放，
-    ///         出图与游戏内不再逐档对齐，wide 档与游戏内取景同尺）。</item>
+    ///         mid 取 **13.7 m**——纯出图构图档（游戏内是恒定基准档 16 = 可见 32 m、无滚轮缩放，
+    ///         出图与游戏内不逐档对齐，wide 档与游戏内取景同尺）。</item>
     /// </list>
     ///
     /// 【这三个数不许各自漂】装配时用内容的实测包围盒
@@ -60,7 +58,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///
     /// 【俯角/方位沿用 <see cref="PixelartPilotScene"/>】那是同一份定义
     /// （30° = 规则像素阶梯：横移 2 像素 / 下降 1 像素）。机位距离见 <see cref="CameraDistanceFor"/>。
-    /// 两处各写一份的坑本仓踩过。
+    /// 两处各写一份必然漂。
     /// </summary>
     public static class PixelartLevelScene
     {
@@ -261,7 +259,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 而 60 m 的基准只够罩住关卡（40×30，半跨度 28 m）。
         ///
         /// 【规则】取 1.1 × 宽机位可见高度：1.1·span &gt; 0.71·span，近角在相机前还有 ~39% 余量。
-        /// 关卡算出来 33–35 m &lt; 基准 60 m，取值不变 ⇒ <b>两关老场景逐字节不变</b>。
+        /// 关卡算出来 33–35 m &lt; 基准 60 m ⇒ 取基准 60 m。
         /// 装配器与出图脚本共用本函数，机位距离才不会两边各写一份。
         /// </summary>
         public static float CameraDistanceFor(View view)

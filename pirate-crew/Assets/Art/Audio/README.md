@@ -31,7 +31,7 @@
 | WoodCrack | SfxWoodCrack.wav | Sfx | 0.60 | 否 | 3D | 0.80 | battle_projectile_detonated（gunpowderBarrel / woodenCrate） | 木质腔体（三角 190 Hz + 分音 320/540 Hz，tau 0.10–0.18s）+ 4–6 段木片断裂噪声（带通 900–3500 Hz，5–18 ms 随机错位） |
 | FleshHit | SfxFleshHit.wav | Sfx | 0.24 | 否 | 3D | 0.70 | crew_damaged（载荷无世界坐标 → 目前退化为 2D，见交付报告待裁决项） | 低频闷响（正弦 150→65 Hz 指数滑落，tau≈0.05s）+ 拍打噪声（低通 1400 Hz，tau≈0.025s） |
 | WaterSplash | SfxWaterSplash.wav | Sfx | 0.70 | 否 | 3D | 0.75 | 无事件（弹体落水消失路径不广播）；公开 API PlaySfx 手动触发 | 水花（白噪 → 高通 700 Hz，起音 4 ms，tau≈0.08s）+ 音高下坠（正弦 700→250 Hz）+ 气泡尾（低通 500 Hz，11 Hz 振幅调制，tau≈0.25s） |
-| ThrowWhoosh | SfxThrowWhoosh.wav | Sfx | 0.42 | 否 | 2D | 0.65 | battle_shot_released（载荷为拖拽距离 px → 映射音高/音量） | 带通噪声中心频率 180→2400→420 Hz 两段扫（Q≈1.2）+ 幅度 sin^1.5 包络；拖拽越远音高越高 |
+| ThrowWhoosh | SfxThrowWhoosh.wav | Sfx | 0.42 | 否 | 2D | 0.65 | battle_shot_released（载荷为出手初速 m/s → 映射音高/音量） | 带通噪声中心频率 180→2400→420 Hz 两段扫（Q≈1.2）+ 幅度 sin^1.5 包络；出手越快音高越高 |
 | Bounce | SfxBounce.wav | Sfx | 0.16 | 否 | 3D | 0.60 | 无事件（弹体落地弹跳在 WeaponProjectile 内部结算）；公开 API 手动触发 | 弹性音高下坠（正弦 420→130 Hz，tau≈0.05s）+ 3 ms 高频点击（噪声高通 2000 Hz） |
 | StoneRoll | SfxStoneRoll.wav | Sfx | 1.40 | 否 | 3D | 0.55 | 无事件（boulder 滚动在 WeaponProjectile 内部结算）；公开 API 手动触发 | 低频隆隆（低通 420 Hz + 900 Hz 双层噪声）+ 4/7 Hz 摩擦调制 + 70 Hz 次低音抖动 |
 | MineBeep | SfxMineBeep.wav | Sfx | 0.09 | 否 | 3D | 0.62 | battle_mine_beep（§5.2 beepTimes：0/15/30/38/45/49/53/55/57/59 帧） | 方波 2093 Hz（C7）60 ms，5 ms 起音/释音，轻微音高下坠；越接近引爆音量略升（由 AudioService 按 ElapsedFrames 缩放） |

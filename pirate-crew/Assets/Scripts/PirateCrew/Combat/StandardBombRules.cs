@@ -11,17 +11,17 @@ namespace PirateCrew.Combat
     /// 「点哪把都是它」——武器面板/武器栈/WeaponId 只是选择外壳，入场的弹体行为由本类唯一规定。
     ///
     /// 【数值来源】一切可调数值单源引用 <see cref="BalanceConfig.Defaults"/>，
-    /// 本类不另立第二份真值；引擎换算（px→世界单位、FlashSpeedScale）留在
+    /// 本类不另立第二份真值；引擎换算（px→米、FlashSpeedScale）留在
     /// <c>Battle/ProjectileProfile</c>（Battle → Combat 单向依赖，本类不反向引用）。
     ///
-    /// 【提案/待定】标准炸弹口径的占位空壳期数值见 Defaults 对应常量的标注；
-    /// 重做批次裁决后逐值替换，改动只发生在 Defaults 一处。
+    /// 【提案/待定】标准炸弹口径的占位数值见 Defaults 对应常量的标注；
+    /// 武器重做定稿后逐值替换，改动只发生在 Defaults 一处。
     /// </summary>
     public static class StandardBombRules
     {
         /// <summary>
         /// 弹体碰撞半尺寸（Flash px）。AABB 全表普遍 7–16px，取 8px 档（沿用弹体兜底口径，
-        /// <b>【提案/待定：标准炸弹口径，占位空壳期数值】</b>）。
+        /// <b>【提案/待定：标准炸弹口径，占位数值】</b>）。
         /// </summary>
         public const float HalfSizePixels = 8f;
 

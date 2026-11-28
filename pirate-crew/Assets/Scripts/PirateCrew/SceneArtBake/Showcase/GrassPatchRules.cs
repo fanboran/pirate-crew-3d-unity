@@ -17,7 +17,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     /// </summary>
     public static class GrassPatchRules
     {
-        /// <summary>亮斑特征尺度（世界单位；对应原版 _Noise2Scale 的低频档）。</summary>
+        /// <summary>亮斑特征尺度（米；对应原版 _Noise2Scale 的低频档）。</summary>
         public const float LightPatchSize = 5.5f;
 
         /// <summary>暗斑特征尺度（更碎一档；对应 _Noise3Scale 的高频档）。</summary>

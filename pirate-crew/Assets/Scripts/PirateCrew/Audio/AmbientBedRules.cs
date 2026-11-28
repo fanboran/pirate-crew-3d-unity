@@ -44,10 +44,10 @@ namespace PirateCrew.Audio
             new AmbientBedLayer(SfxId.BedPad, 0.90f, "垫底"),
         };
 
-        /// <summary>镜头离场中心这个距离之内不衰减（世界单位）。</summary>
+        /// <summary>镜头离场中心这个距离之内不衰减（米）。</summary>
         public const float NearDistance = 40f;
 
-        /// <summary>镜头离场中心超过这个距离后不再继续衰减（世界单位）。</summary>
+        /// <summary>镜头离场中心超过这个距离后不再继续衰减（米）。</summary>
         public const float FarDistance = 140f;
 
         /// <summary>距离衰减的下限增益（轻微衰减而非静音）。</summary>
@@ -130,7 +130,7 @@ namespace PirateCrew.Audio
     /// 环境底床的可调混音（每层音量 + 鸟鸣触发间隔）。纯 C#，可在无头验证台断言。
     ///
     /// 【为什么单独一个类】三层的权重与鸟鸣频率是「手感参数」，会随听觉验收反复改；
-    /// 放在可测的值对象里，AudioService 只负责读它、不再散落常量。
+    /// 放在可测的值对象里，AudioService 只负责读它，常量不散落。
     /// </summary>
     public sealed class AmbientBedMix
     {

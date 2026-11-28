@@ -28,10 +28,10 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 标准投掷模组的纯规则层（无头可测）。
     ///
-    /// 【米制重立（创始人裁决 2026-10-03）】投掷初速与重力为**米制常量**，本类是唯一真源：
+    /// 【米制重立（创始人裁决）】投掷初速与重力为**米制常量**，本类是唯一真源：
     /// <see cref="MaxLaunchSpeed"/> / <see cref="LaunchGravityY"/> / <see cref="ThrowOriginHeight"/>
     /// 全工程禁止第二处字面量（Physics.gravity、弹体重力、预览积分全部引用这里）。
-    /// 旧 Flash 换算口径（0.25 系数 / twangMax / FlashSpeedScale / 固定 ThrowLift）已退役，
+    /// 旧 Flash 换算口径（0.25 系数 / twangMax / FlashSpeedScale / 固定 ThrowLift）不适用于投掷链；
     /// 爆炸域的 px 换算（LevelGeometry.PixelsToUnits 等）属武器数值域，保留至武器系统重做。
     ///
     /// 【数值推导（全部【提案/待定】，实机手感验收后定案）】

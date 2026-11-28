@@ -6,11 +6,11 @@ namespace PirateCrew.Rendering.Pixelart
     /// <summary>
     /// **像素化物体材质的唯一配方**（运行时版）：本路径所有"该长什么样"的逐物体参数都在这里，
     /// 编辑器侧的装配器与运行期创建材质的各处（站面 / 海面 / 弹体 / 观察台派生件）**都调它**——
-    /// 参数各写一份的后果本仓踩过：场景里是一套色带档数、运行期造的是另一套，
+    /// 参数各写一份会让场景里是一套色带档数、运行期造的是另一套，
     /// 出图与实机观感对不上还查不出来。
     ///
     /// 【本体 shader】一律 <see cref="RenderGlobals.ToonLitShaderName"/>（全分辨率前向 ToonLit）：
-    /// 材质直接带现役配方，运行时不再换装。配方 = 底色 / 色带档数 / 抖动 / 影调乘色 /
+    /// 材质直接带现役配方，运行时不做换装。配方 = 底色 / 色带档数 / 抖动 / 影调乘色 /
     /// 边缘光 / 像素块归属，派生规则见 <see cref="ToonRecipeFor"/> 与 <see cref="ApplyToonRecipe"/>。
     ///
     /// 【为什么放在运行时程序集】游戏本体在**运行期**造材质（`OceanRig` 的海面、弹体），
@@ -23,16 +23,16 @@ namespace PirateCrew.Rendering.Pixelart
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 色带档数默认值 = **4**（创始人 2026-09-29 裁决，由调试场定档带入正式装配；前值 3）。
+        /// 色带档数默认值 = **4**（由调试场定档带入正式装配）。
         /// 大平面的刻意降档（地面 2 档 / 海面 2 档）由装配器显式传参覆盖，不受本默认影响。
         /// </summary>
         public const float DefaultBandCount = 4f;
 
         /// <summary>
-        /// 抖动默认 = **Bayer 4×4、幅度 0.21**（创始人 2026-09-30 定值：撕边质感保留、压住
-        /// 「整个亮面棋盘格」的观感；同日曾定 0.5，但旧施加式下 0.5 实际超过量化边界间距的一半，
-        /// 相邻翻转带互相重叠、全表面处处翻档——幅度单位已重定标为「强度 1 = ±0.5 个量化边界
-        /// 间距」）。分离观感若再现，逐关/逐材质走面板与装配器参数微调，不再动全仓默认。
+        /// 抖动默认 = **Bayer 4×4、幅度 0.21**：撕边质感保留、压住「整个亮面棋盘格」的观感。
+        /// 幅度单位是「强度 1 = ±0.5 个量化边界间距」——0.5 会超过量化边界间距的一半，
+        /// 相邻翻转带互相重叠、全表面处处翻档。分离观感若再现，逐关/逐材质走面板与装配器参数微调，
+        /// 不动全仓默认。
         /// </summary>
         public const float DefaultDitherStrength = 0.21f;
 
@@ -107,7 +107,7 @@ namespace PirateCrew.Rendering.Pixelart
         public const float CreaseBrightLightness = 0.5f;
 
         /// <summary>
-        /// 棱线自动分档（创始人 2026-11-27 定）：亮色材质提亮、暗色材质压暗——亮面上压暗的线
+        /// 棱线自动分档：亮色材质提亮、暗色材质压暗——亮面上压暗的线
         /// 读作污渍，暗面上提亮的线读作划痕，各取读得顺的那一种。按材质底色判，不按屏幕上的
         /// 明暗判（白云的背光面是暗的，它的棱线仍该是提亮的）。
         ///
@@ -144,8 +144,8 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>
         /// 按材质角色定像素块归属优先级（<see cref="OutlinePriorityGround"/> /
         /// <see cref="OutlinePriorityDefault"/> / <see cref="OutlinePrioritySmall"/>）。
-        /// 旧链留档的 <c>_Priority</c> 不能当依据——工厂给所有材质默认填 1（"可行走地面"），
-        /// 从没真分过地面；唯一有信息量的是 0（剪影贴片），由调用方经
+        /// 留档的 <c>_Priority</c> 不能当依据——工厂给所有材质默认填 1（"可行走地面"），
+        /// 并不区分地面；唯一有信息量的是 0（剪影贴片），由调用方经
         /// <paramref name="legacyCutout"/> 传入。角色按材质名判（美术命名约定），
         /// 判错的逐材质在面板改 <c>_OutlinePriority</c> 覆盖即可。
         /// </summary>
@@ -186,7 +186,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 光滑度一身二任（高光大小 + 强度，光滑度 0 = 无高光），所以这一项也是"要不要高光"的开关。
         /// </summary>
         /// <summary>
-        /// 角色高光总开关。当前为 **false（全材质哑光）**：金属件是生锈的、岛屿与化工厂不再区分
+        /// 角色高光总开关。当前为 **false（全材质哑光）**：金属件是生锈的、岛屿与化工厂不区分
         /// 材质反光；角色规则（金属 1/0.8、玻璃水晶 0.5、岩石 0.05/0.2）保留在下方，要恢复时改这里。
         /// </summary>
         public static readonly bool EnableRoleSpecular = false;
@@ -293,15 +293,15 @@ namespace PirateCrew.Rendering.Pixelart
         ///   <item>`_RimLightColor` = 默认关（A = 0）；只有 <see cref="RimLightAllowedFor"/> 登记的特定物品收到白 × 0.5；</item>
         ///   <item>`_OutlinePriority` = 像素块归属优先级（地面让位 / 普通 / 细小物体，
         ///         按材质名见 <see cref="OutlinePriorityFor"/>；<paramref name="priority"/> &lt; 0.5
-        ///         按旧链"遮挡物"口径归细小物体档）；</item>
+        ///         按"遮挡物"口径归细小物体档）；</item>
         ///   <item>`_NoOutline` = 1 当材质名命中 <see cref="NoOutlineFor"/> 或
-        ///         <paramref name="outlinePixels"/> ≤ 0（旧链用 0 描边宽表达"本件不出线"）；</item>
+        ///         <paramref name="outlinePixels"/> ≤ 0（0 描边宽 = 本件不出线）；</item>
         ///   <item>`_Smoothness` / `_Metallic` = 传入值，**默认 0（高光关、非金属）**：
         ///         大平面上高光带会随相机方位整档翻面，只给金属件显式传非零值；</item>
         ///   <item>`renderQueue` = 2000（不透明几何，前后只靠深度测试）。</item>
         /// </list>
         /// <paramref name="aaScale"/> 只为保持对外签名而保留：它原是单元着色链的连通域降档门控，
-        /// PostLine 没有这条数据通路，不再写入任何属性。
+        /// PostLine 没有这条数据通路，不写入任何属性。
         /// </summary>
         public static void Configure(Material material, Color albedo,
             float bandCount = DefaultBandCount, float outlinePixels = DefaultOutlinePixels,
@@ -318,7 +318,7 @@ namespace PirateCrew.Rendering.Pixelart
             material.SetColor(MaterialProps.RimLightColor, rimLightColor
                 ?? (RimLightAllowedFor(material.name) ? RimLightOn : RimLightOff));
 
-            // 旧链 _Priority = 0 是"遮挡物/剪影贴片"，映射到细小物体档。
+            // priority < 0.5 = 遮挡物/剪影贴片，归细小物体档。
             material.SetFloat(MaterialProps.OutlinePriority,
                 OutlinePriorityFor(material.name, legacyCutout: priority < 0.5f));
             material.SetFloat(MaterialProps.NoOutline,
@@ -334,7 +334,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>
         /// 从源材质里取一个"当 albedo 用"的颜色。优先 `_BaseColor`（URP Lit / PirateSurface / 本路径），
         /// 其次 `_Color`（内置着色器），最后 `_BaseColorA`——本仓的 `PirateCrew/PirateSurface` 把三档色
-        /// 写在 `_BaseColorA/B/C` 上，只看第一个会整类落空（这是实测踩过的坑）。
+        /// 写在 `_BaseColorA/B/C` 上，只看第一个会整类落空。
         /// </summary>
         public static bool TryGetAlbedo(Material source, out Color albedo)
         {
@@ -365,7 +365,7 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         // ------------------------------------------------------------------
-        // Toon 换底配方（材质本体 PostLineToonLit：配方烘焙进资产，运行时不再换装。
+        // Toon 换底配方（材质本体 PostLineToonLit：配方烘焙进资产，运行时不做换装。
         // 派生规则：抖动取旧材质的强度，云体收到 CloudBodyDitherStrength；旧强度为 0 的保持关）。
         // ------------------------------------------------------------------
 

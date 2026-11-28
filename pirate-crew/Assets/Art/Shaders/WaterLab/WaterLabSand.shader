@@ -1,5 +1,5 @@
 // ============================================================================
-// WaterLabSand.shader —— 沙面复刻（I2）：Lit_Sand PS @34958 逐指令直译。
+// WaterLabSand.shader —— 沙面复刻：Lit_Sand PS @34958 逐指令直译。
 //
 // 【真值源（禁止拟合）】
 //   PS = Lit_Sand@34958.ps_5_0（144 实指令 + ret，5 采样）
@@ -7,23 +7,21 @@
 //   逐指令表与档案修正：external/sandcastle-ref/rt/reports/D-sand.md（下称「D 表」）
 //   可集成底稿：同目录 D-sand.hlsl（本文件按它落笔，注释「PS:n」= 反汇编行号）
 //
-// 【I2 变更】焦散换真身（烘焙 Texture3D 256×256×64 R8，半相位交叉淡化采样，D 表§1/§2.3
-//   段 A/B）——细节法线散度程序焦散退役；删 _Sparkle* 哈希闪沙（D 表§5-3：原作无独立闪沙，
-//   「闪」即焦散项本身，干沙 gate=0）；沙色改 Carbonate 预设下发（D 表§4.2，.mat 旧值作废）；
-//   坡度只门控焦散不暗化 albedo（D 表§2.4 修正③）；深水沙变体按 @57462+@85014 直译（σ≡0）。
+// 【焦散与沙色】焦散 = 烘焙 Texture3D 256×256×64 R8，半相位交叉淡化采样（D 表§1/§2.3
+//   段 A/B）；原作无独立闪沙，「闪」即焦散项本身，干沙 gate=0（D 表§5-3）；
+//   沙色 = Carbonate 预设（D 表§4.2）；坡度只门控焦散不暗化 albedo（D 表§2.4）；
+//   深水沙变体按 @57462+@85014 直译（σ = cb0[132] R 抓帧真值）。
 //
-// 【A 流变更（GI 消费端闭合）】段 G 环境项换 E 流 idiom：
-//   indirect = albedo × lerp(unity_AmbientSky, giVoxels, inDomain)
+// 【段 G 环境项（GI 消费端）】indirect = albedo × lerp(unity_AmbientSky, giVoxels, inDomain)
 //   （E 报告 rt/reports/E-gi-pipeline.md §1.3③，Lit_Sand@34958.ps:102-113 逐指令；
-//   t2 正身 = giVoxels 全局纹理（BlurGi 输出，Gi.cs:186），cb0[40] = unity_AmbientSky——
-//   I2 的 _AmbientColor 平色近似与 _DomainTintFallback 占位随本段退役）。
-//   另新增 Voxelizer pass（体素化 rgb/w 来源，见该 pass 注释）。
+//   t2 正身 = giVoxels 全局纹理（BlurGi 输出，Gi.cs:186），cb0[40] = unity_AmbientSky）。
+//   Voxelizer pass 提供体素化 rgb/w（见该 pass 注释）。
 //
 // 【本仓解析场（D 表§5-7/§5-13 登记）】原作流速/水位/水深/22bit 场全由渲染缓冲逐顶点供，
-//   本仓无渲染缓冲层——水位场以 η−ground 解析等价（B 流快照对账），水位深度 = max(η−ground,0)，
+//   本仓无渲染缓冲层——水位场以 η−ground 解析等价（快照对账），水位深度 = max(η−ground,0)，
 //   可见水深 = max(水位−0.05, 0)（5cm 水膜，同原作 VS o4.w 口径）。
 //
-// 【pass 布局】共用代码在 SubShader 级 HLSLINCLUDE（A 流为第二个 pass 复用同一着色链）；
+// 【pass 布局】共用代码在 SubShader 级 HLSLINCLUDE（第二个 pass 复用同一着色链）；
 //   ForwardLit 恒为第 0 个 pass（装配侧按默认 pass 消费，勿改顺序）。
 // ============================================================================
 
@@ -33,8 +31,8 @@ Shader "PirateCrew/WaterLab/Sand"
     {
         // 【三色 = Carbonate 预设（SandType.Carbonate=type0）】D 表§4.2 从 Refs 裸字节
         // 恢复的 linear 序列化值；主菜单跑该预设（Sand 材质序列化 sandColor 与
-        // type0.color 逐位相同）。Linear 工程 Color 属性会被再 gamma 一次（交接§6 陷阱），
-        // 故用 Vector 下发、物理量原样直达。旧 _DrySandColor/_WetSandColor 头图反定值作废。
+        // type0.color 逐位相同）。Linear 工程 Color 属性会被再 gamma 一次，
+        // 故用 Vector 下发、物理量原样直达。
         _SandColorDry    ("沙基色 cb0[127]（Carbonate 预设 color，linear 值）", Vector) = (0.9255, 0.8863, 0.7255, 1)
         _SandColorWet    ("湿沙色 cb0[129]（预设 wetColor，湿/干比 ≈0.85/0.86/0.89）", Vector) = (0.7890, 0.7592, 0.6476, 1)
         _SandColorThird  ("第三色 cb0[130]（预设 color2，水侧场×20 混入）", Vector) = (0.8353, 0.8078, 0.6902, 1)
@@ -52,11 +50,9 @@ Shader "PirateCrew/WaterLab/Sand"
         // 显示链曝光因子（本仓 LDR 直出链的补偿旋钮，非原作项）
         _LightScale      ("显示链曝光因子", Range(0.2, 3.0)) = 1.0
 
-        // 【A 流退役】_DomainTintFallback/_AmbientColor 两占位删除：域 tint 回退 = cb0[40]
-        //   正身 unity_AmbientSky（URP 每相机上传 RenderSettings.ambientSkyColor，与原作
-        //   SetupPerFrameShaderConstants 同源，E 报告 §1.1），域内 = giVoxels 采样——
-        //   见 HLSLINCLUDE 的 WaterLabGiAmbient。装配侧对这两属性的 SetColor 变为惰性
-        //   no-op（材质 Set 缺失属性静默忽略），WaterLabSetup.cs 清理归 B 流。
+        // 域 tint 回退 = cb0[40] 正身 unity_AmbientSky（URP 每相机上传 RenderSettings.ambientSkyColor，
+        // 与原作 SetupPerFrameShaderConstants 同源，E 报告 §1.1），域内 = giVoxels 采样——
+        // 见 HLSLINCLUDE 的 WaterLabGiAmbient。
         // 太阳色 cb0[125]（默认值 = level0 SunLight 序列化色；其模长乘进焦散强度 PS:77-79）
         _SunTint         ("太阳色（level0 SunLight）", Color) = (1.0, 0.9709, 0.9403, 1.0)
 
@@ -99,18 +95,18 @@ Shader "PirateCrew/WaterLab/Sand"
         TEXTURE2D(_WaterLabSandMap);   SAMPLER(sampler_WaterLabSandMap);
         TEXTURE3D(_CausticsTex);       SAMPLER(sampler_CausticsTex);
 
-        // ---- GI 输入（A 流）----
+        // ---- GI 输入 ----
         // giVoxels 全局纹理（名字面 = 原作 SetGlobalTexture("giVoxels", giVoxelsBlurred)，
         // Gi.cs:186；ReplicaGiSystem.Render 每帧发布）＝ BlurGi 的模糊输出，双线性 + Clamp
         // （RT 创建参数见 ReplicaGiSystem.NewVoxelRT）。
         TEXTURE2D(giVoxels); SAMPLER(sampler_giVoxels);
-        // 域掩码 uniform（I3a 发布，ReplicaGiSystem.PushConstants）：
+        // 域掩码 uniform（ReplicaGiSystem.PushConstants 发布）：
         //   g_GiDomainMin = (−15,0,−15)、g_GiDomainSize = (30,0,30)（WaterLabRules.DomainSize）。
         float4 g_GiDomainMin;
         float4 g_GiDomainSize;
 
-        // 地面/水位场编码（I7）：e×5−3，量程 [−3,2] 在干沙丘顶 2.6 m 处饱和——
-        // 扩量程跨 Ocean shader 域，由协调者集成轮统一改（I7 偏差注记），沙侧解码保持现行。
+        // 地面/水位场编码：e×5−3，量程 [−3,2] 在干沙丘顶 2.6 m 处饱和——
+        // 扩量程跨 Ocean shader 域，需两侧同改，沙侧解码保持现行。
         float DecodeGround(float e) { return e * 5.0 - 1.0; }
 
         float2 WorldToDomainUv(float3 worldPos)
@@ -119,7 +115,7 @@ Shader "PirateCrew/WaterLab/Sand"
         }
 
         // ------------------------------------------------------ GI 环境项 --
-        // E 流 idiom（E 报告 rt/reports/E-gi-pipeline.md §1.3③，四消费 shader 同构；
+        // E 报告 idiom（rt/reports/E-gi-pipeline.md §1.3③，四消费 shader 同构；
         // Lit_Sand@34958.ps:102-113）。返回 lerp(unity_AmbientSky, giVoxels, inDomain)：
         //   PS:103  div  world.xz / beachSize.xz
         //   PS:104  add_sat +0.5                          → uv ∈ [0,1]
@@ -131,7 +127,7 @@ Shader "PirateCrew/WaterLab/Sand"
         // ConvertSRGBToActiveColorSpace(RenderSettings.ambientSkyColor)
         // （URP 14 UniversalRenderPipeline.cs:1695）＝原作上传路径同源（E 报告 §1.1 表
         // SetupPerFrameShaderConstants 行）；主菜单固定时刻 t=1/3 的 ambientSkyColor 定值
-        // 由装配侧 RenderSettings 承担（H 流定案）。
+        // 由装配侧 RenderSettings 承担。
         float3 WaterLabGiAmbient(float3 worldPos)
         {
             float2 center = g_GiDomainMin.xz + g_GiDomainSize.xz * 0.5;  // 域中心（原作=原点）
@@ -232,7 +228,7 @@ Shader "PirateCrew/WaterLab/Sand"
             return OUT;
         }
 
-        // 着色主体（A 流：段 A–G 全链，两 pass 共用）。返回 albedo×(直射×阴影×水柱
+        // 着色主体（段 A–G 全链，两 pass 共用）。返回 albedo×(直射×阴影×水柱
         // + 天光第二灯) + albedo×lerp(unity_AmbientSky, giVoxels, inDomain)——显示链
         // 补偿（_LightScale）与输出通道由各 pass 自行落。
         float3 SandShade(Varyings IN)
@@ -267,7 +263,7 @@ Shader "PirateCrew/WaterLab/Sand"
             // causticsVal = len(太阳色) × exp(−1.731234×可见水深) × 体采样。
             // 「闪沙」不存在——本项即原档案误读的闪沙（D 表§2.4 修正②/§5-3）。
             float causticsVal = length(_SunTint.rgb)
-                              * exp2(-1.731234 * visibleDepth)  // exp2 语义（X 流复核）：e^(−1.2·d)
+                              * exp2(-1.731234 * visibleDepth)  // exp2 语义（X-exp2.md）：e^(−1.2·d)
                               * caustics;
 
             // ---- 段 C/D：干/湿/第三色（PS:81-93）----
@@ -281,7 +277,7 @@ Shader "PirateCrew/WaterLab/Sand"
             // 深度代位场海区恒饱和 → 水下 albedo 错落第三色 (G/B=湿沙 51%/39%，中水
             // G−55%/B−63% 主源）。22bit 场身份 B/E 终审前**钳 0 挂起第三色 lerp**，
             // 禁止用深度族代位（透射链无罪：σ exp2 已在原作数据复核、B 绝对量闭合 1%）。
-            albedo = lerp(albedo, _SandColorThird.rgb, 0.0 /*saturate(waterDepth*20) 代位作废*/); // PS:91-93
+            albedo = lerp(albedo, _SandColorThird.rgb, 0.0 /*深度代位不成立，钳 0*/); // PS:91-93
 
             // ---- 段 D：白噪声调制 albedo（PS:94-99；干湿皆在，无时间项）----
             albedo += 0.2 * ny * (albedo * ((2.0 * sandMap.r) - 1.0));           // PS:94,96-99
@@ -301,7 +297,7 @@ Shader "PirateCrew/WaterLab/Sand"
             // column = exp(−0.721348×场)——场=逐像素 22bit 水侧场双线性（§5-7）。
             // 【同 L3-water §2.3#2】原作场海区 ≈0 → column ≈1（不衰减）；深度代位海区
             // e^(−0.5d) 多衰 10–22%。22bit 终审前短期**钳 1**（与第三色钳 0 成对）。
-            float column = 1.0 /*exp2(-0.721348 * waterDepth) 代位作废*/;
+            float column = 1.0 /*深度代位不成立，钳 1*/;
             // dot(N,−太阳方向)（PS:167-169）；_WaterLabSunDir 指向太阳，零向量兜底与装配器同向
             float3 sunRaw = _WaterLabSunDir.xyz;
             float3 sunDir = (dot(sunRaw, sunRaw) < 0.25)
@@ -319,8 +315,7 @@ Shader "PirateCrew/WaterLab/Sand"
             // 原作合成 = albedo×(直射×阴影×水柱 + 第二灯) + albedo×lerp(cb0[40], t2.rgb, inDomain)
             //   （D 表§2.4-5 + E 报告 §1.3③：t2 正身 = giVoxels（BlurGi 输出），
             //   cb0[40] = unity_AmbientSky；PS:113 mad o0.xyz, albedo×direct + r2×albedo）。
-            // 【A 流退役】_AmbientColor 平坦近似与 _DomainTintFallback 占位删除——域外回退
-            //   就是 WaterLabGiAmbient 的 unity_AmbientSky 分支。
+            // 域外回退 = WaterLabGiAmbient 的 unity_AmbientSky 分支。
             return albedo * (light + WaterLabGiAmbient(IN.positionWS));
         }
         ENDHLSL
@@ -357,11 +352,11 @@ Shader "PirateCrew/WaterLab/Sand"
 
         // ------------------------------------------------------ 体素化 pass --
         // 【GI-calib 定案（rt/reports/GI-calib.md §2/§7）】原作顶视第三程序段正身 =
-        // Voxelizer（VS@73626 L34-170 + PS@79502..85014；旧"深水变体"命名作废——K 裁决
-        // 在 ForwardLit 关它是正确的，但该代码本属此 pass）：
+        // Voxelizer（VS@73626 L34-170 + PS@79502..85014；在 ForwardLit 关它是正确的，
+        // 但该代码本属此 pass）：
         //   * 顶点抬升：positionWS.y = ground + max(η−ground−0.05, 0)（抬到水面−5cm）；
         //   * albedo o3 = lerp(干沙色, 4·waterColor·exp2(−8.65617·σ·col), min(10·col,1))，
-        //     σ=cb0[132]=(0.9930,0.1754,0.0558) 逐通道（R2 实读；σ≡0 旧案已翻）；
+        //     σ=cb0[132]=(0.9930,0.1754,0.0558) 逐通道（R2 实读）；
         //   * 无焦散/无沙噪声/无干湿第三色带（Voxelizer 段无 Texture3D dcl 实证）；
         //   * 光照 = 水面法线（原作 waterCells[offset0]，本仓 η 梯度解析，平水 (0,1,0)）
         //     直射×阴影 + 第二灯 + GI 反馈（WaterLabGiAmbient）；
@@ -411,7 +406,7 @@ Shader "PirateCrew/WaterLab/Sand"
             {
                 // 水面法线：η 梯度解析（原作 waterCells[offset0] 的本仓等价；平水 (0,1,0)）
                 float2 uv = WorldToDomainUv(IN.positionWS);
-                const float texel = 1.0 / 512.0;   // 水场 512²（B 流：5.86 cm/格）
+                const float texel = 1.0 / 512.0;   // 水场 512²（5.86 cm/格）
                 float etaC = DecodeGround(SAMPLE_TEXTURE2D(_WaterLabHeightTex, sampler_WaterLabHeightTex, uv).r);
                 float etaX = DecodeGround(SAMPLE_TEXTURE2D(_WaterLabHeightTex, sampler_WaterLabHeightTex, uv + float2(texel, 0)).r);
                 float etaZ = DecodeGround(SAMPLE_TEXTURE2D(_WaterLabHeightTex, sampler_WaterLabHeightTex, uv + float2(0, texel)).r);

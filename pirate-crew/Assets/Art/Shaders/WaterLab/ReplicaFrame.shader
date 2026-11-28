@@ -1,6 +1,6 @@
 // ============================================================================
 // ReplicaFrame.shader —— Sandcastle Lit/Base（sa0 pid600，Frame 白模材质）的移植
-// （I5a 可选件）。Frame 不属于 Borders 三件套（H 报告 §1.1）：1.23×1.23 平面网格
+// （可选件）。Frame 不属于 Borders 三件套（H 报告 §1.1）：1.23×1.23 平面网格
 // （sa0 pid398）+ Lit/Base 受光白模。
 //
 // 【反汇编依据】external/sandcastle-ref/rt/out/Borders/Lit_Base@654.vs_5_0.hlslasm
@@ -12,7 +12,7 @@
 //            uv.xy, ref=uv.z)，ref∉[0,1] 恒 1 —— 与 ReplicaSkybox 同款矩阵，
 //            即管线全局 _MainLightWorldToShadow（见 ReplicaSkybox 文件头的语义
 //            修正说明）；URP 等价 = MainLightRealtimeShadow（TODO 同款：级联与
-//            单矩阵有差，L2 对账前记此差）。
+//            单矩阵有差，对账前记此差）。
 //   lit    = sat(N·−sunDirection)·sunColor·shadow + sat(N·−moonDirection)·moonColor
 //            （@27222 #27-38；阴影只乘太阳项）
 //   o.rgb  = sat(顶点色)·lit + sat(顶点色)·ambient(cb0[40])   （#39-44）
@@ -20,8 +20,8 @@
 //
 // 【未移植变体（TODO）】Lit/Base 共 4 pass，另有 GI 体素变体（@28354：
 //   worldXZ/cb0[116].xz 采 giVoxels、按沙盘 bounds 掩码混合）与波影×阴影全变体
-//   （@29922：exp2(−0.721348·水量)×阴影 只乘太阳）——体素 GI 归 I3（E 流
-//   E-gi-pipeline.md 出报告后统一接），本 shader 先落 @27222 结构。
+//   （@29922：exp2(−0.721348·水量)×阴影 只乘太阳）——体素 GI 变体见 E-gi-pipeline.md，
+//   尚未接入；本 shader 落 @27222 结构。
 //
 // 【符号约定】_WaterLabSunDir 指向太阳（= −原作 sunDirection），N·L 直接用它；
 //   月亮方向走 property（光传播方向语义，与原作槽一致），菜单月黑光禁用。
@@ -77,7 +77,7 @@ Shader "PirateCrew/WaterLab/ReplicaFrame"
 
             // 实验台全局（WaterLabSimulation.PublishSunDir 发布，指向太阳）
             float4 _WaterLabSunDir;
-            // WaterLab 复刻全局族（I1/I5 统一下发；t=1/3 真值 (1,0.940429,0.872353)）
+            // WaterLab 复刻全局族（统一下发；t=1/3 真值 (1,0.940429,0.872353)）
             float4 _WaterLabSunColor;
 
             struct Attributes
@@ -134,8 +134,8 @@ Shader "PirateCrew/WaterLab/ReplicaFrame"
 
         // ================================================================
         // ShadowCaster。Lit/Base 无 structure.json 记录，原作 4 pass 逐 pass 角色
-        // 未核对（H 报告只给 pass0 颜色语义）——本 pass 是 URP 常规阴影件；若 I5
-        // 对账发现 Frame 原作不投影，删本 pass 即可。
+        // 未核对（H 报告只给 pass0 颜色语义）——本 pass 是 URP 常规阴影件；若对账
+        // 发现 Frame 原作不投影，删本 pass 即可。
         // ================================================================
         Pass
         {

@@ -1,4 +1,4 @@
-// 实验水体 · 浅水方程模拟内核（W1）。
+// 实验水体 · 浅水方程模拟内核。
 //
 // 架构与公式单源：PirateCrew.WaterLab.WaterLabRules（纯 C#，harness 钉契约）；
 // 参照思路来源：Sandcastle Demo 逆向（kernel 名与常量名见
@@ -44,7 +44,7 @@
 RWStructuredBuffer<float4> _WaterA;   // x=h(水深) y=vx z=vz w=foam，WaterCells²（512²）
 RWStructuredBuffer<float4> _WaterB;
 StructuredBuffer<float> _Ground;      // 地形高程（世界 Y），GroundCells²，只读静态
-// 耦合权重场（W1，B2 定案）：512² float32 = 原作 4bit 权重/15，行主序 row=Z、与水格
+// 耦合权重场（B2 定案）：512² float32 = 原作 4bit 权重/15，行主序 row=Z、与水格
 // 同分辨率同索引。真值 = MenuWeights512.bytes（桨带 row 496..511 ramp，其余 0；B2 实测
 // 权重是静态场，4 dump 逐格一致率 1.000）；资产缺失时 C# 侧灌回退代理场（海区 1/干区 0）。
 StructuredBuffer<float> _CouplingWeights;
@@ -53,7 +53,7 @@ StructuredBuffer<float> _CouplingWeights;
 StructuredBuffer<float> _Floor;
 RWStructuredBuffer<float> _WetA;      // 湿沙 [0,1]，GroundCells²
 RWStructuredBuffer<float> _WetB;
-// Air 大气场（D 流件3）：AirCells²（32²）float4，x=水汽。原作 Air 层只在 Init 派发
+// Air 大气场：AirCells²（32²）float4，x=水汽。原作 Air 层只在 Init 派发
 // Initialization（恒初值 0，Air.Run 为空不步进），本缓冲灌该初值后恒定；Water 侧逐格
 // 双线性采样喂蒸发式（结构对齐原作 UpdateAmount 首段的水汽采样）。
 RWStructuredBuffer<float4> _AirCells;
@@ -63,8 +63,8 @@ RWTexture2D<float4> _WaterLabHeightTex; // 输出：R=η(编码) G,B=法线xz(�
 RWTexture2D<float4> _WaterLabCausticTex; // 输出：R=焦散拉普拉斯（带符号，凹聚正/凸散负；与渲染 shader 全局同名）
 RWTexture2D<float> _WaterLabWetTex;     // 输出：R=湿沙（与渲染 shader 全局同名）
 
-// 白水粒子（W4，对标 Whitewater：泡沫场实例化，Compact 写 drawList、End 写 drawArgs）
-// 【I9】池 w 语义改原作正身：w = age 秒（D-whitewater.hlsl L22/L26：原作池 float4
+// 白水粒子（对标 Whitewater：泡沫场实例化，Compact 写 drawList、End 写 drawArgs）
+// 【池 w 语义】w = age 秒（D-whitewater.hlsl L22/L26：原作池 float4
 // w=age 秒，VS 的尺寸/alpha 曲线都以秒龄为自变量）。0 = 死/未诞生标记（与初始
 // 零缓冲同值），Update/Compact 以 w≤0 跳过。
 RWStructuredBuffer<float4> _WWPos;   // xyz=世界坐标 w=age 秒，容量 _WwCapacity（缓冲环）
@@ -98,7 +98,7 @@ float _WaveAmplitude;        // max(0.01, saturate(playTime×0.05)×0.2)，CPU �
 float _TideClampMin;         // clamp(wave·sin(playTime), −0.5, +∞) 的下钳
 float _TideMinAmount;        // max(level−floor+wave, 0.05) 的 5 cm 结合水下限
 // 蒸发水汽衰减字面量（原作 UpdateAmount 0.721348；DXBC exp2 语义 = e^(−0.5·湿度)，
-// X-exp2.md 修正——旧版误用自然 exp）
+// X-exp2.md）
 const float EvaporationHumidityDecay = 0.721348;
 
 float _BreakingSteepness;   // H/h 破碎阈值（0.78，Miche 准则工程版）
@@ -130,7 +130,7 @@ float _WwMinDepth;
 float4 _WwFrustumPlanes[6];
 float _WwFrustumOverscan;
 
-// ---- 活沙 Ground（D 流件1，公式单源 WaterLabRules.GroundSim；CPU 参考同式）----
+// ---- 活沙 Ground（公式单源 WaterLabRules.GroundSim；CPU 参考同式）----
 // 场 float4：x=height（沙面+障碍总高，t0=groundHeight 快照，渲染语义）
 //           y=vx z=vz（活沙速度场） w=sediment（悬沙）。ping-pong 双缓冲。
 RWStructuredBuffer<float4> _GroundA;
@@ -142,8 +142,8 @@ Texture2D<float> _ObstacleMap;
 SamplerState sampler_ObstacleMap;  // Unity 命名约定自动绑定点/双线性（按材质 Wrap/Filter 设置）
 RWTexture2D<float> _ObstacleMapRW; // 同一张 RT 的 UAV 绑定（ObstacleInit 一次性写入）
 StructuredBuffer<float> _ObstacleInit; // 256² float32（ObstacleInit kernel 一次性搬进纹理）
-// 地形输出纹理（渲染 shader 采样：R=(h+1)/5 编码，与旧静态 Texture2D 同编码式）。
-// 从静态改为每帧由 GroundOutput 从活沙场写（快照 t0 为初值、演化后上屏）。
+// 地形输出纹理（渲染 shader 采样：R=(h+1)/5 编码）。每帧由 GroundOutput 从活沙场写
+//（快照 t0 为初值、演化后上屏）。
 RWTexture2D<float4> _WaterLabGroundTex;
 
 // 活沙参数（全部按 WaterLabRules 下发；真值 D-sand.md §4.2 Carbonate 预设）
@@ -236,13 +236,12 @@ float BorderDistance(int2 c)
 
 // ---- kernel：UpdateAmount（每帧一次，原地）----
 // 原作顺序：蒸发（采 airCells 水汽）→ obstaclesMap 泵 → 潮位松弛。
-// 【W1，B2 逐指令移植】target = max(level − floor + clamp(amp·sin(playTime), −0.5, +∞), 0.05)
+// 【逐指令移植】target = max(level − floor + clamp(amp·sin(playTime), −0.5, +∞), 0.05)
 // （floor = _Floor 预计算模糊场）；松弛 `h += (w/15)·(target−h)`——每帧一次的比例，
 // 不乘 dt。权重 w/15 逐格读 _CouplingWeights（原作 dword3 bits28..31 的运行时实测场，
 // 只桨带 row 496..511 有 ramp、海区恒 0：海区是自由 SWE 场，不被潮位目标钉住）。
-// 旧「初始淹没满耦代理」（(g<SeaLevel) 满耦选择）已删除——L1 海区 p99=0.265 的主因。
-// 【D 流件2/件3】泵按 §9 逐式落地（obstaclesMap 门控 + 0.15·sin 正弦）；蒸发改 Air
-// 场驱动 + exp2 语义（X 流修正：exp2(−0.721348·湿度) = e^(−0.5·湿度)）。
+// 【泵与蒸发】泵按 §9 逐式落地（obstaclesMap 门控 + 0.15·sin 正弦）；蒸发按 Air
+// 场驱动 + exp2 语义（X-exp2.md：exp2(−0.721348·湿度) = e^(−0.5·湿度)）。
 [numthreads(8, 8, 1)]
 void SurfaceUpdate(uint3 id : SV_DispatchThreadID)
 {
@@ -276,9 +275,9 @@ void SurfaceUpdate(uint3 id : SV_DispatchThreadID)
     float target = max(tide - _Floor[i], _TideMinAmount);
 
     // 逐格耦合权重（已归一化 w/15）：h += w·(target−h)（B2 反汇编 mad 逐式）。
-    // 【干滩渗透项已删（L3-water-attrib §3#4 定案：原作 UpdateAmount 无此机制——
-    // 旧自加项以 6/s 吸干上滩 run-up 薄膜并把 h 钉在 _DryDepth 永不到 0，是岸线带
-    // 干沙直出与沙掩码 99% ≤1cm 越岸膜的主动源；退潮残片的原作行为=慢蒸发+流回）】
+    // 【不做干滩渗透项】原作 UpdateAmount 无此机制（L3-water-attrib §3#4 定案）；
+    // 渗透项会以 6/s 吸干上滩 run-up 薄膜并把 h 钉在 _DryDepth 永不到 0，是岸线带
+    // 干沙直出与沙掩码 99% ≤1cm 越岸膜的主动源；退潮残片的原作行为 = 慢蒸发 + 流回。
     h += _CouplingWeights[i] * (target - h);
 
     _WaterA[i] = float4(h, w.y, w.z, w.w);
@@ -305,11 +304,11 @@ void HeightIntegration(uint3 id : SV_DispatchThreadID)
     float4 wd = _WaterA[bd ? i - _Cells : i];
     float4 wu = _WaterA[bu ? i + _Cells : i];
 
-    // 施主选值通量（donor-upwind，W1 校正）：通量水深取**施主侧**（按界面速度符号），
-    // 不再取两侧平均——原作 HeightIntegration 反汇编按速度符号 movc 在 dC/邻格 d 之间
-    // 选值（Water_*.3.hlslasm）。旧「平均+门控」格式自由演化下边际不稳定（Σh 6 s ×64
-    // 指数爆破，W1 同相差分实锤），此前被满耦代理的每帧钳制掩盖。
-    // 原作另有 d_eq 限制器与格自速度变体，逐指令复核归核心重翻译（W1 报告遗留项）。
+    // 施主选值通量（donor-upwind）：通量水深取**施主侧**（按界面速度符号），
+    // 不取两侧平均——原作 HeightIntegration 反汇编按速度符号 movc 在 dC/邻格 d 之间
+    // 选值（Water_*.3.hlslasm）。「平均+门控」格式自由演化下边际不稳定（Σh 6 s ×64
+    // 指数爆破，同相差分实锤）。
+    // 原作另有 d_eq 限制器与格自速度变体，逐指令复核归核心重翻译（报告遗留项）。
     float dC = max(h - _DryDepth, 0.0);
     float dL = max(wl.x - _DryDepth, 0.0);
     float dR = max(wr.x - _DryDepth, 0.0);
@@ -428,8 +427,8 @@ void AdvectFoam(uint3 id : SV_DispatchThreadID)
     float h11 = _WaterA[h1.x + h1.y * _Cells].x;
     float hAdv = lerp(lerp(h00, h10, fh.x), lerp(h01, h11, fh.x), fh.y);
 
-    // 破碎生成：弗劳德数判据（质点速 > 浅水波速 ⇒ 超临界涌潮/卷破，计划书 W1 原意）。
-    // 【为什么废掉 η 曲率判据】旧式 steep = |η − 4邻均值| / h 是 **2 格曲率量**：
+    // 破碎生成：弗劳德数判据（质点速 > 浅水波速 ⇒ 超临界涌潮/卷破）。
+    // 【为什么不用 η 曲率判据】η 曲率 steep = |η − 4邻均值| / h 是 **2 格曲率量**：
     // λ=40 m 涌浪上只有 ~1e-4 量级，判据阈值 0.78 永远够不着 → 泡沫恒 0、白水粒子恒 0。
     float fr = length(w.yz) / sqrt(_Gravity * max(hAdv, _DryDepth));
     float gen = (fr > _BreakingFroude) ? (fr - _BreakingFroude) * _FoamGain * _Dt : 0.0;
@@ -511,13 +510,13 @@ void OutputField(uint3 id : SV_DispatchThreadID)
     float etaR = SampleGround(int2(min(c.x + 1, _Cells - 1), c.y) + 0.5) + max(_WaterA[ir].x - _DryDepth, 0.0);
     float etaD = SampleGround(int2(c.x, max(c.y - 1, 0)) + 0.5) + max(_WaterA[idn].x - _DryDepth, 0.0);
     float etaU = SampleGround(int2(c.x, min(c.y + 1, _Cells - 1)) + 0.5) + max(_WaterA[iup].x - _DryDepth, 0.0);
-    // 法线保持 1 格中心差分（原作同构）。曾试 2 格差分压「网格尺度碎金」——r54→r55
-    // 实测曝光无关的局部高差指标几乎不动（>60 0.12%→0.12%），碎金并非来自模拟网格
-    // 法线，故回退，避免无收益的偏离。
+    // 法线保持 1 格中心差分（原作同构）。2 格差分压不住「网格尺度碎金」：
+    // 曝光无关的局部高差指标几乎不动（>60 0.12%），碎金并非来自模拟网格
+    // 法线，故不做这种偏离。
     float dx = (etaR - etaL) / (2.0 * _CellSize);
     float dz = (etaU - etaD) / (2.0 * _CellSize);
     // 水跃（bore）前沿的相邻格水深跳变会让坡度爆表 → 法线编码饱和到 ±1 →
-    // 渲染侧法线与视线垂直、菲涅尔恒 1（整片水画成天空色，2026-10-14 实测）。
+    // 渲染侧法线与视线垂直、菲涅尔恒 1（整片水画成天空色，实测）。
     // 钳到 ±0.6：牺牲前沿一两个格的法线保住整片海面的着色。
     dx = clamp(dx, -0.6, 0.6);
     dz = clamp(dz, -0.6, 0.6);
@@ -537,7 +536,7 @@ void OutputField(uint3 id : SV_DispatchThreadID)
     _WaterLabCausticTex[c] = float4(lap, 0.0, 0.0, 1.0);
 }
 
-// ---- kernel：白水粒子（W4，对标 Whitewater：泡沫场实例化粒子，
+// ---- kernel：白水粒子（对标 Whitewater：泡沫场实例化粒子，
 //      Compact 写 drawList、End 写 drawArgs——原作 Update→Culling 同构）----
 
 // 帧首：清活粒子计数（写游标 [1] 不清——缓冲环跨步连续回卷覆盖最老粒子）
@@ -571,10 +570,10 @@ void WhitewaterSpawn(uint3 id : SV_DispatchThreadID)
     float2 jitter = (float2(r1, r2) * 2.0 - 1.0) * _CellSize;
     float2 worldXZ = -_HalfDomain + (c + 0.5) * _CellSize + jitter;
     // 原作白水 VS：worldY = max(amount−0.05, 0) + 0.02（无 floor，因为原作粒子在
-    // 沙盘局部空间；本仓是世界空间，必须补 ground）。旧式 ground + h + 0.05 比
-    // 可见水面高约 10 cm，退潮薄水膜上会浮起一条“白沫带”（r80 断带的一部分）。
+    // 沙盘局部空间；本仓是世界空间，必须补 ground）。ground + h + 0.05 比
+    // 可见水面高约 10 cm，退潮薄水膜上会浮起一条“白沫带”。
     float surface = SampleGround(c + 0.5) + max(_WaterB[i].x - _DryDepth, 0.0);
-    // 【I9】w=age 起点 0 秒（原作池语义）。age=0 时渲染侧尺寸/alpha 双零（生长曲线
+    // 【w = age 起点 0 秒（原作池语义）】age=0 时渲染侧尺寸/alpha 双零（生长曲线
     // 自零起），本步 Update 立即 += _Dt；dt=0（暂停）时生成概率同为 0，不会残留
     // age=0 的活槽。
     _WWPos[slot] = float4(worldXZ.x, surface + _WwSurfaceOffset, worldXZ.y, 0.0);
@@ -607,9 +606,8 @@ void WhitewaterUpdate(uint3 id : SV_DispatchThreadID)
     v.xyz *= damp;
     v.y += (surface + _WwSurfaceOffset - p.y) * 12.0 * _Dt;
     p.xyz += v.xyz * _Dt;
-    // 【I9】寿命 = age 秒（原作池语义，渲染侧尺寸/alpha 曲线的自变量）：超
-    // _WwLifetime 消亡，写 w=0 死标记（Compact 跳过、环槽可复用）。旧式
-    // 「剩余寿命 [0,1] 递减」会让 sat(age×10)/1−exp2(−4·age) 两条曲线自变量错档
+    // 【寿命 = age 秒】超 _WwLifetime 消亡，写 w=0 死标记（Compact 跳过、环槽可复用）。
+    // 若改用「剩余寿命 [0,1] 递减」，sat(age×10)/1−exp2(−4·age) 两条曲线自变量会错档
     // ——粒子出生即满尺寸满 alpha、随时间缩小，与原作「0.25 s 长到 10 cm」相反。
     p.w += _Dt;
     _WWVel[id.x] = v;
@@ -648,7 +646,7 @@ void WhitewaterEnd(uint3 id : SV_DispatchThreadID)
     _WWArgs[3] = 0;
 }
 
-// ================================ 活沙 Ground（D 流件1/件2）===============================
+// ================================ 活沙 Ground ================================
 //
 // 移植口径与公式出处见文件头 Ground 段注释与 WaterLabRules.GroundSim（CPU 参考同式，
 // harness 钉行为契约）。原作 5 kernel 的对应：Initialization（C# SetData 灌快照 t0，
@@ -769,7 +767,7 @@ void GroundHeight(uint3 id : SV_DispatchThreadID)
 }
 
 // 地形输出（每帧帧末一次）：活沙场高度 → _WaterLabGroundTex（渲染 shader 全局，
-// R=(h+1)/5 编码，与旧静态 Texture2D 同式——渲染侧 DecodeGround(e)=e×5−1 不动）
+// R=(h+1)/5 编码——渲染侧 DecodeGround(e)=e×5−1 必须与此一致）
 [numthreads(8, 8, 1)]
 void GroundOutput(uint3 id : SV_DispatchThreadID)
 {

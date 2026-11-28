@@ -1,8 +1,8 @@
 // ============================================================================
-// ReplicaGravel.shader —— Sandcastle Lit/Gravel 直译（C 流）。
+// ReplicaGravel.shader —— Sandcastle Lit/Gravel 直译。
 //
-// 翻译源：external/sandcastle-ref/extracted/shader-621/prog00-03（D 流切出的
-// Lit/Gravel DXBC，D 报告 §4.3 的乱码件由 C 流重提 LZ4 blob 后反汇编成功）。
+// 翻译源：external/sandcastle-ref/extracted/shader-621/prog00-03（Lit/Gravel DXBC，
+// D 报告 §4.3 的乱码件经重提 LZ4 blob 后反汇编）。
 //
 // 结构（逐段对 prog 编号）：
 //   prog00 = Forward VS：aliveList[instanceID]→粒子槽；pos = local×w + 粒子位
@@ -152,7 +152,7 @@ Shader "PirateCrew/WaterLab/ReplicaGravel"
 
                 // ---- 第二光：NdotL×色，无阴影（prog01 cb0[124]/cb0[126] 段）----
                 // 菜单 MoonLight：色 (0.0627,0.1333,0.2196)、方向取场景灯仰角近似顶光
-                // （H 流：MoonLight 无影、强度 1；静态菜单下第二光贡献极小）
+                // （MoonLight 无影、强度 1；静态菜单下第二光贡献极小）
                 float3 moonDir = normalize(float3(0.2, 0.9, -0.2));
                 float ndl2 = max(dot(n, moonDir), 0.0);
 

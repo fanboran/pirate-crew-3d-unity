@@ -54,7 +54,7 @@ namespace PirateCrew.CharCamDebug
         /// <summary>构图中心：固定在角色腰高附近，不随体格参数漂（构图稳定才好横向对比）。</summary>
         public static readonly Vector3 FramingTarget = new Vector3(0f, 1.0f, 0f);
 
-        /// <summary>默认色带档数（创始人 2026-09-29：「过渡色改成四」——四档色带为调试场默认）。</summary>
+        /// <summary>默认色带档数（四档色带为调试场默认）。</summary>
         public const int DefaultBandCount = 4;
 
         /// <summary>Body 圆台侧壁分段——镜像 `CrewVisualPrefabBuilder.BodySides`（16，private 不可引用）。</summary>
@@ -73,8 +73,8 @@ namespace PirateCrew.CharCamDebug
         }
 
         // ------------------------------------------------------------------
-        // 默认参数（创始人 2026-09-29 在调试场定的默认档；正式角色常量仍以
-        // CrewVisualPrefabBuilder 为准——这里是调试场的起始状态，不是造型裁决）
+        // 默认参数（调试场的起始状态；正式角色常量仍以
+        // CrewVisualPrefabBuilder 为准——不是造型裁决）
         // ------------------------------------------------------------------
 
         /// <summary>默认身体顶半径。</summary>
@@ -91,7 +91,7 @@ namespace PirateCrew.CharCamDebug
         /// 与游戏内正交档 7 的可见高度一致）。</summary>
         public const float DefaultVisibleMeters = 14f;
         /// <summary>调试场默认像素档 3×。**只管本场景的起始档**，与出图契约
-        /// `PixelartPilotScene.PixelScale`（2×）是两回事——调试场按创始人习惯档起步。</summary>
+        /// `PixelartPilotScene.PixelScale`（2×）是两回事——调试场按自己的起始档起步。</summary>
         public const int DefaultPixelScale = 3;
         /// <summary>默认俯角（30° = 规则像素阶梯，`PixelartPilotScene.PitchDegrees` 同源）。</summary>
         public const float DefaultPitchDegrees = 30f;
@@ -636,8 +636,8 @@ namespace PirateCrew.CharCamDebug
         /// 互斥选中项的点击判定（纯函数）：<paramref name="clicked"/> 是 Toggle 的**返回值**，
         /// 只有当它不等于该项当前的选中态时才代表用户**真的点了它**。
         ///
-        /// 【为什么需要它】未被点击的 Toggle 返回它的 value 参数——旧写法
-        /// <c>new = Toggle(current == level) ? level : new</c> 里，**当前选中项**的 Toggle
+        /// 【为什么需要它】未被点击的 Toggle 返回它的 value 参数——写成
+        /// <c>new = Toggle(current == level) ? level : new</c> 时，**当前选中项**的 Toggle
         /// 每帧都返回 true、把同帧刚点下的新值覆盖回去：3 档时点「2 档」永远落回 3、
         /// 抖动「密度」时点「关」永远回不来——"调不了 2 / 调不回去"就是它。
         /// </summary>

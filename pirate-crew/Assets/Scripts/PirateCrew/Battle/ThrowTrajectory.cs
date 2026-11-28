@@ -7,13 +7,13 @@ namespace PirateCrew.Battle
     ///
     /// 【为什么要有这个类】
     ///   3D 化之后，2D 的"平面内受重力"变成"XZ 水平面内**匀速** + Y 方向受重力"：
-    ///   重力与水平面正交，所以水平分量不再有加速度，竖直分量才有。
+    ///   重力与水平面正交，所以水平分量没有加速度，竖直分量才有。
     ///   若拿 2D 平面积分画预览就会与实弹分叉——这正是"预览 ≠ 实弹"的病根。
     ///
     /// 【与实弹严格同源】
     ///   实弹走 PhysX：<c>v += g·dt; p += v·dt</c>（半隐式欧拉，dt = <see cref="LevelGeometry.FrameSeconds"/>）。
     ///   本类用**同一套离散格式**；初速与重力由调用方传入（<see cref="StandardThrowRules"/> 单源，
-    ///   米制重立后不再有 weight/Flash px 分流），故逐步严格一致：
+    ///   米制下没有 weight/Flash px 分流），故逐步严格一致：
     ///   预览线上第 i 个采样点 = 实弹第 i 个物理步的位置。
     ///
     /// 【谁在用】<see cref="TrajectoryPreview"/>（玩家预览，落点终止采样）；
@@ -49,7 +49,7 @@ namespace PirateCrew.Battle
         /// 【地表高度】（掉血未生效 ③a）默认 <paramref name="groundY"/> 是平地口径；
         /// 传入 <paramref name="groundSampler"/> 后每一步按世界 XZ 查**真实地表**，
         /// 抬升岛面/云场/水格（<see cref="HeightfieldGrid.SurfaceWorldYAtWorld"/> 对水格
-        /// 返回 <see cref="HeightfieldGrid.WaterVoidY"/>）都能落到正确高度——预览落点不再
+        /// 返回 <see cref="HeightfieldGrid.WaterVoidY"/>）都能落到正确高度——预览落点不会
         /// 与实弹（PhysX 真实地形碰撞）分叉。采样器作为参数注入，本方法仍是纯函数。
         ///
         /// 步数上限 <paramref name="maxSteps"/> 兜底（默认

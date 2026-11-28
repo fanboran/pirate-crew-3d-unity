@@ -31,7 +31,7 @@ namespace PirateCrew.Core
     ///   （由 <c>Event&lt;T&gt;</c> 的泛型参数锁定），投递时按类型匹配。
     ///
     /// 【热路径零分配】频道内维护**缓存的快照数组**，只有订阅/退订改变列表时才置脏重建，
-    ///   <c>Publish</c> 本身不再 <c>ToArray()</c>（"每帧发事件吃 GC"的旧病由此消除，
+    ///   <c>Publish</c> 本身不 <c>ToArray()</c>（"每帧发事件吃 GC"的根源就是每次投递都重新分配快照，
     ///   见 <c>EventBusTypedChannelTests.Publish_Repeatedly_AllocatesNothing</c> 的分配断言）。
     ///
     /// 【空载荷哨兵】无载荷事件用非泛型 <see cref="Event"/> 频道 + 无参 <c>Action</c> 订阅；
@@ -123,7 +123,7 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// 快照重建次数（诊断/测试用）：订阅表**没变**时反复 Publish 不应让它增长
-        /// （增长 = 每次投递都重新分配快照，即旧版 <c>ToArray()</c> 的退化）。
+        /// （增长 = 每次投递都重新分配快照）。
         /// </summary>
         public static int SnapshotRebuildCount => _snapshotRebuilds;
 
@@ -271,7 +271,7 @@ namespace PirateCrew.Core
                 channel.MarkDirty();
 
                 if (items.Count == 0)
-                    _channels.Remove(key);   // 无监听者即移除键（与旧版一致）
+                    _channels.Remove(key);   // 无监听者即移除键
                 return;
             }
         }

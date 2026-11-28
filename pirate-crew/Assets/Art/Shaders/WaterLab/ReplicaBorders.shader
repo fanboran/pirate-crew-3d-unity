@@ -1,7 +1,7 @@
 // ============================================================================
 // ReplicaBorders.shader —— Sandcastle 沙盘边框三 shader（Lit/BordersBack pid581 /
-// BordersGroundFront pid584 / BordersWaterFront pid577）的单文件三 pass 移植
-// （I5a）。三个 renderer 共用单位立方体 mesh（sa0 pid378，底面 y=0，16 顶点 24 索引），
+// BordersGroundFront pid584 / BordersWaterFront pid577）的单文件三 pass 移植。
+// 三个 renderer 共用单位立方体 mesh（sa0 pid378，底面 y=0，16 顶点 24 索引），
 // 视觉分化全部来自 Cull/clip——本 shader 保持该结构，材质勾选一个模式即对应原作
 // 一个物体：
 //   [Toggle] _REPLICA_MODE_BACK          → Lit/BordersBack     pass0（Cull Front）
@@ -10,14 +10,14 @@
 //   [Enum(Back,1,FrontGround,2,FrontWater,3)] _Mode 为脚本侧下拉（装配器按它
 //   EnableKeyword；材质面板直接勾 Toggle 亦可，二者等价）。
 //
-// 【几何契约（I5 装配必须满足，否则采样错位）】
+// 【几何契约（装配必须满足，否则采样错位）】
 //   · mesh = sa0 pid378 自定义立方体（16 顶点 24 索引——非标准 24 顶点 cube）：
 //     底 y=0、AABB center(0,0.5,0) extent(0.5,0.5,0.5)；**网格 UV 编码沙盘域列
 //     坐标 (X→u, Z→v)**——Back/FrontWater/GroundFront 的模拟量采样全靠它（每个
 //     顶点知道自己的水柱），不是标准逐面参数化 UV；
 //   · renderer 缩放 = 沙盘域尺寸（原作 Game.Prepare：borders.localScale =
-//     formatProperty.size，菜单 30 m；B 流：域 [−15,+15]²、row=Z/col=X）；
-//   · UV(u,v) 须与 _WaterLabOrigin 域的 (X→u, Z→v) 同向（B 流轴向）。
+//     formatProperty.size，菜单 30 m；域 [−15,+15]²、row=Z/col=X）；
+//   · UV(u,v) 须与 _WaterLabOrigin 域的 (X→u, Z→v) 同向（轴向约定）。
 //
 // 【反汇编依据】external/sandcastle-ref/rt/out/Borders/（20 段 *.hlslasm +
 //   instruction-tables.md + H-borders.hlsl 草稿）。pass 状态取 structure.json：
@@ -35,12 +35,11 @@
 //   同义）。降级变体（@2038/@2870/@2686，模拟缓冲未绑定的 keyword-off 分支）不
 //   移植：本仓缓冲恒绑定。
 //
-// 【底数修正】DXBC 的 exp/log 指令是 exp2/log2（HLSL pow() 即编译为该序列）。
-//   H-borders.hlsl 草稿按自然底写的两处衰减，按 DXBC 语义修正为 exp2：
+// 【底数】DXBC 的 exp/log 指令是 exp2/log2（HLSL pow() 即编译为该序列）。
+//   两处衰减按 exp2 语义落笔：
 //   · 波影 exp2(−0.721348·水量)：0.721348 = 1/(2·ln2) → 等效 e^(−水量/2)；
 //   · 吸收 exp2(−d·σ·8.65617)：8.65617 ≈ 6/ln2 → 等效 e^(−6σd)。
-//   （σ 按 R 抓帧定案为运行时真值 cb0[132]=(0.9930291,0.1753813,0.0557871)——
-//     A 流 σ≡0 静态结论已被 R 推翻，见交接§3 R 行；σ≡0 分支不保留。）
+//   （σ = R 抓帧运行时真值 cb0[132]=(0.9930291,0.1753813,0.0557871)；σ≡0 分支不保留。）
 // ============================================================================
 
 Shader "PirateCrew/WaterLab/ReplicaBorders"
@@ -56,7 +55,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
 
         // ---- Strata 层理（sa0 pid212，512² 仅 R；property 供装配绑定 Strata_Ref.png）----
         _StrataTex         ("Strata 层理图（512² 仅 R）", 2D) = "gray" {}
-        // cb0[113].x（int→float）：Strata V 偏移，疑水位 level=1.0；TODO：A 流对账
+        // cb0[113].x（int→float）：Strata V 偏移，疑水位 level=1.0；TODO：对账
         _StrataLevelOffset ("Strata 深度偏移（疑水位）", Float) = 1.0
         // cb0[127]/[128] = 运行时全局 sandColor/sandColor2（Ground.cs SetGlobals）。
         // 默认取主菜单 Carbonate 预设（D-sand.md §4.2 三重交叉验证）：
@@ -68,8 +67,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
 
         // ---- FrontWater 剖面带着色（cb0[131]/[132]，与 Lit/Water 同槽）----
         _WaterColor        ("水色（waterColor 全局，cb0[131] t=1/3 运行时；序列化 0.9603… 惰性残留）", Vector) = (0.7835, 0.9486, 1.0, 1)
-        // σ = R 抓帧运行时真值 cb0[132]（R-framedump 定案，交接§3 R 行；A 流 σ≡0
-        // 静态结论已被 R 推翻）。tint 域，有效消光 6σ/m=(5.958,1.052,0.335)。
+        // σ = R 抓帧运行时真值 cb0[132]（R-framedump；σ≡0 不成立）。tint 域，有效消光 6σ/m=(5.958,1.052,0.335)。
         // 装配侧 WaterLabSetup.ReplicaSigma 同源下发（WaterLabReplicaGlobals 的
         // _WaterLabSigma 同值管水面）——抓帧对账若改，三处同改。
         _Sigma             ("吸收 σ（R 抓帧 cb0[132] 真值）", Vector) = (0.9930291, 0.1753813, 0.0557871, 0)
@@ -80,7 +78,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         _Ambient           ("环境光（t=1/3 运行时真值，cb0[40]）", Vector) = (0.698039, 0.564706, 0.569923, 1)
     }
     // 太阳色不进 Properties：复用实验台全局 _WaterLabSunDir（指向太阳） +
-    // 下面 CBUFFER 外的 _WaterLabSunColor（WaterLab 复刻全局族，I1 统一下发）。
+    // 下面 CBUFFER 外的 _WaterLabSunColor（WaterLab 复刻全局族统一下发）。
 
     SubShader
     {
@@ -123,7 +121,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         float4 _WaterLabOrigin;        // xz=域原点，y=域边长（WorldToDomainUv 同 Ocean）
         float4 _WaterLabSunDir;        // 指向太阳（= −原作 sunDirection）
 
-        // ---- WaterLab 复刻全局族（I1/I5 统一下发；菜单 t=1/3 真值见 Properties）----
+        // ---- WaterLab 复刻全局族（统一下发；菜单 t=1/3 真值见 Properties）----
         float4 _WaterLabSunColor;
 
         // Strata 层理贴图（材质 property；仅 R 通道有效）
@@ -353,7 +351,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         // FrontWater pass1（@7146/@8438 VS + @10322 PS）的合并移植。
         // Back 无阴影 pass（structure.json：单 pass）→ Back 模式下整 pass 出空。
         // 原作 pass1 Cull：FrontGround=Back、FrontWater=**Front**；单 pass 合一取
-        // Cull Back（待 I5 出图对账轮廓差异）。bias 同构：沿光推 + 法线偏移 + 近面收口
+        // Cull Back（出图对账时看轮廓差异）。bias 同构：沿光推 + 法线偏移 + 近面收口
         //（原作 VS 手写 ApplyShadowBias：+sunDirection·cb0[133].x，+N·(1−sat(N·L))·
         // cb0[133].y，min(z, w)；URP ApplyShadowBias 同式，方向取 _LightDirection）。
         // @11298 的 A 项 12 位字段缺口见下方 TODO 注释。
@@ -415,7 +413,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
                     // 【TODO 本仓缺口】A 的 12 位字段身份未定（H 草稿误记为 t1 水量
                     // 22bit×0.002466；缓冲打包显示它是 ground 缓冲内嵌场，疑 sandAmount
                     // 或残留水）——本仓 _WaterLabGroundTex 单通道无此数据，置 0：
-                    // 阴影轮廓 = 地面。待 I7 扩通道或抓帧定身份后补齐。
+                    // 阴影轮廓 = 地面。待扩通道或抓帧定身份后补齐。
                     float g = ReplicaSampleGround(IN.uv);
                     float a12 = 0.0;             // 原作 = word0[0:12) × 0.002466，暂缺
                     float surfaceG = max(a12, g);

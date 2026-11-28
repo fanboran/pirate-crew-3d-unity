@@ -17,14 +17,14 @@ namespace PirateCrew.SceneArt
         /// <summary>低模云场（第 1 关「云端漫步」主景）。</summary>
         CloudField = 1,
 
-        /// <summary>废弃化工厂整场（历史件：原第 3 关主景；Blender 手作总装件，见 tools/blender/scene/chemplant/）。
+        /// <summary>废弃化工厂整场（Blender 手作总装件，见 tools/blender/scene/chemplant/）。
         /// 预制引用 = FBX 本体（`Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx`）。
-        /// 现役关卡不引用，保留给旧试点场景/素材复用。</summary>
+        /// 现役关卡不引用，保留给美术试点场景/素材复用。</summary>
         ChemPlantYard = 2,
 
-        /// <summary>废弃化工厂整场·六件并行版（历史件：原第 4 关主景；`Assets/Art/Models/SceneKit/ChemPlant.fbx`，
+        /// <summary>废弃化工厂整场·六件并行版（`Assets/Art/Models/SceneKit/ChemPlant.fbx`，
         /// 六名建模 Agent 分件 + 总装，见 tools/blender/scene/chemplant/README.md）。
-        /// 现役关卡不引用（第 4 关已并入第 3 关），保留给旧资产/试点场景。</summary>
+        /// 现役关卡不引用（其内容已由 4 号件覆盖），保留给试点场景/资产复用。</summary>
         ChemPlantTeamYard = 3,
 
         /// <summary>废弃化工厂两关合并版（现役第 3 关主景；`Assets/Art/Models/SceneKit/ChemPlantMerged.fbx`，
@@ -75,13 +75,13 @@ namespace PirateCrew.SceneArt
     /// </summary>
     public static class ShowcaseLevels
     {
-        /// <summary>场地宽度
+        /// <summary>场地宽度</summary>
         public const int WidthCells = 20;
 
         /// <summary>场地纵深（采样格数，= 30 m / 2 m）。</summary>
         public const int DepthCells = 15;
 
-        /// <summary>样板关的出战数据；无对应资产时返回 null（调用方回落世界图或兜底关）。</summary>
+        /// <summary>样板关的出战数据；无对应资产时返回 null。</summary>
         public static LevelData? BuildLevelData(int levelNumber)
         {
             if (!LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload))

@@ -11,7 +11,7 @@ namespace PirateCrew.AssetInspect
     ///
     /// 【这个场景是干什么的】把**任意一件游戏内资产**（单位预制体 / 云 / 岛体零件 / 装饰件…）
     /// 单独摆进像素化路径的观察台，环绕、缩放、拨灯光与色带档看观感——渲染/建模/描边调参
-    /// 不再依赖进战斗场景拍图（创始人 2026-10-07 提出）。
+    /// 不依赖进战斗场景拍图。
     ///
     /// 【资产从哪来】编辑器域按目录扫描（<see cref="CatalogRoots"/> 下的 Prefab / Model / Mesh，
     /// 同 `SceneAssetManifestBuilder.Collect` 的口径），面板里过滤选中。**不搞注册表**——

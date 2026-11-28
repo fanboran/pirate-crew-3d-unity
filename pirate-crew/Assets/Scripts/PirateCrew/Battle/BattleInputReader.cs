@@ -14,8 +14,7 @@ namespace PirateCrew.Battle
     {
         // ---- 相机意图（自由镜头/环绕共用通道，解释权归相机驱动按模式分派）----
 
-        /// <summary>拖拽方位增量（度）。**俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变），
-        /// 自由飞行（WASD/QE）已随真自由镜头一起退役。</summary>
+        /// <summary>拖拽方位增量（度）。**俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变）。</summary>
         public float LookYawDelta;
 
         /// <summary>拖拽已超过阈值（右键按住且位移 &gt; 阈值——区分"点右键"与"拖拽转方位"）。</summary>
@@ -43,8 +42,8 @@ namespace PirateCrew.Battle
         /// <summary>暂停（P，边沿；全局键，不经 Esc 矩阵）。</summary>
         public bool PausePressed;
 
-        // 【Tab 无采样】取景两档翻转已随「禁多镜头距离」裁决退役（docs/设计/操作与交互.md §恒定取景），
-        // Tab 无相机职责，意图帧不再承载取景换档。
+        // 【Tab 无采样】禁多镜头距离（docs/设计/操作与交互.md §恒定取景）：Tab 无相机职责，
+        // 意图帧不承载取景换档。
 
         // ---- 标准投掷模组参数意图（-1/0/+1；只该操作中态消费）----
 

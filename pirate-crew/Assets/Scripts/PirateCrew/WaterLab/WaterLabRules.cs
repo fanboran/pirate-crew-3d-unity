@@ -115,8 +115,8 @@ namespace PirateCrew.WaterLab
         // 【B2 定案（权重场/playTime）】权重 = 水格 dword3 bits28..31，仅 Paint/Fill 写、
         // 主菜单实测 **96.9% ≡ 0**：只背边缘 row 496..511（Z∈[+14.06,+15]）有
         // [1..8,8..15]/15 ramp = 造波桨带。海区是自由 SWE 场、不被潮位目标钉住；浪的
-        // 不规律性来自地形浅化、岸线进退与泵，不来自多列正弦叠加——旧「四列行波」与本仓
-        // 曾用的「初始淹没满耦代理」都已删除（代理仅保留作非复刻装配的权重数据源）。
+        // 不规律性来自地形浅化、岸线进退与泵，不来自多列正弦叠加；「初始淹没满耦代理」
+        // 仅保留作非复刻装配的权重数据源。
         // `floor` = BlurFloor 场（floorBlurIterations=3，菜单真值），非原始地面。
         // playTime = Game.playTime（模拟时钟，Game.cs:855/1045/1504；与壁钟漂移 4–7%，
         // 对相必须按 playTime 值，见 WaterLabReplicaWeights.PlayTimeOrigin）。
@@ -199,9 +199,9 @@ namespace PirateCrew.WaterLab
 
         /// <summary>
         /// 耦合权重（0..15）的**回退代理场**：初始淹没区满耦、初始干区零耦。
-        /// 【已退役】B2 定案原作权重场是静态桨带 ramp（见 <see cref="WaterLabReplicaWeights"/>），
+        /// B2 定案的原作权重场是静态桨带 ramp（见 <see cref="WaterLabReplicaWeights"/>），
         /// 复刻路径逐格读真值场；本函数只作为权重资产缺失/加载失败时的回退数据源
-        ///（WaterLabSimulation 装配 _CouplingWeights 缓冲时调用），不再是复刻语义。
+        ///（WaterLabSimulation 装配 _CouplingWeights 缓冲时调用），不是复刻语义。
         /// </summary>
         public static float CouplingWeightAt(float ground)
         {
@@ -260,9 +260,9 @@ namespace PirateCrew.WaterLab
         /// 破碎的弗劳德数阈值 = <see cref="BreakingSteepness"/>/2 = 0.39，即计划书 W1
         /// 「波高/水深 &gt; 0.78 **或** 质点速 &gt; 波速」两条的等价形式：线性浅水波
         /// u = a·√(g/h)、c = √(g·h) ⇒ a/h = Fr，而 H/h&gt;0.78（H = 2a）即 a/h &gt; 0.39。
-        /// 【别再退回 η 的曲率判据】|η − 4邻均值|/h 是 2 格曲率量（λ=40 m 涌浪仅 ~1e-4，
+        /// 【不要用 η 的曲率判据】|η − 4邻均值|/h 是 2 格曲率量（λ=40 m 涌浪仅 ~1e-4，
         /// 够不着 0.78），且正是 Shapiro 网格滤波抑制的频带 → 泡沫恒 0、白水粒子恒 0
-        ///（2026-10-18 实证：泡沫 max 0.082、drawList 全程 0）。
+        ///（实测：泡沫 max 0.082、drawList 全程 0）。
         /// 【也别取 1.0】本仓流态极少到超临界（实测 Fr&gt;1 时累计生成仅 417 颗、
         /// drawList 0–27 ≈ 空转）；破碎带的宽度由 0.39 + <see cref="FoamGain"/> 共同定。
         /// </summary>
@@ -273,7 +273,7 @@ namespace PirateCrew.WaterLab
         /// 平衡值 ≈ 0.595·增益·(Fr − <see cref="BreakingFroude"/>)。
         /// 【一个场两个消费者，必须一起标】泡沫既画水面白度、又当白水粒子的生成源
         /// （阈值 <see cref="WhitewaterSpawnThreshold"/>）——只压增益会把粒子一起压没
-        /// （2026-10-18 实测：增益 2.4→0.9 时累计生成从 49490 掉到 0）。
+        /// （实测：增益 2.4→0.9 时累计生成从 49490 掉到 0）。
         /// 取 1.5：Fr≈1.5 处泡沫≈1.0（破碎核心纯白）、Fr≈1.0 处 ≈0.54（带内成梯度）。
         /// </summary>
         public const float FoamGain = 1.5f;
@@ -295,9 +295,8 @@ namespace PirateCrew.WaterLab
 
         /// <summary>
         /// 生成阈值：泡沫浓度超过此值的格才可能出粒。
-        /// 【0.35 → 0.72 → 0.60】0.35 时整个浅水架都在吐粒子（泡沫场覆盖 56% 水面），
-        /// r49 实测糊成密白点；0.72 只留破碎带中心、偏稀。0.55 在新取景里泡沫带偏厚，
-        /// 0.60 留住了岸线白沫但收窄了带宽。
+        /// 0.60 留住了岸线白沫但收窄了带宽：更低（0.35）会让整个浅水架吐粒子、
+        /// 糊成密白点；更高（0.72）只留破碎带中心、偏稀。
         /// </summary>
         public const float WhitewaterSpawnThreshold = 0.60f;
 
@@ -480,10 +479,10 @@ namespace PirateCrew.WaterLab
         // airCells 恒为初值——水汽场 ≡ 0。Water.UpdateAmount 从 airCells 双线性采水汽
         // （22bit @ byte4 bits12..33）喂蒸发式，采到的恒 0。
         //
-        // 【X 流 exp2 语义修正】蒸发式的 0.721348 在 DXBC 是 exp2 指数（exp2(x)=2^x），
-        // 语义 = e^(−0.721348·ln2·湿度) = e^(−0.5·湿度)——旧实现用自然 exp 直接乘
+        // 【X 流 exp2 语义】蒸发式的 0.721348 在 DXBC 是 exp2 指数（exp2(x)=2^x），
+        // 语义 = e^(−0.721348·ln2·湿度) = e^(−0.5·湿度)——不能用自然 exp 直接乘
         // 0.721348（X-exp2.md 登记的潜伏雷）。湿度恒 0 时两者同为 1（数值免疫），
-        // 仍按原作 exp2 语义修正。
+        // 仍按原作 exp2 语义实现。
 
         /// <summary>Air 场每轴格数：原作 Air.Setup 的 `resolution = formatProperty >> 4`
         ///（Normal 档水 512² → 大气 32²，格距 30/32 ≈ 0.94 m）。</summary>
@@ -568,9 +567,9 @@ namespace PirateCrew.WaterLab
         /// <summary>湿沙蒸发速率（1/s）：无水覆盖后向 w=0 衰减（比浸润慢一个量级，退潮后湿痕留存）。</summary>
         public const float WetnessEvaporateRate = 0.15f;
 
-        // 【干滩薄水渗透项已删（L3-water-attrib §3#4 定案）】原作 UpdateAmount 无此机制
-        //（蒸发→泵→潮位松弛）；旧自加项以 6/s 吸干上滩 run-up 薄膜并把 h 钉在结合水深度
-        // 永不到 0，是岸线带干沙直出与沙掩码 99% ≤1cm 越岸膜的主动源。
+        // 【原作无干滩薄水渗透项（L3-water-attrib §3#4 定案）】原作 UpdateAmount 只有
+        //（蒸发→泵→潮位松弛）；以 6/s 吸干上滩 run-up 薄膜会把 h 钉在结合水深度永不到 0，
+        // 是岸线带干沙直出与沙掩码 99% ≤1cm 越岸膜的主动源。
 
         /// <summary>湿沙邻域扩散保留比（湿痕向干沙摊开）。</summary>
         public const float WetnessDiffuse = 0.08f;
@@ -596,7 +595,7 @@ namespace PirateCrew.WaterLab
         // 委托 WaterLabReplicaSnapshot 采样主菜单快照）----
 
         /// <summary>
-        /// 外部地形源（世界 XZ → 世界 Y，米）。云端漫步接入（2026-11-21）：第 1 关海床
+        /// 外部地形源（世界 XZ → 世界 Y，米）。第 1 关海床
         /// 不是沙滩剖面，由场景侧组件（CloudSeaWaterLab）在装配期注入自己的海床高度场；
         /// 判定链 = TerrainSampler（场景注入）→ 主菜单快照 → 程序剖面。只换**数据源**，
         /// g / 格距 / 子步 / 波幅等模拟参数一个不动（复刻参数纪律）。
@@ -604,20 +603,19 @@ namespace PirateCrew.WaterLab
         public static Func<float, float, float> TerrainSampler;
 
         /// <summary>
-        /// 旧 64 m 取景剖面 → 30 m 域的 X 缩放系数。域切 30 m 后把旧 C1 剖面的
-        /// 岸线里程碑按同一比例压缩（shoreWarp/沙丘/起伏公式原样保留），
-        /// 使回退剖面与 ReplicaMode 共用同一个 30 m 世界。
+        /// 回退剖面的取景比例为 64 m；域宽 30 m，故按本系数压缩岸线里程碑
+        /// （shoreWarp/沙丘/起伏公式原样保留），使回退剖面与 ReplicaMode 共用同一个 30 m 世界。
         /// </summary>
         public const float LegacyProfileScale = DomainSize / 64f;
 
-        /// <summary>深水平台高程（m，世界 Y）。旧取景的观感定标是**深度**（海平面下
-        /// 0.5 m），海平面切到 1.0 后按海平面相对量平移保形：水深分布与 r97 定标逐点一致。</summary>
+        /// <summary>深水平台高程（m，世界 Y）。观感定标是**深度**（海平面下
+        /// 0.5 m），按海平面相对量平移保形：水深分布与深度定标逐点一致。</summary>
         public const float OffshoreDepth = SeaLevel - 0.5f;
 
         /// <summary>缓坡浅水架末端（与滩面接缝）高程（m）：海平面下 0.15 m（同上保形）。</summary>
         public const float ShelfEndHeight = SeaLevel - 0.15f;
 
-        /// <summary>缓坡浅水架起止（世界 X）：旧 64 m 取景设计值（−14/6）按域比例压缩，
+        /// <summary>缓坡浅水架起止（世界 X）：64 m 取景的设计值（−14/6）按域比例压缩，
         /// Fritsch–Carlson 单调条件随弦坡放大自动仍成立（3×弦坡 0.24 ≫ 接缝斜率 0.055）。</summary>
         public const float ShelfStartX = -14f * LegacyProfileScale;
         public const float ShelfEndX = 6f * LegacyProfileScale;
@@ -631,7 +629,7 @@ namespace PirateCrew.WaterLab
         public const float BeachHeight = SeaLevel + 0.5f;
 
         /// <summary>剖面单调测试容差（m）。原作滩面来自 WorldHeightMap 高度场资产，
-        /// 是光滑的大尺度地形；本仓不再叠加周期沙纹，容差只兜 value noise 的微小起伏。</summary>
+        /// 是光滑的大尺度地形；本仓不叠加周期沙纹，容差只兜 value noise 的微小起伏。</summary>
         public const float TerrainMonotoneTolerance = 0.005f;
 
         /// <summary>smoothstep（带 clamp）。</summary>
@@ -712,9 +710,9 @@ namespace PirateCrew.WaterLab
         /// 程序化沙滩剖面（世界 X → 高程）：深水台 → 缓坡浅水架 → 滩面 → 干沙台，
         /// 叠加沿 X/Z 的确定性沙纹。里程碑按 <see cref="LegacyProfileScale"/> 压缩、
         /// 高程按海平面相对量保形（见各常量注释）。
-        /// shelf→face 接缝用同一非零斜率（C1）——旧实现两段 Smooth01 在接缝的斜率
-        /// 都是 0，形成一个平台：涌浪在那里堆高后塌成油膜级薄水，水面高度断崖被
-        /// 渲染成硬边（r68 高度剖面 x=7.0→7.5 eta 掉 0.37 m）。
+        /// shelf→face 接缝用同一非零斜率（C1）——两段 Smooth01 若在接缝的斜率
+        /// 都是 0，会形成一个平台：涌浪在那里堆高后塌成油膜级薄水，水面高度断崖被
+        /// 渲染成硬边（高度剖面 x=7.0→7.5 eta 掉 0.37 m）。
         /// </summary>
         static float ProceduralTerrainHeight(float worldX, float worldZ)
         {
@@ -748,8 +746,8 @@ namespace PirateCrew.WaterLab
                             (x - FaceStartX) / (FaceEndX - FaceStartX));
             }
 
-            // 后滨沙丘：脊线随 x 弯曲、脊高随 x/z 起伏。旧版只用 z 的正弦 → 沙丘是
-            // 一条贯穿画面的横条；现在相位与幅值都带 x 项，外加一层二维噪声明暗。
+            // 后滨沙丘：脊线随 x 弯曲、脊高随 x/z 起伏。只用 z 的正弦会让沙丘变成
+            // 一条贯穿画面的横条；相位与幅值都带 x 项，外加一层二维噪声明暗。
             float duneMask = Smooth01((x - FaceEndX) / 8f);
             float dunePhaseA = worldZ * 0.31f + 1.1f + 0.85f * Mathf.Sin(worldX * 0.17f + 0.4f);
             float dunePhaseB = worldZ * 0.19f + 0.3f + 0.55f * Mathf.Sin(worldX * 0.11f + 2.1f);
@@ -872,10 +870,10 @@ namespace PirateCrew.WaterLab
                         float vU = u >= 0 ? (vz[i] + vz[u]) * 0.5f : 0f;
 
                         // 平均界面速度（界面两侧共享）。施主选值（donor-upwind，W1 校正）：
-                        // 通量水深取**施主侧**（按界面速度符号），不再是两侧平均——原作
+                        // 通量水深取**施主侧**（按界面速度符号），不是两侧平均——原作
                         // HeightIntegration 反汇编按速度符号 movc 在 dC/邻格 d 之间选值
-                        //（Water_*.3.hlslasm；界面平均+门控的旧格式自由演化下边际不稳定，
-                        // Σh 6 s ×64 指数爆破，被满耦代理的每帧钳制掩盖至今）。原作另有
+                        //（Water_*.3.hlslasm；界面平均+门控的格式在自由演化下边际不稳定，
+                        // Σh 6 s ×64 指数爆破，被满耦代理的每帧钳制掩盖）。原作另有
                         // d_eq 限制器与格自速度变体，逐指令复核归核心重翻译（见 W1 报告）。
                         float fluxL = (l >= 0 && ((vL > 0f) ? dL : di) > 0f) ? ((vL > 0f) ? dL : di) * vL : 0f;
                         float fluxR = (r >= 0 && ((vR > 0f) ? di : dR) > 0f) ? ((vR > 0f) ? di : dR) * vR : 0f;

@@ -5,7 +5,7 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗交互状态机的状态（见 <see cref="InteractionRules.Advance"/>）。
     ///
-    /// 两态模型（创始人裁决 2026-10-03）：自由镜头 ⇄ 选中；选中态内分
+    /// 两态模型（创始人裁决）：自由镜头 ⇄ 选中；选中态内分
     /// 浏览 / 操作中 / 执行中三个子状态。规格唯一出处 =
     /// docs/技术/交互操作契约.md §A；设计意图见 docs/设计/操作与交互.md §2。
     /// </summary>

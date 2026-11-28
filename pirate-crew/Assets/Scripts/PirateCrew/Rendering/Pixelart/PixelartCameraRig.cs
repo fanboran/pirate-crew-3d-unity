@@ -13,8 +13,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///   <item><b>取景</b>：由「一个艺术像素的世界尺寸」（<see cref="worldPerPixel"/>）反推
     ///         正交 size（<see cref="deriveOrthographicSize"/>）；</item>
     ///   <item><b>主光</b>：把主光方向/颜色/环境色下发成全局（<see cref="PushLightGlobals"/>）；</item>
-    ///   <item><b>渲染器</b>：运行时按名在当前 URP 资产的渲染器列表里找 PostLine 渲染器并设给相机
-    ///         （不再依赖场景里序列化的下标数字）。</item>
+    ///   <item><b>渲染器</b>：运行时按名在当前 URP 资产的渲染器列表里找 PostLine 渲染器并设给相机。</item>
     /// </list>
     ///
     /// 【像素密度口径】`worldPerPixel = 可见米数 × pixelScale ÷ 1080`（<see cref="WorldPerPixelFor"/>，
@@ -43,7 +42,7 @@ namespace PirateCrew.Rendering.Pixelart
         // 档位域与换算的**唯一实现**在 PixelScaleContract（纯 C#，无头可测）；
         // 这里的同名常量/方法保留为对外入口，外部调用方与既有测试不用改签名。
 
-        /// <summary>像素比例档下限（1:2）——创始人 2026-09-24 裁决：滚轮只在 1:2–1:5 间步进。</summary>
+        /// <summary>像素比例档下限（1:2）——滚轮只在 1:2–1:5 间步进。</summary>
         public const int PixelScaleMin = PixelScaleContract.PixelScaleMin;
         /// <summary>像素比例档上限（1:5）。</summary>
         public const int PixelScaleMax = PixelScaleContract.PixelScaleMax;
@@ -60,7 +59,7 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         /// <summary>
-        /// 运行时换档入口（滚轮输入，创始人 2026-09-24 裁决）：档位变化返回 true。
+        /// 运行时换档入口（滚轮输入）：档位变化返回 true。
         /// 派生尺寸由 <see cref="ComputeTargetSize"/> 在下一帧 Update 自动重算——
         /// worldPerPixel 的**口径**不随档位变（仍是「可见米数 × 档数 ÷ 1080」，见
         /// <see cref="WorldPerPixelFor"/>），值由下方按 k新/k旧 就地重写补齐，
@@ -86,7 +85,7 @@ namespace PirateCrew.Rendering.Pixelart
         ///
         /// 【为什么 wpp 要内嵌档数】本 rig 的取景推导是「可见世界高度 = (屏幕高 ÷ k) × wpp」。
         /// wpp 按上式带上 k 之后，屏高恒定时可见高度 = 可见米数 × 屏幕高 ÷ 1080——
-        /// **与 k 无关**：换档（滚轮/设置页）取景不动、只变颗粒粗细（渲染管线.md §3.1，审计 R2）。
+        /// **与 k 无关**：换档（滚轮/设置页）取景不动、只变颗粒粗细（渲染管线.md §3.1）。
         /// 反过来若 wpp 是「÷(1080÷k) 的死值」，k 2→3 时可见高度 32m→21.3m，镜头被凭空拉近。
         /// 档位变化处的 worldPerPixel 重写见 <see cref="RescaleWorldPerPixelForScaleChange"/>。
         /// </summary>
@@ -220,7 +219,7 @@ namespace PirateCrew.Rendering.Pixelart
 
         /// <summary>
         /// 本装配是否已就绪（屏幕相机在、目标尺寸已算出；未就绪时 PostLine feature 走自推兜底）。
-        /// 不再依赖任何缓冲——PostLine 链只有相机与后处理 RT。
+        /// PostLine 链只有相机与后处理 RT。
         /// </summary>
         public bool IsReady
         {
@@ -230,7 +229,7 @@ namespace PirateCrew.Rendering.Pixelart
         void OnEnable()
         {
             // 编辑态只在显式打开 runInEditMode 的观察场里跑；正式场景（含 Battle/试点/调试场）
-            // 保持"进 Play 才初始化"的原行为，避免编辑态改相机设置。
+            // 保持"进 Play 才初始化"，避免编辑态改相机设置。
             if (!Application.isPlaying && !runInEditMode)
                 return;
             if (_initialized)
@@ -253,7 +252,7 @@ namespace PirateCrew.Rendering.Pixelart
                 screenData.renderPostProcessing = false;
             }
 
-            // 渲染器按名解析（旧实现靠场景里序列化的下标，渲染器列表一变索引就会移位）。
+            // 渲染器按名解析：渲染器列表一变，序列化的下标就会移位。
             _savedRendererIndex = ReadRendererIndex(_screenCamera);
             ApplyPostLineRenderer();
 
@@ -297,7 +296,7 @@ namespace PirateCrew.Rendering.Pixelart
 
             // 设置页改档 → 运行期真值（PixelScaleState）→ 本 rig 自适应对齐
             // （真值被钳在本 rig 契约域内；滚轮步进也会回写真值，两个入口不打架）。
-            // 【换档保取景（审计 R2）】wpp 内嵌档数（口径 = 可见米数 × 档数 ÷ 1080，见
+            // 【换档保取景】wpp 内嵌档数（口径 = 可见米数 × 档数 ÷ 1080，见
             // WorldPerPixelFor），档位一变旧值就带着旧档的形状，直接推导会拉近/拉远
             // （k 2→3 时可见 32m→21.3m）——按 k新/k旧 就地重写补齐。只在 derive 模式下做
             // （见 RescaleWorldPerPixelForScaleChange）；域外写点（调试场/出图脚本）改档时
@@ -335,10 +334,10 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>
         /// 按**实际屏幕**反推画布尺寸：**锁"一个艺术像素占几个屏幕像素"这个整数倍数**（pixelScale）。
         ///
-        /// 【为什么口径是"锁倍数"而不是"锁画布高"】曾经是"高锁 216、宽随宽高比"，那套只在
+        /// 【为什么口径是"锁倍数"而不是"锁画布高"】"锁画布高"只在
         /// **屏幕高恰好是 216 的整数倍**时成立：1920×1080 → 384×216、块 5（✓），
         /// 但 2560×1440 → 2560÷384 = 6.67（**非整数 ✗**）。非整数放大让块边长在 6/7 之间混排——
-        /// **全屏看着"像素不齐"、放大到 1:1 或整数倍看却是干净的**（创始人报过这个症状）。
+        /// **全屏看着"像素不齐"、放大到 1:1 或整数倍看却是干净的**。
         ///
         /// 【画布 = 屏幕 ÷ pixelScale】取法确定，不依赖屏幕是否被整除——于是上采样做整数倍放大时
         /// "屏幕块中心"与"画布像素中心"是同一个点。算式本体在
@@ -509,7 +508,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 主光方向与颜色的**唯一推导**（rig 每帧下发、feature 的无 rig 兜底共用同一份算式）：
         /// 方向 = 指向光源（Unity 的 forward 是光行进方向，取反）；颜色 = 光色 × (光强 × 亮度倍率)。
         /// <paramref name="sunSource"/> 为空（含被销毁）时退回 <see cref="RenderSettings.sun"/>；
-        /// 仍为空则给「向上 + 白」，与旧兜底值一致。
+        /// 仍为空则给「向上 + 白」。
         /// </summary>
         public static void MainLightFor(Light sunSource, float intensityMultiplier,
             out Vector3 direction, out Color color)
@@ -530,7 +529,7 @@ namespace PirateCrew.Rendering.Pixelart
         {
             MainLightFor(sun, lightIntensity, out Vector3 lightDir, out Color lightColor);
 
-            // 【环境色 = RenderSettings.ambientLight × ambientIntensity，不再读烘焙三色】
+            // 【环境色 = RenderSettings.ambientLight × ambientIntensity，不读烘焙三色】
             // AmbientDirector 的档位预设把"暗面亮度旋钮"写在 ambientLight（见
             // AmbientTimeOfDayCatalog：正午 #9BABB8 / 强度 0.85），并注明场景烘焙的 Trilight
             // 三色只是装配期占位；读烘焙三色会让预设色永远进不了着色器。

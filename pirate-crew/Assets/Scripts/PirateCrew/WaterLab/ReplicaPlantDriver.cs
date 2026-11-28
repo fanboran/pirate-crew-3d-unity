@@ -12,7 +12,7 @@ namespace PirateCrew.WaterLab
     // 与 WaterLabSimulation 同一模式（TextAsset 引用随场景序列化，构建后重开
     // 场景仍有效），不依赖装配期的任何内存态。
     //
-    // 【运行时专用口径（F1 静态定案后更新）】
+    // 【运行时专用口径】
     //  * DistributionSeed/SeedExtra：原作每局随机（链路见 ReplicaPlantSystem 字段注释，
     //    根 = UnixTimeSeconds → configuration.seed → InitState/SetGlobalInt("seed")）——
     //    无固定真值；逐株恒等对拍 = 运行时抓值注入（工具 rt/agent-plant.js 交协调者），
@@ -20,7 +20,7 @@ namespace PirateCrew.WaterLab
     //  * AmbientOverride：cb0[40] 环境色已定案（R2 抓帧实读 0.4452/0.2876/0.2789，
     //    与 CreateLighting 的 RenderSettings.ambientLight 同值单源）。
     //    I3 GI 落地后植物环境项换 giVoxels 采样，本覆写退役。
-    //  * 水场（F1 已接实时）：LiveWaterFeed 订阅 _WaterLabHeightTex/_WaterLabGroundTex
+    //  * 水场（F1 实时）：LiveWaterFeed 订阅 _WaterLabHeightTex/_WaterLabGroundTex
     //    （AsyncGPUReadback，256² 双线性 + 0.2s 节流，依据见该类头）；未就绪回退静态
     //    快照水面——两源在水深门后一致。
     // =========================================================================
@@ -47,8 +47,8 @@ namespace PirateCrew.WaterLab
         public TextAsset FertilitySnapshot;
 
         /// <summary>cb0[40] 环境色（R2 抓帧实读 (0.4452, 0.2876, 0.2789)，GI-audit §② 定案；
-        /// 与 CreateLighting 的 RenderSettings.ambientLight 同值单源。旧值 (0.698,…) 是
-        /// level0 序列化待机态，同 σ 案被第一手推翻）。</summary>
+        /// 与 CreateLighting 的 RenderSettings.ambientLight 同值单源。不用 level0 序列化
+        /// 待机态的 (0.698,…)：那是同 σ 案被第一手推翻的值。</summary>
         public static readonly Vector4 MenuAmbient = new Vector4(0.4452f, 0.2876f, 0.2789f, 1f);
 
         ReplicaPlantSystem[] _systems;

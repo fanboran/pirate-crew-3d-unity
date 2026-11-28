@@ -132,8 +132,8 @@ namespace PirateCrew.Settings
             if (save == null)
                 return false;
 
-            // 读改写：保留同槽里音频设置的键（AudioSettingsStore 也已改为同一策略）。
-            // 合并读走 TryLoadSlotQuiet（D14）：保存前的旧档读取不广播 LoadCompleted。
+            // 读改写：保留同槽里音频设置的键（AudioSettingsStore 同一策略）。
+            // 合并读走 TryLoadSlotQuiet：保存前的旧档读取不广播 LoadCompleted。
             SaveData data = save.SlotExists(VideoSettingsStore.SettingsSlot)
                 ? save.TryLoadSlotQuiet(VideoSettingsStore.SettingsSlot)
                 : null;

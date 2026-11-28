@@ -8,10 +8,10 @@ namespace PirateCrew.SceneArt
     /// 空岛草皮穹顶 → 关卡资产**逐格高度**（类体素）的烘焙采样器（纯 C#，无头可测）。
     ///
     /// 【它解决什么】第 2 关的可见可站面是 <see cref="FloatingIslandDome"/> 的曲面穹顶，
-    /// 而逻辑高度场（<see cref="TerrainShape"/>）此前只有平顶 topY——判定与可见面两套口径。
+    /// 而逻辑高度场（<see cref="TerrainShape"/>）只有平顶 topY 时，判定与可见面会成两套口径。
     /// 本采样器在**烘焙期**把穹顶按 2 m 采样格固化进资产（编辑器入口
     /// <c>LevelDataMigrator.BakeVoxelHeights</c>），运行时栅格化后与穹顶同源，
-    /// 出生站位从此单源（数据优先、穹顶公式仅作数据缺失时的兜底）。
+    /// 出生站位单源（数据优先、穹顶公式仅作数据缺失时的兜底）。
     ///
     /// 【格子口径（与 <see cref="TerrainShapeRasterizer"/> 严格同一套）】
     /// 全场栅格：格 <c>col</c> 覆盖世界 X <c>[col·cell, (col+1)·cell)</c>（cell =

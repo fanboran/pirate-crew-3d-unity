@@ -76,7 +76,7 @@ namespace PirateCrew.ArtReview
             }
 
             // 【相对路径双基准陷阱】Directory.CreateDirectory 按进程 CWD 解析相对路径——
-            // 入口处统一转绝对（同 PlayerArtCapture，2026-09-28 实测教训）。
+            // 入口处统一转绝对（同 PlayerArtCapture）。
             outDir = Path.GetFullPath(outDir);
 
             if (!CommandLineOptions.TryGetInt(ToolFlags.MinimapLevel, out int level)

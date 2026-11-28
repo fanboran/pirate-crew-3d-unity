@@ -16,8 +16,8 @@ namespace PirateCrew.WaterLab
     /// 【B2 定案语义】权重场是**静态场**（运行时 4 dump 逐格一致率 1.000）：主菜单
     /// 全域 ≡0，仅背边缘 row 496..511（world Z∈[+14.06,+15]）有一条
     /// [1..8,8..15]/15 的 ramp——造波桨带。海区（≈49% 格）不被潮位目标钉住，是自由
-    /// SWE 场；「初始淹没区满耦」的旧代理（<see cref="WaterLabRules.CouplingWeightAt"/>）
-    /// 在复刻路径退役，仅保留作非回退装配的权重数据源。
+    /// SWE 场；「初始淹没区满耦」代理（<see cref="WaterLabRules.CouplingWeightAt"/>）
+    /// 在复刻路径不参与，仅保留作非回退装配的权重数据源。
     ///
     /// 【playTime 锚点】<see cref="PlayTimeOrigin"/> = B2 同相 dump 组 t0 的
     /// Game.playTime 运行时真值（phase/meta.json：622.4888 s，mod 2π → φ₀=0.4534 rad）。

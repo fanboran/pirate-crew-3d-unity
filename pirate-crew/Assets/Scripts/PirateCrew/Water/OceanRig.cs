@@ -14,7 +14,7 @@ namespace PirateCrew.Water
         /// <summary>竞技场半径（中心到最远岛角的水平距离，半对角）。决定近岸保护圈大小。</summary>
         public float ArenaRadius;
 
-        /// <summary>默认配置：中心原点、半径取 <see cref="OceanRules.DefaultArenaRadius"/>（覆盖 M4 最大 280u 跨度）。</summary>
+        /// <summary>默认配置：中心原点、半径取 <see cref="OceanRules.DefaultArenaRadius"/>（覆盖最大 280 m 跨度）。</summary>
         public static OceanConfig Default => new OceanConfig
         {
             ArenaCenter = Vector2.zero,
@@ -35,35 +35,35 @@ namespace PirateCrew.Water
     }
 
     /// <summary>
-    /// 大海域海面的运行时载体（M4 §5.2）：自包含地创建"近场细分 + 中场环带 + 远场裙边"的
+    /// 大海域海面的运行时载体：自包含地创建"近场细分 + 中场环带 + 远场裙边"的
     /// 单张径向圆盘网格（<see cref="OceanGridRules"/>），跟随主相机、按格步进对齐，
     /// 并把长涌包络/网格中心发布成全局变量供 <c>PirateOcean.shader</c> 消费
-    /// （仅当调用方显式传入旧 <c>PirateCrew/Ocean</c> 材质时有人消费；本类的替身海面不读它们）。
+    /// （仅当调用方显式传入带这些 uniform 的材质时有人消费；本类的替身海面不读它们）。
     ///
     /// 【自包含接线（协调者只需一行）】
     /// <code>
     /// var ocean = PirateCrew.Water.OceanRig.Create(
     ///     PirateCrew.Water.OceanConfig.ForArena(new Vector2(w * 0.5f, d * 0.5f), w * 0.5f, d * 0.5f));
     /// </code>
-    /// 不依赖场景里已有的 Water Cube（旧 <see cref="WaterTessellator"/> 水面可整体退役）；
+    /// 不依赖场景里已有的 Water Cube（<see cref="WaterTessellator"/> 水面不参与本路径）；
     /// 与 <see cref="WaterSimulationDriver"/> 的涟漪注入天然兼容——驱动发布的是**全局**纹理/向量，
     /// 新 shader 按世界 XZ 采样，与水面网格的域无关，无需任何坐标映射适配。
     ///
     /// 【材质（像素化路径的替身海面，如实标注）】活海面 <c>PirateCrew/Ocean</c>（半透明 + 波浪顶点动画）
     /// **进不了本路径**：前向不透明材质没有混合，也拉不动它的网格。故 <paramref name="material"/> 缺省时
-    /// 用 <see cref="PixelartMaterialFactory"/> 造一块**不透明平色 + 色带**的替身海面，
-    /// 与世界图试点场景的替身海面**同色同档**（<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
+    /// 用 <see cref="PixelartMaterialFactory"/> 造一块**不透明平色 + 色带**的替身海面
+    /// （<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
     /// **0 描边**（海是背景，出线会把画面切碎）。真正的 3D 波浪观感留给"像素海面方案"那条待定项。
     ///
     /// 【当前实拍链的注意点】Battle 场景经由 <c>BattleController.worldOceanMaterial</c> 显式传入
-    /// 落盘资产 <c>Ocean_Water.mat</c>（旧 shader），本处兜底只在那个字段为空时才生效——
-    /// 要让实拍走替身海面，须把该字段清空/替换或改场景接线，见交接说明。
+    /// 落盘资产 <c>Ocean_Water.mat</c>（半透明非本路径 shader），本处兜底只在那个字段为空时才生效——
+    /// 要让实拍走替身海面，须把该字段清空/替换或改场景接线，见 docs/项目/交接/归档/实验水体.md。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class OceanRig : MonoBehaviour
     {
         /// <summary>
-        /// 替身海面色（2 档、不出描边）。与世界图试点场景的替身海面同值——本路径没有混合，
+        /// 替身海面色（2 档、不出描边）。本路径没有混合，
         /// 半透明活水面进不来，海面一律是"平色 + 色带"的这一档。
         /// </summary>
         static readonly Color SeaColor = PixelartMaterialFactory.Hex("2E5F84");
@@ -75,8 +75,8 @@ namespace PirateCrew.Water
         static readonly int GridCenterId = Shader.PropertyToID(OceanGlobals.GridCenter);
 
         /// <summary>
-        /// 当前活跃的海面（批次 F 增设）：<see cref="Create"/> 赋值，OnDestroy 清空（只清自己，
-        /// 避免换图时旧 rig 的销毁误清新 rig）。为 null = 旧竞技场模式（无大海域海面），
+        /// 当前活跃的海面：<see cref="Create"/> 赋值，OnDestroy 清空（只清自己，
+        /// 避免换图时旧 rig 的销毁误清新 rig）。为 null = 无大海域海面的竞技场模式，
         /// 表现层消费方（<see cref="FloatingPropView"/> 等）据此逐帧早退，不动 transform。
         /// </summary>
         public static OceanRig Instance { get; private set; }
@@ -92,7 +92,7 @@ namespace PirateCrew.Water
         public OceanConfig Config => _config;
 
         /// <summary>
-        /// 网格中心的世界 XZ（批次 F 增设，只读）：transform.position 即网格中心、
+        /// 网格中心的世界 XZ（只读）：transform.position 即网格中心、
         /// Y 恒为 <see cref="LevelGeometry.WaterSurfaceY"/>（<see cref="ApplyPosition"/> 维护），
         /// 供水面高度采样器对齐 shader 的 <c>_OceanGridCenter</c>（环宽梯子以此为圆心）。
         /// </summary>
@@ -127,7 +127,7 @@ namespace PirateCrew.Water
             rig.BuildContent(material);
             rig.ApplyPosition(true);
             rig.PublishGlobals();
-            Instance = rig; // 批次 F：表现层（FloatingPropView 等）的静态访问入口
+            Instance = rig; // 表现层（FloatingPropView 等）的静态访问入口
             return rig;
         }
 
@@ -141,8 +141,8 @@ namespace PirateCrew.Water
         void BuildContent(Material material)
         {
             // 【为什么"给了材质也可能不用"】本路径没有混合通道，半透明内容会被混进不透明前向队列、
-            // 按不透明方式画出来——一个旧链的半透明海洋（`Ocean_Water.mat`，Queue=Transparent）接进来，
-            // 结果就是**一层全屏旧水盖住整个画面**（实测：场地与单位全看不见）。所以即使
+            // 按不透明方式画出来——一个半透明海洋材质（`Ocean_Water.mat`，Queue=Transparent）接进来，
+            // 结果就是**一层全屏水盖住整个画面**（实测：场地与单位全看不见）。所以即使
             // 调用方显式传了材质，只要它不是本路径的物体 shader，就拒绝并改用替身海面（并且吵闹地报）。
             if (material != null && material.shader != null
                 && material.shader.name != RenderGlobals.ToonLitShaderName)
@@ -173,11 +173,11 @@ namespace PirateCrew.Water
 
         /// <summary>
         /// 调试覆盖：命令行 <c>-oceanDebug &lt;0-13&gt;</c> 会去写海面材质的 <c>_DebugMode</c>
-        /// （旧 <c>PirateCrew/Ocean</c> 的档位：1=纯水色 4=全泡沫 11=白帽 12=包络…）。
+        /// （1=纯水色 4=全泡沫 11=白帽 12=包络…）。
         ///
         /// 【像素化路径没有这个档】替身海面用的是本路径物体 shader，**没有 `_DebugMode` 属性**，
-        /// 写进去是静默无效——所以这里**明确报错**而不是悄悄忽略；只有调用方显式传入的旧海面材质
-        /// （如 <c>Ocean_Water.mat</c>）才有该属性，那种情况仍照旧写入。
+        /// 写进去是静默无效——所以这里**明确报错**而不是悄悄忽略；只有调用方显式传入带该属性的
+        /// 海面材质时才会写入。
         /// </summary>
         void ApplyDebugOverride(Material material)
         {
@@ -199,9 +199,9 @@ namespace PirateCrew.Water
         }
 
         /// <summary>
-        /// 造替身海面材质（见类头：不透明平色 + 色带、0 描边，与世界图试点替身同色同档）。
+        /// 造替身海面材质（见类头：不透明平色 + 色带、0 描边）。
         /// 物体 shader 缺失时退回 <c>Sprites/Default</c>——这是**构建包丢 shader**，不是逻辑错；
-        /// 宁可看见一块能识别的水色，也不要品红/不可见（旧实现的兜底语义保留）。
+        /// 宁可看见一块能识别的水色，也不要品红/不可见。
         /// </summary>
         Material ResolveOrCreateMaterial()
         {
@@ -225,7 +225,7 @@ namespace PirateCrew.Water
         /// <summary>
         /// 生成径向圆盘网格：中心 1 顶点 + 同心环（每环 <see cref="OceanGridRules.Segments"/>+1 顶点），
         /// 顶点全在本地 y=0 平面、法线朝上；物体本体被 <see cref="ApplyPosition"/> 放到水面高度。
-        /// 环间四边形拆分与旧 <see cref="WaterTessellator"/> 同一绕序约定（顶面朝 +Y）。
+        /// 环间四边形拆分与 <see cref="WaterTessellator"/> 同一绕序约定（顶面朝 +Y）。
         /// </summary>
         static Mesh BuildDiscMesh(float[] ringRadii, int segments)
         {

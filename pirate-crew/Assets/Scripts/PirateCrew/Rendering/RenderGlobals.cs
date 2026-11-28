@@ -272,7 +272,7 @@ namespace PirateCrew.Rendering
         /// shader 与这里同步改（守护测试 <c>RenderGlobalsContractTests</c> 会按
         /// <see cref="Shader.HasProperty"/> 逐个验）。
         ///
-        /// 旧渲染线的留档属性（<c>_MainLightLevel</c> 等）不属于现役契约，不要往这里加。
+        /// 不属于现役契约的留档属性（<c>_MainLightLevel</c> 等）不要往这里加。
         /// </summary>
         public static class MaterialProps
         {

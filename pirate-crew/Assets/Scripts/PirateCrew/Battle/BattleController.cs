@@ -14,13 +14,14 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗组装与结算根。
     ///
-    /// 【对应章节】§4.3（按布阵坐标/队伍实例化出战单位）、§5.5（水位 = waterTileY*32）、
+    /// 【对应章节】§4.3（按布阵坐标/队伍实例化出战单位）、§5.5（水位 = 全局常量
+    ///             <see cref="LevelGeometry.WaterSurfaceY"/>）、
     ///             §5.3（Physics.OverlapSphere 取候选 → <see cref="ExplosionResolver"/> 纯逻辑算分 →
     ///             应用伤害与击退）、§3.3（胜负 <see cref="TurnRules.ComputeOutcome"/> /
     ///             得分 <see cref="ScoreRules.LevelScore"/>）、§4.4（落水即死）。
     ///
     /// 【3D 化决策】坐标/重力/初速换算全部集中在 <see cref="LevelGeometry"/>；
-    /// 全局重力设为 Flash weight=1 的等价连续重力，物理帧率设为原版 25fps，
+    /// 全局重力取 <see cref="StandardThrowRules.LaunchGravity"/>（米制），物理帧率 25 Hz，
     /// 保证 <see cref="TrajectoryPreview"/> 与实弹轨迹同源（详见 LevelGeometry 类头）。
     ///
     /// 【爆炸坐标约定】<see cref="ExplosionResolver.Resolve"/> 在 Flash 平面约定下算平面分量（单位 px/帧）；
@@ -29,7 +30,7 @@ namespace PirateCrew.Battle
     /// 竖直项 <c>DeltaVUp</c>（含原版固定上抛 6k）直接落到世界 +Y。
     ///
     /// 【内容来源】关卡数据全部来自**关卡资产**（<c>Assets/Data/Levels/</c>，关卡=唯一概念，
-    /// 创始人 2026-10-23 裁决）。本类**不判定内容来源**——优先级（-artReviewLevel 覆盖 &gt;
+    /// 创始人裁决）。本类**不判定内容来源**——优先级（-artReviewLevel 覆盖 &gt;
     /// 待战关卡 &gt; 兜底关 1）只写在 <see cref="LevelSourceResolver"/> 一处，结果经
     /// <see cref="LevelSource"/> 注入。
     /// </summary>
@@ -38,8 +39,7 @@ namespace PirateCrew.Battle
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] PirateBase piratePrefab;
-        [Tooltip("单位视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：由 CrewVisualPrefabBuilder 生成；"
-                 + "为空回落 piratePrefab（方块兜底）。")]
+        [Tooltip("单位视觉预制体（单一外观档）：由 CrewVisualPrefabBuilder 生成；为空回落 piratePrefab（方块兜底）。")]
         [SerializeField] PirateBase crewVisualPrefab;
         [SerializeField] Transform team0Root;
         [SerializeField] Transform team1Root;
@@ -269,15 +269,13 @@ namespace PirateCrew.Battle
         /// 海面（<see cref="Water.OceanRig"/> 圆盘，按竞技场图幅外扩）、
         /// 水模拟域重配（障碍掩码按本局地形实时烘）。落水死亡仍是纯 Y 阈值判定，不依赖水面碰撞。
         ///
-        /// 【退役器为何删除（2026-09-19，管线合并前置）】旧场景靠运行时退役器藏旧残留
-        /// （Seabed_* 海床 / 烘焙小地图瓦层 / 旧水面渲染）。场景重烘后：装配器已不产 Seabed_* 与
-        /// 烘焙瓦层，旧水面的 Renderer/WaterTessellator 在 <c>BattleSceneSetup.CreateWaterPlane</c>
-        /// 烘焙期就置为禁用——渲染退役在场景层落实，运行时不再需要任何"定向隐藏"逻辑。
+        /// 【表现层纪律】场景件在烘焙期定稿（水面物体的 MeshRenderer/WaterTessellator 在装配期
+        /// 即禁用），运行时不做任何"定向隐藏"。
         ///
         /// 【水模拟契约】<c>Water.WaterSimulationDriver</c> 常驻（其物体失活会触发 OnDisable 清
         /// <c>_WaterSimEnabled</c>，高度场路径整体静默失效，所以驱动必须活跃），模拟域按本局重配：
         /// 域心 = 图心、域边长随最大跨度（<see cref="Water.WaterSimRules.WorldDomainSizeForSpan"/>，
-        /// clamp [128, 256]）；地形栅格传入后障碍掩码按站面实时烘，涟漪在岛缘反射、不再穿岛。
+        /// clamp [128, 256]）；地形栅格传入后障碍掩码按站面实时烘，涟漪在岛缘反射、不穿岛。
         /// 直接组件调用沿用 <c>Water.OceanRig.Create</c> / <c>Water.WaterSimulationDriver.InjectSplash</c>
         /// 的先例，不做 GameObject.Find。
         /// </summary>
@@ -288,10 +286,10 @@ namespace PirateCrew.Battle
             float spanZ = _source.SpanZ;
             var arenaCenter = new Vector2(spanX * 0.5f, spanZ * 0.5f);
 
-            // 水模拟域重配（装配期一次）：驱动常驻后其 Awake 推出的默认域仍钉在旧竞技场口径，
+            // 水模拟域重配（装配期一次）：驱动常驻后其 Awake 推出的默认域与本局图幅无关，
             // 需要显式搬到本局图心；Instance 为空（未接线）时静默跳过，不阻塞装配。
             // 地形栅格（Awake → BuildLevelSource 已建）一并传入：障碍掩码按站面实时烘，
-            // 涟漪在岛缘反射、不再穿岛（视觉审计 §四.2）。
+            // 涟漪在岛缘反射（视觉审计 §四.2）。
             if (Water.WaterSimulationDriver.Instance != null)
             {
                 Water.WaterSimulationDriver.Instance.ConfigureWorldDomain(
@@ -374,7 +372,7 @@ namespace PirateCrew.Battle
                 if (root == null)
                     root = transform;
 
-                // 单一外观档（2026-10-05 职业外观塌缩裁决）；未接线回落 piratePrefab（方块兜底）。
+                // 单一外观档（无职业外观分档）；未接线回落 piratePrefab（方块兜底）。
                 PirateBase prefab = crewVisualPrefab != null ? crewVisualPrefab : piratePrefab;
                 if (prefab == null)
                     continue;
@@ -382,7 +380,7 @@ namespace PirateCrew.Battle
                 // 站面抬升：单位脚底要落在地表上（LevelGeometry 的 WorldPosition 只算基础地面，
                 // 站面高度在 BattleController 这一层叠加，避免改 LevelGeometry 的口径）。
                 // 枢轴高度按**当前预制体碰撞箱世界半高**算：方块兜底 0.5，Crew 视觉预制体
-                // 根缩放 y=0.5 ⇒ 半高 0.25；旧实现固定 0.5 会让 Crew 整队悬空 0.25 m。
+                // 根缩放 y=0.5 ⇒ 半高 0.25；固定 0.5 会让 Crew 整队悬空 0.25 m。
                 Vector3 spawnPosition = entry.WorldPosition;
                 float ground = SpawnGroundWorldY(entry);
                 float pivot = UnitPivotHeightFor(prefab);
@@ -412,7 +410,7 @@ namespace PirateCrew.Battle
         /// <summary>
         /// 单位枢轴离地高度 = 预制体碰撞箱的**世界半高**（脚底贴地）。
         /// 方块兜底 PirateBase 根缩放 y=1 → 0.5；Crew 视觉预制体根缩放 y=0.5 → 0.25。
-        /// 旧实现固定用 <see cref="LevelGeometry.UnitPivotHeight"/>（0.5），Crew 单位会悬空
+        /// 固定用 <see cref="LevelGeometry.UnitPivotHeight"/>（0.5）会让 Crew 单位悬空
         /// 0.25 m（实拍：脚底与云面之间一条缝）。
         /// </summary>
         static float UnitPivotHeightFor(PirateBase prefab)
@@ -572,7 +570,7 @@ namespace PirateCrew.Battle
                 Vector3 position = pirate.transform.position;
                 Vector2 px = LevelGeometry.ArenaToPixel(position);
                 // 高度也换算到 Flash px 口径，使 3D 距离的平面分量与高度分量同尺度
-                // （否则"高度差"会被按世界单位参与、与 px 混算，爆炸范围会失真）。
+                // （否则"高度差"会被按米参与、与 px 混算，爆炸范围会失真）。
                 targets.Add(new ExplosionTarget(
                     px.x, px.y, LevelGeometry.UnitsToPixels(position.y), pirate.Alive));
             }
@@ -587,9 +585,9 @@ namespace PirateCrew.Battle
                 ExplosionHit hit = result.Hits[i];
                 PirateBase target = candidates[hit.Index];
 
-                // ExplosionResolver 已 3D 泛化（docs/设计/3D空间模型对齐.md §5）：
+                // ExplosionResolver 已 3D 泛化（docs/技术/3D空间模型对齐.md §5）：
                 // 击退的平面两分量 → 世界 (X, Z)，竖直输出 DeltaVUp（世界 +Y，含固定 6k 抬升）→ 世界 Y。
-                // 单位换算仍走 LevelGeometry.FlashSpeedScale（Flash px/帧 → 世界单位/秒）。
+                // 单位换算仍走 LevelGeometry.FlashSpeedScale（Flash px/帧 → 米/秒）。
                 Vector3 deltaV = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
                 deltaV.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
                 target.ApplyImpulseDelta(deltaV);
@@ -600,7 +598,7 @@ namespace PirateCrew.Battle
                 caster.AddEvilness(result.EvilnessGain);
 
             // §5.3：对箱体以距离判定命中即 box.explode()（火药桶连锁）。
-            // M2 近似：以爆心球形 OverlapSphere 扫描场上的可连锁弹体（文档为 AABB 最近点距离）。
+            // 近似：以爆心球形 OverlapSphere 扫描场上的可连锁弹体（文档为 AABB 最近点距离）。
             TriggerChainReactions(worldCenter, radiusWorld, source);
 
             LogExplosionDiagnostics(worldCenter, radiusWorld, result);
@@ -775,8 +773,8 @@ namespace PirateCrew.Battle
         ///
         /// 【为什么走像素化路径】弹体是**不透明**几何，正好由现役前向物体 pass 收（透明件走透明通道）；
         /// 颜色/色带/描边全走 <see cref="PixelartMaterialFactory"/> 的配方，不在调用点写档数。
-        /// 旧实现用 URP/Lit（或内置 Standard）的 `material.color`——那是旧前向着色链的材质，
-        /// 混进本路径的物体 pass 会"那片像素花屏、一行报错都没有"（见 PixelartStageKit 类头）。
+        /// 【为什么不能混别的材质】URP/Lit（或内置 Standard）的 `material.color` 材质混进本路径的
+        /// 物体 pass 会"那片像素花屏、一行报错都没有"（见 PixelartStageKit 类头）。
         /// </summary>
         static Material BuildFallbackVisual(Transform parent, ProjectileProfile profile, WeaponId id)
         {

@@ -38,7 +38,7 @@ namespace PirateCrew.Battle
     /// </summary>
     public sealed class TrajectoryPreview : MonoBehaviour
     {
-        /// <summary>落点标记的抬高（世界单位，防与地面 z-fight）。</summary>
+        /// <summary>落点标记的抬高（米，防与地面 z-fight）。</summary>
         public const float ImpactMarkerLift = 0.06f;
 
         // ------------------------------------------------------------------
@@ -75,7 +75,7 @@ namespace PirateCrew.Battle
         [Tooltip("准星外框半径（艺术像素，17×17 对应 8）。")]
         [SerializeField] int reticleRadiusPixels = 8;
 
-        [Tooltip("预制体上遗留的旧轨迹 LineRenderer（两态重构退役件）；Awake 时直接禁用。")]
+        [Tooltip("预制体上自带的轨迹 LineRenderer；Awake 时禁用。")]
         [SerializeField] LineRenderer legacyLine;
 
         // ------------------------------------------------------------------
@@ -181,7 +181,7 @@ namespace PirateCrew.Battle
             if (legacyLine == null)
                 legacyLine = GetComponent<LineRenderer>();
             if (legacyLine != null)
-                legacyLine.enabled = false;   // 旧连续细线随预览重做退役
+                legacyLine.enabled = false;   // 遗留的连续细线：直接禁用（现役预览不用它）
 
             _camera = Camera.main;
             EnsureVisuals();
@@ -458,7 +458,7 @@ namespace PirateCrew.Battle
             // 【像素相位锚】格网原点/粒度取自像素管线的已吸附取景相位（rig 口径），
             // 不用未吸附的相机位——场景像素由渲染侧按吸附后的取景量化，锚在相机位上
             // 会让叠加件与场景像素格相位差最多半个艺术像素（相机平滑平移时错位/跳格）。
-            // 无 rig（试点/测试场景）回落旧口径。
+            // 无 rig（试点/测试场景）回落默认口径。
             if (_pixelRig != null)
             {
                 _camPos = _pixelRig.SnappedViewOrigin;

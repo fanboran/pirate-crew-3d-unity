@@ -28,14 +28,14 @@ namespace PirateCrew.Battle
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 空中/滚动转速系数（度/秒 per 世界单位/秒）。
+        /// 空中/滚动转速系数（度/秒 per 米/秒）。
         /// 折算：每帧 <c>rotation += vx*3</c>（空中+地面同源）→
-        /// vx = 1 px/帧 时 3°/帧 × 25fps = 75°/s；÷ FlashSpeedScale(1.5625 u/s per px/帧) = <b>48</b>。
+        /// vx = 1 px/帧 时 3°/帧 × 25fps = 75°/s；÷ FlashSpeedScale(1.5625 m/s per px/帧) = <b>48</b>。
         /// </summary>
         public const float SpinDegreesPerSecondPerUnitSpeed = 48f;
 
         /// <summary>
-        /// 地面线性减速（u/s²）。
+        /// 地面线性减速（m/s²）。
         /// 折算：落地接触 <c>|vx| -= 2</c> 逐接触帧（friction=2）→
         /// 2 px/帧 ÷ 0.04s × 1.5625 = <b>78.125</b>。
         /// </summary>
@@ -58,13 +58,13 @@ namespace PirateCrew.Battle
         public const float LandBounceFactor = 0.2f;
 
         /// <summary>
-        /// 最低反弹回跳速度（u/s，<b>提案/待定</b>）。低于它的反弹直接归零——px/帧 数值空间里
+        /// 最低反弹回跳速度（m/s，<b>提案/待定</b>）。低于它的反弹直接归零——px/帧 数值空间里
         /// ×0.2 的几何衰减几帧内自然贴地，Unity 物理里保留一个下限可避免数值噪声让刚体永远无法入睡。
         /// </summary>
         public const float MinBounceUpSpeed = 0.05f;
 
         /// <summary>
-        /// 落水死亡演出转速系数（度/秒 per 世界单位/秒）。
+        /// 落水死亡演出转速系数（度/秒 per 米/秒）。
         /// 折算：落水 <c>rotation += (vx+vy)*4</c> → 4°/帧 per px/帧
         /// × 25fps = 100°/s；÷ 1.5625 = <b>64</b>。
         /// </summary>

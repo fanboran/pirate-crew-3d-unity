@@ -15,8 +15,8 @@ namespace PirateCrew.WaterLab
     /// SetFloat lerpSpeed → Dispatch Gi :272 → BlurGi :273）→
     /// SetGlobalTexture("giVoxels", giVoxelsBlurred)（Gi.cs:186）。
     ///
-    /// 【URP 落位（E 报告 §4.3/§4.4；A 流改顶视采集为手动 draw）】本类自建顶视正交
-    /// 相机仅作矩阵/剔除源（enabled=false，不再让 URP 全管线渲它）；sceneVoxels 的
+    /// 【URP 落位（E 报告 §4.3/§4.4）】本类自建顶视正交
+    /// 相机仅作矩阵/剔除源（enabled=false，URP 全管线不渲它）；sceneVoxels 的
     /// 采集由 ReplicaGiFeature 在主相机 <c>RenderPassEvent.BeforeRenderingOpaques</c>
     /// 首部手动执行：SetRenderTarget(sceneVoxels)→Clear→opaque×"WaterLabVoxelizer"
     /// tag 单 draw（DrawRenderers，对齐原作 ProcessRenderRequests 的 TopView 分支），
@@ -30,7 +30,7 @@ namespace PirateCrew.WaterLab
     /// 【未注入 = 整体不启用】compute 引用为空时不建任何资源、不派发（一次 log），
     /// 并向消费者发布黑图兜底（域内间接光 = 0 的「无间接光」降级语义，见 Render
     /// 内注释）。消费者 idiom 见 WaterLabSand/Whitewater/ReplicaPlant 三 shader 的
-    /// WaterLabGiAmbient（A 流已接）。
+    /// WaterLabGiAmbient。
     /// </summary>
     public static class ReplicaGiSystem
     {
@@ -41,7 +41,7 @@ namespace PirateCrew.WaterLab
         /// <summary>
         /// Gi compute 资产（WaterLabGi.compute）。运行时注入点：
         /// ReplicaGiFeature 以子资产形式序列化持有并每帧回灌（WaterLab 白水材质
-        /// 同款手法）；WaterLabSetup 集成轮（I2 域释放后）可直接赋值。
+        /// 同款手法）；WaterLabSetup 装配时可直接赋值。
         /// </summary>
         public static ComputeShader Compute;
 
@@ -160,10 +160,10 @@ namespace PirateCrew.WaterLab
 
             PushConstants();
 
-            // I3 接线洞收口（rt0m 定案）：kernel 资源从未绑定（全链无一处
-            // SetComputeTextureParam）——t0/u0/u1 悬空，读恒黑、写丢弃，giVoxels 恒零
-            //（顶视 sceneVoxels 本身健康：均值 0.48/0.32/0.17、w=世界Y）。按各 kernel
-            // 声明面精确绑定（多余名字 Unity 会按 kernel 资源表忽略）。
+            // 【kernel 资源必须逐项绑定】不调 SetComputeTextureParam 时 t0/u0/u1 悬空，
+            // 读恒黑、写丢弃，giVoxels 恒零（顶视 sceneVoxels 本身健康：
+            // 均值 0.48/0.32/0.17、w=世界Y）。按各 kernel 声明面精确绑定
+            //（多余名字 Unity 会按 kernel 资源表忽略）。
             cmd.SetComputeTextureParam(Compute, _kInit, "giVoxels", _giVoxels);
             cmd.SetComputeTextureParam(Compute, _kInit, "giVoxelsBlurred", _giVoxelsBlurred);
             cmd.SetComputeTextureParam(Compute, _kGi, "sceneVoxels", _sceneVoxels);
@@ -225,8 +225,8 @@ namespace PirateCrew.WaterLab
             _giVoxels = NewVoxelRT("WaterLabGiVoxels", rtFormat, uav: true, mips: false, depthBits: 0);
             _giVoxelsBlurred = NewVoxelRT("WaterLabGiVoxelsBlurred", rtFormat, uav: true, mips: false, depthBits: 0);
 
-            // sceneVoxels 回灌桥（ReplicaGiFeature 的顶视 Voxelizer 采集目标——A 流：
-            // 采集=Feature 手动 DrawRenderers，不再走 URP 相机管线）
+            // sceneVoxels 回灌桥（ReplicaGiFeature 的顶视 Voxelizer 采集目标：
+            // 采集 = Feature 手动 DrawRenderers，不走 URP 相机管线）
             PirateCrew.Rendering.WaterLabGiBridge.SceneVoxels = _sceneVoxels;
 
             _topView = CreateTopViewCamera();

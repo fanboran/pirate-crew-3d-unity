@@ -68,7 +68,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     ///
     /// 【为什么必须独立出件】共享槽网格是"整岛一张合并网格"，运行期无法单独动其中一件；
     /// 要让悬浮物"原地缓缓浮动"，每件就得各自成物体——烘焙侧按本表给每件挂
-    /// <c>FloatingIslandDrift</c>（幅度/速度/相位都在这张表里定，运行时不再自己掷随机）。
+    /// <c>FloatingIslandDrift</c>（幅度/速度/相位都在这张表里定，运行时不自己掷随机）。
     ///
     /// 【顶点口径】网格顶点保持岛局部坐标（和混进共享槽时逐顶点一致）——
     /// 物体挂在岛根下、localPosition 从零开始浮沉，不需要把顶点搬到锚点原点。
@@ -171,7 +171,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
         /// <summary>
         /// 合成一座完整空岛；<paramref name="floaters"/> 非空时，天外件（悬浮晶 / 浮石 / 云 / 鸟）
-        /// 拆成**独立小网格**登记进表（烘焙侧给每件挂缓慢浮沉），不再混进共享槽；
+        /// 拆成**独立小网格**登记进表（烘焙侧给每件挂缓慢浮沉），不混进共享槽；
         /// 传 null（测试与统计口径）时全部混进共享槽，两种口径几何逐顶点相同。
         /// </summary>
         public static FloatingIslandStats Compose(IslandBuffers buffers, FloatingIslandSpec spec,
@@ -401,7 +401,7 @@ namespace PirateCrew.SceneArtBake.Showcase
             IslandPrimitives.AddFan(grass, ringC, hub, Vector3.up);
 
             // 垂帘：外扩 3.5% 并落到 **-0.8（绝对高度）+ 与岩层带同一份抖动参数**。
-            // 【为什么不再写 rim[i].y - 0.8】垂帘下缘必须与第一层岩带（AddStrata 的 dirtTop）
+            // 【为什么不写 rim[i].y - 0.8】垂帘下缘必须与第一层岩带（AddStrata 的 dirtTop）
             // 逐顶点重合——两处各算一次 y，整圈就会开出细缝、背景从缝里透出来（实拍"碎岛"的根因之一）。
             grassFringe = IslandPrimitives.ScaleRing(rim, 1.035f, -0.8f, spec.Seed, 131, 0.05f, 0.20f);
             IslandPrimitives.AddSideRing(dark, rim, grassFringe);
@@ -433,11 +433,11 @@ namespace PirateCrew.SceneArtBake.Showcase
         static void AddStrata(IslandBuffers buffers, FloatingIslandSpec spec, Vector3[] rim,
             Vector3[] grassFringe, int seed)
         {
-            // 【接缝纪律（创始人 2026-10-07：岛体不许再"一环一环"）】
+            // 【接缝纪律（岛体不许"一环一环"）】
             // 每道接缝**只算一圈、上下两带共用**：逐顶点严丝合缝，结构上不可能再开出透背景的缝；
             // 每道缝又各有**自己的抖相位**（salt 401/409/419…各不相同）→ 层界互不平行，"套筒感"消失；
             // 层高间距也故意不等（0.9 / 2.2 / 2.5 / 4.3 / 4.4 / 3.1）——等距本身就是"一环一环"的读法来源。
-            // 层理靠"色档 + 散石"读，不再靠外扩台阶（台阶封完檐仍是硬边，读起来还是圈）。
+            // 层理靠"色档 + 散石"读，不靠外扩台阶（台阶封完檐仍是硬边，读起来还是圈）。
             Vector3[] seam0 = grassFringe;                                             // 草皮垂帘下缘
             Vector3[] seam1 = IslandPrimitives.ScaleRing(rim, 1.020f, -0.9f, seed, 401, 0.05f, 0.22f);
             Vector3[] seam2 = IslandPrimitives.ScaleRing(rim, 0.960f, -3.1f, seed, 409, 0.06f, 0.26f);
@@ -1397,7 +1397,7 @@ namespace PirateCrew.SceneArtBake.Showcase
                     0.22f + 0.14f * SceneArtHash.Hash01(seed, i, 1209), seed, 1161 + i);
 
                 // 主岩：**低抖动球团**（不是 MeshBuffers.AddRock 的折角岩块）。
-                // 【形态纪律（创始人 2026-10-07 实拍："这TM三角片"）】浮石会飘到近机位，而
+                // 【形态纪律（实拍："这TM三角片"）】浮石会飘到近机位，而
                 // 像素管线会给"面间法线差大"的每条折角勾内线——折角岩块近看就是一坨线框
                 //（实拍该物体 4 成像素是纯墨/纯黑）。球团的面间法线差小、内线少，
                 // 三轴 aspect 仍带抖动 → 仍是"各不相同的石头"，但读得出是石头。
@@ -1676,7 +1676,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>区域中心（局部坐标，y 已贴草皮面）。</summary>
         public readonly Vector3 Center;
 
-        /// <summary>区域半径（世界单位）。</summary>
+        /// <summary>区域半径（米）。</summary>
         public readonly float Radius;
 
         /// <summary>构造预留区。</summary>

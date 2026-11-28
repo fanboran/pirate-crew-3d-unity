@@ -329,7 +329,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 放置模组（骨架槽）：瞄准留桩——TODO(逐格定案·火药桶/木箱)：点选地面/吸附可放置面/
-        /// 重叠校验、逐件放置计数（PlaceableCount）、Ghost 预览。骨架期参数停在初始占位点。
+        /// 重叠校验、逐件放置计数（PlaceableCount）、Ghost 预览。参数暂时停在初始占位点。
         /// </summary>
         void HandlePlaceOperation()
         {
@@ -368,7 +368,7 @@ namespace PirateCrew.Battle
                 if (pirate.MarkUseWeapon(out WeaponId used))
                     spawnWeaponAction(pirate, used);
                 // 【提案/待定】MarkUseWeapon 失败（库存空/复用尽）仍发布 UseWeapon——回合语义待裁决，
-                // 保持与旧链一致的现状不改行为。
+                // 保持现状不改行为（回合语义待裁决）。
                 PublishAction(pirate, BattleActionKind.UseWeapon);
             }
             else

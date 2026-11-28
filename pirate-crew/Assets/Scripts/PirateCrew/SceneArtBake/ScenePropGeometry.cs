@@ -13,13 +13,13 @@ namespace PirateCrew.SceneArtBake
     /// （场景文档 §8「同类共材质 + GPU Instancing / 静态合批」，本实现取"构建期合并"这条
     /// 更彻底的路：DrawCall 与实例数无关）。
     ///
-    /// 【消费链现状】道具/水线几何家族当前**没有生产调用方**（原编辑器构建器
-    /// <c>Assets/Editor/SceneArtBuilder.cs</c> 已删除）；全仓对 <see cref="ScenePropGeometry"/>
+    /// 【消费链现状】道具/水线几何家族当前**没有生产调用方**（编辑器构建器
+    /// <c>Assets/Editor/SceneArtBuilder.cs</c> 不存在）；全仓对 <see cref="ScenePropGeometry"/>
     /// 的唯一在用入口是 <c>FloatingIslandComposer</c> 遗迹光环的 <c>AddRingLoop</c>
     /// （写进 Glow 组）。
-    /// 【去留裁决留给创始人】重新接线复用前，先跑 Showcase 出图验证观感。
+    /// 【去留待定】重新接线复用前，先跑 Showcase 出图验证观感。
     ///
-    /// 【分组与材质的对应】（原 SceneArtBuilder 时代的分配，重接时按此对照材质组）：
+    /// 【分组与材质的对应】（重接时按此对照材质组）：
     ///   Wood/WoodDark/Rock/Metal/Foliage/Cloth/FlagRed/FlagBlue 用
     ///   <c>PirateCrew/PirateOutline</c>（本体 + #2A2A2A 描边，满足场景文档 M12）；
     ///   Foam/WaterDark 用 URP/Unlit 半透明（不参与光照、不投影，场景文档 §5.3）；
@@ -131,7 +131,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         // ------------------------------------------------------------------
-        // §4.3 木箱与火药桶
+        // §4.3 木箱与炸药桶
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -163,8 +163,8 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 火药桶：圆柱 0.5 径 × 0.7 高 + 两道铁箍（场景文档 §4.3）。
-        /// 桶身走暗木，箍走铁档；<paramref name="steelBand"/> 的警示漆由材质/贴图承担（本轮 0 贴图，见报告）。
+        /// 炸药桶：圆柱 0.5 径 × 0.7 高 + 两道铁箍（场景文档 §4.3）。
+        /// 桶身走暗木，箍走铁档；箍的警示漆由材质/贴图承担（当前 0 贴图）。
         /// </summary>
         public static void AddBarrel(ScenePropBuffers b, Vector3 basePos, float yawDegrees, float radius = 0.25f, float height = 0.7f)
         {
@@ -226,11 +226,11 @@ namespace PirateCrew.SceneArtBake
 
         /// <summary>
         /// 告示牌：**两根立柱 + 三块横板 + 顶部压条**（场景文档 §4.4「柱 0.8 + 牌 0.6×0.4、斜角 10°」；
-        /// 文字内容【待定】，本轮不画字）。
+        /// 文字内容【待定】，不画字）。
         ///
-        /// 【提案·重塑】旧版是"单根细杆 + 一片 0.62×0.42 平板（木档亮色）"，在远景/地平线处被读成
-        /// "橙色纸片 / 灯塔告示牌"（r2 出图工单 005/007）。现改为厚木构造：双柱 + 三板带板缝 + 顶压条，
-        /// 并**统一走暗木档**（去掉亮色板面的"纸片反光感"）；牌面尺寸保持与 §4.4 同量级。
+        /// 【提案·形制】厚木构造：双柱 + 三板带板缝 + 顶压条，并**统一走暗木档**——
+        /// 单根细杆 + 一片 0.62×0.42 亮色平板在远景/地平线处会读成"橙色纸片 / 灯塔告示牌"；
+        /// 牌面尺寸保持与 §4.4 同量级。
         /// </summary>
         public static void AddSignPost(ScenePropBuffers b, Vector3 basePos, float yawDegrees, float postHeight = 0.8f)
         {
@@ -242,7 +242,7 @@ namespace PirateCrew.SceneArtBake
 
             var wood = new MeshBuffers();
 
-            // 两根立柱：径 0.05、总高 postHeight + 0.18（比旧版单柱稳，不再是"一根细杆顶纸片"）。
+            // 两根立柱：径 0.05、总高 postHeight + 0.18（双柱比单柱稳，不是"一根细杆顶纸片"）。
             const float halfSpan = 0.26f;
             wood.AddFrustum(new Vector3(-halfSpan, 0f, 0f), 0.05f, 0.042f, postHeight + 0.18f, 6);
             wood.AddFrustum(new Vector3(halfSpan, 0f, 0f), 0.05f, 0.042f, postHeight + 0.18f, 6);
@@ -711,7 +711,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         // ------------------------------------------------------------------
-        // M8 / P5：远景剪影岛与船影
+        // 远景剪影岛与船影
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -721,8 +721,7 @@ namespace PirateCrew.SceneArtBake
         ///
         /// 【提案·分层】<paramref name="tier"/> 0=近 / 1=中 / 2=远：远层用更少的峰与更平缓的脊线
         /// （远景在雾里只应剩剪影轮廓，细节多了反而像"贴图"），近层保留更多起伏。
-        /// 颜色不在这里定，由使用方按 tier 选"近档 / 中档 / 远档"材质（原使用方 SceneArtBuilder
-        /// 已删除，重接时按此分层对照材质组）。
+        /// 颜色不在这里定，由使用方按 tier 选"近档 / 中档 / 远档"材质（重接时按此分层对照材质组）。
         /// </summary>
         public static void AddFarIsland(MeshBuffers target, Vector3 basePos, float width, float height, int seed, int tier = 0)
         {
@@ -768,10 +767,10 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 远景船影：船身 (4-8 单位) + 2 片布幔（场景文档 §6.3）。船身走**剪影档**、布幔走**远船布幔白档**。
+        /// 远景船影：船身 (4-8 m) + 2 片布幔（场景文档 §6.3）。船身走**剪影档**、布幔走**远船布幔白档**。
         ///
-        /// 【提案·布幔色核验】旧版布幔与云共用 <c>CloudWhite #FFFFFF</c>（会过曝纯白）；
-        /// 现布幔单独走 <c>SailFarWhite #E8E8E0</c>（最大通道 232，非过曝），船身与近层剪影同色。
+        /// 【提案·布幔色核验】布幔与云共用 <c>CloudWhite #FFFFFF</c> 会过曝纯白；
+        /// 故布幔单独走 <c>SailFarWhite #E8E8E0</c>（最大通道 232，非过曝），船身与近层剪影同色。
         /// </summary>
         public static void AddFarShip(MeshBuffers hullTarget, MeshBuffers sailTarget, Vector3 basePos, float scale, int seed)
         {

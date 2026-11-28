@@ -8,8 +8,8 @@ namespace PirateCrew.Settings
     ///
     /// 【存储路径】与 <c>AudioSettingsStore</c> 同一存档槽位（9，"设置"槽）的同一份
     /// <see cref="SaveData"/>，各写各的键前缀（<c>video.*</c> / <c>audio.*</c>）。
-    /// 读写都走「先读槽 → 改键 → 写回」，两个设置域互不覆盖（旧版音频存储是整槽替换，
-    /// 会把别人写的键抹掉——本次一并修正为读改写）。
+    /// 读写都走「先读槽 → 改键 → 写回」，两个设置域互不覆盖（整槽替换会
+    /// 把别人写的键抹掉）。
     ///
     /// 【画质档】两档，对应 <c>Assets/Settings/URP/</c> 的两份 URP Asset：
     /// 0 = 高画质（PC_Balanced，默认）、1 = 流畅（PC_Performant，阴影距离 100→25）。

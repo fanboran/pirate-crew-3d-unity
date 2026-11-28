@@ -14,8 +14,8 @@ namespace PirateCrew.Data
     /// 这条判据必须在无头环境也能算；把字段放在纯 C# 载荷上，SO 只是它的宿主，
     /// 于是 YAML/JSON 读写器、校验器、对拍测试全部不需要 Unity 运行时。
     ///
-    /// 【坐标口径】**一切数值全米**（Unity 世界单位）：尺幅、出生点、水位、高度场都是米，
-    /// 与 <c>LevelGeometry</c> 的尺度口径同源，不再有"格"这一对外概念。
+    /// 【坐标口径】**一切数值全米**（Unity 单位即米）：尺幅、出生点、水位、高度场都是米，
+    /// 与 <c>LevelGeometry</c> 的尺度口径同源，没有"格"这一对外概念。
     /// </summary>
     public static class LevelAssetSchema
     {
@@ -56,11 +56,11 @@ namespace PirateCrew.Data
     /// 地形——**岛形轮廓**（形状即数据）。一块地形 = 一组悬浮岛，每岛 = 顶面高度 +
     /// 俯视外轮廓多边形（+ 可选内洞）；顶点全部是米制世界坐标。
     ///
-    /// 【为什么是形状不是网格】场地设计是环形范围内的有机岛群，矩形采样数组是历史载体的
-    /// 遗留概念；资产直接记录岛形，运行时按需要栅格化（见 <c>TerrainShapeRasterizer</c>），
-    /// 采样数组从此只存在于运行时内部（<c>HeightfieldGrid</c>），不进资产、不进文档概念。
+    /// 【为什么是形状不是网格】场地设计是环形范围内的有机岛群，矩形采样数组表达不了；
+    /// 资产直接记录岛形，运行时按需要栅格化（见 <c>TerrainShapeRasterizer</c>），
+    /// 采样数组只存在于运行时内部（<c>HeightfieldGrid</c>），不进资产、不进文档概念。
     ///
-    /// 【全米】顶点、高度全是米（Unity 世界单位）；<see cref="blockWorldHeight"/> =
+    /// 【全米】顶点、高度全是米（Unity 单位即米）；<see cref="blockWorldHeight"/> =
     /// 运行时地形的单块世界高度（现行 0.5 = <c>LevelGeometry.BlockWorldHeight</c>），
     /// 只用于把米高度折回运行时的整数块表示，存进资产是为了让资产自解释。
     /// </summary>
@@ -172,7 +172,7 @@ namespace PirateCrew.Data
 
     /// <summary>
     /// 单场战斗的数据快照资产载荷（样板关 / 任何"非世界图"战斗场）：编成、武器、luck、
-    /// 逻辑高度场、烘焙件摆位。字段与旧 <c>ShowcaseLevels</c> 的手写数据逐条对应。
+    /// 逻辑高度场、烘焙件摆位。字段与 <c>ShowcaseLevels</c> 的手写数据逐条对应。
     /// </summary>
     [Serializable]
     public class LevelAssetPayload

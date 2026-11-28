@@ -20,9 +20,9 @@ namespace PirateCrew.Battle
     ///     不逐帧改 velocityY。
     ///   · 速度换算统一走 <see cref="LevelGeometry"/>（预览与实弹同源）。
     ///   · 竞技场是 XZ 水平面（地面顶面 y=0，重力沿 -Y），位置**不**约束、只锁旋转保持直立
-    ///     ——见 docs/设计/3D空间模型对齐.md。
+    ///     ——见 docs/技术/3D空间模型对齐.md。
     ///   · 保底武器由 <see cref="ResetForTurnStart"/> 调用 <see cref="WeaponInventory.EnsureFallbackWeapon"/> 完成。
-    ///   · 落地翻滚 / 落水死亡演出（M4 §3.1，参考原版玩法数值）：刚体旋转保持冻结，
+    ///   · 落地翻滚 / 落水死亡演出（参考原版玩法数值）：刚体旋转保持冻结，
     ///     翻滚与演出全部作用在运行时创建的视觉滚动 Pivot 上（<see cref="RollRules"/> 出换算，
     ///     本类只做接地检测与 Rigidbody 线速度 / 视觉 Transform 的胶水）。
     /// </summary>
@@ -46,7 +46,7 @@ namespace PirateCrew.Battle
         [Tooltip("代码驱动动画组件；留空则 Awake 时从子节点抓。仅用于投掷/受击的表现通知。")]
         [SerializeField] CrewVisualAnimator visualAnimator;
 
-        [Header("落地翻滚（M4 §3.1，忠实转写 Flash 逆向）")]
+        [Header("落地翻滚（忠实转写 Flash 逆向）")]
         [Tooltip("总开关：关闭后无翻滚、无落地弹跳/摩擦转写、无落水旋转演出。")]
         [SerializeField] bool enableRolling = true;
 
@@ -155,8 +155,8 @@ namespace PirateCrew.Battle
             if (freezeRotation && body != null)
             {
                 // 只锁旋转（保持直立），**不锁位置**：3D 化后竞技场是 XZ 水平面，角色要能沿 X 和 Z 两个
-                // 方向被抛飞/滑行。原先 FreezePositionZ 是"2D 侧视"时代的遗留，会把深度方向焊死
-                // （详见 docs/设计/3D空间模型对齐.md）。
+                // 方向被抛飞/滑行。FreezePositionZ 会把深度方向焊死（2D 侧视时代的约束，
+                // 详见 docs/技术/3D空间模型对齐.md）。
                 body.constraints = RigidbodyConstraints.FreezeRotationX
                                    | RigidbodyConstraints.FreezeRotationY
                                    | RigidbodyConstraints.FreezeRotationZ;
@@ -167,7 +167,7 @@ namespace PirateCrew.Battle
             if (body != null)
                 body.interpolation = RigidbodyInterpolation.Interpolate;
 
-            // M4 §3.1：运行时在 Visual 与 Body 之间包一层滚动 Pivot（不改 CrewVisualPrefabBuilder 产物）。
+            // 落地翻滚：运行时在 Visual 与 Body 之间包一层滚动 Pivot（不改 CrewVisualPrefabBuilder 产物）。
             if (enableRolling)
                 CreateRollPivot();
         }
@@ -181,7 +181,7 @@ namespace PirateCrew.Battle
     /// 【为什么不能取 Visual localScale 的逐分量倒数】那会把装配器侧的补偿二次抵消：
     /// 预制体链条 = 根(0.375,0.5,0.375) × Visual(2.667,2,2.667) = (1,1,1)（视觉世界缩放恒
     /// 均匀），倒数层一插，Body 子树落回 (0.375,0.5,0.375)——身高凭空减半
-    /// （2026-10-05 身高争议的运行时根因，实测 lossyScale 日志定案）。
+    /// （身高被凭空减半的运行时根因，实测 lossyScale 日志定案）。
     /// </summary>
     void CreateRollPivot()
     {
@@ -307,8 +307,8 @@ namespace PirateCrew.Battle
 
             if (LevelGeometry.IsBelowWater(transform.position.y, waterWorldY))
             {
-                Drowned = true;   // 表现层据此播"下沉"而不是"倒地"（docs/设计/美术/角色造型.md §4）
-                BeginDrownPerformance();   // M4 §3.1：落水死亡旋转下沉演出（参考 Character.as:164-180）
+                Drowned = true;   // 表现层据此播"下沉"而不是"倒地"
+                BeginDrownPerformance();   // 落水死亡旋转下沉演出（参考 Character.as:164-180）
                 Kill();
                 return true;
             }
@@ -339,7 +339,7 @@ namespace PirateCrew.Battle
             _weaponFired = false;
             _inventory.Unequip();
             _inventory.EnsureFallbackWeapon();
-            // M4 §3.1 瞄准保护：单位成为当前行动者时滚动角必须已归零。
+            // 瞄准保护：单位成为当前行动者时滚动角必须已归零。
             // 原版靠落地接触阻尼自然收敛；这里在回合边界主动补一个保证（空中被开回合的边角情况也归零）。
             SnapRollUpright();
         }
@@ -437,7 +437,7 @@ namespace PirateCrew.Battle
         }
 
         // ------------------------------------------------------------------
-        // 落地翻滚 / 落水演出（M4 §3.1；换算与推进规则全在 RollRules）
+        // 落地翻滚 / 落水演出（换算与推进规则全在 RollRules）
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -593,7 +593,7 @@ namespace PirateCrew.Battle
         }
 
         /// <summary>
-        /// 瞄准保护（M4 §3.1）：把滚动角/滚动旋转立即归零。
+        /// 瞄准保护：把滚动角/滚动旋转立即归零。
         /// 由 <see cref="ResetForTurnStart"/> 在回合边界调用，保证"单位成为当前行动者且静止时滚动角已归零"。
         /// </summary>
         public void SnapRollUpright()
@@ -606,7 +606,7 @@ namespace PirateCrew.Battle
         }
 
         // ------------------------------------------------------------------
-        // 表现层通知（仅视觉，不改玩法状态；见 docs/设计/美术/角色造型.md §4）
+        // 表现层通知（仅视觉，不改玩法状态）
         // ------------------------------------------------------------------
 
         /// <summary>是否因落水而死（表现层据此播"下沉"而不是"倒地"）。</summary>

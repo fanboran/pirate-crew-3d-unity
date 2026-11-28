@@ -13,7 +13,7 @@
 // 【Pass 与 LightMode】单 Pass，用 "UniversalForward"——顶视相机走普通 URP
 //   前向渲染器；场景材质带色带/抖动，直接拍会把它们带进小地图，所以采图时临时
 //   换成平色材质。同 shader 内不得再
-//   出现同 LightMode 的 Pass（会被 URP 静默丢弃，见 （原《描边 Shader 调试》，文档已删） §八-2）。
+//   出现同 LightMode 的 Pass（会被 URP 静默丢弃）。
 //
 // 【入构建保障】只被运行时按名 Shader.Find 取用、无材质资产引用，
 //   由 ArtGate.RuntimeFindShaderNames 登记进 Always Included Shaders

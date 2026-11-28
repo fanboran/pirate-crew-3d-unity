@@ -26,9 +26,7 @@ namespace PirateCrew.ArtReview
     ///
     /// 【机位镜像铁律】<see cref="BuildShots"/> 是编辑器侧 <c>PlayerArtCapture</c> 的机位清单
     /// （Editor 程序集不能被运行时引用），**逐机位手抄**自 <c>Assets/Editor/ArtReviewShots.cs</c>。
-    /// 改任一侧的 Offset / Fov / 瞄准点 / 顺序，都必须同步另一侧，否则出厂机位与编辑器评审图会对不上
-    /// （教训：r3 出厂 battle-45/hud-fullscreen 的 Offset 仍停在旧距离 18 的 (0,12.73,12.73)，
-    /// 而游戏相机已改距离 15，导致出厂机位单位只有 21px）。
+    /// 改任一侧的 Offset / Fov / 瞄准点 / 顺序，都必须同步另一侧，否则出厂机位与编辑器评审图会对不上。
     /// </summary>
     public sealed class PlayerArtCapture : MonoBehaviour
     {
@@ -59,7 +57,7 @@ namespace PirateCrew.ArtReview
 
         /// <summary>
         /// 纯 HUD 演示机位（空白背景）：相机 cullingMask=0 + 纯色清屏，画面只剩 HUD 本体——
-        /// 复杂 3D 场景会把 HUD 淹没，观感验收要在"空白窗口"里看（用户 2026-09-19 裁决）。
+        /// 复杂 3D 场景会把 HUD 淹没，观感验收要在"空白窗口"里看。
         /// armed 版带武器面板（复用特写选中）。
         /// </summary>
         const string ShowcaseShotName = "hud-showcase";
@@ -97,7 +95,7 @@ namespace PirateCrew.ArtReview
 
             string outDir = CommandLineOptions.GetValue(ToolFlags.ArtReviewOut);
 
-            // 像素化着色路径（v3 蓝本重写线）试点出图：进 PixelartPilot 场景（见 RunPixelartCapture）。
+            // 像素化着色路径试点出图：进 PixelartPilot 场景（见 RunPixelartCapture）。
             string pixelartOut = CommandLineOptions.GetValue(ToolFlags.PixelartOut);
             if (!string.IsNullOrEmpty(pixelartOut))
             {
@@ -156,7 +154,7 @@ namespace PirateCrew.ArtReview
 
             // 【相对路径双基准陷阱】`Directory.CreateDirectory` 按**进程 CWD** 解析相对路径，
             // 而 Unity 的 `ScreenCapture` 按**播放器自身的 Data 目录**解析——传相对路径会
-            // "目录建在 A 处、截图写往 B 处"，全部静默丢失（2026-09-28 实测）。入口处统一转绝对。
+            // "目录建在 A 处、截图写往 B 处"，全部静默丢失（实测）。入口处统一转绝对。
             outDir = Path.GetFullPath(outDir);
 
             if (CommandLineOptions.TryGetInt(ToolFlags.ArtReviewLevel, out int levelArg)
@@ -257,7 +255,7 @@ namespace PirateCrew.ArtReview
 
             foreach (Shot shot in BuildShots())
             {
-                // 选中态只在特写/武器面板/HUD 演示机位需要（G-1 验收"选中青描边"；HUD 样板要武器面板滑入）；
+                // 选中态只在特写/武器面板/HUD 演示机位需要（G-1 验收选中态的阵营色立方体角框；HUD 样板要武器面板滑入）；
                 // 它带的可视化（脚下标记/描边）会污染其它评审图（r3：单位脚下洋红方块出现在所有机位）
                 // ——故拍特写前才选中，拍完立刻清掉，其余机位保持无选中。
                 if (shot.Name == UnitCloseupShotName || shot.Name == WeaponPanelShotName
@@ -308,7 +306,7 @@ namespace PirateCrew.ArtReview
         }
 
         // ================================================================
-        // 像素化着色路径出图（-pixelartOut）：v3 蓝本重写线的验收出口
+        // 像素化着色路径出图（-pixelartOut）：这条渲染路径的验收出口
         // ================================================================
 
         /// <summary>
@@ -318,15 +316,14 @@ namespace PirateCrew.ArtReview
         /// 【拍的东西分别想回答什么】
         /// <list type="bullet">
         ///   <item><c>pa-wide/mid/close</c>：新路径的基本观感——色带切分位置、档数、暗面亮度、
-        ///         角色与场景的比例（创始人两次纠正的正是这块）；低分辨率格子是否硬（判据量块边长）。</item>
+        ///         角色与场景的比例；低分辨率格子是否硬（判据量块边长）。</item>
         ///   <item><c>pa-mid-bayer / pa-mid-density</c>：抖动两种图案对照（0 = 4×4 Bayer 矩阵 /
-        ///         1 = v3 的 1-bit 密度图案）。</item>
+        ///         1 = 1-bit 密度图案）。</item>
         /// </list>
         ///
-        /// 【机位不再自带俯角】俯角/方位/构图中心/机位距离全部取自
+        /// 【机位不自带俯角】俯角/方位/构图中心/机位距离全部取自
         /// <see cref="global::PirateCrew.Rendering.Pixelart.PixelartPilotScene"/>——本表只给
-        /// 正交 size 与"推进系数"。曾经两边各写一份（场景 35.264°、脚本 30°），
-        /// 那张"30° 对照图"根本不是同一场景的机位，比对结论全是错的。
+        /// 正交 size 与"推进系数"。两边各写一份会让对照图不是同一场景的机位，比对结论全错。
         /// </summary>
         /// <summary>
         /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B。
@@ -341,8 +338,7 @@ namespace PirateCrew.ArtReview
                 ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f),
                 ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f),
                 ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                // 降档 A/B 的对照档保留为同机位重拍（连通域降档已随单链合并删除，两个文件名保留
-                // 供历史对照，画面与 pa-mid 相同）。
+                // 与 pa-mid 同机位同参数的对照档（画面与 pa-mid 相同）。
                 ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f),
             };
         }
@@ -455,9 +451,9 @@ namespace PirateCrew.ArtReview
                 global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
                 global::PirateCrew.Rendering.Pixelart.PixelartLevelScene.AzimuthFor(PixelartLevelViewCache));
-            // 【机位距离也取自取景表，不再写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
+            // 【机位距离取自取景表，不写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
             // 40×30 的样板关：近侧半张图会落到正交相机背后被近平面裁掉（画面"少了半张地图"、无报错）。
-            // 样板关算出来仍是 60 ⇒ 老场景出图逐字节不变（推导见 PixelartLevelScene.CameraDistanceFor）。
+            // 推导见 PixelartLevelScene.CameraDistanceFor。
             float cameraDistance = levelMode
                 ? PixelartLevelScene.CameraDistanceFor(PixelartLevelViewCache)
                 : global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDistance;
@@ -680,7 +676,7 @@ namespace PirateCrew.ArtReview
         {
             _hud = FindInRoots<Canvas>();
 
-            // 竞技场中心（level_1 ≈ 50×17 单位，中心约 (25,0,8.5)）——取景与引爆共用，不写死坐标。
+            // 竞技场中心（level_1 ≈ 50×17 m，中心约 (25,0,8.5)）——取景与引爆共用，不写死坐标。
             var ground = FindRootByName("Ground");
             Bounds bounds = ground != null && ground.GetComponent<Renderer>() != null
                 ? ground.GetComponent<Renderer>().bounds
@@ -725,11 +721,11 @@ namespace PirateCrew.ArtReview
         /// <summary>
         /// 只在拍特写前选中主体。
         ///
-        /// 【为什么必须先选中】G-1 验收的是"选中态青色描边 #49D9D6"（规程:285、:295 的描边口径）；
-        /// 未选中的画面里没有描边是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
+        /// 【为什么必须先选中】G-1 验收的是选中态的阵营色立方体角框（`docs/技术/美术品控评审.md` G-1）；
+        /// 未选中的画面里没有角框是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
         /// 走 <c>BattleController.SelectCharacter</c>（点选命中的公共入口）——它内部
         /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位；描边由
-        /// PostLine 屏后按像素块统一出线，不再有逐单位的选中描边。
+        /// PostLine 屏后按像素块统一出线，没有逐单位的选中描边。
         /// </summary>
         void SelectFocusUnitForCloseup()
         {
@@ -808,21 +804,21 @@ namespace PirateCrew.ArtReview
         }
 
 
-        /// <summary>出生群机位：沿「本队→敌方」轴反推机位（距离/高度/瞄准前推，单位 u）。</summary>
+        /// <summary>出生群机位：沿「本队→敌方」轴反推机位（距离/高度/瞄准前推，米）。</summary>
         const float SpawnShotDistance = 16f;
         const float SpawnShotHeight = 7f;
         const float SpawnShotAimHeight = 1.4f;
         const float SpawnShotAimPush = 6f;
-        /// <summary>量天际线的半径（u）：出生群周边这么大范围里的最高视觉件决定机位抬升。</summary>
+        /// <summary>量天际线的半径（米）：出生群周边这么大范围里的最高视觉件决定机位抬升。</summary>
         const float SpawnShotClearRadius = 30f;
-        /// <summary>机位要高出天际线的余量（u）。</summary>
+        /// <summary>机位要高出天际线的余量（米）。</summary>
         const float SpawnShotClearance = 5f;
-        /// <summary>每抬升 1u 额外后退多少 u（保持俯角不失控、群像不贴脸）。</summary>
+        /// <summary>每抬升 1 m 额外后退多少米（保持俯角不失控、群像不贴脸）。</summary>
         const float SpawnShotLiftToDistance = 0.7f;
 
         /// <summary>
         /// 出生群周边 <paramref name="radius"/> 内最高视觉件的顶面高度（世界 y）。
-        /// 只统计**尺寸合理**的 MeshRenderer：海面裙边那类 4200u 的巨网格不算天际线
+        /// 只统计**尺寸合理**的 MeshRenderer：海面裙边那类 4200 m 的巨网格不算天际线
         /// （它的包围盒顶面是波峰，会把机位抬到天上）。取不到任何件时返回 0。
         /// </summary>
         static float MaxVisualTopNear(Vector3 center, float radius)
