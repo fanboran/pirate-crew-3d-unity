@@ -82,10 +82,10 @@ namespace PirateCrew.EditorTools.BuildSystem
         public static readonly string[] PixelartLevelScenes =
         {
             "PixelartCloud",        // 关卡 1 云端漫步
-            "PixelartSkyIsland",    // 关卡 3 天空之岛
-            "PixelartChemPlant",    // 关卡 4 废弃化工厂（提案/待定：美术件试点，尚未接玩法数据）
-            "PixelartChemPlantTeam",// 关卡 5 废弃化工厂·六件并行版（历史试点）
-            "PixelartChemPlantMerged",// 关卡 5 废弃化工厂·两关合并版（现役第 3 关的美术件）
+            "PixelartSkyIsland",    // 关卡 2 天空之岛
+            "PixelartChemPlant",    // 关卡 3 废弃化工厂（提案/待定：美术件试点，尚未接玩法数据）
+            "PixelartChemPlantTeam",// 废弃化工厂·六件并行版（历史试点）
+            "PixelartChemPlantMerged",// 废弃化工厂·两关合并版（现役第 3 关的美术件）
             // 【世界图试点场景：当前清单为空】关卡 101–108 的世界图已删除待重做；
             // 重做后把场景名补回这里（出图链按场景名 LoadScene，必须进**播放器**场景集）。
         };

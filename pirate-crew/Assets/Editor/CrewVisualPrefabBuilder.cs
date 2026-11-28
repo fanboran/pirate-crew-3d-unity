@@ -24,7 +24,7 @@ namespace PirateCrew.EditorTools
     ///   **造型规格单一真源 = <see cref="CrewMeshLibrary"/>**（顶/底半径 0.30、身高 1.3215、
     ///   头球 r 0.30、总高 2.0321 与分段数，2026-09-29 调试场定档）——规格常量与两件式网格
     ///   生成已下沉到该库（无头验证台直接可测），本文件只消费，不私藏尺寸。
-    ///   （历史推导链：归一基准 1.85 与换算系数 k=1 的 Machinery 已随下沉删除，
+    ///   （历史推导链：旧归一基准与换算系数 k=1 的 Machinery 已随下沉删除，
     ///   演进史见 <c>docs/设计/美术/角色造型.md</c> 与 CrewMeshLibrary 各常量注释。）
     ///   材质：Head = 木色 <c>#D4A76A</c>（CrewWood），
     ///   Body = 阵营色（运行时由 UnitOutlineBinder 逐队写 <c>_BaseColor</c>）；
@@ -63,7 +63,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【坐标口径】单位根是 0.375/0.5/0.375 的非均匀缩放，Visual 用 (1/0.375, 1/0.5, 1/0.375) 抵消，
     ///   于是 **Visual 局部 1 单位 = 世界 1 单位、XZ 不畸变**；又因 Visual.localPosition.y = −0.5 而
-    ///   rootScale.y = 0.5，得 `worldY = visualLocalY − 0.25` → 以"脚底 = 0、总高 = 1.85"的口径看，
+    ///   rootScale.y = 0.5，得 `worldY = visualLocalY − 0.25` → 以"脚底 = 0、总高 = 2.0321"的口径看，
     ///   **Visual 局部 y 就等于脚底起算的世界 y**，故本文件里的尺寸常量可直接用世界值。
     ///
     /// 【幂等】

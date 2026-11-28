@@ -190,7 +190,7 @@ namespace PirateCrew.Data
         /// </summary>
         public int schema;
 
-        /// <summary>关卡序号（选关/结算/得分口径用；手作样板关 1–4）。</summary>
+        /// <summary>关卡序号（选关/结算/得分口径用；手作样板关 1–3）。</summary>
         public int levelNumber;
 
         /// <summary>

@@ -59,7 +59,7 @@ namespace PirateCrew.EditorTools
             if (model == null)
             {
                 Debug.LogError("[SceneArtBaker] 缺 " + ModelPath
-                    + "（先跑 tools/blender/scene/islands/translate_cloudfield.py 出库）");
+                    + "（先跑 tools/blender/scene/cloudsea/assemble_cloudsea.py 出库；布局真源 = cloudsea/cloudsea_common.py 的 PLATFORMS）");
                 return;
             }
 
