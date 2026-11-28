@@ -88,7 +88,7 @@ namespace PirateCrew.SceneArt.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void L01_CloudHeights_TenTiers_MaxSixteenBlocks()
+        public void L01_CloudHeights_SevenTiers_MaxFifteenBlocks()
         {
             // 云场高度档：内 5 坛 {5,9,13,15} 块（y2.5/4.5/6.5/7.5，高低错落的美术方向，用户裁决）
             // + 第二环 6 朵（照云田视觉补可站面）。【前排防遮挡】45° 机位视线朝 +x+z：东北朵
