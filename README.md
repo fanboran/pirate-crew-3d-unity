@@ -105,7 +105,7 @@ Blender 无头管线手作建模的工业废墟关：两套化工厂 kit 的建�
 
 ## 运行
 
-**玩（推荐）**：从 [Releases](https://github.com/fanboran/pirate-crew-3d-unity/releases) 下载 zip，解压双击 `PirateCrew3D.exe`。
+**玩（推荐）**：从 [Releases](https://github.com/fanboran/pirate-crew-3d-unity/releases) 下载 zip，解压双击 `PirateCrew.exe`。
 
 **从源码跑**：Unity Hub 打开 `pirate-crew/` 子目录（**不是仓库根**），Unity 2022.3.62f1，Play `Bootstrapper` 场景。
 

@@ -33,7 +33,7 @@ namespace PirateCrew.ArtReview
     /// 运行时代码仍禁 GameObject.Find；换的是 renderer 的材质**引用**，不写资产文件，进程即弃。
     ///
     /// 【怎么跑】构建播放器后：
-    ///   PirateCrew3D.exe -minimapOut &lt;工程&gt;/Assets/Resources/Minimaps -minimapLevel 1
+    ///   PirateCrew.exe -minimapOut &lt;工程&gt;/Assets/Resources/Minimaps -minimapLevel 1
     /// 目录直接指进 Assets/Resources/Minimaps/（运行时 Resources.Load 按此读），
     /// 之后再跑一次接线批次（HudMinimapSceneSetup.WireMinimap）设置纹理导入参数
     /// （点采样/无 mipmap/不压缩——像素图过压缩会糊）。

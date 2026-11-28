@@ -23,9 +23,9 @@ namespace PirateCrew.EditorTools.BuildSystem
 
         /// <summary>
         /// 产物基名（不含扩展名与平台后缀）。与 README「从 Releases 下载」一节声明的文件名一致：
-        /// <c>PirateCrew3D.exe</c> / <c>PirateCrew3D_v{版本号}_win64.zip</c>。
+        /// <c>PirateCrew.exe</c> / <c>PirateCrew_v{版本号}_win64.zip</c>。
         /// </summary>
-        public const string ProductBaseName = "PirateCrew3D";
+        public const string ProductBaseName = "PirateCrew";
 
         /// <summary>可执行文件名（写入 <c>BuildPlayerOptions.locationPathName</c> 的末段）。</summary>
         public const string ExecutableName = ProductBaseName + ".exe";

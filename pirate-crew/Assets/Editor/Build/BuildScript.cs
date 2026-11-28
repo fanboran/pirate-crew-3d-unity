@@ -359,7 +359,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         }
 
         /// <summary>
-        /// 打 zip：落在输出目录的**上一级**（<c>external/build/&lt;版本&gt;/PirateCrew3D_v&lt;版本&gt;_win64.zip</c>），
+        /// 打 zip：落在输出目录的**上一级**（<c>external/build/&lt;版本&gt;/PirateCrew_v&lt;版本&gt;_win64.zip</c>），
         /// 这样「解压即可玩」的目录结构与压缩包本身不会互相嵌套。
         /// </summary>
         static string BuildZip(BuildConfig config, out long zipBytes)

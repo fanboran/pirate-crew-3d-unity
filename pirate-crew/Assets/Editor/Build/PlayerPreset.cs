@@ -30,7 +30,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string CompanyName = "BoranFan";
 
         /// <summary>产品名（PlayerSettings.productName，显示在窗口标题与系统里）。</summary>
-        public const string ProductName = "Pirate Crew 3D";
+        public const string ProductName = "军团夺宝";
 
         /// <summary>
         /// 应用图标 PNG（1024×1024，Blender 管线渲染版）。

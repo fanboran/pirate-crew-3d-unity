@@ -260,7 +260,7 @@ namespace PirateCrew.Ambient.Tests
         public void CommandLineTier_ParsesNamesCaseInsensitive_AndRejectsGarbage()
         {
             Assert.IsTrue(AmbientTimeOfDayCatalog.TryParseCommandLineTier(
-                new[] { "PirateCrew3D.exe", "-ambientTimeOfDay", "Noon" }, out AmbientTimeOfDay tier));
+                new[] { "PirateCrew.exe", "-ambientTimeOfDay", "Noon" }, out AmbientTimeOfDay tier));
             Assert.AreEqual(AmbientTimeOfDay.Noon, tier);
 
             Assert.IsTrue(AmbientTimeOfDayCatalog.TryParseCommandLineTier(
