@@ -3,7 +3,17 @@ using UnityEngine;
 namespace PirateCrew.Core
 {
     /// <summary>
-    /// 全工程**唯一**的 <see cref="RuntimeInitializeOnLoadMethodAttribute"/> 入口。
+    /// 全工程**唯一的游戏启动入口**：唯一使用
+    /// <see cref="RuntimeInitializeLoadType.BeforeSceneLoad"/> 的 <see cref="RuntimeInitializeOnLoadMethodAttribute"/>。
+    ///
+    /// 【例外登记】除本入口外只允许两类静态注册，且必须在此登记——新增一处就是改契约：
+    ///   · <c>SubsystemRegistration</c> 静态资源复位（引擎域重载纪律：不读命令行、不碰场景对象）：
+    ///     <c>Battle/SelectionCube.ResetStaticResources</c>、
+    ///     <c>UI/Skin/TeamGlyphs.ResetStaticResources</c>、<c>UI/Skin/UiGlyphs.ResetCache</c>；
+    ///   · <c>AfterSceneLoad</c> 展示/工具静态发布（无场景对象、失败不阻塞启动）：
+    ///     <c>WaterLab/WaterLabReplicaGlobals.Bootstrap</c>（水域 shader 全局）、
+    ///     <c>UI/PixelScaleService.Install</c>（订阅 sceneLoaded、应用像素档）。
+    /// 其余初始化一律走 <see cref="GameBootstrap"/> 的 ResetStatics / Initialize 阶段，不得自挂回调。
     ///
     /// 【它解决什么问题】重构前有 14 处隐式初始化分散在 5 个程序集里（静态重置、服务自建、
     /// 工具装配各自为政），初始化顺序"靠执行时机"而不是靠代码——出问题时既不好推理也不好测试。
