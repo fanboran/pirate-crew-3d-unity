@@ -53,16 +53,17 @@
 | [ingame-play/play-l03-tanks.png](ingame-play/play-l03-tanks.png) | 并行线 L3 同链验证（罐体/精馏塔/单位在场） |
 
 **像素试点场景**（独立小场景的取景口径出图，非战斗场景）：`ingame/pl4-*.png`（宽/中/近 +
-抖动 A/B + albedo/描边调试缓冲）——机位与构图口径见 `PixelartLevelScene` 取景表。
+抖动 A/B + albedo/描边调试缓冲）——机位与构图口径见 `PixelartLevelScene` 取景表；图名沿用旧编号
+`pl4`，文件名不改，这一行现在归美术试点段 202。
 
 **⚠ 固定机位美术评审图（`-artReviewOut -artReviewLevel 4` 的 `battle-45` 等十一张）对
 非标准场地不可用**：那组机位的瞄准点/距离按 20×15 标准竞技场手抄，28×20/32×22 的新关
 会框到地面或场边（实拍为证）。给新关补机位属相机侧任务（见待办）。
 
 **出图链**（可复现）：场景 `Assets/Scenes/Pixelart/PixelartChemPlantTeam.unity`（装配器
-`Assets/Pixelart/Editor/PixelartChemPlantTeamSetup.cs`，取景表关卡号 **4**）
+`Assets/Pixelart/Editor/PixelartChemPlantTeamSetup.cs`，取景表美术试点号 **202**）
 → 开发包（`BuildScript` 加 `-buildFlavors development -buildScenes development`）
-→ 播放器 `PirateCrew3D.exe -pixelartOut <目录> -pixelartLevel 4`。
+→ 播放器 `PirateCrew3D.exe -pixelartOut <目录> -pixelartLevel 202`。
 
 **与游戏内实拍的差别**：这批图经了低分辨率艺术画布 + 逐物体 3 档色带 + 屏幕空间描边，
 **没有**经帧级调色板（P5 整趟移除；原《接口契约》§4.5，文档已随 CellShade 退役删除）。

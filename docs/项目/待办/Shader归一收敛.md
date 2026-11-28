@@ -1,13 +1,13 @@
 # Shader 归一收敛
 
-> 一句话现状：渲染风格已裁决只留 PostLine，口径转正到 [渲染管线.md](../../技术/渲染/管线/渲染管线.md)；CellShade 的缺口队列与 shader WIP 随退役作废，物理删除单列 [CellShade线退役.md](CellShade线退役.md)；本文件只剩两件收敛项——PirateBase 反壳描边核对、云海效果 shader 命名泛化。
+> 一句话现状：渲染风格已裁决只留 PostLine，口径转正到 [渲染管线.md](../../技术/渲染/管线/渲染管线.md)；CellShade 的缺口队列与 shader WIP 随退役作废，物理删除单列 [CellShade线退役.md](归档/CellShade线退役.md)；本文件只剩两件收敛项——PirateBase 反壳描边核对、云海效果 shader 命名泛化。
 
 ## 详情
 
 ### 1. PostLine 二风格去留（已裁决：只留 PostLine）
 
 - 创始人裁决全仓只保留 PostLine（屏后描边线），CellShade 线退役。CellShade 的代码已整条物理删除（渲染特性 / shader / compute / 渲染器资产 / 换装器 / 风格切换），运行期没有可切回的路径。
-- 余下的物理删除（材质底座换 ToonLit、删 CellShade 的 shader / compute / 渲染特性 / 换装器 / 相机装配器分支）已完成，记录见 [CellShade线退役.md](CellShade线退役.md)。
+- 余下的物理删除（材质底座换 ToonLit、删 CellShade 的 shader / compute / 渲染特性 / 换装器 / 相机装配器分支）已完成，记录见 [CellShade线退役.md](归档/CellShade线退役.md)。
 
 ### 2. PirateBase 反壳描边核对（老链最后活口）
 

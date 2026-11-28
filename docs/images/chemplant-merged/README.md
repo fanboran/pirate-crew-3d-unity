@@ -48,10 +48,12 @@
 | [pixel/pl5-close.png](pixel/pl5-close.png) | 近机位（可见 7 m） |
 | [pixel/pl5-dbg-outline.png](pixel/pl5-dbg-outline.png) | 描边调试图 |
 
+> 图名沿用出图当时的旧编号 `pl5`，文件名不改；取景表里这一行现在归美术试点段 203。
+
 口径：物体 pass → 低分辨率域着色 → 屏幕空间描边 → 点采样上屏；块边 2 屏幕像素、
 俯角 30°、逐物体 4 档色带。载体场景 `Assets/Scenes/Pixelart/PixelartChemPlantMerged.unity`
-（装配器 `PixelartChemPlantMergedSetup`，取景表关卡号 5，35 个槽），
-出图命令：开发包 + `-pixelartOut <目录> -pixelartLevel 5`。
+（装配器 `PixelartChemPlantMergedSetup`，取景表美术试点号 203，35 个槽），
+出图命令：开发包 + `-pixelartOut <目录> -pixelartLevel 203`。
 
 材质/光照：奶油/软蓝/珊瑚锈域板；环境光暗蓝灰 `#5C6978`；浅天空蓝背景；深蓝灰柔墨线；
 所有材质关闭“法线边压暗”，只留外轮廓；平贴苔藓/水膜 `Kit_Dec*` 不描边。物体 shader
