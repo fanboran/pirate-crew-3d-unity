@@ -105,8 +105,9 @@ Shader "PirateCrew/WaterLab/Sand"
         float4 g_GiDomainMin;
         float4 g_GiDomainSize;
 
-        // 地面/水位场编码：e×5−3，量程 [−3,2] 在干沙丘顶 2.6 m 处饱和——
-        // 扩量程跨 Ocean shader 域，需两侧同改，沙侧解码保持现行。
+        // 地面/水位场编码：原作是 e×5−3（量程 [−3,2]，干沙丘顶 2.6 m 处饱和）；本仓扩成 e×5−1（量程 [−1,4]）。
+        // 编码 (h+1)/5 在 compute（WaterLabSim）里，解码在 C#（WaterLabSimulation / ReplicaPlantSystem）与各 shader 里，
+        // 成对同改，不要只改一侧。
         float DecodeGround(float e) { return e * 5.0 - 1.0; }
 
         float2 WorldToDomainUv(float3 worldPos)
