@@ -604,7 +604,7 @@ moonColor (0.083,0.096,0.142)→(0.6,0.702,1)（:330-331）；ambientColor (0.02
 | 量 | 参照库实况 | 2:1 移植动作 |
 |---|---|---|
 | 降采采样点 | Pass1 点采样取全分辨率块**角纹素**（§2.1；640×360 vs 1920×1080 非整数比 → 角纹素位置逐块漂移） | 本仓终态：**优先级像素块归属**——块里按物体优先级挑一枚代表纹素，判据在 `PostLineOutlineCommon.hlsl`、降采与描边两趟共用（§12）；关闭档与角采样逐像素同一枚 |
-| Bayer 索引 | `SV_Position` 是**全分辨率**像素（ToonLit :199）→ 2:1 点降采后每个画布块只覆盖矩阵的偶数行/列 = 索引 {0,1,2,3}/16、均值 -0.406（系统性偏暗且图案从 4×4 退化为 2×2）【换算】 | 抖动坐标改为**画布像素**：`floor(positionHCS.xy / _PixelartSamplingScale)`（本仓已有该全局，`PixelartPath.cs:239-241`）或由后处理链下发 `_PixelartRTWidth/Height` 换算【提案】 |
+| Bayer 索引 | `SV_Position` 是**全分辨率**像素（ToonLit :199）→ 2:1 点降采后每个画布块只覆盖矩阵的偶数行/列 = 索引 {0,1,2,3}/16、均值 -0.406（系统性偏暗且图案从 4×4 退化为 2×2）【换算】 | 抖动坐标改为**画布像素**：`floor(positionHCS.xy / _PixelartSamplingScale)`（本仓已有该全局，`RenderGlobals.SamplingScaleName`）或由后处理链下发 `_PixelartRTWidth/Height` 换算【提案】 |
 | `_DitherStrength` 的 0.25 系数 | `(b-0.5)*strength*0.25`（ToonLit:201）：满幅=±0.125 光照 | 若对齐本仓"满幅 Bayer=±0.5 个档间距"口径（渲染篇 §6），系数改 `0.5/level`；若逐像素照搬参照观感则保留 0.25【提案：按本仓口径】 |
 | 草叶/道具的世界尺寸 → 画布像素 | 草 0.35×0.4-0.6 m @ wpp 0.0278（ortho5/360）= 12.6×14.4-21.6 art px | 本仓 wpp = 22.5/540 = 0.04167 m/px → 同世界尺寸 = **8.4×9.6-14.4 art px**（细 2/3）。保持世界尺寸（艺术像素世界尺寸固定口径）则草更细；要像素观感一致需 scale ×1.5【提案：保持世界尺寸，草量与尺寸重调归场景设计】 |
 | `_PixelPanOffset` 单位 | 画布 UV（0..1） | 不变；snap 的 texel 用本仓 `rig.UnitSize`（米/画布像素，`PixelartCameraRig.cs:308`）替换参照的 `ortho*2/height` |
@@ -629,13 +629,12 @@ yaw135/315 ∈[0.21,0.75]。表现为**环绕相机时描边忽粗忽无**——
 
 ### 8.4 相机与 snap
 
-- 本仓已是双相机 + Transform/矩阵双层 snap（渲染篇 §4、`PixelartBeforeRenderFeature.cs:55-62`）。PostLine 链
-  是**单相机全分辨率渲染**（见 [渲染管线.md](../管线/渲染管线.md) §4），snap 必须像参照那样**改 Transform**（LateUpdate，§7.1）——
-  本仓 `cmd.SetViewProjectionMatrices` 方案依赖 BeforeRendering 块先于 `SetPerCameraProperties` 的 URP14
-  执行序（`URP14/Runtime/ScriptableRenderer.cs:1189-1203`，相机矩阵在其后才写入 shader），单相机 + 标准
-  `UniversalForward` 几何下不该复用【提案】。
-- `_PixelPanOffset` 与本仓预留的 `SnapOffsetUvId`（`PixelartPath.cs:244-245`，注释即"上采样 UV 补偿量"）对接：
-  PostLine 链首次让这个预留量有了消费者。
+- 本仓是**单相机全分辨率渲染**（[渲染管线.md](../管线/渲染管线.md) §4），snap 像参照那样**改 Transform**
+  （LateUpdate，§7.1）：参照的 `cmd.SetViewProjectionMatrices` 方案依赖 BeforeRendering 块先于
+  `SetPerCameraProperties` 的 URP14 执行序（`URP14/Runtime/ScriptableRenderer.cs:1189-1203`，相机矩阵在
+  其后才写入 shader），单相机 + 标准 `UniversalForward` 几何下不该复用【提案】。
+- `_PixelPanOffset` 与本仓预留的 `SnapOffsetUvId`（`RenderGlobals.SnapOffsetUvId`，注释即"上屏 UV 补偿量"）
+  对接：平移补偿是这条预留量的唯一消费者，**下发方尚未接线**（渲染管线 §10）。
 - 正交尺寸变化（本仓无滚轮缩放，恒 11.25）：参照的"缩放中 snap 漂移"问题不存在。
 
 ### 8.5 后处理域次序
@@ -726,7 +725,7 @@ README 自述（`R/README.md:412-424`）：
 | `pirate-crew/Assets/Resources/PixelartShaders/PostLineToonLit.shader` | 4 pass（ForwardLit/ShadowCaster/DepthOnly/DepthNormals）；DepthNormals 直写归一化法线 + 编号码点进 alpha；Bayer 按画布像素；三段环境 / 高光 / 金属度 / 掠射亮环；Patch 默认 `_Color2/3 = _BaseColor` | ToonLit.shader |
 | `pirate-crew/Assets/Settings/URP/PostLine_Renderer.asset` | 单相机渲染器：仅 PostLine feature；注册进 URP 资产的 `m_RendererDataList` | PC_Renderer.asset |
 | （可选，单列评估）`.../PostLineGrass/`：PostLineGrassBlade.shader + PostLineGrassSpawner.cs | §4 全套 + §7.4；`_TerrainNormal` 实例法线、1023/批 DrawMeshInstanced | GrassBlade.shader、GrassSpawner.cs |
-| （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本次范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
+| （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本方案范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
 
 未搬：Transform 级 texel snap 与平移补偿下发（见渲染管线 §10 待办）、GrassBlade 全套（草坪线待办）、昼夜周期。
 
@@ -736,15 +735,15 @@ README 自述（`R/README.md:412-424`）：
 |---|---|
 | `pirate-crew/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PostLineInstaller` 是改该列表的入口） |
 | `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs` | 单相机 + PostLine 渲染器 index（相机装配器只装配 PostLine） |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/RenderGlobals.cs` | 全局名字面量统一在这里（原 `PixelartPath.cs` / `PostLinePath.cs` 的名字契约并入），HLSL 侧对应 `RenderGlobals.hlsl` |
-| 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；存量材质以 ToonLit 为本体、由烘焙器与配方同步工具直接落盘；运行时现做的材质（`AmbientLibrary` / `CloudSeaLife` / 弹道等）仍经 `PostLineMaterialSwapper` 换到物体 shader，换装器与旧链材质工厂属 CellShade 退役的删除范围 |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`），HLSL 侧对应 `RenderGlobals.hlsl` |
+| 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；存量材质以 ToonLit 为本体、由烘焙器与配方同步工具直接落盘；运行时现做的材质（`AmbientLibrary` / `CloudSeaLife` / 弹道等）由工厂直接建 ToonLit 材质，**没有运行时换装环节** |
 | `pirate-crew/Assets/Tests/Rendering/` | 纯函数测试：色带量化（GLSLmod/梯度带）、z_thresh 公式、snap 换算、2:1 换算表（§8.3 数值可作断言） |
 | 文档 | `渲染管线.md` §4 增补 PostLine 分支一行索引；本档从「提案」转正时在文首去标注 |
 
 ### 不搬清单（明确排除）
 
 独立版 OutlineRendererFeature（§2.5）、全部死参数（§9 坑 11）、Mobile RP/质量档（参照库 Mobile_RPAsset
-与本仓结构不同）、昼夜周期（本次范围外）、`Assets/Editor/V3DemoCapture.cs`（参照库工作区临时出图脚本）。
+与本仓结构不同）、昼夜周期（不在本方案范围）、`Assets/Editor/V3DemoCapture.cs`（参照库工作区临时出图脚本）。
 
 ---
 
