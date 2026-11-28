@@ -99,6 +99,11 @@ namespace PirateCrew.Battle
         float _waterWorldY;
         int _nextPirateId;
 
+        /// <summary>进战斗前的全局物理口径（OnDestroy 还原，避免全局设置泄漏到菜单/其它场景）。</summary>
+        Vector3 _previousGravity;
+        float _previousFixedDeltaTime;
+        bool _physicsConventionApplied;
+
         /// <summary>本场战斗序号（世界图 101–108 / 样板 1–3）。</summary>
         public int LevelNumber => _plan != null ? _plan.LevelNumber : 1;
 
@@ -178,6 +183,17 @@ namespace PirateCrew.Battle
         void OnDisable()
         {
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
+        }
+
+        void OnDestroy()
+        {
+            // 物理口径是本局临时覆写：退出战斗时还原，避免菜单/其它场景继续吃 -30 m/s² 与 25 Hz。
+            if (!_physicsConventionApplied)
+                return;
+
+            Physics.gravity = _previousGravity;
+            Time.fixedDeltaTime = _previousFixedDeltaTime;
+            _physicsConventionApplied = false;
         }
 
         void OnTurnEnded(int teamNumber)
@@ -355,6 +371,13 @@ namespace PirateCrew.Battle
         /// </summary>
         void ApplyPhysicsConvention()
         {
+            if (!_physicsConventionApplied)
+            {
+                _previousGravity = Physics.gravity;
+                _previousFixedDeltaTime = Time.fixedDeltaTime;
+                _physicsConventionApplied = true;
+            }
+
             Physics.gravity = StandardThrowRules.LaunchGravity;
             Time.fixedDeltaTime = LevelGeometry.FrameSeconds;
         }
