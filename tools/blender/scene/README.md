@@ -1,6 +1,6 @@
 # tools/blender/scene —— 场景资产样板（战垒 + 木栈桥）无头建模管线
 
-> **这份目录解决什么问题**：美术验收清单（`docs/项目/待办事项.md` r8+）登记过两个场景件缺口——
+> **这份目录解决什么问题**：早期美术验收清单登记过两个场景件缺口——
 > "战垒（含布幔）补主体、木栈桥入水立柱"。本管线用 Blender 5.2 无头脚本**纯程序化**建模这两件
 > 样板资产并导出 FBX，作为 Unity 侧 `SceneArt/`（程序化场景）的替代观感升级候选。
 > **零外部素材、零下载贴图**：全部 Blender 图元 + Principled BSDF 纯色，配色取项目调色板。
@@ -80,9 +80,9 @@
 ## Unity 侧接线（本目录不管，只给口径）
 
 - 编辑器组装入口：`PirateCrew.EditorTools.SceneKitPilotSetup.BuildAll`（`-executeMethod` 可调），
-  产出 `Assets/Scenes/SceneKitPilot.unity`（水面 + 沙岸 + 两件资产 + 暖阳 + 双机位）。
+  产出 `Assets/Scenes/Game/SceneKitPilot.unity`（水面 + 沙岸 + 两件资产 + 暖阳 + 双机位）。
 - 运行时出图：播放器传 `-sceneKitOut <绝对目录>`，`SceneKitPilotCapture` 绕拍 6 张 1280×720 PNG 后
   自动退出（0=成功 / 1=失败）。
-- **场景已由协调者手工登记**进 `ProjectSettings/EditorBuildSettings.asset`（本机 batchmode 下
-  `EditorBuildSettings.scenes` API 改动不落盘，脚本侧不做登记）。
+- **场景登记**：该场景生成后不在 `BuildScenes` 的发行/开发场景集里，当前也没有手工写进
+  Build Settings；要在播放器里跑 `-sceneKitOut`，先显式把它加进构建场景集或临时用 GUI 编辑器打开。
 - 验收判图：Blender 侧 6 张预览在 `docs/images/scene-kit-pilot/`；Unity 侧实机图由协调者采集后归档。

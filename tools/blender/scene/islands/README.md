@@ -48,7 +48,7 @@ Unity 侧以 `Assets/Art/Materials/Lowpoly/*.mat` 为**运行时基色单源**,�
 只服务 Blender 预览渲染,两处同步改。
 
 【为什么不是黄/金】`PaleGold` 只是历史槽名;配色仍守"白云"裁决,蓝色影调由
-CellShade 的环境色与 PostLine 的 Palette(`_ShadowColor` 冷蓝灰)承担,不写进 albedo。
+PostLine 的环境色与材质 `_ShadowColor`（冷蓝灰）承担，不写进 albedo。
 
 ## 配套工具(可站面 / 关卡数据)
 

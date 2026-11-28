@@ -96,7 +96,7 @@
 | **改 UI（组件/排版/列表/对话框）前查口径** | `pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`（**Aseprite 参考库 = UI 唯一权威**；量测与署名见 [docs/images/ui-pixel-ref/README.md](docs/images/ui-pixel-ref/README.md)）；复刻承载三层与调试面板见 [架构总览 §8.1](docs/技术/架构/架构总览.md)（对话框声明原封拷贝在 `pirate-crew/Assets/Resources/AseWidgets/`，`AseDialogLoader` 装载） |
 | 查玩法数值的历史记录（公式/武器表/回合规则/AI 伪代码） | [docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md](docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md)（2D 原版 Flash 逆向，**已归档**：只作玩法数值与关卡灵感，不再是设计依据） |
 | 加跨模块事件 / 查事件契约 | [docs/技术/架构/EventBus事件契约.md](docs/技术/架构/EventBus事件契约.md)（事件名与载荷登记表） |
-| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **八步装配链** / 改前必跑转储比对） |
+| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **七步装配链** / 改前必跑转储比对） |
 | **复刻/对标原作参数前** | [实验水体 §2.4 对账表](docs/技术/渲染/管线/实验水体.md) + [Sandcastle 逆向 §8.2 可恢复性分级](docs/技术/渲染/调研/Sandcastle水体逆向.md)（先回读第一手资产，再判断“抄不到”） |
 | 查其他文档（设计/技术/审计/项目分类总目录） | [docs/README.md](docs/README.md) |
 

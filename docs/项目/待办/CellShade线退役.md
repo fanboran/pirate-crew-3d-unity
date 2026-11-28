@@ -1,6 +1,9 @@
 # CellShade 线物理退役
 
-> 一句话现状：物理退役（第 1 波）已在 `refactor/render-unify` 执行完毕并经全部门禁（验证台 1133 通过 / EditMode 1198 通过 / PlayMode 10 全过 / 四关实拍在噪声内）；三件前置事项已按盘点结果裁定；第二目标的技巧对齐已落地（终态口径见下方「落地口径」表，技术细节见 [渲染管线.md §6](../../技术/渲染/管线/渲染管线.md) 与 [PostLine规格.md §12](../../技术/渲染/调研/PostLine规格.md)），余下第 2 波结构收紧与第 3 波文档终态。
+> 一句话现状：**第 1 波（物理删除）与第 2 波（结构收紧）已完成**——CellShade 整条删除、PostLine 成为唯一路径，
+> 全局名/材质属性名收进 `RenderGlobals`，装配链对齐为七步，单位描边状态死契约与渲染器空特性槽已清理。
+> 余下**第 3 波：文档终态与死内容**（本批文档清理）。第二目标的技巧落地口径见下方「落地口径」表，
+> 技术细节以 [渲染管线.md §6](../../技术/渲染/管线/渲染管线.md) 与 [PostLine规格.md §12](../../技术/渲染/调研/PostLine规格.md) 为准。
 
 ## 详情
 
@@ -10,7 +13,7 @@
 - 海面的新 shader 全是自带标准前向通道的独立件，不依赖 CellShade 底座，不必等删除完成。
 - 在途分支（伤害数字特效、关卡扩充）可能还在新增以 `PixelartObject` 为本体的材质，等它们合入后再删可少一轮冲突。
 
-### 删除清单（开工时先盘点一遍再动手，以盘点为准）
+### 删除清单（第 1 波开工盘点，已全部执行；留作删除范围记录）
 
 | 类别 | 内容 |
 | --- | --- |
@@ -92,8 +95,6 @@
 
 **基线**（改动前，验证台全量）：通过 1086、失败 1、跳过 13。失败的那条是 `TryGet_OutOfRegistryLevel_ReturnsFalse`（取景表有第 5 关、测试没跟上），分支原有。
 
-**与在途工作的重叠**：`temp/clear-sea` 工作树里未提交的 `PixelartPath.cs`、`CloudSeaPath.cs`、`CloudSeaWater.cs` 与本分支的阶段 2、3 会改到同一批文件，合并时需要人工对一次。
-
 ### 第 1 波执行结果（2026-11-28）
 
 物理退役执行完毕，门禁全绿：
@@ -110,7 +111,17 @@
 
 顺带修掉：分支上原本就红的两条用例（取景表第 5 关、NUnit 约束误用）；运行期查找白名单的僵尸条目与漏登记（描边编号表）。
 
-新增遗留（第 2/3 波处理）：①单位描边状态契约已死——`UnitOutlineBinder` 仍写 `_OutlineState`（旧属性），每次运行对每个单位告警，而阵营色写入仍在用，需摘状态分支并删 `OutlineStateRules` 与测试；②`PC_Balanced_Renderer` 有 9 个空特性槽（改动前就有），启动报 `missing RendererFeatures`；③出图脚本默认关卡含 4/5，但游戏只有 1–3 关可玩（创始人 2026-11-28 裁定：4/5 关不管，出图只拍 1–3）。
+### 第 2 波执行结果（结构收紧）
+
+| 项 | 结果 |
+| --- | --- |
+| 名字契约 | shader 名 / 全局名 / 材质属性名 / 渲染器名收进 `Rendering/RenderGlobals.cs`，与 `Resources/PixelartShaders/RenderGlobals.hlsl` 逐名对应，契约测试按 `Shader.HasProperty` 验 |
+| 装配链 | `BattleScenePipeline` 七步；`Scenes/README.md` / ArtGate / 注释三处对齐 |
+| 描边状态 | `UnitOutlineBinder` 摘掉 `_OutlineState` 状态分支；`OutlineStateRules` 与其测试删除；阵营色与受击白闪保留 |
+| 渲染器 | `PC_Balanced_Renderer` 的空特性槽清理，启动不再报 `missing RendererFeatures` |
+| 编辑器装配 | 渲染特性安装样板收进 `RendererFeatureInstaller` 共用件 |
+
+**遗留处置**：① 单位描边状态契约（`_OutlineState` / `OutlineStateRules`）已摘除；② `PC_Balanced_Renderer` 空特性槽已清理；③ 出图脚本默认关卡含 4/5 的问题按创始人 2026-11-28 裁定不处理（4/5 关不管，出图只拍 1–3）。
 
 ### 第二目标：第一关的技巧对齐（创始人 2026-11-26 定）
 

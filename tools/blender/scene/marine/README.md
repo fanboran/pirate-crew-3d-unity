@@ -95,9 +95,10 @@ PierHead（7.7×7.7 @+1.0）走 ST 全过；BuoyRing/RowboatBeached/AnchorMonume
 - 坐标/缩放/槽名口径同 `tools/blender/scene/README.md`：`useFileUnits=true; useFileScale=false;
   globalScale=1`；`materialImportMode=None`，按 `Kit_` 槽名前缀重建 URP/Lit（hex/roughness 与
   `style_tokens.SLOTS` 同源；Kit_Iron/Kit_Brass 建议 metallic=1）。
-- **碰撞不读网格**：`WorldMapAssetBuilder` 按 `.standable.json` 生成 BoxCollider（顶面严格水平、
-  0.5 档）；box 在 Blender 本地系（Z-up），接线时按 M4 §4.2 转 Y-up。可选 `yaw` 字段：绕资产
-  本地原点旋转（度），本套件未用但解析器请预留。
+- **碰撞不读网格**：原 `WorldMapAssetBuilder`（已随 WorldMap 双轨退役）按 `.standable.json`
+  生成 BoxCollider（顶面严格水平、0.5 档）；当前没有运行期碰撞生成器，`.standable.json` 只作
+  上游清单登记。box 在 Blender 本地系（Z-up），原接线按 M4 §4.2 转 Y-up；可选 `yaw` 字段
+  绕资产本地原点旋转（度），本套件未用但解析器请预留。
 - 原点：6 个大件根节点放水面高度（y=-0.4）即可落位（z=0 海平面）；3 个小件放地面/滩面。
 - Kit_Ember 灯室玻璃在 Blender 侧带预览 emission（strength 1.8，仅影响预览图）；Unity 侧若要点亮
   灯室，按槽名给该槽加自发光即可，网格无需重导。

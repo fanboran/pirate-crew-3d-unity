@@ -23,16 +23,19 @@
 
 ## 一、零贴图纪律（**先读这条再动手**）
 
-本项目渲染管线是**像素化着色路径**（[docs/技术/渲染/管线/渲染管线.md](../../../../docs/技术/渲染/管线/渲染管线.md)）：
-物体 pass 只写 `Albedo`（亮部色）+ `Physical`（光滑度/金属度）+ `Palette`（主光档数/抖动/边光/描边开关），
-着色跑在**低分辨率艺术画布**上（帧级调色板 LUT 已整删，颜色限制只剩逐物体色带量化——见实现口径）。推论：
+本项目唯一渲染路径是 **PostLine（屏后描边线）**
+（[docs/技术/渲染/管线/渲染管线.md](../../../../docs/技术/渲染/管线/渲染管线.md)）：物体材质用
+`PostLineToonLit` 全分辨率前向着色，颜色在低分辨率艺术画布上做描边与合成。
+材质**没有贴图槽**，只有固有色 / 色带档数 / 抖动 / 噪声斑块 / 光滑度 / 金属度；
+帧级调色板已取消，颜色约束只剩逐材质色带量化。推论：
 
-- **PBR 贴图 / 金属度在链上落不住**——细节被色带分档量化吃掉，低分辨率下还会变成闪烁噪点。
+- **PBR 贴图在链上落不住**——细节被色带分档量化吃掉，低分辨率下还会变成闪烁噪点。
   所以本 kit **零贴图、零金属度**：材质一律 `style_tokens.SLOTS` 里的**平色槽**，`Metallic = 0`。
 - **「质感」只能由两件事承担**：① **几何密度**（板缝 / 法兰 / 铆钉排 / 爬梯 / 栏杆 / 管件 / 格栅）；
   ② **调色板对比**（锈 / 混凝土 / 漆色的相邻搭配，锈痕用**薄板与细环带贴面**做，不整面上锈色）。
-- 材质槽名一律 `Kit_` 前缀（Unity 侧换装键），**签名同源表**：本 kit 用的工业槽已登记进
-  `style_tokens.py` 的 `SLOTS` 与 `pirate-crew/Assets/Editor/WorldMapAssetSetBuilder.cs` 的 `Slots` 表。
+- 材质槽名一律 `Kit_` 前缀（Unity 侧换装键），**签名同源表**：本 kit 用的工业槽登记在
+  `style_tokens.py` 的 `SLOTS`，Unity 侧由 `PixelartChemPlantMergedSetup` 的槽名表与
+  `PixelartStageKit.EnsureMaterial` 配方消费。
 
 ## 二、目录与文件
 
@@ -115,9 +118,11 @@ cd F:/VSCode/pirate-crew-3d-unity            # worktree 里则 cd <worktree>
 FBX 的 −Z → Unity 经 `bakeAxisConversion=true` 折算后朝 **Unity +Z**；Unity 里把根节点摆在
 场地中心、`y=0` 即落地（厂区在 XZ 平面上展开 56 × 40 m）。
 
-**接线（已完成，走的是像素化装配器）**：`Assets/Pixelart/Editor/` 下两套装配器——
+**接线（已完成，走的是像素化装配器）**：`Assets/Pixelart/Editor/` 下两套旧装配器——
 `PixelartChemPlantSetup`（单件版 kit）与 `PixelartChemPlantTeamSetup`（本目录六件版），
-试点场景 `PixelartChemPlant(.unity)`，关卡 4/5 已进选关页。**导入参数与 `SceneKitPilotSetup`
+试点场景 `PixelartChemPlant(.unity)` / `PixelartChemPlantTeam(.unity)` 是历史试点；
+两关合并版由 `PixelartChemPlantMergedSetup` 装配为 `PixelartChemPlantMerged.unity`，
+对应现役第 3 关（选关页只出现 1–3）。**导入参数与 `SceneKitPilotSetup`
 不同，别照抄**（逐项理由见装配器源码注释）：
 
 - `materialImportMode = ImportStandard`（**不是 None**——None 读不到槽名，只能按槽序兜底，
@@ -125,11 +130,9 @@ FBX 的 −Z → Unity 经 `bakeAxisConversion=true` 折算后朝 **Unity +Z**�
 - `useFileScale = true`（吃掉 FBX 根上那层 (100,100,100)）；
 - `bakeAxisConversion = true`（不设模型躺倒 -90°）。
 
-备选通道（未走）：把 FBX 挪到 `Assets/Art/Models/WorldKit/<分类>/` 后跑
-`WorldMapAssetSetBuilder.BuildAll`——它的 `Slots` 表已登记本 kit 的 9 个工业槽
-（见 `WorldMapAssetSetBuilder.cs` 的「工业/废弃【提】」段）。
-**未知 `Kit_` 槽一律品红暴露**（零容忍纪律）：新增槽必须同时改
-`style_tokens.py:SLOTS` 与对应 C# 表，双侧同源。
+WorldMap 双轨管线已整链退役，不再有 `WorldMapAssetSetBuilder.BuildAll` 这类通用接线通道；
+新增 kit 槽时改 `style_tokens.py:SLOTS` 与消费它的装配器槽名表，双侧同源。
+**未知 `Kit_` 槽一律品红暴露**（零容忍纪律）：漏登记会在材质换装处显形。
 
 ## 七、实测口径
 

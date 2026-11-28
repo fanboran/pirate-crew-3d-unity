@@ -9,8 +9,7 @@
 **Battle** 仍是「场景 = 一个 Prefab 实例」：场景文件 18,772 → 186 行，全部内容搬进
 `BattleRig.prefab`——场景 diff 能读、内容可在 Prefab 模式里单独打开调、Prefab 能被别的场景复用。
 
-**三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**（2026-10-26 恢复，
-此前 10-03~10-26 曾运行时自建）：页面（含设置面板/退出确认/结算模态）由
+**三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**：页面（含设置面板/退出确认/结算模态）由
 `Scripts/UI/UiScreenBuilder.cs` 的构建代码在**烘焙期**建成，经 `Editor/MenuScreenPrefab.cs`
 烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个 Prefab 实例，
 打开场景即见 UI（Scene/Game 窗口直接预览）。构建代码仍是唯一真相源，prefab 是派生产物：
@@ -30,7 +29,7 @@
 > 根数 = 载体根 `BattleRig` Transform 的 `m_Children` 条数。
 
 `UIShowcase` 是**组件展示实机调试窗口**：内容刻意不折叠——场景里只有相机和一个引导件，
-页面由 `PixelShowcasePage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
+页面由 `UiShowcaseBoot` 引导、`PartsGalleryPage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
 像素字体），没有需要手维护的 UI 层级。入口：编辑器菜单
 PirateCrew/UI/打开组件展示（构建并播放）。
 
@@ -57,7 +56,7 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 U="F:/Unity/2022.3.62f1/Editor/Unity.exe"
 P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
-# 只重跑 Battle 子链（改战斗场景时的常用入口，一条命令顶原先的六步）
+# 只重跑 Battle 子链（改战斗场景时的常用入口，一条命令跑完七步）
 "$U" -batchmode -nographics -quit -projectPath "$P" \
   -executeMethod PirateCrew.EditorTools.BattleScenePipeline.BuildFromCommandLine -logFile -
 
@@ -109,7 +108,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 `TrajectoryPreview` / `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
 
-### (a.5) 关卡 3 的空岛地面（1 个根）
+### (a.5) 关卡 2 的空岛地面（1 个根）
 
 `FloatingIslandShowcase`（16 个按材质分组的子物体）由链内第 ② 步 `PlaceIntoBattleCenter` 摆入，
 并在同一处接给 `RuntimeSceneArt.skyIslandRoot`——**运行期由它按关卡号开关可见性（只有第 2 关激活）**，
