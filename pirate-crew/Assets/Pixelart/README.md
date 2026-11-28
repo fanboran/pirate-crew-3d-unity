@@ -74,6 +74,5 @@ bash tools/scene-review/capture.sh <名字> PC3D_CAPTURE_LEVEL=2   # 产物落 <
 ## 5. 档案与口径
 
 - **实现口径 / 静默失效点**：[`docs/技术/渲染/管线/渲染管线.md`](../../../docs/技术/渲染/管线/渲染管线.md)。
-- **逐轮实拍图集**：`docs/images/pixelart-path/`（按轮次分目录）。
 - **取景与像素档的裁决史**：`git log` 与 `docs/项目/待办/` 的归档记录；本文只写现役口径，不抄沿革。
 - 新写的物体 shader 一律自带标准前向通道（`UniversalForward`）。
