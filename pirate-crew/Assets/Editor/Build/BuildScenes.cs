@@ -53,8 +53,9 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string Extension = ".unity";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点场景：开发/测试专用，**不进发行包**。
-        /// 它是 <c>-pixelartOut</c> 出图入口的载体（物体 pass 写 G-buffer → 低分辨率域着色 → 上屏）。
+        /// 像素化渲染的试点场景：开发/测试专用，**不进发行包**。
+        /// 它是 <c>-pixelartOut</c> 出图入口的载体（PostLine：物体全分辨率前向着色 →
+        /// 后处理降采/描边/合成/锐利上采样 → 上屏）。
         /// </summary>
         public const string PixelartPilot = "PixelartPilot";
 

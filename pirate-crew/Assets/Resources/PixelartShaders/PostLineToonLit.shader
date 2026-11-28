@@ -1,14 +1,11 @@
 // ============================================================================
 // PostLineToonLit.shader —— PostLine 线的物体着色 shader（全分辨率前向 ToonLit）
 //
-// 【这条线是什么】PostLine（屏后描边线）风格里的物体 pass：几何与着色都在全分辨率
-//   正常跑（本 shader 出色），像素化与描边全部发生在其后的后处理链
+// 【这条线是什么】本仓唯一渲染路径 PostLine（屏后描边线）的物体 pass：几何与着色都在
+//   全分辨率正常跑（本 shader 出色），像素化与描边全部发生在其后的后处理链
 //   （降采 → 屏幕空间描边 → 合成 → 锐利上采样，由 PostLineRendererFeature 驱动）。
-//   与 CellShade（PixelartObject 写 G-buffer + 低分辨率域着色）的分野只在
-//   「着色发生在哪一档分辨率」。材质双 pass 口径（切风格不换材质，
-//   docs/技术/渲染/管线/双风格切换.md §3.3）：同一材质同时携带
-//     LightMode = "PixelartOpaque"   —— CellShade 物体 pass（另一张 shader）
-//     LightMode = "UniversalForward"（本文件）—— PostLine 全分辨率着色 pass
+//   材质只带这一个前向 pass（LightMode = "UniversalForward"），没有第二条渲染路径的
+//   第二套通道。
 //
 // 【移植来源】参照库（PostLine）ToonLit.shader，Shader "Custom/ToonLit"
 //   （external/ref/unity-isometric-pixel-pipeline，HEAD f08bc6b，Unity 6 / URP 17）

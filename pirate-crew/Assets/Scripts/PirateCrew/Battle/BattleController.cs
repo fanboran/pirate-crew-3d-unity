@@ -773,7 +773,7 @@ namespace PirateCrew.Battle
         /// 所有权归调用方（随即移交弹体、由其 <c>OnDestroy</c> 释放）；shader 拿不到时
         /// 返回 null（渲染器已禁用）。
         ///
-        /// 【为什么走像素化路径】弹体是**不透明**几何，本路径的物体 pass 正好收它（G-buffer 只收不透明）；
+        /// 【为什么走像素化路径】弹体是**不透明**几何，正好由现役前向物体 pass 收（透明件走透明通道）；
         /// 颜色/色带/描边全走 <see cref="PixelartMaterialFactory"/> 的配方，不在调用点写档数。
         /// 旧实现用 URP/Lit（或内置 Standard）的 `material.color`——那是旧前向着色链的材质，
         /// 混进本路径的物体 pass 会"那片像素花屏、一行报错都没有"（见 PixelartStageKit 类头）。
