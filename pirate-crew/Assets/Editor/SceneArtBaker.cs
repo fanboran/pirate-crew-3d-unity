@@ -2,6 +2,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.EditorTools.BuildSystem;
 
 namespace PirateCrew.EditorTools
@@ -23,7 +24,7 @@ namespace PirateCrew.EditorTools
         /// <summary>Blender 手作件目录（岛体 FBX 与化工厂整场件同目录）。</summary>
         const string BakeFolder = "Assets/Art/Models/SceneKit";
 
-        static string BattleScenePath = BuildScenes.PathOf("Battle");
+        static string BattleScenePath = BuildScenes.PathOf(SceneNames.Battle);
 
         [MenuItem("PirateCrew/烘焙/样板场景件（岛体接线）")]
         public static void BuildAll()

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -483,7 +484,7 @@ namespace PirateCrew.EditorTools
             if (Object.FindObjectOfType<BattleController>() != null)
                 return true;
 
-            string battleScenePath = BuildScenes.PathOf("Battle");
+            string battleScenePath = BuildScenes.PathOf(SceneNames.Battle);
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(battleScenePath) == null)
             {
                 Debug.LogError("[ArtReviewCapture] 自动采集放弃：找不到 " + battleScenePath
