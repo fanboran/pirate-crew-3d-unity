@@ -30,7 +30,7 @@ namespace PirateCrew.Campaign
         public const int ProgressSlot = 1;
 
         /// <summary>存档显示名。</summary>
-        const string ProgressDisplayName = "海盗军团进度";
+        const string ProgressDisplayName = "军团夺宝进度";
 
         static CampaignManager _manager;
         static bool _bootstrapped;

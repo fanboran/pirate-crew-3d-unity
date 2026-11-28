@@ -56,7 +56,7 @@
         // ==================================================================
 
         /// <summary>主菜单标题（品牌名 3D 保留半角，规范允许）。</summary>
-        public const string MainTitle = "海盗军团夺宝 3D";
+        public const string MainTitle = "军团夺宝 3D";
 
         /// <summary>主菜单：进入战斗（非战役快捷入口）。</summary>
         public const string MainBattle = "进入战斗";
@@ -140,7 +140,7 @@
         // 六职业描述（§6.3；描述取自 GDD §5.2）
         // ==================================================================
 
-        /// <summary>职业描述：水手。</summary>
+        /// <summary>职业描述：列兵。</summary>
         public const string CrewSailorDesc = "均衡基准，没有特技，什么都能干。";
 
         /// <summary>职业描述：炮手。</summary>
@@ -155,7 +155,7 @@
         /// <summary>职业描述：纵火狂。</summary>
         public const string CrewArsonistDesc = "火焰路径：移动后原地留下持续 2 回合的火焰区域。";
 
-        /// <summary>职业描述：骷髅海盗。</summary>
+        /// <summary>职业描述：骷髅兵。</summary>
         public const string CrewSkeletonDesc = "不死之身：被击杀后 1 回合原地复活一次（50% 生命）。";
 
         // ==================================================================
@@ -201,7 +201,7 @@
         public const string Chapter1 = "第一章 · 加勒比新手海域";
 
         /// <summary>章节名 2。</summary>
-        public const string Chapter2 = "第二章 · 海盗黄金航线";
+        public const string Chapter2 = "第二章 · 黄金航线";
 
         /// <summary>章节名 3。</summary>
         public const string Chapter3 = "第三章 · 传奇宝藏";

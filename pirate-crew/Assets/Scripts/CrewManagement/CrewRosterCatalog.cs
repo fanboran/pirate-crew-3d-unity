@@ -68,12 +68,12 @@ namespace PirateCrew.CrewManagement
         static readonly CrewRosterEntry[] _all =
         {
             // 解锁关卡列 = gdd.md §5.2「解锁」列（提案/待定）。
-            new CrewRosterEntry("sailor",        "水手",   0,  "redPirate"),
+            new CrewRosterEntry("sailor",        "列兵",   0,  "redPirate"),
             new CrewRosterEntry("gunner",        "炮手",   3,  "redPirateCaptain"),
             new CrewRosterEntry("sniper",        "狙击手", 5,  "bluePirate"),
             new CrewRosterEntry("hooker",        "钩子手", 7,  "bluePirateCaptain"),
             new CrewRosterEntry("arsonist",      "纵火狂", 10, "oldPirate"),
-            new CrewRosterEntry("skeleton",      "骷髅海盗", 13, "skeletonPirate"),
+            new CrewRosterEntry("skeleton",      "骷髅兵", 13, "skeletonPirate"),
         };
 
         /// <summary>全部可招募单位（顺序即展示顺序）。</summary>

@@ -150,7 +150,7 @@ namespace PirateCrew.UI.DebugUi
 
             // 公共件工厂：sunken 凹槽 + TMP 输入（theme textedit 语义；名字字段＝标准文本）
             float x = ContentW + DebugWindowKit.Pad - 180f;
-            AseWidgetKit.SunkenEntry(window, "NameEntry", x, y, 180f, "海盗",
+            AseWidgetKit.SunkenEntry(window, "NameEntry", x, y, 180f, "单位",
                 TMPro.TMP_InputField.ContentType.Standard);
             return y + 18f;
         }

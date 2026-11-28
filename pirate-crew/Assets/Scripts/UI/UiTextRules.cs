@@ -116,7 +116,7 @@ namespace PirateCrew.UI
                 }
             }
 
-            return "海盗";
+            return "单位";
         }
 
         /// <summary>职业 id（sailor 等）→ 中文职业名；查不到回显 id。</summary>
