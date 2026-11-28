@@ -18,14 +18,14 @@
 ⇒ **与本仓 [全屏像素化](全屏像素化与像素完美.md) §2 的"视空间 snap + UV 反向补偿两步法"完全同构**，连内部分辨率都是 **640×360**，且同样处理 45° 方位角下的投影。时间上是 **2020-10**，早于本仓原引的 David Holland——**溯源可补：两步法的最早公开出处应记 t3ssel8r**。
 ⇒ 同一支还写了一条阴影侧的做法：**"The pixel art shaders were also updated to add contrast in shadowed regions by shading the shadowed regions using a simple **monochromatic Lambertian BRDF**, resulting in a soft fake ambient lighting effect."** —— 暗部用**单色 Lambert BRDF** 补对比，得到柔和的假环境光。对应本仓 §4.2"暗部不做纯乘暗、用替换式预制暗部色"，**是同一问题的另一条解法**。
 
-### 1.2 相机机位：30° 俯角 + 方位角 snap 到 45°【与本仓 35.264° 的差异，值得回看】
+### 1.2 相机机位：30° 俯角 + 方位角 snap 到 45°【俯角与本仓现行一致，差异在方位是否吸附】
 
 > `Isometric Camera`（`ij555s4mAuI`，）：
 > "a **30 degree pitch** isometric camera that **snaps the yaw to 45 degree increments** is used. This can perfectly reproduce the **2-pixels-across-1-pixel-down look** of rectangular pixel art blocks, while still allowing smooth camera motion between snapping regions."
 
-⇒ 他取 **30° 俯角**，理由正是"2 像素横 : 1 像素竖"的**经典手绘像素等距网格**；本仓 [渲染管线](../管线/渲染管线.md) §2.1 的表格里，30° 一行写的也正是"经典像素等距（手绘像素画沿用至今的网格）"，但**现行定案取的是 35.264°（真等距）**。
-⇒ **这不是要推翻定案**，而是补一条外部证据：**该方向公认参照作者选了 30°**。若 M1 样张在"像不像手绘像素等距"上不满意，30° 是第一个该回头看的档位。【AI 提案】
-⇒ 另外他明确用了 **yaw snap 到 45° 增量**——与本仓"方位角固定 45°"同类，证据方向一致。
+⇒ 他取 **30° 俯角**，理由正是"2 像素横 : 1 像素竖"的**经典手绘像素等距网格**；本仓 [渲染管线](../管线/渲染管线.md) §2.1 的表格里，30° 一行写的也正是"经典像素等距（手绘像素画沿用至今的网格）"，本仓现行定案也是 **30° 俯角**（[相机行为契约](../../相机行为契约.md) #7）。
+⇒ 外部佐证：**该方向公认参照作者选的也是 30°**。
+⇒ 差异在方位：他把 **yaw 吸附到 45° 增量**（为了复现「横 2 像素 : 竖 1 像素」的等距网格）；本仓是**方位自由旋转、不吸附**（相机行为契约 #7）。
 
 ### 1.3 着色：色带 = 标准 BRDF 上套 ramp 过滤
 

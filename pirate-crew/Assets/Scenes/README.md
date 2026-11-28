@@ -22,7 +22,7 @@
 | `MainMenu.unity` | `Editor/SceneSetup.cs` | `Prefabs/UI/MainMenuScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `CrewManagement.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/CrewManagementScreen.prefab` 实例 | 相机+ES+1 实例 |
-| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 八步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
+| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 七步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
 | `UIShowcase.unity` | `Editor/UiShowcaseSceneSetup.cs` | 场景本体（相机 + `UiShowcaseBoot`，页面运行时自建） | 2 |
 
 > Battle 数字口径（可复现）：对象数 = Prefab YAML 的 `GameObject` 块数
@@ -39,9 +39,9 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 场景文件里仍然保留的、**不属于 Prefab** 的东西是场景级设置：`RenderSettings`（雾、环境光、
 天空盒）、`LightmapSettings`、`NavMeshSettings`、以及 `SceneRoots`。这些本来就必须在场景里。
 
-## 二、Battle 的装配链（八步，顺序是代码）
+## 二、Battle 的装配链（七步，顺序是代码）
 
-八步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
+七步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
 
 | # | 步骤 | 为什么在这个位置 |
 | --- | --- | --- |
@@ -51,14 +51,13 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 | ④ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
 | ⑤ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后（曾因此静默坏过三轮，c78fdea） |
 | ⑥ | `BattleLookupWiring.Wire` | 运行期查找清退的三条显式接线（`aimThrow` / `cameraController` / `sunLight`） |
-| ⑦ | `WorldMapAssetSetBuilder.BuildAll` | WorldKit 资产表 + 海面材质接线（写 `BattleController` 两个字段） |
-| ⑧ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
+| ⑦ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
 
 ```bash
 U="F:/Unity/2022.3.62f1/Editor/Unity.exe"
 P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
-# 只重跑 Battle 子链（改战斗场景时的常用入口，一条命令顶原先的六步）
+# 只重跑 Battle 子链（改战斗场景时的常用入口；日常走运行器：bash tools/headless/run.sh chain battle）
 "$U" -batchmode -nographics -quit -projectPath "$P" \
   -executeMethod PirateCrew.EditorTools.BattleScenePipeline.BuildFromCommandLine -logFile -
 
@@ -104,7 +103,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 ### (a) 稳定结构 —— 与关卡无关（16 个根）
 
-`Main Camera`(含 CinemachineBrain) / `CameraTarget` / `BattleVCam` / `Directional Light` /
+`Main Camera` / `CameraTarget` / `BattleVCam` / `Directional Light` /
 `GlobalVolume` / `EventSystem` / `BattleCanvas`(HUD 全树，含 `BattleHud`、`BattleMinimap`) /
 `BattleController` / `TurnManager` / `AimThrowController` / `BattleCameraController` /
 `TrajectoryPreview` / `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
