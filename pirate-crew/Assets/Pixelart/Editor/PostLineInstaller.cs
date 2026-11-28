@@ -10,7 +10,7 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// **屏后描边线（PostLine）** 的渲染器装配（编辑器侧）：造一个专用渲染器资产、装
-    /// <see cref="PostLineRendererFeature"/>（5 pass），把三张管线材质资产挂进 feature 字段
+    /// <see cref="PostLineRendererFeature"/>（4 pass），把三张管线材质资产挂进 feature 字段
     /// （构建剥离防线：只靠 Resources.Shader.Find 的 shader 在播放器里会被剥掉），
     /// 最后追加进两档 URP 资产的渲染器列表。
     ///
@@ -51,7 +51,7 @@ namespace PirateCrew.EditorTools
             }
 
             Debug.Log("[PostLineInstaller] 屏后描边渲染器装配完成，索引 " + index
-                + "（风格切换在游戏设置页「渲染风格」）。");
+                + "（像素档位在游戏设置页调整）。");
             return true;
         }
 

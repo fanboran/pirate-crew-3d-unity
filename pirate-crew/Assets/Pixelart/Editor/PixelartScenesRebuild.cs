@@ -15,10 +15,6 @@ namespace PirateCrew.EditorTools
     ///    引用跟着自动变新几何，不需要重烘那些场景的角色；
     /// ② 像素场景装配器重跑：rig 的序列化值回到当前常量。
     ///
-    /// 【化工厂 L03/L04 有意不在 ②】它们有另一会话的**在途未提交修改**（场景文件 dirty），
-    /// 重跑装配器会洗掉在途工作——角色网格由 ① 自动跟随，
-    /// 只剩 rig 序列化值待该批修改收尾后单独跑各自装配器。
-    ///
     /// 入口：菜单 <c>PirateCrew/Pixelart/重烘角色与全部像素场景</c>；
     /// 无头 <c>-executeMethod PirateCrew.EditorTools.PixelartScenesRebuild.FromCommandLine</c>。
     /// （Battle / M1 / M3 不在本类范围——走 ArtGate.BuildAll 整链。）
@@ -39,8 +35,7 @@ namespace PirateCrew.EditorTools
             if (failed > 0)
                 Debug.LogError(LogTag + " 完成，" + failed + " 步报错（见上方逐条 Error）。");
             else
-                Debug.Log(LogTag + " 全部收敛完成。化工厂 L03/L04 有在途修改未重跑装配器"
-                    + "（角色已跟随，rig 序列化值待该批收尾后单独重跑）。");
+                Debug.Log(LogTag + " 全部收敛完成。");
         }
 
         /// <summary>命令行入口（batchmode 一次只能一个 executeMethod，用本方法串全部）。</summary>

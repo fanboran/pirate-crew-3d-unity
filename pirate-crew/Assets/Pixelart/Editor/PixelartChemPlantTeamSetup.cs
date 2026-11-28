@@ -22,7 +22,7 @@ namespace PirateCrew.EditorTools
     /// 场景名 `PixelartChemPlantTeam`（关卡号 5 = 取景表里本文件新增的那一行）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——与游戏内
-    /// 物体材质同一条配方（`PixelartObject` shader + 3 档色带 + 描边），色值镜像
+    /// 物体材质同一条配方（`PostLineToonLit` shader + 3 档色带 + 描边），色值镜像
     /// `tools/blender/scene/style_tokens.py` 的 SLOTS（改一处必改另一处）。
     ///
     /// 【不做的事】不碰 `WorldMapAssetSet`、不碰 `Battle.unity`、不改 `PixelartChemPlant`（另一条的场景）。
@@ -209,7 +209,7 @@ namespace PirateCrew.EditorTools
                 + "播放器 -pixelartOut <目录> -pixelartLevel " + LevelNumber);
         }
 
-        /// <summary>导入设置：与 `PixelartChemPlantSetup` / `WorldMapAssetSetBuilder.ApplyImportSettings`
+        /// <summary>导入设置：与 `PixelartChemPlantSetup` 的导入口径
         /// 逐项同值（含两条实测坑：ImportStandard 才读得到槽名、useFileScale=true 吃掉根上的 100×）。</summary>
         /// <summary>
         /// 【2026-10-08「关4 偏暗、红太深」修复】把 FBX 导入器的材质重映射表（meta 的

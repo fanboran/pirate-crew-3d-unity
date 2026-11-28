@@ -20,12 +20,12 @@ namespace PirateCrew.EditorTools
     /// 的同一张表（本文件不写任何机位数字）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——
-    /// 与游戏内物体材质同一条配方（`PixelartObject` shader + 色带档数 + 描边），色值镜像
+    /// 与游戏内物体材质同一条配方（`PostLineToonLit` shader + 色带档数 + 描边），色值镜像
     /// `tools/blender/scene/style_tokens.py` 的 SLOTS（两处同源，改一处必改另一处；
     /// 另一份镜像在 `WorldMapAssetSetBuilder.Slots`）。
     ///
     /// 【不做的事】不碰 `WorldMapAssetSet` 资产表、不碰 `Battle.unity`（那是
-    /// `WorldMapAssetSetBuilder.BuildAll` 的职责，属"接进玩法"那一步，本关还没到）。
+    /// 「接进玩法」那一步的职责，本关还没到）。
     ///
     /// 用法（仓库根执行，一次只跑一个 Unity 进程）：
     ///   Unity.exe -batchmode -nographics -quit -projectPath pirate-crew \
@@ -98,7 +98,7 @@ namespace PirateCrew.EditorTools
 
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
 
-            // ---------------- 模型：导入口径与 WorldKit 全套一致（WorldMapAssetSetBuilder.ApplyImportSettings）----------------
+            // ---------------- 模型：导入口径与 WorldKit 全套一致----------------
             if (!ApplyImportSettings())
                 return;
 
@@ -248,7 +248,7 @@ namespace PirateCrew.EditorTools
                 + " 槽 → PixelartChemPlant_Kit_*.mat（战斗路径实例化即着色）。");
         }
 
-        /// <summary>导入设置：与 WorldMapAssetSetBuilder.ApplyImportSettings 逐项同值（含那两条实测注释的坑）。</summary>
+        /// <summary>导入设置：与 WorldKit 导入口径逐项同值（含那两条实测注释的坑）。</summary>
         static bool ApplyImportSettings()
         {
             if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath) == null)
