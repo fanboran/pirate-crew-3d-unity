@@ -332,8 +332,8 @@ namespace PirateCrew.UI
             }
         }
 
-        // 船员显示名的本地拷贝已收编进 UiTextRules（CrewDisplayNames，与结算 HUD、
-        // 船员管理同源），本类只做调用。
+        // 单位显示名的本地拷贝已收编进 UiTextRules（CrewDisplayNames，与结算 HUD、
+        // 单位管理同源），本类只做调用。
 
         // ------------------------------------------------------------------
         // 按钮

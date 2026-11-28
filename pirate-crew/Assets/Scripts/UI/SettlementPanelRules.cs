@@ -61,7 +61,7 @@ namespace PirateCrew.UI
             /// <summary>是否带奖励载荷（<c>CampaignApi.LastReward != null</c>）。</summary>
             public readonly bool HasReward;
 
-            /// <summary>本次解锁的船员数（0 不显示新招募行）。</summary>
+            /// <summary>本次解锁的单位数（0 不显示新招募行）。</summary>
             public readonly int UnlockedCrewCount;
 
             public PanelInput(int score, bool campaignBattle, bool hasSettlement, int stars, bool firstClear,

@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace PirateCrew.Data
 {
     /// <summary>
-    /// 海盗共享属性快照（纯 C# 结构）。
+    /// 单位共享属性快照（纯 C# 结构）。
     ///
-    /// <b>设计口径：所有海盗没有属性差异</b>——没有 HP / 体重 / 速度 / 技能的区别，
-    /// 全部共用同一个 <c>Character</c> 类；不同海盗（cabinBoy / squid / oldPirate / skeletonPirate / bossGuy…）
+    /// <b>设计口径：所有单位没有属性差异</b>——没有 HP / 体重 / 速度 / 技能的区别，
+    /// 全部共用同一个 <c>Character</c> 类；不同单位（cabinBoy / squid / oldPirate / skeletonPirate / bossGuy…）
     /// <b>只有美术、luck 值（来自关卡 XML）和初始武器不同</b>。
     /// 等级差由「角色数 + 初始武器 + luck」三者共同体现，而不是靠属性差。
-    /// 因此本结构对所有海盗返回同一份数值；CrewDefinition 的存在只为承接美术与关卡配置。
+    /// 因此本结构对所有单位返回同一份数值；CrewDefinition 的存在只为承接美术与关卡配置。
     /// （<b>【提案/待定】</b>：尚无已裁决文档为具体取值背书。）
     /// </summary>
     public readonly struct CrewStats
@@ -81,13 +81,13 @@ namespace PirateCrew.Data
     }
 
     /// <summary>
-    /// 海盗属性与种类名录的纯 C# 静态目录（真值来源）。
+    /// 单位属性与种类名录的纯 C# 静态目录（真值来源）。
     ///
     /// 【出处】静态逆向文档
     ///   <c>docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c>
     ///   （下文各条「§n」均指该文档章节，已归档：只作数值出处，不是设计依据）：
     ///   §4.1 角色属性（health/extents/weight/friction/bounce/twangMaxForce/dragRange/dragOffset/luck）
-    ///   §4.2 海盗种类导出符号
+    ///   §4.2 单位种类导出符号
     ///   §4.3 队伍归属硬编码规则与坐标换算
     ///   §3.2 每回合开始时的保底武器规则
     ///
@@ -96,7 +96,7 @@ namespace PirateCrew.Data
     public static class CrewCatalog
     {
         // ------------------------------------------------------------------
-        // §4.1 全属性（所有海盗共享同一份）
+        // §4.1 全属性（所有单位共享同一份）
         // ------------------------------------------------------------------
 
         /// <summary>初始/最大生命（§4.1：health / maxHealth / shownHealth = 100/100/100）。</summary>
@@ -178,11 +178,11 @@ namespace PirateCrew.Data
         }
 
         // ------------------------------------------------------------------
-        // 海盗种类（导出符号）
+        // 单位种类（导出符号）
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 全部海盗导出符号（Captain 变体展开后共 27 个）。
+        /// 全部单位导出符号（Captain 变体展开后共 27 个）。
         ///
         /// 【27 的来历】原表把 cabinBoy(Captain) / soldier(Captain) / blindPirate(Captain) / femalePirate(Captain) /
         /// oldPirate(Captain) / rainbowBeard(Captain) / skeletonPirate(Captain) 这 7 组简写各代表 2 个符号，
@@ -191,7 +191,7 @@ namespace PirateCrew.Data
         /// </summary>
         public static readonly IReadOnlyList<string> ExportSymbols = new[]
         {
-            // 红/蓝基础海盗
+            // 红/蓝基础单位
             "redPirate",
             "redPirateCaptain",
             "bluePirate",

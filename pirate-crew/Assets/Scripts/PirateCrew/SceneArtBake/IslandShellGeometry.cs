@@ -1040,7 +1040,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 船体底部：顶面矩形（甲板底缘，y=0）向底部龙骨线（中心轴，y=bottomY）收拢，
+        /// 船体底部：顶面矩形（铺板底缘，y=0）向底部龙骨线（中心轴，y=bottomY）收拢，
         /// 艏艉各一点 —— 低多边形 V 形船体侧板，再叠一根龙骨木。
         /// </summary>
         static void AddShipHullUnderside(MeshBuffers b, float x0, float x1, float z0, float z1,

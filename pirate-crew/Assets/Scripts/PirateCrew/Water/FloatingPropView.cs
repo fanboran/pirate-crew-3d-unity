@@ -29,7 +29,7 @@ namespace PirateCrew.Water
         public const float MaxBobOffset = 0.5f;
 
         /// <summary>微倾上限（度），roll/pitch 各自 clamp。小角度即可暗示"浮在浪上"，
-        /// 大角度会让桅杆类道具晃眼。【提案/待定】</summary>
+        /// 大角度会让立柱类道具晃眼。【提案/待定】</summary>
         public const float MaxTiltDegrees = 2f;
 
         /// <summary>放置 y 与静水面的最大距离（u）：超过即视为"不贴水"的道具，不挂起伏。

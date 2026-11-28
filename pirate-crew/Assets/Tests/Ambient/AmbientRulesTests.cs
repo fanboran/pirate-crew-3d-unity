@@ -206,7 +206,7 @@ namespace PirateCrew.Ambient.Tests
         [Test]
         public void Wind_SwayWeight_FlagHangsDownward()
         {
-            // 旗/帆：悬挂点 y=3、权重高度 1 → 悬挂点权重 0、向下 1 处权重 1。
+            // 旗/布幔：悬挂点 y=3、权重高度 1 → 悬挂点权重 0、向下 1 处权重 1。
             Assert.AreEqual(0f, WindRules.SwayWeight(3f, 3f, 1f, -1f), 1e-5f);
             Assert.AreEqual(1f, WindRules.SwayWeight(2f, 3f, 1f, -1f), 1e-5f);
             Assert.Greater(WindRules.SwayWeight(2.5f, 3f, 1f, -1f),

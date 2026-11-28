@@ -9,8 +9,7 @@
 **Battle** 仍是「场景 = 一个 Prefab 实例」：场景文件 18,772 → 186 行，全部内容搬进
 `BattleRig.prefab`——场景 diff 能读、内容可在 Prefab 模式里单独打开调、Prefab 能被别的场景复用。
 
-**三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**（2026-10-26 恢复，
-此前 10-03~10-26 曾运行时自建）：页面（含设置面板/退出确认/结算模态）由
+**三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**：页面（含设置面板/退出确认/结算模态）由
 `Scripts/UI/UiScreenBuilder.cs` 的构建代码在**烘焙期**建成，经 `Editor/MenuScreenPrefab.cs`
 烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个 Prefab 实例，
 打开场景即见 UI（Scene/Game 窗口直接预览）。构建代码仍是唯一真相源，prefab 是派生产物：
@@ -22,7 +21,7 @@
 | `MainMenu.unity` | `Editor/SceneSetup.cs` | `Prefabs/UI/MainMenuScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `CrewManagement.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/CrewManagementScreen.prefab` 实例 | 相机+ES+1 实例 |
-| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 八步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
+| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 七步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
 | `UIShowcase.unity` | `Editor/UiShowcaseSceneSetup.cs` | 场景本体（相机 + `UiShowcaseBoot`，页面运行时自建） | 2 |
 
 > Battle 数字口径（可复现）：对象数 = Prefab YAML 的 `GameObject` 块数
@@ -30,7 +29,7 @@
 > 根数 = 载体根 `BattleRig` Transform 的 `m_Children` 条数。
 
 `UIShowcase` 是**组件展示实机调试窗口**：内容刻意不折叠——场景里只有相机和一个引导件，
-页面由 `PixelShowcasePage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
+页面由 `UiShowcaseBoot` 引导、`PartsGalleryPage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
 像素字体），没有需要手维护的 UI 层级。入口：编辑器菜单
 PirateCrew/UI/打开组件展示（构建并播放）。
 
@@ -39,9 +38,9 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 场景文件里仍然保留的、**不属于 Prefab** 的东西是场景级设置：`RenderSettings`（雾、环境光、
 天空盒）、`LightmapSettings`、`NavMeshSettings`、以及 `SceneRoots`。这些本来就必须在场景里。
 
-## 二、Battle 的装配链（八步，顺序是代码）
+## 二、Battle 的装配链（七步，顺序是代码）
 
-八步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
+七步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
 
 | # | 步骤 | 为什么在这个位置 |
 | --- | --- | --- |
@@ -50,15 +49,14 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 | ③ | `SceneArtBaker.BuildAll` | 样板场景件烘焙（云场 → prefab + 接线） |
 | ④ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
 | ⑤ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后（曾因此静默坏过三轮，c78fdea） |
-| ⑥ | `BattleLookupWiring.Wire` | 运行期查找清退的三条显式接线（`aimThrow` / `cameraController` / `sunLight`） |
-| ⑦ | `WorldMapAssetSetBuilder.BuildAll` | WorldKit 资产表 + 海面材质接线（写 `BattleController` 两个字段） |
-| ⑧ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
+| ⑥ | `BattleLookupWiring.WireScene` | 运行期查找清退的三条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction` / `WaterSimulationDriver.sunLight`） |
+| ⑦ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
 
 ```bash
 U="F:/Unity/2022.3.62f1/Editor/Unity.exe"
 P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
-# 只重跑 Battle 子链（改战斗场景时的常用入口，一条命令顶原先的六步）
+# 只重跑 Battle 子链（改战斗场景时的常用入口，一条命令跑完七步）
 "$U" -batchmode -nographics -quit -projectPath "$P" \
   -executeMethod PirateCrew.EditorTools.BattleScenePipeline.BuildFromCommandLine -logFile -
 
@@ -110,7 +108,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 `TrajectoryPreview` / `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
 
-### (a.5) 关卡 3 的空岛地面（1 个根）
+### (a.5) 关卡 2 的空岛地面（1 个根）
 
 `FloatingIslandShowcase`（16 个按材质分组的子物体）由链内第 ② 步 `PlaceIntoBattleCenter` 摆入，
 并在同一处接给 `RuntimeSceneArt.skyIslandRoot`——**运行期由它按关卡号开关可见性（只有第 2 关激活）**，

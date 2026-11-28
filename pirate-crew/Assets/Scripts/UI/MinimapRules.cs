@@ -6,7 +6,7 @@ namespace PirateCrew.UI
     /// <summary>
     /// 战斗小地图的换算与表现规则（纯 C# 静态类，不引用 MonoBehaviour，可在无头验证台断言）。
     ///
-    /// 【口径】海图窗体 = **顶视图缩略**（编辑器出图的关卡顶视平色图打底 + 单位动态点位）；
+    /// 【口径】世界图窗体 = **顶视图缩略**（编辑器出图的关卡顶视平色图打底 + 单位动态点位）；
     /// 取景与点位映射的数学在 <c>PirateCrew.Battle.Levels.TopViewFraming</c>
     /// （域换算归 Battle 层——出图组件在 Gameplay 程序集，放 UI 侧会成环），
     /// 本类只保留队色/淡出等 UI 呈现口径。窗体挂在画布顶部正中
@@ -18,7 +18,7 @@ namespace PirateCrew.UI
     /// <c>alpha = mapVisibility*100</c>；角色死亡后 <c>mapVisibility -= 0.1/帧</c> 淡出。
     ///
     /// 【瓦片点阵（已退役）】实心 alpha 50 / 空瓦片 alpha 20 两档点阵随顶视图底图退役，
-    /// 色板常量保留（海图岛层色与既有测试仍引用）。
+    /// 色板常量保留（世界图岛层色与既有测试仍引用）。
     /// </summary>
     public static class MinimapRules
     {
@@ -93,7 +93,7 @@ namespace PirateCrew.UI
         /// 越界不裁剪，由 <see cref="ClampNormalized"/> 处理。
         /// 【旧口径】「场地铺满面板」的等比假设；现行主路径走
         /// <c>TopViewFraming.TopViewMapping</c>（顶视底图是信箱适配，场地不铺满图幅）。
-        /// 本函数保留给海图岛层示意路径与测试。
+        /// 本函数保留给世界图岛层示意路径与测试。
         /// </summary>
         public static Vector2 ArenaToNormalized(float worldX, float worldZ, float width, float depth)
         {
@@ -156,6 +156,6 @@ namespace PirateCrew.UI
         public static readonly Color BorderColor = new Color(0.55f, 0.62f, 0.7f, 0.9f);
 
         // ------------------------------------------------------------------
-        // 俯视海图（M4 世界地图模式；方案 D 裁决：海图是全图级武器的瞄准 UI）
+        // 俯视世界图（M4 世界地图模式；方案 D 裁决：世界图是全图级武器的瞄准 UI）
     }
 }

@@ -1,4 +1,5 @@
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.PostLine;
 using UnityEditor;
 using UnityEngine;
@@ -9,14 +10,13 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// **屏后描边线（PostLine）** 的渲染器装配（编辑器侧）：造一个专用渲染器资产、装
-    /// <see cref="PostLineRendererFeature"/>（5 pass），把三张管线材质资产挂进 feature 字段
+    /// <see cref="PostLineRendererFeature"/>（4 pass），把三张管线材质资产挂进 feature 字段
     /// （构建剥离防线：只靠 Resources.Shader.Find 的 shader 在播放器里会被剥掉），
-    /// 最后追加进两档 URP 资产列表（与 Cast/Screen 渲染器同索引）。
+    /// 最后追加进两档 URP 资产的渲染器列表。
     ///
-    /// 【与 CellShade 装配器的关系】两套渲染器互不影响：CellShade 的 Cast/Screen 由
-    /// <see cref="PixelartPathInstaller"/> 装配，本类只往列表追加第三项；rig 按
-    /// <see cref="PixelartPath.PostLineRendererName"/> 运行时解析索引，风格切换只改相机
-    /// 的 Renderer 索引（见 docs/技术/渲染/管线/双风格切换.md）。
+    /// 【与相机装配的关系】本类只负责屏后描边渲染器与三张管线材质；相机的取景/画布尺寸
+    /// 由 <see cref="PixelartCameraRig"/> 按 <see cref="RenderGlobals.PostLineRendererName"/>
+    /// 运行时解析渲染器索引，本类往两档 URP 资产的渲染器列表追加它。
     ///
     /// 入口：菜单 <c>PirateCrew/Pixelart/装配屏后描边渲染器</c>；
     /// 无头 <c>-executeMethod PirateCrew.EditorTools.PostLineInstaller.Install</c>。
@@ -32,7 +32,7 @@ namespace PirateCrew.EditorTools
         const string MaterialFolder = "Assets/Art/Materials/PostLine";
         const string RendererFolder = "Assets/Settings/URP";
 
-        static string RendererPath => RendererFolder + "/" + PixelartPath.PostLineRendererName + ".asset";
+        static string RendererPath => RendererFolder + "/" + RenderGlobals.PostLineRendererName + ".asset";
 
         [MenuItem("PirateCrew/Pixelart/装配屏后描边渲染器")]
         public static void InstallFromMenu()
@@ -51,7 +51,7 @@ namespace PirateCrew.EditorTools
             }
 
             Debug.Log("[PostLineInstaller] 屏后描边渲染器装配完成，索引 " + index
-                + "（风格切换在游戏设置页「渲染风格」）。");
+                + "（像素档位在游戏设置页调整）。");
             return true;
         }
 
@@ -63,9 +63,9 @@ namespace PirateCrew.EditorTools
 
             EnsureFolder(MaterialFolder);
 
-            Material outline = EnsureMaterialAsset("PostLine_Outline", PostLinePath.OutlineShaderName);
-            Material composite = EnsureMaterialAsset("PostLine_Composite", PostLinePath.CompositeShaderName);
-            Material upscale = EnsureMaterialAsset("PostLine_Upscale", PostLinePath.SharpUpscaleShaderName);
+            Material outline = EnsureMaterialAsset("PostLine_Outline", RenderGlobals.OutlineShaderName);
+            Material composite = EnsureMaterialAsset("PostLine_Composite", RenderGlobals.CompositeShaderName);
+            Material upscale = EnsureMaterialAsset("PostLine_Upscale", RenderGlobals.SharpUpscaleShaderName);
             if (outline == null || composite == null || upscale == null)
             {
                 error = "管线材质创建失败（shader 未导入或编译失败）";
@@ -158,35 +158,17 @@ namespace PirateCrew.EditorTools
         /// <summary>重建特征列表：清空本资产内的全部 feature，只装一个 PostLine feature 并赋材质。</summary>
         static void RebuildFeatures(UniversalRendererData data, Material outline, Material composite, Material upscale)
         {
-            var features = data.rendererFeatures;
-            for (int i = features.Count - 1; i >= 0; i--)
-            {
-                ScriptableRendererFeature feature = features[i];
-                if (feature == null)
-                    continue;
+            // 全部清空（列表内 + 游离子资产）后重装——挂载/列表/map 同步统一走装配原语。
+            RendererFeatureInstaller.RemoveAll(data);
 
-                features.RemoveAt(i);
-                AssetDatabase.RemoveObjectFromAsset(feature);
-                Object.DestroyImmediate(feature, true);
-            }
-
-            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(data)))
-            {
-                if (asset is ScriptableRendererFeature orphan)
+            PostLineRendererFeature created = RendererFeatureInstaller.Ensure<PostLineRendererFeature>(
+                data, nameof(PostLineRendererFeature), feature =>
                 {
-                    AssetDatabase.RemoveObjectFromAsset(orphan);
-                    Object.DestroyImmediate(orphan, true);
-                }
-            }
-
-            var created = (PostLineRendererFeature)ScriptableObject.CreateInstance(typeof(PostLineRendererFeature));
-            created.name = nameof(PostLineRendererFeature);
-            created.SetActive(true);
-            created.settings.outlineMaterial = outline;
-            created.settings.compositeMaterial = composite;
-            created.settings.upscaleMaterial = upscale;
-            AssetDatabase.AddObjectToAsset(created, data);
-            data.rendererFeatures.Add(created);
+                    feature.SetActive(true);
+                    feature.settings.outlineMaterial = outline;
+                    feature.settings.compositeMaterial = composite;
+                    feature.settings.upscaleMaterial = upscale;
+                });
 
             EditorUtility.SetDirty(created);
             EditorUtility.SetDirty(data);

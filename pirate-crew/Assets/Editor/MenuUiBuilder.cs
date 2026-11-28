@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 菜单类界面（主菜单 / 船员管理 / 选关 / 设置 / 结算弹窗）的共享装配工具。
+    /// 菜单类界面（主菜单 / 单位管理 / 选关 / 设置 / 结算弹窗）的共享装配工具。
     ///
     /// 【职责】
     ///   1. 中文字体接入：按规范 §5.1 的三档选型加载 TMP 字体资产；
@@ -22,7 +22,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【历史包袱已清退】旧玻璃族工厂（CreatePanel/CreateButton/CreateGlassPanel/GetSprite/
     /// ApplyGlassSkin 等 UiSprites + GlassPanelSpriteBuilder 兼容层）随 UiSprites / GlassPanelSpriteBuilder
-    /// 一并退役（2026-09-24 UI 清退批次）——主菜单 / 船员管理 / 选关的底板与按钮全走
+    /// 一并退役（2026-09-24 UI 清退批次）——主菜单 / 单位管理 / 选关的底板与按钮全走
     /// <see cref="UiKit.EnsureWindow"/> / <see cref="UiKit.EnsurePanel"/> 直切件皮 / <see cref="SketchButton"/>。
     /// </summary>
     public static class MenuUiBuilder

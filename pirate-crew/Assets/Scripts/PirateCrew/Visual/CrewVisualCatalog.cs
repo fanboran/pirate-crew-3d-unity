@@ -47,7 +47,7 @@ namespace PirateCrew.Visual
     }
 
     /// <summary>
-    /// 船员视觉调色板与材质角色取色。纯 C# 静态类，无头验证台可断言。
+    /// 单位视觉调色板与材质角色取色。纯 C# 静态类，无头验证台可断言。
     /// （2026-10-05 创始人裁决：职业外观塌缩为单一档，符号/名册 → 外观档映射与
     /// 7 档目录随之根除；战斗符号的 UI 短名映射由 <c>UiSkin.CrewKey</c> 独立承担。）
     /// </summary>
@@ -70,7 +70,7 @@ namespace PirateCrew.Visual
         /// <summary>皮肤 #E8B98A。</summary>
         public static readonly Color Skin = new Color(0.910f, 0.725f, 0.541f, 1f);
 
-        /// <summary>骨骼 #E6DFC8（gdd.md:412 骷髅海盗）。</summary>
+        /// <summary>骨骼 #E6DFC8（gdd.md:412 骷髅单位）。</summary>
         public static readonly Color Bone = new Color(0.902f, 0.875f, 0.784f, 1f);
 
         /// <summary>铁 #6E6A63。</summary>

@@ -1,7 +1,6 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using PirateCrew.AssetInspect;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.EditorTools.BuildSystem;
@@ -13,7 +12,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【这个场景是干什么的】创始人要一个"任意游戏内资产单独上台、环绕/缩放/灯光档观察"的场
     /// （2026-10-07 提出）——渲染/建模/描边调参不再依赖进战斗场景拍图。机制全部复用既有口径：
-    /// 像素化路径（<see cref="PixelartPathInstaller"/> + <see cref="PixelartCameraRig"/>）、
+    /// 像素化路径（<see cref="PixelartCameraRig"/>）、
     /// 材质配方（<see cref="PixelartStageKit"/>）、机位方向（<see cref="PixelartPilotScene"/> 常量）。
     /// 资产装载/换装/取景的运行时逻辑在 <see cref="AssetInspectController"/>，本装配器只负责
     /// "把台子摆出来"。
@@ -38,7 +37,6 @@ namespace PirateCrew.EditorTools
         const string LogTag = "[AssetInspectSceneSetup]";
 
         const string MaterialFolder = PixelartStageKit.MaterialFolder;
-        const string DitherFolder = PixelartStageKit.DitherFolder;
 
         /// <summary>装配期默认构图中心（运行时控制器装载资产后按包围盒重算）。</summary>
         static readonly Vector3 FramingTarget = new Vector3(0f, 0.5f, 0f);
@@ -46,15 +44,6 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/Pixelart/烘焙资产特写观察场景")]
         public static void BuildAll()
         {
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
-
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(MaterialFolder);
 
@@ -111,20 +100,11 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);   // local 恒等
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();        // 确保存在（URP 才会认它的渲染器索引）
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = AssetInspectController.DefaultPixelScale;
             rig.worldPerPixel = AssetInspectController.WorldPerPixel(
                 AssetInspectController.DefaultVisibleMeters, AssetInspectController.DefaultPixelScale);
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             // ---------------- 控制器（引用在此一次接全；资产清单运行时按目录扫）----------------
             var controllerGo = new GameObject("AssetInspectController");
@@ -145,8 +125,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log(LogTag + " 资产特写观察场烘焙完成：" + ScenePath
-                + "（Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；默认可见 " + AssetInspectController.DefaultVisibleMeters + "m、像素档 "
+                + "（默认可见 " + AssetInspectController.DefaultVisibleMeters + "m、像素档 "
                 + AssetInspectController.DefaultPixelScale + "×、俯角 "
                 + AssetInspectController.DefaultPitchDegrees + "°、方位角 "
                 + AssetInspectController.DefaultAzimuthDegrees + "°）。"

@@ -35,7 +35,7 @@ namespace PirateCrew.UI.Stick
         /// **取文案请走这里，别用 <c>GetComponentInChildren&lt;TextMeshProUGUI&gt;</c>**——
         /// 影子层按 theme 绘制序被插到兄弟序 0（压在标签下），泛搜会先取到那层**不可见**的
         /// 影子：文字写进去不显示、可见标签留空还让按钮按空文案收窄
-        /// （实拍：选关列表整列出战按钮被挤成细条、船员列表已解锁行按钮无字）。
+        /// （实拍：选关列表整列出战按钮被挤成细条、单位列表已解锁行按钮无字）。
         /// 场景重载后私有字段不序列化，按名兜底重取。按钮族同款，收在基类。</summary>
         public TextMeshProUGUI Label
         {

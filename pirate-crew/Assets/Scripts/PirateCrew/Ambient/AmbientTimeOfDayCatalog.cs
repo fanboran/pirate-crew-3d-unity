@@ -1,4 +1,4 @@
-using System.Globalization;
+using PirateCrew.Core;
 using UnityEngine;
 
 namespace PirateCrew.Ambient
@@ -255,49 +255,18 @@ namespace PirateCrew.Ambient
         }
 
         /// <summary>
-        /// sRGB 十六进制解析（纯 C#）。**刻意不用 <c>ColorUtility.TryParseHtmlString</c>**——
-        /// 它是原生 ECall，脱离 Unity 运行时必抛 <c>SecurityException</c>，
-        /// 会让整个档位目录无法在无头验证台上断言。失败返回品红（便于肉眼发现）。
+        /// sRGB 十六进制解析（纯 C#，实现与兜底见 <see cref="ColorHex"/>）。
+        /// 失败返回品红（便于肉眼发现）。
         /// </summary>
         public static Color Hex(string hex)
         {
-            if (!TryParseHex(hex, out Color color))
-                return Color.magenta;
-
-            return color;
+            return ColorHex.Parse(hex);
         }
 
         /// <summary>纯 C# 十六进制解析；失败返回 false（不抛异常）。</summary>
         public static bool TryParseHex(string hex, out Color color)
         {
-            color = Color.magenta;
-            if (string.IsNullOrEmpty(hex))
-                return false;
-
-            string text = hex.Trim();
-            if (text.Length > 0 && text[0] == '#')
-                text = text.Substring(1);
-
-            if (text.Length != 6 && text.Length != 8)
-                return false;
-
-            if (!TryParseByte(text, 0, out int r)
-                || !TryParseByte(text, 2, out int g)
-                || !TryParseByte(text, 4, out int b))
-                return false;
-
-            int a = 255;
-            if (text.Length == 8 && !TryParseByte(text, 6, out a))
-                return false;
-
-            color = new Color(r / 255f, g / 255f, b / 255f, a / 255f);
-            return true;
-        }
-
-        static bool TryParseByte(string text, int offset, out int value)
-        {
-            return int.TryParse(text.Substring(offset, 2), NumberStyles.HexNumber,
-                CultureInfo.InvariantCulture, out value);
+            return ColorHex.TryParse(hex, out color);
         }
     }
 }

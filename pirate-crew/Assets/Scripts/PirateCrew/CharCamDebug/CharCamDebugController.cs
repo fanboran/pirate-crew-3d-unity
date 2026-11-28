@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
 using PirateCrew.Visual;
 
 namespace PirateCrew.CharCamDebug
@@ -41,8 +42,8 @@ namespace PirateCrew.CharCamDebug
         // 口径常量（跨"编辑器装配 / 运行时"两方的单一真源）
         // ------------------------------------------------------------------
 
-        /// <summary>参考屏幕高（worldPerPixel 换算的分母；1080p 口径）。</summary>
-        public const int ReferenceScreenHeight = 1080;
+        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算的分母）。</summary>
+        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>头球与柱顶的轴向重叠（米）——基准 0.05（`CrewVisualPrefabBuilder` 同值）。</summary>
         public const float HeadBodyOverlap = 0.05f;
@@ -65,10 +66,10 @@ namespace PirateCrew.CharCamDebug
         /// <summary>Head 球纬向分段——镜像 `HeadRings`（8）。</summary>
         public const int HeadRings = 8;
 
-        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米）。</summary>
+        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米；算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
         public static float WorldPerPixel(float visibleMeters, int pixelScale)
         {
-            return visibleMeters * Mathf.Max(1, pixelScale) / ReferenceScreenHeight;
+            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
         }
 
         // ------------------------------------------------------------------
@@ -97,9 +98,7 @@ namespace PirateCrew.CharCamDebug
         /// <summary>默认方位角（45° = 对称菱形；正式关卡里它是**每关可调**的取景参数，
         /// 见 <c>PixelartLevelScene.View.AzimuthDegrees</c>）。</summary>
         public const float DefaultAzimuthDegrees = 45f;
-        /// <summary>默认内线降档系数（阈值 = 本值 ÷ 2）。</summary>
-        public const float DefaultAaScaler = 0.69f;
-        /// <summary>默认抖动档（1 = Bayer 渐变态）。</summary>
+        /// <summary>默认抖动档（1 = Bayer 默认强度）。</summary>
         public const int DefaultDitherMode = 1;
 
         // ------------------------------------------------------------------
@@ -148,16 +147,14 @@ namespace PirateCrew.CharCamDebug
         [Header("渲染风格（默认值 = 场景装配口径）")]
         [Tooltip("渲染路径：0 = 像素化着色路径（现役）；1 = URP 原生平滑渲染（对照档：rig 停用 + 材质换 URP/Lit）。")]
         [Range(0, 1)] public int renderPath;
-        [Tooltip("抖动：0 = 关；1 = Bayer 4×4（渐变态）；2 = 1-bit 密度图案（v3 两态撕边）。")]
+        [Tooltip("抖动：0 = 关；1 = Bayer 4×4 默认强度；2 = Bayer 强档（1.0）。")]
         [Range(0, 2)] public int ditherMode = DefaultDitherMode;
         [Tooltip("色带档数（主光 quantization 档）。")]
         [Range(2, 4)] public int bandCount = DefaultBandCount;
         [Tooltip("描边总开关（地面恒不描边——铺满画面的大平面加轮廓线只会全屏糊边，见实现口径 §4.1）。")]
         public bool outlineOn = true;
-        [Tooltip("边缘光：拨亮逐物体 _RimLightColor（白）。")]
-        public bool rimOn;
-        [Tooltip("连通域降档阈值系数（rig.aaScaler）：0 = 内线降档永不成立（降档 A/B 的 B 图口径）。看内线请先关抖动——抖动会把色带差异打碎。")]
-        [Range(0f, 2f)] public float aaScaler = DefaultAaScaler;
+        [Tooltip("边缘光：开 = 白 × 0.5，关 = 强度 0（材质默认关，只有登记在工厂 allow-list 的物品开）。")]
+        public bool rimOn = true;
         [Tooltip("主光强度乘数（rig.lightIntensity，色带亮度整体旋钮）。")]
         [Range(0f, 2f)] public float lightIntensity = 1f;
         [Tooltip("太阳实时投影（硬阴影）。默认关：开着会改暗面判读；打开时自动切小物件口径的 bias（装配默认 0.65 法线偏置是 160m 大平面的口径，会把 2m 角色的影子推没）。")]
@@ -247,8 +244,6 @@ namespace PirateCrew.CharCamDebug
             if (wantUrp)
             {
                 rig.enabled = false;
-                if (rig.castCamera != null)
-                    rig.castCamera.gameObject.SetActive(false);
 
                 Shader lit = Shader.Find("Universal Render Pipeline/Lit");
                 if (lit == null)
@@ -262,7 +257,7 @@ namespace PirateCrew.CharCamDebug
                 {
                     Material original = _sceneRenderers[i].sharedMaterial;
                     if (original == null || original.shader == null
-                        || original.shader.name != PixelartPath.ObjectShaderName)
+                        || original.shader.name != RenderGlobals.ToonLitShaderName)
                         continue;
 
                     var proxy = new Material(lit) { name = original.name + "_URPProxy" };
@@ -292,8 +287,6 @@ namespace PirateCrew.CharCamDebug
                 _urpProxies.Clear();
                 _urpModeActive = false;
 
-                if (rig.castCamera != null)
-                    rig.castCamera.gameObject.SetActive(true);
                 rig.enabled = true;
                 _styleDirty = true;   // 回像素化：按面板状态重放材质旋钮
             }
@@ -311,7 +304,6 @@ namespace PirateCrew.CharCamDebug
             if (rig == null || _sceneRenderers == null)
                 return;
 
-            rig.aaScaler = aaScaler;
             rig.lightIntensity = lightIntensity;
 
             Light sunLight = sun != null ? sun : RenderSettings.sun;
@@ -341,7 +333,7 @@ namespace PirateCrew.CharCamDebug
                 MeshRenderer sceneRenderer = _sceneRenderers[i];
                 if (sceneRenderer == null || sceneRenderer.sharedMaterial == null
                     || sceneRenderer.sharedMaterial.shader == null
-                    || sceneRenderer.sharedMaterial.shader.name != PixelartPath.ObjectShaderName)
+                    || sceneRenderer.sharedMaterial.shader.name != RenderGlobals.ToonLitShaderName)
                     continue;
 
                 Material material = sceneRenderer.material;   // 实例化副本，见方法注释
@@ -352,20 +344,22 @@ namespace PirateCrew.CharCamDebug
 
                 switch (ditherMode)
                 {
-                    case 1:   // Bayer 4×4 渐变态（出图档 pa-mid-bayer 同幅度）
-                        material.SetFloat("_DitherMode", 0f);
-                        material.SetFloat("_DitherStrength", 0.5f);
+                    case 1:   // Bayer 4×4 默认强度
+                        material.SetFloat("_UseDither", 1f);
+                        material.SetFloat("_DitherStrength", PixelartMaterialFactory.DefaultDitherStrength);
                         break;
-                    case 2:   // 1-bit 密度图案，v3 两态撕边（pa-mid-density 同幅度）
-                        material.SetFloat("_DitherMode", 1f);
+                    case 2:   // Bayer 强档（对照用）
+                        material.SetFloat("_UseDither", 1f);
                         material.SetFloat("_DitherStrength", 1f);
                         break;
                     default:
+                        material.SetFloat("_UseDither", 0f);
                         material.SetFloat("_DitherStrength", 0f);
                         break;
                 }
 
-                material.SetColor("_RimLightColor", rimOn ? Color.white : Color.black);
+                material.SetColor("_RimLightColor",
+                    rimOn ? PixelartMaterialFactory.RimLightOn : PixelartMaterialFactory.RimLightOff);
             }
         }
 
@@ -437,8 +431,7 @@ namespace PirateCrew.CharCamDebug
             ditherMode = DefaultDitherMode;
             bandCount = DefaultBandCount;
             outlineOn = true;
-            rimOn = false;
-            aaScaler = DefaultAaScaler;
+            rimOn = true;
             lightIntensity = 1f;
             sunShadowsOn = false;
             _meshDirty = true;
@@ -463,11 +456,10 @@ namespace PirateCrew.CharCamDebug
                 + $"AzimuthDegrees    = {azimuthDegrees.ToString("0.#")}\n"
                 + "—— 渲染风格 ——\n"
                 + $"渲染路径          = {(renderPath == 0 ? "像素化" : "URP 原生")}\n"
-                + $"抖动              = {ditherMode}（0 关 / 1 Bayer / 2 密度）\n"
+                + $"抖动              = {ditherMode}（0 关 / 1 Bayer / 2 强档）\n"
                 + $"色带档数          = {bandCount}\n"
                 + $"描边              = {outlineOn}（地面恒不描边）\n"
                 + $"边缘光            = {rimOn}\n"
-                + $"内线降档 aaScaler = {aaScaler.ToString("0.##")}\n"
                 + $"主光强度          = {lightIntensity.ToString("0.##")}\n"
                 + $"太阳投影          = {sunShadowsOn}";
         }
@@ -589,7 +581,6 @@ namespace PirateCrew.CharCamDebug
             if (newOutline != outlineOn) { outlineOn = newOutline; _styleDirty = true; }
             if (newRim != rimOn) { rimOn = newRim; _styleDirty = true; }
 
-            aaScaler = LabeledSlider("内线降档", aaScaler, 0f, 2f, ref _styleDirty, "0.##");
             lightIntensity = LabeledSlider("主光强度", lightIntensity, 0f, 2f, ref _styleDirty, "0.##");
 
             GUI.enabled = true;
@@ -602,7 +593,7 @@ namespace PirateCrew.CharCamDebug
 
             // 链路反馈：旋钮有没有真的落到 rig / 光上，一行可判（不用对着画面猜）。
             Light sunNow = sun != null ? sun : RenderSettings.sun;
-            GUILayout.Label($"  内线阈值 {rig.AAThreshold:0.###}｜光强乘数 {rig.lightIntensity:0.##}｜太阳投影 "
+            GUILayout.Label($"  光强乘数 {rig.lightIntensity:0.##}｜太阳投影 "
                 + (sunNow != null && sunNow.shadows != LightShadows.None
                     ? $"开（bias {sunNow.shadowBias:0.###}/normal {sunNow.shadowNormalBias:0.###}）" : "关"));
 

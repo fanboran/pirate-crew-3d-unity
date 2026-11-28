@@ -1,8 +1,16 @@
-# CellShade 库能力总览
+# Sloane 参照库能力总览（外部参照，非本仓渲染路径）
 
-> 一句话：这是「像素化渲染管线」的完整实现——双相机 + 多缓冲 G-buffer + 五趟着色 + 调色板量化 + 描边 / 边缘光 / 棱线 / 抖动，所有视觉细节都由独立缓冲和材质参数控制。本文件是**单文件能力清单**，持续补齐。
+> 一句话：`SL0ANE/SloanePixelartRenderPipeline`（代号 CellShade）这条**外部参照库**的能力清单——
+> 双相机 + 多缓冲 G-buffer + 五趟着色 + 调色板量化 + 描边 / 边缘光 / 棱线 / 抖动，
+> 所有视觉细节都由独立缓冲和材质参数控制。
 >
-> **与其它文档的分工**：本文件 = **操作手册**（库里有什么、参数在哪、默认值、怎么调、坑）；[CellShade着色代码图解.html](CellShade着色代码图解.html) = **原理图解**（每块着色代码产生什么视觉细节，含中间缓冲逐张讲解）；[调研/v3蓝本.md](调研/v3蓝本.md) = **移植蓝图**（怎么把本仓改造成这套架构、分阶段路线）。
+> **定位**：参照库研究档。本仓的渲染路径只有一条 **PostLine**（屏后描边线，口径见
+> [管线/渲染管线.md](管线/渲染管线.md)）；曾按这条库移植的 CellShade 线已退役，代码与规格文档
+> 均已删除。本文件记录的是**库自身**有什么、参数在哪、实测数值，**不是本仓实现依据**。
+>
+> **与其它文档的分工**：本文件 = **操作手册**（库里有什么、参数在哪、默认值、怎么调、坑）；
+> [CellShade着色代码图解.html](CellShade着色代码图解.html) = **原理图解**（每块着色代码产生什么
+> 视觉细节，含中间缓冲逐张讲解）。
 
 ## 维护约定
 
@@ -159,7 +167,7 @@
 |---|---|---|---|
 | 007 Dither Pattern | 有感的色带边界抖动：三球分别 2 / 3 / 8 档，抖动强度 0.18~0.21，三张不同抖动纹理 | `_DiffuseDitherPalette`（dither_7 / dither_0 / dither_4）+ `_DiffuseDitherStrength`；`_MainLightLevel` 到 8 档 | 水面、天空、雾的渐变过渡；核心三场景的抖动只有 0.008~0.038 |
 | 008 Tree | 叶簇专用通道 `Leaves.shader`：按灰度遮罩镂空（`clip`）、叶量、生长进度动画、法线贴图 | `_LeavesCount 4` / `_Progress`（`ProgressDisplay` 驱动）/ `_BumpMap` | 棕榈、灌木等镂空植被；核心三场景没有任何贴图和镂空 |
-| 003 Alignment | 父子层级的整体像素吸附：挂 `SloanePixelartObject` 后子物体（眼睛）跟父物体（身体）一起吸附到像素格 | 组件 `SloanePixelartObject` → 顶点着色器里的 `_SnapOffset`；左幽灵挂了、右幽灵没挂 | 多部件角色（船员）必须用，否则部件之间会相对抖动 |
+| 003 Alignment | 父子层级的整体像素吸附：挂 `SloanePixelartObject` 后子物体（眼睛）跟父物体（身体）一起吸附到像素格 | 组件 `SloanePixelartObject` → 顶点着色器里的 `_SnapOffset`；左幽灵挂了、右幽灵没挂 | 多部件角色（单位）必须用，否则部件之间会相对抖动 |
 | 003 Alignment | 多盏方向光：暖主光 + 蓝 + 紫三盏，后两盏作为附加光按硬编码 3 档参与 | 场景里 3 个 Directional Light | 火把 + 月光这类多光源场景 |
 | 004 UV | 带贴图的表面（`_BaseMap`）、优先级图 `_PriorityMap`、逐格跳变的旋转动画 | `DefaultBox.mat` / `DefaultLut.mat`；`SpinDisplay`（6 档/秒） | 有贴图的道具、前景遮挡时的前后关系 |
 | 001 DownSampling | 默认画布 320×180 + 正交 6.125 的基准画面；**不用库着色器的物体显示为洋红** | 对象趟只画 `LightMode = PixelartOpaque` | 场景里任何非 Sloane 材质都会变洋红，不能和 URP Lit 混用 |

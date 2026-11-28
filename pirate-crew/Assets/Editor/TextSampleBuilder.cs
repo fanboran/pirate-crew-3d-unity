@@ -25,7 +25,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【为什么不能走本项目的两条老出图路】
     ///   · 本机 batchmode 必须 -nographics（否则卡 GfxDevice），无渲染路径拿不到像素
-    ///     ——见 OutlineDebugCapture / docs/技术/渲染/调研/描边Shader调试.md 的实测结论；
+    ///     ——由实测结论支撑（-nographics 下 GfxDevice 创建失败）；
     ///   · ScreenCapture.CaptureScreenshot 抓的是 Game View 当前帧，分辨率受 Game View
     ///     窗口尺寸限制，压不出"精确 1920×1080"；
     ///   · 故本工具走 **编辑器离屏单相机渲染**：RenderPipeline.SubmitRenderRequest +
@@ -154,7 +154,7 @@ namespace PirateCrew.EditorTools
 
         static void CaptureInternal(bool exitWhenDone)
         {
-            // 前置检查沿用 OutlineDebugCapture 的纪律：无渲染路径时明确报错，
+            // 前置检查纪律：无渲染路径时明确报错，
             // 不静默失败、不生成占位图/空白图。
             string unavailableReason = DetectUnavailableRenderPath();
             if (unavailableReason != null)

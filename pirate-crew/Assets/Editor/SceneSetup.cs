@@ -4,7 +4,6 @@ using PirateCrew.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
 namespace PirateCrew.EditorTools
@@ -82,8 +81,8 @@ namespace PirateCrew.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // 清屏色 = theme 桌面（window_face #2C2C30），为窗体提供透底。
-            CreateCamera(PixelSkin.Theme.Face);
-            CreateEventSystem();
+            SceneBootstrap.CreateCamera(PixelSkin.Theme.Face);
+            SceneBootstrap.CreateEventSystem();
 
             // 烘焙整树（UiScreenBuilder 与运行期同一份构建代码）→ 控制器序列化接线 → 存 prefab。
             Canvas canvas = MenuScreenPrefab.CreateCanvas("MainMenuCanvas");
@@ -96,27 +95,7 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 场景内容辅助
-        // ------------------------------------------------------------------
-
-        static void CreateEventSystem()
-        {
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-        }
-
-        static Camera CreateCamera(Color clearColor)
-        {
-            var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
-            go.tag = "MainCamera";
-
-            var camera = go.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = clearColor;
-            return camera;
-        }
-
-        // ------------------------------------------------------------------
-        // 保存与 Build Settings
+        // 保存与 Build Settings（相机 / EventSystem 在 SceneBootstrap）
         // ------------------------------------------------------------------
 
         static void SaveScene(Scene scene, string sceneName)

@@ -18,6 +18,7 @@ MonoBehaviour:
     outlineMaterial: {fileID: 2100000, guid: 6d175764964db2041be4a0e5e6186231, type: 2}
     compositeMaterial: {fileID: 2100000, guid: 54ae2c52db65a7643b10322dc4209385, type: 2}
     upscaleMaterial: {fileID: 2100000, guid: cd5bc921d865ea1488f4a89dbbcdbce5, type: 2}
+    downsampleMaterial: {fileID: 0}
     lineDarken: 0.15
     lineAlpha: 1
     zDeltaCutoff: 0.21
@@ -27,6 +28,10 @@ MonoBehaviour:
     creaseAlpha: 1
     normalSmoothLow: 0.02
     normalSmoothHigh: 0.15
+    creaseDarken: 0.5
+    priorityDownsample: 0
+    objectAware: 0
+    rimLight: 1
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0

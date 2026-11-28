@@ -32,7 +32,7 @@ namespace PirateCrew.UI
     ///     禁用走 CanvasGroup alpha，全由控件本体承担）；
     ///   · 列表容器/面板底、窗体标题带等结构性件由 Editor 装配方出（<see cref="UiKit.EnsurePanel"/> / <see cref="UiKit.EnsureWindow"/>）。
     ///
-    /// 【列表行数随名册/海图变化】运行时生成比摆 Prefab 更省接线；行数少、非高频，
+    /// 【列表行数随名册/世界图变化】运行时生成比摆 Prefab 更省接线；行数少、非高频，
     ///  不构成性能顾虑。
     /// </summary>
     public static class RuntimeUiBuilder
@@ -204,7 +204,7 @@ namespace PirateCrew.UI
             RectTransform row = CreateRect("Row" + index, container);
             // 【行宽 = 容器宽，铁律】父容器挂 VBox 列表时行宽必须交给布局组接管并铺满——
             // 新建 RectTransform 默认宽 100，不接管则行内文本被压成一字宽竖列
-            // （船员管理/选关两屏实测事故：标签竖排叠印）。
+            // （单位管理/选关两屏实测事故：标签竖排叠印）。
             if (container != null)
             {
                 var parentLayout = container.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
@@ -325,14 +325,10 @@ namespace PirateCrew.UI
             }
         }
 
-        /// <summary>铺满父容器（可选内边距）。</summary>
+        /// <summary>铺满父容器（可选内边距）；实现与锚点/偏移语义在 <see cref="UiKit.Stretch"/>。</summary>
         public static void Stretch(RectTransform rect, float padding = 0f)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.offsetMin = new Vector2(padding, padding);
-            rect.offsetMax = new Vector2(-padding, -padding);
+            UiKit.Stretch(rect, padding);
         }
 
         /// <summary>按锚点 + 尺寸摆放（anchoredPosition 相对锚点）。</summary>

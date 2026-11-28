@@ -182,7 +182,7 @@ namespace PirateCrew.Battle
             EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(
                 team.Number, team.TotalTurnsTaken, panId, panTransform));
 
-            // §3.2 panToCharacter：首回合优先船长，否则选离相机中心最近的角色。
+            // §3.2 panToCharacter：首回合优先指挥官，否则选离相机中心最近的角色。
             if (pan != null)
                 EventBus.Publish(BattleEvents.CameraFocusRequested, pan.transform);
         }

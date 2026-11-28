@@ -1,14 +1,11 @@
 // ============================================================================
 // PostLineToonLit.shader —— PostLine 线的物体着色 shader（全分辨率前向 ToonLit）
 //
-// 【这条线是什么】PostLine（屏后描边线）风格里的物体 pass：几何与着色都在全分辨率
-//   正常跑（本 shader 出色），像素化与描边全部发生在其后的后处理链
+// 【这条线是什么】本仓唯一渲染路径 PostLine（屏后描边线）的物体 pass：几何与着色都在
+//   全分辨率正常跑（本 shader 出色），像素化与描边全部发生在其后的后处理链
 //   （降采 → 屏幕空间描边 → 合成 → 锐利上采样，由 PostLineRendererFeature 驱动）。
-//   与 CellShade（PixelartObject 写 G-buffer + 低分辨率域着色）的分野只在
-//   「着色发生在哪一档分辨率」。材质双 pass 口径（切风格不换材质，
-//   docs/技术/渲染/管线/双风格切换.md §3.3）：同一材质同时携带
-//     LightMode = "PixelartOpaque"   —— CellShade 物体 pass（另一张 shader）
-//     LightMode = "UniversalForward"（本文件）—— PostLine 全分辨率着色 pass
+//   材质只带这一个前向 pass（LightMode = "UniversalForward"），没有第二条渲染路径的
+//   第二套通道。
 //
 // 【移植来源】参照库（PostLine）ToonLit.shader，Shader "Custom/ToonLit"
 //   （external/ref/unity-isometric-pixel-pipeline，HEAD f08bc6b，Unity 6 / URP 17）
@@ -36,12 +33,12 @@
 //   ② Bayer 抖动索引 = 画布像素 floor(SV_Position.xy / _PixelartSamplingScale)，
 //      不是参照库的全分辨率 SV_Position——规格 §8.2：2:1 降采后全分辨率索引只会踩到
 //      Bayer 矩阵的偶数行/列（4×4 图案退化为 2×2 且系统性偏暗）。
-//      _PixelartSamplingScale 与 PixelartPath.SamplingScaleId 同名（rig 每帧下发）；
+//      _PixelartSamplingScale 与 RenderGlobals.SamplingScaleId 同名（rig 每帧下发）；
 //      全局缺失（=0）时 max(·,1) 兜底成 k=1，即参照库行为。
 //   ③ 抖动幅度口径 = 本仓「满幅（强度 1）= ±0.5 个色带档间距」，不是参照库的
 //      *0.25（满幅 ±0.125 光照）——规格 §8.2【提案：按本仓口径】，换算与
 //      PixelartShading 的 offset*(0.5/level) 同一量纲：offset=(bayer-0.5)*2 ∈ [-1,1]。
-//   ④ DepthNormals **直写归一化世界法线** half4(normalize(n), 0)，不是参照库的 n*0.5+0.5——
+//   ④ DepthNormals **直写归一化世界法线** half4(normalize(n), _OutlineId/127)，不是参照库的 n*0.5+0.5——
 //      规格坑 7：URP 法线纹理是 R8G8B8A8_SNorm（[-1,1] 恒等存取），偏置写法会让 Outline 的
 //      角度自适应阈值随相机方位角在 0.21~1.05 m 间漂移（描边忽粗忽无）。
 //      URP 自带 Lit 的 DepthNormals 同为直写（LitDepthNormalsPass.hlsl 口径）。
@@ -53,11 +50,13 @@
 //      本仓文档里没有 _CloudShadowStrength 这个量。
 //
 // 【光照来源】主光方向/颜色优先吃 shader 全局 _PixelartLightDirWS / _PixelartLightColor
-//   （rig 每帧下发，PixelartPath.LightDirId/LightColorId 同名）；环境光吃
-//   _GlobalAmbientColor（**参照库实名全局，不是 CellShade 的 _PixelartAmbientColor**）。
+//   （rig 每帧下发，RenderGlobals.LightDirId/LightColorId 同名）；环境光优先吃三段全局
+//   _PixelartAmbientSky/Equator/Ground（朝上的面吃天色、朝下的面吃地色，PostLineEnvironment
+//   下发），三段全 0（没人下发）时回退 _GlobalAmbientColor（**参照库实名全局，不是
+//   CellShade 的 _PixelartAmbientColor**）。
 //   环境与云影由 PostLineEnvironment 在 PostLineRendererFeature.PushFrameGlobals 里每帧
-//   按参照 CloudShadowManager 的常数下发（2026-11-09 接线；此前这两族零写入，
-//   环境恒 0 → 未受光面纯黑）。
+//   下发（云影按参照 CloudShadowManager 的常数；三段环境 / 掠射环是本仓自定常数）。
+//   （2026-11-09 接线；此前这两族零写入，环境恒 0 → 未受光面纯黑）。
 //   【缺失回退】「已下发」判据照 PixelartShading 的同款：方向向量长度平方 > 1e-8。
 //   未接线（材质预览/feature 未挂）时回退 GetMainLight() + SampleSH()——
 //   不回退的话预览里主光与环境全为 0，画面全黑且无报错（本仓记过的静默失效类）。
@@ -80,7 +79,7 @@ Shader "PirateCrew/PostLineToonLit"
         _HighlightColor ("高光色", Color) = (1, 1, 1, 1)
         _ShadowColor ("阴影色", Color) = (0.3, 0.3, 0.4, 1)
         // [ToggleUI] 只画勾选框、不产生 shader 关键字（差异⑤，规格坑 17）；shader 只读 float。
-        [ToggleUI] _UsePalette ("使用调色板（关 = 光色直乘分支）", Float) = 0
+        [ToggleUI] _UseToneColors ("使用影调乘色（关 = 光色直乘分支）", Float) = 0
 
         [Header(Bands)]
         _Cuts ("色带档数", Range(1, 8)) = 3
@@ -105,6 +104,16 @@ Shader "PirateCrew/PostLineToonLit"
         [NoScaleOffset] _Noise3 ("斑块噪声 3（灰度；须 sRGB+Repeat 导入）", 2D) = "black" {}
         _Noise3Scale ("噪声 3 世界尺度", Range(0.0, 0.1)) = 0.003
         _Noise3Threshold ("噪声 3 阈值（线性域）", Range(0.0, 1.0)) = 0.661
+
+        [Header(Surface)]
+        _Smoothness ("高光大小（指数 = exp2(5×本值+1)）", Range(0, 1)) = 0
+        _Metallic ("金属度（漫反射压低、高光取固有色）", Range(0, 1)) = 0
+        _RimLightColor ("边缘光色（A = 强度，0 = 关；屏后描边趟画在轮廓线内侧）", Color) = (1, 1, 1, 0)
+
+        [Header(Outline)]
+        _OutlinePriority ("像素块归属优先级（描边用）", Range(0, 255)) = 128
+        _CreaseMode ("棱线（0 关 / 1 压暗 / 2 提亮 / 3 按底色明暗自动：亮色提亮、暗色压暗）", Range(0, 3)) = 2
+        _NoOutline ("不描边（1 = 本材质物体跳过描边）", Float) = 0
     }
 
     SubShader
@@ -134,7 +143,7 @@ Shader "PirateCrew/PostLineToonLit"
             half4 _BaseColor;
             half4 _HighlightColor;
             half4 _ShadowColor;
-            float _UsePalette;
+            float _UseToneColors;
 
             int   _Cuts;
             float _Steepness;
@@ -151,15 +160,25 @@ Shader "PirateCrew/PostLineToonLit"
             half4 _Color3;
             float _Noise3Scale;
             float _Noise3Threshold;
+
+            half4 _RimLightColor;
+            float _Smoothness;
+            float _Metallic;
+            float _OutlinePriority;
+            float _CreaseMode;
+            float _NoOutline;
         CBUFFER_END
         ENDHLSL
 
         // ==================================================================
         // Pass 1 / ForwardLit：全分辨率前向着色。
-        //   片元流程（规格 §3.2①→⑥，参照库 :179-261 逐行）：
+        //   片元流程（①→⑥ = 规格 §3.2，参照库 :179-261 逐行；⑦→⑨ = 本仓扩展）：
         //   ① Patch 选色（世界 XZ 噪声，后判优先）→ ② 主光（wrap×steepness）
         //   → ③ 云影取 min（先于色带）→ ④ Bayer 抖动 → ⑤ 色带量化（GLSLmod + 梯度带）
-        //   → ⑥ 阴影 × 最终色（palette 插值 / 光色直乘 + 环境光）。
+        //   → ⑥ 阴影 × 最终色（palette 插值 / 光色直乘 × 金属漫反射 + 三段环境光）
+        //   → ⑦ 硬边高光（Blinn-Phong，指数随光滑度；金属高光取固有色）
+        //   → ⑧ 掠射亮环（视线掠射最外圈加天色，幅度随光滑度）
+        //   → ⑨ 边缘光（掠射带内、面朝方向灯侧加灯色 × 材质边缘光色）。
         // ==================================================================
         Pass
         {
@@ -217,9 +236,21 @@ Shader "PirateCrew/PostLineToonLit"
             float4 _PixelartLightColor;    // 主光颜色（线性）
             float4 _GlobalAmbientColor;    // 环境光（线性加数；SetGlobalColor 不做 sRGB 转换，规格坑 15）
 
-            // 1 画布像素 = 几个屏幕像素（= pixelScale，rig 经 PixelartPath.SamplingScaleId 下发）。
+            // 1 画布像素 = 几个屏幕像素（= pixelScale，rig 经 RenderGlobals.SamplingScaleId 下发）。
             // Bayer 抖动索引按画布像素取（差异②，规格 §8.2）。
             float _PixelartSamplingScale;
+
+            // ---------------- 环境三段 / 掠射亮环全局（PostLineEnvironment 每帧下发）----------------
+            // 未下发时各自无害退化：三段环境全 0 → 回退 _GlobalAmbientColor 原链；
+            // 掠射环乘 _RingStrength = 0。
+            // 边缘光**不在本 shader**：它要邻域判据（轮廓线内侧），画在屏后描边趟
+            //（PostLineOutline.shader，按参照 RimLight.hlsl）；材质上的 _RimLightColor 只在这里
+            // 登记、由 OutlineIdRegistry 读走。掠射环与边缘光是两回事，别合并。
+            float4 _PixelartAmbientSky;
+            float4 _PixelartAmbientEquator;
+            float4 _PixelartAmbientGround;
+            float  _RingThreshold;
+            float  _RingStrength;
 
             // GLSL 语义的 mod（HLSL 的 fmod 对负数行为不同；参照库 :117-120 用的就是这条实现）。
             float PostLineGLSLMod(float x, float y)
@@ -408,25 +439,58 @@ Shader "PirateCrew/PostLineToonLit"
                 float shadow = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
                 float lit = diffuseStepped * shadow;
 
+                // 环境（三段）：按法线朝向在天色 / 中间色 / 地色之间取（朝上的面吃天色、
+                // 朝下的面吃地色）。三个环境色全是 0（没人下发）时仍回退 _GlobalAmbientColor
+                // / SampleSH 原链（见下分支）。
+                float upness = normalWS.y;
+                half3 triAmbient = upness >= 0.0
+                    ? lerp(_PixelartAmbientEquator.rgb, _PixelartAmbientSky.rgb, upness)
+                    : lerp(_PixelartAmbientEquator.rgb, _PixelartAmbientGround.rgb, -upness);
+                bool hasTriAmbient = dot(_PixelartAmbientSky.rgb, _PixelartAmbientSky.rgb)
+                                   + dot(_PixelartAmbientEquator.rgb, _PixelartAmbientEquator.rgb)
+                                   + dot(_PixelartAmbientGround.rgb, _PixelartAmbientGround.rgb) > 0.0;
+
                 half3 finalColor;
-                if (_UsePalette > 0.5)
+                if (_UseToneColors > 0.5)
                 {
                     // 三色调色板：albedo（含斑块选色）在阴影色与高光色之间按 lit 插值。
                     finalColor = albedo * lerp(_ShadowColor.rgb, _HighlightColor.rgb, lit);
                 }
                 else
                 {
-                    // 参照库默认分支：环境光 = _GlobalAmbientColor（线性加数，规格坑 15：
-                    // SetGlobalColor 不做 sRGB→线性，数值本身就是线性语义，配色对账按线性读值）。
-                    // 未接线回退：URP 球谐环境（材质预览不至于全黑）。
+                    // 参照库默认分支：环境光优先吃三段全局；三段全 0（没人下发）时回退
+                    // _GlobalAmbientColor（线性加数，规格坑 15：SetGlobalColor 不做 sRGB→线性，
+                    // 数值本身就是线性语义，配色对账按线性读值）；再回退 URP 球谐环境
+                    //（材质预览不至于全黑）。
                     float3 ambient;
-                    if (useGlobals)
+                    if (hasTriAmbient)
+                        ambient = triAmbient;
+                    else if (useGlobals)
                         ambient = _GlobalAmbientColor.rgb;
                     else
                         ambient = SampleSH(normalWS);
+                    // 金属压低漫反射：固有色乘 (1 - 金属度)，金属件靠下面⑦的高光取固有色出效果。
                     float3 finalLighting = diffuseStepped * mainLight.color * shadow;
-                    finalColor = albedo * (finalLighting + ambient);
+                    finalColor = albedo * (1.0 - _Metallic) * (finalLighting + ambient);
                 }
+
+                // ---- ⑦~⑨ 扩展着色：两分支的 finalColor 算完统一追加。
+                // 视线方向用 URP 入口（正交相机它也处理对了）----
+                float3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+
+                // ---- ⑦ 高光：Blinn-Phong，指数 = exp2(5 × 光滑度 + 1)，硬切成一块 ----
+                // 光滑度一身二任（参照 SpecularShading 末尾的 `* smoothness`）：定大小、也定强度——
+                // 光滑度 0 = 哑光无高光。漏乘这个因子，所有哑光面都会摊上一大片硬边白斑。
+                float3 halfDir = normalize(mainLight.direction + viewDirWS);
+                float specMask = step(0.5, pow(saturate(dot(normalWS, halfDir)), exp2(5.0 * _Smoothness + 1.0)));
+                half3 specColor = lerp(half3(1.0, 1.0, 1.0), albedo, _Metallic);
+                finalColor += specColor * specMask * saturate(_Smoothness) * shadow * mainLight.color;
+
+                // ---- ⑧ 掠射亮环：只在视线掠射的最外圈，颜色取天色，幅度随光滑度 ----
+                // （哑光面光滑度 0 = 无环；朝上的地面 1 - N·V ≈ 0.5 < 阈值 0.7，不进环。）
+                float ndv = saturate(dot(normalWS, viewDirWS));
+                float ringMask = step(_RingThreshold, 1.0 - ndv) * saturate(_Smoothness);
+                finalColor += _PixelartAmbientSky.rgb * ringMask * _RingStrength;
 
                 return half4(finalColor, 1.0);
             }
@@ -495,10 +559,18 @@ Shader "PirateCrew/PostLineToonLit"
         // ==================================================================
         // Pass 4 / DepthNormals：写 _CameraNormalsTexture（PostLine Outline 棱线判据读它）。
         // 【直写归一化世界法线，刻意与参照库不同——差异④】参照库写 n*0.5+0.5，而 URP 的
-        // 法线纹理首选 R8G8B8A8_SNorm（[-1,1] 恒等存取）：偏置写法读回来整体带 +0.5，
-        // Outline 的角度自适应阈值随相机方位角漂移（规格坑 7 的实测量级见 §8.3 表）。
-        // 直写 half4(normalize(n), 0) 与 URP 自带 Lit 的 DepthNormals 同口径
+        // 法线纹理首选 R8G8B8A8_SNorm（[-1,1] 恒等存取）：偏置写法会让 Outline 的
+        // 角度自适应阈值随相机方位角在 0.21~1.05 m 间漂移（描边忽粗忽无）。
+        // RGB 直写与 URP 自带 Lit 的 DepthNormals 同口径
         //（LitDepthNormalsPass.hlsl：NormalizeNormalPerPixel 直写）。
+        //
+        // 【alpha = 物体编号通道】alpha 写 _OutlineId/127。_OutlineId 是**码点**（编号 − 127）：
+        // 法线贴图是带符号格式（[-1,1] 存取，码点 −127..127 共 255 个），全用上才够发——
+        // 解出来 127 = 背景（清屏值）、126 留空、其余 0..125 与 128..254 = 物体，
+        // 描边侧按它做像素块归属、棱线与接触线判据。_OutlineId 由描边登记组件按**渲染器**
+        // MaterialPropertyBlock 下发——逐渲染器量，**不进 UnityPerMaterial**（逐材质
+        // cbuffer 表达不了逐渲染器差异），只在本 pass 的 HLSLPROGRAM 里声明。
+        // float uniform 一次除法，默认 target 2.0 够用，无需提高。
         //
         // 【手写而不引 DepthNormalsPass.hlsl】那个 include 的 Attributes 要求 TANGENT/TEXCOORD0
         // 并走 GetVertexNormalInputs（切线空间法线贴图管线）；本风格无贴图、只要平滑法线，
@@ -517,6 +589,10 @@ Shader "PirateCrew/PostLineToonLit"
             #pragma vertex   vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+
+            // 物体编号码点（编号 − 127，取值 −127..127；逐渲染器 MaterialPropertyBlock 下发，
+            // 不进 UnityPerMaterial——逐渲染器量逐材质 cbuffer 表达不了，见上方 pass 注释）。
+            float _OutlineId;
 
             struct Attributes
             {
@@ -548,8 +624,9 @@ Shader "PirateCrew/PostLineToonLit"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                // 直写 [-1,1] 原值；SNorm 附件存取恒等，Outline 读回即世界法线。
-                return half4(normalize(input.normalWS), 0.0);
+                // RGB 直写 [-1,1] 原值，SNorm 附件存取恒等，Outline 读回即世界法线；
+                // alpha = (编号 − 127)/127（解出来 127 = 背景，其余 = 物体）。
+                return half4(normalize(input.normalWS), _OutlineId / 127.0);
             }
             ENDHLSL
         }

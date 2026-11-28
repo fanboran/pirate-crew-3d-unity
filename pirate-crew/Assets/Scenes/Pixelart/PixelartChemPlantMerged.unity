@@ -431,12 +431,6 @@ MonoBehaviour:
   runInEditMode: 0
   worldPerPixel: 0.05925926
   deriveOrthographicSize: 1
-  aaScaler: 1.5
-  inkColor: {r: 0.22745098, g: 0.26666668, b: 0.32156864, a: 1}
-  castRendererIndex: 1
-  screenRendererIndex: 2
-  castCamera: {fileID: 716037506}
-  overlayRendererIndex: -1
   sun: {fileID: 1543878964}
   lightIntensity: 1
 --- !u!81 &912598485

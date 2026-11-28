@@ -14,7 +14,7 @@ namespace PirateCrew.Battle.Levels
     ///   ② **穹顶兜底**：数据缺失（岛没带高度数组）而空岛根激活时，逐点贴
     ///      <see cref="FloatingIslandDome"/>（短期方案，保留为「场景有穹顶、资产没数据」窗口期的回退）；
     ///   ③ **平顶兜底**：其余关卡资产按逻辑高度场平顶；
-    ///   ④ **基础地面**：无地形数据（海图路径在 BattleController 侧另走，正常不会到这里）。
+    ///   ④ **基础地面**：无地形数据（世界图路径在 BattleController 侧另走，正常不会到这里）。
     ///
     /// ①与②的等价性（数据高度 vs 穹顶公式逐点差 ≤ 采样格内的穹顶落差 + 半块量化）
     /// 由无头测试钉住；两条路径同时活着时**数据赢**——穹顶公式只是数据缺席时的影子。
@@ -24,7 +24,7 @@ namespace PirateCrew.Battle.Levels
         /// <summary>
         /// 出生站面世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，由调用方叠加）。
         /// </summary>
-        /// <param name="payload">关卡资产载荷（海图路径传 null：海图站位不走这套优先级）。</param>
+        /// <param name="payload">关卡资产载荷（世界图路径传 null：世界图站位不走这套优先级）。</param>
         /// <param name="terrain">光栅化后的逻辑高度场（可为 null）。</param>
         /// <param name="worldX">出生点世界 X。</param>
         /// <param name="worldZ">出生点世界 Z。</param>

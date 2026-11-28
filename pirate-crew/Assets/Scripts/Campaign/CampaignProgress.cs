@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace PirateCrew.Campaign
 {
     /// <summary>
-    /// 大海域的结算进度（海图 id → 星级）。没有顺序解锁链：
-    /// 海图全部可出战（见选关页），进度只剩「星级记录」一个职责。
+    /// 大海域的结算进度（世界图 id → 星级）。没有顺序解锁链：
+    /// 世界图全部可出战（见选关页），进度只剩「星级记录」一个职责。
     ///
     /// 【键值域】键 = 关卡 id 字符串（占位冻结线：目录校验已随 WorldMap 退役移除）；
     /// 旧存档里的历史序号键会被 <see cref="SetStars"/> 静默丢弃（旧档不迁移，弃档）。
@@ -16,7 +16,7 @@ namespace PirateCrew.Campaign
     {
         readonly Dictionary<string, int> _stars = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        /// <summary>已通关海图数。</summary>
+        /// <summary>已通关世界图数。</summary>
         public int CompletedCount => _stars.Count;
 
         /// <summary>累计星数（8 图满分 24 星；招募门槛按本值判定）。</summary>
@@ -32,7 +32,7 @@ namespace PirateCrew.Campaign
             }
         }
 
-        /// <summary>海图星级；未通关返回 0。</summary>
+        /// <summary>世界图星级；未通关返回 0。</summary>
         public int GetStars(string mapId)
         {
             if (string.IsNullOrEmpty(mapId))
@@ -41,7 +41,7 @@ namespace PirateCrew.Campaign
             return _stars.TryGetValue(mapId, out int stars) ? stars : 0;
         }
 
-        /// <summary>该海图是否已通关（星级 &gt; 0）。</summary>
+        /// <summary>该世界图是否已通关（星级 &gt; 0）。</summary>
         public bool IsCompleted(string mapId)
         {
             return GetStars(mapId) > 0;
@@ -72,7 +72,7 @@ namespace PirateCrew.Campaign
             _stars.Clear();
         }
 
-        /// <summary>已通关海图及其星级的只读快照（存档 / UI 用）。</summary>
+        /// <summary>已通关世界图及其星级的只读快照（存档 / UI 用）。</summary>
         public IReadOnlyDictionary<string, int> Snapshot()
         {
             return new Dictionary<string, int>(_stars, StringComparer.Ordinal);

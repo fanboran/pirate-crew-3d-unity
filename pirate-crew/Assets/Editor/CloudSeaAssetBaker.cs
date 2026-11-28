@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using PirateCrew.Battle;
 using PirateCrew.EditorTools.BuildSystem;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 using PirateCrew.SceneArt.CloudSea;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -14,8 +16,8 @@ namespace PirateCrew.EditorTools
     /// 云端漫步整场件（<c>CloudWalk.fbx</c> → **自包含** <c>CloudWalk.prefab</c>）的编辑器烘焙器：
     /// FBX 内嵌材质按「对象 → 着色路线」换装成本路径材质资产 → prefab 根挂 CloudSea 运行时组件
     /// → 烘一张海床高度格写进 <see cref="CloudSeaLife"/> → 把 prefab 接进 <see cref="RuntimeSceneArt"/>
-    /// 的 <c>cloudFieldPrefab</c>，一次收口。材质在 prefab 里已换好，运行时实例化不再依赖
-    /// <c>PixelartContentConverter</c> 补扫。
+    /// 的 <c>cloudFieldPrefab</c>，一次收口。材质在 prefab 里已换好（工厂 Toon 配方直接出
+    /// PostLineToonLit），运行时实例化不再二次换装。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/烘焙/云端漫步场景件
@@ -29,11 +31,11 @@ namespace PirateCrew.EditorTools
     ///      <c>AddComponent</c> 引用，不走反射）。
     ///
     /// 【着色路线（判据在 <see cref="CloudSeaMaterialRoute"/>，落 <see cref="MaterialFolder"/>）】
-    ///   · Default（水上件）：<see cref="PixelartMaterialFactory"/> 配方的物体 shader（色带 4 档、
-    ///     抖动 0.21、法线内墨线、队列 2000），色取源材质 <c>_BaseColor</c>/<c>_Color</c>；
+    ///   · Default（水上件）：<see cref="PixelartMaterialFactory"/> 的 Toon 配方直接出
+    ///     <c>PostLineToonLit</c> 材质（色带 4 档、抖动 0.21、影调乘色），色取源材质
+    ///     <c>_BaseColor</c>/<c>_Color</c>；
     ///     其中 <c>Cloud_Water</c> / <c>Cloud_WaterDeep</c> / <c>Cloud_Glass</c> 是云台水洼 /
-    ///     水壁 / 玻璃的透明 shader 材质（<see cref="PixelartPath.TransparentShaderName"/> 的
-    ///     同族 <c>CloudSeaWater</c>；连续 alpha 混合，不打色带档）；
+    ///     水壁 / 玻璃的透明 shader 材质（同族 <c>CloudSeaWater</c>；连续 alpha 混合，不打色带档）；
     ///   · Seabed（<c>Cloud_Sea_Bed</c>）：程序沙地 + 焦散的海床 shader；
     ///   · ClearWater（<c>Cloud_Sea_Surface</c>）：清澈透明海面 shader，专用资产
     ///     <c>Cloud_WaterSurface.mat</c>；
@@ -58,10 +60,8 @@ namespace PirateCrew.EditorTools
     /// （贴图 × 顶点色 × `_Color` 后 alpha 混合）；`_BaseColor` 是同值镜像，对齐"本仓材质
     /// 取色一律认 `_BaseColor`"的家族口径（未来换色/调参工具按 `_BaseColor` 找色不断链）。
     ///
-    /// 【`_UseDither` 为什么写】它是 PostLine 链（`PostLineToonLit`）的抖动开关拼写；本路径
-    /// 物体 shader 没有这个属性（抖动恒开、幅度即 `_DitherStrength`）。写它只是把"该开抖动"
-    /// 的意图随材质落盘——`PostLineMaterialSwapper` 换装时按源材质 `_DitherStrength` 换算
-    /// `_UseDither`（>0 ⇒ 1），两边口径一致。
+    /// 【`_UseDither` 为什么写】它是 PostLine 链（`PostLineToonLit`）的抖动开关拼写；工厂
+    /// Toon 配方按旧 `_DitherStrength` 换算（>0 ⇒ 1），本烘焙器落盘同一口径。
     ///
     /// 【接线写在哪：折叠态契约】Battle 场景是「场景 = BattleRig.prefab 纯实例」的折叠态
     /// （Assets/Scenes/README.md §三），`RuntimeSceneArt` 居 prefab 内——接线写
@@ -103,15 +103,18 @@ namespace PirateCrew.EditorTools
         /// <summary>海面材质队列 = Transparent + 1：URP 标准透明档的收件下界实测是 3001（CloudSeaRain.shader 头注）。</summary>
         const int TransparentQueueStandard = 3001;
 
+        /// <summary>云台水洼材质队列下界 = Transparent：水/玻璃 shader 的 Queue 标签值。</summary>
+        const int TransparentQueueMin = (int)RenderQueue.Transparent;
+
         /// <summary>
-        /// 透明趟材质（按源材质名分流；PostLineMaterialSwapper 只认物体 shader 材质，这三件天然不在换装列）。
+        /// 透明趟材质（按源材质名分流；工厂 Toon 配方只作用于不透明件，这三件天然不在换装列）。
         /// </summary>
         static readonly HashSet<string> TransparentNames = new HashSet<string>
         {
             "Cloud_Water", "Cloud_WaterDeep", "Cloud_Glass",
         };
 
-        /// <summary>金属件（配方之上加金属度/光滑度/暖金边缘光；其余材质保持工厂默认的非金属无边缘光）。</summary>
+        /// <summary>金属件（配方之上只加金属度/光滑度；边缘光按工厂登记表，默认关）。</summary>
         static readonly HashSet<string> MetallicNames = new HashSet<string>
         {
             "Cloud_Brass", "Cloud_Gold",
@@ -157,7 +160,7 @@ namespace PirateCrew.EditorTools
         /// <summary>本烘焙器用到的五支 shader（BuildAll 一次性取齐）。</summary>
         sealed class Shaders
         {
-            public Shader Object;
+            public Shader ToonLit;
             public Shader Transparent;
             public Shader ClearWater;
             public Shader Seabed;
@@ -287,7 +290,7 @@ namespace PirateCrew.EditorTools
         static Shaders LoadShaders(List<string> problems)
         {
             var shaders = new Shaders();
-            shaders.Object = PixelartShaders.Load(PixelartPath.ObjectShaderName);
+            shaders.ToonLit = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
             shaders.Transparent = Resources.Load<Shader>(CloudSeaWaterMaterial.ShaderResourcePath);
             if (shaders.Transparent == null)
                 shaders.Transparent = PixelartShaders.Find(CloudSeaPath.WaterShaderName);
@@ -295,8 +298,8 @@ namespace PirateCrew.EditorTools
             shaders.Seabed = PixelartShaders.Load(CloudSeaPath.SeabedShaderName);
             shaders.Underwater = PixelartShaders.Load(CloudSeaPath.UnderwaterShaderName);
 
-            if (shaders.Object == null)
-                problems.Add("物体 shader 摸不到：" + PixelartPath.ObjectShaderName + "，不透明件无法换装。");
+            if (shaders.ToonLit == null)
+                problems.Add("物体 shader 摸不到：" + RenderGlobals.ToonLitShaderName + "，不透明件无法换装。");
             if (shaders.Transparent == null)
                 problems.Add("水/玻璃 shader 摸不到：Resources/"
                     + CloudSeaWaterMaterial.ShaderResourcePath + " 与 "
@@ -320,7 +323,7 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 逐 renderer 逐槽换装：先按对象名定路线，再按（源材质, 路线）建/取材质，同源多槽只走
         /// 一次 Ensure/落盘。逐槽而不是只看第 0 槽：多材质 renderer 的其余子网格留在内嵌材质上
-        /// 就是"旧 shader + 未定义 G-buffer"的暗坑（PixelartContentConverter 同一条教训）。
+        /// 就是"内嵌材质漏换成本路径 shader"的暗坑（工厂 Toon 配方换装同一条教训）。
         /// </summary>
         static void SwapMaterials(GameObject root, Shaders shaders, List<string> problems, Stats stats)
         {
@@ -468,31 +471,29 @@ namespace PirateCrew.EditorTools
                 case CloudSeaRoute.Underwater:
                     return shaders.Underwater;
                 default:
-                    return transparent ? shaders.Transparent : shaders.Object;
+                    return transparent ? shaders.Transparent : shaders.ToonLit;
             }
         }
 
         /// <summary>
         /// 不透明件配方：工厂 <see cref="PixelartMaterialFactory.Configure"/> 一份到底
-        /// （色带 4 档 / 抖动 0.21 / 法线内墨线 / 队列 2000 / 像素吸附），逐物体参数只在
-        /// 配方之上做加法。显式再写 `_MainLightLevel`/`_DitherStrength` 与工厂默认同值——
+        /// （Toon 配方 ToonRecipeFor/ApplyToonRecipe：色带 4 档 / 抖动 0.21 / 按名定影调与
+        /// 描边扩展属性，材质本体 PostLineToonLit），逐物体参数只在配方之上做加法。
+        /// 显式再写 `_MainLightLevel` 与配方同值——它是旧链留档属性，资产测试靠它识别换底材质；
         /// 本烘焙器的定值口径不随工厂默认漂移而静默变化（工厂改默认必须在这里同步裁决）。
         /// </summary>
         static void ConfigureOpaque(Material mat, string name, Color albedo, Shaders shaders)
         {
-            mat.shader = shaders.Object;
+            mat.shader = shaders.ToonLit;
 
             albedo.a = 1f;
             PixelartMaterialFactory.Configure(mat, albedo, PixelartMaterialFactory.DefaultBandCount);
             mat.SetFloat("_MainLightLevel", 4f);
-            mat.SetFloat("_DitherStrength", PixelartMaterialFactory.DefaultDitherStrength);
-            // PostLine 链的抖动开关拼写；本 shader 无此属性（恒开），落盘作换装口径锚（见类头）。
-            mat.SetFloat("_UseDither", 1f);
 
             // 【云体内部描边线（2026-11-20，创始人要"非纯黑的内部描边线"）】法线边加成在
             // 面转折处把色带往暗档压——线色 = 材质自身暗档（云上是蓝灰），不是墨线全局黑。
-            // 工厂默认阈值 1.0（夹角 >60° 才触发），平滑云体永远够不着 ⇒ 整场没有内线；
-            // 云体槽降到 0.3，让大曲面的缓梯度也出线。海床/海水不参与（平顶要干净、水是透明趟）。
+            // PostLineToonLit 不声明这两项，写回落附加属性仅作旧链参数留档；PostLine 的棱线
+            // 由屏后描边趟按 `_CreaseMode` 画。海床/海水不参与（平顶要干净、水是透明趟）。
             if (CloudSeaPath.IsCloudBodyMaterial(name))
             {
                 mat.SetFloat("_NormalEdgeThreshold", 0.30f);
@@ -501,9 +502,8 @@ namespace PirateCrew.EditorTools
 
             if (MetallicNames.Contains(name))
             {
-                mat.SetFloat("_Metallic", 0.8f);
-                mat.SetFloat("_Smoothness", 1f);
-                mat.SetColor("_RimLightColor", new Color(0.85f, 0.78f, 0.5f, 1f));
+                mat.SetFloat(MaterialProps.Metallic, 0.8f);
+                mat.SetFloat(MaterialProps.Smoothness, 1f);
             }
         }
 
@@ -521,12 +521,12 @@ namespace PirateCrew.EditorTools
             color.a = alpha;
 
             mat.SetColor("_Color", color);
-            mat.SetColor("_BaseColor", color);
+            mat.SetColor(MaterialProps.BaseColor, color);
             mat.SetFloat("_DepthTest", 1f);
             // 水网格没有 COLOR 通道（vcol=0），Unity 给顶点色输入 0——直接乘会把整片水
             // 乘成 alpha 0。权重显式落 0，只有将来真烘了顶点渐变的水件才置 1。
             mat.SetFloat("_VertexColorWeight", 0f);
-            mat.renderQueue = PixelartPath.TransparentQueueMin;
+            mat.renderQueue = TransparentQueueMin;
         }
 
         /// <summary>
@@ -540,7 +540,7 @@ namespace PirateCrew.EditorTools
             // 源色（调色板 Sand）偏灰白，透过青色水后读成薄荷绿。乘一组暖沙增益让它在水下仍读作沙：
             // 取色口给出的数值 r × 1.11、g × 1.07、b × 0.53（与材质上实拍的值同源，改这里等于改所有海床材质）。
             color = new Color(color.r * 1.11f, color.g * 1.07f, color.b * 0.53f, 1f);
-            mat.SetColor("_BaseColor", color);
+            mat.SetColor(MaterialProps.BaseColor, color);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
 
             if (mat.name == "Cloud_SeabedDeep")
@@ -562,11 +562,11 @@ namespace PirateCrew.EditorTools
         {
             mat.shader = shaders.Underwater;
             color.a = 1f;
-            mat.SetColor("_BaseColor", color);
-            mat.SetColor("_HighlightColor", UnderwaterHighlight);
-            mat.SetColor("_ShadowColor", UnderwaterShadow);
+            mat.SetColor(MaterialProps.BaseColor, color);
+            mat.SetColor(MaterialProps.HighlightColor, UnderwaterHighlight);
+            mat.SetColor(MaterialProps.ShadowColor, UnderwaterShadow);
             mat.SetFloat("_BandCut", 0.5f);
-            mat.SetFloat("_Wrap", 0.25f);
+            mat.SetFloat(MaterialProps.Wrap, 0.25f);
             mat.SetFloat("_TwoSidedLight", 0f);
             mat.SetFloat("_SwayAmplitude", 0f);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
@@ -582,7 +582,7 @@ namespace PirateCrew.EditorTools
             {
                 if (sourceName.StartsWith(prefix, System.StringComparison.Ordinal))
                 {
-                    mat.SetColor("_ShadowColor", UnderwaterHighlight);
+                    mat.SetColor(MaterialProps.ShadowColor, UnderwaterHighlight);
                     break;
                 }
             }
@@ -889,21 +889,21 @@ namespace PirateCrew.EditorTools
                             if (TransparentNames.Contains(mat.name))
                             {
                                 if (shaderName == CloudSeaPath.WaterShaderName
-                                    && mat.renderQueue >= PixelartPath.TransparentQueueMin)
+                                    && mat.renderQueue >= TransparentQueueMin)
                                     transparent++;
                                 else
                                     problems.Add("透明件 \"" + mat.name + "\" 口径不对（shader=" + shaderName
                                         + "，队列=" + mat.renderQueue + "），应为 " + CloudSeaPath.WaterShaderName
-                                        + " 且队列 ≥ " + PixelartPath.TransparentQueueMin + "。");
+                                        + " 且队列 ≥ " + TransparentQueueMin + "。");
                             }
-                            else if (shaderName == PixelartPath.ObjectShaderName)
+                            else if (shaderName == RenderGlobals.ToonLitShaderName)
                             {
                                 opaque++;
                             }
                             else
                             {
                                 problems.Add("异物 shader：\"" + renderer.name + "\" 挂 \"" + mat.name
-                                    + "\"（" + shaderName + "）——不进 G-buffer，那带像素内容未定义。");
+                                    + "\"（" + shaderName + "），应为 " + RenderGlobals.ToonLitShaderName + "。");
                             }
                             break;
                     }

@@ -173,7 +173,7 @@ namespace PirateCrew.Audio
             return buffer;
         }
 
-        /// <summary>船员阵亡（0.7 s，2D）。</summary>
+        /// <summary>单位阵亡（0.7 s，2D）。</summary>
         public static AudioBuffer CrewDown(int sampleRate)
         {
             AudioBuffer buffer = SynthUtil.Create(0.70d, sampleRate);

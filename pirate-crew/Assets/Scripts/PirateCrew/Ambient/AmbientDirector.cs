@@ -675,7 +675,7 @@ namespace PirateCrew.Ambient
         /// 【为什么需要】战斗场景按 2026-10-07 裁决关掉了 <c>applyPresetOnStart</c>
         /// （对齐调试关观感），环境色因此一直是场景烘焙的深暖棕
         /// （ambientSkyColor #3C3834 → 线性 0.045）。这对贴地的沙岸关成立，但对
-        /// 全白云台是灾难：所有背光面 = albedo × 0.045 ≈ 近黑，两套 shader 都只剩
+        /// 全白云台是灾难：所有背光面 = albedo × 0.045 ≈ 近黑，单链下只剩
         /// "白顶 + 黑墙"，云台的体积感与棱线全丢（2026-11-09 地图审计实拍确认）。
         /// 空中关给一个天空环境色（正午档 #9BABB8 × 0.85，本来就是设给"暗面亮度旋钮"
         /// 的那一档），背光面读作冷蓝灰而不是黑，同时保住"云是白的"裁决。
@@ -693,7 +693,7 @@ namespace PirateCrew.Ambient
         }
 
         /// <summary>
-        /// 空中关环境色。比正午档 #9BABB8 深一档（#7E90A3）：实拍 #9BABB8 把 CellShade
+        /// 空中关环境色。比正午档 #9BABB8 深一档（#7E90A3）：实拍 #9BABB8 会把
         /// 云台侧壁抬到近白，顶/侧分不开；深到这一档后侧壁落在中蓝灰，白顶仍白。
         /// </summary>
         static readonly Color SkyLevelAmbientColor = new Color(0.494f, 0.565f, 0.639f, 1f);

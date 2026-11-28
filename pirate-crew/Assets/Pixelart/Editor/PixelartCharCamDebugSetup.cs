@@ -1,7 +1,6 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using PirateCrew.CharCamDebug;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.EditorTools.BuildSystem;
@@ -13,7 +12,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【这个场景是干什么的】创始人要一个"画面中心一个角色、实时调角色体格（上下径/高度/头径）
     /// 与镜头取景（可见米数/像素档/俯仰角）"的场，在**像素化风格化渲染**下定镜头参数。
-    /// 机制全部复用既有口径：像素化路径（<see cref="PixelartPathInstaller"/> + <see cref="PixelartCameraRig"/>）、
+    /// 机制全部复用既有口径：像素化路径（<see cref="PixelartCameraRig"/>）、
     /// 角色几何（<see cref="CrewMeshFactory"/>，分段与正式两件式同源）、材质配方（<see cref="PixelartStageKit"/>）。
     /// 本装配器只负责"把场摆出来"，参数的运行时调整与读数在 <see cref="CharCamDebugController"/>。
     ///
@@ -40,20 +39,10 @@ namespace PirateCrew.EditorTools
         const string LogTag = "[PixelartCharCamDebugSetup]";
 
         const string MaterialFolder = PixelartStageKit.MaterialFolder;
-        const string DitherFolder = PixelartStageKit.DitherFolder;
 
         [MenuItem("PirateCrew/Pixelart/烘焙角色镜头调试场景")]
         public static void BuildAll()
         {
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
-
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(MaterialFolder);
 
@@ -112,20 +101,11 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);   // local 恒等
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();        // 确保存在（URP 才会认它的渲染器索引）
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = CharCamDebugController.DefaultPixelScale;
             rig.worldPerPixel = CharCamDebugController.WorldPerPixel(
                 CharCamDebugController.DefaultVisibleMeters, CharCamDebugController.DefaultPixelScale);
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             // ---------------- 控制器（滑杆/读数/网格重建；引用在此一次接全）----------------
             var controller = subject.AddComponent<CharCamDebugController>();
@@ -149,8 +129,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log(LogTag + " 调试场烘焙完成：" + ScenePath
-                + "（Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；默认可见 " + CharCamDebugController.DefaultVisibleMeters + "m、像素档 "
+                + "（默认可见 " + CharCamDebugController.DefaultVisibleMeters + "m、像素档 "
                 + CharCamDebugController.DefaultPixelScale + "×、俯角 "
                 + CharCamDebugController.DefaultPitchDegrees + "°、方位角 "
                 + CharCamDebugController.DefaultAzimuthDegrees + "°）。进场景按 F1 收起/唤出面板。");

@@ -46,7 +46,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>石工：遗迹台基/石柱/踏步/拱梁（比天然岩层更规整、更亮、更滑）。</summary>
         Stone,
 
-        /// <summary>木料：瞭望台/木箱/旗杆/踏板。</summary>
+        /// <summary>木料：哨塔/木箱/旗杆/踏板。</summary>
         Wood,
 
         /// <summary>水帘（半透明青蓝）：瀑布主体、水潭。</summary>
@@ -64,7 +64,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>暖光（受光像素材质·金）：萤火/灯芯/浮尘光点/金环。</summary>
         Glow,
 
-        /// <summary>旗帜（不透明红）：瞭望台桅顶海盗旗。</summary>
+        /// <summary>旗帜（不透明红）：哨塔柱顶阵营旗。</summary>
         Banner,
     }
 

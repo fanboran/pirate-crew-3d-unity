@@ -7,7 +7,6 @@ using PirateCrew.SceneArt;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using PirateCrew.EditorTools.BuildSystem;
 
 namespace PirateCrew.EditorTools
@@ -27,7 +26,7 @@ namespace PirateCrew.EditorTools
     ///         读的是同一张表；</item>
     ///   <item>第 2 关的空岛**没有烘焙件**（它由 `FloatingIslandShowcaseMenu.Place` 程序化合成进场景），
     ///         故这里调用同一个入口合成，摆位沿用 `PlaceIntoBattleCenter` 的 (20, 13.3, 15)；</item>
-    ///   <item>船员：格坐标与阵营读关卡资产的出生表（`units`），站位高度用逻辑高度场的
+    ///   <item>单位：格坐标与阵营读关卡资产的出生表（`units`），站位高度用逻辑高度场的
     ///         <c>SurfaceWorldY</c>（与 <c>BattleTerrainView</c> 同一口径）；</item>
     ///   <item>镜头口径在 <see cref="PixelartLevelScene"/>（本文件不写任何机位数字）。</item>
     /// </list>
@@ -96,20 +95,10 @@ namespace PirateCrew.EditorTools
             AssetDatabase.Refresh();
         }
 
-        /// <summary>烘一个关卡：内容 → 材质 → 船员 → 光 → 相机/rig → 断言 → 存盘登记。</summary>
+        /// <summary>烘一个关卡：内容 → 材质 → 单位 → 光 → 相机/rig → 断言 → 存盘登记。</summary>
         static bool BuildOne(PixelartLevelScene.View view)
         {
             int level = view.LevelNumber;
-
-            // 渲染器与索引先备齐：场景要把两个索引写进 PixelartCameraRig，否则运行时相机挂错渲染器。
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，关卡 " + level + " 未烘焙：" + error);
-                return false;
-            }
-
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(PixelartStageKit.DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
 
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
@@ -224,7 +213,7 @@ namespace PirateCrew.EditorTools
                     content = instance;
             }
 
-            // ---------------- 船员（关卡出生表 + 逻辑高度场）----------------
+            // ---------------- 单位（关卡出生表 + 逻辑高度场）----------------
             int placed = 0;
             for (int i = 0; i < payload.units.Count; i++)
             {
@@ -255,7 +244,7 @@ namespace PirateCrew.EditorTools
 
             if (placed != payload.units.Count)
             {
-                Debug.LogError(LogTag + " 关卡 " + level + " 船员只摆上 " + placed + "/" + payload.units.Count
+                Debug.LogError(LogTag + " 关卡 " + level + " 单位只摆上 " + placed + "/" + payload.units.Count
                     + " 个——出图上会缺人，先看上面逐条的报错。");
             }
 
@@ -282,25 +271,15 @@ namespace PirateCrew.EditorTools
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
 
-            // Cast 相机：编辑器侧建好并写进场景（索引可序列化），运行时由 rig 同步视野/清屏等。
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);   // local 恒等
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData();        // 确保存在（URP 才会认它的渲染器索引）
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
 
             AssertFraming(view, payload, content, root.transform);
             AssertCrewsStandOnGround(view, payload, grid, root.transform);
-            // 材质口径收口：物体 pass 按层拉全部不透明物体、不按 shader 过滤，混进一个旧 shader 的
-            // renderer 就是"那片像素花屏、一行报错都没有"（细节见 PixelartStageKit 类头）。
+            // 材质口径收口：场景里所有物体材质统一走本路径的物体 shader
+            // （细节见 PixelartStageKit 类头）。
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
 
             string scenePath = BuildScenes.PathOf(view.SceneName);
@@ -308,8 +287,7 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.RegisterScene(scenePath, LogTag);
 
             Debug.Log(LogTag + " 关卡 " + level + "「" + payload.displayName + "」试点场景完成：" + scenePath
-                + "（Cast 渲染器 " + castIndex + " / Screen 渲染器 " + screenIndex
-                + "；放大倍数 " + PixelartPilotScene.PixelScale + "×"
+                + "（放大倍数 " + PixelartPilotScene.PixelScale + "×"
                 + "；俯角 " + PixelartPilotScene.PitchDegrees + "°）。");
             return true;
         }

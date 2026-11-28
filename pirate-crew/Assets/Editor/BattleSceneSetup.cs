@@ -2,6 +2,8 @@ using System.IO;
 using PirateCrew.Ambient;
 using PirateCrew.Battle;
 using PirateCrew.Data;
+using PirateCrew.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
 using PirateCrew.Visual;
@@ -38,16 +40,13 @@ namespace PirateCrew.EditorTools
     ///   · 光照 / 天空盒 / 环境光 / 雾 / 后处理 / 环境材质库 / URP 设置 → <see cref="BattleSceneLighting"/>；
     ///   · 三个「后续波次填充」的桩钩子（本文件只负责在正确的时机用容错方式调用）：
     ///       Assets/Editor/CrewVisualPrefabBuilder.cs → <see cref="CrewVisualPrefabBuilder.BuildAll"/>（波次 I2 角色建模）
-    ///       Assets/Editor/SceneArtBuilder.cs         → <see cref="SceneArtBuilder.Apply"/>（波次 I3 场景美术陈设）
     ///       Assets/Editor/BattleUiTheme.cs           → <see cref="BattleUiTheme.Apply"/>（波次 I4 UI 主题）
     ///     三者在当前提交里都是空实现；调用走 <see cref="RunArtHook"/>，空实现不报错、实现抛异常只记警告。
     ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由角色波次放 Crew/）。
     ///
-    /// 【场景美术 = 关卡无关（烘焙退位）】<see cref="SceneArtBuilder.Apply"/> 仍跑，但只保留两个职责：
-    ///   生成/更新材质资产、把湿沙材质接给 <see cref="BattleTerrainView"/>。它烘出的**关卡专属静态陈设**
-    ///   （关卡专属平台簇 / 道具合并网格）立即被删掉，改由运行时 <see cref="RuntimeSceneArt"/> 按
-    ///   **实际关卡号**重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）。
-    ///   本文件负责把烘焙 prefab 引用（SceneArtBaker 产物）写进场景里的该组件——
+    /// 【场景美术 = 关卡无关（烘焙退位）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
+    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；烘焙侧
+    ///   <see cref="SceneArtBaker"/> 只产出 prefab。本文件负责把这份烘焙 prefab 引用写进场景里的该组件——
     ///   材质/几何已烘焙进 prefab，原 21 槽材质数组随运行时几何生成退役（糖豆人式资产架构）。
     ///
     /// 【约定】UI 文本一律 TMP（TextMeshProUGUI），字体资产由 FontAssetBuilder 四档位图烘制。
@@ -71,7 +70,7 @@ namespace PirateCrew.EditorTools
 
         const string PiratePrefabPath = PrefabFolder + "/PirateBase.prefab";
 
-        /// <summary>船员视觉预制体目录（单一外观档，2026-10-05 职业外观塌缩裁决）。</summary>
+        /// <summary>单位视觉预制体目录（单一外观档，2026-10-05 职业外观塌缩裁决）。</summary>
         const string CrewPrefabFolder = PrefabFolder + "/Crew";
         const string CrewPrefabFileName = "Crew";
         const string OutlineMaterialPath = MaterialFolder + "/PirateOutlineUnit.mat";
@@ -125,7 +124,7 @@ namespace PirateCrew.EditorTools
             // 【为什么必须在本链内】BuildBattleScene 从零新建场景再 SaveScene 覆盖——
             // BattleMinimap 组件与 unitRoots 接线由 HudMinimapSceneSetup 增量补挂，
             // 只存在于旧场景文件里；单独跑 BuildAll 曾把组件整颗洗掉（c78fdea 复盘，
-            // 海图空白静默三轮），故每次重建后立即补接线，不再依赖 ArtGate ⑧ 单独跟跑。
+            // 世界图空白静默三轮），故每次重建后立即补接线，不再依赖 ArtGate 单独跟跑。
             RunArtHook("HudMinimapSceneSetup.WireMinimap", HudMinimapSceneSetup.WireMinimap);
 
             RegisterBuildSettings();
@@ -139,7 +138,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleSceneSetup] Battle 战斗场景重建完成。\n"
                 + "  场景: " + BattleScenePath + "（Build Settings index 2）\n"
                 + "  预制体: " + PiratePrefabPath + "\n"
-                + "  内容: 大海域海图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
+                + "  内容: 大海域世界图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
                 + "  渲染: 环境材质库 " + BattleSceneLighting.EnvironmentMaterialFolder
                 + " / 后处理 " + BattleSceneLighting.VolumeProfilePath
                 + " / URP " + BattleSceneLighting.UrpAssetPath + "（软阴影+深度图+MSAA2）\n"
@@ -177,8 +176,8 @@ namespace PirateCrew.EditorTools
             go.transform.localScale = new Vector3(
                 LevelGeometry.PixelsToUnits(12f), LevelGeometry.PixelsToUnits(16f), LevelGeometry.PixelsToUnits(12f));
 
-            // 单位材质 = PirateOutline（本体 Pass + inverted hull 描边 Pass 一体），
-            // 由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _OutlineState。
+            // 单位材质：旧单立方体结构沿用 PirateOutline（本体 Pass + inverted hull 描边 Pass 一体）；
+            // 阵营色由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _BaseColor。
             var meshRenderer = go.GetComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = EnsureOutlineMaterial();
 
@@ -189,7 +188,7 @@ namespace PirateCrew.EditorTools
 
             var collider = go.GetComponent<BoxCollider>();
             var pirate = go.AddComponent<PirateBase>();
-            // §4.5 选中/悬停描边：状态位 → 材质属性的每帧绑定。
+            // §4.5 阵营色/受击白闪：逐单位 MaterialPropertyBlock 绑定。
             go.AddComponent<UnitOutlineBinder>();
 
             // 显式接线（PirateBase.Awake 也会兜底自动绑定，这里保证预制体上非空）。
@@ -242,7 +241,7 @@ namespace PirateCrew.EditorTools
 
             // 像素化着色路径：相机装配（Cast / Screen / 透明件叠加）+ 内容材质转换器。
             // 必须在相机与主光都建好之后（rig 要主光的引用）。
-            InstallPixelartPath(camera, sunLight);
+            InstallRenderPath(camera, sunLight);
 
             // 氛围：线性雾 + 全局后处理 Volume + 主相机后处理开关。
             // 注意这是写进场景的 RenderSettings 与场景物体，必须放在相机创建之后。
@@ -349,42 +348,17 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// **把 Battle 相机接上像素化着色路径**（创始人 2026-09-22 裁决：「以后走新管线」）。
         ///
-        /// 【接了什么】
-        /// <list type="number">
-        ///   <item><see cref="PixelartCameraRig"/> 挂在**主相机**上：它自己建一台 local 恒等的 Cast 相机
-        ///         （继承主相机 Transform ⇒ <see cref="BattleCameraDriver"/> 怎么写主相机它就怎么跟，
-        ///         取景/跟随逻辑一行不改），
-        ///         主相机退化成"不清屏不画东西"的上屏器；</item>
-        ///   <item>两个渲染器索引由装配器查出（Cast / Screen）——**写死数字会在别的机器上错位**；</item>
-        ///   <item>`deriveOrthographicSize = false`：取景归 `BattleCameraDriver`（正交整数档 = 视野档），
-        ///         本路径只管像素网格与着色；</item>
-        ///   <item>第三个渲染器（叠加档）给半透明内容留一条路：本路径放不下混合，
-        ///         少了它 FX / 接触阴影 / 弹道预览会**整类消失**；</item>
-        ///   <item><see cref="PixelartContentConverter"/> 挂在同一个物体上：内容成型后按源材质取色，
-        ///         把还不在本路径上的不透明件就地换成本路径材质（幂等、低频补扫）。</item>
-        /// </list>
+        /// 【接了什么】<see cref="PixelartCameraRig"/> 挂在**主相机**上：它按
+        /// <see cref="CameraFraming.WorldPerPixel"/> 反推正交取景（deriveOrthographicSize），
+        /// PostLine 的屏后描边按 rig 的渲染尺寸推全局；<see cref="BattleCameraDriver"/> 只管
+        /// 位置/朝向，取景/跟随逻辑一行不改。
         /// </summary>
-        static void InstallPixelartPath(Camera camera, Light sunLight)
+        static void InstallRenderPath(Camera camera, Light sunLight)
         {
             if (camera == null)
             {
                 Debug.LogError("[BattleSceneSetup] 没有主相机，像素化路径未装配。");
                 return;
-            }
-
-            int castIndex = -1;
-            int screenIndex = -1;
-            if (!PixelartPathInstaller.TryInstall(out castIndex, out screenIndex, out string error))
-            {
-                Debug.LogError("[BattleSceneSetup] 像素化路径渲染器装配失败：" + error
-                    + "——相机已挂 rig，但 Cast/Screen 索引为 -1（画面会停在上屏那一档）。");
-            }
-
-            int overlayIndex = -1;
-            if (!PixelartPathInstaller.EnsureOverlayRenderer(out overlayIndex, out error))
-            {
-                Debug.LogError("[BattleSceneSetup] 透明件叠加渲染器装配失败：" + error
-                    + "——FX / 接触阴影 / 弹道预览在新管线下会看不见。");
             }
 
             var rig = camera.gameObject.AddComponent<PixelartCameraRig>();
@@ -394,25 +368,11 @@ namespace PirateCrew.EditorTools
             rig.pixelScale = PirateCrew.CharCamDebug.CharCamDebugController.DefaultPixelScale;
             rig.worldPerPixel = CameraFraming.WorldPerPixel;
             rig.deriveOrthographicSize = true;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
-            rig.overlayRendererIndex = overlayIndex;
             rig.sun = sunLight;
-            rig.inkColor = InkColor;
 
-            camera.gameObject.AddComponent<PixelartContentConverter>();
-
-            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：Cast " + castIndex
-                + " / Screen " + screenIndex + " / 叠加 " + overlayIndex
-                + "，像素档 " + rig.pixelScale + "×（创始人习惯档，与调试场同源）。");
+            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：像素档 " + rig.pixelScale
+                + "×（创始人习惯档，与调试场同源）。");
         }
-
-        /// <summary>
-        /// 3D 侧墨色：中性近黑 `#0D0D0F`。与 UI 令牌的 INK（`#120C14`，带一点紫）**故意不同**——
-        /// 那个色在面板底色上稳，画在 3D 的蓝灰地面上会读成紫（创始人 2026-09-22 报的就是这个）。
-        /// 值与 `PixelartCameraRig.inkColor` 的默认值同源，这里显式写一遍是为了"装配器写死、看得到"。
-        /// </summary>
-        static readonly Color InkColor = new Color(0.050980f, 0.050980f, 0.058824f, 1f);
 
         static Camera CreateCamera(bool useSkybox)
         {            var go = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
@@ -593,12 +553,17 @@ namespace PirateCrew.EditorTools
             line.endColor = new Color(1f, 0.5f, 0.2f, 0.4f);
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
-            // 弹道预览走像素化域透明趟（艺术画布 + 细像素深度遮挡）；本工程 shader 由
-            // Resources 持有、经取用口取（裸 Shader.Find 是静默剥离点），见 PixelartShaders。
-            Shader trajectoryShader = PixelartShaders.Load(PixelartPath.TransparentShaderName);
-            line.sharedMaterial = EnsureMaterial(
-                MaterialFolder + "/Trajectory.mat", "Trajectory",
-                trajectoryShader, Color.white);
+            // 弹道预览材质是工程自有资产（标准透明 shader，路径与 guid 由预制体引用固定）。
+            // 取不到时退到运行时类的兜底材质，绝不静默无材质。
+            var trajectoryMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                MaterialFolder + "/Trajectory.mat");
+            if (trajectoryMaterial == null)
+            {
+                Debug.LogWarning("[BattleSceneSetup] 找不到 " + MaterialFolder + "/Trajectory.mat，"
+                    + "弹道预览改用运行时兜底材质。");
+                trajectoryMaterial = TrajectoryPreview.BuildFallbackMaterial(Color.white);
+            }
+            line.sharedMaterial = trajectoryMaterial;
 
             var preview = go.AddComponent<TrajectoryPreview>();
             var so = new SerializedObject(preview);
@@ -666,19 +631,19 @@ namespace PirateCrew.EditorTools
             // 海面：**清掉场景里烘的旧活水材质**（`Ocean_Water.mat`，shader `PirateCrew/Ocean`）。
             // 新管线（创始人 2026-09-22「以后走新管线」）的几何只有"不透明数据 + 全屏着色"，
             // 半透明的活水面进不来；`OceanRig` 在运行期会用 `PixelartMaterialFactory` 造**不透明替身海面**
-            // （平色 + 色带，与海图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
+            // （平色 + 色带，与世界图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
             // ——症状是海面在新管线下**整块消失**（那个 shader 没有本路径的 `PixelartOpaque` pass，
             // 不报错、就是不画）。
             SetRef(so, "worldOceanMaterial", null);
 
-            // 船员视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：
+            // 单位视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：
             // 接线 crewVisualPrefab，缺失时单位回落 piratePrefab（方块外观兜底）。
             WireCrewVisualPrefab(so);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
-        /// 从 <c>Assets/Prefabs/PirateCrew/Crew/Crew.prefab</c> 装载船员预制体并写入
+        /// 从 <c>Assets/Prefabs/PirateCrew/Crew/Crew.prefab</c> 装载单位预制体并写入
         /// <c>crewVisualPrefab</c>。缺资产不阻断场景重建（可能只是没跑
         /// <see cref="CrewVisualPrefabBuilder.BuildAll"/>，此时场景仍可用方块兜底跑起来）。
         /// </summary>
@@ -701,14 +666,14 @@ namespace PirateCrew.EditorTools
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)
             {
-                Debug.LogWarning("[BattleSceneSetup] 船员视觉预制体缺失（" + path
+                Debug.LogWarning("[BattleSceneSetup] 单位视觉预制体缺失（" + path
                     + "），单位将回落 piratePrefab（方块）。请先跑 PirateCrew.EditorTools.CrewVisualPrefabBuilder.BuildAll。");
                 return null;
             }
 
             PirateBase pirate = prefab.GetComponent<PirateBase>();
             if (pirate == null)
-                Debug.LogWarning("[BattleSceneSetup] 船员视觉预制体缺 PirateBase 组件: " + path);
+                Debug.LogWarning("[BattleSceneSetup] 单位视觉预制体缺 PirateBase 组件: " + path);
             return pirate;
         }
 
@@ -973,9 +938,9 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 调一个"后续波次填充"的美术钩子。
         ///
-        /// 【为什么要容错】三个桩（<see cref="SceneArtBuilder"/> / <see cref="CrewVisualPrefabBuilder"/> /
-        /// <see cref="BattleUiTheme"/>）当前都是空实现，由波次 I2/I3/I4 并行填充；
-        /// 骨架重建不能被别人的半成品/异常打断，所以这里把异常降级为警告。
+        /// 【为什么要容错】美术钩子（<see cref="CrewVisualPrefabBuilder"/> / <c>HudMinimapSceneSetup</c> /
+        /// <see cref="BattleUiTheme"/>）由各自波次独立填充；骨架重建不能被别人的半成品/异常打断，
+        /// 所以这里把异常降级为警告。
         /// 反过来说：**钩子里的异常不会中断场景重建，但会在 Console 留下警告**，
         /// 实现方调完钩子后要 read_console 确认没有自己的警告。
         /// </summary>
@@ -1048,7 +1013,7 @@ namespace PirateCrew.EditorTools
             var material = new Material(shader) { name = "PirateOutlineUnit" };
 
             // 本体色：默认中性米白；运行时由 UnitOutlineBinder 按队伍用 MPB 覆盖。
-            material.SetColor("_BaseColor", new Color(0.85f, 0.82f, 0.70f, 1f));
+            material.SetColor(MaterialProps.BaseColor, new Color(0.85f, 0.82f, 0.70f, 1f));
 
             // 描边：兜底色（state 0）alpha = 0 → 不可见；hover 淡白细线；selected 青色粗虚线。
             material.SetColor("_OutlineColor", new Color(0.286f, 0.851f, 0.839f, 0f));
@@ -1059,7 +1024,6 @@ namespace PirateCrew.EditorTools
             material.SetFloat("_OutlineWidthHover", 0.0042f);
             material.SetFloat("_OutlineWidthSelected", 0.010f);
 
-            material.SetFloat("_OutlineState", 0f);
             material.SetFloat("_OutlineAlpha", 1f);
             material.SetFloat("_OutlineExpandMode", 0f);              // 0 = 屏幕空间恒定粗细
             material.SetFloat("_OutlineDistanceAttenuation", 0.4f);   // 默认 0.4
@@ -1116,8 +1080,8 @@ namespace PirateCrew.EditorTools
         /// <summary>URP/Lit 用 <c>_BaseColor</c>、Standard/Sprites 用 <c>_Color</c>；两者都试，避免遗漏。</summary>
         static void ApplyMaterialColor(Material material, Color color)
         {
-            if (material.HasProperty("_BaseColor"))
-                material.SetColor("_BaseColor", color);
+            if (material.HasProperty(MaterialProps.BaseColor))
+                material.SetColor(MaterialProps.BaseColor, color);
             if (material.HasProperty("_Color"))
                 material.SetColor("_Color", color);
         }

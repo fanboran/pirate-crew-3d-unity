@@ -5,7 +5,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace PirateCrew.EditorTools
 {
@@ -13,8 +12,8 @@ namespace PirateCrew.EditorTools
     /// **几何标定场**烘焙器：空白场地 + 一排几何基元（真实 Crew 预制体、球、立方体、
     /// 圆柱、六棱柱、正八面体，色相互异），转台整排旋转。给像素化路径做全相位标定：
     /// 剪影对称、逐物体描边闭环、带界抖动、1px 特征随相位的闪动。
-    /// 装配结构与 <see cref="CrewProbeSceneSetup"/> 同构（渲染器安装 / 正午光 / 相机 rig /
-    /// 控制器接线），常量与角色探针对齐。
+    /// 装配结构与 <see cref="CrewProbeSceneSetup"/> 同构（正午光 / 相机 rig / 控制器接线），
+    /// 常量与角色探针对齐。
     /// </summary>
     public static class GeometryProbeSceneSetup
     {
@@ -26,14 +25,6 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/像素探针/烘焙几何标定场")]
         public static void BuildAll()
         {
-            if (!PixelartPathInstaller.TryInstall(out int castIndex, out int screenIndex, out string error))
-            {
-                Debug.LogError(LogTag + " 渲染器装配失败，场景未烘焙：" + error);
-                return;
-            }
-            if (AssetDatabase.LoadAssetAtPath<Texture2D>(
-                PixelartStageKit.DitherFolder + "/ToonDither_0.png") == null)
-                DitherPatternBaker.Bake();
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -80,7 +71,7 @@ namespace PirateCrew.EditorTools
                 new Vector3(-4.5f, 0f, 0f), 0f, matBody, matHead, LogTag);
             if (crew == null)
             {
-                Debug.LogError(LogTag + " 船员预制体摆放失败，场景未烘焙。");
+                Debug.LogError(LogTag + " 单位预制体摆放失败，场景未烘焙。");
                 return;
             }
 
@@ -143,22 +134,12 @@ namespace PirateCrew.EditorTools
             camera.allowMSAA = false;
             camGo.AddComponent<AudioListener>();
 
-            var castGo = new GameObject("Pixelart Cast Camera");
-            castGo.transform.SetParent(camGo.transform, false);
-            var castCamera = castGo.AddComponent<Camera>();
-            castCamera.GetUniversalAdditionalCameraData().SetRenderer(castIndex);
-
-            int baseRendererIndex = ReadRendererIndex(camera);
-
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = GeometryProbeController.BattlePixelScale;
             rig.worldPerPixel = CrewProbeController.WorldPerPixel(
                 GeometryProbeController.BattleVisibleMeters, GeometryProbeController.BattlePixelScale);
             rig.deriveOrthographicSize = true;
             rig.sun = sun;
-            rig.castCamera = castCamera;
-            rig.castRendererIndex = castIndex;
-            rig.screenRendererIndex = screenIndex;
             rig.runInEditMode = true;
 
             // ---------------- 控制器 ----------------
@@ -179,7 +160,6 @@ namespace PirateCrew.EditorTools
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
 
             rig.enabled = false;
-            WriteRendererIndex(camera, baseRendererIndex);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -296,25 +276,6 @@ namespace PirateCrew.EditorTools
             mesh.triangles = tris;
             mesh.normals = normals;
             return mesh;
-        }
-
-        // ---- 渲染器索引读写（与 CrewProbeSceneSetup 同法，保存前还原主相机） ----
-
-        static int ReadRendererIndex(Camera camera)
-        {
-            var data = camera.GetUniversalAdditionalCameraData();
-            var field = typeof(UniversalAdditionalCameraData).GetField("m_RendererIndex",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            return (field?.GetValue(data)) is int index ? index : -1;
-        }
-
-        static void WriteRendererIndex(Camera camera, int index)
-        {
-            if (index < 0)
-                return;
-            var data = new SerializedObject(camera.GetUniversalAdditionalCameraData());
-            data.FindProperty("m_RendererIndex").intValue = index;
-            data.ApplyModifiedProperties();
         }
     }
 }

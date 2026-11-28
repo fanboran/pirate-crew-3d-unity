@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PirateCrew.CrewManagement
 {
     /// <summary>
-    /// 船员管理模块的跨模块公共出口（纯静态外观）。
+    /// 单位管理模块的跨模块公共出口（纯静态外观）。
     ///
     /// 【架构定位】
     ///   模块状态（名册）是**纯 C# 静态持有**的，不需要 MonoBehaviour、不需要摆进场景：
@@ -46,19 +46,19 @@ namespace PirateCrew.CrewManagement
             }
         }
 
-        /// <summary>可招募船员名录（转发 <see cref="CrewRosterCatalog"/>，方便 UI 单点取用）。</summary>
+        /// <summary>可招募单位名录（转发 <see cref="CrewRosterCatalog"/>，方便 UI 单点取用）。</summary>
         public static IReadOnlyList<CrewRosterEntry> AllCrews => CrewRosterCatalog.All;
 
-        /// <summary>已拥有船员 id 列表。</summary>
+        /// <summary>已拥有单位 id 列表。</summary>
         public static IReadOnlyList<string> UnlockedCrewIds => Roster.Unlocked;
 
-        /// <summary>某船员是否已拥有。</summary>
+        /// <summary>某单位是否已拥有。</summary>
         public static bool IsUnlocked(string crewId) => Roster.IsUnlocked(crewId);
 
-        /// <summary>某船员是否在编成阵容里。</summary>
+        /// <summary>某单位是否在编成阵容里。</summary>
         public static bool IsActive(string crewId) => Roster.IsActive(crewId);
 
-        /// <summary>招募一名船员并广播事件。</summary>
+        /// <summary>招募一名单位并广播事件。</summary>
         /// <returns>本次确实新招募返回 true。</returns>
         public static bool Recruit(string crewId)
         {
@@ -101,7 +101,7 @@ namespace PirateCrew.CrewManagement
         }
 
         /// <summary>
-        /// 海图战结算：按「累计星数」过招募门槛招募新船员，并广播事件。
+        /// 世界图战结算：按「累计星数」过招募门槛招募新单位，并广播事件。
         ///
         /// 【调用方】<c>CampaignApi</c>（跨模块命令走本方法；通知走事件）。
         /// 【门槛口径】招募门槛 = 累计星数
@@ -124,9 +124,9 @@ namespace PirateCrew.CrewManagement
         }
 
         /// <summary>
-        /// 招募所有解锁星数 ≤ <paramref name="totalStars"/> 且尚未拥有的船员。
+        /// 招募所有解锁星数 ≤ <paramref name="totalStars"/> 且尚未拥有的单位。
         /// </summary>
-        /// <returns>本次新招募的船员 id 列表。</returns>
+        /// <returns>本次新招募的单位 id 列表。</returns>
         public static List<string> UnlockCrewsForStars(int totalStars)
         {
             var unlocked = new List<string>();

@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 // 类型别名：本文件多处要用试点场景的取景常量（俯角/可见米数/机位方向），
 // 全限定写太长、直接 using 整个命名空间又怕与既有类型重名，故用同类别名。
 using PixelartPilotScene = PirateCrew.Rendering.Pixelart.PixelartPilotScene;
-// 关卡/海图试点场景的取景表（`-pixelartLevel N` 档用；构图中心、可见米数与机位距离的唯一来源，
+// 关卡/世界图试点场景的取景表（`-pixelartLevel N` 档用；构图中心、可见米数与机位距离的唯一来源，
 // 俯角/方位仍与试点场景同源）。
 using PixelartLevelScene = PirateCrew.Rendering.Pixelart.PixelartLevelScene;
 using PixelartLevelView = PirateCrew.Rendering.Pixelart.PixelartLevelScene.View;
@@ -105,8 +105,8 @@ namespace PirateCrew.ArtReview
                 PixelartMode = true;
                 // 【拍哪个场景】默认 `PixelartPilot`（图元几何，验机制）；加 `-pixelartLevel N`
                 // 改拍该关的关卡试点场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
-                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及海图 101–108
-                // （海图号段有意不连续——1–33 是原版转写关卡号）。
+                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及世界图 101–108
+                // （世界图号段有意不连续——1–33 是原版转写关卡号）。
                 // 两个档共用同一条采集流程与同一个判据脚本，只有场景名/构图中心/档位前缀不同。
                 if (CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level))
                 {
@@ -118,7 +118,7 @@ namespace PirateCrew.ArtReview
                     else
                     {
                         global::PirateCrew.Core.Log.Error("[PlayerArtCapture] -pixelartLevel " + level
-                            + " 不在取景表里（现存样板关 1–4、海图 101–108）——回落到关卡 "
+                            + " 不在取景表里（现存样板关 1–4、世界图 101–108）——回落到关卡 "
                             + PixelartDefaultLevel + "。");
                         if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
                         {
@@ -141,14 +141,6 @@ namespace PirateCrew.ArtReview
 
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartSmoothness, out float smoothnessArg))
                     PixelartSmoothnessOverride = Mathf.Clamp01(smoothnessArg);
-
-                // 法线边两条不钳：`_NormalEdgeLevel` 的合法区间含负值（参考库口径 -1 = 压暗），
-                // 而阈值 >1 是有意义的（1.0 = 要 60° 以上转折才触发，参考库默认）。
-                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartNormalEdgeLevel, out float edgeLevelArg))
-                    PixelartNormalEdgeLevelOverride = edgeLevelArg;
-
-                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartNormalEdgeThreshold, out float edgeThresholdArg))
-                    PixelartNormalEdgeThresholdOverride = edgeThresholdArg;
 
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartMainLightLevel, out float bandArg))
                     PixelartMainLightLevelOverride = bandArg;
@@ -207,12 +199,6 @@ namespace PirateCrew.ArtReview
 
         /// <summary>`-pixelartSmoothness` 覆盖的逐物体光滑度。</summary>
         static float PixelartSmoothnessOverride { get; set; } = NoOverride;
-
-        /// <summary>`-pixelartNormalEdgeLevel` 覆盖的法线边加成档（负 = 压暗内墨线）。</summary>
-        static float PixelartNormalEdgeLevelOverride { get; set; } = NoOverride;
-
-        /// <summary>`-pixelartNormalEdgeThreshold` 覆盖的法线边阈值。</summary>
-        static float PixelartNormalEdgeThresholdOverride { get; set; } = NoOverride;
 
         /// <summary>`-pixelartMainLightLevel` 覆盖的色带档数。</summary>
         static float PixelartMainLightLevelOverride { get; set; } = NoOverride;
@@ -344,58 +330,49 @@ namespace PirateCrew.ArtReview
         /// 那张"30° 对照图"根本不是同一场景的机位，比对结论全是错的。
         /// </summary>
         /// <summary>
-        /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B + 五张调试缓冲。
+        /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] PilotShots()
+        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] PilotShots()
         {
-            return new (string, float, float, int, float, int)[]
+            return new (string, float, float, int, float)[]
             {
-                ("pa-wide",        PixelartPilotScene.WideVisibleMeters,  1.0f, -1, 0f, 0),
-                ("pa-mid",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                ("pa-close",       PixelartPilotScene.CloseVisibleMeters, 0.3f, -1, 0f, 0),
-                ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f, 0),
-                ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f, 0),
-                ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                // 【降档 A/B 的对照档】连通域降档不画新东西、只把"面转折处那一档"压低一档，
-                // 所以它没法靠单张图的"墨线数/色数"判出来——必须拿同一机位、只差降档门控的两张图对比。
-                // `aaScaler = 0` ⇒ 阈值 0 ⇒ `connect < 0` 永不成立 ⇒ 降档整体关闭。
-                ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f, 0),
-                ("dbg-albedo",     PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 1),
-                ("dbg-normal",     PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 2),
-                ("dbg-prop",       PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 3),
-                ("dbg-outline",    PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 4),
-                ("dbg-connect",    PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f, 5),
+                ("pa-wide",        PixelartPilotScene.WideVisibleMeters,  1.0f, -1, 0f),
+                ("pa-mid",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
+                ("pa-close",       PixelartPilotScene.CloseVisibleMeters, 0.3f, -1, 0f),
+                ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f),
+                ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f),
+                ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
+                // 降档 A/B 的对照档保留为同机位重拍（连通域降档已随单链合并删除，两个文件名保留
+                // 供历史对照，画面与 pa-mid 相同）。
+                ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f),
             };
         }
 
         /// <summary>
-        /// 关卡档位表（真实内容）：三档取景 + 一张抖动态 + 两张调试缓冲，档位名前缀 = `pl<关卡号>`。
+        /// 关卡档位表（真实内容）：三档取景 + 一张抖动态，档位名前缀 = `pl<关卡号>`。
         ///
-        /// 【为什么表比试点短】试点那张表是**机制验收**用的（抖动两范式对照、边缘光通路、降档 A/B、
-        /// 五种调试缓冲）；关卡这张表是**观感裁决 + 宣传图**用的——它只需要回答"整片场地、场地上的
-        /// 单位、近处细节"三件事，外加"墨线/色带缓冲是不是正常"两张证据图。机制那一层已经在试点
-        /// 场景验过，不在这里重复。
+        /// 【为什么表比试点短】试点那张表是**机制验收**用的（抖动两范式对照、边缘光通路、降档 A/B）；
+        /// 关卡这张表是**观感裁决 + 宣传图**用的——它只需要回答"整片场地、场地上的
+        /// 单位、近处细节"三件事。机制那一层已经在试点场景验过，不在这里重复。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] LevelShots(
+        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] LevelShots(
             PixelartLevelView view)
         {
             string p = view.ShotPrefix;
 
-            // 海图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
-            // 跨度 = 取景表里 Target.x × 2（海图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
+            // 世界图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
+            // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
             // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
             // 默认的 wide/mid/close 一律 32/14/7 m（人物为锚，与样板关同尺度，见取景表类头）。
             if (view.LevelNumber >= 101)
             {
-                return new (string, float, float, int, float, int)[]
+                return new (string, float, float, int, float)[]
                 {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f, 0),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f, 0),
-                    (p + "-overview",    view.Target.x * 2f * 0.85f, 1.0f, -1, 0f, 0),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f, 0),
-                    (p + "-dbg-albedo",  view.MidVisibleMeters,   0.6f, -1, 0f, 1),
-                    (p + "-dbg-outline", view.MidVisibleMeters,   0.6f, -1, 0f, 4),
+                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
+                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
+                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
+                    (p + "-overview",    view.Target.x * 2f * 0.85f, 1.0f, -1, 0f),
+                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
                 };
             }
 
@@ -406,29 +383,23 @@ namespace PirateCrew.ArtReview
             // 场地尺度出处：tools/blender/scene/chemplant/README.md 的 STAT 实测表。
             if (view.LevelNumber == 3)
             {
-                return new (string, float, float, int, float, int)[]
+                return new (string, float, float, int, float)[]
                 {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f, 0),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f, 0),
-                    (p + "-overview",    58f,                     1.0f, -1, 0f, 0),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f, 0),
-                    (p + "-dbg-albedo",  view.MidVisibleMeters,   0.6f, -1, 0f, 1),
-                    (p + "-dbg-outline", view.MidVisibleMeters,   0.6f, -1, 0f, 4),
+                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
+                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
+                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
+                    (p + "-overview",    58f,                     1.0f, -1, 0f),
+                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
                 };
             }
 
-            return new (string, float, float, int, float, int)[]
+            return new (string, float, float, int, float)[]
             {
-                (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f, 0),
-                (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f, 0),
-                (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f, 0),
-                // 密度图案那一档：场地是大面积同色块，v3 口径的 1-bit 密度图案在这里比试点更能看出好坏。
-                (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f, 0),
-                (p + "-dbg-albedo",  view.MidVisibleMeters,   0.6f, -1, 0f, 1),
-                (p + "-dbg-outline", view.MidVisibleMeters,   0.6f, -1, 0f, 4),
-                // 描边分支诊断（close 机位）：R=门控出线 / G=兜底出线 / B=门控命中数——毛边定位用。
-                (p + "-dbg-branch",  view.CloseVisibleMeters, 0.6f, -1, 0f, 10),
+                (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
+                (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
+                (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
+                // 强抖动档：场地是大面积同色块，抖动幅度差异在这里最容易读出来。
+                (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
             };
         }
 
@@ -468,7 +439,7 @@ namespace PirateCrew.ArtReview
             }
 
             // 【出图对照：像素档位覆盖】一次构建、多档出图。改 rig 档位后，下一帧 Update 会因目标
-            // 尺寸变化而重建两档缓冲（`PixelartCameraRig.ComputeTargetSize` / `EnsureBuffers`）；
+            // 尺寸变化而重算画布（`PixelartCameraRig.ComputeTargetSize`）；
             // 取景**不跟着变**——下方 shot 循环按生效档位重算"每艺术像素多少米"。
             if (PixelartPixelScaleOverride > 0)
                 rig.pixelScale = PixelartPixelScaleOverride;
@@ -481,7 +452,7 @@ namespace PirateCrew.ArtReview
                 global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
                 global::PirateCrew.Rendering.Pixelart.PixelartLevelScene.AzimuthFor(PixelartLevelViewCache));
-            // 【机位距离也取自取景表，不再写死 60】海图的跨度 150–280 m，60 m 的基准只罩得住
+            // 【机位距离也取自取景表，不再写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
             // 40×30 的样板关：近侧半张图会落到正交相机背后被近平面裁掉（画面"少了半张地图"、无报错）。
             // 样板关算出来仍是 60 ⇒ 老场景出图逐字节不变（推导见 PixelartLevelScene.CameraDistanceFor）。
             float cameraDistance = levelMode
@@ -490,15 +461,14 @@ namespace PirateCrew.ArtReview
 
             Directory.CreateDirectory(_outDir);
 
-            // (文件名, 可见高度(米), 推进系数, 抖动图案 -1=不动/0=Bayer/1=密度图案, 抖动幅度, 调试档)
+            // (文件名, 可见高度(米), 推进系数, 抖动 -1=不动/0=Bayer 默认/1=Bayer 强档, 抖动幅度)
             // 【可见高度列】机位按"看得见多少米"给，与屏幕分辨率解耦；rig 会把它换算成
             // "每艺术像素多少米"，再由艺术像素数（= 屏幕 ÷ 放大倍数）推出正交 size
             // ⇒ **分辨率越高看到的范围越大**（1080p 宽机位 28m、1440p 同一档 37m）。
-            // 【调试档列】0 = 正常；1/2/3 = 直接吐 albedo/法线/逐物体参数缓冲（拆管线排查用）。
-            (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength, int debugMode)[] shots =
+            (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] shots =
                 levelMode ? LevelShots(PixelartLevelViewCache) : PilotShots();
 
-            // 船员 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
+            // 单位 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
             // 不写死数字——某关改了编成而这里没跟，出图会缺人却看不出来。
             int expectedCrews = 2;
             if (levelMode)
@@ -533,23 +503,14 @@ namespace PirateCrew.ArtReview
                 else
                     SetPixelartDither(-1, 0f);   // 显式清 MPB：否则上一张的抖动档会延续到本张
 
-                // 边缘光只在 `pa-rim` 那一档拨亮：材质默认 `_RimLightColor` 全黑（不改变已认过的画面），
-                // 拨亮的那张用来证明"逐物体边缘光色 → 边缘光缓冲 → 合成"这条通路真的走通了
-                // ——它是本轮补回来的机制里最容易"接了一半"的一条（关键字/附加光开关/缓冲任一没接上，
-                // 画面只是少一点边缘提亮而不报错）。
+                // 边缘光只在 `pa-rim` 那一档拨成明显偏暖的浅色（证明"逐物体边缘光色 → 编号表 →
+                // 描边趟轮廓内侧提亮"这条通路真的走通了）；其余档显式拨成关（A = 0，与材质默认一致）。
                 // 【次序】必须放在 SetPixelartDither 之后：清 MPB 会把这里的覆盖一起清掉。
                 SetPixelartRim(shot.name == "pa-rim");
 
                 // 逐物体浮点覆盖（出图对照）。**必须放在 SetPixelartDither / SetPixelartRim 之后**
                 // ——前者的"清 MPB"会把这里的覆盖一起清掉。
                 SetPixelartMaterialFloats();
-
-                // 连通域降档的门控：只有 A/B 对照档关掉它（`aaScaler = 0` ⇒ 阈值 0 ⇒ 降档永不成立），
-                // 其余档回 rig 默认值（1.5 ⇒ 阈值 0.75，与 v3 同口径）。
-                rig.aaScaler = shot.name == "pa-mid-nodowngrade" ? 0f : 1.5f;
-
-                Shader.SetGlobalFloat(
-                    global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, shot.debugMode);
 
                 // 改 RT/抖动后多等一帧，让缓冲重分配与 MPB 生效。
                 yield return new WaitForEndOfFrame();
@@ -565,7 +526,6 @@ namespace PirateCrew.ArtReview
             }
 
             SetPixelartDither(-1, 0f);
-            Shader.SetGlobalFloat(global::PirateCrew.Rendering.Pixelart.PixelartPath.DebugModeId, 0f);
             global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 像素化路径试点采集完成，退出。目录：" + _outDir);
             yield return new WaitForSeconds(0.5f);
             Application.Quit(0);
@@ -621,7 +581,7 @@ namespace PirateCrew.ArtReview
 
         /// <summary>
         /// 给场景里所有走本路径物体 shader 的 renderer 覆盖抖动参数（MPB，不动材质资产）。
-        /// <paramref name="mode"/> &lt; 0 = 清 MPB 还原材质默认值。
+        /// <paramref name="mode"/> &lt; 0 = 清 MPB 还原材质默认值；0 = 默认强度；1 = 强档。
         /// </summary>
         static void SetPixelartDither(int mode, float strength)
         {
@@ -629,7 +589,7 @@ namespace PirateCrew.ArtReview
             {
                 Material mat = renderer.sharedMaterial;
                 if (mat == null || mat.shader == null
-                    || mat.shader.name != global::PirateCrew.Rendering.Pixelart.PixelartPath.ObjectShaderName)
+                    || mat.shader.name != global::PirateCrew.Rendering.RenderGlobals.ToonLitShaderName)
                     continue;
 
                 if (mode < 0)
@@ -640,7 +600,7 @@ namespace PirateCrew.ArtReview
 
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetFloat("_DitherMode", mode);
+                block.SetFloat("_UseDither", 1f);
                 block.SetFloat("_DitherStrength", strength);
                 renderer.SetPropertyBlock(block);
             }
@@ -648,21 +608,19 @@ namespace PirateCrew.ArtReview
 
         /// <summary>
         /// 给场景里所有本路径材质的 renderer 拨 <c>_RimLightColor</c>（MPB 覆盖，不动材质资产）。
-        /// 【为什么要这一档】逐物体边缘光色是"全部补齐"里最容易只接了一半的一条：
-        /// 它要穿过 物体 pass 的 RimLightProperty 缓冲 → 边缘光累加 blit（受连通域门控）
-        /// → 去孤立点 compute → 合成，任何一段没接上，画面都只是"少了点边缘提亮"而不报错。
-        /// 把这一档拨成明显偏暖的浅色，出图时"剪影内侧有没有一圈提亮"一眼可判。
-        /// 关 = 写回黑色（材质默认就是黑，等价于不参与）。
+        /// 【为什么要这一档】逐物体边缘光色要穿过编号登记表 → 屏后描边趟（轮廓线内侧提亮），
+        /// 任何一段没接上，画面都只是"少了点边缘提亮"而不报错。把这一档拨成明显偏暖的浅色，
+        /// 出图时"剪影内侧有没有一圈提亮"一眼可判。关 = 强度 0（A = 0；ToonLit 的开关是 alpha）。
         /// </summary>
         static void SetPixelartRim(bool on)
         {
-            Color rim = on ? new Color(0.42f, 0.30f, 0.16f, 1f) : Color.black;
+            Color rim = on ? new Color(0.42f, 0.30f, 0.16f, 1f) : new Color(1f, 1f, 1f, 0f);
 
             foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
                 Material mat = renderer.sharedMaterial;
                 if (mat == null || mat.shader == null
-                    || mat.shader.name != global::PirateCrew.Rendering.Pixelart.PixelartPath.ObjectShaderName)
+                    || mat.shader.name != global::PirateCrew.Rendering.RenderGlobals.ToonLitShaderName)
                     continue;
 
                 var block = new MaterialPropertyBlock();
@@ -686,9 +644,7 @@ namespace PirateCrew.ArtReview
             (string name, float value)[] overrides =
             {
                 ("_Smoothness", PixelartSmoothnessOverride),
-                ("_NormalEdgeLevel", PixelartNormalEdgeLevelOverride),
-                ("_NormalEdgeThreshold", PixelartNormalEdgeThresholdOverride),
-                ("_MainLightLevel", PixelartMainLightLevelOverride),
+                ("_Cuts", PixelartMainLightLevelOverride),
                 ("_DitherStrength", PixelartDitherStrengthOverride),
             };
 
@@ -696,7 +652,7 @@ namespace PirateCrew.ArtReview
             {
                 Material mat = renderer.sharedMaterial;
                 if (mat == null || mat.shader == null
-                    || mat.shader.name != global::PirateCrew.Rendering.Pixelart.PixelartPath.ObjectShaderName)
+                    || mat.shader.name != global::PirateCrew.Rendering.RenderGlobals.ToonLitShaderName)
                     continue;
 
                 var block = new MaterialPropertyBlock();
@@ -768,8 +724,8 @@ namespace PirateCrew.ArtReview
         /// 【为什么必须先选中】G-1 验收的是"选中态青色描边 #49D9D6"（规程:285、:295 的描边口径）；
         /// 未选中的画面里没有描边是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
         /// 走 <c>BattleController.SelectCharacter</c>（点选命中的公共入口）——它内部
-        /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位，
-        /// <c>UnitOutlineBinder</c> 每帧据此写 <c>_OutlineState</c>，选中描边才会入画。
+        /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位；描边由
+        /// PostLine 屏后按像素块统一出线，不再有逐单位的选中描边。
         /// </summary>
         void SelectFocusUnitForCloseup()
         {

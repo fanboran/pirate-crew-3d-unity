@@ -50,8 +50,8 @@ namespace PirateCrew.EditorTools
         public const float SegmentGap = 1f;
         public const float SegmentInset = 1f;
 
-        /// <summary>红条右缘 / 蓝条左缘**距屏幕中轴**的像素（镜像等长）= 72（海图半宽）+ 8（缝）。
-        /// 双条锚中轴、贴中央海图两侧，任意画布宽度下条与海图的缝恒 8；条长随人数伸缩时
+        /// <summary>红条右缘 / 蓝条左缘**距屏幕中轴**的像素（镜像等长）= 72（世界图半宽）+ 8（缝）。
+        /// 双条锚中轴、贴中央世界图两侧，任意画布宽度下条与世界图的缝恒 8；条长随人数伸缩时
         /// 固定缘不动、向各自外侧伸展（红条 pivot 右 / 蓝条 pivot 左）。</summary>
         public const float TeamBarFromCenter = 80f;
 
@@ -59,7 +59,7 @@ namespace PirateCrew.EditorTools
         public const float PipSize = 6f;
         public const float PipGap = 2f;
 
-        /// <summary>回合徽章中心**距屏顶**的像素：海图（顶部正中）底缘 = Safe + MinimapHeight，
+        /// <summary>回合徽章中心**距屏顶**的像素：世界图（顶部正中）底缘 = Safe + MinimapHeight，
         /// 徽章中心再让 10 格缝 → 110；回合提示盘接其下 2 格。</summary>
         public const float TurnBadgeFromTop = 110f;
 

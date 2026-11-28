@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -8,10 +7,8 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// WaterLab GI 复刻（I3a）装配辅助：把 <see cref="ReplicaGiFeature"/>（随
-    /// WaterLabGi.compute 引用）幂等注入现役 URP 渲染器资产。手法沿
-    /// WaterLabSetup.EnsureWhitewaterFeature（子资产 + m_RendererFeatures/
-    /// m_RendererFeatureMap 同步补位）；本文件是独立新文件，不改 Setup.cs（I2 域）——
-    /// I2/I6b 收口集成时可把本段并入 WaterLabSetup，菜单入口仅为过渡期手动装配。
+    /// WaterLabGi.compute 引用）幂等注入现役 URP 渲染器资产。特征挂载/列表/map 同步
+    /// 统一走 <see cref="RendererFeatureInstaller"/>；本文件只留 GI 件特有的 compute 回填。
     /// </summary>
     internal static class WaterLabGiInstaller
     {
@@ -44,38 +41,23 @@ namespace PirateCrew.EditorTools
                     continue;
                 }
 
-                bool found = false;
-                foreach (var existing in data.rendererFeatures.OfType<ReplicaGiFeature>())
+                var existing = RendererFeatureInstaller.FindAll<ReplicaGiFeature>(data);
+                if (existing.Count > 0)
                 {
-                    found = true;
                     // compute 后到：已有 Feature 但没挂引用（如早前轮次注入）也补上
-                    if (existing.GiCompute == null)
+                    foreach (ReplicaGiFeature feature in existing)
                     {
-                        existing.GiCompute = compute;
-                        EditorUtility.SetDirty(existing);
+                        if (feature.GiCompute == null)
+                        {
+                            feature.GiCompute = compute;
+                            EditorUtility.SetDirty(feature);
+                        }
                     }
-                }
-                if (found)
                     continue;
+                }
 
-                var feature = ScriptableObject.CreateInstance<ReplicaGiFeature>();
-                feature.name = "ReplicaGi";
-                feature.GiCompute = compute;
-                AssetDatabase.AddObjectToAsset(feature, data);
-                AssetDatabase.ImportAsset(path); // 子资产登记后才有 localId（map 语义 = localId）
-
-                var so = new SerializedObject(data);
-                var list = so.FindProperty("m_RendererFeatures");
-                int idx = list.arraySize;
-                list.InsertArrayElementAtIndex(idx);
-                list.GetArrayElementAtIndex(idx).objectReferenceValue = feature;
-                var map = so.FindProperty("m_RendererFeatureMap");
-                map.arraySize++;
-                map.GetArrayElementAtIndex(map.arraySize - 1).longValue =
-                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId)
-                        ? localId : 0;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(data);
+                RendererFeatureInstaller.Ensure<ReplicaGiFeature>(data, "ReplicaGi",
+                    feature => feature.GiCompute = compute);
                 Debug.Log($"[WaterLabGi] 已挂 ReplicaGiFeature：{path}");
             }
 

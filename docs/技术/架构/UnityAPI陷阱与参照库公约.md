@@ -1,6 +1,6 @@
 # Unity API 陷阱与参照库公约
 
-> **这份文档是什么**：① 写 Unity 代码前必读的**本机 API 陷阱清单**（R1–R8，每条附本地核对命令与结论，
+> **这份文档是什么**：① 写 Unity 代码前必读的**本机 API 陷阱清单**（R1–R11，每条附本地核对命令与结论，
 > 防照抄网上 Unity 6 / 旧版本教程踩坑）；② 参照库**借鉴与许可证公约**（只借鉴模式，不搬运代码）；
 > ③ `external/` 工作台目录的**总登记与使用公约**。
 > 核对环境：Unity 2022.3.62f1c1 + URP 14.0.12（本地 PackageCache）。
@@ -10,7 +10,7 @@
 
 ---
 
-## 1. API 陷阱清单（R1–R8）
+## 1. API 陷阱清单（R1–R11）
 
 ### R1. `Rigidbody.velocity`（2022.3）≠ `Rigidbody.linearVelocity`（Unity 6）
 
@@ -116,6 +116,33 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 
 - 自实现屏幕空间描边 shader 时，`Shader.Find("Hidden/...")` 引用的 shader 必须在 `Always Included Shaders` 登记，否则构建后材质为 null。
 - 全局屏幕空间描边**不支持 MSAA**；本工程 URP Asset 若开了 MSAA，需切 FXAA/SMAA。
+
+### R9. URP 里「加一个 pass」不等于它会被执行：额外 pass 必须占独立 `LightMode`
+
+- URP 14 的不透明前向 `DrawObjectsPass` 用固定 ShaderTagId 列表取 pass（`SRPDefaultUnlit` /
+  `UniversalForward` / `UniversalForwardOnly`），而 `DrawRenderers` **每个 tag 槽位只取一个 pass**。
+- 第二个 pass 若与本体 pass 同标 `UniversalForward`，会被**静默丢弃**：Console 一条报错都没有，
+  材质、状态位、渲染器全部正常，画面就是没有那条效果。附加的 unlit pass 要标
+  `SRPDefaultUnlit`（列表里的独立槽位）。
+- 判据：给该 pass 一个"只画这个 pass"的调试档。本体消失而该 pass 的产物也不出现 ⇒ pass 从未执行；
+  产物出现但被本体盖住 ⇒ 才是深度 / 遮挡问题。
+
+### R10. 静态核对证明不了 include 自洽；深度 / 法线前提要点名
+
+- 只 include `GlobalIllumination.hlsl` 时符号检索全绿，真实编译报
+  `unrecognized identifier 'BRDFData'`——该文件自身不 include `BRDF.hlsl`，只对"调用者已引入 BRDF"
+  的场景自洽。要用主光 + SH，照 URP 自带 Lit / SimpleLit 的做法 include `Lighting.hlsl`。
+- `ComputeScreenPos` 在 core 包的 `ShaderLibrary/` 下不存在；屏幕 UV 手算 `clip.xy / clip.w`。
+- 走"深度 + 法线"边缘检测路线的前提是 URP Asset 的 Depth Texture 打开（本仓的描边走深度法线
+  预渲染，见渲染管线 §5）；前提不成立时采到的是死色。
+- 无渲染路径的环境只能做静态核对：**shader 改动必须进有图形界面的编辑器真实编译并看 Console**
+  （`-nographics` 不编译 shader），"符号都在"不等于"能编译"。
+
+### R11. 截图与编辑器暂停（自动化采集的两条硬约束）
+
+- `ScreenCapture.CaptureScreenshot` 是**异步**的：在当前帧末尾取像素。请求截图后立刻复位调试档 /
+  材质，拍到的是复位后的画面；复位要留到下一帧。
+- 编辑器暂停时 `Time.frameCount` 不推进，等帧的采集逻辑会挂死；采集入口必须检测暂停并明确报错退出。
 
 ---
 

@@ -5,10 +5,10 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的八步收成一条有名字、有顺序、
+    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的七步收成一条有名字、有顺序、
     /// 可单独重跑的函数，链尾是折叠（场景 → `BattleRig.prefab` 的实例）。
     ///
-    /// 【为什么把顺序写成代码】这八步原本散在 <see cref="ArtGate"/> 的步骤表与文档里，
+    /// 【为什么把顺序写成代码】这七步原本散在 <see cref="ArtGate"/> 的步骤表与文档里，
     /// 顺序靠人记（审计报告 F-1：`①重建` 之后必须 `②接线`，而没有任何东西钉住它）。
     /// 顺序是**真实的依赖**——每一步都读写上一步落在场景里的东西——所以它应该是一条语句接一条语句，
     /// 而不是一张要背的表。收进本类之后：
@@ -66,18 +66,18 @@ namespace PirateCrew.EditorTools
                 SceneAssetManifestBuilder.BuildAll),
 
             // ⑤ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
-            //    必须在 ① 之后（① 重建场景会洗掉这份接线，c78fdea 海图空白三轮的根因）。
+            //    必须在 ① 之后（① 重建场景会洗掉这份接线，c78fdea 世界图空白三轮的根因）。
             new Step("⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 
-            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.aimThrow /
-            //    BattleHud.cameraController / WaterSimulationDriver.sunLight）。
+            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
+            //    BattleHud.interaction / WaterSimulationDriver.sunLight）。
             //    同样必须在 ① 之后。**注意**：本步原先不在 ArtGate 的步骤表里——
             //    整条资产管线重跑后场景会缺这三条线，只是运行时有一次性的 Find 兜底把它们盖住了，
             //    于是缺陷表现为"安静地多跑几次全场景查找"而不是报错。收进本链即修复。
             new Step("⑥ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
 
-            // ⑧ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
+            // ⑦ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
             //    **必须是最后一步**：折叠之后任何往场景写字段的动作都会产生 Prefab 实例覆盖。
             new Step("⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
                 ScenePrefabCollapse.CollapseBattle),
@@ -162,7 +162,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// **一条龙无头入口**（单次 Unity 进程）：生成船员视觉预制体 → 重烘 Battle 场景 →
+        /// **一条龙无头入口**（单次 Unity 进程）：生成单位视觉预制体 → 重烘 Battle 场景 →
         /// 进 Play 抓三档截图后退出。相比"三段独立 -executeMethod"省两次冷启动/编译/资产扫描
         /// （每轮 ≈3 分钟的启动开销只付一次；截图工具自带域重载存活与收尾 Exit）。
         /// 环境变量 <c>PC3D_CAPTURE_SCENE/PC3D_CAPTURE_DIR</c> 语义同截图器。

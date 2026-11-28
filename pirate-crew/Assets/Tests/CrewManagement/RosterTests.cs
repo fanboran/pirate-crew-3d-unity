@@ -4,7 +4,7 @@ using PirateCrew.CrewManagement;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 船员名册/编成的纯 C# 断言。
+    /// 单位名册/编成的纯 C# 断言。
     /// 【口径】初始 <c>["sailor"]</c>、编成上限 <c>4</c>、校验「数量 ≤ 上限 + 必须已解锁」。
     /// </summary>
     public class RosterTests
@@ -15,7 +15,7 @@ namespace PirateCrew.Tests
             var roster = new Roster();
 
             Assert.That(roster.MaxSize, Is.EqualTo(4), "编成上限 = 4");
-            Assert.That(roster.IsUnlocked(CrewRosterCatalog.InitialCrewId), Is.True, "默认解锁水手");
+            Assert.That(roster.IsUnlocked(CrewRosterCatalog.InitialCrewId), Is.True, "默认解锁列兵");
             Assert.That(roster.UnlockedCount, Is.EqualTo(CrewRosterCatalog.InitialCrewIds.Count));
             Assert.That(roster.Active, Is.EquivalentTo(CrewRosterCatalog.InitialCrewIds));
         }

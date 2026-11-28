@@ -121,21 +121,18 @@ namespace PirateCrew.Tests
     /// <summary>
     /// PlayMode 无头域的相机噪声豁免（**测试基建，不是产品豁免**；同目录四个测试类共用）。
     ///
-    /// 【根因（2026-10 全灭日志的追查结论）】batchmode <c>-nographics</c> 下：
-    ///   1. <see cref="PirateCrew.Rendering.Pixelart.PixelartCameraRig.DeviceSupportsPath"/> = false
-    ///     （空设备只支持 1 张渲染目标，凑不齐 G-buffer 的 7 张），<c>EnsureBuffers</c> 按设计整趟
-    ///      inert 不建缓冲 → <c>RenderHeight</c> 恒 0；
-    ///   2. rig 的 derive 取景模式（BattleRig 装配即开）每帧推
-    ///      <c>orthographicSize = RenderHeight × worldPerPixel × 0.5 = 0</c>——正交 size 为 0
-    ///      使投影/反投影矩阵退化；
-    ///   3. 引擎玩家循环的鼠标悬停探测 <c>SendMouseEvents.DoSendMouseEvents</c> 对 (0,0) 调
-    ///      <c>Camera.ScreenPointToRay</c> 时撞上退化视锥，逐帧报
+    /// 【根因（2026-10 全灭日志的追查结论，现状已部分收敛）】batchmode <c>-nographics</c> 下
+    ///   设备只支持 1 张渲染目标，尺寸推导可能得到 <c>RenderHeight</c> = 0：
+    ///   1. rig 现在带 <c>RenderHeight &gt; 0</c> 守卫——尺寸算不出来时不推 <c>orthographicSize</c>，
+    ///      视锥不再退化成 0（守卫前的旧写法每帧推 <c>ortho = 0</c>）；
+    ///   2. 仍可能有 batchmode 特有的引擎噪声：鼠标悬停探测对 (0,0) 调
+    ///      <c>Camera.ScreenPointToRay</c> 时撞上退化视锥，报
     ///      「Screen position out of view frustum (screen pos 0, 0) (Camera rect 0 0 640 480)」
-    ///      （640×480 = batchmode 默认屏幕）。测试框架把未预期 Error 判死用例——一条错误即整套全灭
-    ///      （历史结果 XML 同款 572 处，至少 2026-10-22 起就有，非本轮引入）。
-    ///   产品实机（真 GPU + 真窗口）RenderHeight &gt; 0、orthoSize = 16，**无此错**——按处置分级走
-    ///   a（batchmode 特有引擎噪声 → 测试域豁免）；rig「缓冲不可用时不该把 orthoSize 推成 0」
-    ///   这条无头特有边角另登记转交协调者，不在本域修。
+    ///      （640×480 = batchmode 默认屏幕），以及无渲染设备下粒子系统等的引擎级 Error。
+    ///      测试框架把未预期 Error 判死用例——一条错误即整套全灭（历史结果 XML 同款 572 处，
+    ///      至少 2026-10-22 起就有，非本轮引入）。
+    ///   产品实机（真 GPU + 真窗口）RenderHeight &gt; 0、orthoSize = 16，**无此错**——按处置分级
+    ///   把 batchmode 特有的引擎噪声留在测试域豁免。
     ///
     /// 【为什么是 ignoreFailingMessages 而不是逐条 LogAssert.Expect】test-framework 1.1.33 没有
     /// <c>LogAssert.Ignore(Regex)</c>（那是 test-framework 2.x 的 API）；Expect 是队列语义，必须与

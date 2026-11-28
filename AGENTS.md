@@ -2,11 +2,11 @@
 
 - 使用中文回答问题，用中文写提交信息和 Git 日志。
 - 参照游戏（Nitrome《Mutiny》/「海盗军团抢宝藏」）只作灵感库——玩法借概念，地图/关卡一律自研。
-- 角色模型不许改——现有程序化低模船员就是最终风格。
+- 角色模型不许改——现有程序化低模单位就是最终风格。
 - 场景/环境建模走 Blender——场景资产由 Blender 无头管线建模后导入（`tools/blender/scene/`，FBX 入 `Assets/Art/Models/SceneKit/`）。
 - 应用图标也已走 Blender 管线（`tools/blender/icon/`）。
 - 被文档引用的图与档案包入库到 `docs/images/`。
-- 渲染管线：**等距像素卡通**，唯一渲染路径 = **PostLine**（屏后描边线；CellShade 线已退役，口径见 [docs/技术/渲染/管线/渲染管线.md](docs/技术/渲染/管线/渲染管线.md)）；新写的物体 shader 一律自带标准前向通道（`UniversalForward`），不要再为 CellShade 写第二套通道；3D 物理用内置 PhysX，寻路用 AI Navigation 包（NavMesh）。
+- 渲染管线：**等距像素卡通**，唯一渲染路径 = **PostLine**（屏后描边线；CellShade 线已退役并删除，口径见 [docs/技术/渲染/管线/渲染管线.md](docs/技术/渲染/管线/渲染管线.md)）；新写的物体 shader 一律自带标准前向通道（`UniversalForward`）；3D 物理用内置 PhysX，寻路用 AI Navigation 包（NavMesh）。
 - 改进待办项：`docs/项目/待办事项.md` 只放**一行一条的索引**，每个任务的详情放
   `docs/项目/待办/<任务名>.md`（**一任务一文件**，格式 `# 标题` + `> 一句话现状/卡点` + `## 详情`）；
   任务收官时把该文件移入 `docs/项目/待办/归档/`，并在该目录 `README.md` 的清单里加一行
@@ -96,7 +96,7 @@
 | **改 UI（组件/排版/列表/对话框）前查口径** | `pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`（**Aseprite 参考库 = UI 唯一权威**；量测与署名见 [docs/images/ui-pixel-ref/README.md](docs/images/ui-pixel-ref/README.md)）；复刻承载三层与调试面板见 [架构总览 §8.1](docs/技术/架构/架构总览.md)（对话框声明原封拷贝在 `pirate-crew/Assets/Resources/AseWidgets/`，`AseDialogLoader` 装载） |
 | 查玩法数值的历史记录（公式/武器表/回合规则/AI 伪代码） | [docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md](docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md)（2D 原版 Flash 逆向，**已归档**：只作玩法数值与关卡灵感，不再是设计依据） |
 | 加跨模块事件 / 查事件契约 | [docs/技术/架构/EventBus事件契约.md](docs/技术/架构/EventBus事件契约.md)（事件名与载荷登记表） |
-| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **八步装配链** / 改前必跑转储比对） |
+| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **七步装配链** / 改前必跑转储比对） |
 | **复刻/对标原作参数前** | [实验水体 §2.4 对账表](docs/技术/渲染/管线/实验水体.md) + [Sandcastle 逆向 §8.2 可恢复性分级](docs/技术/渲染/调研/Sandcastle水体逆向.md)（先回读第一手资产，再判断“抄不到”） |
 | 查其他文档（设计/技术/审计/项目分类总目录） | [docs/README.md](docs/README.md) |
 

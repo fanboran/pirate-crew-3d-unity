@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// （<c>tools/blender/scene/islands/</c>，岛形驱动——顶面逐点复刻关卡 terrain 轮廓，
     /// 视觉与逻辑同源），本类只负责把出库 FBX 的导入参数显式化并写进 Battle 场景的
     /// <see cref="RuntimeSceneArt"/> 序列化引用。程序化几何烘焙（云场/岛壳）已随岛体
-    /// Blender 化退役；像素化落色由运行时 <c>PixelartContentConverter</c> 按源材质取色就地换血
+    /// Blender 化退役；像素化落色由 <c>CloudSeaAssetBaker</c> 按材质工厂的 Toon 配方烘焙进材质资产
     /// （与化工厂整场件同一条链）。
     ///
     /// 【入口】
@@ -45,7 +45,7 @@ namespace PirateCrew.EditorTools
         /// 云场翻译件 prefab 化：实例化 CloudWalk.fbx 后把 MeshRenderer 的内嵌材质替换为
         /// 旧运行时同款材质资产（Assets/Art/Materials/Lowpoly/Lowpoly_*.mat）——几何是
         /// C# 生成器的忠实翻译，材质也必须走**同一份** Pixelart 三档色资产，而不是让
-        /// PixelartContentConverter 对 FBX 内嵌 Standard 材质自动派生（两条派生路径的
+        /// 烘焙器对 FBX 内嵌 Standard 材质按材质名重新派生（两条派生路径的
         /// 三档色不同，观感会漂：内嵌路径渲染成饱和金，旧资产渲染近白）。
         /// FBX 子节点名 = 槽名（WarmWhite / PaleGold），内嵌材质名与旧槽同名。
         /// </summary>

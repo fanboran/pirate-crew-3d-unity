@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering.PostLine;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -38,7 +39,7 @@ namespace PirateCrew.Visual
         /// <summary>胸腔圆台（骷髅，上 r0.045 / 下 r0.070 / h0.185）。</summary>
         public Mesh TorsoRib;
 
-        /// <summary>加长躯干圆台（船长，h0.210）。</summary>
+        /// <summary>加长躯干圆台（指挥官，h0.210）。</summary>
         public Mesh TorsoCaptain;
 
         /// <summary>标准头巾（顶 r0.055 / 底 r0.082 / h0.045）。</summary>
@@ -50,10 +51,10 @@ namespace PirateCrew.Visual
         /// <summary>低头巾（狙击手，h0.035）。</summary>
         public Mesh BandanaLow;
 
-        /// <summary>三角帽（船长专属自定义网格）。</summary>
+        /// <summary>三角帽（指挥官专属自定义网格）。</summary>
         public Mesh Tricorn;
 
-        /// <summary>长大衣下摆（船长，下摆外扩 r0.115 / h0.150）。</summary>
+        /// <summary>长大衣下摆（指挥官，下摆外扩 r0.115 / h0.150）。</summary>
         public Mesh CoatSkirt;
 
         /// <summary>铁钩（270° 弯管）。</summary>
@@ -102,9 +103,9 @@ namespace PirateCrew.Visual
     /// 再叠旋转**不会产生剪切**，所以动画可以在 Visual 以下任意节点安全旋转。
     /// 矩阵口径逆推：world = pivot + (localPos + localScale * partPos)，故 Visual.localPos.y = −0.5。
     ///
-    /// 【与描边链路的关系】所有零件共用 <c>PirateCrew/PirateOutline</c> 材质，
-    /// 因此每个 renderer 都带本体 Pass + 描边 Pass；<c>UnitOutlineBinder</c> 收集全部子 renderer
-    /// 写 <c>_OutlineState</c>，并对 <see cref="TeamTintRenderers"/> 额外写阵营色 <c>_BaseColor</c>。
+    /// 【与描边链路的关系】零件共用本路径物体材质（PostLineToonLit），描边由 PostLine
+    /// 在屏后按像素块统一出线；<c>UnitOutlineBinder</c> 只收集部件写阵营色 <c>_BaseColor</c>
+    /// 与受击白闪，不再写描边状态。
     /// </summary>
     public sealed class CrewVisualRig : MonoBehaviour
     {
@@ -220,6 +221,15 @@ namespace PirateCrew.Visual
                 EnsureCached();
                 return _teamTintRenderers;
             }
+        }
+
+        void Awake()
+        {
+            // 一个单位是一整个物体：部件（身体 / 头 / 饰件）共用物体编号，部件之间不出接触线
+            //（脖子那条线不是"贴地、贴墙的接触处"）。预制体是编辑器建的，这里运行时补挂，
+            // 不必为此重建预制体。
+            if (GetComponent<OutlineGroup>() == null)
+                gameObject.AddComponent<OutlineGroup>();
         }
 
         void EnsureCached()

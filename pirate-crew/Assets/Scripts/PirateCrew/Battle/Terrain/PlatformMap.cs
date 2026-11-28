@@ -9,7 +9,7 @@ namespace PirateCrew.Battle
         /// <summary>无簇（水格 / 旧版列式地形）。</summary>
         None = 0,
 
-        /// <summary>大船簇：底部 = 船体侧板 + 龙骨，甲板可走。</summary>
+        /// <summary>大船簇：底部 = 船体侧板 + 龙骨，铺板可走。</summary>
         Ship = 1,
 
         /// <summary>空岛簇：底部 = 岩锥收尖下垂（可挂垂藤/钟乳）。</summary>

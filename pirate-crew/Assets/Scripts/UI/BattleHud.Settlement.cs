@@ -131,7 +131,7 @@ namespace PirateCrew.UI
                 _motion.Pop(star);
         }
 
-        // 海图名 / 船员显示名的本地拷贝已收编进 UiTextRules（MapDisplayName / CrewDisplayNames，
-        // 与选关、船员管理同源），本类只做调用。
+        // 世界图名 / 单位显示名的本地拷贝已收编进 UiTextRules（MapDisplayName / CrewDisplayNames，
+        // 与选关、单位管理同源），本类只做调用。
     }
 }

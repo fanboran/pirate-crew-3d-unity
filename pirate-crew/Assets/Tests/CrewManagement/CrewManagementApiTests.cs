@@ -5,7 +5,7 @@ using PirateCrew.CrewManagement;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 船员管理跨模块出口（<see cref="CrewManagementApi"/>）的事件广播与存档往返（纯 C#，不碰 MonoBehaviour）。
+    /// 单位管理跨模块出口（<see cref="CrewManagementApi"/>）的事件广播与存档往返（纯 C#，不碰 MonoBehaviour）。
     /// </summary>
     public class CrewManagementApiTests
     {
@@ -80,7 +80,7 @@ namespace PirateCrew.Tests
         public void GrantMapReward_RewardCarriesActiveCrew()
         {
             CrewManagementApi.Recruit("gunner");
-            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 水手下阵
+            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 列兵下阵
 
             CrewRewardPayload reward = CrewManagementApi.GrantMapReward("wreck_hymn", stars: 3, totalStars: 3);
 

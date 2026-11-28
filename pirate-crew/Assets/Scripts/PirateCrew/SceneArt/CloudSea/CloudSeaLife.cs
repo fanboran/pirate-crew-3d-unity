@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Rendering;
+using PirateCrew.Rendering.PostLine;
 using UnityEngine;
 
 namespace PirateCrew.SceneArt.CloudSea
@@ -187,9 +189,11 @@ namespace PirateCrew.SceneArt.CloudSea
         Mesh _gullBeakMesh;
         Mesh _gullWingRightMesh;
         Mesh _gullWingLeftMesh;
+        Mesh _gullEyeMesh;
         Material _gullBodyMaterial;
         Material _gullWingMaterial;
         Material _gullBeakMaterial;
+        Material _gullEyeMaterial;
 
         // ------------------------------------------------------------------
         // 建局
@@ -544,9 +548,11 @@ namespace PirateCrew.SceneArt.CloudSea
             _gullBodyMaterial = CreateGullMaterial("CloudSeaLife_GullBody", PixelartMaterialFactory.Hex("F2EFE6"));
             _gullWingMaterial = CreateGullMaterial("CloudSeaLife_GullWing", PixelartMaterialFactory.Hex("9FA6AD"));
             _gullBeakMaterial = CreateGullMaterial("CloudSeaLife_GullBeak", PixelartMaterialFactory.Hex("E0A63C"));
+            _gullEyeMaterial = CreateGullMaterial("CloudSeaLife_GullEye", PixelartMaterialFactory.Hex("1C1F26"));
 
             // 工厂口径：shader 缺失宁可整层放弃并报错，绝不静默拿品红顶上。
-            if (_gullBodyMaterial == null || _gullWingMaterial == null || _gullBeakMaterial == null)
+            if (_gullBodyMaterial == null || _gullWingMaterial == null || _gullBeakMaterial == null
+                || _gullEyeMaterial == null)
             {
                 Debug.LogError("[CloudSeaLife] 海鸥材质创建失败（像素路径 shader 取不到），飞行海鸥层放弃。", this);
                 ReleaseGullAssets();
@@ -573,8 +579,27 @@ namespace PirateCrew.SceneArt.CloudSea
             root.transform.localScale = new Vector3(size, size, size);
 
             AddMeshChild(root.transform, "Body", _gullBodyMesh, _gullBodyMaterial, Vector3.zero);
-            AddMeshChild(root.transform, "Head", _gullHeadMesh, _gullBodyMaterial, new Vector3(0f, 0.058f, 0.19f));
+            Transform head = AddMeshChild(root.transform, "Head", _gullHeadMesh, _gullBodyMaterial,
+                new Vector3(0f, 0.058f, 0.19f));
             AddMeshChild(root.transform, "Beak", _gullBeakMesh, _gullBeakMaterial, new Vector3(0f, 0.054f, 0.255f));
+
+            // 眼睛：头两侧上方各一粒独立小件，挂在头下面随头走。它比真实比例大——按 24 像素/米
+            // 算，直径 0.036 米 ≈ 1.7 个全分辨率纹素，再小就盖不住任何一个纹素。材质名带 Eye，
+            // 工厂按角色给它更高的像素块归属优先级 + 不描边：块里只要有眼睛的纹素，这个画布
+            // 像素就归眼睛（眼睛**稳定占至少一个像素**），周围也不会出一圈接触线糊成黑斑
+            // （创始人 2026-11-27 定：眼睛至少占一个像素点）。
+            // 两颗眼睛挂在同一个带 OutlineSeparate 的节点下：不并入鸟这个整体，自成一体、
+            // 共用一个编号——它要有自己的优先级才赢得过鸟头。
+            var eyes = new GameObject("Eyes");
+            eyes.transform.SetParent(head, false);
+            eyes.AddComponent<OutlineSeparate>();
+            Vector3 eyeLocal = new Vector3(0.038f, 0.019f, 0.025f);
+            AddMeshChild(eyes.transform, "EyeRight", _gullEyeMesh, _gullEyeMaterial, eyeLocal);
+            AddMeshChild(eyes.transform, "EyeLeft", _gullEyeMesh, _gullEyeMaterial,
+                new Vector3(-eyeLocal.x, eyeLocal.y, eyeLocal.z));
+
+            // 一只鸟是一个物体：部件共用物体编号，翅膀根 / 喙根不出接触线。
+            root.AddComponent<OutlineGroup>();
 
             // 翼根在肩部；几何从根向外伸（右 +X / 左镜像 -X），拍翅 = 绕局部 Z 滚转。
             Transform wingRight = AddMeshChild(root.transform, "WingRight", _gullWingRightMesh, _gullWingMaterial,
@@ -641,6 +666,8 @@ namespace PirateCrew.SceneArt.CloudSea
             _gullWingRightMesh.name = "CloudSeaLife_GullWingRight";
             _gullWingLeftMesh = BuildWing(0.62f, 0.12f, 0.028f, 0.18f, mirrored: true);
             _gullWingLeftMesh.name = "CloudSeaLife_GullWingLeft";
+            _gullEyeMesh = BuildEllipsoid(0.018f, 0.018f, 0.018f, 6, 3);
+            _gullEyeMesh.name = "CloudSeaLife_GullEye";
         }
 
         /// <summary>
@@ -653,7 +680,7 @@ namespace PirateCrew.SceneArt.CloudSea
             if (material != null)
                 return material;
 
-            Shader shader = PixelartShaders.Load(PixelartPath.ObjectShaderName);
+            Shader shader = PixelartShaders.Load(global::PirateCrew.Rendering.RenderGlobals.ToonLitShaderName);
             if (shader == null)
                 return null;
 
@@ -797,8 +824,8 @@ namespace PirateCrew.SceneArt.CloudSea
             // 海面下发的全局也落一行：岛影交界线不动时，先看波参数到底发出去没有。
             sb.Append("surface shadowWave ").Append(Shader.GetGlobalVector(Shader.PropertyToID("_CloudSeaShadowWave")))
                 .Append(" dir ").Append(Shader.GetGlobalVector(Shader.PropertyToID("_CloudSeaShadowWaveDir")))
-                .Append(" waterY ").Append(Shader.GetGlobalFloat(PixelartPath.WaterYId).ToString("F3"))
-                .Append(" lightDir ").Append(Shader.GetGlobalVector(PixelartPath.LightDirId)).Append('\n');
+                .Append(" waterY ").Append(Shader.GetGlobalFloat(RenderGlobals.WaterYId).ToString("F3"))
+                .Append(" lightDir ").Append(Shader.GetGlobalVector(RenderGlobals.LightDirId)).Append('\n');
             foreach (CreatureState s in _creatures)
             {
                 CloudSeaRig rig = s.Rig;
@@ -1258,18 +1285,22 @@ namespace PirateCrew.SceneArt.CloudSea
             if (_gullBeakMesh != null) Destroy(_gullBeakMesh);
             if (_gullWingRightMesh != null) Destroy(_gullWingRightMesh);
             if (_gullWingLeftMesh != null) Destroy(_gullWingLeftMesh);
+            if (_gullEyeMesh != null) Destroy(_gullEyeMesh);
             if (_gullBodyMaterial != null) Destroy(_gullBodyMaterial);
             if (_gullWingMaterial != null) Destroy(_gullWingMaterial);
             if (_gullBeakMaterial != null) Destroy(_gullBeakMaterial);
+            if (_gullEyeMaterial != null) Destroy(_gullEyeMaterial);
 
             _gullBodyMesh = null;
             _gullHeadMesh = null;
             _gullBeakMesh = null;
             _gullWingRightMesh = null;
             _gullWingLeftMesh = null;
+            _gullEyeMesh = null;
             _gullBodyMaterial = null;
             _gullWingMaterial = null;
             _gullBeakMaterial = null;
+            _gullEyeMaterial = null;
         }
 
         // ------------------------------------------------------------------

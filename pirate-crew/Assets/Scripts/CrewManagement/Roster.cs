@@ -5,7 +5,7 @@ using System.Collections.ObjectModel;
 namespace PirateCrew.CrewManagement
 {
     /// <summary>
-    /// 船员名册与编成（纯 C# 可无头测试）。
+    /// 单位名册与编成（纯 C# 可无头测试）。
     ///
     /// 【校验口径】（显式标注，便于走查）
     ///   1. <see cref="SetActive"/> 额外拒绝**重复 id**（重复会让结算重复发经验）。
@@ -41,32 +41,32 @@ namespace PirateCrew.CrewManagement
             Reset();
         }
 
-        /// <summary>已拥有（已解锁）船员 id 列表（只读视图，包装内部列表，外部写操作会被拒绝）。</summary>
+        /// <summary>已拥有（已解锁）单位 id 列表（只读视图，包装内部列表，外部写操作会被拒绝）。</summary>
         public IReadOnlyList<string> Unlocked => _unlockedView;
 
         /// <summary>当前编成阵容（只读视图，包装内部列表，外部写操作会被拒绝）。</summary>
         public IReadOnlyList<string> Active => _activeView;
 
-        /// <summary>已拥有船员数。</summary>
+        /// <summary>已拥有单位数。</summary>
         public int UnlockedCount => _unlocked.Count;
 
-        /// <summary>是否已拥有该船员。</summary>
+        /// <summary>是否已拥有该单位。</summary>
         public bool IsUnlocked(string crewId)
         {
             return IndexOf(_unlocked, crewId) >= 0;
         }
 
-        /// <summary>该船员是否在编成阵容里。</summary>
+        /// <summary>该单位是否在编成阵容里。</summary>
         public bool IsActive(string crewId)
         {
             return IndexOf(_active, crewId) >= 0;
         }
 
         /// <summary>
-        /// 招募（解锁）一名船员。要求 id 在
+        /// 招募（解锁）一名单位。要求 id 在
         /// <see cref="CrewRosterCatalog"/> 名录内。
         /// </summary>
-        /// <returns>本次确实新增了船员返回 true；id 未知或已拥有返回 false。</returns>
+        /// <returns>本次确实新增了单位返回 true；id 未知或已拥有返回 false。</returns>
         public bool Recruit(string crewId)
         {
             if (!CrewRosterCatalog.Contains(crewId) || IsUnlocked(crewId))
@@ -74,7 +74,7 @@ namespace PirateCrew.CrewManagement
 
             _unlocked.Add(crewId);
 
-            // 初始船员自动上阵，招募到的船员不自动挤占阵容。
+            // 初始单位自动上阵，招募到的单位不自动挤占阵容。
             if (_active.Count == 0)
                 _active.Add(crewId);
 
@@ -108,7 +108,7 @@ namespace PirateCrew.CrewManagement
         }
 
         /// <summary>
-        /// 编成阵容中追加一名船员（UI 勾选「上阵」用）。
+        /// 编成阵容中追加一名单位（UI 勾选「上阵」用）。
         /// </summary>
         /// <returns>加入成功返回 true；未拥有 / 已在阵容 / 已达上限返回 false。</returns>
         public bool AddToActive(string crewId)
@@ -124,7 +124,7 @@ namespace PirateCrew.CrewManagement
         }
 
         /// <summary>
-        /// 编成阵容中移除一名船员（UI 取消勾选用）。允许移除到空阵容（与 <see cref="SetActive"/> 一致）。
+        /// 编成阵容中移除一名单位（UI 取消勾选用）。允许移除到空阵容（与 <see cref="SetActive"/> 一致）。
         /// </summary>
         /// <returns>移除成功返回 true；不在阵容里返回 false。</returns>
         public bool RemoveFromActive(string crewId)
@@ -137,7 +137,7 @@ namespace PirateCrew.CrewManagement
             return true;
         }
 
-        /// <summary>清空并回到初始状态（初始船员 + 初始编成）。存档读档与测试用。</summary>
+        /// <summary>清空并回到初始状态（初始单位 + 初始编成）。存档读档与测试用。</summary>
         public void Reset()
         {
             _unlocked.Clear();
@@ -157,7 +157,7 @@ namespace PirateCrew.CrewManagement
             return _active.ToArray();
         }
 
-        /// <summary>已拥有船员 id 的拷贝。</summary>
+        /// <summary>已拥有单位 id 的拷贝。</summary>
         public string[] UnlockedCopy()
         {
             return _unlocked.ToArray();

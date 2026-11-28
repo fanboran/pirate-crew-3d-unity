@@ -39,7 +39,7 @@ namespace PirateCrew.EditorTools
     ///   因此用 <see cref="SessionState"/> 记一个待恢复标志，<see cref="ResumeIfPending"/> 在
     ///   域重载后重新接管状态机。若工程关掉了 Enter Play Mode 的域重载，静态字段保留、状态机不中断。
     ///
-    /// 【安全】沿用 OutlineDebugCapture 的渲染路径前置检查：batchmode / GraphicsDeviceType.Null /
+    /// 【安全】出图前的渲染路径前置检查：batchmode / GraphicsDeviceType.Null /
     ///   驱动未初始化时直接 Debug.LogError 拒绝执行，**不生成任何占位图或空白图**。
     ///   采集结束后还会逐个校验产物存在且非空，失败即 LogError 报因。
     /// </summary>

@@ -1,8 +1,8 @@
 # tools/blender/scene/props —— WorldKit 道具套件(18 件)无头建模
 
 > **这份目录解决什么问题**:M4 大海域世界化的道具域产出(docs/项目/归档/M4-世界化/大海域世界化.md §4.3 分工表,已归档)。
-> `props_kit.py` 用 Blender 5.2 无头脚本**纯程序化**建模 18 件道具并导出 FBX,供
-> `WorldMapComposer` 在世界地图上摆放。**零外部素材、零贴图**:全部 bpy/bmesh 图元 +
+> `props_kit.py` 用 Blender 5.2 无头脚本**纯程序化**建模 18 件道具并导出 FBX。
+> WorldMap 双轨已退役，资产当前只作素材保留，无运行期摆放器。**零外部素材、零贴图**:全部 bpy/bmesh 图元 +
 > Principled BSDF 纯色(槽值唯一来源 `tools/blender/scene/style_tokens.py`),细节全靠几何
 > (木板错缝/桶箍/树干分节棱化/叶簇分层/篝火石圈/断裂斜口),全部 shade_flat。
 
@@ -36,7 +36,7 @@
 - 材质槽只用 `ST.SLOTS` 已登记槽,每件 ≤8(`ST.print_stats` 内断言);
 - 面数预算:prop ≤3000 tri / prop_small ≤600 tri(`ST.POLY_BUDGETS`;RockM/RockFlat/Driftwood/
   CrateStack/RuinColumnBroken 按任务书"升 prop"档);
-- **无站面 manifest、无碰撞**(纯视觉;WorldMapComposer 统一摆)。
+- **无站面 manifest、无碰撞**(纯视觉；原 WorldMapComposer 统一摆放，该管线已退役)。
 
 ## 实测口径(2026-09-17 运行值,run2 全量 + run3 微调)
 
@@ -53,7 +53,7 @@
 | BarrelWood | 199 | Iron + Wood×3(4) | 0.91×0.93×1.10 | prop_small | 木桶:12 棱竖板交替色、凹进桶口、铁箍×2(贴合桶身)、桶塞 |
 | CrateStack | 852 | Wood×3(3) | 1.74×1.52×1.60 | prop | 2 大 1 小错叠(上层旋转 14°/38°):暗芯+角柱+横框+横板交替色板缝 |
 | Campfire | 493 | Ember + Rock×3 + WoodDark(5) | 1.89×1.76×0.62 | prop_small | 篝火:石圈 10 块(岩三档)、交叉柴堆 6 根、Ember 余烬丘、4 片棱面火锥(渐高色不变) |
-| CannonEmplacement | 1458 | Brass + Iron + Rock×3 + Sand×2 + WoodDark(8) | 3.33×3.54×0.82 | prop | 炮位:沙袋圈 Ø3 双层错缝(缺口朝 -Y)+石垛 3、旧舰炮 2.2(铁身 3 箍/暗木架/铜毂辐轮×2) |
+| CannonEmplacement | 1458 | Brass + Iron + Rock×3 + Sand×2 + WoodDark(8) | 3.33×3.54×0.82 | prop | 炮位:沙袋圈 Ø3 双层错缝(缺口朝 -Y)+石垛 3、旧炮 2.2(铁身 3 箍/暗木架/铜毂辐轮×2) |
 | RuinColumnBroken | 395 | GrassDark + Rock×3(4) | 1.38×1.29×2.34 | prop | 残柱:20 棱竖刻槽(半径交替 0.46/0.31)、断裂斜口(与柱身同环闭合)、残饰带、柱础+碎石+苔片 |
 | RuinArch | 413 | Rock×3(3) | 5.14×1.40×3.20 | prop | 石拱:两锥度柱+14 楔块拱环、两块错位裂缝+一块缺角、落地碎石(跨按柱外缘 4.06,包围盒含碎石 5.14) |
 | ShipWheelPost | 290 | Brass + WoodDark + WoodMid(3) | 1.64×0.69×2.87 | prop_small | 舵轮立柱:柱 2.2+轮 Ø1.4(12 段环+5 辐+4 把手+黄铜毂;总高 2.87 含轮系) |
@@ -110,7 +110,7 @@ STAT 全量 18/18 零报错、零超预算;面数合计 ≈8.6k tri(18 件总预
 - **双面材质**:叶片/草/蕨/棕榈叶/枯叶柄/苔片是单层开放面片(Blender 预览双面,Unity 单面会剔除背面),
   对应槽(Kit_Grass×3、Kit_Rope)材质需 **Render Face=Both**,同 `Kit_Sail` 惯例
   (`tools/blender/scene/README.md` Unity 侧接线节)。
-- 道具无站面 manifest、无碰撞:`WorldMapComposer` 摆放时不生成 collider(任务书口径)。
+- 道具无站面 manifest、无碰撞（原 `WorldMapComposer` 摆放时不生成 collider，任务书口径；该管线已退役）。
 
 ## 迭代记录(自评闭环,三轮)
 
