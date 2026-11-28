@@ -28,7 +28,7 @@ namespace PirateCrew.Battle.Tests
             Assert.AreEqual(7, plan.Entries.Count);
             Assert.AreEqual(4, plan.CountForTeam(0));
             Assert.AreEqual(3, plan.CountForTeam(1));
-            Assert.AreEqual(ShowcaseLevels.FirstLevel, plan.LevelNumber);
+            Assert.AreEqual(1, plan.LevelNumber, "第 1 关云端漫步");
         }
 
         [Test]

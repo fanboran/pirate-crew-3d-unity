@@ -182,7 +182,7 @@ namespace PirateCrew.Core
         /// <summary>自动评审出图输出目录：<c>-artReviewOut &lt;绝对目录&gt;</c>（内置播放器）。</summary>
         public const string ArtReviewOut = "-artReviewOut";
 
-        /// <summary>出图用样板关序号：<c>-artReviewLevel &lt;1..ShowcaseLevels.LastLevel&gt;</c>。</summary>
+        /// <summary>出图用关卡号：<c>-artReviewLevel &lt;已登记的关卡号&gt;</c>。</summary>
         public const string ArtReviewLevel = "-artReviewLevel";
 
         /// <summary>
@@ -194,7 +194,7 @@ namespace PirateCrew.Core
         public const string MinimapOut = "-minimapOut";
 
         /// <summary>
-        /// `-minimapOut` 的样板关序号：<c>-minimapLevel &lt;1..ShowcaseLevels.LastLevel&gt;</c>。
+        /// `-minimapOut` 的关卡号：<c>-minimapLevel &lt;已登记的关卡号&gt;</c>。
         /// 与 <see cref="MinimapOut"/> 同用：写 <c>ArtReviewCaptureOverride</c> 让本局解析到目标关。
         /// </summary>
         public const string MinimapLevel = "-minimapLevel";
@@ -206,8 +206,8 @@ namespace PirateCrew.Core
         public const string PixelartOut = "-pixelartOut";
 
         /// <summary>
-        /// `-pixelartOut` 的场景切换：<c>-pixelartLevel &lt;1|2|3|4&gt;</c>（现存样板关）⇒ 改拍该关的关卡试点场景
-        /// （真实内容：场地件 + 按关卡出生表摆的单位；场景名与取景口径见 `PixelartLevelScene`）。
+        /// `-pixelartOut` 的场景切换：<c>-pixelartLevel &lt;取景表里的号&gt;</c> ⇒ 改拍该号的关卡试点场景
+        /// （真实内容：场地件 + 按关卡出生表摆的单位；号段规则与场景名见 `PixelartLevelScene`）。
         /// 不带它时拍 <c>PixelartPilot</c>（图元几何，验机制）。两个档共用同一条采集流程与判据脚本。
         /// </summary>
         public const string PixelartLevel = "-pixelartLevel";

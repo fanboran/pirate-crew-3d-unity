@@ -25,10 +25,10 @@ namespace PirateCrew.SceneArt
                 if (kit == null || kit.data == null || kit.data.levelNumber != levelNumber)
                     continue;
                 SceneKitPieceBinding binding;
-                if (LevelSceneKitRules.TryFindPiece(kit.data, pieceId, out binding))
+                if (LevelSceneKitRules.TryFindPiece(kit.data, pieceId, out binding) && binding.prefab != null)
                 {
                     prefab = binding.prefab;
-                    return prefab != null;
+                    return true;
                 }
             }
 

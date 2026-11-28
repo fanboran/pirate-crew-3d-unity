@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// 第三手搓样板关「废弃化工厂」的**像素化路径试点场景**装配：
     /// 把 Blender 侧手作的总装件（`ChemPlant_Level.fbx`，见 `tools/blender/scene/chemplant/`）
     /// 摆进 `PixelartLevelScene` 的取景口径里，烘出 `Assets/Scenes/Pixelart/PixelartChemPlant.unity`，
-    /// 供播放器出图链（`-pixelartOut -pixelartLevel 3`）产出**实机管线成图**。
+    /// 供播放器出图链（`-pixelartOut -pixelartLevel 201`）产出**实机管线成图**。
     ///
     /// 【为什么需要这个装配器】`PixelartPilot` 是图元几何（验机制）、其余行是真实玩法内容；
     /// 本次要回答的是"这套观感用在这座化工厂上是什么样"——本关用**单独一件总装件**
@@ -35,11 +35,11 @@ namespace PirateCrew.EditorTools
     {
         public const string LogTag = "[PixelartChemPlant]";
 
-        /// <summary>场景名（与 `PixelartLevelScene` 表的第 3 行、`BuildScenes` 的开发场景集同名）。</summary>
+        /// <summary>场景名（与 `PixelartLevelScene` 的 201 号美术试点行、`BuildScenes` 的开发场景集同名）。</summary>
         public const string SceneName = "PixelartChemPlant";
 
         const string ModelPath = "Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx";
-        const int LevelNumber = 3;
+        const int LevelNumber = 201;
 
         /// <summary>场地样板用的海面替身（口径抄 `PixelartLevelPilotSetup`：平面 10 m × 缩放 16）。</summary>
         const float SeaPlaneScale = 16f;

@@ -29,6 +29,8 @@ namespace PirateCrew.EditorTools
             int failed = 0;
             Failed("角色网格 / 材质 / 7 职业预制体", () => CrewVisualPrefabBuilder.BuildAll(), ref failed);
             Failed("PixelartPilotSetup（试点）", () => PixelartPilotSetup.BuildAll(), ref failed);
+            // PixelartLevelPilotSetup 只遍历取景表的可玩段（关 1/2）；美术试点 201–203
+            // （化工厂三版）由各自的装配器单独烘，本链不覆盖。
             Failed("PixelartLevelPilotSetup（云/空岛）", () => PixelartLevelPilotSetup.BuildAll(), ref failed);
             Failed("PixelartCharCamDebugSetup（调试场）", () => PixelartCharCamDebugSetup.BuildAll(), ref failed);
 

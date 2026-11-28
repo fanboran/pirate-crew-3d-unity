@@ -39,6 +39,10 @@ namespace PirateCrew.EditorTools.SceneKits
         /// <summary>烘全部已登记的套件，然后重建清单并复检；任何一步失败都抛出。</summary>
         public static void BuildAll()
         {
+            // 套件的主模型多半是 Blender 无头脚本刚导出的 FBX：先让资产库看到磁盘上的最新文件，
+            // 烘焙器就不必各自记得刷新。
+            AssetDatabase.Refresh();
+
             List<Entry> entries = Discover();
             if (entries.Count == 0)
             {
@@ -67,12 +71,15 @@ namespace PirateCrew.EditorTools.SceneKits
                     + string.Join("\n", problems));
             }
 
-            RebuildCatalog(entries);
+            RebuildCatalog(entries, requireAllKits: true);
             AssetDatabase.SaveAssets();
             Verify();
         }
 
-        /// <summary>只烘一个套件（按套件键），然后重建清单并复检。单套件重烘的菜单走这里。</summary>
+        /// <summary>
+        /// 只烘一个套件（按套件键），然后重建清单并做结构自检。单套件重烘的菜单走这里。
+        /// 它只保证「本套件是最新的」：别的套件还没烘过时清单先不含它们；全覆盖由 <see cref="BuildAll"/> 保证。
+        /// </summary>
         public static void BuildOne(string key)
         {
             List<Entry> entries = Discover();
@@ -91,11 +98,12 @@ namespace PirateCrew.EditorTools.SceneKits
             if (!hit)
                 throw new InvalidOperationException("[SceneKitBakeRegistry] 没有键为 " + key + " 的套件烘焙器。");
 
+            AssetDatabase.Refresh();
             InvokeBake(found);
             WriteKit(found);
-            RebuildCatalog(entries);
+            RebuildCatalog(entries, requireAllKits: false);
             AssetDatabase.SaveAssets();
-            Verify();
+            Verify(requireCoverage: false);
         }
 
         /// <summary>取套件清单资产；不存在就建一个空的（装配链第 ① 步接线时清单可以还是空的，第 ③ 步再填）。</summary>
@@ -112,10 +120,18 @@ namespace PirateCrew.EditorTools.SceneKits
             return catalog;
         }
 
-        /// <summary>读回复检：清单结构、孤儿 kit、每关摆位件是否都能解析到 prefab。有问题就抛出。</summary>
-        public static void Verify()
+        /// <summary>
+        /// 读回复检：清单结构、孤儿 kit，以及（requireCoverage 时）每关摆位件是否都能解析到 prefab。有问题就抛出。
+        /// </summary>
+        public static void Verify(bool requireCoverage = true)
         {
-            LevelSceneKitCatalog catalog = EnsureCatalogAsset();
+            // 只读不建：复检是校验动作，清单缺失就报错，不在这里顺手创建。
+            LevelSceneKitCatalog catalog =
+                AssetDatabase.LoadAssetAtPath<LevelSceneKitCatalog>(LevelSceneKitCatalog.AssetPath);
+            if (catalog == null)
+                throw new InvalidOperationException("[SceneKitBakeRegistry] 缺套件清单 " + LevelSceneKitCatalog.AssetPath
+                    + "（先跑「套件注册表（全部重烘）」）。");
+
             List<LevelSceneKitData> dataSet = catalog.DataSet();
             var problems = LevelSceneKitRules.Problems(dataSet);
             for (int k = 0; k < dataSet.Count; k++)
@@ -144,6 +160,7 @@ namespace PirateCrew.EditorTools.SceneKits
             }
 
             IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            if (requireCoverage)
             for (int i = 0; i < levels.Count; i++)
             {
                 LevelAssetPayload payload = levels[i];
@@ -167,8 +184,9 @@ namespace PirateCrew.EditorTools.SceneKits
                     + string.Join("\n", problems));
             }
 
-            Debug.Log("[SceneKitBakeRegistry] 套件清单自检通过：" + dataSet.Count + " 个套件，覆盖 "
-                + levels.Count + " 关的摆位件。");
+            Debug.Log(requireCoverage
+                ? "[SceneKitBakeRegistry] 套件清单自检通过：" + dataSet.Count + " 个套件，覆盖 " + levels.Count + " 关的摆位件。"
+                : "[SceneKitBakeRegistry] 套件清单结构自检通过：" + dataSet.Count + " 个套件（未检查覆盖）。");
         }
 
         // ------------------------------------------------------------------
@@ -301,7 +319,7 @@ namespace PirateCrew.EditorTools.SceneKits
             EditorUtility.SetDirty(kit);
         }
 
-        static void RebuildCatalog(List<Entry> entries)
+        static void RebuildCatalog(List<Entry> entries, bool requireAllKits)
         {
             LevelSceneKitCatalog catalog = EnsureCatalogAsset();
             catalog.kits.Clear();
@@ -310,7 +328,13 @@ namespace PirateCrew.EditorTools.SceneKits
                 string key = entries[i].Meta.Key;
                 LevelSceneKit kit = AssetDatabase.LoadAssetAtPath<LevelSceneKit>(KitFolder + "/" + key + ".asset");
                 if (kit == null)
-                    throw new InvalidOperationException("kit 资产不存在：" + key);
+                {
+                    if (requireAllKits)
+                        throw new InvalidOperationException("kit 资产不存在：" + key);
+                    Debug.LogWarning("[SceneKitBakeRegistry] 套件 " + key + " 还没烘过，清单暂不含它"
+                        + "（跑「套件注册表（全部重烘）」补齐）。");
+                    continue;
+                }
                 catalog.kits.Add(kit);
             }
 

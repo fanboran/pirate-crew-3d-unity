@@ -45,9 +45,9 @@ namespace PirateCrew.EditorTools
     ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由角色波次放 Crew/）。
     ///
     /// 【场景美术 = 关卡无关（烘焙退位）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
-    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；烘焙侧
-    ///   <see cref="SceneArtBaker"/> 只产出 prefab。本文件负责把这份烘焙 prefab 引用写进场景里的该组件——
-    ///   材质/几何已烘焙进 prefab，原 21 槽材质数组随运行时几何生成退役（糖豆人式资产架构）。
+    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；本文件只把
+    ///   套件清单资产接进该组件，件 prefab 由装配链第 ③ 步（<see cref="SceneArtBaker"/> 遍历套件注册表）
+    ///   写进清单。
     ///
     /// 【约定】UI 文本一律 TMP（TextMeshProUGUI），字体资产由 FontAssetBuilder 四档位图烘制。
     ///         不手写 .unity/.prefab YAML，全部走 UnityEditor API。
@@ -263,12 +263,12 @@ namespace PirateCrew.EditorTools
             BattleTerrainView terrainView = CreateTerrainView();
 
             // 场景美术陈设根节点：旧烘焙工具（SceneArtBuilder）已删除，
-            // 材质资产（Assets/Art/Materials/Scene/）保留，由 RuntimeSceneArt 消费。
+            // 场景美术根：运行时的陈设实例挂在它下面。
             var sceneArt = new GameObject(SceneArtRootName);
             Undo.RegisterCreatedObjectUndo(sceneArt, "创建场景美术根节点");
 
-            // 运行时陈设装配器：持有烘焙 prefab 引用（SceneArtBaker 产物），
-            // 开局由 BattleController.RebuildSceneArt → RuntimeSceneArt.RebuildFor(实际关卡号) 实例化。
+            // 运行时陈设装配器：持有套件清单引用（件 id → prefab），
+            // 开局由 BattleController.RebuildSceneArt → RuntimeSceneArt.RebuildFor(实际关卡号) 查表实例化。
             RuntimeSceneArt runtimeSceneArt = sceneArt.AddComponent<RuntimeSceneArt>();
             WireRuntimeSceneArt(runtimeSceneArt);
 
@@ -493,9 +493,10 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 接线 <see cref="RuntimeSceneArt"/>（糖豆人式资产架构）：只写场景根引用与烘焙 prefab 引用
-        /// （按路径装载 SceneArtBaker 的产物，缺资产留 null——运行时该件告警留空、不影响玩法）。
-        /// 材质不再接线：几何/材质已烘焙进 prefab（原 21 槽 groupMaterials 数组随运行时几何生成退役）。
+        /// 接线 <see cref="RuntimeSceneArt"/> 的两个序列化引用：陈设父根（本物体 transform）与
+        /// 套件清单（<see cref="SceneKits.SceneKitBakeRegistry.EnsureCatalogAsset"/>，缺资产就建一份空的）。
+        /// 件与 prefab 的绑定由各套件烘焙器的 <see cref="SceneKits.SceneKitBakerAttribute"/> 元数据决定，
+        /// 装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）经注册表重建清单内容——第 ① 步时清单可以为空。
         /// </summary>
         static void WireRuntimeSceneArt(RuntimeSceneArt runtimeSceneArt)
         {
@@ -508,36 +509,13 @@ namespace PirateCrew.EditorTools
             if (root != null)
                 root.objectReferenceValue = runtimeSceneArt.transform;
 
-            // 合并件先对齐导入设置（槽名/轴向/缩放），再按路径装载引用。
-            ChemPlantMergedImport.EnsureImportSettings();
-
-            // 第 1 关「云端漫步」岛体（Blender 岛形驱动件，FBX 本体直接当预制引用）
-            SetPrefabRefIfExists(so, "cloudFieldPrefab", "Assets/Art/Models/SceneKit/CloudWalk.prefab");
-            // 第 3 关「废弃化工厂」两关合并版整场件（两套 kit 的建筑零件重排 + 墙外视觉延伸）
-            SetPrefabRefIfExists(so, "chemPlantMergedYardPrefab", "Assets/Art/Models/SceneKit/ChemPlantMerged.fbx");
-            // 历史件：原第 3 关整场（保留接线，旧试点场景/素材仍可引用）
-            SetPrefabRefIfExists(so, "chemPlantYardPrefab", "Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx");
-            // 历史件：原第 4 关「六件并行版」整场（原第 4 关已并入第 3 关）
-            SetPrefabRefIfExists(so, "chemPlantTeamYardPrefab", "Assets/Art/Models/SceneKit/ChemPlant.fbx");
+            SerializedProperty catalog = so.FindProperty("sceneKitCatalog");
+            if (catalog != null)
+                catalog.objectReferenceValue = SceneKits.SceneKitBakeRegistry.EnsureCatalogAsset();
+            else
+                Debug.LogError("[BattleSceneSetup] RuntimeSceneArt 找不到序列化字段 sceneKitCatalog（字段名漂移？）");
 
             so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        /// <summary>按路径装载烘焙 prefab 写进序列化引用；资产不存在时留 null 并记提示（不阻断重建）。</summary>
-        static void SetPrefabRefIfExists(SerializedObject so, string fieldName, string path)
-        {
-            SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop == null)
-            {
-                Debug.LogError("[BattleSceneSetup] RuntimeSceneArt 找不到序列化字段 " + fieldName + "（字段名漂移？）");
-                return;
-            }
-
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            prop.objectReferenceValue = prefab;
-            if (prefab == null)
-                Debug.LogWarning("[BattleSceneSetup] 烘焙件缺失（" + path + "）——先跑 "
-                    + "PirateCrew/烘焙/样板场景件（SceneArtBaker.BuildAll），样板关该件将留空。");
         }
 
         static TrajectoryPreview CreateTrajectoryPreview()

@@ -12,14 +12,14 @@ namespace PirateCrew.EditorTools
     /// 「废弃化工厂 · 两关合并版」的**像素化路径试点场景**装配：把
     /// `Assets/Art/Models/SceneKit/ChemPlantMerged.fbx`（两套 kit 的建筑零件重排，
     /// `tools/blender/scene/chemplant/assemble_chemplant_merged.py` 产出）摆进
-    /// <see cref="PixelartLevelScene"/> 的取景口径里，烘出 `Assets/Scenes/Pixelart/PixelartChemPlantTeam.unity`，
-    /// 供播放器出图链（`-pixelartOut -pixelartLevel 5`）产**实机管线成图**。
+    /// <see cref="PixelartLevelScene"/> 的取景口径里，烘出 `Assets/Scenes/Pixelart/PixelartChemPlantMerged.unity`，
+    /// 供播放器出图链（`-pixelartOut -pixelartLevel 203`）产**实机管线成图**。
     ///
     /// 【与 `PixelartChemPlantSetup`（单文件版）的关系】两套是同一主题的两条并行路线，共用：
     /// 像素路径装配机制（<see cref="PixelartStageKit"/>）、取景表（<see cref="PixelartLevelScene"/>）、
     /// 出图链（`PlayerArtCapture` 的 `-pixelartOut -pixelartLevel N`）。差别只有**模型来源与场景名**：
     /// 本文件吃 `SceneKit/ChemPlantMerged.fbx`（21 节点 / 35 槽 / 约 200 万三角面 /
-    /// 96×68 m 可玩区 + 墙外起伏田野），场景名 `PixelartChemPlantMerged`（取景表关卡号 5）。
+    /// 96×68 m 可玩区 + 墙外起伏田野），场景名 `PixelartChemPlantMerged`（美术试点号 203）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——与游戏内
     /// 物体材质同一条配方（`PostLineToonLit` shader + 4 档色带 + 描边），色值镜像
@@ -40,8 +40,8 @@ namespace PirateCrew.EditorTools
 
         const string ModelPath = "Assets/Art/Models/SceneKit/ChemPlantMerged.fbx";
 
-        /// <summary>取景表里的关卡号（本文件往 `PixelartLevelScene` 新增的那一行）。</summary>
-        const int LevelNumber = 5;
+        /// <summary>取景表里的关卡号（本文件对应的美术试点行）。</summary>
+        const int LevelNumber = 203;
 
         /// <summary>场外地面替身的缩放（Plane 是 10 m 见方 ⇒ 20 = 200 m 见方）。</summary>
         const float GroundPlaneScale = 20f;

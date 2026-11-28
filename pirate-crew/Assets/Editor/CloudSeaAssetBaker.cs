@@ -1,27 +1,29 @@
 using System.Collections.Generic;
-using PirateCrew.Battle;
-using PirateCrew.EditorTools.BuildSystem;
+using PirateCrew.EditorTools.SceneKits;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
 using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 using PirateCrew.SceneArt.CloudSea;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 云端漫步整场件（<c>CloudWalk.fbx</c> → **自包含** <c>CloudWalk.prefab</c>）的编辑器烘焙器：
-    /// FBX 内嵌材质按「对象 → 着色路线」换装成本路径材质资产 → prefab 根挂 CloudSea 运行时组件
-    /// → 烘一张海床高度格写进 <see cref="CloudSeaLife"/> → 把 prefab 接进 <see cref="RuntimeSceneArt"/>
-    /// 的 <c>cloudFieldPrefab</c>，一次收口。材质在 prefab 里已换好（工厂 Toon 配方直接出
+    /// 云端漫步套件（第 1 关）的烘焙器：FBX 内嵌材质按「对象 → 着色路线」换装成本路径材质资产 →
+    /// prefab 根挂 CloudSea 运行时组件 → 烘一张海床高度格写进 <see cref="CloudSeaLife"/> →
+    /// 写出自包含的 <c>CloudWalk.prefab</c>，一次收口。材质在 prefab 里已换好（工厂 Toon 配方直接出
     /// PostLineToonLit），运行时实例化不再二次换装。
+    ///
+    /// 【件怎么被关卡看见】本类只产出 prefab；类上的 <see cref="SceneKitBakerAttribute"/> 登记
+    /// 套件键 / 关卡号 / 件 id / prefab 路径，装配链第 ③ 步的套件注册表据此把 prefab 写进 kit 资产
+    /// （件 id → prefab），运行时经套件清单取用。第 ① 步只接线清单引用本身，与烘焙先后无关。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/烘焙/云端漫步场景件
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.CloudSeaAssetBaker.BuildAll
+    ///   注册表: 装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）遍历套件时调本类的 <see cref="Bake"/>
     ///
     /// 【前置】两样必须先在，缺一会编译不过/报错退出：
     ///   ① <c>tools/blender/scene/cloudsea/assemble_cloudsea.py</c> 出库的
@@ -39,8 +41,8 @@ namespace PirateCrew.EditorTools
     ///   · Seabed（<c>Cloud_Sea_Bed</c>）：程序沙地 + 焦散的海床 shader；
     ///   · ClearWater（<c>Cloud_Sea_Surface</c>）：清澈透明海面 shader，专用资产
     ///     <c>Cloud_WaterSurface.mat</c>；
-        ///   · Underwater（海草 / 岩石 / 珊瑚 / 沉积物 / 气泡 / 水下生物 Cloud_Creature_*）：水下生态 shader
-        ///     （平面两档卡通色；不描边——没有深度 / 法线通道，PostLine 的描边判据看不到它们）。
+    ///   · Underwater（海草 / 岩石 / 珊瑚 / 沉积物 / 气泡 / 水下生物 Cloud_Creature_*）：水下生态 shader
+    ///     （平面两档卡通色；不描边——没有深度 / 法线通道，PostLine 的描边判据看不到它们）。
     ///   同一个源材质名被多条路线共用时（珊瑚色既是海底的珊瑚也是海鸥的喙），默认路线保留原名、
     ///   其余路线的资产名加路线后缀（<c>Cloud_Coral_Underwater</c>）。
     ///
@@ -63,19 +65,21 @@ namespace PirateCrew.EditorTools
     /// 【`_UseDither` 为什么写】它是 PostLine 链（`PostLineToonLit`）的抖动开关拼写；工厂
     /// Toon 配方按旧 `_DitherStrength` 换算（>0 ⇒ 1），本烘焙器落盘同一口径。
     ///
-    /// 【接线写在哪：折叠态契约】Battle 场景是「场景 = BattleRig.prefab 纯实例」的折叠态
-    /// （Assets/Scenes/README.md §三），`RuntimeSceneArt` 居 prefab 内——接线写
-    /// <c>BattleRig.prefab</c> 本体（LoadPrefabContents → 改 → SaveAsPrefabAsset → 读回验证），
-    /// **不往场景实例写覆盖**：往实例写字段等于把接线知识从 prefab 散回场景文件，正是折叠
-    /// 要消灭的状态。只有 prefab 里找不到组件（折叠前旧形态）才回退为打开 Battle 场景接线。
-    ///
-    /// 【与 SceneArtBaker 的关系】两者写同一路径 prefab；本类是云端漫步重做
-    /// （Blender cloudsea kit，材质名 `Cloud_*`）的收口器，收口归属以装配链
-    /// （BattleScenePipeline 步③）最终接的是谁为准。
+    /// 【失败语义】任何门禁失败都抛出：导入参数、shader 取用、材质取色、生物变换 / 骨架、保存后
+    /// 口径复检。注册表据此不重建套件清单（保留上一版绑定），无头批处理拿非零退出码。
     /// </summary>
+    // 件 id 写 1 = ShowcasePieceId.CloudField（特性参数必须是常量，枚举强转不算，只能写字面量）；
+    // 该值被关卡数据 Assets/Data/Levels/_golden/cloud_walk.json 的 bakedPieces 冻结。
+    [SceneKitBaker("cloud_walk", 1, new[] { 1 },
+        modelPath: "Assets/Art/Models/SceneKit/CloudWalk.fbx",
+        prefabPath: "Assets/Art/Models/SceneKit/CloudWalk.prefab",
+        blenderSource: "tools/blender/scene/cloudsea/assemble_cloudsea.py")]
     public static class CloudSeaAssetBaker
     {
         const string LogTag = "[CloudSeaAssetBaker]";
+
+        /// <summary>套件键（= 类上特性第一个参数；也是 kit 资产的文件名，单套件重烘用）。</summary>
+        const string SuiteKey = "cloud_walk";
 
         /// <summary>Blender cloudsea kit 出库件（assemble_cloudsea.py 的 FBX 落点）。</summary>
         const string ModelPath = "Assets/Art/Models/SceneKit/CloudWalk.fbx";
@@ -85,9 +89,6 @@ namespace PirateCrew.EditorTools
 
         /// <summary>云端漫步材质资产目录（按名一材质一文件，重跑复用/更新，幂等）。</summary>
         const string MaterialFolder = "Assets/Art/Materials/CloudSea";
-
-        /// <summary>Battle 折叠载体（RuntimeSceneArt 现居其中；ScenePrefabCollapse 的折叠目标）。</summary>
-        const string BattleRigPath = "Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab";
 
         /// <summary>海面专用材质（Cloud_Sea_Surface；清澈透明水 shader，水色在材质上直接配）。</summary>
         const string SurfaceMaterialName = "Cloud_WaterSurface";
@@ -184,6 +185,16 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/烘焙/云端漫步场景件")]
         public static void BuildAll()
         {
+            SceneKitBakeRegistry.BuildOne(SuiteKey);
+        }
+
+        /// <summary>
+        /// 烘云端漫步套件本体：材质换装 → 出 prefab → 挂运行时组件 → 硬门禁 → 保存后口径复检。
+        /// 由装配链第 ③ 步的套件注册表反射调用（<c>public static void Bake()</c> 是注册表契约）；
+        /// 任何门禁失败都抛出，注册表据此不重建套件清单。
+        /// </summary>
+        public static void Bake()
+        {
             // Blender 出库后编辑器未必已导入（交互路径）；batchmode 启动自刷，这一步幂等兜底。
             AssetDatabase.Refresh();
 
@@ -221,22 +232,16 @@ namespace PirateCrew.EditorTools
                     problems.Add("prefab 保存失败：" + PrefabPath);
             }
 
-            // prefab 一旦覆盖落盘就必须复检 + 接线（材质阶段的软问题不拦这两步）：
-            // 覆盖保存后根 fileID 可能变，跳过接线反倒会把 BattleRig 的引用留成断链。
-            string wiredTo = null;
+            // prefab 一旦覆盖落盘就必须复检（材质阶段的软问题不拦这一步）。
             if (prefabSaved)
-            {
                 VerifySavedPrefab(problems);
-                wiredTo = WireRuntimeSceneArt(problems);
-            }
 
             AssetDatabase.SaveAssets();
 
             Debug.Log(LogTag + " 烘焙完成：renderer " + stats.Renderers + " 个（换装 " + stats.Swapped
                 + "）；材质 新建 " + stats.MaterialsCreated + " / 复用更新 " + stats.MaterialsUpdated
                 + " → " + MaterialFolder + "/；prefab → " + PrefabPath
-                + "；CloudSea 组件新增 " + stats.ComponentsAdded + " 个；场景引用落点："
-                + (wiredTo ?? "未写（见上方报错）") + "。");
+                + "；CloudSea 组件新增 " + stats.ComponentsAdded + " 个。");
 
             if (problems.Count > 0)
             {
@@ -913,116 +918,6 @@ namespace PirateCrew.EditorTools
             Debug.Log(LogTag + " 口径复检：" + total + " 个材质槽（物体 shader " + opaque
                 + " / 透明趟 " + transparent + " / 海面 " + clearWater + " / 海床 " + seabed
                 + " / 水下生态 " + underwater + "）。");
-        }
-
-        // ------------------------------------------------------------------
-        // 场景接线（折叠态写 BattleRig.prefab 本体；展开态回退 Battle 场景）
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// 把新 prefab 写进 <see cref="RuntimeSceneArt"/> 的 <c>cloudFieldPrefab</c>。
-        /// 返回接线落点描述（日志用）；失败时问题进 <paramref name="problems"/>、返回 null。
-        /// </summary>
-        static string WireRuntimeSceneArt(List<string> problems)
-        {
-            GameObject cloudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-            if (cloudPrefab == null)
-            {
-                problems.Add("接线失败：prefab 读不回 " + PrefabPath);
-                return null;
-            }
-
-            // ① 折叠态（现行契约）：组件居 BattleRig.prefab——写 prefab 本体，
-            //    场景保持纯实例、不长覆盖（见类头【接线写在哪】）。
-            GameObject rig = AssetDatabase.LoadAssetAtPath<GameObject>(BattleRigPath);
-            RuntimeSceneArt rigArt = rig != null ? rig.GetComponentInChildren<RuntimeSceneArt>(true) : null;
-            if (rigArt != null)
-            {
-                // 幂等：已指向则不改写（免得每次重跑都把整只 BattleRig.prefab 重新序列化一遍）。
-                // prefab 覆盖保存后根 fileID 若变了，旧引用读出来是 null，这里自然走改写分支。
-                if (ReadCloudFieldRef(rigArt) == cloudPrefab)
-                    return BattleRigPath + " / RuntimeSceneArt.cloudFieldPrefab（已指向，未改写）";
-
-                var contents = PrefabUtility.LoadPrefabContents(BattleRigPath);
-                try
-                {
-                    RuntimeSceneArt inside = contents.GetComponentInChildren<RuntimeSceneArt>(true);
-                    if (inside == null)
-                    {
-                        problems.Add("LoadPrefabContents(" + BattleRigPath + ") 里找不到 RuntimeSceneArt。");
-                        return null;
-                    }
-
-                    var so = new SerializedObject(inside);
-                    if (!SetPrefabRef(so, cloudPrefab, problems))
-                        return null;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                    PrefabUtility.SaveAsPrefabAsset(contents, BattleRigPath);
-                }
-                finally
-                {
-                    PrefabUtility.UnloadPrefabContents(contents);
-                }
-
-                // 读回验证：接线这类"默默不生效"的活，不读回等于没做。
-                RuntimeSceneArt verify = AssetDatabase.LoadAssetAtPath<GameObject>(BattleRigPath)
-                    .GetComponentInChildren<RuntimeSceneArt>(true);
-                if (ReadCloudFieldRef(verify) != cloudPrefab)
-                {
-                    problems.Add("BattleRig.prefab 接线读回验证失败：cloudFieldPrefab 未指向 " + PrefabPath);
-                    return null;
-                }
-                return BattleRigPath + " / RuntimeSceneArt.cloudFieldPrefab（已改写并读回验证）";
-            }
-
-            // ② 回退：展开态（折叠前的旧形态）——打开 Battle 场景找组件接线后存盘。
-            string battleScenePath = BuildScenes.PathOf("Battle");
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(battleScenePath) == null)
-            {
-                problems.Add("找不到接线承接体：" + BattleRigPath + " 与 "
-                    + battleScenePath + " 都没有 RuntimeSceneArt（先跑 BattleSceneSetup.BuildAll）。");
-                return null;
-            }
-
-            var scene = EditorSceneManager.OpenScene(battleScenePath, OpenSceneMode.Single);
-            RuntimeSceneArt sceneArt = Object.FindObjectOfType<RuntimeSceneArt>();
-            if (sceneArt == null)
-            {
-                problems.Add("Battle 场景里没有 RuntimeSceneArt（先跑 BattleSceneSetup.BuildAll）。");
-                return null;
-            }
-
-            if (ReadCloudFieldRef(sceneArt) == cloudPrefab)
-                return battleScenePath + " / RuntimeSceneArt.cloudFieldPrefab（已指向，未改写）";
-
-            var sceneSo = new SerializedObject(sceneArt);
-            if (!SetPrefabRef(sceneSo, cloudPrefab, problems))
-                return null;
-            sceneSo.ApplyModifiedPropertiesWithoutUndo();
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            return battleScenePath + " / RuntimeSceneArt.cloudFieldPrefab（已改写并存盘）";
-        }
-
-        static bool SetPrefabRef(SerializedObject so, GameObject prefab, List<string> problems)
-        {
-            SerializedProperty prop = so.FindProperty("cloudFieldPrefab");
-            if (prop == null)
-            {
-                problems.Add("RuntimeSceneArt 找不到序列化字段 cloudFieldPrefab（字段名漂移？）。");
-                return false;
-            }
-            prop.objectReferenceValue = prefab;
-            return true;
-        }
-
-        static Object ReadCloudFieldRef(RuntimeSceneArt sceneArt)
-        {
-            if (sceneArt == null)
-                return null;
-            var so = new SerializedObject(sceneArt);
-            SerializedProperty prop = so.FindProperty("cloudFieldPrefab");
-            return prop != null ? prop.objectReferenceValue : null;
         }
 
         // ------------------------------------------------------------------

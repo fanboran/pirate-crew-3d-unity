@@ -5,6 +5,7 @@ using System.IO;
 using PirateCrew.Battle;
 using PirateCrew.Battle.Levels;
 using PirateCrew.Core;
+using PirateCrew.Data;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace PirateCrew.ArtReview
     /// 战斗小地图**顶视底图**的播放器出图：命令行传 <c>-minimapOut &lt;绝对目录&gt;</c>（配
     /// <c>-minimapLevel &lt;关卡号&gt;</c>）启动播放器，本组件进 Battle 场景、等本关静态陈设
     /// 就绪后把场景从正上方渲成一帧平色缩略图（66×36 纹素，= 地图窗体内容区的艺术像素数），
-    /// 存 PNG 后自动退出。逐关跑一遍即得全套底图（协调者用 bash 循环 1..4）。
+    /// 存 PNG 后自动退出。按已登记的关卡号逐关跑一遍即得全套底图（协调者用 bash 循环）。
     ///
     /// 【为什么不实时渲染】地图窗体的定位是"顶视图缩略"——底图是静态的（场景陈设只在装配期
     /// 变化），动态的只有单位位置，单位由既有点位层表达（红/蓝点 + 死亡淡出）。运行时
@@ -79,10 +80,11 @@ namespace PirateCrew.ArtReview
             outDir = Path.GetFullPath(outDir);
 
             if (!CommandLineOptions.TryGetInt(ToolFlags.MinimapLevel, out int level)
-                || level < ShowcaseLevels.FirstLevel || level > ShowcaseLevels.LastLevel)
+                || !LevelAssetLibrary.TryGetLevel(level, out _))
             {
-                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 需要 -minimapLevel <"
-                    + ShowcaseLevels.FirstLevel + ".." + ShowcaseLevels.LastLevel + ">（样板关号）。");
+                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 需要 -minimapLevel <关卡号>"
+                    + "（已登记的关卡号：" + LevelAssetLibrary.MinLevelNumber + ".."
+                    + LevelAssetLibrary.MaxLevelNumber + "）。");
                 Application.Quit(1);
                 return;
             }

@@ -17,8 +17,8 @@ namespace PirateCrew.Battle.Tests
     ///
     /// 【它多验了什么（无头侧验不到的）】
     ///   ① 手写/generated 的 `.asset` YAML 真能被 Unity 反序列化成 <see cref="LevelDefinition"/> /
-    ///   ② <c>Resources.Load("LevelCatalog")</c> 能取到清单，且清单把 3 张关卡资产全带进来
-    ///      （**世界图 0 张**：八张世界图 101–108 已删除待重做；现役三关号 1–3 连续）；
+    ///   ② <c>Resources.Load("LevelCatalog")</c> 能取到清单，且清单把资产目录里的**全部**关卡资产带进来
+    ///      （清单条数与 <c>AssetDatabase</c> 找到的关卡资产数自洽比较，不写死关数）；
     ///   ③ 校验器（<see cref="PirateCrew.EditorTools.LevelAssetValidator"/>）在同一批资产上零错误。
     ///
     /// 跑法：Test Runner → EditMode；无头见 docs/项目/工业级重构总纲.md §5。
@@ -36,7 +36,11 @@ namespace PirateCrew.Battle.Tests
                 "Resources.Load(\"" + LevelAssetSchema.CatalogResourcePath + "\") 取不到清单——"
                 + "清单必须落在 Assets/Data/Levels/Resources/ 下才会进构建包");
 
-            Assert.That(catalog.Levels.Count, Is.EqualTo(3), "清单里的关卡数不对（现役三关，关卡号 1–3）");
+            int levelAssets = AssetDatabase.FindAssets("t:LevelDefinition", new[] { LevelsFolder }).Length;
+            Assert.That(levelAssets, Is.GreaterThan(0),
+                "关卡资产目录里没有任何关卡资产——门禁拒绝空跑");
+            Assert.That(catalog.Levels.Count, Is.EqualTo(levelAssets),
+                "清单里的关卡数应等于资产目录里的关卡资产数（新增关卡要登记进 LevelCatalog）");
 
             for (int i = 0; i < catalog.Levels.Count; i++)
                 Assert.That(catalog.Levels[i], Is.Not.Null, "清单 levels[" + i + "] 是空引用");
@@ -47,7 +51,7 @@ namespace PirateCrew.Battle.Tests
         {
             int checkedAssets = 0;
 
-            // 世界图：资产反序列化出的载荷必须与 golden JSON 解析出的载荷逐字段一致
+            // 关卡资产：反序列化出的载荷必须与 golden JSON 解析出的载荷逐字段一致
             // （字段顺序/名字对不上、m_Script guid 指错脚本，都会在这里现形）。
             string[] levelGuids = AssetDatabase.FindAssets("t:LevelDefinition", new[] { LevelsFolder });
             for (int i = 0; i < levelGuids.Length; i++)
@@ -66,10 +70,11 @@ namespace PirateCrew.Battle.Tests
                 checkedAssets++;
             }
 
-            // 计数 = 上面两轮循环各自找到的资产数：0 张世界图 + 3 张关卡 = 3
-            //（世界图 101–108 已删除待重做；关卡 2 已删除、原第 4 关已并入第 3 关，不参与计数；
-            //  关卡号不连续不影响这里——它只数文件）。
-            Assert.That(checkedAssets, Is.EqualTo(3), "应有 0 张世界图 + 3 张关卡资产");
+            // 计数 = 上面循环实际对过的资产数：必须等于资产目录里的关卡资产数，且非空
+            //（0 == 0 的空跑不能算绿灯）。
+            Assert.That(levelGuids.Length, Is.GreaterThan(0), "关卡资产目录里没有任何关卡资产");
+            Assert.That(checkedAssets, Is.EqualTo(levelGuids.Length),
+                "应逐个对过资产目录里的全部关卡资产");
         }
 
         [Test]

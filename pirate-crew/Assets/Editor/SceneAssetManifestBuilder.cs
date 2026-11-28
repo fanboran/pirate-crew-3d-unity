@@ -47,7 +47,7 @@ namespace PirateCrew.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/CloudField.prefab", Origin = "programmatic",
                 Source = "PixelartLevelPilotSetup 的像素试点云场样件（LowpolyStageBuilder.BuildCloudField, Seed=26091401）" },
             new UpstreamEntry { PathInModels = "SceneKit/Baked", Origin = "programmatic",
-                Source = "SceneArtBaker 烘焙网格资产（被同目录 prefab 引用，不单独摆放）" },
+                Source = "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
 
             // ---- SceneKit：第 1 关云场岛体（C# 程序化几何的 Blender 忠实翻译，观感与 C# 版一致）----
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.fbx", Origin = "handmade",

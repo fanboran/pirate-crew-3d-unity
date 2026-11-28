@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Battle.Levels;
 using PirateCrew.Data;
+using PirateCrew.SceneArt;
 using UnityEditor;
 using UnityEngine;
 
@@ -17,7 +18,9 @@ namespace PirateCrew.EditorTools
     ///   ③ 语义层：连通性 / 出生点落位 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
     ///      站位是否在实心格 / 编成双方非空——规则体在 <see cref="LevelAssetRules"/>，
     ///      与内容门禁测试（<c>Assets/Tests/Battle/LevelAssetTests.cs</c>）**共用同一份实现**；
-    ///   ④ 尺度：【告警】双方出生质心间距超 120u（提案/待定的平衡口径，不阻断）。
+    ///   ④ 尺度：【告警】双方出生质心间距超 120u（提案/待定的平衡口径，不阻断）；
+    ///   ⑤ 套件层：<see cref="LevelSceneKitCatalog"/> 的结构自检、件 prefab 非空、
+    ///      每关每个摆位件都能按「关卡号 + 件 id」解析到 prefab（套件清单只读，不在校验里重建）。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/关卡/校验关卡资产
@@ -59,7 +62,7 @@ namespace PirateCrew.EditorTools
             /// <summary>【告警】项（提案/待定的平衡口径，不阻断）。</summary>
             public readonly List<string> Warnings = new List<string>();
 
-            /// <summary>一句话摘要（资产张数）。</summary>
+            /// <summary>一句话摘要（关卡张数 / 登记张数 / 套件数）。</summary>
             public string Summary;
         }
 
@@ -81,6 +84,7 @@ namespace PirateCrew.EditorTools
             // ---- 关卡 ----
             var registeredAssetNames = new HashSet<string>();
             var seenNames = new HashSet<string>();
+            var payloads = new List<LevelAssetPayload>();
             string[] levelGuids = AssetDatabase.FindAssets("t:LevelDefinition", new[] { LevelsFolder });
             for (int i = 0; i < levelGuids.Length; i++)
             {
@@ -90,6 +94,7 @@ namespace PirateCrew.EditorTools
                     continue;
 
                 LevelAssetPayload payload = asset.Data;
+                payloads.Add(payload);
                 string name = payload.assetName;
                 if (string.IsNullOrEmpty(name))
                 {
@@ -123,9 +128,63 @@ namespace PirateCrew.EditorTools
                 }
             }
 
+            // ---- 场景套件（结构与摆位件覆盖）----
+            int kitCount = SceneKitChecks(errors, payloads);
+
             report.Summary = string.Format(
-                "关卡 {0} 张；登记 {1} 张关卡", seenNames.Count, registeredAssetNames.Count);
+                "关卡 {0} 张；登记 {1} 张关卡；套件 {2} 个",
+                seenNames.Count, registeredAssetNames.Count, kitCount);
             return report;
+        }
+
+        /// <summary>
+        /// 场景套件检查：清单结构（<see cref="LevelSceneKitRules.Problems"/>）、件的 prefab 是否为空、
+        /// 以及每关每个摆位件能否按「关卡号 + 件 id」解析到 prefab。
+        /// **只读**：清单资产不存在时报错，不顺手创建（校验器不该有副作用；创建/重建走套件烘焙菜单）。
+        /// 返回清单里的套件数（读不到时为 0），供摘要使用。
+        /// </summary>
+        static int SceneKitChecks(List<string> errors, List<LevelAssetPayload> payloads)
+        {
+            LevelSceneKitCatalog kitCatalog =
+                AssetDatabase.LoadAssetAtPath<LevelSceneKitCatalog>(LevelSceneKitCatalog.AssetPath);
+            if (kitCatalog == null)
+            {
+                errors.Add("缺套件清单 " + LevelSceneKitCatalog.AssetPath
+                    + "（跑「PirateCrew/烘焙/套件注册表（全部重烘）」重建）");
+                return 0;
+            }
+
+            List<LevelSceneKitData> dataSet = kitCatalog.DataSet();
+            errors.AddRange(LevelSceneKitRules.Problems(dataSet));
+            for (int k = 0; k < dataSet.Count; k++)
+            {
+                LevelSceneKitData kit = dataSet[k];
+                if (kit.pieces == null)
+                    continue;
+                for (int i = 0; i < kit.pieces.Count; i++)
+                {
+                    if (kit.pieces[i].prefab == null)
+                        errors.Add("套件 " + kit.suiteKey + "：件 " + kit.pieces[i].pieceId + " 的 prefab 为空");
+                }
+            }
+
+            for (int l = 0; l < payloads.Count; l++)
+            {
+                LevelAssetPayload payload = payloads[l];
+                if (payload.bakedPieces == null)
+                    continue;
+                for (int p = 0; p < payload.bakedPieces.Count; p++)
+                {
+                    BakedPieceEntry piece = payload.bakedPieces[p];
+                    if (!kitCatalog.TryFindPiece(payload.levelNumber, piece.pieceId, out _))
+                    {
+                        errors.Add("关卡 " + payload.levelNumber + "（" + payload.assetName + "）的摆位件 "
+                            + piece.pieceId + "（" + piece.instanceName + "）在套件清单里没有可用的 prefab");
+                    }
+                }
+            }
+
+            return dataSet.Count;
         }
 
         /// <summary>golden JSON 存在 + 资产正文 == golden JSON 的确定性渲染。</summary>

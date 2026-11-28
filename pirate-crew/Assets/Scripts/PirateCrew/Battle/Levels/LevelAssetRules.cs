@@ -176,12 +176,14 @@ namespace PirateCrew.Battle.Levels
 
             problems.AddRange(WeaponProblems(tag, "空投池", payload.airdropPool));
 
-            // 摆件：件 id 必须在已登记的枚举范围内；实例名非空。
+            // 摆件：件 id 是正整数，实例名非空。件 id 在关卡内唯一（同一关卡里一个 id 只对应一个 prefab）
+            // 以及它能否解析到 prefab，属资产层判据——本类不查；解析覆盖由套件清单门禁
+            // （SceneKitBakeRegistry.Verify）按「关卡号 + 件 id」逐件复检。
             for (int i = 0; i < payload.bakedPieces.Count; i++)
             {
                 BakedPieceEntry piece = payload.bakedPieces[i];
-                if (!System.Enum.IsDefined(typeof(SceneArt.ShowcasePieceId), piece.pieceId))
-                    problems.Add(tag + "摆件 #" + i + " 的 pieceId " + piece.pieceId + " 未在 ShowcasePieceId 登记");
+                if (piece.pieceId <= 0)
+                    problems.Add(tag + "摆件 #" + i + " 的 pieceId " + piece.pieceId + " 非法（件 id 应为正整数）");
                 if (string.IsNullOrEmpty(piece.instanceName))
                     problems.Add(tag + "摆件 #" + i + " 缺 instanceName");
             }

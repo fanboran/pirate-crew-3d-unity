@@ -71,6 +71,41 @@ namespace PirateCrew.Data
             }
         }
 
+        /// <summary>
+        /// 已加载关卡里的最小关卡号（库里没有关卡时为 0）。需要「现役关卡号范围」的调用方按它和
+        /// <see cref="MaxLevelNumber"/> 取值，不写死常量——范围跟着库里的关卡走。
+        /// </summary>
+        public static int MinLevelNumber
+        {
+            get
+            {
+                EnsureLoaded();
+                int min = int.MaxValue;
+                for (int i = 0; i < _levels.Count; i++)
+                {
+                    if (_levels[i].levelNumber < min)
+                        min = _levels[i].levelNumber;
+                }
+                return min == int.MaxValue ? 0 : min;
+            }
+        }
+
+        /// <summary>已加载关卡里的最大关卡号（库里没有关卡时为 0）。</summary>
+        public static int MaxLevelNumber
+        {
+            get
+            {
+                EnsureLoaded();
+                int max = int.MinValue;
+                for (int i = 0; i < _levels.Count; i++)
+                {
+                    if (_levels[i].levelNumber > max)
+                        max = _levels[i].levelNumber;
+                }
+                return max == int.MinValue ? 0 : max;
+            }
+        }
+
         /// <summary>按关卡号取关卡载荷。</summary>
         public static bool TryGetLevel(int levelNumber, out LevelAssetPayload payload)
         {

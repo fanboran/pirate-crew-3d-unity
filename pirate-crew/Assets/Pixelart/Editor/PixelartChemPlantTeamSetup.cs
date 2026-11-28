@@ -13,13 +13,13 @@ namespace PirateCrew.EditorTools
     /// `Assets/Art/Models/SceneKit/ChemPlant.fbx`（六件并行分件式 kit，
     /// `tools/blender/scene/chemplant/` 的 `assemble_chemplant.py` 产出）摆进
     /// <see cref="PixelartLevelScene"/> 的取景口径里，烘出 `Assets/Scenes/Pixelart/PixelartChemPlantTeam.unity`，
-    /// 供播放器出图链（`-pixelartOut -pixelartLevel 5`）产**实机管线成图**。
+    /// 供播放器出图链（`-pixelartOut -pixelartLevel 202`）产**实机管线成图**。
     ///
     /// 【与 `PixelartChemPlantSetup`（单文件版）的关系】两套是同一主题的两条并行路线，共用：
     /// 像素路径装配机制（<see cref="PixelartStageKit"/>）、取景表（<see cref="PixelartLevelScene"/>）、
     /// 出图链（`PlayerArtCapture` 的 `-pixelartOut -pixelartLevel N`）。差别只有**模型来源与场景名**：
     /// 本文件吃 `SceneKit/ChemPlant.fbx`（6 节点 / 18 槽 / 223,240 三角面 / 56×40 m 场地），
-    /// 场景名 `PixelartChemPlantTeam`（关卡号 5 = 取景表里本文件新增的那一行）。
+    /// 场景名 `PixelartChemPlantTeam`（美术试点号 202 = 取景表里本文件的那一行）。
     ///
     /// 【材质的唯一配方】逐个 `Kit_` 槽调 <see cref="PixelartStageKit.EnsureMaterial"/>——与游戏内
     /// 物体材质同一条配方（`PostLineToonLit` shader + 3 档色带 + 描边），色值镜像
@@ -40,8 +40,8 @@ namespace PirateCrew.EditorTools
 
         const string ModelPath = "Assets/Art/Models/SceneKit/ChemPlant.fbx";
 
-        /// <summary>取景表里的关卡号（本文件往 `PixelartLevelScene` 新增的那一行）。</summary>
-        const int LevelNumber = 4;
+        /// <summary>取景表里的关卡号（本文件对应的美术试点行）。</summary>
+        const int LevelNumber = 202;
 
         /// <summary>场外地面替身的缩放（Plane 是 10 m 见方 ⇒ 20 = 200 m 见方）。</summary>
         const float GroundPlaneScale = 20f;

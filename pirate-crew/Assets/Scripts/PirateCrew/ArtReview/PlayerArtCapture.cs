@@ -104,9 +104,8 @@ namespace PirateCrew.ArtReview
                 outDir = pixelartOut;
                 PixelartMode = true;
                 // 【拍哪个场景】默认 `PixelartPilot`（图元几何，验机制）；加 `-pixelartLevel N`
-                // 改拍该关的关卡试点场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
-                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及世界图 101–108
-                // （世界图号段有意不连续——1–33 是原版转写关卡号）。
+                // 改拍取景表里第 N 号场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
+                // N 的号段规则以 `PixelartLevelScene` 为准（可玩关卡号 = 关卡号；美术试点另占号段）。
                 // 两个档共用同一条采集流程与同一个判据脚本，只有场景名/构图中心/档位前缀不同。
                 if (CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level))
                 {
@@ -118,7 +117,7 @@ namespace PirateCrew.ArtReview
                     else
                     {
                         global::PirateCrew.Core.Log.Error("[PlayerArtCapture] -pixelartLevel " + level
-                            + " 不在取景表里（现存样板关 1–4、世界图 101–108）——回落到关卡 "
+                            + " 不在取景表里（号段规则见 PixelartLevelScene）——回落到关卡 "
                             + PixelartDefaultLevel + "。");
                         if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
                         {
@@ -161,7 +160,7 @@ namespace PirateCrew.ArtReview
             outDir = Path.GetFullPath(outDir);
 
             if (CommandLineOptions.TryGetInt(ToolFlags.ArtReviewLevel, out int levelArg)
-                && levelArg >= 1 && levelArg <= SceneArt.ShowcaseLevels.LastLevel)
+                && global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(levelArg, out _))
             {
                 ArtReviewCaptureOverride.LevelNumber = levelArg;
             }
@@ -348,6 +347,9 @@ namespace PirateCrew.ArtReview
             };
         }
 
+        /// <summary>化工厂单文件版取景行的场景名（美术试点段里唯一需要整场总览的一行，场地 68×48 m）。</summary>
+        const string ChemPlantSingleSceneName = "PixelartChemPlant";
+
         /// <summary>
         /// 关卡档位表（真实内容）：三档取景 + 一张抖动态，档位名前缀 = `pl<关卡号>`。
         ///
@@ -360,11 +362,12 @@ namespace PirateCrew.ArtReview
         {
             string p = view.ShotPrefix;
 
-            // 世界图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
+            // 世界图段（101–199）额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
             // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
+            // 现役取景表没有这段的行（世界图待重做）；美术试点段（201–299）不走本分支。
             // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
             // 默认的 wide/mid/close 一律 32/14/7 m（人物为锚，与样板关同尺度，见取景表类头）。
-            if (view.LevelNumber >= 101)
+            if (view.LevelNumber >= 101 && view.LevelNumber < PixelartLevelScene.ArtPilotMinLevel)
             {
                 return new (string, float, float, int, float)[]
                 {
@@ -376,12 +379,12 @@ namespace PirateCrew.ArtReview
                 };
             }
 
-            // 【第 3 关（废弃化工厂）多一张整场总览】本关场地 68×48 m，是样板关竞技场（40×30）的 2.7 倍，
-            // wide 的 32 m 可见高只盖住约三分之一——判"整场观感"不够用。它同时又**没有玩法数据**
-            // （不是可玩关卡，内容是一件手作总装件），不受"人物为锚、横向比观感"那条口径的约束，
+            // 【化工厂单文件版多一张整场总览】这行场地 68×48 m，是样板关竞技场（40×30）的 2.7 倍，
+            // wide 的 32 m 可见高只盖住约三分之一——判"整场观感"不够用。它又**没有玩法数据**
+            // （美术试点，内容是一件手作总装件），不受"人物为锚、横向比观感"那条口径的约束，
             // 故单开一张：可见高 58 m ≈ 0.85 × 场地长边（68 m），整场地进画面。
             // 场地尺度出处：tools/blender/scene/chemplant/README.md 的 STAT 实测表。
-            if (view.LevelNumber == 3)
+            if (view.SceneName == ChemPlantSingleSceneName)
             {
                 return new (string, float, float, int, float)[]
                 {
@@ -471,7 +474,8 @@ namespace PirateCrew.ArtReview
             // 单位 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
             // 不写死数字——某关改了编成而这里没跟，出图会缺人却看不出来。
             int expectedCrews = 2;
-            if (levelMode)
+            // 美术试点行没有关卡资产，人数以该试点场景自己摆的为准，不按关卡资产估。
+            if (levelMode && PixelartLevelViewCache.Kind != PixelartLevelScene.Kind.ArtPilot)
             {
                 expectedCrews = 0;
                 if (global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))

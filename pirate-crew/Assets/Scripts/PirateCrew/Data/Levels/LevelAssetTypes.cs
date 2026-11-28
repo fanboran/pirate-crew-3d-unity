@@ -144,14 +144,14 @@ namespace PirateCrew.Data
     }
 
     /// <summary>
-    /// 一件烘焙陈设的摆位（样板关：云场 / 岛壳 / 落水危险虚线）。
-    /// <see cref="pieceId"/> 是 <c>SceneArt.ShowcasePieceId</c> 的整数值——Data 层不认识 SceneArt 枚举，
-    /// 由 SceneArt 侧做一次显式转换（避免 Data → SceneArt 的反向依赖）。
+    /// 一件烘焙陈设的摆位（件 id + 世界摆位）。
+    /// <see cref="pieceId"/> 只是件 id：Data 层不认识 SceneArt 的套件与 prefab，解析到 prefab
+    /// 由 SceneArt 侧查套件清单完成（避免 Data → SceneArt 的反向依赖）。
     /// </summary>
     [Serializable]
     public struct BakedPieceEntry
     {
-        /// <summary>件种类（= <c>(int)ShowcasePieceId</c>）。</summary>
+        /// <summary>件 id（正整数，关卡内唯一；经套件清单解析到 prefab）。</summary>
         public int pieceId;
 
         /// <summary>实例名（层级可读性，非逻辑键）。</summary>

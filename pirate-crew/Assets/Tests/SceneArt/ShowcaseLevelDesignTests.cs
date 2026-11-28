@@ -9,18 +9,24 @@ namespace PirateCrew.SceneArt.Tests
     /// <summary>
     /// 样板关**设计契约测试**（关卡制作管线阶段 2 门禁：R 规则的可测项落成用例）。
     /// 设计真源 = docs/设计/关卡/NN-*.md；这里钉住「数据层 ↔ 设计文档」不无声分叉——
-    /// 改设计先改文档，再改 ShowcaseLevels，然后让这里的断言跟着新口径走。
-    /// 规则出处：docs/设计/关卡/设计语言.md §4（R1-R18）。
+    /// 改设计先改文档，再改关卡资产（golden JSON），然后让这里的断言跟着新口径走。
+    /// 规则出处：docs/设计/关卡/00-管线与设计语言.md 与各关设计文档。
     /// </summary>
     public class ShowcaseLevelDesignTests
     {
         /// <summary>
-        /// 现存样板关号（现役三关 1–3 连续）。这里仍写**显式清单**而不是
-        /// <c>FirstLevel..LastLevel</c> 的连续区间：区间会在数据出现空号时取到空数据（抛异常），
-        /// 而"遍历数据源里现存的关"会让数据源整片缺失时循环体一次都不跑、门禁变成空跑绿灯。
-        /// 显式清单两者都避开：缺哪关就红在哪关。
+        /// 数据源里现存的关卡号（从 <see cref="LevelAssetLibrary.Levels"/> 派生：新增一关不必改本文件）。
+        /// 空库当场判红——遍历派生名单的用例在空数据源下会一次都不跑，门禁就成了空跑绿灯。
         /// </summary>
-        static readonly int[] ExistingLevels = { 1, 2, 3 };
+        static int[] ExistingLevels()
+        {
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
+            var numbers = new int[levels.Count];
+            for (int i = 0; i < levels.Count; i++)
+                numbers[i] = levels[i].levelNumber;
+            return numbers;
+        }
 
         // ------------------------------------------------------------------
         // 硬门禁：站位 / 难度旋钮（全关普查）
@@ -29,10 +35,11 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void AllLevels_EverySpawn_OnSolidGround()
         {
-            // R2 引申：出生点必须落在实心格上（否则开局悬空/落水，"开局就是靶子"都不算）。
-            for (int l = 0; l < ExistingLevels.Length; l++)
+            // 出生点落位：必须落在实心格上（否则开局悬空/落水，"开局就是靶子"都不算）。
+            int[] levels = ExistingLevels();
+            for (int l = 0; l < levels.Length; l++)
             {
-                int level = ExistingLevels[l];
+                int level = levels[l];
                 LevelData data = ShowcaseLevels.BuildLevelData(level).Value;
                 HeightfieldGrid grid = ShowcaseLevels.BuildLogicGrid(level);
 
@@ -53,9 +60,10 @@ namespace PirateCrew.SceneArt.Tests
         public void EnemyLuck_FollowsPerLevelCurve()
         {
             // 关间难度曲线（设计文档 README curve 块）：蓝方按关卡号取档；红方（玩家）恒 5。
-            for (int l = 0; l < ExistingLevels.Length; l++)
+            int[] levels = ExistingLevels();
+            for (int l = 0; l < levels.Length; l++)
             {
-                int level = ExistingLevels[l];
+                int level = levels[l];
                 LevelData data = ShowcaseLevels.BuildLevelData(level).Value;
                 for (int i = 0; i < data.Units.Count; i++)
                 {
@@ -68,8 +76,8 @@ namespace PirateCrew.SceneArt.Tests
         }
 
         /// <summary>
-        /// 蓝方 luck 按**关卡号**取值。设计难度曲线原是 1/2/5 三档，其中 2 属旧第 2 关「碎岛雨」
-        /// （2026-09-22 连资产删除）——现役三关只剩 1（云端漫步）与 5（其余两关）两档。
+        /// 蓝方 luck 按**关卡号**取值（难度曲线档位）：第 1 关教学档 = 1，其余 = 5。
+        /// **新关默认 5**，要别的档位才改这里（在下方 switch 加一个 case）。
         /// 这里按键取而不是「下标 = 关卡号 - 1」：关卡号与 curve 档位是两张表，不能互相推。
         /// </summary>
         static int ExpectedBlueLuck(int level)
@@ -77,25 +85,22 @@ namespace PirateCrew.SceneArt.Tests
             switch (level)
             {
                 case 1: return 1;   // 云端漫步（教学）
-                case 2: return 5;   // 天空之岛（考核）
-                case 3: return 5;   // 废弃化工厂（同档；难度靠大场地 + 掩体做区分）
-                default: return 5;  // 新增关卡需同时登记 curve 档位
+                default: return 5;  // 天空之岛 / 废弃化工厂 / 新增关卡默认同档
             }
         }
 
         // ------------------------------------------------------------------
-        // L1 云端漫步：教学关尺度（R18 意译）
+        // L1 云端漫步：教学关尺度
         // ------------------------------------------------------------------
 
         [Test]
         public void L01_CloudHeights_SevenTiers_MaxFifteenBlocks()
         {
-            // 云场高度档：内 5 坛 {5,9,13,15} 块（y2.5/4.5/6.5/7.5，高低错落的美术方向，用户裁决）
-            // + 第二环 6 朵（照云田视觉补可站面）。【前排防遮挡】45° 机位视线朝 +x+z：东北朵
-            // 必须 ≤y2.5（蓝队长站位 y2.5 的视线走廊全程最低触及 y2.75），与内坛共用 2.5 档；
-            // 16 块档在正南深处朵（视线后方）。高度档集 **9 档**（slot0 与内坛共用 2.5，
-            // 10 档不可达）。布局裁决见 tools/blender/scene/islands/translate_cloudfield.py；
-            // 偏离 R18 的 ≤2 层基准，此处在测试里钉住实际档位防漂移。
+            // 云场高度档：现役第 1 关是「7 座云台 + 连续浅海」的微缩场景，台面顶
+            // y2.5/3/4.5/5.5/6/6.5/7.5 各一档，共 7 档（= 5–15 块）。布局真源是
+            // `tools/blender/scene/cloudsea/cloudsea_common.py` 的 `PLATFORMS`，关卡高度场由
+            // `tools/level-design/rebuild_cloudsea_terrain.py` 从同一份 PLATFORMS 生成；
+            // 这里钉住实际档位防漂移。
             HeightfieldGrid grid = ShowcaseLevels.BuildLogicGrid(1);
             int min = int.MaxValue, max = int.MinValue;
             var tiers = new HashSet<int>();
@@ -132,7 +137,7 @@ namespace PirateCrew.SceneArt.Tests
                 solid++;
             });
 
-            Assert.GreaterOrEqual(solid, 36, "大岛面积 ≥9 人 ×4 格（R2）");
+            Assert.GreaterOrEqual(solid, 36, "大岛面积 ≥9 人 ×4 格（出生点落位余量）");
             Assert.GreaterOrEqual(tiers.Count, 2,
                 "岛面只有一档 = 逐格高度没生效（穹顶没烘进 LevelData，退回了平顶？）");
         }

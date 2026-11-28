@@ -70,7 +70,7 @@ namespace PirateCrew.SceneArtBake.Tests
             int clouds = 0;
             for (int i = 0; i < placements1.Count; i++)
             {
-                if (placements1[i].Piece == ShowcasePieceId.CloudField)
+                if (placements1[i].PieceId == (int)ShowcasePieceId.CloudField)
                 {
                     clouds++;
                     Assert.AreEqual(

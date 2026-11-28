@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using PirateCrew.Core;
+using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 
 namespace PirateCrew.EditorTools.BuildSystem
@@ -74,21 +75,24 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string PixelartAssetInspect = "PixelartAssetInspect";
 
         /// <summary>
-        /// 关卡像素化试点场景（三个样板关的真实内容走本路径）：开发/测试专用，**不进发行包**。
-        /// 它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，装配器见
-        /// <c>PixelartLevelPilotSetup</c>，取景口径见 <c>PixelartLevelScene</c>；
-        /// 只影响观感裁决与宣传图，不影响主战斗场景。
+        /// 关卡像素化试点场景（取景表的全部行：可玩关卡试点 + 美术试点）：开发/测试专用，**不进发行包**。
+        /// 名字与顺序取自 <see cref="PixelartLevelScene.All"/>（唯一真源，本文件不手抄）——
+        /// 取景表加一行就自动进本表。它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，
+        /// 装配器按用途分：可玩段走 <c>PixelartLevelPilotSetup</c>，美术试点走各自的
+        /// <c>PixelartChemPlant*Setup</c>；只影响观感裁决与宣传图，不影响主战斗场景。
+        /// 【世界图试点场景】关卡 101–108 的世界图已删除待重做；重做时在取景表补行即可自动进入本表
+        /// （出图链按场景名 LoadScene，必须进**播放器**场景集）。
         /// </summary>
-        public static readonly string[] PixelartLevelScenes =
+        public static readonly string[] PixelartLevelScenes = PixelartLevelSceneNames();
+
+        static string[] PixelartLevelSceneNames()
         {
-            "PixelartCloud",        // 关卡 1 云端漫步
-            "PixelartSkyIsland",    // 关卡 2 天空之岛
-            "PixelartChemPlant",    // 关卡 3 废弃化工厂（提案/待定：美术件试点，尚未接玩法数据）
-            "PixelartChemPlantTeam",// 废弃化工厂·六件并行版（历史试点）
-            "PixelartChemPlantMerged",// 废弃化工厂·两关合并版（现役第 3 关的美术件）
-            // 【世界图试点场景：当前清单为空】关卡 101–108 的世界图已删除待重做；
-            // 重做后把场景名补回这里（出图链按场景名 LoadScene，必须进**播放器**场景集）。
-        };
+            PixelartLevelScene.View[] views = PixelartLevelScene.All;
+            var names = new string[views.Length];
+            for (int i = 0; i < views.Length; i++)
+                names[i] = views[i].SceneName;
+            return names;
+        }
 
         /// <summary>
         /// 发行场景集（顺序即包内 index，必须 <c>[0] = Bootstrapper</c>）。

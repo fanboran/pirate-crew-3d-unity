@@ -19,9 +19,9 @@ namespace PirateCrew.Battle.Tests
     ///   ① 载体一致性：`Assets/Data/**/*.asset` 的正文 == golden JSON 经同一写出器渲染的正文
     ///      （逐字节；行尾归一化）。它保证"资产是唯一真源"这句话可机器复核，而不是口号。
     ///   ② 数据自洽/玩法硬约束：<see cref="LevelAssetRules"/>（与编辑器校验器同一份实现）。
-    ///   ③ **语义零漂移**：下面两张冻结期望值表是手抄自迁移前的 C# 目录表
+    ///   ③ **语义零漂移**：下面这张冻结期望值表是手抄自迁移前的 C# 目录表
     ///      （`ShowcaseLevels.cs`，迁移后只存在于 git 历史）。
-    ///      它们独立于资产与 golden JSON——即使有人用漂移过的数据重跑迁移器，
+    ///      这张表独立于资产与 golden JSON——即使有人用漂移过的数据重跑迁移器，
     ///      这里也会红。改关卡内容属于设计裁决，必须同时更新这张表和 golden JSON。
     /// </summary>
     public class LevelAssetTests
@@ -33,10 +33,11 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void GoldenJson_ExistsForEveryAsset()
         {
+            string[] names = LevelAssetNames();
             string dataRoot = DataRootPath();
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                string path = LevelGolden(dataRoot, LevelAssetNames[i]);
+                string path = LevelGolden(dataRoot, names[i]);
                 Assert.That(File.Exists(path), Is.True, "缺 golden JSON：" + path);
             }
         }
@@ -44,19 +45,20 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Assets_MatchGoldenJson_ByteForByte()
         {
+            string[] names = LevelAssetNames();
             string dataRoot = DataRootPath();
             int checkedFiles = 0;
 
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                string name = LevelAssetNames[i];
+                string name = names[i];
                 LevelAssetPayload payload = ReadLevelPayload(dataRoot, name);
                 string expected = LevelAssetYaml.WriteLevel(payload, name, LevelScriptGuid());
                 AssertSameText(dataRoot + "/Levels/" + name + ".asset", expected);
                 checkedFiles++;
             }
 
-            Assert.That(checkedFiles, Is.EqualTo(LevelAssetNames.Length));
+            Assert.That(checkedFiles, Is.EqualTo(names.Length));
         }
 
         /// <summary>
@@ -66,9 +68,10 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void GoldenJson_RoundTripIsStable()
         {
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            string[] names = LevelAssetNames();
+            for (int i = 0; i < names.Length; i++)
             {
-                string name = LevelAssetNames[i];
+                string name = names[i];
                 string first = LevelAssetJson.Write(ReadLevelPayload(DataRootPath(), name));
                 LevelAssetPayload again = LevelAssetJson.ReadLevel(first);
                 Assert.That(again, Is.Not.Null, name + " 回读失败");
@@ -118,7 +121,7 @@ namespace PirateCrew.Battle.Tests
         /// 这两条通道由 <c>LevelAssetLibrary</c> 自己选（<c>Resources.Load</c> 是原生 ECall，
         /// 脱离 Unity 运行时必抛 <c>SecurityException</c>），所以期望值随环境而变，用
         /// <c>UNITY_EDITOR</c> 区分——EditMode 测试定义它，无头验证台不定义。
-        /// 断言强度不变：两条通道都必须给出**与目录表一致**的关卡数（现役三关号 1–3 连续）。
+        /// 断言强度不变：两条通道都必须给出**非空**的关卡集合（空库 = 数据没装上，判红）。
         /// </summary>
         [Test]
         public void Library_LoadedFrom_MatchesEnvironment_WithCatalogCounts()
@@ -133,25 +136,33 @@ namespace PirateCrew.Battle.Tests
             Assert.That(LevelAssetLibrary.LoadedFrom, Is.EqualTo(LevelAssetLibrary.Source.GoldenJson),
                 "无头验证台读的应是 golden JSON：" + LevelAssetLibrary.Diagnostic);
 #endif
-            Assert.That(levels, Is.EqualTo(LevelAssetNames.Length));
+            Assert.That(levels, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
         }
 
         /// <summary>
         /// golden JSON 兜底通道**单独**钉一遍，两条环境都跑：强制跳过 Unity 资产清单后，
-        /// 数据必须仍能凑齐与目录表一致的关卡数，且与清单里的语义一致（条数对不上即红）。
+        /// 数据必须仍能凑齐同一批关卡（按资产名比对；空集合直接判红）。
         /// 没有这条，兜底通道就只在无头环境被间接覆盖，Unity 侧坏了没人知道。
         /// </summary>
         [Test]
         public void Library_ForcedGoldenJson_YieldsSameContentAsCatalog()
         {
+            var catalogNames = new HashSet<string>();
+            for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
+                catalogNames.Add(LevelAssetLibrary.Levels[i].assetName);
+            Assert.That(catalogNames, Is.Not.Empty, "资产清单通道读到的关卡集合为空——门禁拒绝空跑");
+
             LevelAssetLibrary.ForceGoldenJsonOnly(true);
             try
             {
-                int levels = LevelAssetLibrary.Levels.Count;
+                // 先读一次关卡列表触发懒加载，来源才有意义（刚重置、未加载时来源是 None）。
+                var goldenNames = new HashSet<string>();
+                for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
+                    goldenNames.Add(LevelAssetLibrary.Levels[i].assetName);
                 Assert.That(LevelAssetLibrary.LoadedFrom, Is.EqualTo(LevelAssetLibrary.Source.GoldenJson),
                     "强制 golden 通道后来源应变成 golden JSON：" + LevelAssetLibrary.Diagnostic);
-                Assert.That(levels, Is.EqualTo(LevelAssetNames.Length),
-                    "golden JSON 的关卡数应与资产清单一致");
+                Assert.That(goldenNames, Is.EquivalentTo(catalogNames),
+                    "golden JSON 的关卡集合应与资产清单一致");
             }
             finally
             {
@@ -163,14 +174,21 @@ namespace PirateCrew.Battle.Tests
         public void Catalog_IsOrderedByLevelNumber()
         {
             IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
             for (int i = 1; i < levels.Count; i++)
                 Assert.That(levels[i].levelNumber, Is.GreaterThan(levels[i - 1].levelNumber));
         }
 
         [Test]
-        public void AllLevels_PassContentGate([ValueSource(nameof(LevelPayloads))] LevelAssetPayload payload)
+        public void AllLevels_PassContentGate()
         {
-            AssertProblems(payload.assetName, payload.assetName, LevelAssetRules.Problems(payload));
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
+            for (int i = 0; i < levels.Count; i++)
+            {
+                LevelAssetPayload payload = levels[i];
+                AssertProblems(payload.assetName, payload.assetName, LevelAssetRules.Problems(payload));
+            }
         }
 
         // ------------------------------------------------------------------
@@ -207,15 +225,28 @@ namespace PirateCrew.Battle.Tests
             "3|chem_plant|废弃化工厂|96x68|-0.4||units=redPirate/0/12/4.5/5;redPirate/0/16/5.5/5;redPirate/0/20/4/5;redPirateCaptain/0/24/5/5;cabinBoy/1/50/64/5;cabinBoy/1/54/64.5/5;cabinBoy/1/58/64/5;cabinBoy/1/62/64.5/5;cabinBoyCaptain/1/66/64/5|air=Dynamite:10|raster=solid1443/total12522/digest9664512|pieces=4/ChemPlantMergedYard",
         };
 
+        /// <summary>
+        /// 冻结表逐行对账：每一行都必须能在库里找到**同号**关卡，且签名逐字一致。
+        /// 库里有而冻结表没收录的新关不要求冻结——冻结表是封版快照，不是关卡名单。
+        /// </summary>
         [Test]
-        public void Levels_MatchFrozenLegacySignature(
-            [ValueSource(nameof(LevelPayloads))] LevelAssetPayload payload)
+        public void Levels_MatchFrozenLegacySignature()
         {
-            string actual = LevelSignature(payload);
-            string expected = FindSignature(FrozenLevelSignatures, payload.levelNumber + "|");
-            Assert.That(expected, Is.Not.Null, payload.levelNumber + " 不在冻结期望值表里");
-            Assert.That(actual, Is.EqualTo(expected),
-                payload.levelNumber + " 的骨架与迁移前不一致（语义漂移）：\n实际 " + actual + "\n期望 " + expected);
+            Assert.That(FrozenLevelSignatures.Length, Is.GreaterThan(0), "冻结表为空");
+            for (int i = 0; i < FrozenLevelSignatures.Length; i++)
+            {
+                string expected = FrozenLevelSignatures[i];
+                int bar = expected.IndexOf('|');
+                Assert.That(bar, Is.GreaterThan(0), "冻结表第 " + i + " 行缺关卡号前缀");
+                Assert.That(int.TryParse(expected.Substring(0, bar), out int levelNumber), Is.True,
+                    "冻结表第 " + i + " 行的关卡号不是整数");
+                Assert.That(LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload), Is.True,
+                    "冻结表里的关卡 " + levelNumber + " 在关卡库里不存在");
+
+                string actual = LevelSignature(payload);
+                Assert.That(actual, Is.EqualTo(expected),
+                    levelNumber + " 的骨架与冻结快照不一致（语义漂移）：\n实际 " + actual + "\n期望 " + expected);
+            }
         }
 
         // ------------------------------------------------------------------
@@ -263,12 +294,18 @@ namespace PirateCrew.Battle.Tests
         // 签名与辅助
         // ------------------------------------------------------------------
 
-        static readonly string[] LevelAssetNames = { "cloud_walk", "sky_island", "chem_plant" };
-
-        static IEnumerable<LevelAssetPayload> LevelPayloads()
+        /// <summary>
+        /// 关卡资产名（从 <see cref="LevelAssetLibrary.Levels"/> 派生：新增一关不必改本文件）。
+        /// 空库当场判红——名单派生自空数据源时，遍历用例会一次都不跑而变成空跑绿灯。
+        /// </summary>
+        static string[] LevelAssetNames()
         {
-            foreach (LevelAssetPayload payload in LevelAssetLibrary.Levels)
-                yield return payload;
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
+            var names = new string[levels.Count];
+            for (int i = 0; i < levels.Count; i++)
+                names[i] = levels[i].assetName;
+            return names;
         }
 
         static string LevelSignature(LevelAssetPayload p)
@@ -327,16 +364,6 @@ namespace PirateCrew.Battle.Tests
         }
 
         static string Number(float value) => LevelAssetJson.Number(value);
-
-        static string FindSignature(string[] table, string prefix)
-        {
-            for (int i = 0; i < table.Length; i++)
-            {
-                if (table[i].StartsWith(prefix, System.StringComparison.Ordinal))
-                    return table[i];
-            }
-            return null;
-        }
 
         static void AssertProblems(string label, string what, List<string> problems)
         {
@@ -450,7 +477,7 @@ namespace PirateCrew.Battle.Tests
         public void HeightsJson_AbsentKeepsFlatTop_AndWrittenWithoutField()
         {
             // 缺席语义：不带（或带空）逐格高度的载荷读回仍无高度（HasHeights = false），
-            // 写出的 JSON 不含 "heights" 键——L1/L3/L4 的 golden 除 schema 行外零改动靠这条。
+            // 写出的 JSON 不含 "heights" 键——现役关卡的 golden 除 schema 行外零改动靠这条。
             var payload = HeightFixturePayload();
             TerrainIsland absent = payload.terrain.islands[0];
             absent.heights = new List<float>();   // 空数组 = 缺席
@@ -547,7 +574,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void HolesJson_AbsentWritesNoKey_EmptyMeansNoHole()
         {
-            // 现役三关全部无洞：缺席不写键（golden 零改动）；空环读回 = 无洞（缺席口径同 heights）。
+            // 现役关卡全部无洞：缺席不写键（golden 零改动）；空环读回 = 无洞（缺席口径同 heights）。
             string json = LevelAssetJson.Write(HeightFixturePayload());
             Assert.That(json, Does.Not.Contains("\"holes\""), "无洞岛不得写 holes 键");
 

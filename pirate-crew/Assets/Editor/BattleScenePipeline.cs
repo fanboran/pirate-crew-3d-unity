@@ -57,7 +57,7 @@ namespace PirateCrew.EditorTools
             new Step("② 空岛样板件摆入（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter）",
                 FloatingIslandShowcaseMenu.PlaceIntoBattleCenter),
 
-            // ③ 样板场景件烘焙（云场 / 岛壳 / 危险线 → prefab + 接线）。同样依赖 ① 的场景。
+            // ③ 场景套件烘焙（遍历套件注册表：烘件、写 kit、重建套件清单）。同样依赖 ① 的场景。
             new Step("③ 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
                 SceneArtBaker.BuildAll),
 
