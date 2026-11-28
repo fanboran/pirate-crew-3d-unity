@@ -44,7 +44,7 @@ namespace PirateCrew.Battle
         [SerializeField] Transform team0Root;
         [SerializeField] Transform team1Root;
         [Tooltip("水面物体（承载常驻的 WaterSimulationDriver 水模拟；其 MeshRenderer/WaterTessellator "
-                 + "已在装配期禁用，海面渲染统一走 OceanRig）。运行时只把 y 设为水位（§5.5）。")]
+                 + "已在装配期禁用，海面由场景件自带）。运行时只把 y 设为水位（§5.5）。")]
         [SerializeField] Transform waterPlane;
         [SerializeField] TurnManager turnManager;
         [SerializeField] BattleInteractionController interaction;
@@ -63,10 +63,7 @@ namespace PirateCrew.Battle
                  + "由 BattleSceneSetup 装配；为空时场景保持无静态陈设（地形与玩法不受影响）。")]
         [SerializeField] RuntimeSceneArt sceneArt;
 
-        [Header("海面（可选）")]
-        [Tooltip("战斗海面材质（Ocean_Water.mat）；必须由场景引用入构建包——运行时 Shader.Find "
-                 + "在播放器里查不到未引用的 shader（实拍踩坑：海面变纯白兜底盘）。为空时运行时兜底。")]
-        [SerializeField] Material worldOceanMaterial;
+
 
         [Header("层掩码")]
         [Tooltip("爆炸候选与单位射线用的层。")]
@@ -282,7 +279,6 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 战斗环境接线（Start 调用，**统一走这一条路径**）：
-        /// 海面（<see cref="Water.OceanRig"/> 圆盘，按竞技场图幅外扩）、
         /// 水模拟域重配（障碍掩码按本局地形实时烘）。落水死亡仍是纯 Y 阈值判定，不依赖水面碰撞。
         ///
         /// 【表现层纪律】场景件在烘焙期定稿（水面物体的 MeshRenderer/WaterTessellator 在装配期
@@ -292,7 +288,7 @@ namespace PirateCrew.Battle
         /// <c>_WaterSimEnabled</c>，高度场路径整体静默失效，所以驱动必须活跃），模拟域按本局重配：
         /// 域心 = 图心、域边长随最大跨度（<see cref="Water.WaterSimRules.WorldDomainSizeForSpan"/>，
         /// clamp [128, 256]）；地形栅格传入后障碍掩码按站面实时烘，涟漪在岛缘反射、不穿岛。
-        /// 直接组件调用沿用 <c>Water.OceanRig.Create</c> / <c>Water.WaterSimulationDriver.InjectSplash</c>
+        /// 直接组件调用沿用 <c>Water.WaterSimulationDriver.InjectSplash</c>
         /// 的先例，不做 GameObject.Find。
         /// </summary>
         void SetupBattleEnvironment()
@@ -317,36 +313,12 @@ namespace PirateCrew.Battle
                     _source.SpanZ);
             }
 
-            // 【云端漫步：场景自带连续海面时不要再铺全局海面】第 1 关的海是 CloudWalk
-            // prefab 里的一份**连续浅海**（水面/海床/水下鱼群海草都在场景件内，海面铺到
-            // 画面外）。全局 OceanRig 是不透明圆盘、同高度 y=-0.4，会先把海床/鱼群挡在
-            // 深度后面，场景内的水下世界永远看不见。判据用"场景件里有没有 CloudSeaWater
-            // 组件"，不按关卡号硬编码——别的关将来也可以用自家水体。
-            bool hasOwnWater = sceneArt != null
-                && sceneArt.GetComponentInChildren<global::PirateCrew.SceneArt.CloudSea.CloudSeaWater>(true) != null;
-            if (hasOwnWater)
-            {
-                global::PirateCrew.Core.Log.Info("[BattleController] 场景自带连续海面（CloudSeaWater）："
-                    + "本关不创建全局 OceanRig，水下鱼群/海草由场景自身渲染。");
-            }
-            else
-            {
-                Water.OceanRig.Create(
-                    Water.OceanConfig.ForArena(
-                        arenaCenter, spanX * 0.5f, spanZ * 0.5f),
-                    material: worldOceanMaterial,
-                    parent: transform,
-                    followCamera: battleCamera != null ? battleCamera.GetComponent<Camera>() : null);
-            }
-
             // 远裁剪面经 BattleCameraDriver 的例外口抬高（唯一写入者契约，见 Driver 类头）；
             // 无 Driver 的兜底场景才直写相机。
             // 【按需求推导，不写死大数】需求量 = 本关可达的最松取景档下"可见地面范围"的视线深度上界
             // （见 CameraFraming.MinFarClipForOrthoSize：基准档 ≈42、全景上限 ≈134），
             // SetFarClipForSpan 内部再保底 OrthoFarClip（200）。
             // 档位基准与 Driver 同源：有图幅用图幅，没有则 Driver 沿用 DefaultWorldSpan（全景档 30）。
-            // 活海面是"跟随相机、半径 4200"的圆盘，其可见部分恒落在该范围内——按整盘口径
-            // （OceanFarClipMin = 4500）抬高会把远裁剪放大 20 余倍，那是出图整盘入画的口径，不用于此处。
             float reachableOrtho = CameraFraming.PanoramaOrthoSizeForSpan(CameraFraming.DefaultWorldSpan);
             float requiredFar = CameraFraming.MinFarClipForOrthoSize(reachableOrtho);
             if (battleCamera != null)

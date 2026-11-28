@@ -26,8 +26,7 @@ namespace PirateCrew.ArtReview
     /// 【为什么是平色直渲】场景材质带色带/抖动/斑块，直接拍会把它们带进小地图；
     /// 顶视相机走普通 URP 前向渲染器，采图前把 renderer 临时换成 <see cref="TopFlatShaderName"/> 平色材质
     /// （取色单源 <see cref="PixelartMaterialFactory.TryGetAlbedo"/>）。
-    /// 取不到 albedo 的 renderer（如海面替身 Water_Ocean）直接跳过——它在本路径下不可见，
-    /// 露出的正是相机背景海色，与主画面的海一致。
+    /// 取不到 albedo 的 renderer 直接跳过——它在本路径下不可见，
     ///
     /// 【零侵入】不带 <c>-minimapOut</c> 启动时本组件不安装，无任何开销。
     /// 按名查找与临时换材质仅本出图组件豁免（同 <see cref="PlayerArtCapture"/> 的口径），

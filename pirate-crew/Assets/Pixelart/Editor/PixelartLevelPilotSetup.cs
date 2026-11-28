@@ -33,7 +33,7 @@ namespace PirateCrew.EditorTools
     ///   <item>镜头口径在 <see cref="PixelartLevelScene"/>（本文件不写任何机位数字）。</item>
     /// </list>
     ///
-    /// 【海面是替身，如实标注】关卡的活水面（OceanRig）是自带 shader 的运行时系统，不在本路径的
+    /// 【海面是替身，如实标注】试点场景的海面不在本路径的
     /// 材质口径里；每个场景都用一块**同高度（<c>LevelGeometry.WaterSurfaceY</c> = −0.4）的平色海面**占位。
     /// 它只影响观感的丰富度，不影响"场地 / 单位 / 构图"这三件要判的事。
     ///

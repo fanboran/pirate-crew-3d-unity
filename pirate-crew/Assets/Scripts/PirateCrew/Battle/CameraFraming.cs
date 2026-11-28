@@ -129,18 +129,6 @@ namespace PirateCrew.Battle
         public const float OrthoFarClip = 200f;
 
         /// <summary>
-        /// **整张海面圆盘入画**所需的远裁剪（米）：只适用于把 OceanRig 圆盘整盘框进画面的机位——
-        /// 现行唯一消费方是出图路径 <c>ArtReview.PlayerArtCapture</c>（4200 米远场裙边与远景装饰要入画）。
-        /// 圆盘半径 = <c>OceanGridRules.HorizonRadius</c>（4200），按 30° 俯角折算视线深度 ≈ 0.866×4200，本值留余量。
-        ///
-        /// 【不用于战斗相机】战斗侧海面跟随相机，其**可见部分**恒落在可见地面范围内（基准档 ≈42、
-        /// 全景上限 ≈134），需求量由 <see cref="MinFarClipForOrthoSize"/> 推导；按整盘口径抬高会把
-        /// 远裁剪放大 20 余倍。
-        /// 【3D 侧口径，无逆向出处】原版 Flash 无远裁剪概念。
-        /// </summary>
-        public const float OceanFarClipMin = 4500f;
-
-        /// <summary>
         /// 战斗相机远裁剪面的**下界**：覆盖正交相机在给定取景档下**可见的地面范围**。
         ///
         /// 【推导】正交相机每个像素共享同一视线方向（俯角 <see cref="BasePitchDegrees"/>），
@@ -151,8 +139,7 @@ namespace PirateCrew.Battle
         /// θ = 30° ⇒ cot θ = √3：基准档（16，可见 32 m）≈ 58、全景上限（60）≈ 134。
         ///
         /// 【为什么需要它】远裁剪该多大是 orthoSize 的函数，不是可以随手写死的大数；
-        /// 战斗侧海面是"跟随相机、半径 4200"的圆盘，其可见部分恒落在本范围内，
-        /// 无需按整盘口径（<see cref="OceanFarClipMin"/>）抬高。
+        /// 场景里的海面、地形与陈设都落在这个可见地面范围内。
         /// </summary>
         public static float MinFarClipForOrthoSize(float orthoSize)
         {

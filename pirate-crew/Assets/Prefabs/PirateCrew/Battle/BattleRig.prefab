@@ -6781,7 +6781,6 @@ MonoBehaviour:
   projectilePrefab: {fileID: 0}
   terrainView: {fileID: 4458246437620168625}
   sceneArt: {fileID: 2845780084448791664}
-  worldOceanMaterial: {fileID: 0}
   pirateLayerMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -27438,7 +27437,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a745ba4db5f4b21469dbefe2ce1d38b3, type: 2}
+  - {fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

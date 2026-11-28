@@ -416,14 +416,8 @@ namespace PirateCrew.EditorTools
             if (collider != null)
                 Object.DestroyImmediate(collider);
 
-            water.GetComponent<MeshRenderer>().sharedMaterial = EnsureEnvironmentMaterial(
-                BattleSceneLighting.WaterMaterial, new Color(0.13f, 0.42f, 0.68f, 1f));
-
-            // 【海面渲染统一走 OceanRig】本物体只作为常驻
-            // WaterSimulationDriver 的宿主：Renderer 与 WaterTessellator 在烘焙期就禁用。
-            // 海面由 BattleController.SetupBattleEnvironment 创建的 OceanRig 圆盘渲染——
-            // 世界图与样板关同一条路径。水面 shader 没有 ShadowCaster Pass（透明水体不投影）；
-            // 组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
+            // 本物体只作为常驻 WaterSimulationDriver 的宿主：Renderer 与 WaterTessellator 在烘焙期就禁用，
+            // 海面由场景件自带。组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
             MeshRenderer waterRenderer = water.GetComponent<MeshRenderer>();
             waterRenderer.enabled = false;
             waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -592,14 +586,6 @@ namespace PirateCrew.EditorTools
             SetRef(so, "terrainView", terrainView);
             SetRef(so, "sceneArt", runtimeSceneArt);
             SetBool(so, "team1IsAi", true);
-
-            // 海面：**清掉场景里烘的活水材质**（`Ocean_Water.mat`，shader `PirateCrew/Ocean`）。
-            // 像素化管线的几何只有"不透明数据 + 全屏着色"，
-            // 半透明的活水面进不来；`OceanRig` 在运行期会用 `PixelartMaterialFactory` 造**不透明替身海面**
-            // （平色 + 色带，与世界图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
-            // ——症状是海面在新管线下**整块消失**（那个 shader 没有本路径的 `PixelartOpaque` pass，
-            // 不报错、就是不画）。
-            SetRef(so, "worldOceanMaterial", null);
 
             // 单位视觉预制体（单一外观档）：
             // 接线 crewVisualPrefab，缺失时单位回落 piratePrefab（方块外观兜底）。
@@ -922,26 +908,6 @@ namespace PirateCrew.EditorTools
             {
                 Debug.LogWarning("[BattleSceneSetup] 美术钩子 " + hookName + " 抛出异常（已忽略，不影响场景重建）：\n" + e);
             }
-        }
-
-        /// <summary>
-        /// 取环境材质库中的材质（由 <see cref="BattleSceneLighting.BuildAll"/> 生成）。
-        /// 取不到时退回 URP/Lit 纯色材质，**并且建在同一个 Environment/ 路径下**，
-        /// 这样下次生成成功时会被就地替换回程序化材质，不会留下两份同名不同位置的资产。
-        /// </summary>
-        static Material EnsureEnvironmentMaterial(string materialName, Color fallbackColor)
-        {
-            Material material = BattleSceneLighting.LoadEnvironmentMaterial(materialName);
-            if (material != null)
-                return material;
-
-            Debug.LogWarning("[BattleSceneSetup] 环境材质 " + materialName
-                + " 未找到（BattleSceneLighting 生成失败？），退回 URP/Lit 纯色。"
-                + "请先在编辑器里 read_console 确认 Assets/Art/Shaders 下三个 shader 无编译错误。");
-
-            return EnsureMaterial(
-                BattleSceneLighting.EnvironmentMaterialFolder + "/" + materialName + ".mat",
-                materialName, "Universal Render Pipeline/Lit", fallbackColor, "Standard");
         }
 
         /// <summary>

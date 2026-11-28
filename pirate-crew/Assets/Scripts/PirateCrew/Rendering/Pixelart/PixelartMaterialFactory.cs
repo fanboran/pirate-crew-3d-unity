@@ -13,7 +13,7 @@ namespace PirateCrew.Rendering.Pixelart
     /// 材质直接带现役配方，运行时不做换装。配方 = 底色 / 色带档数 / 抖动 / 影调乘色 /
     /// 边缘光 / 像素块归属，派生规则见 <see cref="ToonRecipeFor"/> 与 <see cref="ApplyToonRecipe"/>。
     ///
-    /// 【为什么放在运行时程序集】游戏本体在**运行期**造材质（`OceanRig` 的海面、弹体），
+    /// 【为什么放在运行时程序集】游戏本体在**运行期**造材质（弹体），
     /// 编辑器的 SDK 在那里用不了；编辑器侧反过来可以引用运行时，于是配方落在这一侧，两边共用。
     /// </summary>
     public static class PixelartMaterialFactory

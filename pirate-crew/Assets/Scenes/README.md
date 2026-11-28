@@ -134,7 +134,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 | `Terrain` | `BattleController` 建关卡源时调 `BattleTerrainView.RenderCollidersOnly`：按逻辑高度场给每个实心采样格建一个隐形碰撞块，只做物理地面，不渲染 |
 | `SceneArt` | 开局 `BattleController.RebuildSceneArt` → `RuntimeSceneArt.RebuildFor(关卡号)`：按关卡资产的摆位表取 pieceId，经套件清单（`LevelSceneKitCatalog`）查到 prefab 实例化 |
 | `Team0_Red` / `Team1_Blue` | `BattleController.SpawnTeams` 按关卡出生表实例化单位 |
-| `BattleController` 下 | `SetupBattleEnvironment` 铺全局海面（`Water.OceanRig.Create`，按竞技场图幅外扩的圆盘；场景件自带 `CloudSeaWater` 的关不铺）；弹体在发射时实例化 |
+| `BattleController` 下 | 弹体在发射时实例化 |
 
 **切分原则**（改装配脚本前先对齐这条）：Prefab 持"结构 + 相对关系 + 资产引用"；
 装配期只写"关卡参数"；运行期只造"内容"。Prefab 里**不许出现关卡数据**

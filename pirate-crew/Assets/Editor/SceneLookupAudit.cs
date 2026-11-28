@@ -192,15 +192,6 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "PirateCrew/Water/OceanRig.cs",
-                Token = "Camera.main",
-                LineAtRegistration = 341,
-                Kind = Kind.Runtime,
-                Reason = "**缓存解析**（无 _followTarget 接线时 LateUpdate 的兜底路）：解析成功即缓存复用，"
-                         + "相机销毁/换场景由 fake-null 判空自动重解析；解析失败（编辑器装配期）保持每帧重试语义。",
-            },
-            new WhitelistEntry
-            {
                 Path = "PirateCrew/SceneArt/NearClipHider.cs",
                 Token = "Camera.main",
                 LineAtRegistration = 72,

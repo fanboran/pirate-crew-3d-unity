@@ -48,7 +48,7 @@ namespace PirateCrew.Water
         void OnDestroy()
         {
             // 【资源释放防线】_mesh 是运行时 new 的（非资产），销毁时显式释放
-            // （口径同 OceanRig.OnDestroy 的逐字段 Destroy；编辑器下用 DestroyImmediate，
+            // （逐字段 Destroy；编辑器下用 DestroyImmediate，
             // 同 AmbientMaterialSet.Dispose）。组件被禁用时 _mesh 尚未创建，自然空转。
             if (_mesh == null)
                 return;

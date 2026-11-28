@@ -42,14 +42,12 @@ namespace PirateCrew.Water.Tests
         {
             // 波峰硬约束：竞技场附近波峰最高点 < -0.10（不穿岛基湿沙带；
             // 岛顶最低 +0.5、静水面 -0.4）。换算：近岸振幅预算 = -0.10 − (-0.4) = 0.30
-            // （OceanRules.ShoreAmplitudeBudget），chop 振幅和 0.278 → 波峰 -0.122 < -0.10 ✓。
-            // 长涌（振幅 0.5~1.2）不参与近岸预算：OceanRules.SwellEnvelope 在竞技场保护圈内把它压 0
-            //（见 OceanRulesTests）。
+            // （WaterRules.ShoreAmplitudeBudget），chop 振幅和 0.278 → 波峰 -0.122 < -0.10。
             float ampSum = WaterRules.MaxAmplitude(Defaults);
             Assert.That(LevelGeometry.WaterSurfaceY + ampSum,
-                Is.LessThan(OceanRules.MaxCrestWorldY),
-                $"chop 波峰 {LevelGeometry.WaterSurfaceY + ampSum} 必须低于 {OceanRules.MaxCrestWorldY}");
-            Assert.That(ampSum, Is.LessThanOrEqualTo(OceanRules.ShoreAmplitudeBudget));
+                Is.LessThan(WaterRules.MaxCrestWorldY),
+                $"chop 波峰 {LevelGeometry.WaterSurfaceY + ampSum} 必须低于 {WaterRules.MaxCrestWorldY}");
+            Assert.That(ampSum, Is.LessThanOrEqualTo(WaterRules.ShoreAmplitudeBudget));
             Assert.That(LevelGeometry.WaterSurfaceY + ampSum, Is.LessThan(LevelGeometry.GroundTopY));
         }
 

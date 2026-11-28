@@ -275,7 +275,7 @@ namespace PirateCrew.Water
             _publishedEnabled = 0;
 
             // 【资源泄漏防线】_heightTexture / _fallbackObstacle 都是运行时 new 的纹理
-            // （独立原生对象，不随场景卸载立即释放），销毁时显式释放（模式同 OceanRig.OnDestroy）。
+            // （独立原生对象，不随场景卸载立即释放），销毁时显式释放。
             if (_heightTexture != null)
                 Destroy(_heightTexture);
             if (_fallbackObstacle != null)

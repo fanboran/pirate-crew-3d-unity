@@ -18,7 +18,7 @@ namespace PirateCrew.Core
     /// token 也是 <c>-</c> 开关）时记为"存在但无值"。**同一开关重复出现取最后一次**。
     ///
     /// 【可见的开关名单】见 <see cref="ToolFlags"/>。模块自己私有的调试档（如
-    /// <c>AmbientTimeOfDayCatalog.CommandLineTierSwitch</c>、<c>OceanRig</c> 的 <c>-oceanDebug</c>）
+    /// <c>AmbientTimeOfDayCatalog.CommandLineTierSwitch</c>）
     /// 仍由模块自己解释取值，但输入一律取 <see cref="RawArgs"/>——argv 只有这一处读。
     ///
     /// 【跨播放残留】关闭 Domain Reload 时静态字典跨播放存活，由 <see cref="GameEntryPoint"/>
@@ -259,9 +259,5 @@ namespace PirateCrew.Core
 
         /// <summary>环绕诊断出图的样板关序号：<c>-orbitLevel &lt;N&gt;</c>（复用关卡覆盖通道出该关）。</summary>
         public const string OrbitLevel = "-orbitLevel";
-
-
-        /// <summary>水面 shader 调试档：<c>-oceanDebug &lt;0-13&gt;</c>（模块自有开关，见 OceanRig）。</summary>
-        public const string OceanDebug = "-oceanDebug";
     }
 }

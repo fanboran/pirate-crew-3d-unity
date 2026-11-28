@@ -69,6 +69,12 @@ namespace PirateCrew.Water
         /// <summary>竞技场最短允许波峰间距（米）——观感下限。</summary>
         public const float MinCrestSpacing = 4f;
 
+        /// <summary>竞技场附近波峰允许的最高世界 Y：不穿岛基湿沙带（岛顶最低 +0.5 米、静水面 −0.4 米）。</summary>
+        public const float MaxCrestWorldY = -0.10f;
+
+        /// <summary>近岸振幅预算 = 允许最高波峰 − 静水面 = 0.30 米；默认 chop 的振幅和必须落在它以内。</summary>
+        public const float ShoreAmplitudeBudget = MaxCrestWorldY - PirateCrew.Battle.LevelGeometry.WaterSurfaceY;
+
         /// <summary>
         /// 默认 4 条波（与 shader 的 <c>_W1…_W4</c> Properties 默认值一一对应）。
         ///

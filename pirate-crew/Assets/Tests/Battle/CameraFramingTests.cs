@@ -194,7 +194,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void MinFarClipForOrthoSize_WithinOrthoBaseline_AndMonotonic()
         {
-            // 正交基线 200 覆盖现役最松档位（60）——即战斗侧无需按整盘口径（OceanFarClipMin）抬高远裁剪。
+            // 正交基线 200 覆盖现役最松档位（60）。
             // 若本条不再成立，说明取景档被放宽了，须重评远裁剪策略（而不是顺手把断言改成新数）。
             Assert.Less(CameraFraming.MinFarClipForOrthoSize(CameraFraming.PanoramaMaxOrthoSize),
                 CameraFraming.OrthoFarClip,

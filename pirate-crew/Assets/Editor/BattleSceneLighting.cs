@@ -20,8 +20,7 @@ namespace PirateCrew.EditorTools
     ///      <see cref="ApplySceneAtmosphere"/>）：由 BattleSceneSetup 在重建 Battle 场景时调用，
     ///      写入场景的 RenderSettings / 全局 Volume / 相机后处理开关。
     ///
-    /// 【口径】本文件不生成任何材质资产（环境材质在 Environment/ 下；
-    ///   海水由 OceanRig 运行时装配像素海面，瓦片地形站面走像素物体 shader）；
+    /// 【口径】本文件不生成任何材质资产（环境材质在 Environment/ 下；瓦片地形站面走像素物体 shader）；
     ///   后处理（Neutral tonemap / Bloom / ColorGrading /
     ///   Vignette）与光照配置保留，服务像素化成图的亮度/氛围基座。
     ///
@@ -74,7 +73,6 @@ namespace PirateCrew.EditorTools
         // 环境材质文件名（不含扩展名）；BattleSceneSetup 用这些常量取材质。
         // ------------------------------------------------------------------
 
-        public const string WaterMaterial     = "Water_Ocean";        // 海水
         public const string TerrainMaterial   = "Terrain_Island";     // 瓦片地形
 
         // ------------------------------------------------------------------
@@ -112,8 +110,7 @@ namespace PirateCrew.EditorTools
                 EnvironmentMaterialFolder + "/" + materialName + ".mat");
         }
 
-        // 【海水 / 瓦片地形材质不在本文件生成】海水由 OceanRig 运行时装配像素海面，
-        // 瓦片地形站面走像素物体 shader；同名材质资产（Water_Ocean / Terrain_Island）由场景侧处置。
+        // 【瓦片地形材质不在本文件生成】瓦片地形站面走像素物体 shader；同名材质资产（Terrain_Island）由场景侧处置。
 
         // ------------------------------------------------------------------
         // 后处理 VolumeProfile
