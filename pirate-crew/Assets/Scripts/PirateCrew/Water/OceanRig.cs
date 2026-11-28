@@ -49,15 +49,13 @@ namespace PirateCrew.Water
     /// 与 <see cref="WaterSimulationDriver"/> 的涟漪注入天然兼容——驱动发布的是**全局**纹理/向量，
     /// 新 shader 按世界 XZ 采样，与水面网格的域无关，无需任何坐标映射适配。
     ///
-    /// 【材质（像素化路径的替身海面，如实标注）】活海面 <c>PirateCrew/Ocean</c>（半透明 + 波浪顶点动画）
-    /// **进不了本路径**：前向不透明材质没有混合，也拉不动它的网格。故 <paramref name="material"/> 缺省时
-    /// 用 <see cref="PixelartMaterialFactory"/> 造一块**不透明平色 + 色带**的替身海面
-    /// （<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
-    /// **0 描边**（海是背景，出线会把画面切碎）。真正的 3D 波浪观感留给"像素海面方案"那条待定项。
+    /// 【材质（替身海面，如实标注）】<paramref name="material"/> 缺省时用 <see cref="PixelartMaterialFactory"/>
+    /// 造一块**不透明平色 + 色带**的替身海面（<see cref="SeaColor"/> / <see cref="SeaBands"/>）、
+    /// **0 描边**（海是背景，出线会把画面切碎）。替身只负责「这里有一片海」，不做波浪观感：
+    /// 按海面定案，关卡里的海由场景件自带（见 docs/技术/渲染/管线/海面.md）。
     ///
-    /// 【当前实拍链的注意点】Battle 场景经由 <c>BattleController.worldOceanMaterial</c> 显式传入
-    /// 落盘资产 <c>Ocean_Water.mat</c>（半透明非本路径 shader），本处兜底只在那个字段为空时才生效——
-    /// 要让实拍走替身海面，须把该字段清空/替换或改场景接线，见 docs/项目/交接/归档/实验水体.md。
+    /// 【接线现状】`BattleController.worldOceanMaterial` 由装配链清空（见 <c>BattleSceneSetup</c>），
+    /// 所以 Battle 里走的就是上面这个替身兜底。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class OceanRig : MonoBehaviour
