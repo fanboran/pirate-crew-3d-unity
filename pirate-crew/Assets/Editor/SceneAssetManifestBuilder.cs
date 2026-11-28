@@ -51,7 +51,9 @@ namespace PirateCrew.EditorTools
 
             // ---- SceneKit：第 1 关云场岛体（C# 程序化几何的 Blender 忠实翻译，观感与 C# 版一致）----
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/islands/translate_cloudfield.py（Blender 无头，CloudFieldGeometry 的忠实翻译）" },
+                Source = "tools/blender/scene/cloudsea/assemble_cloudsea.py（Blender 无头总装；件 prefab 由 CloudSeaAssetBaker 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.prefab", Origin = "generated",
+                Source = "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
 
             // ---- SceneKit：Blender 手作主件（§19 样板）----
             new UpstreamEntry { PathInModels = "SceneKit/Flagship.fbx", Origin = "handmade",

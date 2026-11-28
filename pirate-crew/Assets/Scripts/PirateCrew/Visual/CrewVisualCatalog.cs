@@ -4,7 +4,7 @@ namespace PirateCrew.Visual
 {
     /// <summary>
     /// 部件材质角色。每个角色对应一份**共享材质资产**（`Assets/Art/Materials/Crew/`），
-    /// 颜色取自 docs/设计/美术/风格指南.md §3.1 材质表 + docs/设计/美术/角色造型.md §2.1 配色分工。
+    /// 颜色取自 docs/设计/美术.md 材质表 + docs/设计/美术.md 配色分工。
     ///
     /// 【阵营色纪律】只有 <see cref="TeamCloth"/> 走阵营色（红 #FF3A29 / 蓝 #3366FF，静态文档:721），
     /// 且运行时由 <c>UnitOutlineBinder</c> 用 MaterialPropertyBlock 写 <c>_BaseColor</c> 覆盖；
@@ -54,7 +54,7 @@ namespace PirateCrew.Visual
     {
 
         // ------------------------------------------------------------------
-        // 调色板（docs/设计/美术/风格指南.md §2.2 / §3.1；造型规范 §2.1）
+        // 调色板（docs/设计/美术.md / §3.1；造型规范 §2.1）
         // 注：直接取 hex 的 0-1 归一化值，不做 sRGB→Linear 转换——与本工程既有材质
         //     （BattleSceneSetup 里的 new Color(...)）保持同一口径；若日后统一色彩空间，
         //     应整体迁移而不是只改角色。
@@ -121,7 +121,7 @@ namespace PirateCrew.Visual
         }
 
         /// <summary>
-        /// 粗糙度（docs/设计/美术/风格指南.md §3.1 材质表；相邻部件至少差 0.15，见 §3.2 纪律 1）。
+        /// 粗糙度（docs/设计/美术.md 材质表；相邻部件至少差 0.15，见 §3.2 纪律 1）。
         /// 描边 shader（PirateOutline）没有 Smoothness 通道，此值仅供记录与后续 PBR 材质迁移。
         /// </summary>
         public static float RoleSmoothness(CrewMaterialRole role)
