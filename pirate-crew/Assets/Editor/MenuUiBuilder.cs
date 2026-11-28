@@ -108,7 +108,7 @@ namespace PirateCrew.EditorTools
         }
 
 
-        /// <summary>确保资产目录存在（幂等；UiSkinAssetBaker / ReleaseGate 等编辑器工具共用）。</summary>
+        /// <summary>确保资产目录存在（幂等；UiSkinAssetBaker 等编辑器工具共用）。</summary>
         public static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path))

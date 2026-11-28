@@ -107,7 +107,7 @@ namespace PirateCrew.EditorTools
 
         static void RegisterBuildSettings()
         {
-            // 【单一真源】清单只在 BuildScenes.EditorRegistrationSet 维护（发行集 + UIShowcase）。
+            // 【单一真源】清单只在 BuildScenes.EditorRegistrationSet 维护（开发集 = 发行集 + 仅开发场景）。
             EditorBuildSettings.scenes = BuildSystem.BuildScenes.EditorRegistrationScenes();
         }
 

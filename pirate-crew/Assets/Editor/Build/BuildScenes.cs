@@ -107,21 +107,29 @@ namespace PirateCrew.EditorTools.BuildSystem
             SceneNames.LevelSelect,
         };
 
+        /// <summary>
+        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示窗口、水体实验场）。
+        /// 登记在 <see cref="SceneNames"/> 是为了共用场景名常量与路径推导；运行时没有任何入口会切过去，
+        /// 所以它们进开发集、不进发行包，<see cref="Validate"/> 也不要求它们出现在场景集里。
+        /// </summary>
+        static readonly string[] _editorOnlyDeclaredSceneNames =
+        {
+            SceneNames.UIShowcase,
+            SceneNames.WaterLab,
+        };
+
         /// <summary>仅开发/测试集：发行包不含，Build Settings 需要含（播放器出图入口依赖）。</summary>
         static readonly string[] _developmentOnlySceneNames = BuildDevelopmentOnlySet();
 
-        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
+        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + 只在编辑器打开的登记场景 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
         static string[] BuildDevelopmentOnlySet()
         {
-            // UIShowcase / WaterLab 是 SceneNames 已声明的运行时场景（前者 UI 组件展示，
-            // 后者水体实验场）——必须进开发集，否则构建预检会红「声明了但不在场景集」。
-            var set = new string[5 + PixelartLevelScenes.Length];
+            var set = new string[3 + _editorOnlyDeclaredSceneNames.Length + PixelartLevelScenes.Length];
             set[0] = PixelartPilot;
             set[1] = PixelartCharCamDebug;
             set[2] = PixelartAssetInspect;
-            set[3] = PirateCrew.Core.SceneNames.UIShowcase;
-            set[4] = PirateCrew.Core.SceneNames.WaterLab;
-            PixelartLevelScenes.CopyTo(set, 5);
+            _editorOnlyDeclaredSceneNames.CopyTo(set, 3);
+            PixelartLevelScenes.CopyTo(set, 3 + _editorOnlyDeclaredSceneNames.Length);
             return set;
         }
 
@@ -235,8 +243,8 @@ namespace PirateCrew.EditorTools.BuildSystem
         ///   <item>无重复项（重复会让包内出现同名场景，加载行为依赖顺序，属静默故障）</item>
         ///   <item>场景资产真实存在（<c>LoadAssetAtPath&lt;SceneAsset&gt;</c> 非空）</item>
         ///   <item><c>[0]</c> 必须是 <see cref="SceneNames.Bootstrapper"/>——播放器启动场景</item>
-        ///   <item>覆盖 <see cref="SceneNames"/> 声明的**全部**场景：运行时会 ChangeScene 到的场景若不在包里，
-        ///         会在玩家手里 <c>LoadScene</c> 失败；这是本表最有价值的一条断言</item>
+        ///   <item>覆盖 <see cref="SceneNames"/> 声明的全部场景——仅开发名单里的除外：运行时会 ChangeScene 到的场景
+        ///         若不在包里，会在玩家手里 <c>LoadScene</c> 失败；这是本表最有价值的一条断言</item>
         ///   <item><paramref name="requireReleaseSafe"/> 为 true 时，禁止出现仅开发场景（试点/像素化试点场景）</item>
         /// </list>
         /// </summary>
@@ -286,6 +294,10 @@ namespace PirateCrew.EditorTools.BuildSystem
 
             foreach (string declared in DeclaredRuntimeSceneNames())
             {
+                // 仅开发名单里的场景按定义不进发行包（它们只在编辑器里打开），不在这里查。
+                if (System.Array.IndexOf(_developmentOnlySceneNames, declared) >= 0)
+                    continue;
+
                 if (!seen.Contains(declared))
                 {
                     problems.Add("运行时 SceneNames." + declared + " 已声明，但不在场景集里——"

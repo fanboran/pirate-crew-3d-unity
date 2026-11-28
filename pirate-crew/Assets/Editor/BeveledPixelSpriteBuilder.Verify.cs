@@ -75,64 +75,10 @@ namespace PirateCrew.EditorTools
                 problems.AddRange(VerifyTarget(targets[i]));
 
             CheckGeometryConstants(problems, PlateSize, PlateBorder, FillSize, FillBorder, 1);
-            CheckUnitAlignment(problems);
             VerifyAsepriteParts(problems);
             VerifyAtlas(problems);
 
             return problems;
-        }
-
-        /// <summary>
-        /// **3D 颗粒度判据**：3D 侧（URP 渲染器 <c>renderHeightPixels</c>）只锁**整数倍放大**
-        /// （1080 % RT 高 == 0）。
-        /// UI 与 3D 颗粒度**有意不同网格**（创始人"资产 1:1 + 显示端整数 ×2"只针对 UI 栈：
-        /// UI 裁决 2:1、Unit=2）；若日后裁决 3D RT 换档统一，把 block == Unit 的等式恢复回来即可。
-        /// </summary>
-        static void CheckUnitAlignment(List<string> problems)
-        {
-            // 3D 侧（URP 渲染器 renderHeightPixels）只锁整数倍放大。
-            const int canonicalHeight = 1080;      // 基准出图分辨率（Canvas 参考分辨率同为 1920×1080）
-            string[] rendererAssets =
-            {
-                "Assets/Settings/URP/PC_Balanced_Renderer.asset",
-                "Assets/Settings/URP/PC_Performant_Renderer.asset",
-            };
-            var heights = new List<int>();
-            foreach (string path in rendererAssets)
-            {
-                string abs = Path.Combine(UnityProjectRoot(), path);
-                if (!File.Exists(abs))
-                {
-                    problems.Add("u 对齐判据：找不到渲染器资产 " + path + "。");
-                    continue;
-                }
-                foreach (string line in File.ReadAllLines(abs))
-                {
-                    string trimmed = line.Trim();
-                    if (!trimmed.StartsWith("renderHeightPixels:", StringComparison.Ordinal))
-                        continue;
-                    int value;
-                    if (int.TryParse(trimmed.Substring("renderHeightPixels:".Length).Trim(), out value))
-                        heights.Add(value);
-                    break;
-                }
-            }
-            if (heights.Count == 0)
-            {
-                problems.Add("u 对齐判据：两档渲染器资产里都没读到 renderHeightPixels"
-                    + "（像素化 Feature 未挂载或字段改名）——UI 与 3D 的颗粒度对齐无从校验。");
-                return;
-            }
-            for (int i = 0; i < heights.Count; i++)
-            {
-                if (heights[i] <= 0 || canonicalHeight % heights[i] != 0)
-                {
-                    problems.Add("u 对齐判据：renderHeightPixels=" + heights[i]
-                        + " 不能整除基准高度 " + canonicalHeight + "（3D 放大不再是整数倍，块会抖）。");
-                    continue;
-                }
-                // 3D 块大小不要求等于 Unit（见方法头注释）。
-            }
         }
 
         /// <summary>

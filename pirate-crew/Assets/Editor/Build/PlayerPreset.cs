@@ -20,10 +20,9 @@ namespace PirateCrew.EditorTools.BuildSystem
     /// <c>bundleVersion</c> 以 <see cref="BuildVersion.Current"/> 为准：本类把它**写回**同一值并校验，
     /// 不指望人来维持。
     ///
-    /// 【与 ReleaseGate 的关系】<c>Assets/Editor/ReleaseGate.cs</c> 也写图标与版本，两者重叠但语义不同：
-    /// 它写的是「一次性发布资产」（程序化画图标 PNG），本类写的是「每次构建都要成立的配置」。
-    /// 两者图标指向同一张 <c>Assets/Art/Textures/AppIcon.png</c>、版本号同源
-    /// （<see cref="BuildVersion.Current"/>），所以先后顺序不影响结果。
+    /// 【与 ReleaseGate 的关系】<c>Assets/Editor/ReleaseGate.cs</c> 把 Blender 管线产出的图标装进 Standalone 的
+    /// 各尺寸槽（一次性发布动作），本类写的是「每次构建都要成立的配置」。两者图标指向同一张
+    /// <c>Assets/Art/Textures/AppIcon.png</c>、版本号同源（<see cref="BuildVersion.Current"/>），先后顺序不影响结果。
     /// </summary>
     public static class PlayerPreset
     {

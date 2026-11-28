@@ -41,7 +41,7 @@ namespace PirateCrew.Core
         /// <summary>关卡选择场景（index 4；选关 → 进 Battle）。</summary>
         public const string LevelSelect = "LevelSelect";
 
-        /// <summary>组件展示场景（运行时部件陈列廊；主菜单「组件展示」钮进入）。</summary>
+        /// <summary>组件展示场景（UI 部件的实机调试窗口；只在编辑器里打开，运行时没有入口）。</summary>
         public const string UIShowcase = "UIShowcase";
 
         /// <summary>

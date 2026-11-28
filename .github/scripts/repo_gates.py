@@ -27,21 +27,8 @@ PROJECT = os.path.join(REPO_ROOT, "pirate-crew")
 BUILD_VERSION_CS = "pirate-crew/Assets/Editor/Build/BuildVersion.cs"
 BUILD_SCENES_CS = "pirate-crew/Assets/Editor/Build/BuildScenes.cs"
 SCENE_NAMES_CS = "pirate-crew/Assets/Scripts/Core/SceneNames.cs"
-RELEASE_GATE_CS = "pirate-crew/Assets/Editor/ReleaseGate.cs"
+UI_STRINGS_CS = "pirate-crew/Assets/Scripts/UI/UiStrings.cs"
 PROJECT_SETTINGS = "pirate-crew/ProjectSettings/ProjectSettings.asset"
-
-# ---------------------------------------------------------------------------
-# 已知漂移白名单：**每一项都是一条待办**，不是"允许长期存在"。
-# 格式：相对路径 -> (说明, 期望值提取函数名)
-# 出现白名单里的不匹配时打 WARNING 并继续；出现白名单以外的不匹配才 FAIL。
-# 修好之后请把对应条目删掉，让门禁恢复"零容忍"。
-# ---------------------------------------------------------------------------
-KNOWN_DRIFT = {
-    RELEASE_GATE_CS: (
-        "ReleaseGate.BuildVersion 常量是旧值 1.0.0，重跑该菜单会把 bundleVersion 回写成旧值。"
-        "该文件属「美术向既有脚本」不在构建轨道文件域内，已登记给主控改（改成引用 BuildVersion.Current）。"
-    ),
-}
 
 FAILURES = []
 WARNINGS = []
@@ -113,25 +100,24 @@ def check_version():
     else:
         print("  OK  ProjectSettings.bundleVersion = %s" % bundle.group(1))
 
-    # (b) 其他硬编码版本常量：任何一个不等于真源都要报
-    #     （已知漂移走白名单，避免门禁在已登记的问题上永远红着）
-    candidates = [
-        ("pirate-crew/Assets/Editor/ReleaseGate.cs", r'BundleVersion\s*=\s*"([^"]+)"'),
-    ]
-    for relative, pattern in candidates:
-        found = re.search(pattern, read(relative))
-        if not found:
+    # (b) 其它 C# 源不许再把 bundleVersion 写成字面量：赋给 PlayerSettings.bundleVersion 的
+    #     必须是真源或它的派生值。零容忍——写了字面量就是第二处真源。
+    literal = re.compile(r'bundleVersion\s*=\s*"(\d+\.\d+\.\d+)"')
+    literals = 0
+    for path in git_paths("ls-files", "pirate-crew/Assets"):
+        if not path.endswith(".cs"):
             continue
-        value = found.group(1)
-        if value == version:
-            print("  OK  %s 的版本常量 = %s" % (relative, value))
-        elif relative in KNOWN_DRIFT:
-            warn(
-                "%s 的版本常量是 %s（真源 %s）—— 已知漂移：%s"
-                % (relative, value, version, KNOWN_DRIFT[relative])
-            )
-        else:
-            fail("发现第二处版本号真源：%s 里的 \"%s\"（真源是 %s）。版本号只能有一处。" % (relative, value, version))
+        for value in literal.findall(read(path)):
+            literals += 1
+            if value == version:
+                print("  OK  %s 的 bundleVersion 字面量 = %s" % (path, value))
+            else:
+                fail(
+                    "发现第二处版本号真源：%s 把 bundleVersion 写成了 \"%s\"（真源是 %s）。"
+                    "版本号只能有一处，改用 BuildVersion.Current。" % (path, value, version)
+                )
+    if not literals:
+        print("  OK  没有任何 C# 源把 bundleVersion 写成字面量")
 
     # (c) README 与版本号是否脱节。**只警告**：README 的版本号指向「已发行的 release」，
     #     与「下一个要构建的版本」本来就可以不同（两者是不同概念）。
@@ -144,18 +130,13 @@ def check_version():
     else:
         print("  OK  README.md 提到了 v%s" % version)
 
-    # (d) 玩家可见的版本文案（主菜单页脚之类）：**只警告**。它不是构建版本号，
-    #     但不该与版本号差得太离谱——差着就是「界面上写着 1.0、包里其实是 0.1.0」。
-    ui_strings = read("pirate-crew/Assets/Scripts/UI/UiStrings.cs")
-    shown = re.search(r'MainVersion\s*=\s*"([^"]+)"', ui_strings)
-    if shown and version.rsplit(".", 1)[0] not in shown.group(1):
-        warn(
-            "UI/UiStrings.cs 的 MainVersion = \"%s\" 里没有 \"%s\"，与真源版本号 %s 不一致。"
-            "该字段是玩家可见文案、属 Scripts/ 文件域，已知且待处置（见 docs/项目/构建与发布手册.md §3.3）。"
-            % (shown.group(1), version.rsplit(".", 1)[0], version)
-        )
-    elif shown:
-        print("  OK  UI/UiStrings.MainVersion 与版本号同系（%s）" % shown.group(1))
+    # (d) 玩家可见文案不许写死版本数字（界面上的版本号运行时取 Application.version）：**只警告**。
+    #     写死了就会与真源漂移——「界面上写着 1.0、包里其实是 0.1.0」。
+    shown = re.findall(r'"\d+\.\d+\.\d+"', read(UI_STRINGS_CS))
+    if shown:
+        warn("%s 里写死了版本号 %s；界面版本号应在运行时取 Application.version。" % (UI_STRINGS_CS, ", ".join(shown)))
+    else:
+        print("  OK  %s 没有写死的版本号" % UI_STRINGS_CS)
 
 
 # ---------------------------------------------------------------------------
@@ -172,27 +153,18 @@ def _scene_names_consts():
     return [v for v in values if not v.startswith("Assets/")]
 
 
-def _release_scene_array():
-    """BuildScenes.cs 的 _releaseSceneNames 数组内容。
+def _scene_array(field):
+    """BuildScenes.cs 里名为 `field` 的 `static readonly string[]` 数组内容（只认 `SceneNames.X` 一种写法）。
 
-    数组元素的三种合法写法都要认：
-      · `SceneNames.Battle`  —— 常态写法，经 SceneNames 常量表解析
-      · `"Battle"`           —— 字面量
-      · `PixelartPilot`      —— 本文件自己的 const（仅开发场景就是这种写法）
-    认不出来的 token 一律返回 None（门禁自报失效），**不猜**——猜错的代价是把「漏了场景」
+    认不出来一律返回 None（门禁自报失效），**不猜**——猜错的代价是把「漏了场景」
     静默判成通过，而这是本门禁唯一值钱的断言。
     """
     src = read(BUILD_SCENES_CS)
     match = re.search(
-        r"static\s+readonly\s+string\[\]\s+_releaseSceneNames\s*=\s*\{(.*?)\};", src, re.DOTALL
+        r"static\s+readonly\s+string\[\]\s+%s\s*=\s*\{(.*?)\};" % re.escape(field), src, re.DOTALL
     )
     if not match:
         return None
-
-    # 本文件内的 const string 表（PixelartPilot 是这么声明的）
-    local_consts = dict(
-        re.findall(r'public\s+const\s+string\s+(\w+)\s*=\s*"([^"]+)"', src)
-    )
 
     body = re.sub(r"//[^\n]*", "", match.group(1))
     items = []
@@ -200,17 +172,10 @@ def _release_scene_array():
         token = raw.strip()
         if not token:
             continue
-        if token.startswith('"') and token.endswith('"'):
-            items.append(token.strip('"'))
-            continue
-        ref = re.match(r"SceneNames\.(\w+)$", token)
-        if ref:
-            items.append(ref.group(1))  # 值是常量名，下面统一映射
-            continue
-        if re.match(r"\w+$", token):
-            items.append(local_consts.get(token, token))
-            continue
-        return None
+        ref = re.match(r"(?:[\w.]+\.)?SceneNames\.(\w+)$", token)
+        if not ref:
+            return None
+        items.append(ref.group(1))  # 值是常量名，由调用方统一映射成场景名
     return items
 
 
@@ -222,7 +187,7 @@ def check_scenes():
     # declared 只收场景名（目录常量 GameFolder/PixelartFolder 不是场景，见 _scene_names_consts）
     declared = set(_scene_names_consts())
 
-    items = _release_scene_array()
+    items = _scene_array("_releaseSceneNames")
     if items is None or not items:
         fail("无法从 %s 解析发行场景集 —— 门禁本身失效了，先修门禁。" % BUILD_SCENES_CS)
         return
@@ -230,19 +195,34 @@ def check_scenes():
     release = [by_const.get(item, item) for item in items]
     print("  发行场景集（%d 个）: %s" % (len(release), ", ".join(release)))
 
+    editor_only_items = _scene_array("_editorOnlyDeclaredSceneNames")
+    if editor_only_items is None:
+        fail("无法从 %s 解析仅在编辑器打开的登记场景表 —— 门禁本身失效了，先修门禁。" % BUILD_SCENES_CS)
+        return
+    editor_only = set(by_const.get(item, item) for item in editor_only_items)
+
     # (a) [0] 必须是 Bootstrapper：播放器启动场景
     if release[0] != "Bootstrapper":
         fail("发行场景集第 0 项是 %s，必须是 Bootstrapper（播放器启动场景）。" % release[0])
 
-    # (b) 运行时声明过的场景必须都在发行集里，否则打包后 LoadScene 失败
-    missing = sorted(declared - set(release))
+    # (b) 运行时声明过的场景必须都在发行集里，否则打包后 LoadScene 失败。
+    #     例外是「登记在 SceneNames、但只在编辑器里打开」的场景（BuildScenes._editorOnlyDeclaredSceneNames）：
+    #     运行时没有入口切过去，按定义不进发行包。与 BuildScenes.Validate 的口径一致。
+    missing = sorted((declared - editor_only) - set(release))
     if missing:
         fail(
             "SceneNames 声明了但不在发行场景集里: %s —— 打包后 SceneLoader.ChangeScene 会失败。"
+            "若它确实只在编辑器里打开，登记进 BuildScenes._editorOnlyDeclaredSceneNames。"
             % ", ".join(missing)
         )
     else:
-        print("  OK  SceneNames 的 %d 个常量全部在发行集内" % len(declared))
+        print("  OK  SceneNames 的 %d 个常量里，运行时场景全部在发行集内（%d 个只在编辑器打开）"
+              % (len(declared), len(declared & editor_only)))
+
+    # 仅在编辑器打开的名单必须真的是 SceneNames 声明过的场景（写错名字等于悄悄豁免了一个不存在的场景）
+    unknown = sorted(editor_only - declared)
+    if unknown:
+        fail("BuildScenes._editorOnlyDeclaredSceneNames 里有 SceneNames 未声明的场景名: %s。" % ", ".join(unknown))
 
     # (c) 发行集不该有 SceneNames 之外的名字（拼错或多打了一个场景）
     extra = sorted(set(release) - declared)
@@ -252,6 +232,9 @@ def check_scenes():
     # (d) 仅开发场景不许混进发行集
     if "PixelartPilot" in release:
         fail("PixelartPilot 是像素化路径试点场景（开发/测试专用），不许进发行包。")
+    leaked = sorted(editor_only & set(release))
+    if leaked:
+        fail("只在编辑器打开的场景进了发行集: %s —— 它们属于 Build Settings 的开发集。" % ", ".join(leaked))
 
     # (e) 与 Build Settings 对账：发行集必须是 Build Settings 的子集
     #     （Build Settings 是超集才正常：它还要含 Pixelart 试点场景供播放器出图）
@@ -330,12 +313,13 @@ def check_hygiene():
     else:
         print("  OK  无孤儿 .meta")
 
-    # (d) IDE 生成文件不许入库（pirate-crew/.gitignore 已忽略，这里是兜底）
-    junk = [p for p in git_paths("ls-files") if p.endswith((".csproj", ".sln", ".user"))]
+    # (d) IDE 生成文件不许入库（pirate-crew/.gitignore 已忽略，这里是兜底）。
+    #     只查 Unity 工程目录：tools/ 下的 .csproj 是 dotnet 工具的工程文件，要入库。
+    junk = [p for p in git_paths("ls-files", "pirate-crew") if p.endswith((".csproj", ".sln", ".user"))]
     if junk:
         fail("IDE 生成文件被入库了（首例 %s）。它们应由 pirate-crew/.gitignore 排除。" % junk[0])
     else:
-        print("  OK  没有入库的 *.csproj / *.sln / *.user")
+        print("  OK  pirate-crew/ 下没有入库的 *.csproj / *.sln / *.user")
 
 
 GATES = {"version": check_version, "scenes": check_scenes, "hygiene": check_hygiene}
