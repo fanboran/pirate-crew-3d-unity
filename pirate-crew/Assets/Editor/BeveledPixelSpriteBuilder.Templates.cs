@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 模板画法与语义件贴图 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -10,9 +9,6 @@ namespace PirateCrew.EditorTools
 {
     public static partial class BeveledPixelSpriteBuilder
     {
-        /// <summary>窗控钮 9×11（theme window_button；三态换色不换几何）。【已退役】窗控钮等
-        /// theme 语义件全部改为 sheet.png 直切（见 BakeAsepriteParts），手绘模板仅存 tone 族。</summary>
-
         /// <summary>带标题栏的窗体 13×24（theme window：3/7/3 × 15/4/5）。
         /// B=标题带（tone 亮档），带底暗线 D，窗体 E；顶部切片 15 = 环+带+带底线。</summary>
         static readonly string[] WindowTemplate =

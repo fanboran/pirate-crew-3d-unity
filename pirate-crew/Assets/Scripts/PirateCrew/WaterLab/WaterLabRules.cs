@@ -32,7 +32,7 @@ namespace PirateCrew.WaterLab
         // FormatProperty 的 5.86 cm（水）与 2.93 cm（地）。快照烘焙与 ReplicaMode 见
         // WaterLabReplicaSnapshot。 ----
 
-        /// <summary>模拟域边长（世界单位，正方形，中心在原点）。原作主菜单沙盘
+        /// <summary>模拟域边长（米，正方形，中心在原点）。原作主菜单沙盘
         /// 30 m（Beach.bounds），快照只覆盖这个域。</summary>
         public const float DomainSize = 30f;
 

@@ -1,6 +1,5 @@
-// WaterLabSetup 的 I5b 边框与天空挂接 分片。
+// WaterLabSetup 的 边框与天空挂接 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using UnityEditor;
 using UnityEngine;
@@ -11,11 +10,11 @@ namespace PirateCrew.EditorTools
     public static partial class WaterLabSetup
     {
         // ====================================================================
-        // I5b 边框/天空挂接（H 流真值 reports/H-borders-sky.md + I5a shader 件
-        // d11ed7c0）。一切在代码装配里做（BuildScene 是 NewScene 全重建，不手摆）。
+        // 边框/天空挂接（真值依据 reports/H-borders-sky.md 与 shader 件）。
+        // 一切在代码装配里做（BuildScene 是 NewScene 全重建，不手摆）。
         // ====================================================================
 
-        /// <summary>边框盒世界高度（B 流：沙盘 bounds center(0,5,0) size 30×10×30
+        /// <summary>边框盒世界高度（沙盘 bounds center(0,5,0) size 30×10×30
         /// ——本地立方体高 1 × 缩放 10 = 10 m）。</summary>
         const float BordersHeight = 10f;
 
@@ -24,7 +23,7 @@ namespace PirateCrew.EditorTools
         /// 有效消光 6σ/m=(5.958,1.052,0.335)，交接§3 R 行定案）。与
         /// <see cref="WaterLabReplicaGlobals"/> 的 _WaterLabSigma **单源同值**
         ///（Globals 那份管水面、这份管 Borders 剖面带）——抓帧对账若改两处同改。
-        /// A 流 σ≡0 旧结论已被 R 推翻，勿回退。
+        /// **σ 不可取 0**（剖面带会失去吸收），勿回退。
         /// </summary>
         static readonly Vector4 ReplicaSigma = new Vector4(0.9930291f, 0.1753813f, 0.0557871f, 0f);
 
@@ -37,7 +36,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I5b 边框挂接：Back/FrontGround/FrontWater 三 renderer 共用 16 顶点自定义
+        /// 边框挂接：Back/FrontGround/FrontWater 三 renderer 共用 16 顶点自定义
         /// 立方体（sa0 pid378 复刻），Transform 恒等（H 报告 §1.1）、缩放 = 域尺寸
         /// (30,10,30)——视觉分化全在 shader（Cull/clip/keyword），几何契约见
         /// ReplicaBorders.shader 文件头。Frame（Lit/Base 白模）件就位但不可见
@@ -60,7 +59,7 @@ namespace PirateCrew.EditorTools
             // Frame：Lit/Base 白模（非 Borders 三件套成员，H 报告 §1.1），平面网格
             // 1.23×1.23（sa0 pid398）。Transform 位置/朝向未 dump（H 的
             // borders-scene.json Borders 树为空、§4 也标"可后置"）→
-            // TODO(I5b 遗留)：位置待 H 补 dump 或 L2 抓帧回读；先建件挂边框组下、
+            // TODO：位置待补 dump 或抓帧回读；先建件挂边框组下、
             // renderer 关闭（无 draw call 完全不可见），材质就位后只差 Transform。
             var frame = MakeBordersObject("Frame", root.transform, BuildFrameMesh(),
                 LoadOrCreateMaterial("WaterLab_Frame", ShaderPathFrame));
@@ -138,7 +137,7 @@ namespace PirateCrew.EditorTools
         /// 域列 UV），无顶/底面（原作 8 三角恰好铺满四侧墙；边框只露竖剖面）。
         /// 局部 AABB：底 y=0、center(0,0.5,0) extent(0.5,0.5,0.5)。
         /// 【UV=域列坐标（非表面参数化）】u=x+0.5、v=z+0.5（局部）→ 缩放后即
-        /// 域 (X→u, Z→v)（B 流轴向 row=Z/col=X）——每个顶点携带自己水柱的域地址；
+        /// 域 (X→u, Z→v)（轴向 row=Z/col=X）——每个顶点携带自己水柱的域地址；
         /// 同一面竖墙的竖边两顶点 UV 相同（整列同柱），三角形内部插值竖向恒定。
         /// 法线按面显式写出（顶点不共享，无 RecalculateNormals 歧义）。
         /// </summary>
@@ -192,7 +191,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I5b 天空挂接：RenderSettings.skybox = ReplicaSkybox 材质（原作 level0
+        /// 天空挂接：RenderSettings.skybox = ReplicaSkybox 材质（原作 level0
         /// RenderSettings.m_SkyboxMaterial 同位，H 报告 §3：背景是程序化 Skybox
         /// shader，不是纯色）。t=1/3 菜单时刻真值显式下发（同 ApplySandReplicaValues
         /// 的理由：防 .mat 锁旧值）。
@@ -200,7 +199,7 @@ namespace PirateCrew.EditorTools
         /// 是 clearFlags==Skybox 且 RenderSettings.skybox 非 null——本仓 LabCamera 未
         /// 显式设过 clearFlags（Unity 默认 Skybox）。两种情形的行为差异作为出图对账点
         /// 记 TODO，本方法不碰相机域。
-        /// 【I5a 遗留 TODO 注释链】cb0[122] 天空基色（_SkyBaseTint）默认 (1,1,1) 待
+        /// 【TODO：天空基色】cb0[122] 天空基色（_SkyBaseTint）默认 (1,1,1) 待
         /// 抓帧；Skybox 绘制序差异已把原作 ZTest Always 收口为 LEqual（shader 文件头）。
         /// </summary>
         static void EnsureSkybox()
@@ -211,7 +210,7 @@ namespace PirateCrew.EditorTools
             // 不冲突）。
             m.SetVector("_SkySunColor", new Vector4(1f, 0.940429f, 0.872353f, 1f));
             m.SetVector("_SkyAmbient", new Vector4(0.698039f, 0.564706f, 0.569923f, 1f));
-            // cb0[122] 运行时专用待抓帧（shader 文件头 TODO 1）；边界半宽按 B 流
+            // cb0[122] 运行时专用待抓帧（shader 文件头 TODO 1）；边界半宽按
             // 沙盘 30×30 的一半（shader 文件头 TODO 2）。
             m.SetVector("_SkyBaseTint", new Vector4(1f, 1f, 1f, 1f));
             m.SetVector("_SkyBorderSize", new Vector4(15f, 15f, 0f, 0f));

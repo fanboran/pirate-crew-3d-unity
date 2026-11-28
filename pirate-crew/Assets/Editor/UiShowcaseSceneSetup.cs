@@ -29,7 +29,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/UI/构建组件展示场景（实机调试窗口）")]
         public static void Build()
         {
-            // 确认闸（审计 T2/P1）：BuildCore 里 NewScene(Single) 会把当前打开的场景直接顶掉。
+            // 确认闸：BuildCore 里 NewScene(Single) 会把当前打开的场景直接顶掉。
             // 只挡菜单入口——截图状态机（CaptureStep，命令桥/命令行出口）是程序化链路，
             // 无人应答对话框，直接走 BuildCore 零打扰（与 HeadlessChain 放行同口径）。
             if (!EditorDestructiveGuard.ConfirmSceneReplacement("构建组件展示场景"))
@@ -42,7 +42,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/UI/打开组件展示（构建并播放）")]
         public static void BuildAndPlay()
         {
-            // 确认闸（审计 T2/P1）：破坏点与 Build 相同（BuildCore 里 NewScene(Single)），问一次。
+            // 确认闸：破坏点与 Build 相同（BuildCore 里 NewScene(Single)），问一次。
             if (!EditorDestructiveGuard.ConfirmSceneReplacement("构建组件展示场景"))
                 return;
 

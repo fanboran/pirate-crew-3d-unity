@@ -29,14 +29,14 @@ namespace PirateCrew.EditorTools
     /// 【对应章节】
     ///   §3.2（CameraBrain/panToCharacter 的目标点）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
     ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台关由逐格平台提供，
-    ///   不铺整块 y=0 地面——渲染退役在烘焙期落实，见 CreateWaterPlane）。
+    ///   不铺整块 y=0 地面——渲染关闭在烘焙期落实，见 CreateWaterPlane）。
     ///
     /// 【幂等】
     ///   · 预制体用 <see cref="PrefabUtility.SaveAsPrefabAsset(GameObject,string,out bool)"/> 覆盖同名资产；
     ///   · 场景用 EmptyScene 全新建后覆盖保存（不叠加旧内容）；
     ///   · 材质/文件夹按路径复用，不产生重名副本。
     ///
-    /// 【职责边界：本文件是**总编排**，渲染细节已拆出】
+    /// 【职责边界：本文件是**总编排**，渲染细节在独立文件】
     ///   · 光照 / 天空盒 / 环境光 / 雾 / 后处理 / 环境材质库 / URP 设置 → <see cref="BattleSceneLighting"/>；
     ///   · 场景装配期间顺带调用的三个钩子（本文件只负责在正确的时机用容错方式调用）：
     ///       <see cref="CrewVisualPrefabBuilder.BuildAll"/>（角色建模）
@@ -668,7 +668,7 @@ namespace PirateCrew.EditorTools
             // 正午档的 ambientLight/fog 覆写会把装配期对齐好的素面打光再改亮，两关观感重新割裂。
             SetBool(so, "applyPresetOnStart", false);
 
-            // 三档天空盒材质（视觉遗留 #6 接线）：下标 = AmbientTimeOfDay。某档材质缺失就写 null——
+            // 三档天空盒材质（下标 = AmbientTimeOfDay）。某档材质缺失就写 null——
             // AmbientDirector 运行时按 AmbientSkyboxCatalog 程序化兜底，不因跳步执行而断。
             // （材质本体由 SkyAssetBuilder.BuildAll 生成，ArtGate 步骤 ①.5 在场景装配之前。）
             SerializedProperty skyboxArray = so.FindProperty("skyboxMaterials");

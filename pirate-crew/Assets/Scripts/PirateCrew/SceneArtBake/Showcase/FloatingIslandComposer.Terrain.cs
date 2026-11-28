@@ -83,8 +83,8 @@ namespace PirateCrew.SceneArtBake.Showcase
             IslandPrimitives.AddFan(grass, ringC, hub, Vector3.up);
 
             // 垂帘：外扩 3.5% 并落到 **-0.8（绝对高度）+ 与岩层带同一份抖动参数**。
-            // 【为什么不再写 rim[i].y - 0.8】垂帘下缘必须与第一层岩带（AddStrata 的 dirtTop）
-            // 逐顶点重合——两处各算一次 y，整圈就会开出细缝、背景从缝里透出来（实拍"碎岛"的根因之一）。
+            // 【垂帘下缘必须与第一层岩带重合】直接写 rim[i].y - 0.8 会让两处各算一次 y，
+            // 整圈开出细缝、背景从缝里透出来（实拍"碎岛"的根因之一）。
             grassFringe = IslandPrimitives.ScaleRing(rim, 1.035f, -0.8f, spec.Seed, 131, 0.05f, 0.20f);
             IslandPrimitives.AddSideRing(dark, rim, grassFringe);
         }
@@ -115,11 +115,11 @@ namespace PirateCrew.SceneArtBake.Showcase
         static void AddStrata(IslandBuffers buffers, FloatingIslandSpec spec, Vector3[] rim,
             Vector3[] grassFringe, int seed)
         {
-            // 【接缝纪律（创始人 2026-10-07：岛体不许再"一环一环"）】
+            // 【接缝纪律（创始人：岛体不许"一环一环"）】
             // 每道接缝**只算一圈、上下两带共用**：逐顶点严丝合缝，结构上不可能再开出透背景的缝；
             // 每道缝又各有**自己的抖相位**（salt 401/409/419…各不相同）→ 层界互不平行，"套筒感"消失；
             // 层高间距也故意不等（0.9 / 2.2 / 2.5 / 4.3 / 4.4 / 3.1）——等距本身就是"一环一环"的读法来源。
-            // 层理靠"色档 + 散石"读，不再靠外扩台阶（台阶封完檐仍是硬边，读起来还是圈）。
+            // 层理靠"色档 + 散石"读，不靠外扩台阶（台阶封完檐仍是硬边，读起来还是圈）。
             Vector3[] seam0 = grassFringe;                                             // 草皮垂帘下缘
             Vector3[] seam1 = IslandPrimitives.ScaleRing(rim, 1.020f, -0.9f, seed, 401, 0.05f, 0.22f);
             Vector3[] seam2 = IslandPrimitives.ScaleRing(rim, 0.960f, -3.1f, seed, 409, 0.06f, 0.26f);

@@ -12,10 +12,10 @@ namespace PirateCrew.Water
         /// <summary>纵向格数。</summary>
         public int CellsZ;
 
-        /// <summary>格距（世界单位）。</summary>
+        /// <summary>格距（米）。</summary>
         public float Dx;
 
-        /// <summary>波速（世界单位/秒，深水小振幅波速）。</summary>
+        /// <summary>波速（米/秒，深水小振幅波速）。</summary>
         public float WaveSpeed;
 
         /// <summary>全域基础阻尼（每步速度保留比例 = 1 − BaseDamping）。0 = 无耗散。</summary>
@@ -40,7 +40,7 @@ namespace PirateCrew.Water
         public float FoamSpread;
 
         /// <summary>
-        /// 默认配置：128×128 覆盖 64×64 世界单位（dx=0.5），波速 9，
+        /// 默认配置：128×128 覆盖 64×64 米（dx=0.5），波速 9，
         /// 海绵层 8%（10 格，σ_max=0.10），泡沫半衰期约 2.3s。
         ///
         /// 【CFL 核对】C = 9·dt/0.5，取 dt = 1/60 → C = 0.30 ≤ 0.495（余量 39%）。

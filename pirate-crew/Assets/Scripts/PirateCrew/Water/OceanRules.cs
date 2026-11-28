@@ -24,7 +24,7 @@ namespace PirateCrew.Water
     /// 本类是参考实现，改一边必须同步改另一边——与 <see cref="WaterRules"/> 同一条双源纪律。
     ///
     /// 【尺度契约】docs/项目/归档/M4-世界化/大海域世界化.md §1/§5：水面 y=-0.4（<see cref="LevelGeometry.WaterSurfaceY"/>），
-    /// 岛顶最低 +0.5、湿沙带 -0.5~-0.2；海面域近场细分 + 远场裙边 ≥ 4000u。
+    /// 岛顶最低 +0.5、湿沙带 -0.5~-0.2；海面域近场细分 + 远场裙边 ≥ 4000 m。
     ///
     /// 【波峰硬约束（用户裁决）】竞技场附近波峰最高点必须 &lt; -0.10（不穿岛基湿沙带）。
     /// 换算：-0.10 − 水面(-0.4) = 近岸可用振幅预算 0.30；现有 4 波 chop 振幅合计 0.278 →
@@ -37,11 +37,11 @@ namespace PirateCrew.Water
     /// 相机/雾/海洋三套尺度纲必须自洽，本类常量按下表取值；后续调参先改审计文档再改这里：
     /// | 子系统         | 契约值                          | 本类落点                          |
     /// | -------------- | ------------------------------- | --------------------------------- |
-    /// | 全景相机       | 距离 ≤160u                      | （BattleCameraController，不在本类） |
-    /// | 画面可见海面   | 55° 俯角斜距 ≤~350u             | 全涌起点必须 &lt; 350（见下）      |
-    /// | 正午雾         | 150→1200u                       | （雾侧口径，本表只作对齐基准）|
-    /// | 全涌起点       | 图心系 ≤310u                    | 半径+<see cref="ShorePadding"/>+<see cref="SwellRampWidth"/> = 半径+122 → 最大世界地图 ≈306 ✓ |
-    /// | 地平线融合     | 1000→1400u（雾饱和前收干净海天线） | <see cref="HorizonFadeStart"/>/<see cref="HorizonFadeEnd"/> |
+    /// | 全景相机       | 距离 ≤160 m                      | （BattleCameraController，不在本类） |
+    /// | 画面可见海面   | 55° 俯角斜距 ≤~350 m             | 全涌起点必须 &lt; 350（见下）      |
+    /// | 正午雾         | 150→1200 m                       | （雾侧口径，本表只作对齐基准）|
+    /// | 全涌起点       | 图心系 ≤310 m                    | 半径+<see cref="ShorePadding"/>+<see cref="SwellRampWidth"/> = 半径+122 → 最大世界地图 ≈306 ✓ |
+    /// | 地平线融合     | 1000→1400 m（雾饱和前收干净海天线） | <see cref="HorizonFadeStart"/>/<see cref="HorizonFadeEnd"/> |
     /// </summary>
     public static class OceanRules
     {
@@ -56,13 +56,13 @@ namespace PirateCrew.Water
         public const float ShoreAmplitudeBudget = MaxCrestWorldY - LevelGeometry.WaterSurfaceY; // 0.30
 
         // ------------------------------------------------------------------
-        // 长涌（swell）：两组大波长波，外海观感的主载体【AI 提案：波长/振幅在任务书 60-120u / 0.5-1.2 内取值】
+        // 长涌（swell）：两组大波长波，外海观感的主载体【AI 提案：波长/振幅在任务书 60-120 m / 0.5-1.2 内取值】
         // ------------------------------------------------------------------
 
         /// <summary>
         /// 默认两条长涌（PirateOcean.shader 的 <c>_S1…_S2</c> Properties 默认值与此一一对应）。
         /// Σ Q·A·k ≈ 0.083（见 <see cref="WaterRules.SumHorizontalFactor"/> 对全浪表的合计），不自交。
-        /// 波速按深水色散（与 chop 同口径）：120u 涌 ~3.5 u/s，72u 涌 ~4.7 u/s，慢而厚重。
+        /// 波速按深水色散（与 chop 同口径）：120 m 涌 ~3.5 u/s，72 m 涌 ~4.7 u/s，慢而厚重。
         /// </summary>
         public static readonly WaterWave[] DefaultSwellWaves =
         {
@@ -95,22 +95,22 @@ namespace PirateCrew.Water
         // 长涌近岸包络：保护圈 0 → 外海 1（smoothstep）
         // ------------------------------------------------------------------
 
-        /// <summary>默认竞技场半径（半对角，世界单位）。覆盖最大跨度 280 m（半对角 ≈198）+ 余量。</summary>
+        /// <summary>默认竞技场半径（半对角，米）。覆盖最大跨度 280 m（半对角 ≈198）+ 余量。</summary>
         public const float DefaultArenaRadius = 200f;
 
         /// <summary>
-        /// 保护圈外扩余量（世界单位）：岛缘/湿沙带外再留一圈缓冲（smoothstep 的 0 平台）。
+        /// 保护圈外扩余量（米）：岛缘/湿沙带外再留一圈缓冲（smoothstep 的 0 平台）。
         /// 可见海域预算：全涌起点 = 竞技场半径 + <see cref="ShorePadding"/> + <see cref="SwellRampWidth"/>
-        /// ≤ 310u（图心系），12 是罩住湿沙带（竞技场半径内缘）所需的最小缓冲；
+        /// ≤ 310 m（图心系），12 是罩住湿沙带（竞技场半径内缘）所需的最小缓冲；
         /// 更大的余量只会把全涌起点推远，属于无收益的预算浪费。
         /// </summary>
         public const float ShorePadding = 12f;
 
         /// <summary>
-        /// 包络爬坡宽度（世界单位）：保护圈外从 0 升到 1 的距离。
-        /// 可见海域预算换算：最大世界地图跨度 260u → 图心半径 ≈184，全涌起点 = 184+12+110 ≈ 306 ≤ 310 ✓，
-        /// 落在 55° 俯角画面可见斜距 ≤~350u 内——长涌必须在玩家看得到的距离全涌，否则"茫茫大海"白做；
-        /// 若取 260，全涌起点 ≈456u，全在画面外与雾饱和区。
+        /// 包络爬坡宽度（米）：保护圈外从 0 升到 1 的距离。
+        /// 可见海域预算换算：最大世界地图跨度 260 m → 图心半径 ≈184，全涌起点 = 184+12+110 ≈ 306 ≤ 310 ✓，
+        /// 落在 55° 俯角画面可见斜距 ≤~350 m 内——长涌必须在玩家看得到的距离全涌，否则"茫茫大海"白做；
+        /// 若取 260，全涌起点 ≈456 m，全在画面外与雾饱和区。
         /// </summary>
         public const float SwellRampWidth = 110f;
 
@@ -167,7 +167,7 @@ namespace PirateCrew.Water
         // 远场位移淡出（地平线要求：远场顶点位移衰减到 0，海天线干净不闪）
         // ------------------------------------------------------------------
 
-        /// <summary>位移淡出起点（距相机，世界单位）。</summary>
+        /// <summary>位移淡出起点（距相机，米）。</summary>
         public const float DisplaceFadeStart = 2000f;
 
         /// <summary>位移淡出终点（距相机）：之外的水面是纯法线扰动的平片。</summary>
@@ -236,7 +236,7 @@ namespace PirateCrew.Water
         // 高频细节法线的远场淡出（远处 FBM 法线会闪成噪点，靠 Gerstner 法线 + 太阳光路即可）
         // ------------------------------------------------------------------
 
-        /// <summary>细节法线淡出起点（距相机，世界单位）。</summary>
+        /// <summary>细节法线淡出起点（距相机，米）。</summary>
         public const float DetailFarFadeStart = 600f;
 
         /// <summary>细节法线淡出终点。</summary>
@@ -252,7 +252,7 @@ namespace PirateCrew.Water
         // 地平线融合（雾色 #B0D4F1，见美术风格指南 §2.1/品控 Q-12）
         // ------------------------------------------------------------------
 
-        /// <summary>地平线融合起点（距相机，世界单位）。可见海域预算：1000（雾 150→1200 的浓雾段起）。</summary>
+        /// <summary>地平线融合起点（距相机，米）。可见海域预算：1000（雾 150→1200 的浓雾段起）。</summary>
         public const float HorizonFadeStart = 1000f;
 
         /// <summary>

@@ -1,6 +1,5 @@
 // WaterLabSetup 的出图时序钩子分片（独立类 WaterLabL3CaptureHooks）。
 // 入口与契约见 WaterLabSetup.cs。
-// 成员为原文件逐字搬运，逻辑未改。
 
 using System.IO;
 using UnityEditor;
@@ -11,15 +10,15 @@ using UnityEngine.Rendering.Universal;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// L3 出图时序钩子（L3 工具轮加法；由 <see cref="WaterLabSetup.BuildSceneAndCapture"/>
+    /// 出图时序钩子（由 <see cref="WaterLabSetup.BuildSceneAndCapture"/>
     /// 武装，SessionState 跨域重载存活，模式同 BattleHudScreenshot——本文件域只加不改，
-    /// 截图器是共享枢纽）。职责两项：
+    /// 截图器是共享枢纽）。职责三项：
     ///
     /// ①<b>分辨率钩子</b>（env <c>PC3D_WATERLAB_CAPTURE_W/H</c> 设置时）：截图器的
     /// 世界/UI RT 是写死的 1920×1080（PrepareCanvasForCapture），本钩子在检出
     /// cam.targetTexture 后、第一枪抓帧前把它换成目标分辨率——反射换
     /// BattleHudScreenshot 的私有静态 _rt/_rtUi/_uiCam（外侧换件，不动其逻辑）；
-    /// L3 rt0 口径要求相机原生渲 2560×1440（原作 rt0 同分辨率）。
+    /// rt0 口径要求相机原生渲 2560×1440（原作 rt0 同分辨率）。
     ///
     /// ②<b>rt0 dump 武装</b>：检出 battle-hud-1.png 落盘后调
     /// <see cref="WaterLabColorDump.RequestArm"/>——下个相机渲染即抓取（一次性）。
@@ -179,7 +178,7 @@ namespace PirateCrew.EditorTools
             if (_postLogged || !WaterLabColorDump.ArmRequested && !_armSent)
                 return;
             _postLogged = true;
-            // L3 探针（L3-sand 分解裁决项）：GI 链与太阳方向全局的运行时实况一行打全
+            // 探针：GI 链与太阳方向全局的运行时实况一行打全
             var dMin = Shader.GetGlobalVector(Shader.PropertyToID("g_GiDomainMin"));
             var dSize = Shader.GetGlobalVector(Shader.PropertyToID("g_GiDomainSize"));
             var sunDir = Shader.GetGlobalVector(Shader.PropertyToID("_WaterLabSunDir"));

@@ -16,14 +16,14 @@ namespace PirateCrew.Water
     ///
     /// 【防泳动的口径】网格平移按 <see cref="SnapStep"/>（=近场格距）对齐：
     /// 相机移动不足一步时网格原地不动，采样点不漂；位移场本身由世界坐标驱动，
-    /// 逐像素解析法线与网格无关 → 明暗永不泳动，只有几何边缘存在亚格距级误差（近场被 1.6u 格距压住）。
+    /// 逐像素解析法线与网格无关 → 明暗永不泳动，只有几何边缘存在亚格距级误差（近场被 1.6 m 格距压住）。
     /// </summary>
     public static class OceanGridRules
     {
-        /// <summary>近场格距（世界单位）。与 <see cref="WaterMeshRules.DefaultCellSize"/> 同口径：最短 chop 波长 4.8 → 每波约 3 格。</summary>
+        /// <summary>近场格距（米）。与 <see cref="WaterMeshRules.DefaultCellSize"/> 同口径：最短 chop 波长 4.8 → 每波约 3 格。</summary>
         public const float CellSize = 1.6f;
 
-        /// <summary>均匀细网格半径（世界单位）。128 与 WaterSimRules.DefaultDomainSize 同尺度，覆盖竞技场核心区。</summary>
+        /// <summary>均匀细网格半径（米）。128 与 WaterSimRules.DefaultDomainSize 同尺度，覆盖竞技场核心区。</summary>
         public const float UniformRadius = 128f;
 
         /// <summary>
@@ -38,20 +38,20 @@ namespace PirateCrew.Water
         /// </summary>
         public const float RingGrowth = 1.15f;
 
-        /// <summary>地平线裙边半径（世界单位）。尺度契约硬要求 ≥ 4000。</summary>
+        /// <summary>地平线裙边半径（米）。尺度契约硬要求 ≥ 4000。</summary>
         public const float HorizonRadius = 4200f;
 
         /// <summary>圆盘分段数（绕一圈的顶点数）。</summary>
         public const int Segments = 256;
 
-        /// <summary>网格平移对齐步长（世界单位）= 近场格距。</summary>
+        /// <summary>网格平移对齐步长（米）= 近场格距。</summary>
         public static float SnapStep => CellSize;
 
         /// <summary>均匀区环数（半径 0→<see cref="UniformRadius"/>）。</summary>
         public static int UniformRingCount => Mathf.Max(1, Mathf.RoundToInt(UniformRadius / CellSize));
 
         /// <summary>
-        /// 生成环半径梯子（升序，单位：世界单位）。
+        /// 生成环半径梯子（升序，单位：米）。
         /// 返回值 [0] = 0（圆盘中心），其后均匀区每环 +<see cref="CellSize"/>，
         /// 越过 <see cref="UniformRadius"/> 后每环宽度 ×<see cref="RingGrowth"/>，
         /// 最后一环半径 ≥ <see cref="HorizonRadius"/>（硬契约，由 <see cref="HorizonRadius"/> 断言测试）。
@@ -100,11 +100,11 @@ namespace PirateCrew.Water
         }
 
         /// <summary>
-        /// 半径 r 处的环宽（世界单位）——shader 里 <c>OceanLocalCellSize</c> 的 C# 镜像，
+        /// 半径 r 处的环宽（米）——shader 里 <c>OceanLocalCellSize</c> 的 C# 镜像，
         /// 供 <see cref="OceanRules.WaveGeometricFade"/> 判定"当前网格能否解析这条波"。
         /// 均匀区内恒 <see cref="CellSize"/>；之外的闭式解与 <see cref="RingRadii"/> 的累加梯子一致
         /// （同调日志/同调 pow，环边界处的半环误差对淡出无感）。
-        /// 【可见海域预算锚点】RingGrowth=1.15 时 300u 处环宽 ≈26u（1.25 时 ≈45u）：
+        /// 【可见海域预算锚点】RingGrowth=1.15 时 300 m 处环宽 ≈26 m（1.25 时 ≈45 m）：
         /// λ120 长涌在该距离的几何淡出 = clamp01((120/(3×26) − 0.7)/0.3) = 1.0，位移完整。
         /// </summary>
         public static float RingWidthAtRadius(float radius)

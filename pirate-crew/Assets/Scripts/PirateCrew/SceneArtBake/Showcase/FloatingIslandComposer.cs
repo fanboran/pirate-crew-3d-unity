@@ -68,7 +68,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     ///
     /// 【为什么必须独立出件】共享槽网格是"整岛一张合并网格"，运行期无法单独动其中一件；
     /// 要让悬浮物"原地缓缓浮动"，每件就得各自成物体——烘焙侧按本表给每件挂
-    /// <c>FloatingIslandDrift</c>（幅度/速度/相位都在这张表里定，运行时不再自己掷随机）。
+    /// <c>FloatingIslandDrift</c>（幅度/速度/相位都在这张表里定，运行时不自掷随机）。
     ///
     /// 【顶点口径】网格顶点保持岛局部坐标（和混进共享槽时逐顶点一致）——
     /// 物体挂在岛根下、localPosition 从零开始浮沉，不需要把顶点搬到锚点原点。
@@ -171,7 +171,7 @@ namespace PirateCrew.SceneArtBake.Showcase
 
         /// <summary>
         /// 合成一座完整空岛；<paramref name="floaters"/> 非空时，天外件（悬浮晶 / 浮石 / 云 / 鸟）
-        /// 拆成**独立小网格**登记进表（烘焙侧给每件挂缓慢浮沉），不再混进共享槽；
+        /// 拆成**独立小网格**登记进表（烘焙侧给每件挂缓慢浮沉），不混进共享槽；
         /// 传 null（测试与统计口径）时全部混进共享槽，两种口径几何逐顶点相同。
         /// </summary>
         public static FloatingIslandStats Compose(IslandBuffers buffers, FloatingIslandSpec spec,
@@ -268,7 +268,7 @@ namespace PirateCrew.SceneArtBake.Showcase
         /// <summary>区域中心（局部坐标，y 已贴草皮面）。</summary>
         public readonly Vector3 Center;
 
-        /// <summary>区域半径（世界单位）。</summary>
+        /// <summary>区域半径（米）。</summary>
         public readonly float Radius;
 
         /// <summary>构造预留区。</summary>

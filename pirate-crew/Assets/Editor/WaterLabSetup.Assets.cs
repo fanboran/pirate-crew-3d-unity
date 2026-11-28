@@ -1,6 +1,5 @@
 // WaterLabSetup 的 贴图与材质资产自愈 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System.Collections.Generic;
 using System.IO;

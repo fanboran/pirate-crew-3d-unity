@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 几何常量与色阶结构 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using UnityEngine;
@@ -15,8 +14,8 @@ namespace PirateCrew.EditorTools
         // ==================================================================
 
         /// <summary>
-        /// 基本单位（px）。【×1 终局（2026-09-25 裁决）】1 设计格 = 1 贴图像素 = 1 画布像素，
-        /// 模板/几何落盘不再乘任何倍率；本常量只余画布密度语义（CanvasScaler scaleFactor，
+        /// 基本单位（px）。1 设计格 = 1 贴图像素 = 1 画布像素，
+        /// 模板/几何落盘不乘任何倍率；本常量只表达画布密度语义（CanvasScaler scaleFactor，
         /// 画布 = 屏幕 ÷ <see cref="Unit"/>）与评审图放大倍率。Aseprite 直切件天然 1:1。
         /// </summary>
         public const int Unit = PirateCrew.UI.PixelSkin.Unit;
@@ -40,10 +39,10 @@ namespace PirateCrew.EditorTools
         /// 【为什么默认 1】两处实测摆在一起看就清楚了：
         ///   · 参照的**面板**角（成就内板）切掉的是**一个格子**（1px 体系里 1 格）→ 换算到 2px 体系 = 1 格 = 2px；
         ///   · 参照的**条状件端头**是 4px → 2px → 0 的阶梯（= 2 格），但那是"条的斜切端"，不是面板角。
-        /// 面板角取前者。试过 2 格：整块（12u 见方）看起来开始"变圆"，与 chunky 的取向相抵。
-        /// 【4b 复核项】嫌角小改 `2`（条状件端头那档），要方角改 `0`。改一处即全族生效。
+        /// 面板角取前者。取 2 格时整块（12u 见方）看起来开始"变圆"，与 chunky 的取向相抵。
+        /// 【复核项】嫌角小改 `2`（条状件端头那档），要方角改 `0`。改一处即全族生效。
         /// </summary>
-        public const int ChamferDepthUnits = 0;   // 【2026-09-24 走查】豁口观感否决——方角（本类文档原话：要方角改 0）
+        public const int ChamferDepthUnits = 0;   // 走查否决了豁口观感，取方角（本类文档原话：要方角改 0）
 
         /// <summary>
         /// 某点是否落在切角里（<c>true</c> = 透明）。
@@ -54,7 +53,7 @@ namespace PirateCrew.EditorTools
         /// 【实测依据】参照条状件端头从角向内的切深是 **4px（第一带）→ 2px（第二带）→ 0px**——
         /// 逐格累计正好是"深度 2 格"。若按像素判（<c>dx + dy &lt; 2</c>），得到的是
         /// 2px → 1px → 0px 的 45° 锯齿：几何上是 45° 斜边，但在 2px 体系里**离格**，
-        /// 视觉上既不平也不斜，读成"缺角"。这是本类第一次实现时踩的坑。
+        /// 视觉上既不平也不斜，读成"缺角"——按像素判会踩的坑。
         /// </summary>
         static bool IsChamfer(int x, int y, int n)
         {
@@ -85,17 +84,17 @@ namespace PirateCrew.EditorTools
         public const int FillMinRender = FillBorder * 2;
 
         /// <summary>
-        /// 按压态的元素位移。【已退役（×1 终局）】theme &lt;parts&gt; 无 button_pressed——
+        /// 按压态的元素位移。theme &lt;parts&gt; 无 button_pressed——
         /// Aseprite 按钮只有 normal/hot/focused/selected 四态，按压位移是自创语言，
-        /// 随全量对齐波整体废除（按钮按压反馈 = hot 皮保持，见 <c>SketchButton</c>）。
+        /// 没有取值来源（按钮按压反馈 = hot 皮保持，见 <c>SketchButton</c>）。
         /// </summary>
         [Obsolete("按压位移已随 ×1 终局退役（theme 无按压皮）", true)]
         public static readonly Vector2 PressOffset = Vector2.zero;
 
         /// <summary>
         /// 悬停态的色阶上抬比例：每档向亮侧邻档混这个比例（S4 顶档除外，见类头 §三）。
-        /// 0.25 在实机看只够"仔细看才不同"（创始人 2026-09-22 走查"悬停和按压太不明显"），
-        /// 提到 0.5 —— 抬升仍夹在原值与亮邻之间（单调与锁板都成立），但一眼可辨。
+        /// 0.25 在实机看只够"仔细看才不同"（创始人走查"悬停和按压太不明显"），
+        /// 取 0.5 —— 抬升仍夹在原值与亮邻之间（单调与锁板都成立），但一眼可辨。
         /// </summary>
         public const float HoverLift = 0.5f;
 
@@ -118,8 +117,8 @@ namespace PirateCrew.EditorTools
         public const int SepLength = 4;
 
         /// <summary>
-        /// 面板投影偏移。【已退役（×1 终局）】Aseprite dark grep "shadow" 零命中——对话框没有
-        /// 影子层，投影是自创语言，随全量对齐波整体废除（EnsurePanel 已就地销毁 Shadow 孩子）。
+        /// 面板投影偏移。Aseprite dark grep "shadow" 零命中——对话框没有
+        /// 影子层，投影是自创语言，没有取值来源。
         /// </summary>
         [Obsolete("面板投影已随 ×1 终局退役（theme 无影子层）", true)]
         public static readonly Vector2 ShadowOffset = Vector2.zero;
@@ -242,7 +241,7 @@ namespace PirateCrew.EditorTools
             switch (tone)
             {
                 case Tone.Dense:
-                    // 内容片/按钮 = Aseprite dark 主题 button_normal 三档（2026-09-24 创始人
+                    // 内容片/按钮 = Aseprite dark 主题 button_normal 三档（创始人
                     // 裁决"整个游戏复用 Aseprite 这套 UI"）：唇亮 #41444A / 身 #292B30 / 唇暗 #202125。
                     // 与 Frame 共用唇色、身体压暗一档——与原版按钮/窗口的关系一致。
                     return new ToneSlots { hi = "UI_BEVEL_HI", mid = "UI_BTN_BODY", dark = "UI_BEVEL_LO" };

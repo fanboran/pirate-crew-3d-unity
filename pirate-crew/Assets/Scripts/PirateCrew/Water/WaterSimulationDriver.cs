@@ -64,16 +64,16 @@ namespace PirateCrew.Water
         [SerializeField] bool enableSimulation = true;
 
         [Header("模拟域（世界 XZ，正方形，以竞技场中心为中心）")]
-        [Tooltip("域边长（世界单位）。128 覆盖 100×34 竞技场与两侧海床台阶（格 1→2 单位 ×2）。")]
+        [Tooltip("域边长（米）。128 覆盖 100×34 竞技场与两侧海床台阶。")]
         [SerializeField] float domainSize = WaterSimRules.DefaultDomainSize;
 
-        [Tooltip("每轴格数。128² ≈ 1.6 万格，C# 每步约 0.4ms（Release 实测）。dx = 域边长/本值 = 1.0 世界单位 = 半格（格数不动，格距随域 ×2）。")]
+        [Tooltip("每轴格数。128² ≈ 1.6 万格，C# 每步约 0.4ms（Release 实测）。dx = 域边长/本值 = 1.0 米 = 半格。")]
         [SerializeField] int cellsPerAxis = WaterSimRules.DefaultCellsPerAxis;
 
         [Tooltip("自定义域中心（世界 XZ）。世界图模式由 BattleController 开局按图心重配（ConfigureWorldDomain），本值只在编辑器裸跑时生效。")]
         [SerializeField] Vector2 customDomainCenter = new Vector2(50f, 17f);
 
-        [Tooltip("波速（世界单位/秒）。CFL 上限会自动约束 dt。格 1→2 单位后 ×2（9→18），保持每格每秒的行进观感与 CFL 余量。")]
+        [Tooltip("波速（米/秒）。CFL 上限会自动约束 dt。")]
         [SerializeField] float waveSpeed = 18f;
 
         [Tooltip("模拟固定步长（秒）。1/60 时 CFL = 0.30，余量 39%。")]
@@ -81,7 +81,7 @@ namespace PirateCrew.Water
 
         [Header("域边缘涌浪源（克制起见默认很轻）")]
         [SerializeField] bool enableEdgeSwell = true;
-        [Tooltip("涌浪振幅（世界单位）。默认 0.04（格 1→2 单位 ×2）。")]
+        [Tooltip("涌浪振幅（米）。默认 0.04。")]
         [SerializeField] float edgeSwellAmplitude = 0.04f;
         [Tooltip("涌浪周期（秒）。默认 6s，慢涌。")]
         [SerializeField] float edgeSwellPeriod = 6f;
@@ -89,15 +89,15 @@ namespace PirateCrew.Water
         [SerializeField, Range(0, 3)] int edgeSwellEdge = 0;
 
         [Header("事件注入")]
-        [Tooltip("爆炸涟漪半径（世界单位）。格 1→2 单位 ×2（3.5→7）。")]
+        [Tooltip("爆炸涟漪半径（米）。默认 7。")]
         [SerializeField] float splashRadiusWorld = 7f;
-        [Tooltip("爆炸涟漪峰值高度（世界单位）。格 1→2 单位 ×2（0.06→0.12）。")]
+        [Tooltip("爆炸涟漪峰值高度（米）。默认 0.12。")]
         [SerializeField] float splashAmplitude = 0.12f;
         [Tooltip("落水/爆炸同时在水面留下的泡沫量（0-1）。")]
         [SerializeField, Range(0f, 1f)] float splashFoam = 0.35f;
 
         [Header("纹理编码")]
-        [Tooltip("高度编码满量程（世界单位）：±该值映射到 [0,1]。格 1→2 单位 ×2（0.25→0.5，编码对比度口径不变）。")]
+        [Tooltip("高度编码满量程（米）：±该值映射到 [0,1]。默认 0.5。")]
         [SerializeField] float heightEncodeScale = 0.5f;
 
         [Header("烘焙资产（Editor/WaterAssetBuilder 生成，可为空=不做障碍反射）")]
@@ -124,7 +124,7 @@ namespace PirateCrew.Water
         /// <summary>模拟是否在运行（供测试/报告读取）。</summary>
         public bool IsRunning => enableSimulation && _field != null;
 
-        /// <summary>当前模拟域边长（世界单位）。</summary>
+        /// <summary>当前模拟域边长（米）。</summary>
         public float DomainSize => domainSize;
 
         /// <summary>模拟域中心 XZ（世界坐标）。Awake 按关卡/自定义中心推出；世界地图模式由
@@ -173,7 +173,7 @@ namespace PirateCrew.Water
         /// 事件注入（<see cref="InjectSplashInternal"/> 的 uv 判定）读的正是本类的 center/size，随新域自动生效。
         ///
         /// 【为什么需要】Awake 推出的默认域由关卡目录/自定义中心决定（竞技场口径），
-        /// 与世界地图 150–260u 的跨度对不上；装配方在世界地图模式调用本方法完成搬迁。
+        /// 与世界地图 150–260 m 的跨度对不上；装配方在世界地图模式调用本方法完成搬迁。
         /// 防御分支：Awake 尚未执行时只把新值落进序列化字段（自定义中心绕开关卡推导），初始化交给 Awake。
         /// </summary>
         public void ConfigureWorldDomain(Vector2 center, float spanUnits)
@@ -182,10 +182,10 @@ namespace PirateCrew.Water
         }
 
         /// <summary>
-        /// 带地形数据的域重载（审计 视觉§四.2 的修复）：世界地图模式由装配方传入
+        /// 带地形数据的域重载：世界地图模式由装配方传入
         /// <see cref="BattleController"/> 已栅格化的站面 <see cref="HeightfieldGrid"/> 与水面/图幅，
         /// 掩码改由 <see cref="ObstacleMapRules.Bake"/> 按"地表高于水面 → 障碍"实时烘焙——
-        /// 不再采样预烘焙的竞技场 PNG（域扩大后那张图只盖住一小角，岛缘无反射、涟漪穿岛）。
+        /// 不采样预烘焙的竞技场 PNG（那张图只盖住一小角，岛缘无反射、涟漪穿岛）。
         /// <paramref name="terrainGrid"/> 为 null 时回落序列化 <paramref name="obstacleMap"/> PNG 路径
         /// （该路径行为不变）。
         /// </summary>

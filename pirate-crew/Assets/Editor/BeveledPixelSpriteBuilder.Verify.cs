@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 判据总表与目标核验 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -84,20 +83,13 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// **UI 颗粒度判据**。
-        /// ① UI 双源必须相等：<see cref="Unit"/> == <c>PixelartPilotScene.PixelScale</c>
-        ///    （"一个 UI 艺术像素占几个屏幕像素"两侧真源不同步 = 装配事故）。
-        /// ② 3D 侧（URP 渲染器 <c>renderHeightPixels</c>）只锁**整数倍放大**（1080 % RT 高 == 0）。
-        ///    【2026-09-24 解耦】UI 裁决 2:1（Unit=2）后，3D RT 仍 640×360（×3 块）——UI 与 3D
-        ///    颗粒度**有意不同网格**（创始人"资产 1:1 + 显示端整数 ×2"只针对 UI 栈）；若日后
-        ///    裁决 3D RT 也换档统一，把 block == Unit 的等式恢复回来即可。
+        /// **3D 颗粒度判据**：3D 侧（URP 渲染器 <c>renderHeightPixels</c>）只锁**整数倍放大**
+        /// （1080 % RT 高 == 0）。
+        /// UI 与 3D 颗粒度**有意不同网格**（创始人"资产 1:1 + 显示端整数 ×2"只针对 UI 栈：
+        /// UI 裁决 2:1、Unit=2）；若日后裁决 3D RT 换档统一，把 block == Unit 的等式恢复回来即可。
         /// </summary>
         static void CheckUnitAlignment(List<string> problems)
         {
-            // 【×1 终局】旧判据①（PixelartPilotScene.PixelScale == Unit）已删：
-            // Unit 不再是"UI 艺术像素比例"（贴图/布局 1:1 后无倍率可言），只剩画布密度语义，
-            // 与 3D 侧 RT 比例彻底解耦（2026-09-24 解耦、2026-09-25 ×1 终局）。
-
             // 3D 侧（URP 渲染器 renderHeightPixels）只锁整数倍放大。
             const int canonicalHeight = 1080;      // 基准出图分辨率（Canvas 参考分辨率同为 1920×1080）
             string[] rendererAssets =
@@ -139,7 +131,7 @@ namespace PirateCrew.EditorTools
                         + " 不能整除基准高度 " + canonicalHeight + "（3D 放大不再是整数倍，块会抖）。");
                     continue;
                 }
-                // 2026-09-24 解耦：不再要求 3D 块大小 == Unit（UI 2:1、3D 仍 ×3，见方法头注释）。
+                // 3D 块大小不要求等于 Unit（见方法头注释）。
             }
         }
 
@@ -234,7 +226,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>按画法族给期望透明像素数（"除已知形状外不该有孔洞"的已知形状就在这）。
-        /// 【tone 族退役后】只余 ring（Pixel_Focus 方环）与 window（直角全不透明）。</summary>
+        /// 只余 ring（Pixel_Focus 方环）与 window（直角全不透明）。</summary>
         static int ExpectedTransparent(string kind, string name)
         {
             switch (kind)

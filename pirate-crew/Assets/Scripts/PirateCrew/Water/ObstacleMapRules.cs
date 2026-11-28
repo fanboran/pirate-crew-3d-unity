@@ -18,7 +18,7 @@ namespace PirateCrew.Water
     /// </summary>
     public static class ObstacleMapRules
     {
-        /// <summary>地表高于水面这么多（世界单位）才算障碍（容差，避免贴水面误判）。</summary>
+        /// <summary>地表高于水面这么多（米）才算障碍（容差，避免贴水面误判）。</summary>
         public const float SurfaceEpsilon = 0.01f;
 
         /// <summary>单个世界点是否为障碍（反射墙）。</summary>

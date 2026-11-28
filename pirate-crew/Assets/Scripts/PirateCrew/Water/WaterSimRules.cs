@@ -27,11 +27,11 @@ namespace PirateCrew.Water
         /// <summary>本工程使用的 CFL 上限（含安全系数）。</summary>
         public const float CflLimit = CflSafetyFactor * CflTheoreticalLimit; // ≈ 0.495
 
-        /// <summary>默认模拟域边长（世界单位）。128 覆盖 100×34 竞技场 + 两侧海床台阶，
-        /// 每格 1.0 世界单位（格距 = 玩法格 2 m 的一半）。</summary>
+        /// <summary>默认模拟域边长（米）。128 覆盖 100×34 竞技场 + 两侧海床台阶，
+        /// 每格 1.0 米（格距 = 玩法格 2 m 的一半）。</summary>
         public const float DefaultDomainSize = 128f;
 
-        /// <summary>默认每轴格数；dx = 128/128 = 1.0 世界单位 = **半格**（玩法格 2 m）。</summary>
+        /// <summary>默认每轴格数；dx = 128/128 = 1.0 米 = **半格**（玩法格 2 m）。</summary>
         public const int DefaultCellsPerAxis = 128;
 
         /// <summary>
@@ -44,14 +44,14 @@ namespace PirateCrew.Water
 
         /// <summary>
         /// 世界地图模拟域边长下限【提案/待定】（= <see cref="DefaultDomainSize"/>）：
-        /// 小跨度地图不缩域，保住竞技场调好的格距分辨率（128 格 / 128u = 每格 1u）
+        /// 小跨度地图不缩域，保住竞技场调好的格距分辨率（128 格 / 128 m = 每格 1 m）
         /// 与波速行进观感——域再小，涟漪/涌浪会显得"局促"且编码对比度漂移。
         /// </summary>
         public const float MinWorldDomainSize = DefaultDomainSize;
 
         /// <summary>
-        /// 世界地图模拟域边长上限【提案/待定】：格数固定 128 时 256u 对应 dx = 2.0u，
-        /// 默认涟漪半径 7u 仍占约 3.5 格解析；域再大涟漪会糊成不可辨的钝斑。
+        /// 世界地图模拟域边长上限【提案/待定】：格数固定 128 时 256 m 对应 dx = 2.0 m，
+        /// 默认涟漪半径 7 m 仍占约 3.5 格解析；域再大涟漪会糊成不可辨的钝斑。
         /// </summary>
         public const float MaxWorldDomainSize = 256f;
 

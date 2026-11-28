@@ -562,7 +562,7 @@ namespace PirateCrew.Battle
         /// <param name="worldCenter">爆心世界坐标（Unity，y 向上）。</param>
         /// <param name="size">爆炸 size（Flash px，radius = size/2 + 20）。</param>
         /// <param name="maxDamage">爆心最大伤害（Flash）。</param>
-        /// <param name="caster">施暴者（累加 evilness；可为 null，如火药桶连锁）。</param>
+        /// <param name="caster">施暴者（累加 evilness；可为 null，如炸药桶连锁）。</param>
         public ExplosionResult ResolveExplosion(Vector3 worldCenter, float size, float maxDamage, PirateBase caster)
         {
             return ResolveExplosion(worldCenter, size, maxDamage, caster, null);
@@ -620,7 +620,7 @@ namespace PirateCrew.Battle
             if (caster != null)
                 caster.AddEvilness(result.EvilnessGain);
 
-            // §5.3：对箱体以距离判定命中即 box.explode()（火药桶连锁）。
+            // §5.3：对箱体以距离判定命中即 box.explode()（炸药桶连锁）。
             // 近似：以爆心球形 OverlapSphere 扫描场上的可连锁弹体（文档为 AABB 最近点距离）。
             TriggerChainReactions(worldCenter, radiusWorld, source);
 

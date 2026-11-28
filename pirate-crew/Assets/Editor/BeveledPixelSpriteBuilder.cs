@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的契约与烘焙入口分片。
 // 本文件是分部类主文件；各职责分片见同目录 BeveledPixelSpriteBuilder.*.cs。
-// 成员为原文件逐字搬运，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -14,24 +13,18 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// **Beveled Pixel UI**（像素斜面浮雕）九宫格 Sprite 的程序化生成器。
     ///
-    /// 【W3：tone 贴图件族已退役】本类现役只有两条路：① <see cref="BakeAsepriteParts"/>
+    /// 【两条烘焙路线】本类只有两条路：① <see cref="BakeAsepriteParts"/>
     /// 从 Aseprite dark theme.xml &lt;parts&gt; 全表逐件直切（面板/按钮/窗体等全部控件件）；
     /// ② <see cref="Targets"/> 里仅存的程序化件——焦点框（Pixel_Focus）与存件 tone 族窗体
-    /// （Pixel_Window_*，供 <c>PixelSkin.Window</c>）。下面【一/二/三】描述的条槽/面板
-    /// 两套 tone 语法（Plate/Track/Tab 与 Fill/Pip/Sep/Shadow/Ring）**已整族退役**，
-    /// 仅作历史口径保留；判据与烘焙目标表都已同步收缩。
-    ///
-    /// 【它替掉谁】换皮前的 <see cref="GlassPanelSpriteBuilder"/>（半透明亚克力/玻璃拟态）是
-    /// 上一版 UI 语言的底座；创始人裁决 UI 改走「Beveled Pixel + Chunky Pixel」后，
-    /// **视觉层整体重写、机制骨架（StickUI 令牌/骨架/装配器/布局）照旧沿用**——
-    /// 本类是"换皮不换骨"里的那张皮。两个生成器并存：玻璃族仍在役（4b 试点后才逐步退役），
-    /// 图集目录也分开（<c>Assets/Art/Sprites/UI/Pixel/</c> vs <c>.../UI/</c>），互不覆盖。
+    /// （Pixel_Window_*，供 <c>PixelSkin.Window</c>）。下面【一/二/三】描述条槽/面板
+    /// 两套 tone 语法（Plate/Track/Tab 与 Fill/Pip/Sep/Shadow/Ring），判据与烘焙目标表
+    /// 只覆盖上面两条路线。
     ///
     /// 【几何从哪来：量出来的，不是想出来的】几何关系（基本单位 u / 层带结构 / 同一色相 3 档明暗）
     /// 逐条来自 [UI 像素化标准参照](../../../docs/images/ui-pixel-ref/README.md) 与
     /// [Beveled Pixel 九宫格规范](../../../docs/技术/资产管线/UI九宫格.md) §一 的逐像素竖切表，
     /// 那两张表是对创始人指定的参照截图取竖切量出来的。
-    /// **参照里有互不相同的两套语法，别互相推广**（本类第一版的教训）：
+    /// **参照里有互不相同的两套语法，别互相推广**：
     ///   · **条槽语法**（金框血条）：实测自 `ref-bars-life-mana.png` —— 描边/外环/斜面/内暗线/槽底 五段，
     ///     强对比的装饰框，**只用在条槽（Track）上**；
     ///   · **面板/按钮语法**（工具对话框）：实测自 `ref-pixel-tool-dialog.png` ——
@@ -57,18 +50,18 @@ namespace PirateCrew.EditorTools
     /// </code>
     /// 由参照表直接读出的规则，别改：
     ///   0. **全部件的**最外 1u 都是近黑描边（`INK`）——**这是"全家一张皮"的签名**。
-    ///      条槽最初没有这条（外环直接顶到最外缘），于是同一屏里条槽读成"另一种画风"：
-    ///      面板近黑收边、条槽彩色收边（创始人 2026-09-22 走查："凹槽怎么画风和别的不一样"）。
+    ///      条槽若外环直接顶到最外缘，同一屏里就会读成"另一种画风"：
+    ///      面板近黑收边、条槽彩色收边（创始人走查："凹槽怎么画风和别的不一样"）。
     ///      参照条自己最外圈也是深近黑（`ref-bars-life-mana.png`），加这道反而是**贴回实测**。
-    ///      受光侧的"亮"因此由**填充条自带的上亮沿**承担（Fill 族已退役），不靠槽的斜面。
+    ///      受光侧的"亮"因此由**填充条自带的上亮沿**承担，不靠槽的斜面。
     ///   1. **条槽的"内暗线"与同侧外环同色**——实测"外环 <c>#54481E</c> / 内暗线 <c>#54481E</c>"。
     ///      这条只对 **Track** 成立；对话框的面板/按钮没有内暗线（加了就是双层相框）。
     ///   2. **光永远来自左上**：上=左、下=右，受光侧才亮。
-    ///      〔已知偏差〕参照里顶边比左边还亮一档，本波次不拆（要拆就得给每个 tone 第 5 档明暗），
-    ///      登记为复核项（规范 §八）。
+    ///      〔已知偏差〕参照里顶边比左边还亮一档，本实现不拆（要拆就得给每个 tone 第 5 档明暗），
+    ///      记为复核项（规范 §八）。
     ///   3. **三层带是同心环**：外环（描边）必须是一条**闭合圈**（沿切角斜线走）。
-    ///      按"上下横贯 + 左右补边"画会把两侧外环截断、四角不闭合——走查记录见
-    ///      <c>CreateTexture</c> 方法头与规范 §一.1；判据 = 外环 8 连通 1 段且无端点。
+    ///      按"上下横贯 + 左右补边"画会把两侧外环截断、四角不闭合——走查记录见规范 §一.1；
+    ///      判据 = 外环 8 连通 1 段且无端点。
     ///
     /// 【二、三种内部（Piece）】
     ///   · <see cref="Piece.Plate"/> **凸起块**：对话框语法，内部 = S3 平涂。面板/按钮/列表行/标题条。
@@ -104,8 +97,8 @@ namespace PirateCrew.EditorTools
     /// </code>
     /// 调色板 UI 族只有 3 个中性槽（**提案**态），凑不出第 4 档明暗，于是
     /// **S1 由 S2 派生**：<c>S1 = mix(S2, INK, 0.45)</c>（往本仓统一墨色 <c>INK</c> 压一步）。
-    /// 派生规则只有这一条，写在 <c>Ramp.Of</c> 里，不外扩。**描边不再是派生值**——
-    /// 面板语法直接用 INK（参照的工具对话框就是近黑描边，这条已由 2026-09-22 的对照走查裁决）。
+    /// 派生规则只有这一条，写在 <c>Ramp.Of</c> 里，不外扩。**描边不是派生值**——
+    /// 面板语法直接用 INK（参照的工具对话框就是近黑描边，这是对照走查的裁决）。
     ///
     /// 【五、为什么产物是贴图而不是"平色 Image"】UGUI 的平色矩形画不出多层带（描边/唇边）
     /// 又要在任意尺寸下不变形——九宫格（<c>spriteBorder</c>）正是为此存在的机制：
@@ -132,7 +125,7 @@ namespace PirateCrew.EditorTools
         /// <summary>运行时图集资产路径（Resources 内；BuildAll 末尾生成，运行时 PixelSkin 经它取图）。</summary>
         public const string AtlasAssetPath = "Assets/Resources/UI/PixelSkin.asset";
 
-        /// <summary>产物目录（与玻璃族分开，4b 试点后玻璃族逐步退役）。</summary>
+        /// <summary>产物目录。</summary>
         const string SpriteFolder = PixelArtTextureRules.UiSpriteFolder;
 
         // ==================================================================

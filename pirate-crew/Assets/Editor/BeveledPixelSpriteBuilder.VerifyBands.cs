@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 色带/外环/锁板判据 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -52,9 +51,8 @@ namespace PirateCrew.EditorTools
         /// **外环必须是一条闭合圈**：三层带是同心环，所以最外那一圈像素（到边界距离在 1 个单位内的
         /// 非透明像素）必须 <b>8 连通为 1 个分量</b>、且没有任何"端点"（每个外环像素至少有两个外环邻居）。
         ///
-        /// 【为什么要这条】本类第一版把三层带画成"上下横贯 + 左右补边"，结果水平带的**斜面**
-        /// 一直顶到块的左右外缘，把左/右两条边在那 2px 上截断——四个角的轮廓线不闭合。
-        /// 创始人看图直接问"为什么 4 角还是不是连着的"，走查后改成同心环。
+        /// 【为什么要这条】三层带若画成"上下横贯 + 左右补边"，水平带的**斜面**
+        /// 会一直顶到块的左右外缘，把左/右两条边在那 2px 上截断——四个角的轮廓线不闭合。
         /// 人眼能看出"断"，但只有把它变成这条可复算的判据，才拦得住下一次回归。
         /// </summary>
         static List<string> CheckRingClosed(string label, Color32[] px, int w, int h, bool bottomOpen)
@@ -126,9 +124,9 @@ namespace PirateCrew.EditorTools
                 if (!isRing[i])
                     continue;
                 int cx = i % w, cy = i / w;
-                // 【×1 口径】页签（bottomOpen）左右带直通底边 = 两条 1px"腿"，
+                // 页签（bottomOpen）左右带直通底边 = 两条 1px"腿"，
                 // 腿脚像素在 1px 网格下必然只有 1 个环邻——那是 Tab 语义（底边无带）的
-                // 必然形状，不是断点（×2 时代腿有 2px 宽互相支撑，故旧判据未暴露）。
+                // 必然形状，不是断点。
                 if (bottomOpen && cy == 0)
                     continue;   // y=0 在下（Texture2D 坐标）——腿脚在底行
                 int neighbours = 0;
@@ -244,7 +242,7 @@ namespace PirateCrew.EditorTools
         ///
         /// 【为什么用比值而不是绝对差】亮度感知是相对的（Weber）：
         /// 深色档之间差 10 个单位是肉眼可辨的一大步（Frame 的 <c>#1E252F→#16191D</c> 只差 11.6），
-        /// 而浅色档之间差 10 个单位几乎看不出来（Light 曾用 <c>#F0F0F0 / #F5E8C8</c> 差 7.6）。
+        /// 而浅色档之间差 10 个单位几乎看不出来（例如 <c>#F0F0F0 / #F5E8C8</c> 只差 7.6）。
         /// 绝对差阈值会在深色端误伤、在浅色端放过——比值阈值两边都对。
         /// </summary>
         const float RampStepRatio = 0.90f;

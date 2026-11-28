@@ -19,7 +19,7 @@ namespace PirateCrew.Water
     /// 不动 transform——道具停在放置时的静态位置，与无海面画面自洽。
     ///
     /// 【性能】每帧 0 GC：无 LINQ/闭包/字符串拼接；基线（Y、旋转）在 OnEnable 缓存一次，
-    /// 采样走纯静态函数。起伏 ≤0.5u + 微倾 ≤2° 对静态合批外的普通 Renderer 零额外开销。
+    /// 采样走纯静态函数。起伏 ≤0.5 m + 微倾 ≤2° 对静态合批外的普通 Renderer 零额外开销。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class FloatingPropView : MonoBehaviour
@@ -38,7 +38,7 @@ namespace PirateCrew.Water
         /// 实测误报即此形态）。【提案/待定】</summary>
         public const float MaxPlacementYDelta = 0.5f;
 
-        /// <summary>坡度有限差分的采样步长（u）。太小会被网格步进噪声放大，1u 与近场格距同量
+        /// <summary>坡度有限差分的采样步长（u）。太小会被网格步进噪声放大，1 m 与近场格距同量
         /// 级、平滑够用。【提案/待定】</summary>
         const float SlopeSampleDistance = 1.0f;
 
