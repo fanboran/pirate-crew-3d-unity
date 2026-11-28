@@ -8,27 +8,26 @@ using UnityEngine.UI;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 战斗 HUD 重建器（**本波次：Aseprite 观感换装，2026-09-28 创始人令**）。
+    /// 战斗 HUD 重建器（Aseprite 观感）。
     ///
     /// 【谁调用】<see cref="BattleUiTheme.Apply"/>（由 <c>BattleSceneSetup.BuildHud</c> 回调）；
     /// 本构建器先清掉旧 HUD 子节点再重建，产出 <see cref="Result"/> 交 BattleUiTheme 回写。
     ///
-    /// 【本波裁决（创始人 2026-09-28）】游戏内 UI 整体切到菜单系统已定稿的 Aseprite dark
-    /// 设计语言，窗口布局彻底重排（"完全不适配新的UI风格"）：
+    /// 【设计语言】游戏内 UI 走菜单系统已定稿的 Aseprite dark 设计语言，窗口布局：
     ///   · **世界图窗**：theme window 直切窗体 + 标题带「海图」；内容子树 = **顶视图缩略**
     ///     （编辑器出图的关卡顶视平色 PNG 打底，运行时贴图不实时渲染）+ 单位动态点位层，
     ///     见 <see cref="EnsureMinimapContent"/>；
-    ///   · **武器面板**：窗体化（标题带「选择武器」），格宽 52→64（「降落伞炸弹」5 字此前
-    ///     溢格），旧右列改底行动行（名 / HP / 跳跃 / 结束回合）+ 单行名/说明；
-    ///   · **顶栏血条 / pips / 徽章**：beveled tone 件退役——血条 = theme 暗底平涂槽 +
+    ///   · **武器面板**：窗体化（标题带「选择武器」），格宽 64（「降落伞炸弹」5 字不溢格），
+    ///     底行 = 行动行（名 / HP / 跳跃 / 结束回合）+ 单行名/说明；
+    ///   · **顶栏血条 / pips / 徽章**：血条 = theme 暗底平涂槽 +
     ///     队色平涂段 + 白 ghost；pips = 队色平涂方格；徽章 = theme button_selected 金面钮；
     ///   · 模式钮 / 武器格选中态 = <see cref="UiKit.ApplyThemeButton"/> sticky 金面四态
-    ///     （Focus 环退役——金面本身就是选中表达，与菜单系统同源）。
+    ///     （金面本身就是选中表达，与菜单系统同源）。
     ///
     /// 【皮肤】全部走 <see cref="UiKit"/> / <see cref="PixelSkin"/>。烘焙像素件**禁止乘色**；
     /// 平涂色块（血条段 / pips / ghost / 槽底）是无烘焙色阶的素面 quad，<c>Image.color</c>
     /// 取 theme / <see cref="UiSkin"/> 令牌色不属于乘色禁令（同 <see cref="UiKit.CreateDimOverlay"/>
-    /// 先例）。文字信息架构沿用 2026-09-24 三连裁决（图标退役换文字）。
+    /// 先例）。文字信息架构走文字表达（图标换文字）。
     /// </summary>
     public static class BattleHudBuilder
     {
@@ -380,23 +379,22 @@ namespace PirateCrew.EditorTools
             badge.sizeDelta = new Vector2(BattleHudZones.BadgeSize, BattleHudZones.BadgeSize);
             badge.anchoredPosition = new Vector2(0f, -BattleHudZones.TurnBadgeFromTop);
 
-            // 徽章 = theme button_selected 金面钮（当前回合 = 选中语义，与菜单系统同源；
-            // 暖金方环 + 黄铜宝石的 beveled 件随换装波退役）。
+            // 徽章 = theme button_selected 金面钮（当前回合 = 选中语义，与菜单系统同源）。
             result.badgeRing = badge.gameObject.AddComponent<Image>();
             result.badgeRing.sprite = PixelSkin.Ase("button_selected");
             result.badgeRing.type = Image.Type.Sliced;
             result.badgeRing.color = Color.white;
             result.badgeRing.raycastTarget = false;
 
-            // 数字压金面 → 墨字（金面是浅底，走皮肤「浅底→墨字」规则；原 SelectedText #41444A
-            // 压金面读作灰字，2026-10-05 走查废弃）；Tiny 档（两位数回合号在 16 格内不溢）。
+            // 数字压金面 → 墨字（金面是浅底，走皮肤「浅底→墨字」规则）；
+            // Tiny 档（两位数回合号在 16 格内不溢）。
             result.badgeText = UiKit.CreateText("TurnText", badge, "1", UiSkin.Font.Tiny,
                 TextAlignmentOptions.Center, PixelSkin.Ink, MenuUiBuilder.TitleFont);
             UiKit.Stretch(result.badgeText.rectTransform);
 
             // 提示文字（「轮到你了 / 敌方行动中」）：徽章正下方。**墨底盘 + 白字**——
-            // 裸白字压浅色岛面读作浅灰（21 轮走查裁决「文字屡教不改」的根子：零衬底 +
-            // 半透明描边都救不回对比度），盘面复用状态钮同款按钮皮，palette 不新增。
+            // 裸白字压浅色岛面读作浅灰（零衬底 + 半透明描边都救不回对比度），
+            // 盘面复用状态钮同款按钮皮，palette 不新增。
             result.turnHintPlate = SketchButton.Create(hudRoot, "TurnHintPlate",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -BattleHudZones.TurnBadgeFromTop - BattleHudZones.BadgeSize * 0.5f - 2f),
@@ -418,7 +416,7 @@ namespace PirateCrew.EditorTools
             TMP_FontAsset secondary, Result result)
         {
             // 底部带主体：theme window 直切窗体（标题带「选择武器」），贴底**靠左**
-            // （锚左下，x = Safe，创始人裁决——整个武器面板贴屏幕左边缘），
+            // （锚左下，x = Safe——整个武器面板贴屏幕左边缘），
             // 与左下系统钮共享底边线。
             RectTransform panel = UiKit.CreatePanel("WeaponPanel", hudRoot,
                 new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -430,7 +428,7 @@ namespace PirateCrew.EditorTools
             float border = AseLayout.Px(AseLayout.WindowBorder);
 
             // ---- 武器文字格区：GridLayoutGroup 6 列（格 64×16、缝 2）——格坐标由布局器排，
-            //      容器只声明自己的位置与格尺寸，不再逐格手摆坐标。----
+            //      容器只声明自己的位置与格尺寸，不逐格手摆坐标。----
             // 行数必须 Ceiling：17/6 整除=2 会把容器高声明成 34（实际 3 行占 52），
             // 下游行动行按错误高度定位 → 整行压在格区第三行上（实拍实锤）。
             int gridRows = Mathf.CeilToInt((float)WeaponSlots / BattleHudZones.WeaponColumns);
@@ -448,10 +446,9 @@ namespace PirateCrew.EditorTools
 
             for (int i = 0; i < WeaponSlots; i++)
             {
-                // 【产线合一 W2】武器格改出 SketchButton（theme 状态层引擎单一真源）——
-                // 原手写 Image + Button + ApplyThemeButton + CreateText 四件套退役；
+                // 武器格走 SketchButton（theme 状态层引擎单一真源）；
                 // GridLayoutGroup 接管格位与尺寸（anchor/pivot 传 0.5 仅为建件默认，会被布局覆写）。
-                // **文字降一号 10**（创始人 2026-09-28：全 12 号「整个面板文字都一样大」——
+                // **文字降一号 10**（全 12 号时「整个面板文字都一样大」——
                 // 格名是密集次级信息，降档建层级）；Hint 即原生档，位图字号禁 AutoSize。
                 // 格底四态 + 已装备 sticky 金面由 SketchButton.Sticky 承担（RefreshWeaponPanel）。
                 SketchButton button = SketchButton.Create(weaponGrid, "WeaponCell_" + (WeaponId)i,
@@ -543,7 +540,7 @@ namespace PirateCrew.EditorTools
             return button;
         }
 
-        /// <summary>模态按钮贴合标签后再加宽（创始人 2026-09-28 走查「文字贴边」：
+        /// <summary>模态按钮贴合标签后再加宽（「文字贴边」：
         /// FitToLabel 的 ButtonPadX=8 两侧各 4 格在放大观感下贴边，模态按钮补到每侧 6 格）。</summary>
         static void FitToLabelPadded(Button button, float extraWidth)
         {
@@ -566,7 +563,7 @@ namespace PirateCrew.EditorTools
         {
             // 操作提示裸字（交互操作契约 §G2）——屏幕正右方贴边的无底悬浮字，静态两行
             // 常驻（「点击单位选中」「右键拖动旋转视角」）：新玩家基础操作引导，不随
-            // 交互状态刷新（2026-10-13 创始人裁决：右下角随状态刷新的墨底状态条退役）。
+            // 交互状态刷新（右下角不放随状态刷新的墨底状态条）。
             result.sideHintText = UiKit.CreateText("SideHintText", hudRoot, UiStrings.BattleSideHint,
                 UiSkin.Font.Hud, TextAlignmentOptions.MidlineRight, PixelSkin.PaperWhite, secondary);
             result.sideHintText.enableWordWrapping = false;
@@ -574,7 +571,7 @@ namespace PirateCrew.EditorTools
                 new Vector2(BattleHudZones.SideHintWidth, BattleHudZones.SideHintHeight),
                 new Vector2(-BattleHudZones.SideHintFromRight, 0f));
 
-            // 顶部带右翼：状态指示钮（交互操作契约 §G1，2026-10-05 走查"我到底是哪个状态"）——
+            // 顶部带右翼：状态指示钮（交互操作契约 §G1，"我到底是哪个状态"）——
             // 按钮皮指示件：自由镜头 = 常态灰面，选中/操作中/执行中 = 金面 sticky（BattleHud 刷）。
             // 蓝队血条/pips 正下方右对齐；关 raycast = 纯指示不接点击（点击语义归既有入口）。
             result.stateIndicator = SketchButton.Create(hudRoot, "StateIndicator",
@@ -671,14 +668,14 @@ namespace PirateCrew.EditorTools
             result.pausePanelRoot = modal.Root;
             result.pauseCard = modal.Card;
 
-            // 流式内容（UiLayout）：三钮纵排（标题已上窗体标题带，不再单独建横幅）——
-            // 间距/内边距全 u 档，卡片内不再手摆 y 坐标。
+            // 流式内容（UiLayout）：三钮纵排（标题已上窗体标题带，不单独建横幅）——
+            // 间距/内边距全 u 档，卡片内不手摆 y 坐标。
             // Flow 是卡片 VBox 的弹性子件（宽吃满内容区）；卡片高由 ContentSizeFitter 贴内容。
             RectTransform flow = UiKit.CreateRect("Flow", modal.Card);
             UiLayout.Flexible(flow.gameObject);
             UiLayout.VBox(flow, 2, UiPadding.Uniform(2), alignment: TextAnchor.MiddleCenter, controlHeights: true);
 
-            // 三钮 = 文字贴合（创始人裁决：按钮大小跟文字走，不再统一最宽档）；纵排顺序即声明顺序。
+            // 三钮 = 文字贴合（按钮大小跟文字走，不统一最宽档）；纵排顺序即声明顺序。
             result.resumeButton = UiKit.ActionButton("ResumeButton", flow,
                 UiStrings.BattleResume,
                 Vector2.zero, new Vector2(35f, BattleHudZones.HudButtonHeight), body);
@@ -828,8 +825,8 @@ namespace PirateCrew.EditorTools
             UiKit.SetAnchored(panel, new Vector2(0.5f, 1f), new Vector2(BattleHudZones.MinimapWidth, BattleHudZones.MinimapHeight),
                 new Vector2(0f, -BattleHudZones.Safe));
 
-            // 复用旧面板时清掉历史根 Image 与描边（外观件统一由 EnsurePanel 兜底——
-            // 场景重存会洗组件，这是历史教训）。
+            // 复用已有面板时清掉根 Image 与描边（外观件统一由 EnsurePanel 兜底——
+            // 场景重存会洗组件）。
             var legacyImage = panel.GetComponent<Image>();
             if (legacyImage != null)
                 Object.DestroyImmediate(legacyImage);

@@ -11,8 +11,8 @@ namespace PirateCrew.UI.DebugUi
 {
     /// <summary>
     /// **组件实摆面板**（学 game-2 ComponentGallery：组件库的"活文档"）——每个控件按
-    /// 实际使用形态摆一遍、全部可交互（创始人 2026-09-25："面板上面按照实际摆放模式放着
-    /// 一个个组件…全部用正确预期的摆放方式…有交互效果"）。
+    /// 实际使用形态摆一遍、全部可交互（面板按实际摆放模式放组件，全部用正确预期的
+    /// 摆放方式，有交互效果）。
     ///
     /// 每族一件、theme 语义逐条对表：按钮四态（含按下蓝面白字/禁用双层字）、buttonset
     /// 三连切换、check/radio（悬停亮面 #575B61 + 图标切换）、滑条（双色百分比）、
@@ -133,9 +133,8 @@ namespace PirateCrew.UI.DebugUi
             DebugWindowKit.PlaceLabel(window, "音量", UiSkin.Font.Tiny,
                 PixelSkin.Theme.Text, DebugWindowKit.Pad, y + 2f, 60f);
 
-            // SketchSlider = slider.cpp 逐函数移植（整数取值/绝对跟手/双色分区文本内置），
-            // 旧 fillRect/裁剪框/SliderValueLabel 补丁链不再需要。源缺省文案 "%d" 不带 %，
-            // 画廊保留 "70%" 观感 → 接 valueToText。
+            // SketchSlider = slider.cpp 逐函数移植（整数取值/绝对跟手/双色分区文本内置）。
+            // 源缺省文案 "%d" 不带 %，画廊保留 "70%" 观感 → 接 valueToText。
             SketchSlider.Create(window, "Slider",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-DebugWindowKit.Pad, -y),
                 new Vector2(180f, 16f), 0, 100, 70, DebugWindowKit.HandFont, UiSkin.Font.Tiny,
@@ -219,7 +218,7 @@ namespace PirateCrew.UI.DebugUi
         {
             // 列表（theme list_item）：行按下即选、按住拖动扫选；选中 = 唯一态金底 #E1B85F + 深字 #41444A；
             // 常态 #41444A + 字 #C0C0C0。**行没有悬停态**——list_item 样式无 state="mouse"
-            // （旧版悬停变暗 #2C2C30 + 字灰借的是 recent_file/menuitem_hot 的语法）。
+            //（悬停变暗属于 recent_file/menuitem_hot 的语法）。
             string[] rowsText = { "快帆船 · 出战", "卡拉维尔 · 修整", "盖伦 · 锁定" };
             AseListBox.Create(window, "ShipList", DebugWindowKit.Pad, y, ContentW, rowsText, -1);
             return y + rowsText.Length * AseListBox.RowHeight + 4f;

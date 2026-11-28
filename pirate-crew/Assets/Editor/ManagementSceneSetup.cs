@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// 搭建管理侧两个场景（单位管理 / 关卡选择）并写 Build Settings。
     ///
-    /// 【架构口径（UI 烘焙，2026-10-26 恢复）】两屏 = 相机 + EventSystem +
+    /// 【架构口径（UI 烘焙）】两屏 = 相机 + EventSystem +
     /// <c>Assets/Prefabs/UI/*Screen.prefab</c> 实例——页面（含结算模态）由
     /// <see cref="UiScreenBuilder"/> 的构建代码在**烘焙期**建成（经 <see cref="MenuScreenPrefab"/>），
     /// 打开场景即见 UI。

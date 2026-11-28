@@ -6,7 +6,7 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// 合并化工厂整场件（`SceneKit/ChemPlantMerged.fbx`）的导入设置。
     ///
-    /// 与两套旧 kit 的装配器（<c>PixelartChemPlantSetup</c> / <c>PixelartChemPlantTeamSetup</c>）
+    /// 与两套 kit 装配器（<c>PixelartChemPlantSetup</c> / <c>PixelartChemPlantTeamSetup</c>）
     /// 逐项同值——这三条是实测踩出来的，别照抄别的 kit：
     ///   · <c>materialImportMode = ImportStandard</c>（不是 None：None 读不到 <c>Kit_</c> 槽名，会串色）；
     ///   · <c>useFileScale = true</c>（吃掉 FBX 根上的 100×）；

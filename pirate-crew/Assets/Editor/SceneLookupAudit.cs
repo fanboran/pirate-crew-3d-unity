@@ -86,7 +86,7 @@ namespace PirateCrew.EditorTools
             }
         }
 
-        /// <summary>清退前基线（2026-09-21 实测，用于报告里的前后对比表）。</summary>
+        /// <summary>清退前基线（实测调用点，用于报告里的前后对比表）。</summary>
         static readonly string[] Baseline =
         {
             "PirateCrew/ArtReview/PlayerArtCapture.cs:303 · FindObjectsByType",

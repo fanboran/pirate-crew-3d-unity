@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace PirateCrew.UI.Stick
 {
     /// <summary>
-    /// 复选/单选控件（theme.xml check_box / radio_button 复刻，2026-09-25 搬皮批）。
+    /// 复选/单选控件（theme.xml check_box / radio_button 复刻）。
     ///
     /// 【theme 口径】图标 8×8（check/radio，常态/选中两张）贴左 x=2、文字 x=14；
     /// 悬停/聚焦整行铺 <see cref="PixelSkin.Theme.HotFace"/>（#575b61），常态无底色。
@@ -84,7 +84,7 @@ namespace PirateCrew.UI.Stick
         /// <c>&lt;style id="check_box"/&gt;/&lt;style id="radio_button"/&gt;</c> 的 background 层解析
         /// （常态无 background 层 → 全透明；mouse → check_hot_face #575B61；focus → check_focus_face
         /// #41444A；disabled → face #2C2C30）。ColorTint 只作用于本 Graphic，底色件应白底不预乘，
-        /// 否则 tint 再乘一层（旧版 bg.color=HotFace + selectedColor=Background 相乘 ≈ #16181C 的算错已修）。
+        /// 否则 tint 再乘一层（bg.color 预乘 HotFace 再乘 selectedColor ≈ #16181C，算错）。
         /// </summary>
         Graphic BuildBackground(RectTransform root)
         {
@@ -136,9 +136,9 @@ namespace PirateCrew.UI.Stick
             iconRect.pivot = new Vector2(0f, 0.5f);
             iconRect.anchoredPosition = new Vector2(AseLayout.Px(AseLayout.CheckIconX), 0f);
             // theme check_normal / radio_normal 件就是 8×8（theme.xml <parts> x=48/64 y=64），
-            // ×1 口径下 1 贴图像素 = 1 画布像素 → 图标盒 8×8，不随行高拉伸。
-            // 【旧值 8×Unit=16 是 ×Unit 时代残留】图标盒 16 宽而 theme 文字起点 x=14 →
-            // 图标压掉首字（实拍：设置页四个选项块首字被深色图标盖住）。
+            // 1 贴图像素 = 1 画布像素 → 图标盒 8×8，不随行高拉伸。
+            // 图标盒若按 8×Unit=16 会压掉首字（theme 文字起点 x=14，设置页四个选项块首字
+            // 会被深色图标盖住）。
             iconRect.sizeDelta = new Vector2(8f, 8f);
 
             _icon = iconGo.AddComponent<Image>();
@@ -191,10 +191,10 @@ namespace PirateCrew.UI.Stick
 
         /// <summary>
         /// 【必须 override base.OnEnable】UGUI 的状态机初始化、<c>s_Selectables</c> 登记与
-        /// 颜色态应用都在 <see cref="Selectable.OnEnable"/> 里。旧实现写的是 <c>private void OnEnable()</c>
+        /// 颜色态应用都在 <see cref="Selectable.OnEnable"/> 里。若写成 <c>private void OnEnable()</c>
         /// ——Unity 的按名消息派发只认最派生类那一个，基类的 OnEnable **根本不会跑**：
         /// 于是常态颜色（<c>normalColor</c> alpha 0）从未被应用，画布渲染器颜色停在装配时的白，
-        /// 选项块在常态就顶着 <c>check_hot_face</c> 的面渲染（实拍：四块选项块常态就是悬停面），
+        /// 选项块在常态就顶着 <c>check_hot_face</c> 的面渲染（四块选项块常态就是悬停面），
         /// 键盘导航登记也一起丢。
         /// </summary>
         protected override void OnEnable()

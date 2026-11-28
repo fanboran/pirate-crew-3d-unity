@@ -14,7 +14,7 @@ namespace PirateCrew.EditorTools
     /// 云端漫步套件（第 1 关）的烘焙器：FBX 内嵌材质按「对象 → 着色路线」换装成本路径材质资产 →
     /// prefab 根挂 CloudSea 运行时组件 → 烘一张海床高度格写进 <see cref="CloudSeaLife"/> →
     /// 写出自包含的 <c>CloudWalk.prefab</c>，一次收口。材质在 prefab 里已换好（工厂 Toon 配方直接出
-    /// PostLineToonLit），运行时实例化不再二次换装。
+    /// PostLineToonLit），运行时实例化不二次换装。
     ///
     /// 【件怎么被关卡看见】本类只产出 prefab；类上的 <see cref="SceneKitBakerAttribute"/> 登记
     /// 套件键 / 关卡号 / 件 id / prefab 路径，装配链第 ③ 步的套件注册表据此把 prefab 写进 kit 资产
@@ -484,7 +484,7 @@ namespace PirateCrew.EditorTools
         /// 不透明件配方：工厂 <see cref="PixelartMaterialFactory.Configure"/> 一份到底
         /// （Toon 配方 ToonRecipeFor/ApplyToonRecipe：色带 4 档 / 抖动 0.21 / 按名定影调与
         /// 描边扩展属性，材质本体 PostLineToonLit），逐物体参数只在配方之上做加法。
-        /// 显式再写 `_MainLightLevel` 与配方同值——它是旧链留档属性，资产测试靠它识别换底材质；
+        /// 显式再写 `_MainLightLevel` 与配方同值——它是兼容留档属性，资产测试靠它识别换底材质；
         /// 本烘焙器的定值口径不随工厂默认漂移而静默变化（工厂改默认必须在这里同步裁决）。
         /// </summary>
         static void ConfigureOpaque(Material mat, string name, Color albedo, Shaders shaders)
@@ -495,9 +495,9 @@ namespace PirateCrew.EditorTools
             PixelartMaterialFactory.Configure(mat, albedo, PixelartMaterialFactory.DefaultBandCount);
             mat.SetFloat("_MainLightLevel", 4f);
 
-            // 【云体内部描边线（2026-11-20，创始人要"非纯黑的内部描边线"）】法线边加成在
+            // 【云体内部描边线（"非纯黑的内部描边线"）】法线边加成在
             // 面转折处把色带往暗档压——线色 = 材质自身暗档（云上是蓝灰），不是墨线全局黑。
-            // PostLineToonLit 不声明这两项，写回落附加属性仅作旧链参数留档；PostLine 的棱线
+            // PostLineToonLit 不声明这两项，写回落附加属性仅作参数留档；PostLine 的棱线
             // 由屏后描边趟按 `_CreaseMode` 画。海床/海水不参与（平顶要干净、水是透明趟）。
             if (CloudSeaPath.IsCloudBodyMaterial(name))
             {

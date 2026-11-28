@@ -17,7 +17,7 @@ namespace PirateCrew.UI
     /// 【队色/淡出（原版逆向口径）】红队 <c>0xFF3A29</c>、蓝队 <c>0x3366FF</c>，
     /// <c>alpha = mapVisibility*100</c>；角色死亡后 <c>mapVisibility -= 0.1/帧</c> 淡出。
     ///
-    /// 【瓦片点阵（已退役）】实心 alpha 50 / 空瓦片 alpha 20 两档点阵随顶视图底图退役，
+    /// 【瓦片点阵】实心 alpha 50 / 空瓦片 alpha 20 两档；
     /// 色板常量保留（世界图岛层色与既有测试仍引用）。
     /// </summary>
     public static class MinimapRules
@@ -91,7 +91,7 @@ namespace PirateCrew.UI
         /// 竞技场世界位置（XZ）→ 小地图归一化坐标（0–1，UGUI 锚点口径）。
         /// <c>u = x / width</c>，<c>v = 1 - z / depth</c>（+Z 朝相机 → 图下方）。
         /// 越界不裁剪，由 <see cref="ClampNormalized"/> 处理。
-        /// 【旧口径】「场地铺满面板」的等比假设；现行主路径走
+        /// 【口径】「场地铺满面板」的等比假设；主路径走
         /// <c>TopViewFraming.TopViewMapping</c>（顶视底图是信箱适配，场地不铺满图幅）。
         /// 本函数保留给世界图岛层示意路径与测试。
         /// </summary>
@@ -154,8 +154,5 @@ namespace PirateCrew.UI
 
         /// <summary>面板边框色（**提案/待定**）。</summary>
         public static readonly Color BorderColor = new Color(0.55f, 0.62f, 0.7f, 0.9f);
-
-        // ------------------------------------------------------------------
-        // 俯视世界图（M4 世界地图模式；方案 D 裁决：世界图是全图级武器的瞄准 UI）
     }
 }

@@ -9,8 +9,8 @@ namespace PirateCrew.EditorTools
     /// 以及幂等的「同名资产复用、没有就新建」辅助。
     ///
     /// 【为什么合并】<c>SceneSetup</c>（主菜单）与 <c>ManagementSceneSetup</c>（管理三屏）
-    /// 此前各留一份逐字相同的 <c>CreateEventSystem</c> / <c>CreateCamera</c>；
-    /// <c>DataAssetGenerator</c> 与 <c>Levels/LevelDataMigrator</c> 也各留一份
+    /// 共用同一套 <c>CreateEventSystem</c> / <c>CreateCamera</c>；
+    /// <c>DataAssetGenerator</c> 与 <c>Levels/LevelDataMigrator</c> 共用
     /// <c>EnsureAsset&lt;T&gt;</c>。克隆体各自演化会让「同一屏的相机清屏色/标签」出现分叉，
     /// 故收到一处，调用方只剩一句委托。
     ///

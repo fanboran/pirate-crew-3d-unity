@@ -18,7 +18,7 @@ namespace PirateCrew.EditorTools
     /// 产出的纯 C# 三角面缓冲（<see cref="IslandBuffers"/>，15 个材质槽）落成场景里的 GameObject
     /// —— 每槽 1 网格资产 + 1 材质资产 + 1 MeshRenderer = 1 DrawCall，整座岛约 2 万面只占 15 个 DrawCall。
     ///
-    /// 【做什么 / 不做什么】本文件只做「装配 + 资产落盘」（同 <see cref="SceneArtBuilder"/> 的分工）：
+    /// 【做什么 / 不做什么】本文件只做「装配 + 资产落盘」：
     ///   · 几何来自纯 C# 的 <see cref="FloatingIslandComposer"/>（无头可测，这里只消费）；
     ///   · 路径 / 命名 / 摆放位 / 投影口径来自 <see cref="FloatingIslandScenePlan"/>（无头可测的唯一真源）；
     ///   · 颜色 / 参数来自 <see cref="IslandMaterialCatalog"/> 的配方表；
@@ -31,9 +31,8 @@ namespace PirateCrew.EditorTools
     /// Unlit 槽保留三级回落链（URP/Unlit → URP/Lit → Standard），回落时记 Warning。
     ///
     /// 【可静态复用】<see cref="PlaceDefault"/> / <see cref="Place"/> / <see cref="Remove"/>
-    /// / <see cref="FindIslandRoot"/> 是公共静态 API，供 ArtGate 等烘焙流程直接调用
-    /// （接线说明：ArtGate 在第 ⑦ 步 BattleSceneSetup.BuildAll **之后**插一步
-    /// 「FloatingIslandShowcaseMenu.PlaceDefault()」即可把空岛烘进 Battle.unity）。
+    /// / <see cref="FindIslandRoot"/> 是公共静态 API，装配链第 ② 步
+    /// （<see cref="BattleScenePipeline"/>）调用 <see cref="PlaceIntoBattleCenter"/> 把空岛摆进 Battle.unity。
     /// </summary>
     public static class FloatingIslandShowcaseMenu
     {
@@ -92,12 +91,12 @@ namespace PirateCrew.EditorTools
         /// <c>-executeMethod PirateCrew.EditorTools.FloatingIslandShowcaseMenu.PlaceIntoBattleCenter</c>）。
         /// 草皮站位面 ≈ y14，与 ShowcaseLevels 关卡 2 的逻辑高度场（28 块 × 0.5）对齐；
         /// 运行时由 RuntimeSceneArt 按关卡号开关（只有第 2 关激活）。
-        /// 必须在 ArtGate ⑦（BattleSceneSetup 重建 Battle 场景）**之后**跑，否则会被洗掉。
+        /// 由 <see cref="BattleScenePipeline"/> 第 ② 步调用（在 BattleSceneSetup 重建场景之后），否则会被洗掉。
         ///
-        /// 【创始人裁决（天空之岛回退案）】第 2 关岛体 = <see cref="FloatingIslandComposer"/> 程序化
+        /// 【岛体口径】第 2 关岛体 = <see cref="FloatingIslandComposer"/> 程序化
         /// 装配的有机空岛（过审观感，元素/摆位/构图一律不动）；"Blender 化"指**元素级**替换
         /// （逐个零件出 Blender FBX 换 mesh 引用），**不是**整体总装 FBX——格板 SkyIsland.fbx
-        /// 路线（照化工厂样板重发明形制）已废弃，RemoveNamedRoots 仅用于清其残根。
+        /// 路线不采用，RemoveNamedRoots 仅用于清其残根。
         /// </summary>
         [MenuItem("PirateCrew/Showcase/摆进战斗场景居中（第2关地面）", false, 5)]
         public static void PlaceIntoBattleCenter()
@@ -243,7 +242,7 @@ namespace PirateCrew.EditorTools
                     // 摆头幅度随体量：云与鸟摆一点（读得出生气），石与晶几乎不摆（是"悬"不是"摇"）。
                     drift.yawAmplitudeDegrees = floater.BobAmplitude > 0.5f ? 3.5f : 1.2f;
 
-                    // 近裁剪守卫：被相机平面碰到就**整件隐藏**（创始人裁决"别切成一半"）。
+                    // 近裁剪守卫：被相机平面碰到就**整件隐藏**（"别切成一半"）。
                     // 放在 drift 之后加——它 Awake 时按包围球取半径，和漂移参数无关。
                     item.AddComponent<NearClipHider>();
 
@@ -389,7 +388,7 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 取/建网格资产并写入缓冲（幂等：已存在就地覆写顶点；与 SceneArtBuilder.EnsureMeshAsset 同构）。
+        /// 取/建网格资产并写入缓冲（幂等：已存在就地覆写顶点）。
         /// <paramref name="recipe"/> 为加法发光族时**显式写入顶点色**——该 shader 的片元乘顶点色，
         /// 合并网格没有 COLOR 通道时默认值不可依赖（见类头【质量红线】）；传 null = 纯几何网格（碰撞代理用）。
         /// </summary>
@@ -552,7 +551,7 @@ namespace PirateCrew.EditorTools
         /// <summary>半透明 unlit（水帘/浪花/云雾）。</summary>
         static void ConfigureUnlitTransparent(Material m, IslandMaterialRecipe recipe)
         {
-            // URP/Unlit 的透明走 _Surface/_Blend + 混合字段 + 关键字，缺一不可（SceneArtBuilder 同款）。
+            // URP/Unlit 的透明走 _Surface/_Blend + 混合字段 + 关键字，缺一不可。
             SetColor(m, "_BaseColor", SceneArtPalette.Hex(recipe.Hex, recipe.Alpha));
             SetFloat(m, "_Surface", 1f);
             SetFloat(m, "_Blend", 0f);   // Alpha

@@ -5,11 +5,11 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// 战斗 HUD 布局常量单一真源（zone 表）：全部几何 / 摆位数字只此一处定义，
     /// <see cref="BattleHudBuilder"/> 只消费（引用点一律写 <c>BattleHudZones.Xxx</c>），
-    /// builder 自身不再持有任何布局常量。
+    /// builder 自身不持有任何布局常量。
     ///
-    /// 【为什么】历史上三起布局事故——按钮高度档错、格区行数整数除法、字盒分家——
+    /// 【为什么】常见的布局事故——按钮高度档错、格区行数整数除法、字盒分家——
     /// 共性根因都是"布局数字没有单一真源"：同一语义的数在多处各写一遍，改一处漏一处。
-    /// 收敛成一张表后走"定位归表"：对齐关系在这里一次算清，部件不再各自手写坐标。
+    /// 收敛成一张表后走"定位归表"：对齐关系在这里一次算清，部件不各自手写坐标。
     /// 详见 docs/项目/交接/归档/UI系统重构-进度.md。
     ///
     /// 【纪律】**改数字必须只改这里**——任何部件里的坐标都应引用本表常量；表内改动
@@ -21,7 +21,7 @@ namespace PirateCrew.EditorTools
 
         // ------------------------------------------------------------------
         // HUD zone 表（对齐 game-2 hud_zone_layout 的"定位归表"思路——对齐关系在这里
-        // 一次算清，部件不再各自手写坐标；越界/相撞由 Build 末尾的防撞自检兜底）。
+        // 一次算清，部件不各自手写坐标；越界/相撞由 Build 末尾的防撞自检兜底）。
         //
         // 尺寸纪律：可见包边件不低于九宫格切片和（theme button 上下切片和 = 10、
         // window 边框 3、sunken 边框 3），anchoredPosition 至少取整。
@@ -33,15 +33,15 @@ namespace PirateCrew.EditorTools
 
         // ---------------- 顶栏：双队血条 + pips（theme 平涂） ----------------
 
-        /// <summary>队血条**标准段长**（每单位一段，段宽即此值）：以原固定条宽的三分之一
+        /// <summary>队血条**标准段长**（每单位一段，段宽即此值）：以基准宽的三分之一
         /// 为一个标准血条，几个单位就是几段加起来。条总长随编成人数伸缩
         /// = 两端 inset + n×段长 + (n-1)×段缝；装配期按上限段数预排骨架、运行时按实际
         /// 人数重排——Builder 与 <c>BattleHud.TeamBars</c> 两端同式，常量同源
         /// （运行时侧同值在 TeamBars.SegmentLength），改一处必改两处。</summary>
         public const float TeamBarSegmentLength = 33f;
 
-        /// <summary>队血条**基准宽**（分段伸缩前的固定条宽）：血条本体不再恒宽，
-        /// 现仅作状态指示钮的对齐基准（与其右缘同列的口径锚）。</summary>
+        /// <summary>队血条**基准宽**：血条本体按人数分段伸缩，
+        /// 此值仅作状态指示钮的对齐基准（与其右缘同列的口径锚）。</summary>
         public const float TeamBarBaseWidth = 99f;
         public const float TeamBarHeight = 8f;
 
@@ -64,15 +64,15 @@ namespace PirateCrew.EditorTools
         public const float TurnBadgeFromTop = 110f;
 
         /// <summary>回合徽章 = theme button_selected 金面钮（16×16 = 该件原生高 4+6+6，1:1 无拉伸；
-        /// 数字 Tiny 8px 落在金面字区内——12 格档数字压描边穿模，2026-10-05 走查废弃）。</summary>
+        /// 数字 Tiny 8px 落在金面字区内——12 格档数字压描边穿模，故用 Tiny）。</summary>
         public const float BadgeSize = 16f;
 
-        /// <summary>状态指示钮（交互操作契约 §G4，2026-10-05 走查"我到底是哪个状态"）：
+        /// <summary>状态指示钮（交互操作契约 §G4，"我到底是哪个状态"）：
         /// 蓝队血条/pips 正下方右对齐的按钮皮指示件——自由镜头 = 常态灰面，选中/操作中/执行中 =
         /// 金面 sticky。宽按标签自适应（builder 内 FitToLabel），高 20 = HudButtonHeight；
         /// 距屏顶 34 = 顶带 8 + 血条 8 + 缝 6 + pips 6 + 缝 6。</summary>
         /// <summary>状态指示钮右缘距屏幕中轴 = TeamBarFromCenter + TeamBarBaseWidth（对齐
-        /// 基准宽右缘；血条本体改按人数分段伸缩后不再跟随条长）。</summary>
+        /// 基准宽右缘；血条本体按人数分段伸缩，不跟随条长）。</summary>
         public const float StateIndicatorFromCenterX = TeamBarFromCenter + TeamBarBaseWidth;
         public const float StateIndicatorFromTop = 34f;
         public const float StateIndicatorHeight = 20f;
@@ -94,7 +94,7 @@ namespace PirateCrew.EditorTools
         public const float SideHintHeight = 32f;
 
         /// <summary>回合提示盘（「玩家 1，该你了 / 敌方行动中」）：徽章正下方墨底盘 + 白字——
-        /// 裸白字压浅色岛面读作浅灰，半透明描边救不回对比度（21 走查裁决）。
+        /// 裸白字压浅色岛面读作浅灰，半透明描边救不回对比度。
         /// 宽按文案自适应（单行，运行时刷新），夹在 [Min, Max]。</summary>
         public const float TurnHintPlateMinWidth = 120f;
         public const float TurnHintPlateMaxWidth = 300f;
@@ -110,19 +110,19 @@ namespace PirateCrew.EditorTools
 
         /// <summary>武器文字格尺寸 / 间距 / 列数（6×3 = 18 格，17 武器 + 1 空）。
         /// 格宽 64 = 最长武器名「降落伞炸弹」5 字 × 10 原生档 = 50 + 余量；格高 18 =
-        /// 10 号字上下各留 4 格（文字降一号建层级，2026-09-28 创始人令——全 12 号
+        /// 10 号字上下各留 4 格（文字降一号建层级——全 12 号
         /// 「整个面板文字都一样大」）。</summary>
         public const float WeaponCell = 64f;
         public const float WeaponCellHeight = 18f;
         public const float WeaponCellGap = 2f;
         public const int WeaponColumns = 6;
 
-        /// <summary>HUD 按钮高（20：12 号字上下各留 4 格——2026-09-28 创始人
-        /// 「垂直方向按钮大小太小」，theme 原生 16 装 12 号字只剩 2 格余量太挤）。</summary>
+        /// <summary>HUD 按钮高（20：12 号字上下各留 4 格——「垂直方向按钮大小太小」，
+        /// theme 原生 16 装 12 号字只剩 2 格余量太挤）。</summary>
         public const float HudButtonHeight = 20f;
 
-        /// <summary>小地图窗尺寸（136×102 = 4:3，与场地长宽比 40×30 一致——顶视图信箱留白最小化；
-        /// 面积与旧 144×96 基本持平。居画布顶部正中，标题带「海图」）。</summary>
+        /// <summary>小地图窗尺寸（136×102 = 4:3，与场地长宽比 40×30 一致——顶视图信箱留白最小化。
+        /// 居画布顶部正中，标题带「海图」）。</summary>
         public const float MinimapWidth = 136f;
         public const float MinimapHeight = 102f;
     }

@@ -11,8 +11,8 @@ using PirateCrew.UI.Controls;
 namespace PirateCrew.UI.DebugUi
 {
     /// <summary>
-    /// 调试菜单宿主：主菜单「调试场景」按钮点开的那枚**可拖动启动器窗**（创始人 2026-09-25
-    /// 流程：主菜单按钮 → 弹出可拖动菜单 → 菜单里一堆按钮 → 各自打开具体调试面板）。
+    /// 调试菜单宿主：主菜单「调试场景」按钮点开的那枚**可拖动启动器窗**
+    /// （主菜单按钮 → 弹出可拖动菜单 → 菜单里一堆按钮 → 各自打开具体调试面板）。
     ///
     /// 面板四枚，全部可拖动、独立 × 关闭：①组件实摆（全交互）②New Sprite 对话框复刻
     /// ③Aseprite 菜单栏复刻（File/Edit/Sprite 真下拉）④部件陈列廊（theme 345 件全量，
@@ -20,7 +20,7 @@ namespace PirateCrew.UI.DebugUi
     ///
     /// 唯一入口 <see cref="Toggle"/> 由 MainMenuController 以编译符号隔离
     /// （UNITY_EDITOR / DEVELOPMENT_BUILD），本类入口自身再带同款守卫双保险：
-    /// 正式包里调用链与自举两路都物理断供（U3 调试 UI 收口）。
+    /// 正式包里调用链与自举两路都物理断供。
     /// </summary>
     public static class DebugMenuHost
     {
@@ -62,8 +62,8 @@ namespace PirateCrew.UI.DebugUi
             float y = DebugWindowKit.ContentTopOf(_launcher);
             // 四窗默认位错开排布：陈列廊右大块 / 对话框与菜单栏右列上下，启动器左列——
             // 默认位互不压盖，全幅陈列廊例外（打开即覆盖、× 即还原）。
-            // 基准坐标按 960×540 画布设计（1080p ÷ Unit=2），落位经 DefaultTopLeft 按宿主
-            // 画布 rect 等比换算——旧版把 960×540 坐标直接写死，非该尺寸画布会落错位/越缘。
+            // 基准坐标按 960×540 比例基准设计（1080p ÷ Unit=2），落位经 DefaultTopLeft 按宿主
+            // 画布 rect 等比换算，非该尺寸画布不会落错位/越缘。
             // 首开一律延一帧（DebugBuildQueue）：按压反馈先落地，重构建不吞点击帧。
             y = MakeLauncherButton("组件实摆", y, () => ToggleWindow(_widgetGallery,
                 () => { _widgetGallery = WidgetGalleryPanel.Build(_root, DefaultTopLeft(170f, 26f)); _widgetGallery.SetAsLastSibling(); }));
@@ -88,16 +88,15 @@ namespace PirateCrew.UI.DebugUi
             MakeLauncherButton("资产特写观察", y, () =>
                 EventBus.Publish(SceneEvents.ChangeScene, AssetInspectController.SceneName));
 
-            // Build 完先收起：首开走 Toggle 的 show 分支（旧版建好即激活，第一次点
-            // 调试场景反而把它藏了——「要点击两下才能点开」的根因）。
+            // Build 完先收起：首开走 Toggle 的 show 分支（若建好即激活，第一次点
+            // 「调试场景」反而会把它藏起来，变成要点两下）。
             _launcher.gameObject.SetActive(false);
         }
 
         /// <summary>
-        /// 调试窗默认落位：基准坐标按 960×540 画布设计，按宿主画布 rect 等比换算。
-        /// 【基准画布假设已移除】旧版把 960×540 坐标直接写死，现 960×540 只是**比例基准**
-        /// （1080p ÷ Unit=2 的历史基准），不再假设画布就是它；该尺寸下换算结果与旧写死值
-        /// 逐像素一致，视觉布局不变。窗尺寸（宽高）是像素定值，不随画布缩放。
+        /// 调试窗默认落位：基准坐标按 960×540 比例基准设计，按宿主画布 rect 等比换算。
+        /// 960×540 只是**比例基准**（1080p ÷ Unit=2 的基准），不假设画布就是它；
+        /// 窗尺寸（宽高）是像素定值，不随画布缩放。
         /// </summary>
         static Vector2 DefaultTopLeft(float baseX, float baseY)
         {

@@ -138,8 +138,7 @@ namespace PirateCrew.EditorTools
                 new KeyValuePair<string, Material>("Ambient_DistantBird", materials.DistantBird),
                 new KeyValuePair<string, Material>("Ambient_Post", materials.Post),
                 new KeyValuePair<string, Material>("Ambient_CorkFloat", materials.CorkFloat),
-                // 风摆材质只剩帆布/垂片：植被/旗帜风摆死线随 2026-10-23 U8 裁决删除，
-                // AmbientMaterialSet 不再产 WindFoliage/WindFlagRed/WindFlagBlue。
+                // 风摆材质只剩帆布/垂片（AmbientMaterialSet 的 WindCloth）。
                 new KeyValuePair<string, Material>("Ambient_WindCloth", materials.WindCloth),
             };
 

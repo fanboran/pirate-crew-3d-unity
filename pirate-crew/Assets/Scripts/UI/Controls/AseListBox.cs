@@ -19,8 +19,8 @@ namespace PirateCrew.UI.Controls
     ///   面色 <c>listitem_selected_face</c> #E1B85F + 字 <c>listitem_selected_text</c> #41444A；
     /// - 常态面色 <c>listitem_normal_face</c> #41444A + 字 <c>listitem_normal_text</c> #C0C0C0；
     /// - **行没有悬停态** —— theme.xml <c>list_item</c> 只有 normal/selected/disabled 三层，
-    ///   没有 <c>state="mouse"</c>。此前画廊列表行悬停变暗 #2C2C30 + 字灰 #7D7D7D 抄的是
-    ///   <c>recent_file</c>/<c>news_item</c>（弹层里的文件行，用 menuitem_hot 对）的语法，不是列表行。
+    ///   没有 <c>state="mouse"</c>；悬停变暗是 <c>recent_file</c>/<c>news_item</c>（弹层里的
+    ///   文件行，用 menuitem_hot 对）的语法，不适用于列表行。
     /// - 按下即选 + 按住拖动扫选 —— listbox.cpp:201-256：<c>kMouseDownMessage</c> 先
     ///   <c>captureMouse()</c>，随后带 capture 的 <c>kMouseMoveMessage</c> 持续
     ///   <c>selectChild(拾取到的 ListItem)</c>；<c>kMouseUpMessage</c> 释放（listbox.cpp:250-256）。
@@ -80,8 +80,8 @@ namespace PirateCrew.UI.Controls
         /// 尚未挂上/还没布局），再试几帧后放弃（listbox.cpp:197）。</summary>
         int _centerTries = -1;
 
-        /// <summary>承载 View 的 ScrollRect 缓存（U11 收口：Update/键盘导航每帧走
-        /// <see cref="TryView"/>，原先每帧 GetComponentInParent 沿父链爬）。Unity 假 null
+        /// <summary>承载 View 的 ScrollRect 缓存（Update/键盘导航每帧走
+        /// <see cref="TryView"/>，不沿父链 GetComponentInParent）。Unity 假 null
         /// 语义下组件销毁自动回落重查。</summary>
         ScrollRect _viewCache;
 
@@ -152,7 +152,7 @@ namespace PirateCrew.UI.Controls
         /// <summary>单选语义（listbox.cpp:111-121 <c>newState = (child == item)</c>），
         /// 有变化才 onChange；空 item 会清空全部选中。滚到可见与 onChange 都按源码次序
         /// （makeChildVisible 无条件、onChange 只在 didChange，listbox.cpp:123-127）。
-        /// 旧签名 = 源码 <c>msg == nullptr</c>（不涉及修饰键）。</summary>
+        /// 无消息重载 = 源码 <c>msg == nullptr</c>（不涉及修饰键）。</summary>
         public void SelectChild(AseListItem item)
         {
             SelectChild(item, SelectMessage.None, false);
@@ -455,7 +455,7 @@ namespace PirateCrew.UI.Controls
 
         /// <summary>承载本列表的 View 等价物：视口上的 <see cref="ScrollRect"/>
         /// （View::getView(this)，listbox.cpp:147）。<paramref name="viewportH"/> 为视口高（画布像素）。
-        /// 组件缓存：命中一次后不再每帧沿父链GetComponentInParent（U11 收口）。</summary>
+        /// 组件缓存：命中一次后不每帧沿父链 GetComponentInParent。</summary>
         bool TryView(out RectTransform content, out float viewportH)
         {
             content = null;

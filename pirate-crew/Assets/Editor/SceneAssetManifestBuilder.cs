@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 场景资产**总清单生成器**（糖豆人式资产架构，任务书阶段 C「命名统一」）：
+    /// 场景资产**总清单生成器**（糖豆人式资产架构）：
     /// 扫描 <c>Assets/Art/Models/</c> 全树（SceneKit 烘焙件 + WorldKit 八图件），
     /// 按「程序化 = 配方 + 种子 / 手作 = Blender 脚本路径」登记每件资产的上游，
     /// 落一份 <c>scene-assets.json</c>——一份 manifest 覆盖全部场景资产。
@@ -67,7 +67,7 @@ namespace PirateCrew.EditorTools
             new UpstreamEntry { PathInModels = "WorldKit/ChemPlant", Origin = "handmade",
                 Source = "tools/blender/scene/chemplant/（Blender 无头，style_tokens.py 统一风格）" },
 
-            // ---- WorldKit：四组 Blender 无头批量建模（M4，风格参数 style_tokens.py）----
+            // ---- WorldKit：四组 Blender 无头批量建模（风格参数 style_tokens.py）----
             new UpstreamEntry { PathInModels = "WorldKit/Archipelago", Origin = "handmade",
                 Source = "tools/blender/scene/archipelago/（Blender 无头批量，style_tokens.py 统一风格）" },
             new UpstreamEntry { PathInModels = "WorldKit/Props", Origin = "handmade",

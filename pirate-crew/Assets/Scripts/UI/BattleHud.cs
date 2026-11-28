@@ -15,15 +15,14 @@ using UnityEngine.UI;
 namespace PirateCrew.UI
 {
     /// <summary>
-    /// 战斗 HUD（两态重构版，2026-10-03 裁决：三模式开关退役，交互状态由
-    /// <see cref="BattleInteractionController"/> 唯一持有）。
+    /// 战斗 HUD：交互状态由 <see cref="BattleInteractionController"/> 唯一持有。
     ///
     /// 【信息架构】
     ///   · **顶栏双队合成血条**：中轴两侧各一条，长随编成人数伸缩（每名单位 = 一段
     ///     标准段，受击只掉自己那段，白色 damage ghost 残影延迟回落），条下一排小方格
     ///     pips（存活空格 / 阵亡「×」）；
     ///   · **中央回合徽章**：theme 金面钮 + 数字，回合切换弹跳；
-    ///   · **操作菜单**（选中·浏览态弹出，原武器面板转型，贴底靠左）：17 武器各占一格
+    ///   · **操作菜单**（选中·浏览态弹出，贴底靠左）：17 武器各占一格
     ///     文字钮，跳跃 / 结束回合为文字按钮；
     ///   · **操作 HUD**（操作中弹出，与操作菜单互斥同位）：方向/仰角/力度三读数 + 发射/取消钮；
     ///   · **操作提示裸字**（正右方贴边，无底盘）与**回合提示盘**（徽章正下方）：
@@ -407,8 +406,7 @@ namespace PirateCrew.UI
         }
 
         /// <summary>再来一局：重载 Battle 场景（同名目标自动不压栈，栈顶返回点天然保住）。
-        /// 战役结算的「再战同图」分支随 WorldMap 双轨退役移除（结算链占位冻结休眠中，
-        /// LastSettlement 无写入方）；重载即重进当前待战关卡。</summary>
+        /// 结算链占位冻结休眠（LastSettlement 无写入方）；重载即重进当前待战关卡。</summary>
         void RestartBattle()
         {
             AudioService.PlayUi(SfxId.UiClick);
@@ -601,7 +599,7 @@ namespace PirateCrew.UI
             if (badgeText != null)
                 UiTextUtil.SetText(badgeText, Mathf.Max(1, _turnNumber).ToString());
 
-            // 徽章外观固定为像素皮（暖金环 + 黄铜宝石），不再按队色乘色——
+            // 徽章外观固定为像素皮（暖金环 + 黄铜宝石），不按队色乘色——
             // 队别由队血条 / 提示文字承载（像素件乘色会压平烘焙色阶）。
             if (punch && _motion != null && badgeRing != null)
                 _motion.Pop(badgeRing);
@@ -726,7 +724,7 @@ namespace PirateCrew.UI
             {
                 UiTextUtil.SetText(unitNameText,
                     UiTextRules.CrewNameByBattleSymbol(selected.CrewType));
-                // 【配色冻结（创始人 2026-10-05：不许再自作主张动色）】维持既有 TeamText 提亮档；
+                // 【配色冻结】维持既有 TeamText 提亮档；
                 // 任何配色调整先出截图给创始人过目再落。
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selected.TeamIndex));
             }

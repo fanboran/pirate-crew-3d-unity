@@ -18,8 +18,8 @@ namespace PirateCrew.EditorTools
         const string SourceDir = "../external/aseprite-ref/data/widgets";
         const string StringsSource = "../external/aseprite-ref/data/strings/en.ini";
         // theme.xml：状态层匹配引擎（AseThemeLayers）的权威数据。源取工程自己的
-        // Assets/Art/Sprites/UI/Aseprite/theme.xml（与参考库 dark 主题逐字节一致，
-        // git 4d2dc0bf 引入），落成 theme.xml.txt（.xml 不是 TextAsset 扩展名）。
+        // Assets/Art/Sprites/UI/Aseprite/theme.xml（与参考库 dark 主题逐字节一致），
+        // 落成 theme.xml.txt（.xml 不是 TextAsset 扩展名）。
         const string ThemeSource = "Assets/Art/Sprites/UI/Aseprite/theme.xml";
         const string TargetDir = "Assets/Resources/AseWidgets";
 

@@ -22,7 +22,7 @@ namespace PirateCrew.EditorTools
     ///   · 命令行 -executeMethod 拉起的进程 —— 出图链（TextSampleBuilder.CaptureSample、
     ///     WaterLabSetup.BuildSceneAndCapture、UiShowcaseSceneSetup.CaptureFromCommandLine 等）
     ///     必须带图形跑、不带 -batchmode，同样无人值守。启动参数在进程整个生命周期保留，
-    ///     据此识别；该进程本就是自动化用途，后续在里面手工点菜单也不再弹框，是接受的代价。
+    ///     据此识别；该进程本就是自动化用途，后续手工点菜单不弹框，是接受的代价。
     /// </summary>
     public static class EditorDestructiveGuard
     {

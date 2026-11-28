@@ -30,20 +30,19 @@ namespace PirateCrew.EditorTools
         const string ShaderPathProp = "Assets/Art/Shaders/WaterLab/WaterLabProp.shader";
         const string ComputePath = "Assets/Art/Shaders/WaterLab/WaterLabSim.compute";
         const string MaterialFolder = "Assets/Art/Materials/WaterLab";
-        // I5b 挂接的复刻 shader 件（I5a d11ed7c0 提交）与 Strata 层理图（sa0 pid212，
-        // I5a 已按数据贴图口径入库：sRGB off/Repeat/Bilinear）。
+        // 复刻 shader 件与 Strata 层理图（sa0 pid212，按数据贴图口径入库：sRGB off/Repeat/Bilinear）。
         const string ShaderPathBorders = "Assets/Art/Shaders/WaterLab/ReplicaBorders.shader";
         const string ShaderPathSkybox = "Assets/Art/Shaders/WaterLab/ReplicaSkybox.shader";
         const string ShaderPathFrame = "Assets/Art/Shaders/WaterLab/ReplicaFrame.shader";
         const string StrataRefPath = "Assets/Art/Textures/WaterLab/Strata_Ref.png";
-        // I6b 植物挂接件：ReplicaPlant.shader（I6a）+ 14 张 imposter 图集
+        // 植物挂接件：ReplicaPlant.shader + 14 张 imposter 图集
         // （Assets/Art/Textures/WaterLab/Plants/，13 材质图集 + PlanterThumbnail）。
         const string ShaderPathPlant = "Assets/Art/Shaders/WaterLab/ReplicaPlant.shader";
         const string PlantsFolder = "Assets/Art/Textures/WaterLab/Plants";
 
-        /// <summary>主菜单快照（I7 ReplicaMode 数据底座）：B 流 frida dump 的
+        /// <summary>主菜单快照（ReplicaMode 数据底座）：B 流 frida dump 的
         /// groundHeight/waterAmount，256² float32，Unity 按 TextAsset 导入。
-        /// MenuWeights512 = W1 耦合权重场（B2 定案，512² float32 = 4bit 权重/15）。</summary>
+        /// MenuWeights512 = 耦合权重场（512² float32 = 4bit 权重/15）。</summary>
         const string ReplicaFolder = "Assets/Art/WaterLabReplica";
         const string ReplicaGroundPath = ReplicaFolder + "/MenuGround256.bytes";
         const string ReplicaWaterPath = ReplicaFolder + "/MenuWater256.bytes";
@@ -84,7 +83,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>地形渲染网格每轴段数——**仅程序剖面回退用**；ReplicaMode 下网格
         /// 直接从快照 256² 出（见 CreateTerrain）。回退 512 段在 30 m 域上 = 5.86 cm/顶点，
-        /// 恰为模拟地形格距（GroundCells=1024 的 2 倍距），不再有"取一半分辨率"的省略。</summary>
+        /// 恰为模拟地形格距（GroundCells=1024 的 2 倍距），没有"取一半分辨率"的省略。</summary>
         const int TerrainSegments = 512;
 
         /// <summary>水面渲染网格每轴段数：30 m/512 = 5.86 cm/顶点，与水模拟格距一致
@@ -109,7 +108,7 @@ namespace PirateCrew.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // ReplicaMode 先行（I7）：快照可加载与否决定本轮装配走复刻件还是程序回退。
+            // ReplicaMode 先行：快照可加载与否决定本轮装配走复刻件还是程序回退。
             EnsureReplicaSnapshotLoaded();
 
             // 材质目录先删后建：shader 默认值改动只影响新建材质，旧 .mat 会锁死旧参数
@@ -121,21 +120,21 @@ namespace PirateCrew.EditorTools
             var camera = CreateCamera();
             CreateTerrain();
             if (ReplicaMode)
-                EnsurePlants(); // I6b：13 组植物 imposter 系统（原作 Beach 摆放树复刻，含水底参照物职能）
+                EnsurePlants(); // 13 组植物 imposter 系统（原作 Beach 摆放树复刻，含水底参照物职能）
             else
                 CreateBottomProps(); // 回退（程序剖面）：随机撒点参照物，只求透明感可读
             CreateWaterSurface();
-            EnsureBorders(); // I5b：Back/FrontGround/FrontWater 三剖面 + Frame 白模件（H 流几何契约）
-            EnsureSkybox(); // I5b：RenderSettings.skybox = ReplicaSkybox（t=1/3 菜单时刻真值）
+            EnsureBorders(); // Back/FrontGround/FrontWater 三剖面 + Frame 白模件（H 流几何契约）
+            EnsureSkybox(); // RenderSettings.skybox = ReplicaSkybox（t=1/3 菜单时刻真值）
             CreateSimulation(camera); // 相机随注：白水逐粒视锥剔除要用它的 6 平面
             EnsureWhitewaterFeature();
-            // GI 链收口（L3-sand 分解定案）：ReplicaGiFeature 自 I3 交付后从未安装——
+            // GI 链收口：ReplicaGiFeature 未安装时
             // 域常量（g_GiDomainMin/Size）永不发布→消费端域掩码≡0 回退 ambient 常量，
             // 即沙面 ×0.73 缺口的 GI 半边（占 49-58%）。Feature 装上后全链自举
             // （顶视 sceneVoxels→Gi/BlurGi→PushConstants）。
             WaterLabGiInstaller.Install();
             EnsureScatter(); // C 流入口（并行开发中，反射兜底，见方法注释）
-            EnsurePostProcess(camera); // I4：DoF+Vignette（F 流参数直译，无 tonemap/bloom）
+            EnsurePostProcess(camera); // DoF+Vignette（F 流参数直译，无 tonemap/bloom）
 
             Directory.CreateDirectory("Assets/Scenes/Lab");
             var path = SceneNames.PathOf(SceneNames.WaterLab);
@@ -160,7 +159,7 @@ namespace PirateCrew.EditorTools
 
         static void CreateLighting()
         {
-            // 【I8 固定时刻移植（2026-10-27，menu-state.json 三帧全同）】主菜单
+            // 【固定时刻（menu-state.json 三帧全同）】主菜单
             // DayCycler.timelapse=0（静止）、t=1/3 Morning（elevation z=330°）：
             // Sun 色 (1,0.940429,0.872353)×1.0、Soft（level0 组件参数 strength=1.0/
             // bias=0.1/normalBias=1.0）、世界旋转 q(0.023437,−0.748097,0.536788,−0.389435)
@@ -206,11 +205,11 @@ namespace PirateCrew.EditorTools
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             // cb0[40] 抓帧实读 (0.4452, 0.2876, 0.2789)（R2 Gi kernel cbuffer，GI-audit §②）：
             // Flat 模式下 ambientSkyColor=ambientLight，Gi compute _AmbientSky 与各 GI 消费端
-            // 全链同源此值。旧值 (0.698,0.565,0.570) 是 level0 序列化待机态（同 σ 案被第一手推翻）。
+            // 全链同源此值。level0 序列化待机态 (0.698,0.565,0.570) 勿用（同 σ 案被第一手推翻）。
             RenderSettings.ambientLight = new Color(0.4452f, 0.2876f, 0.2789f);
             RenderSettings.sun = light; // WaterLabSimulation.PublishSunDir 解析源
-            // 太阳方向一次性预发布（L3-sand 分解②的保底）：sim 侧 PublishSunDir 每 tick
-            // 幂等下发同值；sim 未 tick 的帧（装配后首帧/冻结帧）shader 不再走
+            // 太阳方向一次性预发布（太阳方向的保底）：sim 侧 PublishSunDir 每 tick
+            // 幂等下发同值；sim 未 tick 的帧（装配后首帧/冻结帧）shader 不走
             // fallback 太阳（y=0.669，等价 ×0.853 支族）。口径 = 指向太阳 = −forward。
             Shader.SetGlobalVector(Shader.PropertyToID("_WaterLabSunDir"), -sun.transform.forward);
         }
@@ -223,7 +222,7 @@ namespace PirateCrew.EditorTools
             go.tag = "MainCamera";
             var cam = go.AddComponent<Camera>();
             cam.orthographic = false;
-            // 【I8 相机移植（menu-state.json 三帧全同，矩阵级）】主菜单 LabCamera：
+            // 【相机移植（menu-state.json 三帧全同，矩阵级）】主菜单 LabCamera：
             // FOV 20、near 8.736618、far 46.223755、pos (7.570009,20.671303,−21.924673)、
             // rot q(0.37687,−0.16043,0.066452,0.909844)、bg (0.801526,0.506065,0.560869)。
             // 原作 projectionMatrix [3.190096,5.671281,…] 与 FOV20/aspect1.778 解析一致
@@ -232,7 +231,7 @@ namespace PirateCrew.EditorTools
             cam.nearClipPlane = 8.736618f;
             cam.farClipPlane = 46.223755f;
             cam.backgroundColor = new Color(0.801526f, 0.506065f, 0.560869f);
-            // 原作位姿为基准；创始人取景裁决（2026-10-27）：**相机位置**沿视线向水面方向
+            // 原作位姿为基准；取景口径：**相机位置**沿视线向水面方向
             // 前移（原作菜单即拖动平移相机，不改俯仰）。差分对账用基准值时把前移量归零。
             // 朝水体质心平移（快照 waterAmount 加权重心 (0.12, 9.51)——前移视线版本实测
             // 水占比反降（落点在沙洲），改水平朝心平移；差分对账归零即回基准）。
@@ -249,7 +248,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>相机前移量解析：env <c>PC3D_WATERLAB_PAN</c>（米，≥0）覆写，
-        /// 默认 6（创始人取景值，行为与旧 const 一致）。</summary>
+        /// 默认 6（取景值）。</summary>
         static float ResolvePanTowardWater()
         {
             string raw = System.Environment.GetEnvironmentVariable("PC3D_WATERLAB_PAN");
@@ -306,7 +305,7 @@ namespace PirateCrew.EditorTools
             var go = new GameObject("Terrain");
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var sandMat = LoadOrCreateMaterial("WaterLab_Sand", ShaderPathSand);
-            ApplySandReplicaValues(sandMat); // I2：焦散真身 + Carbonate 预设 + 沙噪声真图
+            ApplySandReplicaValues(sandMat); // 焦散真身 + Carbonate 预设 + 沙噪声真图
             // 深水沙变体**关闭**（K 流闭案：原作主菜单帧 bg max=1.79、>2.5 占 0.00%，
             // 数学排除激活；r99c 凭帧色带开启系误判——浅青带实为 σ 吸收正身。将来启用
             // 须先补 VS 段第一手公式的 σ-bake 因子）。
@@ -325,7 +324,7 @@ namespace PirateCrew.EditorTools
         const float LightScale = 1.00f;
 
         /// <summary>
-        /// 沙面材质复刻值（I2，真值单源）：全部为 D 流第一手真值，逐条带出处；重建时全量
+        /// 沙面材质复刻值（真值单源）：全部为 D 流第一手真值，逐条带出处；重建时全量
         /// 下发，.mat 旧值残留不生效（D 表§4.2：原作运行时同样用预设覆写材质）。
         /// 颜色一律 Vector 下发——Linear 工程的 Color 属性会被 sRGB→线性再压一次
         /// （交接§6 陷阱），预设的 linear 序列化值必须原样直达 shader。
@@ -333,13 +332,12 @@ namespace PirateCrew.EditorTools
         static void ApplySandReplicaValues(Material m)
         {
             // 【Carbonate 预设三色】D 表§4.2 从 Refs 裸字节恢复（主菜单 = SandType.Carbonate：
-            // Sand 材质序列化 sandColor 与 type0.color 逐位相同）。旧 _DrySandColor=(1.0,0.92,0.69)
-            // 头图反定与「湿/干只暗 2–13%」定标依据一并作废（湿/干比真值 ≈0.85/0.86/0.89）。
+            // Sand 材质序列化 sandColor 与 type0.color 逐位相同）。湿/干比真值 ≈0.85/0.86/0.89。
             m.SetVector("_SandColorDry", SandColorDry);     // cb0[127] = 预设 color
             m.SetVector("_SandColorWet", SandColorWet);     // cb0[129] = 预设 wetColor
             m.SetVector("_SandColorThird", SandColorThird); // cb0[130] = 预设 color2（水侧场×20 混入）
-            // 太阳色（L3-sand 分解③：全仓此前零下发，.mat 残留 level0 待机态 (1,0.971,0.940)
-            // 使 G/B 偏亮 +3.2%/+7.8%）。真值 cb0[125] = t=1/3 运行时（R2 实读，跨 Lit_* 同值）
+            // 太阳色（原作 cb0[125] = t=1/3 运行时，R2 实读，跨 Lit_* 同值）；
+            // .mat 里的 level0 待机态 (1,0.971,0.940) 会让 G/B 偏亮 +3.2%/+7.8%，勿用。
             m.SetVector("_SunTint", new Vector4(1f, 0.940429f, 0.872353f, 1f));
             // 【水色】Water 材质序列化 waterColor（materials-dump.txt / 交接§3 台账）
             // ——深水沙变体 o3 的 4× 目标色（σ≡0，见 shader 深水段）。
@@ -356,25 +354,25 @@ namespace PirateCrew.EditorTools
             // cb0[126] 抓帧实测 (0,0,0)：t=1/3 Morning 第二灯（天光/月）贡献为零
             //（cb0[124]=−cb0[123] 方向同轴、色为 0 无实效）——月色 (0.0627,…) 是灯序列化待机态勿用
             m.SetVector("_SkyLightColor", new Vector4(0f, 0f, 0f, 1f));
-            // 【I2 删项】_SparkleStrength/_SparkleScale（自造哈希闪沙——原作无独立闪沙，
-            // D 表§5-3）；_CausticScale/_CausticGain/_CausticSampleOffset（细节法线散度程序
-            // 焦散的旋钮——焦散换真身后强度链全是原作字面量，D 表§2.3 段 C/E）；
+            // 【刻意不提供的旋钮】_SparkleStrength/_SparkleScale（原作无独立闪沙，
+            // D 表§5-3）；_CausticScale/_CausticGain/_CausticSampleOffset（焦散换真身后强度链全是原作字面量，
+            // D 表§2.3 段 C/E）；
             // _GrainStrength/_GrainScale（哈希粒噪——沙噪声真图接入后幅度 0.2、尺度 ×0.3
             // 均为原作字面量，D 表§5-4）；_UnderwaterSandColor（水下色由第三色/深水变体真值承担）。
         }
 
         // 【Carbonate 预设三色 + 水色】出处：预设三色 = D 表§4.2（Refs 裸字节恢复，
         // linear 序列化值）；水色 = Water 材质序列化 waterColor（materials-dump.txt）。
-        // 【L2-sand 裁决改运行时真值（2026-10-27，R 抓帧 draw 2545 cb0[127/129/130]）】
-        // 原 Carbonate 预设三色被 DayCycler 的 groundHueVariation=−0.255（menu-state.json）
-        // 在运行时偏移成暖黄——预设是底色、不是显示值；我方直用预设曾致全局 B+41
-        //（L2-sand 任务 3：预设 B 0.726 vs 运行时 0.485，光照后显示域 +31~43 同量级）。
+        // 【为什么取运行时真值（R 抓帧 draw 2545 cb0[127/129/130]）】
+        // Carbonate 预设三色会被 DayCycler 的 groundHueVariation=−0.255（menu-state.json）
+        // 在运行时偏移成暖黄——预设是底色、不是显示值；直用预设会使全局 B 偏 +41
+        //（预设 B 0.726 vs 运行时 0.485，光照后显示域 +31~43 同量级）。
         static readonly Vector4 SandColorDry   = new Vector4(0.8388f, 0.7605f, 0.4851f, 1f); // cb0[127] t=1/3
         static readonly Vector4 SandColorWet   = new Vector4(0.5854f, 0.5370f, 0.3769f, 1f); // cb0[129]
         static readonly Vector4 SandColorThird = new Vector4(0.6038f, 0.2747f, 0.1384f, 1f); // cb0[130]
         static readonly Vector4 SandWaterColor = new Vector4(0.7835f, 0.9486f, 1.0f, 1f); // cb0[131] t=1/3 运行时（同 WaterLabReplicaGlobals.WaterColor；序列化 0.9603… 是惰性残留）
 
-        /// <summary>焦散采样世界尺度（1/m）：周期 = 1/此值。【I2 后仅 WaterLabProp 消费】——
+        /// <summary>焦散采样世界尺度（1/m）：周期 = 1/此值。【仅 WaterLabProp 消费】——
         /// 沙面焦散已换原作真身（Texture3D，强度链为原作字面量，见 ApplySandReplicaValues），
         /// 本仓程序焦散旋钮只剩水底参照物在用。</summary>
         const float CausticScale = 0.5f;
@@ -392,8 +390,8 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 散射显示域强度：原作散射色 (0.568,0.357,0) 是 HDR 管线里的文件值，经 tonemap
         /// 压缩后才是参考图里的暖调；本仓 LDR 直出若按 1.0 用，深水 R 通道会比参考高
-        /// 4–5 倍（r54 深带 R=67 vs 参考 16）。0.12 按参考深带反定——保留近岸暖散射，
-        /// 深水不再泛紫。
+        /// 4–5 倍（实测深带 R=67 vs 参考 16）。0.12 按参考深带反定——保留近岸暖散射，
+        /// 深水不泛紫。
         /// </summary>
         const float ScatterStrength = 0.04f;
 
@@ -401,21 +399,21 @@ namespace PirateCrew.EditorTools
         /// 天空反射标定（原作 PS 步骤 8 是「按菲涅尔混环境色」，环境色依赖原作的
         /// HDR 后处理/GI——本仓没有那一层，用线性/HDR 域的环境色近似）。
         /// 【为什么是 Vector4 而不是 Color】Linear 工程会把 Color 属性按 sRGB→线性再压一次：
-        /// 旧 (0,0.2,0.8) 进 shader 实际只有 (0,0.033,0.603)，绿通道被压掉 6 倍，深水只剩蓝、
+        /// (0,0.2,0.8) 之类按 Color 下发时进 shader 实际只有 (0,0.033,0.603)，绿通道被压掉 6 倍，深水只剩蓝、
         /// 没有参考那种带青的宝蓝。环境色必须按线性值原样下发。
         /// 【定标】参考深带线性化 (0.0024,0.053,0.216)；顶部（viewDir.y≈0.53 → fresnel≈0.023）
         /// 强度 9.5 得权重≈0.19，(0.01,0.30,1.15)×0.19≈(0.002,0.057,0.219)，命中参考深带。
         /// 近岸俯视（viewDir.y≈0.85 → fresnel≈7.6e-5）几乎不受影响。
-        /// 菲涅尔用宏观视角而非逐像素法线（r52 实证后者会把整片水刷亮）。
+        /// 菲涅尔用宏观视角而非逐像素法线（实测后者会把整片水刷亮）。
         /// </summary>
         static readonly Vector4 SkyReflectionColor = new Vector4(0.01f, 0.30f, 1.15f, 1f);
         const float SkyReflectionStrength = 9.5f;
 
         /// <summary>
         /// 深水 GI 兜底（原作体素 Gi 的显示域近似，C 级自造项）：本仓无 GI/HDR tonemap，
-        /// 深水 G 通道塌成墨蓝（shelf14-r1 实测 y3=(10,41,97) vs 参考最深带 (16,70,119)）。
-        /// 【加法项 col += 色 × saturate(光程×0.4)】（r2-gi 用 lerp 权重饱和到 1，深水被
-        /// 平涂成纯色、深度渐变/天空反射全被盖掉——GI 是加法 irradiance，lrep 会抹层次）。
+        /// 深水 G 通道塌成墨蓝（实测 y3=(10,41,97) vs 参考最深带 (16,70,119)）。
+        /// 【加法项 col += 色 × saturate(光程×0.4)】（lerp 权重饱和到 1 会把深水平涂成纯色、
+        /// 深度渐变/天空反射全被盖掉——GI 是加法 irradiance，lerp 会抹层次）。
         /// 色值 = y3 出射差 (0.0026,0.0385,0.0692) ÷ giW(y3)≈0.88 → (0.003,0.044,0.079)
         /// （线性域，Vector 下发不走色彩空间）。
         /// 【依据】逆向源码实锤原作链 = HDR RT + PPv2 tonemap + 体素 Gi（128³ giVoxels），
@@ -617,12 +615,12 @@ namespace PirateCrew.EditorTools
             "导入设置，保证 git 与资产引用稳定。\n";
 
         /// <summary>
-        /// I6b 植物系统挂接（ReplicaMode 专属；回退链走 <see cref="CreateBottomProps"/>）。
+        /// 植物系统挂接（ReplicaMode 专属；回退链走 <see cref="CreateBottomProps"/>）。
         /// 按 G-plants.md §5 集成规格：原作 Beach 子树挂点（Coastal/CoralReef/Grassland
         /// + 13 类名空节点，Transform 恒等——placement.json world 全 identity）+ 13 材质
         /// （<see cref="ReplicaPlantTable.CreateMaterial"/> 真值逐字落盘）+ 13 凸包网格
         /// （<see cref="WaterLabPlantBake.EnsureHullMeshes"/> 资产）→ ReplicaPlantDriver
-        /// 注入后由其自举（new 系统/分布/每帧 Tick+Draw，见系统侧 I6b 段）。
+        /// 注入后由其自举（new 系统/分布/每帧 Tick+Draw，见系统侧植物段）。
         /// </summary>
         static void EnsurePlants()
         {
@@ -715,7 +713,7 @@ namespace PirateCrew.EditorTools
             gravel.SetParent(beach.transform, false);
 
             // 深色水底参照物是「透明感」的载体：参考图水底是密集的大丛海草/珊瑚，
-            // 旧版 80 件 0.1–0.8 m 散石在画面里只占 <2% 像素，读不出水深。
+            // 稀疏散石在画面里只占 <2% 像素，读不出水深。
             // 【色板依据】原作水底装饰是 Imposter 图集（实测不透明像均色）：
             // 橙褐脑珊瑚 (0.687,0.440,0.128)、粉珊瑚 (0.740,0.521,0.445)、
             // 灰绿生菜珊瑚 (0.610,0.560,0.431)、海带 (0.678,0.526,0.221)、
@@ -781,9 +779,9 @@ namespace PirateCrew.EditorTools
 
             var rnd = new System.Random(20261020); // 确定性：每次重建同一散布
 
-            // 【I7】散布域与干湿判据参数化：散布范围按域比例缩放（旧 64 m 取景设计值 ×s，
+            // 【散布域与干湿判据参数化】散布范围按域比例缩放（64 m 取景设计值 ×s，
             // 回退模式 s=1 数值不变、ReplicaMode 收进 30 m 网格内）；干湿判据统一改成
-            // 海平面相对量（SeaLevel 切 1.0 后旧的绝对高程判据会把整场读成"干的"）。
+            // 海平面相对量（SeaLevel 切 1.0 后绝对高程判据会把整场读成"干的"）。
             float s = WaterLabRules.DomainSize / 64f;
             float zSpan = 28f * s;
             float sea = WaterLabRules.SeaLevel;
@@ -814,8 +812,7 @@ namespace PirateCrew.EditorTools
             int rockCount = 0;
             for (int attempt = 0; attempt < 2400 && rockCount < 90; attempt++)
             {
-                // 礁石只撒在可见的浅/中水带；旧版撒到深水，62 块落在 1.5–2.4 m，
-                // 水下只剩一团团黑斑。
+                // 礁石只撒在可见的浅/中水带——撒到深水会在水下只剩一团团黑斑。
                 float x = Mathf.Lerp(-14f * s, 12f * s, (float)rnd.NextDouble());
                 float z = Mathf.Lerp(-zSpan, zSpan, (float)rnd.NextDouble());
                 float h = WaterLabRules.TerrainHeight(x, z);
@@ -1264,7 +1261,7 @@ namespace PirateCrew.EditorTools
             var sim = go.AddComponent<WaterLabSimulation>();
             sim.computeShader = AssetDatabase.LoadAssetAtPath<ComputeShader>(ComputePath);
             sim.renderCamera = renderCamera; // 白水视锥剔除的平面来源（取景相机）
-            // ReplicaMode 接线（I7/W1）：TextAsset 引用随场景序列化，构建后同样有效；
+            // ReplicaMode 接线：TextAsset 引用随场景序列化，构建后同样有效；
             // 模拟 Awake 里加载校验，缺资产 = 回退程序剖面（判定 = 资产可加载）。
             // 权重场缺失不回退 ReplicaMode，只降级回退代理场（模拟侧显式报错）。
             sim.replicaGroundSnapshot = AssetDatabase.LoadAssetAtPath<TextAsset>(ReplicaGroundPath);
@@ -1280,7 +1277,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I4 后处理（F 流定案：原作实际生效仅 DoF + Vignette，无 tonemap/bloom/曝光）。
+        /// 后处理（F 流定案：原作实际生效仅 DoF + Vignette，无 tonemap/bloom/曝光）。
         /// DoF{focus 37.49（autofocus 每帧 raycast 回写的静止值——B 流已把机制移植为
         /// <see cref="WaterLabDofAutofocus"/>，37.49 保留为初始值，菜单静止场景两者等价）、
         /// aperture 1.1、focalLength 106mm、kernel VeryLarge→URP Bokeh 高档}；
@@ -1326,8 +1323,8 @@ namespace PirateCrew.EditorTools
         }
 
         // ====================================================================
-        // I5b 边框/天空挂接（H 流真值 reports/H-borders-sky.md + I5a shader 件
-        // d11ed7c0）。一切在代码装配里做（BuildScene 是 NewScene 全重建，不手摆）。
+        // 边框/天空挂接（真值 reports/H-borders-sky.md + 复刻 shader 件）。
+        // 一切在代码装配里做（BuildScene 是 NewScene 全重建，不手摆）。
         // ====================================================================
 
         /// <summary>边框盒世界高度（B 流：沙盘 bounds center(0,5,0) size 30×10×30
@@ -1352,7 +1349,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I5b 边框挂接：Back/FrontGround/FrontWater 三 renderer 共用 16 顶点自定义
+        /// 边框挂接：Back/FrontGround/FrontWater 三 renderer 共用 16 顶点自定义
         /// 立方体（sa0 pid378 复刻），Transform 恒等（H 报告 §1.1）、缩放 = 域尺寸
         /// (30,10,30)——视觉分化全在 shader（Cull/clip/keyword），几何契约见
         /// ReplicaBorders.shader 文件头。Frame（Lit/Base 白模）件就位但不可见
@@ -1375,7 +1372,7 @@ namespace PirateCrew.EditorTools
             // Frame：Lit/Base 白模（非 Borders 三件套成员，H 报告 §1.1），平面网格
             // 1.23×1.23（sa0 pid398）。Transform 位置/朝向未 dump（H 的
             // borders-scene.json Borders 树为空、§4 也标"可后置"）→
-            // TODO(I5b 遗留)：位置待 H 补 dump 或 L2 抓帧回读；先建件挂边框组下、
+            // TODO(遗留)：位置待 H 补 dump 或 L2 抓帧回读；先建件挂边框组下、
             // renderer 关闭（无 draw call 完全不可见），材质就位后只差 Transform。
             var frame = MakeBordersObject("Frame", root.transform, BuildFrameMesh(),
                 LoadOrCreateMaterial("WaterLab_Frame", ShaderPathFrame));
@@ -1507,7 +1504,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I5b 天空挂接：RenderSettings.skybox = ReplicaSkybox 材质（原作 level0
+        /// 天空挂接：RenderSettings.skybox = ReplicaSkybox 材质（原作 level0
         /// RenderSettings.m_SkyboxMaterial 同位，H 报告 §3：背景是程序化 Skybox
         /// shader，不是纯色）。t=1/3 菜单时刻真值显式下发（同 ApplySandReplicaValues
         /// 的理由：防 .mat 锁旧值）。
@@ -1515,7 +1512,7 @@ namespace PirateCrew.EditorTools
         /// 是 clearFlags==Skybox 且 RenderSettings.skybox 非 null——本仓 LabCamera 未
         /// 显式设过 clearFlags（Unity 默认 Skybox）。两种情形的行为差异作为出图对账点
         /// 记 TODO，本方法不碰相机域。
-        /// 【I5a 遗留 TODO 注释链】cb0[122] 天空基色（_SkyBaseTint）默认 (1,1,1) 待
+        /// 【遗留 TODO】cb0[122] 天空基色（_SkyBaseTint）默认 (1,1,1) 待
         /// 抓帧；Skybox 绘制序差异已把原作 ZTest Always 收口为 LEqual（shader 文件头）。
         /// </summary>
         static void EnsureSkybox()
@@ -1612,7 +1609,7 @@ namespace PirateCrew.EditorTools
         /// WaterLabRefractionFeature/ReplicaGiFeature 同装此件）；Feature 行为被
         /// 三重闸锁死——env PC3D_WATERLAB_RT0_DUMP=1（主战役不设，惰性零开销）+
         /// _WaterLabSimEnabled 全局（非实验场景恒 0）+ 只认 capture 相机，见
-        /// WaterLabColorDump 类头。**卸载条件**：L3 门禁收官归档后删除该子资产并
+        /// WaterLabColorDump 类头。**卸载条件**：该门禁项归档后删除该子资产并
         /// 同步 m_RendererFeatures/m_RendererFeatureMap（重新本方法幂等重装亦可）。
         /// </summary>
         static void EnsureRt0DumpFeature()
@@ -1864,7 +1861,7 @@ namespace PirateCrew.EditorTools
             if (_postLogged || !WaterLabColorDump.ArmRequested && !_armSent)
                 return;
             _postLogged = true;
-            // L3 探针（L3-sand 分解裁决项）：GI 链与太阳方向全局的运行时实况一行打全
+            // 探针：GI 链与太阳方向全局的运行时实况一行打全
             var dMin = Shader.GetGlobalVector(Shader.PropertyToID("g_GiDomainMin"));
             var dSize = Shader.GetGlobalVector(Shader.PropertyToID("g_GiDomainSize"));
             var sunDir = Shader.GetGlobalVector(Shader.PropertyToID("_WaterLabSunDir"));

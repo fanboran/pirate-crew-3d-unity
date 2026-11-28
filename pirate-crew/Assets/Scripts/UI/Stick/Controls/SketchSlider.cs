@@ -8,8 +8,7 @@ using UnityEngine.UI;
 namespace PirateCrew.UI.Stick
 {
     /// <summary>
-    /// Aseprite 滑条控件（theme <c>&lt;style id="slider"&gt;</c>，theme.xml:1053-1058）的逐函数移植，
-    /// 替代「UGUI <see cref="Slider"/> + SliderValueLabel 补丁件」那套近似实现。
+    /// Aseprite 滑条控件（theme <c>&lt;style id="slider"&gt;</c>，theme.xml:1053-1058）的逐函数移植。
     ///
     /// 【权威源】
     ///   · <c>external/aseprite-ref/src/ui/slider.h:25-74</c>（值域/信号/虚函数面）
@@ -20,14 +19,13 @@ namespace PirateCrew.UI.Stick
     ///   · <c>skin_theme.cpp:1838-1903</c>（SkinTheme::drawText：**整数**居中）
     ///   · <c>src/ui/theme.cpp:609-630</c>（Theme::calcTextInfo：文本区 = 控件矩形内缩 border）
     ///
-    /// 【为什么推翻 UGUI Slider】UGUI <see cref="Slider"/> 的取值是 0..1 float + 事件驱动，
+    /// 【为什么不用 UGUI Slider】UGUI <see cref="Slider"/> 的取值是 0..1 float + 事件驱动，
     /// 与源的三条语义都对不上：①源的值是**整数** min..max（slider.h:30-31），步进/钳制/显示全走
     /// 整数除法；②源 <c>setValue</c> **刻意不发 Change**（slider.cpp:69），UGUI 的 setter 会发
     /// onValueChanged；③源的分界线、文本双色、文本水平位置**同取一个整数 value** 推出来
-    /// （paintSlider），旧实现是「fillRect 实宽取整 → 裁剪框」「Mathf.RoundToInt(value*100) → 文案」
-    /// 「Slider 自己的分数锚点 → 填充边」三路各算，值/边界/文案天然会互相错位（创始人实测
-    /// 「拖动/显值不对」）。本控件用**单一几何源** <see cref="TrackRect"/> + <see cref="SplitX"/>
-    /// 把这三路收成一路。
+    /// （paintSlider）；若改成「fillRect 实宽取整 → 裁剪框」「Mathf.RoundToInt(value*100) → 文案」
+    /// 「Slider 自己的分数锚点 → 填充边」三路各算，值/边界/文案会天然互相错位。本控件用
+    /// **单一几何源** <see cref="TrackRect"/> + <see cref="SplitX"/> 把这三路收成一路。
     ///
     /// 【几何偏差（已登记，唯一一处不逐行照搬）】源 <c>paintSlider:1672</c> 取
     /// <c>rc = widget->clientBounds().shrink(widget->border())</c>，其中 border =
@@ -240,7 +238,7 @@ namespace PirateCrew.UI.Stick
         /// <summary>
         /// 【源 <c>rc</c>】paintSlider:1672 <c>rc = widget->clientBounds().shrink(widget->border())</c>；
         /// 本工程口径 = 控件矩形（几何偏差见类注释）。输入映射与 <see cref="SplitX"/> 都取它——
-        /// 拖到哪里、分界线就落在哪里（旧实现三路各算才是「显值不对」的根）。
+        /// 拖到哪里、分界线就落在哪里（三路各算会显值不对）。
         /// </summary>
         protected RectInt TrackRect()
         {
@@ -438,7 +436,7 @@ namespace PirateCrew.UI.Stick
         {
             if (!HasFocus || !IsInteractable() || _readOnly)
                 return;
-            // 【U5 GC 门】无任何按键时零读零拼接：Input.inputString 每帧取串、
+            // 【GC 门】无任何按键时零读零拼接：Input.inputString 每帧取串、
             // HandleKeyboard 的键入缓冲字符串操作对聚焦常驻的滑条都是白跑
             // （能进 inputString 的字符必然来自按键，anyKey 门不会漏字符）。
             // 键入缓冲的 1500ms 超时清空是时间驱动的，推迟到下一次有键帧执行语义等价

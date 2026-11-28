@@ -15,34 +15,28 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// **Beveled Pixel UI**（像素斜面浮雕）九宫格 Sprite 的程序化生成器。
     ///
-    /// 【W3：tone 贴图件族已退役】本类现役只有两条路：① <see cref="BakeAsepriteParts"/>
+    /// 【现役两条路】① <see cref="BakeAsepriteParts"/>
     /// 从 Aseprite dark theme.xml &lt;parts&gt; 全表逐件直切（面板/按钮/窗体等全部控件件）；
     /// ② <see cref="Targets"/> 里仅存的程序化件——焦点框（Pixel_Focus）与存件 tone 族窗体
     /// （Pixel_Window_*，供 <c>PixelSkin.Window</c>）。下面【一/二/三】描述的条槽/面板
-    /// 两套 tone 语法（Plate/Track/Tab 与 Fill/Pip/Sep/Shadow/Ring）**已整族退役**，
-    /// 仅作历史口径保留；判据与烘焙目标表都已同步收缩。
-    ///
-    /// 【它替掉谁】换皮前的 <see cref="GlassPanelSpriteBuilder"/>（半透明亚克力/玻璃拟态）是
-    /// 上一版 UI 语言的底座；创始人裁决 UI 改走「Beveled Pixel + Chunky Pixel」后，
-    /// **视觉层整体重写、机制骨架（StickUI 令牌/骨架/装配器/布局）照旧沿用**——
-    /// 本类是"换皮不换骨"里的那张皮。两个生成器并存：玻璃族仍在役（4b 试点后才逐步退役），
-    /// 图集目录也分开（<c>Assets/Art/Sprites/UI/Pixel/</c> vs <c>.../UI/</c>），互不覆盖。
+    /// 两套 tone 语法（Plate/Track/Tab 与 Fill/Pip/Sep/Shadow/Ring）不在烘焙目标里，
+    /// 判据与烘焙目标表只覆盖现役两件。
     ///
     /// 【几何从哪来：量出来的，不是想出来的】几何关系（基本单位 u / 层带结构 / 同一色相 3 档明暗）
     /// 逐条来自 [UI 像素参照与量测档案](../../../docs/images/ui-pixel-ref/README.md) 与
     /// [UI 九宫格与 Aseprite 直切件](../../../docs/技术/资产管线/UI九宫格.md) 里已退役几何一节的逐像素竖切表，
-    /// 那两张表是对创始人指定的参照截图取竖切量出来的。
-    /// **参照里有互不相同的两套语法，别互相推广**（本类第一版的教训）：
+    /// 那两张表是对参照截图取竖切量出来的。
+    /// **参照里有互不相同的两套语法，别互相推广**：
     ///   · **条槽语法**（金框血条）：实测自 `ref-bars-life-mana.png` —— 描边/外环/斜面/内暗线/槽底 五段，
     ///     强对比的装饰框，**只用在条槽（Track）上**；
     ///   · **面板/按钮语法**（工具对话框）：实测自 `ref-pixel-tool-dialog.png` ——
     ///     **近黑描边 + 受光侧一道唇边 + 平脸**，低对比、单描边。把金框语法推广到面板上
-    ///     会读成"双层相框"（创始人一眼指出"和我给你的界面不一样"）。
+    ///     会读成"双层相框"。
     /// 本类只量**几何与色彩关系**，不复制它的任何贴图资源；色相一律换成
     /// <c>Assets/Data/Palette/</c> 调色板真源（共享核心板 + 域板）合并视图的槽位（本工程色板），
     /// 于是"换主题只换色相"成立。
     ///
-    /// 【一、两套边带语法（单位 u = 1 设计格 = 1 画布像素，默认 2× 档下 1u = 2 屏幕像素；从外缘向内）】
+    /// 【一、两套边带语法（单位 u = 1 设计格 = 1 画布像素；从外缘向内）】
     /// <code>
     ///   条槽 Track（条槽语法，参照 bars）
     ///     ① 描边    INK（近黑，四周同色）        u
@@ -58,14 +52,14 @@ namespace PirateCrew.EditorTools
     /// </code>
     /// 由参照表直接读出的规则，别改：
     ///   0. **全部件的**最外 1u 都是近黑描边（`INK`）——**这是"全家一张皮"的签名**。
-    ///      条槽最初没有这条（外环直接顶到最外缘），于是同一屏里条槽读成"另一种画风"：
-    ///      面板近黑收边、条槽彩色收边（创始人 2026-09-22 走查："凹槽怎么画风和别的不一样"）。
-    ///      参照条自己最外圈也是深近黑（`ref-bars-life-mana.png`），加这道反而是**贴回实测**。
-    ///      受光侧的"亮"因此由**填充条自带的上亮沿**承担（Fill 族已退役），不靠槽的斜面。
+    ///      条槽也走这道收边（外环直接顶到最外缘会让条槽读成"另一种画风"：
+    ///      面板近黑收边、条槽彩色收边）。参照条自己最外圈也是深近黑
+    ///      （`ref-bars-life-mana.png`），这道是**贴回实测**。
+    ///      受光侧的"亮"因此由**填充条自带的上亮沿**承担，不靠槽的斜面。
     ///   1. **条槽的"内暗线"与同侧外环同色**——实测"外环 <c>#54481E</c> / 内暗线 <c>#54481E</c>"。
     ///      这条只对 **Track** 成立；对话框的面板/按钮没有内暗线（加了就是双层相框）。
     ///   2. **光永远来自左上**：上=左、下=右，受光侧才亮。
-    ///      〔已知偏差〕参照里顶边比左边还亮一档，本波次不拆（要拆就得给每个 tone 第 5 档明暗），
+    ///      〔已知偏差〕参照里顶边比左边还亮一档（要拆就得给每个 tone 第 5 档明暗），
     ///      登记为复核项（规范 §八）。
     ///   3. **三层带是同心环**：外环（描边）必须是一条**闭合圈**（沿切角斜线走）。
     ///      按"上下横贯 + 左右补边"画会把两侧外环截断、四角不闭合——走查记录见
@@ -80,11 +74,11 @@ namespace PirateCrew.EditorTools
     ///     登记为复核项。
     ///   · <see cref="Piece.Tab"/> **页签**：对话框语法 + 底边无带（border 下=0），与宿主面板贴合。
     ///
-        /// 【三、状态（State）】按压 = **高光/阴影对调**（创始人裁决，不用 scale）：把上/左那套
+        /// 【三、状态（State）】按压 = **高光/阴影对调**（不用 scale）：把上/左那套
         /// 与下/右那套整组互换，"凸"读成"凹"。位移 1px 右下**不在贴图里**——那是装配侧的事，
         /// 统一取 <see cref="PressOffset"/>（往贴图里烘位移会让九宫格切片错位）。
         /// 悬停 = **整条色阶上抬一档**（<see cref="HoverLift"/>）：S1~S3 与 Floor 各向亮侧邻档混
-        /// 25%，最亮的 S4（唇边）不动——轮廓保持锐利、内部"点亮"。
+        /// 50%，最亮的 S4（唇边）不动——轮廓保持锐利、内部"点亮"。
         /// 这是「悬停 = 换一档明暗的整套贴图」的派生实现：不用多造 tone，也不出板
         /// （抬完的 5 档自成一个锁板集合）。
         ///
@@ -105,8 +99,8 @@ namespace PirateCrew.EditorTools
     /// </code>
     /// 调色板 UI 族只有 3 个中性槽（**提案**态），凑不出第 4 档明暗，于是
     /// **S1 由 S2 派生**：<c>S1 = mix(S2, INK, 0.45)</c>（往本仓统一墨色 <c>INK</c> 压一步）。
-    /// 派生规则只有这一条，写在 <c>Ramp.Of</c> 里，不外扩。**描边不再是派生值**——
-    /// 面板语法直接用 INK（参照的工具对话框就是近黑描边，这条已由 2026-09-22 的对照走查裁决）。
+    /// 派生规则只有这一条，写在 <c>Ramp.Of</c> 里，不外扩。**描边不是派生值**——
+    /// 面板语法直接用 INK（参照的工具对话框就是近黑描边）。
     ///
     /// 【五、为什么产物是贴图而不是"平色 Image"】UGUI 的平色矩形画不出多层带（描边/唇边）
     /// 又要在任意尺寸下不变形——九宫格（<c>spriteBorder</c>）正是为此存在的机制：
@@ -135,8 +129,8 @@ namespace PirateCrew.EditorTools
         // ==================================================================
 
         /// <summary>
-        /// 基本单位（px）。【×1 终局（2026-09-25 裁决）】1 设计格 = 1 贴图像素 = 1 画布像素，
-        /// 模板/几何落盘不再乘任何倍率；本常量只余画布密度语义（CanvasScaler scaleFactor，
+        /// 基本单位（px）。【像素密度】1 设计格 = 1 贴图像素 = 1 画布像素，
+        /// 模板/几何落盘不乘任何倍率；本常量只余画布密度语义（CanvasScaler scaleFactor，
         /// 画布 = 屏幕 ÷ <see cref="Unit"/>）与评审图放大倍率。Aseprite 直切件天然 1:1。
         /// </summary>
         public const int Unit = PirateCrew.UI.PixelSkin.Unit;
@@ -155,15 +149,15 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 切角深度（**单位数**，不是像素数；1 单位 = <see cref="Unit"/> px）。
-        /// 1 = 每个角切掉**一个 2×2 的整格**（默认）；2 = 切两格（4px → 2px 阶梯）；0 = 方角。
+        /// 1 = 每个角切掉**一个 2×2 的整格**；2 = 切两格（4px → 2px 阶梯）；0 = 方角。
         ///
-        /// 【为什么默认 1】两处实测摆在一起看就清楚了：
+        /// 【当前 0：方角】豁口观感被否决。
+        /// 【若改 1 的参照依据】
         ///   · 参照的**面板**角（成就内板）切掉的是**一个格子**（1px 体系里 1 格）→ 换算到 2px 体系 = 1 格 = 2px；
         ///   · 参照的**条状件端头**是 4px → 2px → 0 的阶梯（= 2 格），但那是"条的斜切端"，不是面板角。
-        /// 面板角取前者。试过 2 格：整块（12u 见方）看起来开始"变圆"，与 chunky 的取向相抵。
-        /// 【4b 复核项】嫌角小改 `2`（条状件端头那档），要方角改 `0`。改一处即全族生效。
+        /// 【复核项】嫌角小改 `2`（条状件端头那档），要方角改 `0`。改一处即全族生效。
         /// </summary>
-        public const int ChamferDepthUnits = 0;   // 【2026-09-24 走查】豁口观感否决——方角（本类文档原话：要方角改 0）
+        public const int ChamferDepthUnits = 0;   // 豁口观感否决——方角（要方角改 0）
 
         /// <summary>
         /// 某点是否落在切角里（<c>true</c> = 透明）。
@@ -205,17 +199,17 @@ namespace PirateCrew.EditorTools
         public const int FillMinRender = FillBorder * 2;
 
         /// <summary>
-        /// 按压态的元素位移。【已退役（×1 终局）】theme &lt;parts&gt; 无 button_pressed——
-        /// Aseprite 按钮只有 normal/hot/focused/selected 四态，按压位移是自创语言，
-        /// 随全量对齐波整体废除（按钮按压反馈 = hot 皮保持，见 <c>SketchButton</c>）。
+        /// 按压态的元素位移。theme &lt;parts&gt; 无 button_pressed——
+        /// Aseprite 按钮只有 normal/hot/focused/selected 四态，按压反馈 = hot 皮保持
+        /// （见 <c>SketchButton</c>）；本字段恒 zero，保留给既有引用。
         /// </summary>
         [Obsolete("按压位移已随 ×1 终局退役（theme 无按压皮）", true)]
         public static readonly Vector2 PressOffset = Vector2.zero;
 
         /// <summary>
         /// 悬停态的色阶上抬比例：每档向亮侧邻档混这个比例（S4 顶档除外，见类头 §三）。
-        /// 0.25 在实机看只够"仔细看才不同"（创始人 2026-09-22 走查"悬停和按压太不明显"），
-        /// 提到 0.5 —— 抬升仍夹在原值与亮邻之间（单调与锁板都成立），但一眼可辨。
+        /// 0.25 在实机看只够"仔细看才不同"，0.5 抬升仍夹在原值与亮邻之间
+        /// （单调与锁板都成立），但一眼可辨。
         /// </summary>
         public const float HoverLift = 0.5f;
 
@@ -238,8 +232,8 @@ namespace PirateCrew.EditorTools
         public const int SepLength = 4;
 
         /// <summary>
-        /// 面板投影偏移。【已退役（×1 终局）】Aseprite dark grep "shadow" 零命中——对话框没有
-        /// 影子层，投影是自创语言，随全量对齐波整体废除（EnsurePanel 已就地销毁 Shadow 孩子）。
+        /// 面板投影偏移。Aseprite dark theme 无影子层（grep "shadow" 零命中），
+        /// 投影不在该设计语言里；<c>EnsurePanel</c> 会就地销毁 Shadow 孩子，本字段恒 zero。
         /// </summary>
         [Obsolete("面板投影已随 ×1 终局退役（theme 无影子层）", true)]
         public static readonly Vector2 ShadowOffset = Vector2.zero;
@@ -247,7 +241,7 @@ namespace PirateCrew.EditorTools
         /// <summary>运行时图集资产路径（Resources 内；BuildAll 末尾生成，运行时 PixelSkin 经它取图）。</summary>
         public const string AtlasAssetPath = "Assets/Resources/UI/PixelSkin.asset";
 
-        /// <summary>产物目录（与玻璃族分开，4b 试点后玻璃族逐步退役）。</summary>
+        /// <summary>产物目录。</summary>
         const string SpriteFolder = PixelArtTextureRules.UiSpriteFolder;
 
         // ==================================================================
@@ -399,8 +393,8 @@ namespace PirateCrew.EditorTools
             switch (tone)
             {
                 case Tone.Dense:
-                    // 内容片/按钮 = Aseprite dark 主题 button_normal 三档（2026-09-24 创始人
-                    // 裁决"整个游戏复用 Aseprite 这套 UI"）：唇亮 #41444A / 身 #292B30 / 唇暗 #202125。
+                    // 内容片/按钮 = Aseprite dark 主题 button_normal 三档
+                    // （"整个游戏复用 Aseprite 这套 UI"）：唇亮 #41444A / 身 #292B30 / 唇暗 #202125。
                     // 与 Frame 共用唇色、身体压暗一档——与原版按钮/窗口的关系一致。
                     return new ToneSlots { hi = "UI_BEVEL_HI", mid = "UI_BTN_BODY", dark = "UI_BEVEL_LO" };
                 case Tone.Light:
@@ -442,7 +436,7 @@ namespace PirateCrew.EditorTools
         static Dictionary<string, Color32> s_slots;
 
         /// <summary>本生成器引用到的全部槽位 id（判据用：缺槽必须在写盘前红灯，不能烘出品红贴图）。
-        /// 【tone 族退役后】只余 tone 阶梯槽位 + 焦点框两色（HERO_BLUE / WHITE_HOT）+ 描边 INK。</summary>
+        /// 【现行配色】只余 tone 阶梯槽位 + 焦点框两色（HERO_BLUE / WHITE_HOT）+ 描边 INK。</summary>
         public static string[] UsedSlotIds()
         {
             var ids = new List<string> { "INK", "WHITE_HOT", "HERO_BLUE" };
@@ -529,7 +523,7 @@ namespace PirateCrew.EditorTools
         // ==================================================================
 
         // ------------------------------------------------------------------
-        // 七b、Aseprite dark 全部件搬皮（theme.xml 逐件复刻，2026-09-25 创始人裁决"全学"）
+        // 七b、Aseprite dark 全部件搬皮（theme.xml 逐件复刻）
         // 几何/颜色全部取自 external/aseprite-ref dark 主题的 theme.xml 原值；
         // 固定色语义件（复选/滑条/滚动条/tooltip…）不走 tone 阶梯，用 ThemeXxx 精确色。
         // ------------------------------------------------------------------
@@ -684,8 +678,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>直切全表：theme &lt;parts&gt; **全量 345 件**逐件从 sheet.png 切 PNG 落 Parts/
-        /// （创始人 2026-09-25 裁决「全部移动过来，即便本端没必要有的」），九宫格切片 = 声明值。
-        /// 旧白名单已退役——加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
+        /// （"全部移动过来，即便本端没必要有的"），九宫格切片 = 声明值。
+        /// 加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
         public static void BakeAsepriteParts()
         {
             Dictionary<string, AsePart> table = ParseAseParts();
@@ -803,9 +797,6 @@ namespace PirateCrew.EditorTools
                 }
             }
         }
-
-        /// <summary>窗控钮 9×11（theme window_button；三态换色不换几何）。【已退役】窗控钮等
-        /// theme 语义件全部改为 sheet.png 直切（见 BakeAsepriteParts），手绘模板仅存 tone 族。</summary>
 
         /// <summary>带标题栏的窗体 13×24（theme window：3/7/3 × 15/4/5）。
         /// B=标题带（tone 亮档），带底暗线 D，窗体 E；顶部切片 15 = 环+带+带底线。</summary>
@@ -992,8 +983,8 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 全部要烘焙的资产（**只余 Ase 直切件族之外的两件程序化件**）。
-        /// 【tone 贴图件族已退役（W3）】Plate/Track/Fill/Panel/Tab/Ring/Pip/Separator/Shadow
-        /// 九族不再程序化烘焙；theme 控件件一律走 <see cref="BakeAsepriteParts"/> 从
+        /// Plate/Track/Fill/Panel/Tab/Ring/Pip/Separator/Shadow
+        /// 九族不程序化烘焙；theme 控件件一律走 <see cref="BakeAsepriteParts"/> 从
         /// sheet.png 直切（现役管线）。本表只留：焦点框（Pixel_Focus）+ 存件的 tone 族
         /// 窗体皮（Pixel_Window_*；仍供 PixelSkin.Window 出口）。
         /// </summary>
@@ -1250,19 +1241,14 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// **UI 颗粒度判据**。
-        /// ① UI 双源必须相等：<see cref="Unit"/> == <c>PixelartPilotScene.PixelScale</c>
-        ///    （"一个 UI 艺术像素占几个屏幕像素"两侧真源不同步 = 装配事故）。
+        /// ① UI 侧 1 设计格 = 1 贴图像素 = 1 画布像素（贴图/布局 1:1，无倍率），
+        ///    <see cref="Unit"/> 只剩画布密度语义。
         /// ② 3D 侧（URP 渲染器 <c>renderHeightPixels</c>）只锁**整数倍放大**（1080 % RT 高 == 0）。
-        ///    【2026-09-24 解耦】UI 裁决 2:1（Unit=2）后，3D RT 仍 640×360（×3 块）——UI 与 3D
-        ///    颗粒度**有意不同网格**（创始人"资产 1:1 + 显示端整数 ×2"只针对 UI 栈）；若日后
+        ///    UI 与 3D 颗粒度**有意不同网格**（UI 1:1、3D 仍 640×360 = ×3 块）；若日后
         ///    裁决 3D RT 也换档统一，把 block == Unit 的等式恢复回来即可。
         /// </summary>
         static void CheckUnitAlignment(List<string> problems)
         {
-            // 【×1 终局】旧判据①（PixelartPilotScene.PixelScale == Unit）已删：
-            // Unit 不再是"UI 艺术像素比例"（贴图/布局 1:1 后无倍率可言），只剩画布密度语义，
-            // 与 3D 侧 RT 比例彻底解耦（2026-09-24 解耦、2026-09-25 ×1 终局）。
-
             // 3D 侧（URP 渲染器 renderHeightPixels）只锁整数倍放大。
             const int canonicalHeight = 1080;      // 基准出图分辨率（Canvas 参考分辨率同为 1920×1080）
             string[] rendererAssets =
@@ -1304,7 +1290,7 @@ namespace PirateCrew.EditorTools
                         + " 不能整除基准高度 " + canonicalHeight + "（3D 放大不再是整数倍，块会抖）。");
                     continue;
                 }
-                // 2026-09-24 解耦：不再要求 3D 块大小 == Unit（UI 2:1、3D 仍 ×3，见方法头注释）。
+                // UI 与 3D 颗粒度有意不同网格：不要求 3D 块大小 == Unit（3D 仍 ×3，见方法头注释）。
             }
         }
 
@@ -1399,7 +1385,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>按画法族给期望透明像素数（"除已知形状外不该有孔洞"的已知形状就在这）。
-        /// 【tone 族退役后】只余 ring（Pixel_Focus 方环）与 window（直角全不透明）。</summary>
+        /// 【现行画法】只余 ring（Pixel_Focus 方环）与 window（直角全不透明）。</summary>
         static int ExpectedTransparent(string kind, string name)
         {
             switch (kind)
@@ -1466,9 +1452,8 @@ namespace PirateCrew.EditorTools
         /// **外环必须是一条闭合圈**：三层带是同心环，所以最外那一圈像素（到边界距离在 1 个单位内的
         /// 非透明像素）必须 <b>8 连通为 1 个分量</b>、且没有任何"端点"（每个外环像素至少有两个外环邻居）。
         ///
-        /// 【为什么要这条】本类第一版把三层带画成"上下横贯 + 左右补边"，结果水平带的**斜面**
-        /// 一直顶到块的左右外缘，把左/右两条边在那 2px 上截断——四个角的轮廓线不闭合。
-        /// 创始人看图直接问"为什么 4 角还是不是连着的"，走查后改成同心环。
+        /// 【为什么要这条】把三层带画成"上下横贯 + 左右补边"，水平带的**斜面**
+        /// 会一直顶到块的左右外缘，把左/右两条边在那 2px 上截断——四个角的轮廓线不闭合。
         /// 人眼能看出"断"，但只有把它变成这条可复算的判据，才拦得住下一次回归。
         /// </summary>
         static List<string> CheckRingClosed(string label, Color32[] px, int w, int h, bool bottomOpen)
@@ -1542,7 +1527,7 @@ namespace PirateCrew.EditorTools
                 int cx = i % w, cy = i / w;
                 // 【×1 口径】页签（bottomOpen）左右带直通底边 = 两条 1px"腿"，
                 // 腿脚像素在 1px 网格下必然只有 1 个环邻——那是 Tab 语义（底边无带）的
-                // 必然形状，不是断点（×2 时代腿有 2px 宽互相支撑，故旧判据未暴露）。
+                // 必然形状，不是断点（页签腿在 1px 网格下只有 1 个环邻）。
                 if (bottomOpen && cy == 0)
                     continue;   // y=0 在下（Texture2D 坐标）——腿脚在底行
                 int neighbours = 0;
@@ -1658,7 +1643,7 @@ namespace PirateCrew.EditorTools
         ///
         /// 【为什么用比值而不是绝对差】亮度感知是相对的（Weber）：
         /// 深色档之间差 10 个单位是肉眼可辨的一大步（Frame 的 <c>#1E252F→#16191D</c> 只差 11.6），
-        /// 而浅色档之间差 10 个单位几乎看不出来（Light 曾用 <c>#F0F0F0 / #F5E8C8</c> 差 7.6）。
+        /// 而浅色档之间差 10 个单位几乎看不出来（如 <c>#F0F0F0 / #F5E8C8</c> 只差 7.6）。
         /// 绝对差阈值会在深色端误伤、在浅色端放过——比值阈值两边都对。
         /// </summary>
         const float RampStepRatio = 0.90f;
@@ -1720,7 +1705,7 @@ namespace PirateCrew.EditorTools
             var toneColors = new List<Color32>();
             foreach (Tone tone in Enum.GetValues(typeof(Tone)))
             {
-                // 存件 tone 族窗体皮（其余 tone 族贴图件已退役）；toneColors = 取色令牌 tone×3。
+                // 存件 tone 族窗体皮；toneColors = 取色令牌 tone×3。
                 windows.Add(LoadSprite(AssetNameOf(tone, Piece.Window, State.Normal)));
                 Ramp r = RampOf(tone);
                 toneColors.Add(r.S4);
@@ -1728,7 +1713,7 @@ namespace PirateCrew.EditorTools
                 toneColors.Add(r.S2);
             }
 
-            // Aseprite dark 控件件（×1 全量迁移）：BakeAsepriteParts 的直切成品，
+            // Aseprite dark 控件件：BakeAsepriteParts 的直切成品，
             // 平行数组 aseParts/asePartNames/asePartFamilies 收**全表 345 件**——
             // 运行时 PixelSkin.Ase(id) 查它；陈列廊按 families 分组、数组序即面板序
             // （家族序 = AseFamilyOrder，同族内按 id 字典序）。
@@ -1752,7 +1737,7 @@ namespace PirateCrew.EditorTools
                 aseById[id] = sprite;
             }
             // 全表灌进图集：唯一写口 ApplyBake（烘焙器专用，运行时只读），具名参数与
-            // 序列化字段一一对照，落盘内容与旧直写逐位一致。
+            // 序列化字段一一对照，落盘内容与直写逐位一致。
             asset.ApplyBake(
                 windows: windows.ToArray(),
                 focus: LoadSprite("Pixel_Focus"),
@@ -1817,7 +1802,7 @@ namespace PirateCrew.EditorTools
                 problems.Add("图集资产缺失：" + AtlasAssetPath + "（GenerateAtlas 应在烘焙后跑）。");
                 return;
             }
-            // 只读访问器（IReadOnlyList：判空语义与旧数组一致，Length→Count 是唯一口径差）
+            // 只读访问器（IReadOnlyList：判空语义与数组一致，Length→Count 是唯一口径差）
             if (asset.Windows == null || asset.Windows.Count != 7)
                 problems.Add("图集 windows 长度 " + (asset.Windows == null ? 0 : asset.Windows.Count) + "，应为 7（7 tone）。");
             if (asset.ToneColors == null || asset.ToneColors.Count != 7 * 3)

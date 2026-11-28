@@ -537,7 +537,7 @@ namespace PirateCrew.EditorTools
         /// 该对象是否属于某个 Prefab 实例。
         /// <c>PrefabInstanceStatus</c> 取值里**没有 "Instance"**——场景里的实例对象报
         /// <c>Connected</c>（连着源资产）/ <c>Disconnected</c>（源资产丢失），只有"完全不属于 Prefab"
-        /// 才报 <c>NotAPrefab</c>。旧写法拿 "Instance" 比较，在折叠后的场景里会计出 0 个实例对象
+        /// 才报 <c>NotAPrefab</c>。用 "Instance" 比较会在折叠后的场景里计出 0 个实例对象
         /// （把"全场景都是 Prefab 实例"读成"零复用"），是本计数最容易踩的坑。
         /// </summary>
         static bool IsPrefabInstance(string status)

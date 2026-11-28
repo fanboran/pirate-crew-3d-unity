@@ -13,8 +13,8 @@ namespace PirateCrew.EditorTools
     /// <c>Assets/Prefabs/UI/*Screen.prefab</c>，场景只留实例（相机 + EventSystem + 1 个 Prefab 实例），
     /// 打开场景即见 UI（Scene/Game 窗口直接预览）。
     ///
-    /// 【为什么是烘焙（创始人 2026-10-26 裁决）】10-03 的 UI 运行时化（e001e132）为高频改版期
-    /// 省"每轮重烘"，代价是编辑态全空——WYSIWYG 断裂。现菜单 UI 已稳定，编辑期可见性优先。
+    /// 【为什么是烘焙】UI 运行时化会在编辑态全空——WYSIWYG 断裂；菜单 UI 已稳定，
+    /// 编辑期可见性优先。
     /// 构建代码仍是唯一真相源（<see cref="UiScreenBuilder"/> 不动），prefab 是派生产物：
     /// 改 UI 后重跑生成器（ArtGate ⑨⑩ / 场景菜单）即重烘，不会出现"改了代码忘重烘"之外的第二真相。
     ///
@@ -25,7 +25,7 @@ namespace PirateCrew.EditorTools
     {
         internal const string PrefabFolder = "Assets/Prefabs/UI";
 
-        /// <summary>画布工厂（原 UiScreenBoot.CreateCanvas 原值）：恒定像素密度出厂档。</summary>
+        /// <summary>画布工厂：恒定像素密度出厂档。</summary>
         internal static Canvas CreateCanvas(string name)
         {
             var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -42,7 +42,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 控制器挂画布下（原 UiScreenBoot.AttachController 原值）：非激活注入 refs 后激活。
+        /// 控制器挂画布下：非激活注入 refs 后激活。
         /// 编辑态 Awake 不触发，序列化值经 <see cref="SaveAsScreenPrefab"/> 落进 prefab，
         /// 运行期场景加载时字段已齐——与原装配器按字段名回写的时序等价。
         /// </summary>

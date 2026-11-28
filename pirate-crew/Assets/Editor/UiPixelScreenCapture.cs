@@ -129,7 +129,7 @@ namespace PirateCrew.EditorTools
             switch (overlay)
             {
                 case "settings": return "SettingsPanel";
-                case "confirm": return "ConfirmDialog";   // MainMenu 确认框根名（旧值 BackConfirmDialog 不存在）
+                case "confirm": return "ConfirmDialog";   // MainMenu 确认框根名
                 case "pause": return "PausePanel";   // 战斗暂停菜单（直接激活——视觉走查不需要 timeScale/暂停态）
                 default: return null;
             }
@@ -329,7 +329,7 @@ namespace PirateCrew.EditorTools
                         Transform sliderT = FindActive("Slider");
                         var slider = sliderT != null ? sliderT.GetComponent<global::PirateCrew.UI.Stick.SketchSlider>() : null;
                         if (slider != null)
-                            slider.Value = 35;                     // SketchSlider 整数取值（旧 UGUI Slider 已退役）
+                            slider.Value = 35;                     // SketchSlider 整数取值
                         Transform menuLaunch = FindActive("Open_Aseprite 菜单栏");
                         var menuBtn = menuLaunch != null ? menuLaunch.GetComponent<UnityEngine.UI.Button>() : null;
                         if (menuBtn != null)

@@ -38,7 +38,7 @@ namespace PirateCrew.EditorTools
                 //   ① 字体重建（删旧 TMP 资产再生成，图集落位）；
                 //   ② Battle 七步子链（骨架→空岛摆件→场景件烘焙→资产清单→小地图→运行期接线→
                 //      折叠 BattleRig.prefab），任一步失败能跑的跑完后汇总抛出；
-                //   ③ M1 菜单场景（Bootstrapper/MainMenu 重建 + Build Settings 登记）。
+                //   ③ 菜单场景（Bootstrapper/MainMenu 重建 + Build Settings 登记）。
                 // 三步均为纯资产/场景操作（各入口自身注释均写明支持 -batchmode -nographics 无头跑），
                 // 不含需要真 GfxDevice 的截图类步骤（如 BattleScenePipeline.CrewRebakeCapture）。
                 ["full"] = new[]
@@ -49,7 +49,7 @@ namespace PirateCrew.EditorTools
                 },
 
                 // battle：只重跑 Battle 子链（改了 BattleSceneSetup / 摆件 / 接线后用，
-                // 字体与 M1 场景不动——省掉两分钟的字体重建）。
+                // 字体与菜单场景不动——省掉两分钟的字体重建）。
                 ["battle"] = new[]
                 {
                     "PirateCrew.EditorTools.BattleScenePipeline.Build",
@@ -139,7 +139,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("== [chain] noop OK ==");
         }
 
-        // 按序执行已解析的步骤；任一步失败即返回 1（不再往下跑，避免留下半截装配状态）。
+        // 按序执行已解析的步骤；任一步失败即返回 1（不往下跑，避免留下半截装配状态）。
         // 执行期置 IsRunning（见该属性注释）——finally 复位，失败路径也不留悬挂标志。
         static int ExecuteSteps(string[] stepNames, MethodInfo[] methods)
         {

@@ -131,7 +131,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 还原进入前的管线（幂等；无还原凭据时是 no-op）。三处兜底触发点见类注释。
-        /// 还原后断言现役管线不再是 WaterLab 副本——失败即 LogError（门禁项）。
+        /// 还原后断言现役管线不是 WaterLab 副本——失败即 LogError（门禁项）。
         /// </summary>
         public static void Restore()
         {

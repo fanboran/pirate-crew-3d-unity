@@ -5,9 +5,9 @@ namespace PirateCrew.UI
     /// 间距语法逐条登记）。参考库：
     /// <c>external/aseprite-ref/data/extensions/aseprite-theme/dark/theme.xml</c>。
     ///
-    /// 【单位口径（×1 终局，2026-09-25 裁决）】1 设计格 = 1 贴图像素 = 1 画布像素——
-    /// 本表存值即画布像素，<see cref="Px"/> 恒等（保留作换算出口，历史调用点免改）。
-    /// 旧「×Unit 倍率」口径已废：贴图直切 sheet.png 就是 1x 设计格，全链零压缩。
+    /// 【单位口径】1 设计格 = 1 贴图像素 = 1 画布像素——
+    /// 本表存值即画布像素，<see cref="Px"/> 恒等（保留作换算出口，既有调用点免改）。
+    /// 贴图直切 sheet.png 就是 1x 设计格，全链零压缩。
     ///
     /// 【职责边界】只放"控件周围留多少空、文字图标偏多少"的数字；件本身的几何
     /// （尺寸/九宫格切片）以 theme.xml &lt;parts&gt; 声明为准（Editor 侧
@@ -98,7 +98,7 @@ namespace PirateCrew.UI
         /// <summary>combobox_button padding=0。</summary>
         public const int ComboboxButtonPadding = 0;
 
-        /// <summary>设计格 → 画布像素（×1 终局：恒等。保留作唯一换算出口，链路改档时只动这里）。</summary>
+        /// <summary>设计格 → 画布像素（恒等。保留作唯一换算出口，链路改档时只动这里）。</summary>
         public static float Px(int cells)
         {
             return cells;

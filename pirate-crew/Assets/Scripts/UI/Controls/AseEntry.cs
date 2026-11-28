@@ -9,8 +9,7 @@ namespace PirateCrew.UI.Controls
 {
     /// <summary>
     /// Aseprite <c>ui::Entry</c>（<c>external/aseprite-ref/src/ui/entry.cpp</c> +
-    /// <c>entry.h</c>）**编辑路径的逐函数移植**，替代「TMP_InputField 自带编辑语义」
-    /// 那套近似实现（<see cref="AseWidgetKit.SunkenEntry"/> 曾经件）。
+    /// <c>entry.h</c>）**编辑路径的逐函数移植**。
     ///
     /// 【权威源】
     ///   · <c>entry.h:24-154</c>（Range / 状态字段 m_caret·m_scroll·m_select·m_hidden·
@@ -149,7 +148,7 @@ namespace PirateCrew.UI.Controls
 
         // 鼠标交互
         bool _dragging;
-        bool _imeOnByThis;   // 本件曾申领全局 IME On（全局静态状态，多实例并存时只有申领者负责还原）
+        bool _imeOnByThis;   // 本件是否已申领全局 IME On（全局静态状态，多实例并存时只有申领者负责还原）
 
         // 外向文本模型（禁用态 TMP_InputField）
         TMP_InputField _field;
@@ -227,7 +226,7 @@ namespace PirateCrew.UI.Controls
             _face = GetComponent<Image>();
 
             // 文本区：源 getEntryTextBounds = clientBounds 内缩 border（左右 4 / 上下 1，
-            // 与旧 SunkenEntry 的 textarea 盒一致；即 theme textedit border=2 + 内衬）。
+            // 即 theme textedit border=2 + 内衬）。
             _textArea = UiKit.CreateRect("TextArea", root);
             _textArea.anchorMin = Vector2.zero;
             _textArea.anchorMax = Vector2.one;
@@ -247,9 +246,8 @@ namespace PirateCrew.UI.Controls
 
             if (!string.IsNullOrEmpty(suffix))
             {
-                // 后缀（源 colors.entrySuffix() 色；旧实现错用了 status_bar_text，这里改回
-                // theme.xml:48 的 entry_suffix #c6c6c6）。锚右缘——源是紧接正文追加，
-                // 本端沿用既有右锚语义（公共观感不变）。
+                // 后缀（源 colors.entrySuffix() 色：theme.xml:48 的 entry_suffix #c6c6c6）。
+                // 锚右缘——源是紧接正文追加，本端沿用既有右锚语义（公共观感不变）。
                 _suffixLabel = AseText.PlaceLabel(root, suffix, _fontSize,
                     ColSuffix, 0f, 2f, 10f);
                 RectTransform sr = _suffixLabel.rectTransform;
@@ -656,7 +654,7 @@ namespace PirateCrew.UI.Controls
             DeleteToEndOfLine, Cut, Copy, Paste, SelectAll,
         }
 
-        // 修饰键语义统一走 AseKeyMods 单点（原 AseKeyMods.CtrlOrCmd/AseKeyMods.Alt/AseKeyMods.Shift 三行本地实现删除）
+        // 修饰键语义统一走 AseKeyMods 单点
 
         /// <summary>
         /// 源 <c>cmdFromKeyMessage()</c>（textcmd.cpp:21-99）逐条移植。

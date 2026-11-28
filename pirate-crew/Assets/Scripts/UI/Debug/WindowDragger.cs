@@ -20,8 +20,7 @@ namespace PirateCrew.UI.DebugUi
     /// 【以库为源】可抓下限 = 源的 <c>limitPosition</c>（window.cpp:782-810）：
     /// <c>titlebarH = childrenBounds().y - bounds().y</c>（= border-top = 17），
     /// 底界 <c>parent.y2() - titlebarH</c>。<b>未对齐项（登记）</b>：源左/右界为
-    /// <c>border().right()</c>（= 6）与 <c>rect.y >= 0</c>，本类现为手摆 24 / −6——
-    /// 属拖动带几何，本轮按协调者口径只对齐标题带高一处，未改。
+    /// <c>border().right()</c>（= 6）与 <c>rect.y >= 0</c>，本类为手摆 24 / −6（拖动带几何）。
     /// </summary>
     public sealed class WindowDragger : MonoBehaviour,
         IBeginDragHandler, IDragHandler, IPointerDownHandler

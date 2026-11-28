@@ -7,7 +7,7 @@ using PirateCrew.Ambient;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 战斗场景「光照 / 氛围 / 材质」总控（从 <see cref="BattleSceneSetup"/> 拆出的渲染基础层）。
+    /// 战斗场景「光照 / 氛围 / 材质」总控（渲染基础层）。
     ///
     /// 【为什么独立成文件】BattleSceneSetup 是场景编排（相机/单位/规则/HUD 接线），
     ///   渲染氛围（材质库、后处理、雾、URP 设置）是另一条关注点；拆开便于渲染与玩法两条线并行推进。
@@ -20,9 +20,9 @@ namespace PirateCrew.EditorTools
     ///      <see cref="ApplySceneAtmosphere"/>）：由 BattleSceneSetup 在重建 Battle 场景时调用，
     ///      写入场景的 RenderSettings / 全局 Volume / 相机后处理开关。
     ///
-    /// 【口径】PBR 根除后本文件不再生成任何材质（Surface 族环境材质与 PirateWater /
-    ///   PirateTerrain 建材质行已随 PBR 根除拆除——海水由 OceanRig 运行时装配像素海面，
-    ///   瓦片地形站面走像素物体 shader）；后处理（Neutral tonemap / Bloom / ColorGrading /
+    /// 【口径】本文件不生成任何材质资产（环境材质在 Environment/ 下；
+    ///   海水由 OceanRig 运行时装配像素海面，瓦片地形站面走像素物体 shader）；
+    ///   后处理（Neutral tonemap / Bloom / ColorGrading /
     ///   Vignette）与光照配置保留，服务像素化成图的亮度/氛围基座。
     ///
     /// 【色空间】本工程 ProjectSettings m_ActiveColorSpace = 1（**Linear**）——PBR 物理正确的前提。
@@ -37,9 +37,9 @@ namespace PirateCrew.EditorTools
     ///     本文件里只有 **Vignette.color**（见 <see cref="EnsureVolumeProfile"/>，URP 的 SetupVignette 不做转换）。
     ///   故 <see cref="Hex"/> 保持"解析 sRGB 十六进制、不做转换"的语义，**所有调用点都不改**。
     ///
-    /// 【材质目录切分（与其它波次的约定）】
-    ///   环境类材质统一放 Assets/Art/Materials/Environment/（本文件只按名读取，不再生成）。
-    ///   角色类材质（皮肤/骨骼/皮革/阵营布料/胡须）由角色波次负责，放 Assets/Art/Materials/Crew/ —— 本文件不碰。
+    /// 【材质目录切分】
+    ///   环境类材质统一放 Assets/Art/Materials/Environment/（本文件只按名读取）。
+    ///   角色类材质（皮肤/骨骼/皮革/阵营布料/胡须）由 CrewVisualPrefabBuilder 负责，放 Assets/Art/Materials/Crew/ —— 本文件不碰。
     ///
     /// 【无头入口】
     ///   "F:/Unity/.../Unity.exe" -batchmode -nographics -quit
@@ -52,7 +52,7 @@ namespace PirateCrew.EditorTools
         // 路径
         // ------------------------------------------------------------------
 
-        /// <summary>Art/Materials 根目录（BattleSky.mat 仍在此根，不动）。</summary>
+        /// <summary>Art/Materials 根目录（BattleSky.mat 也在此根）。</summary>
         public const string ArtMaterialFolder = "Assets/Art/Materials";
 
         /// <summary>环境类材质目录（本文件专属；角色材质走 Crew/，不在此）。</summary>
@@ -61,7 +61,7 @@ namespace PirateCrew.EditorTools
         /// <summary>渲染资产目录（VolumeProfile 等）。</summary>
         public const string ArtRenderingFolder = "Assets/Art/Rendering";
 
-        /// <summary>程序化天空盒材质（沿用 BattleSceneSetup 原先的路径，位置不变）。</summary>
+        /// <summary>程序化天空盒材质路径。</summary>
         public const string SkyMaterialPath = ArtMaterialFolder + "/BattleSky.mat";
 
         /// <summary>全局后处理 VolumeProfile 资产路径。</summary>
@@ -72,8 +72,6 @@ namespace PirateCrew.EditorTools
 
         // ------------------------------------------------------------------
         // 环境材质文件名（不含扩展名）；BattleSceneSetup 用这些常量取材质。
-        // 资产本体仍在（Water_Ocean / Terrain_Island），shader 已随 PBR 根除拆除，
-        // 去留随水体表现口径裁决定夺。
         // ------------------------------------------------------------------
 
         public const string WaterMaterial     = "Water_Ocean";        // 海水
@@ -114,9 +112,8 @@ namespace PirateCrew.EditorTools
                 EnvironmentMaterialFolder + "/" + materialName + ".mat");
         }
 
-        // 【海水 / 瓦片地形材质已不在本文件生成】PirateWater / PirateTerrain 建材质行随
-        // PBR 根除拆除：海水由 OceanRig 运行时装配像素海面，瓦片地形站面走像素物体 shader
-        // 。同名材质资产（Water_Ocean / Terrain_Island）由场景波次处置。
+        // 【海水 / 瓦片地形材质不在本文件生成】海水由 OceanRig 运行时装配像素海面，
+        // 瓦片地形站面走像素物体 shader；同名材质资产（Water_Ocean / Terrain_Island）由场景侧处置。
 
         // ------------------------------------------------------------------
         // 后处理 VolumeProfile
@@ -139,7 +136,7 @@ namespace PirateCrew.EditorTools
             // 【ACES vs Neutral 的取舍，选 Neutral】
             //   ACES：电影感强、超亮部滚降漂亮；代价是**明显降饱和、并把暖色往橙黄推**。
             //         本工程是"高饱和三档色阶 + 蓝绿海水 + 青色选中描边"的卡通写实，
-            //         ACES 会把沙/草/海的色相拉偏（这也正是旧 Gamma 版靠 saturation +10 找补的原因）；
+            //         ACES 会把沙/草/海的色相拉偏（这也是要靠 saturation +10 找补的原因）；
             //         且 ACES 在 Linear 下还会整体再压暗一档，需要额外抬 postExposure。
             //   Neutral（URP 引入的 HDRP Neutral tonemapper）：1.0 以下近似恒等，只对 >1 的 HDR
             //         高光做滚降，色相/饱和度保真度远高于 ACES。
@@ -151,12 +148,12 @@ namespace PirateCrew.EditorTools
             tonemapping.mode.value = TonemappingMode.Neutral;
 
             // ---- Bloom：写实"阳光感"（threshold 1.05 / intensity 0.42 / scatter 0.62）----
-            // 数值出处：docs/技术/渲染/调研/阳光感打光调研.md §4 调法 3（17 条官方文档来源）。
-            //   threshold 0.85→1.05：URP 文档明确 Threshold 是 gamma 空间截断、默认 0.9；
-            //     0.85 会把大片近白地面也点进辉光，是"亮而糊/刺"的直接来源，
-            //     且已偏离美术风格指南 §4.5 自己定的 Bloom 区间（1.0-1.2）。
-            //   intensity 0.55→0.42、scatter 0.70→0.62：回指南区间（0.25-0.45 / 0.55-0.7），
-            //     辉光只从太阳盘/水面镜面亮带/黄铜高光溢出，不再糊整片画面。
+            // 数值出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 3（17 条官方文档来源）。
+            //   threshold 1.05：URP 文档明确 Threshold 是 gamma 空间截断、默认 0.9；
+            //     更低的阈值（如 0.85）会把大片近白地面也点进辉光，是"亮而糊/刺"的直接来源，
+            //     且会偏离美术风格指南 §4.5 自己定的 Bloom 区间（1.0-1.2）。
+            //   intensity 0.42、scatter 0.62：在指南区间（0.25-0.45 / 0.55-0.7），
+            //     辉光只从太阳盘/水面镜面亮带/黄铜高光溢出，不会糊整片画面。
             //   tint=#FFF4E0 = GDD 主光暖色 → 高光晕染偏暖，与环境冷色形成冷暖对比。
             //   highQualityFiltering=false → 性能取舍：Bloom 是 soft-knee 多 mip 模糊，
             //     高质量滤波在该分辨率下观感差异小、开销明显（报告里说明）。
@@ -178,7 +175,7 @@ namespace PirateCrew.EditorTools
             // 说明：本工程没有 LUT 贴图（0 贴图约束），故走程序化的 ColorGrading 组件组合，
             //   等价于"用参数搭一张 LUT"。
             // ColorAdjustments：
-            //   saturation=+10 —— 风格契约要求"高饱和块面"；ACES 会轻微降饱和，这里补回。
+            //   saturation=+10 —— 风格契约要求"高饱和块面"；色调映射会轻微降饱和，这里补回。
             //   contrast=+12   —— 强化块面明暗分界（低多边形风格的关键）。
             //   postExposure=0 —— 曝光交给主光强度控制，后处理不叠加（便于单独调光）。
             ColorAdjustments colorAdjustments = EnsureVolumeComponent<ColorAdjustments>(profile);
@@ -192,19 +189,18 @@ namespace PirateCrew.EditorTools
             colorAdjustments.colorFilter.value = Color.white;
 
             // WhiteBalance：temperature=+8 → 整体偏暖，对齐 GDD 暖主光 #FFF4E0。
-            // 【为何不随 Linear "重标"】temperature/tint 是**物理量纲的参数**（URP 经
+            // 【为何不做 gamma 重标】temperature/tint 是**物理量纲的参数**（URP 经
             //   ColorUtils.ColorBalanceToLMSCoeffs 换算成 LMS 系数），不是"以 sRGB 编码的颜色"，
-            //   色空间切换不会让它偏差 —— 需要人眼复核的是它与 Neutral tonemap 的新组合观感，见实机清单。
+            //   色空间不影响其含义。
             WhiteBalance whiteBalance = EnsureVolumeComponent<WhiteBalance>(profile);
             Override(whiteBalance.temperature, true);
             whiteBalance.temperature.value = 8f;
             Override(whiteBalance.tint, true);
             whiteBalance.tint.value = 0f;
 
-            // ShadowsMidtonesHighlights（lift/gain 的载体）—— **随 Linear 按 2.2 次幂重标**：
-            //   旧 Gamma 值是"在 gamma 编码值上乘"的感知幅度；Linear 下同一乘数作用在线性值、
-            //   再经 gamma 编码输出，感知幅度会缩水约 gamma(2.2) 倍。为保住"冷阴影/暖高光"的
-            //   **观感量级**，把旧倍率取 2.2 次幂：
+            // ShadowsMidtonesHighlights（lift/gain 的载体）—— **倍率按 2.2 次幂取**：
+            //   同一乘数作用在线性值、再经 gamma 编码输出，感知幅度会缩水约 gamma(2.2) 倍。
+            //   为保住"冷阴影/暖高光"的**观感量级**，倍率按 2.2 次幂折算：
             //     阴影  0.98^2.2=0.956 / 1.00 / 1.04^2.2=1.090  （略偏蓝，对应环境浅蓝）
             //     高光  1.02^2.2=1.045 / 1.00 / 0.97^2.2=0.935  （略偏暖，对应主光 #FFF4E0）
             //   中间调仍中性。冷暖分离 = 风格化写实最基本的"光影氛围"手段。
@@ -248,17 +244,15 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 配置 URP Asset：打开软阴影、打开深度图、**MSAA 关**、ColorGradingMode 切 HDR，
-        /// 并强制主光阴影三件套（距离 ≥100 / Cascade 4 / 分辨率 2048；距离随格 1→2 单位 ×2，cascade 级数不动）。
-        /// 取舍见报告：软阴影是本波次"光影氛围"的必要项；深度图是 PirateWater 泡沫/浅深水的硬依赖；
+        /// 并强制主光阴影三件套（距离 100 / Cascade 4 / 分辨率 2048；距离按格 1→2 米放大，cascade 级数不动）。
+        /// 取舍：软阴影是光影氛围的必要项；深度图是水面泡沫/浅深水的硬依赖；
         /// 阴影三件套是植被"投影 + 受影"（PirateAmbientWind 的 ShadowCaster/ForwardLit）与单位投影的载体。
         ///
         /// 【MSAA = 0 是像素化裁决的硬项，不是性能取舍】
-        /// 见 [渲染管线.md](../../../docs/技术/渲染/渲染管线.md) §2 的红线表：
+        /// 见 [渲染管线.md](../../../docs/技术/渲染/管线/渲染管线.md) §2 的红线表：
         /// 「MSAA **0** —— 边缘平滑与像素化冲突（"灰边"头号来源）」，§4 的排查表第一条也是
         /// "像素有灰边 → MSAA 没关 / RT filter 不是 Point"。
-        /// 本行过去写 2（旧的"写实光影"口径下的降档取舍，与像素化目标冲突），
-        /// 后果是**每跑一次资产管线就把裁决改回去且不报错**——只有人眼在实拍里看出灰边才会发现。
-        /// 故此处固定写 0；要改必须同步改那份裁决文档。
+        /// 此处固定写 0；要改必须同步改那份裁决文档。
         /// </summary>
         public static void ConfigureUrpAsset()
         {
@@ -277,24 +271,24 @@ namespace PirateCrew.EditorTools
             // 公共 setter：MSAA **关**（0）。理由见方法头「MSAA = 0 是像素化裁决的硬项」。
             asset.msaaSampleCount = 0;
 
-            // ---- ColorGradingMode：LDR → **HDR**（Linear + HDR 渲染的配套项）----
+            // ---- ColorGradingMode：**HDR**（Linear + HDR 渲染的配套项）----
             // 依据：URP 的 ColorGradingLutPass 在 HDR 模式下用 R16G16B16A16_SFloat 的 LUT
             //   （ColorGradingLutPass.cs:51-52/91），LDR 模式固定用 R8G8B8A8_UNorm（:64）——
             //   后者把 LUT 采样域钳在 [0,1]，**>1 的 HDR 高光在 tonemap 之前就已被压平**，
-            //   于是 Bloom threshold 0.85 与 Neutral 的高光滚降拿不到真实亮部梯度。
+            //   于是 Bloom threshold 1.05 与 Neutral 的高光滚降拿不到真实亮部梯度。
             //   本 Asset 已开 m_SupportsHDR=1，故开 HDR 调色是与之匹配的正确档位。
             //   代价：HDR LUT 的调色在 log 域进行，contrast/saturation/SMH 的有效强度与 LDR 档不同
             //   → 已列入实机复核项（观感不对可回退本行）。
             asset.colorGradingMode = ColorGradingMode.HighDynamicRange;
 
             // ---- 主光阴影三重兜底（核验美术风格指南 §4.1 的「Cascade 4 级 / 阴影距离 50 / soft」）----
-            // 【格 1→2 单位】阴影距离 50 → 100；Cascade 级数 4 不动（级数是"分几段"而非距离量）。
-            // 现状资产已是 50 / 4 / 2048 / soft on（PC_Balanced_URPAsset.asset），这里在代码侧**强制**一遍，
+            // 【格 1→2 米】阴影距离取 100；Cascade 级数 4 不动（级数是"分几段"而非距离量）。
+            // 资产为 50 / 4 / 2048 / soft on（PC_Balanced_URPAsset.asset），这里在代码侧**强制**一遍，
             // 避免有人手改资产或换 URP Asset 后静默退化：植被投影/受影、单位投影都依赖这套配置。
             //   shadowDistance / shadowCascadeCount 有公共 setter；分辨率与 soft 只有 internal setter，
             //   故分辨率走 SerializedObject 写字段 m_MainLightShadowmapResolution（与 m_SoftShadowsSupported 同法）。
             if (asset.shadowDistance < 100f)
-                asset.shadowDistance = 100f;       // ×2（格 1→2 单位）：覆盖 100×34 竞技场 + 外扩（观察者常用取景）
+                asset.shadowDistance = 100f;       // 100（格 1→2 米）：覆盖 100×34 竞技场 + 外扩（观察者常用取景）
             if (asset.shadowCascadeCount != 4)
                 asset.shadowCascadeCount = 4;      // 近景角色脚底到远景植被都要有可用精度
 
@@ -340,13 +334,12 @@ namespace PirateCrew.EditorTools
             // 就地更新（而不是"资产已存在就跳过"）：改了这里的观感常量必须能生效，
             // 否则会出现"代码改了、画面没变"的排查陷阱。
 
-            // ---- 太阳盘（写实化新增；基准：让天空有可见的太阳 + 由 Bloom 溢出"阳光感"）----
+            // ---- 太阳盘（基准：让天空有可见的太阳 + 由 Bloom 溢出"阳光感"）----
             //   _SunDisk=2 → High Quality（0=无盘 / 1=简盘 / 2=高质量盘）；
-            //   _SunSize 0.04→0.065 → 太阳视直径明显放大（Procedural 的 _SunSize 是归一化角尺寸）；
-            //   _SunSizeConvergence 5→3 → 盘边缘更柔更"发光"，配合 Bloom threshold 0.85 晕出光晕。
-            //   【已知取景限制，实机复核】主光 Euler(48,140) → 太阳在仰角 48°、方位 -40°；
-            //     战斗相机出厂 pitch 45°/FOV 60° → 画面上缘约在水平线下 15°，
-            //     太阳盘**在默认取景下不在画面内**（见 CreateDirectionalLight 注释）。
+            //   _SunSize 0.065 —— 太阳视直径明显放大（Procedural 的 _SunSize 是归一化角尺寸）；
+            //   _SunSizeConvergence 3 —— 盘边缘更柔更"发光"，配合 Bloom threshold 1.05 晕出光晕。
+            //   【已知取景限制，实机复核】主光方向使太阳盘**在默认取景下不在画面内**
+            //     （见 CreateDirectionalLight 注释）。
             //     它的价值：① 水面/黄铜的 SH 亮部与近帧溢色；② 玩家把 yaw 转过去或日后放宽 pitch 时立即可见。
             if (sky.HasProperty("_SunDisk"))
                 sky.SetFloat("_SunDisk", 2f);
@@ -355,31 +348,30 @@ namespace PirateCrew.EditorTools
             if (sky.HasProperty("_SunSizeConvergence"))
                 sky.SetFloat("_SunSizeConvergence", 3f);
 
-            // ---- 天空盒「去绿」（诊断 B：r2 实测近地平线 #C4FBAE 黄绿、全图 G 高于 R 14~16%）----
+            // ---- 天空盒「去绿」（近地平线实测 #C4FBAE 黄绿、全图 G 高于 R 14~16%）----
             // 【发绿根因（读 Skybox/Procedural 内置实现后定位）】
             //   该 shader 的地平线是一条 ≤±0.02 的窄混合带：
             //     col = lerp(skyColor, groundColor, saturate(ray.y / 0.02))       // Skybox-Procedural frag
             //     groundColor(v2f) = _Exposure * (cIn + COLOR_2_LINEAR(_GroundColor) * cOut)
-            //   旧 `_GroundColor = #7A6A4C` 是**橄榄黄褐**（sRGB R122/G106/B76），在混合带里与天顶蓝
+            //   `_GroundColor = #7A6A4C` 是**橄榄黄褐**（sRGB R122/G106/B76），在混合带里与天顶蓝
             //   （B>G>R）做 RGB 平均 —— 「蓝 + 黄 = 绿」，于是地平线出现 G 最高的黄绿带。
             //   `_GroundColor` 只进天空盒下半球/混合带；本工程环境光走 **Trilight**（见 ApplyThreePointAmbient），
             //   **不**从天空盒取 SH，故改它不会动到环境光/金属反射口径。
             //
-            // 【目标判据（docs/设计/美术/风格指南.md §2.1 天空-正午行 + §4.2）】
+            // 【目标判据（天空-正午）】
             //   · 正午地平线色 = **#BFE3F5**（暖白蓝，hue≈200、L* 78-88）；
             //   · 全图 R/G > 0.98（G 不得系统性高于 R）；
             //   · 禁止出现 L* > 95 的绿/黄绿带（hue 60-160、L* 过高即判失败）。
-            //   出处：`docs/设计/美术/风格指南.md:92`（天空-正午 #BFE3F5）、`:100`（实现在此落地）。
             //
-            // 【本次改动（旧值 → 新值）及理由】
-            //   _GroundColor       #7A6A4C → #BFE3F5  —— 直接换成目标地平线色，从混合带里移除"黄"这一半，
-            //                                             蓝+黄=绿的根因消失；下半球同时变成暖白蓝。
-            //   _AtmosphereThickness 0.85 → 0.70      —— Rayleigh 常数 kRAYLEIGH ∝ thickness^2.5
-            //                                             （Skybox-Procedural.shader:64），0.85→0.70 使瑞利光学厚度
-            //                                             降约 38%，把 r2 过曝的地平线亮带（L*≈92）拉进 78-88。
-            //   _SkyTint           #87CFEB（不变）    —— 其 hue≈197、与目标 200 只差 3°，不是发绿来源；
-            //                                             无谓改动会连带改天顶蓝，故不动。
-            //   _Exposure          1.1（不变）        —— 曝光由主光/环境光口径约束，避免与已调好的阳光感打架。
+            // 【色值及理由】
+            //   _GroundColor       #BFE3F5  —— 目标地平线色，从混合带里移除"黄"这一半，
+            //                                 蓝+黄=绿的根因消失；下半球同时变成暖白蓝。
+            //   _AtmosphereThickness 0.70   —— Rayleigh 常数 kRAYLEIGH ∝ thickness^2.5
+            //                                 （Skybox-Procedural.shader:64），0.70 使瑞利光学厚度
+            //                                 较 0.85 降约 38%，把地平线亮带（L*≈92）拉进 78-88。
+            //   _SkyTint           #87CFEB  —— 其 hue≈197、与目标 200 只差 3°，不是发绿来源；
+            //                                 无谓改动会连带改天顶蓝，故不动。
+            //   _Exposure          1.1      —— 曝光由主光/环境光口径约束，避免与已调好的阳光感打架。
             if (sky.HasProperty("_AtmosphereThickness"))
                 sky.SetFloat("_AtmosphereThickness", 0.70f);
             if (sky.HasProperty("_SkyTint"))
@@ -393,10 +385,10 @@ namespace PirateCrew.EditorTools
                 sky.SetFloat("_Exposure", 1.1f);
             EditorUtility.SetDirty(sky);
 
-            // ---- 环境光来源（视觉遗留 #6，2026-09-17 翻转）----
+            // ---- 环境光来源（视觉遗留 #6）----
             // 开关=天空盒时改用三档渐变天空盒（Sky_Noon；三档材质由 SkyAssetBuilder 生成，
-            // ArtGate 步骤 ①.5 在场景装配之前）。BattleSky（内置 Procedural）继续维护不删——
-            // 它是回退锚点：把 AmbientSkyboxCatalog.DefaultAmbientSource 改回 Trilight 即整体回退。
+            // ArtGate 步骤 ①.5 在场景装配之前）。BattleSky（内置 Procedural）是回退锚点：
+            // 把 AmbientSkyboxCatalog.DefaultAmbientSource 改回 Trilight 即整体回退。
             if (AmbientSkyboxCatalog.SkyboxAmbientEnabled)
             {
                 Material gradientSky = SkyAssetBuilder.LoadMaterial(AmbientTimeOfDay.Noon);
@@ -421,43 +413,25 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 环境光 = **三灯分层的伪造**（写实化的核心手段之一）。
         ///
-        /// 【为什么不用实时光】本工程的三个自定义 shader（PirateSurface / PirateTerrain / PirateOutline）
+        /// 【为什么不用实时光】本工程的像素物体 shader（PostLineToonLit）
         ///   只取「主方向光 + SH 环境光 + 雾」，不支持 additional lights；再加两盏实时光等于给每个
         ///   shader 翻倍变体编译量，收益却可由 SH 环境光完全覆盖。
         ///
-        /// 【参照基准的三灯比例】基准调研（Blender 离线 PBR）：
-        ///   暖主光 energy 3.5 / 冷补光 0.22（右前）/ 暖地面反弹 0.35（自下）。
-        ///   → 补光:主光 = 0.063、反弹:主光 = 0.10；反弹约为补光的 1.6 倍。
-        ///   本项目把「冷补光」放进 ambientSky（朝上的法线）与 ambientEquator（竖直法线）、
-        ///   把「暖反弹」放进 ambientGround（朝下的法线），比例按 1:1.6 量级落色。
-        ///
         /// 【为什么用 Trilight 而不是 Skybox 模式】
         ///   1. 三色可控：Skybox 模式的 SH 完全由程序化天空盒决定，无法单独配"冷补/暖反弹"；
-        ///   2. 取景上天空盒本来就看不到（相机固定俯视 45°、FOV 60°，画面上缘在水平线下 15°），
+        ///   2. 取景上天空盒本来就看不到（相机固定俯视、画面上缘在水平线下），
         ///      切 Trilight 不会损失可见背景，只把环境光的解释权拿回来。
-        ///   代价（如实记录）：水面/金属的 SampleSH 反射也从"天空盒 SH"变成这三色，
-        ///   故 ambientSkyColor 特意取偏青蓝，让水面反射仍是"天光"而不是任意色。
+        ///   代价（如实记录）：水面/金属的 SampleSH 反射也从"天空盒 SH"变成这三色。
         ///
-        /// 【色值（sRGB 设计色，引擎自动转 Linear；见类头色空间说明）】
-        ///   sky     #7EA8CC  冷蓝补   —— 朝上法线（地面/台地顶面）的冷色托底，制造"暖光冷影"
-        ///   equator #C4D2DA  地平中性 —— 竖直面（角色/箱桶侧面、岛崖暗面）的主环境光；
-        ///                     2026-10-06 由 #93A2AC 提亮（创始人裁决"暗面色板别那么暗"）
-        ///   ground  #C9A268  暖沙反弹 —— 朝下法线（悬空物底面/岩檐）的暖色，模拟沙地反光
-        ///   三色 sRGB 相对亮度 ≈ 0.58 : 0.63 : 0.79（sky : equator : ground），
-        ///   ground/sky ≈ 1.36，与基准反弹/补光 ≈ 1.6 同向（未拉满，避免朝上的沙地顶面被重复加暖
-        ///   —— 那里已有暖主光直射）。注意 Trilight 下 ambientIntensity 不参与，三色即最终环境光。
+        /// 【色值取暖土灰的理由】暗面的颜色 = **环境光色 × 反照率**——反照率再棕，
+        ///   环境光是冷灰蓝也会把棕乘成中性黑。故三色取暖土灰（天光暖灰 / 赤道暖 / 地面暖褐），
+        ///   明度不加曝；浮空岛朝下面吃到的主要是 ground 档，岛底因此回褐。
+        ///   注意 Trilight 下 ambientIntensity 不参与，三色即最终环境光。
         /// </summary>
         public static void ApplyThreePointAmbient()
         {
-            // 【对齐像素化试点场景（创始人 2026-10-07 裁决"完全复刻调试关观感"）】
-            // Trilight + 调试关场景文件的三色/强度逐值一致——旧三灯分层（#7EA8CC/#98A2A7/#C9A268
-            // + Skybox 分支 + 0.85）与 AmbientDirector 正午档覆写一并退役，是"战斗关偏亮偏蓝白、
-            // 调试关暗调对比强"的环境根源。三色取自 PixelartCloud.unity 的 RenderSettings。
-            //
-            // 【三色暖化（创始人 2026-10-07 二裁："岛体要整块棕土，别是黑剪影"）】
-            // 暗面的颜色 = **环境光色 × 反照率**——反照率再棕，环境光是冷灰蓝（原 sky #334A4A 族）
-            // 也会把棕乘成中性黑。故三色整体换成**暖土灰**（同位相：天光暖灰 / 赤道暖 / 地面暖褐），
-            // 明度维持原档（不加曝）。浮空岛的朝下面吃到的主要是 ground 这一档 → 岛底因此回褐。
+            // 【对齐像素化试点场景（"完全复刻调试关观感"）】
+            // Trilight + 调试关场景文件的三色/强度逐值一致，三色取自 PixelartCloud.unity 的 RenderSettings。
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.235f, 0.222f, 0.205f);
             RenderSettings.ambientEquatorColor = new Color(0.145f, 0.132f, 0.115f);
@@ -466,23 +440,12 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 主方向光。数值出处：GDD §10.4「主方向光：暖色 #FFF4E0，Shadow 开启」；
-        /// 强度 1.35 / 姿态 <c>Euler(48,140,0)</c> 依据 docs/设计/场景/战斗竞技场.md §6.5
-        /// 与 docs/设计/美术/风格指南.md §4.1 Q-7 裁决（强度 1.2–1.4，实现取 1.35）。
+        /// 主方向光：白光 / 强度 1.1 / 无阴影，姿态与像素化试点场景同一份光
+        /// （四元数取自 PixelartCloud.unity 的 Directional Light，方向 ≈ 仰角 50°、从场景北侧来）。
         ///
-        /// 【两案对比：现 (48,140) vs 基准方位 -34° → **取现案**】
-        ///   判据 = 光线方向与相机视线方向的夹角，越接近 90° 越"立体"（侧光出明暗交界），
-        ///   接近 0° 是正视平光、接近 180° 是逆光剪影。
-        ///   · 现案 Euler(48,140,0)：光线方向 ≈ (0.43,-0.74,-0.51)；相机在 (0,+12.7,-12.7)、
-        ///     俯视 45° → 视线 ≈ (0,-0.707,+0.707)；两者夹角 ≈ **80.6°**（近侧光，立体感最强）。
-        ///   · 基准案（Blender 太阳 (42°,0,-34°) 映射到 Unity 世界）：光线方向 ≈ (0.37,-0.74,+0.56)，
-        ///     与相机视线夹角 ≈ **23.5°**（近乎沿视线照射 → 朝镜头的面整体背光，正是旧 -30° 被否掉的
-        ///     "画面发平"病灶同族）。基准的 -34° 是 Blender 作者空间的姿态，直接 1:1 搬进 Unity 会逆光。
-        ///   · 结论：保留 (48,140,0)。
-        ///   【另一条硬约束】运行时的 <c>AmbientDirector</c> 会在 Start 应用正午档预设并**覆写**
-        ///   主光颜色/强度/姿态与雾参数（<c>AmbientTimeOfDayCatalog.cs</c> 的正午档逐值等于本方法，
-        ///   该文件不在本波次白名单）。若在这里改角度/强度而不改预设，一开局就会被写回旧值 ——
-        ///   这也是"取现案"必须成立的理由之一（改基准案需同步改黑名单文件，越界）。
+        /// 【与 AmbientDirector 的关系】战斗场景装配时把 AmbientDirector 的
+        /// <c>applyPresetOnStart</c> 关掉（见 <see cref="BattleSceneSetup"/>），主光不会被时段预设写回；
+        /// 若在别处启用预设覆写，改这里的角度/强度需同步改预设，否则一开局就会被不一致的值覆盖。
         /// </summary>
         public static Light CreateDirectionalLight()
         {
@@ -490,10 +453,9 @@ namespace PirateCrew.EditorTools
             Undo.RegisterCreatedObjectUndo(go, "创建主方向光");
             var light = go.GetComponent<Light>();
             light.type = LightType.Directional;
-            // 【对齐像素化试点场景（创始人 2026-10-07 裁决"完全复刻调试关观感"）】白光 / 1.1 /
-            // 无阴影 / 同一方向四元数——旧值（#FFF4E0 / 1.55 / 软影 0.86 / Euler(48,140)）是
-            // "阳光感调研"的调法，与调试关并存导致两关观感割裂；裁决后战斗关与调试关**同一份光**。
-            // 四元数取自 PixelartCloud.unity 的 Directional Light（方向 ≈ 仰角 50°、从场景北侧来）。
+            // 【对齐像素化试点场景（"完全复刻调试关观感"）】白光 / 1.1 / 无阴影 / 同一方向四元数——
+            // 战斗关与调试关**同一份光**。四元数取自 PixelartCloud.unity 的 Directional Light
+            // （方向 ≈ 仰角 50°、从场景北侧来）。
             light.color = new Color(1f, 1f, 1f, 1f);
             light.intensity = 1.1f;
             light.shadows = LightShadows.None;
@@ -509,10 +471,9 @@ namespace PirateCrew.EditorTools
         public static void ApplySceneAtmosphere(Camera camera)
         {
             // ---- 雾 ----
-            // 【对齐像素化试点场景（创始人 2026-10-07 裁决"完全复刻调试关观感"）】**关雾**——
-            // 调试关 m_Fog=0，战斗关的线性雾（#B0D4F1）把云与远景整体洗白发蓝，是两关观感
-            // 割裂的环境根源之一。旧空气透视口径（雾色/雾距 = AmbientTimeOfDayCatalog 正午档）
-            // 一并退役；运行时 AmbientDirector 的 preset 覆写已在装配侧关闭（applyPresetOnStart=false）。
+            // 【对齐像素化试点场景（"完全复刻调试关观感"）】**关雾**——
+            // 调试关 m_Fog=0；线性雾（#B0D4F1）会把云与远景整体洗白发蓝。
+            // 运行时 AmbientDirector 的 preset 覆写已在装配侧关闭（applyPresetOnStart=false）。
             RenderSettings.fog = false;
 
             // ---- 全局 Volume ----
@@ -540,12 +501,12 @@ namespace PirateCrew.EditorTools
             if (data == null)
                 data = camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
 
-            // 打开后处理（否则 Volume 里的 ACES/Bloom/ColorGrading/Vignette 全部不执行）。
+            // 打开后处理（否则 Volume 里的 Tonemap/Bloom/ColorGrading/Vignette 全部不执行）。
             data.renderPostProcessing = true;
             data.renderShadows = true;
-            // MSAA 已在 URP Asset 打开，这里不再叠 SMAA/FXAA —— 重复抗锯齿只增加成本，不改善描边质量。
+            // MSAA 在 URP Asset 里为 0（像素化裁决），这里也不叠 SMAA/FXAA —— 重复抗锯齿只增加成本，不改善描边质量。
             data.antialiasing = AntialiasingMode.None;
-            // ACES + 大面积渐变天空容易出色带（banding），抖动可显著压住，成本极低。
+            // Tonemap + 大面积渐变天空容易出色带（banding），抖动可显著压住，成本极低。
             data.dithering = true;
             EditorUtility.SetDirty(data);
         }

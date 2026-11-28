@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 战斗截图器（创始人裁决 2026-10-05：视觉改动**先出图验收**，不再让人进游戏逐项看）。
+    /// 战斗截图器（视觉改动**先出图验收**，不让人进游戏逐项看）。
     ///
     /// 【流程】进 Play（Battle 场景）→ 等帧稳定 → 抓帧 → 落 <c>&lt;仓库根&gt;/temp/hud-shots/</c> → 退 Play。
     /// 【抓法】世界层：主相机渲到 RenderTexture（1920×1080 固定）。UI 层：**所有根画布**切
@@ -144,8 +144,8 @@ namespace PirateCrew.EditorTools
             // （实测块 9×6 而非 3×3——艺术画布跟着小后台缓冲走，再被拉伸到大 RT 上）。
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
 
-            // 渲染风格：本仓只有 PostLine 一条路径。PC3D_RENDER_STYLE 只做旧脚本兼容提示，
-            // 不再写任何风格真值（切换入口已随单链合并删除）。
+            // 渲染风格：本仓只有 PostLine 一条路径。PC3D_RENDER_STYLE 只做兼容提示，
+            // 不写风格真值。
             string styleEnv = System.Environment.GetEnvironmentVariable("PC3D_RENDER_STYLE");
             if (!string.IsNullOrEmpty(styleEnv) && styleEnv != "postline")
                 Debug.LogWarning("[BattleHudScreenshot] PC3D_RENDER_STYLE=" + styleEnv
@@ -169,7 +169,7 @@ namespace PirateCrew.EditorTools
         // 实验场景（几何标定场 / 角色探针场）口径 = 战斗基准档：可见 22.5 m
         // （ortho 11.25 = CameraFraming.CloseUpOrthoSize，WPP=1/24，见 GeometryProbe meta.txt）、
         // 焦点高 1.2025 m。每枪对准一个存活单位（第 N 枪取第 N 个，循环），角色像素密度与
-        // 实验场景一致（创始人 2026-11-08：镜头距离对标实验场景）。
+        // 实验场景一致（镜头距离对标实验场景）。
         const float ProbeCaptureVisibleMeters = 22.5f;
         const float ProbeCaptureFocusHeight = 1.2025f;
 
@@ -375,7 +375,7 @@ namespace PirateCrew.EditorTools
             // 【出图取景覆写】PC3D_CAPTURE_CENTER 非空 = 每枪抓帧前把视野指向本关场地中心
             //（场景烘的机位是装配那关的中心，关卡覆写拍别的关会偏心——云关实拍内容缩在
             // 画面左下就是它）；PC3D_CAPTURE_ORTHO 可指定整图入画的 ortho，不设则按场地
-            // 跨度自适应。档值只服务出图，不回写任何常量（同 55a6155e 缩放档对比的纪律）。
+            // 跨度自适应。档值只服务出图，不回写任何常量（出图档值不写回常量的纪律）。
             if (CaptureCenterFraming && _framedShot != ShotIndex + 1)
             {
                 if (TryApplyArenaCenterFraming())
@@ -621,8 +621,8 @@ namespace PirateCrew.EditorTools
                 rc.worldCamera = _uiCam;    // 画布跟 UI 相机走（正交覆盖 1920×1080 视口）
                 rc.planeDistance = 1f;
                 rc.renderMode = RenderMode.ScreenSpaceCamera;
-                // 【与战斗画布对齐】BattleRig 的画布出厂即开 pixelPerfect（分数坐标吸附整屏像素，
-                // 2026-10-05 a8268808）——菜单等运行时自建画布没开，进相机域渲染时位图字体
+                // 【与战斗画布对齐】BattleRig 的画布出厂即开 pixelPerfect（分数坐标吸附整屏像素）——
+                // 菜单等运行时自建画布没开，进相机域渲染时位图字体
                 // 会被分数坐标撕碎（实测主菜单/选关/展示场景整屏碎字，战斗 HUD 同一套件却清晰）。
                 // 出图要复刻游戏内观感，统一对齐到战斗画布口径。
                 rc.pixelPerfect = true;
@@ -766,8 +766,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：**已失效**——它写的是旧链的
-        /// <c>_PixelartDebugMode</c> 全局，随那条链删除。保留环境变量读取只为旧脚本不报错，
+        /// 出图诊断档（环境变量 PC3D_CAPTURE_DEBUG）：**已失效**——它管的
+        /// <c>_PixelartDebugMode</c> 全局在现役单链里不存在。保留环境变量读取只为兼容，
         /// 非空时打一行提示。
         /// </summary>
         static void WarnRetiredDebugMode()
@@ -833,8 +833,8 @@ namespace PirateCrew.EditorTools
             int width = _rt.width;
             int height = _rt.height;
 
-            // 【读回颜色空间】RT 已是 sRGB（r65 实测：干沙线性 0.87 读回约 240），ReadPixels
-            // 写进默认 sRGB 目标就是一次 display 编码；不要再补 LUT（旧 PC3D_CAPTURE_SRGB
+            // 【读回颜色空间】RT 已是 sRGB（实测：干沙线性 0.87 读回约 240），ReadPixels
+            // 写进默认 sRGB 目标就是一次 display 编码；不要再补 LUT（PC3D_CAPTURE_SRGB
             // 补丁会在 sRGB 之上再压一次，深水宝蓝被洗成亮青蓝）。
             Canvas.ForceUpdateCanvases();
             cam.Render();                       // 世界层 → _rt（像素化 rig 链，含栈内叠加相机）
@@ -894,7 +894,7 @@ namespace PirateCrew.EditorTools
 
             // 【显示编码】ReadPixels 读回目标已是 sRGB，world/ui 的字节就是 display 值；
             // 不要再做 LUT 补编码（否则二次编码，深水宝蓝被洗成亮青蓝）。PC3D_CAPTURE_SRGB
-            // 环境变量保留为兼容旧脚本的空操作，不再参与出图。
+            // 环境变量保留为兼容用的空操作，不参与出图。
             final.Apply();
 
             Directory.CreateDirectory(OutputDir);

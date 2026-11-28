@@ -6,16 +6,16 @@ namespace PirateCrew.UI
     /// 结算面板的**纯规则**：由「本局是否战役局 + 战役结算数据是否就绪 + 得分」推出
     /// 「面板显示哪几行、按什么顺序、亮几颗星」。
     ///
-    /// 【为什么单独一个类】这些判断原来是 <c>BattleHud.ShowSettlement</c> 里的一串
-    /// <c>if</c>，与读 <c>CampaignApi</c> / 拼字符串 / 开模态框混在一起——于是"哪几行该出现"
-    /// 这条规则只能靠读 UI 代码推断，且无法在无头验证台里跑。抽出来之后：
+    /// 【为什么单独一个类】这些判断若留在 <c>BattleHud.ShowSettlement</c> 里，与读
+    /// <c>CampaignApi</c> / 拼字符串 / 开模态框混在一起——"哪几行该出现"
+    /// 这条规则只能靠读 UI 代码推断，且无法在无头验证台里跑。抽成纯规则后：
     ///   · 规则是纯函数（输入 = 值类型快照，输出 = 行种类列表 / 星数），可 NUnit 直接断言；
     ///   · HUD 只剩"把行种类渲染成文本 + 摆 UI"，文案仍归 <see cref="UiTextRules"/>（本类不碰文案）。
     ///
     /// 【本类不做的事】不读 <c>CampaignApi</c>（由 HUD 读好填进 <see cref="PanelInput"/>）、
     /// 不碰 Text/Image/协程、不含任何 UnityEngine 类型——纯 C#，无头可测。
-    /// 结算乐句的决策口仍在 <c>BattleHud.SettlementJingleFor</c>（早已是纯函数且有专测，
-    /// 与音频层真值对拍，改动它会牵动那条一致性测试，故不动）。
+    /// 结算乐句的决策口在 <c>BattleHud.SettlementJingleFor</c>（纯函数且有专测，
+    /// 与音频层真值对拍，改动会牵动那条一致性测试）。
     /// </summary>
     public static class SettlementPanelRules
     {
@@ -91,7 +91,7 @@ namespace PirateCrew.UI
         {
             var rows = new List<RowKind>(6);
 
-            // 评分行在前：非战役局也可能有分（旧实现把 Score 加在战役块之前，勿改顺序）。
+            // 评分行在前：非战役局也可能有分（勿改顺序）。
             if (input.Score > 0)
                 rows.Add(RowKind.Score);
 

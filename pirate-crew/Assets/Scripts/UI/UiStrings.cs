@@ -75,7 +75,7 @@
 
         /// <summary>主菜单左下版本号**前缀**。数字一律运行时取 <c>Application.version</c>
         /// （= bundleVersion，构建期派生自 Editor/Build/BuildVersion.Current 单一真源）——
-        /// 文案里不得再写死版本数字（"版本 1.0" 曾在真源统一到 0.1.0 后漂了一个发行周期）。</summary>
+        /// 文案里不得写死版本数字（会与真源漂移）。</summary>
         public const string MainVersionPrefix = "版本";
 
         /// <summary>主菜单：退出确认弹窗正文。</summary>
@@ -183,7 +183,7 @@
         /// <summary>选关状态：出战加载说明（与实际行为一致：选哪关加载哪关）【AI 提案/待定】。</summary>
         public const string LevelStatusFixedArena = "提示：出战会加载所选关卡的竞技场，结算记到该关。";
 
-        // —— 大海域页签（M4 八图 UI 入口，UI 审计 P0-1）——
+        // —— 大海域页签 ——
 
         /// <summary>选关页章节名。</summary>
         public const string LevelTabWorldSeas = "出海";

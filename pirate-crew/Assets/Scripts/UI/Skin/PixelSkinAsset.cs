@@ -19,7 +19,7 @@ namespace PirateCrew.UI
     /// 批量灌表（全参数必填，少传一个编译不过——新增字段时强制烘焙器同步），外部读
     /// 只走下方只读访问器。**字段名一个不许改**：序列化按名字对位，改名 = 丢 .asset
     /// 已烘焙数据。没开只读访问器的字段（windowButtons/checks 等语义族）当前零 C# 读者
-    /// ——语义取用器已改走 <c>PixelSkin.Ase(id)</c>，这些字段仅存档；要用时再补访问器。
+    /// ——语义取用器走 <c>PixelSkin.Ase(id)</c>，这些字段仅存档；要用时再补访问器。
     ///
     /// 【数组约定】<see cref="toneColors"/> 是 tone×3（亮/中/暗）——tone 取色令牌；
     /// <see cref="windows"/> 是 tone 族的存件窗体皮（<c>PixelSkin.Window</c>）；
@@ -121,9 +121,9 @@ namespace PirateCrew.UI
         /// <summary>
         /// 烘焙器专用写口（<c>BeveledPixelSpriteBuilder.GenerateAtlas</c> 一次灌全表），
         /// 运行时/装配代码只读。开成批量入口而不是逐字段 setter：烘焙器本就是"一次烘焙
-        /// 全量覆盖"，批口逼着调用点具名列全 20 个参数，少写一个编译不过，不会留半新半旧
+        /// 全量覆盖"，批口逼着调用点具名列全全部参数，少写一个编译不过，不会留半新半旧
         /// 的混表。不做长度校验——对齐判据在烘焙器 <c>VerifyAtlas</c>，这里哑赋值，
-        /// 保持落盘结果与旧直写逐位一致。
+        /// 落盘结果与直接赋值逐位一致。
         /// </summary>
         public void ApplyBake(
             Sprite[] windows, Sprite focus,

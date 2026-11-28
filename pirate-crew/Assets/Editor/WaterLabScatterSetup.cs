@@ -46,8 +46,7 @@ namespace PirateCrew.EditorTools
         const float DomainSize = WaterLabRules.DomainSize;   // 30（B 流 bounds）
         const float SeaLevel = WaterLabRules.SeaLevel;       // 1.0（level 真值）
 
-        /// <summary>礁石浅带（水深 0.2–1.0 m；r82 带参数「礁石 0–1.0 m 水深」下限抬到
-        /// 0.2 避免贴岸线）。快照实测面积 383.0 m²。</summary>
+        /// <summary>礁石浅带（水深 0.2–1.0 m；下限抬到 0.2 避免贴岸线）。快照实测面积 383.0 m²。</summary>
         const float RockShallowDepthMin = 0.2f, RockShallowDepthMax = 1.0f;
         const int RockShallowCount = 12;
 

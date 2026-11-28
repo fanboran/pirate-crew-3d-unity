@@ -192,8 +192,8 @@ namespace PirateCrew.Ambient
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 命令行开关：<c>-ambientTimeOfDay Noon|Dusk|Overcast</c>（大小写不敏感，Storm 是 Overcast 的别名，
-        /// 与世界地图 <c>AmbientTier</c> 字段同一套叫法）。与 <c>-worldMap</c>/<c>-oceanDebug</c> 同风格：
+        /// 命令行开关：<c>-ambientTimeOfDay Noon|Dusk|Overcast</c>（大小写不敏感，Storm 是 Overcast 的别名）。
+        /// 与 <c>-oceanDebug</c> 等模块开关同风格：
         /// 各模块解析自己的开关，解析逻辑是纯函数、无头可测。
         /// </summary>
         public const string CommandLineTierSwitch = "-ambientTimeOfDay";

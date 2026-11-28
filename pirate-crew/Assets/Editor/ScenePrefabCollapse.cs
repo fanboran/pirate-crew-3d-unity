@@ -187,7 +187,7 @@ namespace PirateCrew.EditorTools
                     + "失败 " + problems.Count + " 项：\n  · " + string.Join("\n  · ", problems));
         }
 
-        /// <summary>菜单用：失败已在 Console 报错，不再抛（菜单里抛异常会弹一堆堆栈，无助于定位）。</summary>
+        /// <summary>菜单用：失败已在 Console 报错，不抛（菜单里抛异常会弹一堆堆栈，无助于定位）。</summary>
         static void RunAndLog(string[] keys, bool collapse)
         {
             Run(keys, collapse);
@@ -257,7 +257,7 @@ namespace PirateCrew.EditorTools
             // 【必须回退一次覆盖】实例化不是"纯拷贝"：有些组件会在挂载时把**运行期解析出来的值**写进实例
             // （实测 TMP 的 <c>m_sharedMaterial</c> —— 它从字体资产解析出材质并落到实例上）。
             // 这些值和源 Prefab 存储的值不同，引擎就会把它记成"Prefab 实例覆盖"，
-            // 于是场景不再满足折叠态的纯实例契约（校验会红，且场景文件里多出一串没人写过的 diff）。
+            // 于是场景不满足折叠态的纯实例契约（校验会红，且场景文件里多出一串没人写过的 diff）。
             // 回退后取的就是 Prefab 自己的值；运行期该解析的照样解析（TMP 仍会从字体取材质）。
             PrefabUtility.RevertPrefabInstance(instance, InteractionMode.AutomatedAction);
 

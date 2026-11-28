@@ -19,8 +19,7 @@ namespace PirateCrew.UI.DebugUi
     /// <summary>
     /// 调试窗工厂与内容排版小件（调试菜单族的公共地基层）。
     ///
-    /// 【以库为源】窗体形状逐项落自 external/aseprite-ref/src/ui/window.cpp + 主题件，
-    /// 不再手摆近似：
+    /// 【以库为源】窗体形状逐项落自 external/aseprite-ref/src/ui/window.cpp + 主题件：
     ///   · 变体——<see cref="WindowVariant"/> 对应 <c>Window::Type</c>（window.h:26）；
     ///     WithTitleBar 才建标题标签与关闭钮（window.cpp:127-130 构造器；
     ///     window.cpp:708-727 <c>onBuildTitleLabel</c>：文本空则不建标签）。
