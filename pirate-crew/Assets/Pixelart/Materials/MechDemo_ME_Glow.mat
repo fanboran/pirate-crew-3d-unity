@@ -35,7 +35,7 @@ Material:
     m_Floats:
     - _CreaseMode: 2
     - _Cuts: 4
-    - _DitherStrength: 0.21
+    - _DitherStrength: 0
     - _Metallic: 0
     - _NoOutline: 0
     - _Noise2Scale: 0.005
@@ -45,8 +45,8 @@ Material:
     - _OutlinePriority: 128
     - _Smoothness: 0.55
     - _Steepness: 1
-    - _ThresholdGradientSize: 0.2
-    - _UseDither: 1
+    - _ThresholdGradientSize: 0
+    - _UseDither: 0
     - _UseToneColors: 1
     - _Wrap: 0
     m_Colors:

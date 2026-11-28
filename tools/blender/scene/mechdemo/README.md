@@ -60,12 +60,12 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 - 装配器：`pirate-crew/Assets/Pixelart/Editor/PixelartMechDemoSetup.cs`
   - 菜单 `PirateCrew/Pixelart/烘焙机械标准件示范场景`
   - 无头 `-executeMethod PirateCrew.EditorTools.PixelartMechDemoSetup.BuildAll`
-  - 产物场景：`Assets/Scenes/Pixelart/PixelartMechDemo.unity`；取景表 Level 90（宽 28 / 中 14 / 近 7 m，方位 135°）。
+  - 产物场景：`Assets/Scenes/Pixelart/PixelartMechDemo.unity`；取景表 Level 90–93（宽 32 / 中 13.7 / 近 7 m，与云海 Level 1 同口径；方位 45/135/225/315°）。
 - 物体材质：云海同一条 `PirateCrew/PostLineToonLit`
   - 4 色带、Bayer 0.21、1px 描边；`_UseToneColors=1` 用冷紫阴影乘色 + 暖白高光乘色；
   - 烤漆件 `Metallic 0.05 / Smoothness 0.40～0.45`；银件 `0.35～0.45 / 0.48～0.55`；
   - 逐槽参数见装配器 `Slots` 表；材质资产落 `Assets/Pixelart/Materials/MechDemo_ME_*.mat`。
-- 海面：`PirateCrew/CloudSea/Water` 透明水（青绿、alpha 0.58、波幅 0.22），下垫深水底板。
+- 海面：`PirateCrew/CloudSea/CloudSeaClearWater` 平坦深青档（关波带/碎金/折射/岛影，自由镜头四方位水色一致），下垫深水底板。
 - 出图：开发包 + `-pixelartOut <绝对目录> -pixelartLevel 90`；机位/出图档由 `PlayerArtCapture` 统一。
 
 ## 当前状态

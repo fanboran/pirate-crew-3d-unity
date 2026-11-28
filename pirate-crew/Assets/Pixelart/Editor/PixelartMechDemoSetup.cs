@@ -136,9 +136,10 @@ namespace PirateCrew.EditorTools
                 GameObject seaGo = PixelartStageKit.NewPrimitive(PrimitiveType.Plane, "Sea", root.transform, sea);
                 seaGo.transform.position = new Vector3(12f, -3.0f, 3f);
                 seaGo.transform.localScale = new Vector3(13f, 1f, 13f);
+                seaGo.GetComponent<MeshRenderer>().receiveShadows = false;
             }
             Material deep = PixelartStageKit.EnsureMaterial("MechDemo_SeaDeep",
-                PixelartStageKit.Hex("1F6F7A"), 4f, outlinePixels: 0f);
+                PixelartStageKit.Hex("14525E"), 4f, outlinePixels: 0f);
             if (deep != null)
             {
                 ConfigureMechanical(deep, new SlotDef("ME_SeaDeep", "1F6F7A", 0.30f, 0f,
@@ -147,6 +148,7 @@ namespace PirateCrew.EditorTools
                     root.transform, deep);
                 deepGo.transform.position = new Vector3(12f, -3.25f, 3f);
                 deepGo.transform.localScale = new Vector3(13.5f, 1f, 13.5f);
+                deepGo.GetComponent<MeshRenderer>().receiveShadows = false;
             }
 
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
@@ -211,6 +213,10 @@ namespace PirateCrew.EditorTools
             mat.SetFloat("_Metallic", def.Metallic);
             mat.SetFloat("_CreaseMode", 2f);
             mat.SetFloat("_NoOutline", 0f);
+            // 机械件用硬色带、关 Bayer：参考图是干净的大色块，抖动会把 1px 线脚读成虚线。
+            mat.SetFloat("_UseDither", 0f);
+            mat.SetFloat("_DitherStrength", 0f);
+            mat.SetFloat("_ThresholdGradientSize", 0f);
             mat.renderQueue = 2000;
             EditorUtility.SetDirty(mat);
         }
@@ -297,15 +303,16 @@ namespace PirateCrew.EditorTools
             }
 
             // 云海开阔海面：清澈透明水；水色/折射/亮带/碎金按云海材质口径。
-            mat.SetColor("_SunWaterColor", new Color(0.16f, 0.62f, 0.68f, 1f));
-            mat.SetColor("_ShadowWaterColor", new Color(0.02f, 0.12f, 0.22f, 1f));
-            mat.SetFloat("_WaterOpacity", 0.16f);
-            mat.SetFloat("_ShadowOpacity", 0.50f);
-            mat.SetFloat("_RefractionPixels", 1.4f);
+            mat.SetColor("_SunWaterColor", new Color(0.13f, 0.58f, 0.64f, 1f));
+            mat.SetColor("_ShadowWaterColor", new Color(0.13f, 0.58f, 0.64f, 1f));
+            mat.SetFloat("_WaterOpacity", 1.0f);
+            mat.SetFloat("_ShadowOpacity", 0.0f);
+            mat.SetFloat("_ShadowStep", 0.0f);
+            mat.SetFloat("_RefractionPixels", 0.0f);
             mat.SetFloat("_WobbleCell", 0.33f);
-            mat.SetFloat("_CrestCoverage", 0.26f);
-            mat.SetFloat("_SparkleThreshold", 0.955f);
-            mat.SetFloat("_WaveAmplitude", 0.03f);
+            mat.SetFloat("_CrestEnable", 0f);
+            mat.SetFloat("_SparkleEnable", 0f);
+            mat.SetFloat("_WaveAmplitude", 0.02f);
             mat.SetFloat("_WaveLength", 7f);
             mat.SetFloat("_WaveSpeed", 0.6f);
             mat.renderQueue = 3001;

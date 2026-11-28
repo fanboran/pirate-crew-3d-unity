@@ -130,7 +130,11 @@ namespace PirateCrew.Rendering.Pixelart
             // 全景以 Blender 图集为准（`docs/images/chemplant-merged/`）。
             new View(5,   "PixelartChemPlantMerged", new Vector3(0f, 6f, 0f), 32f, 13.7f, 7f),
             // 机械标准件示范（2:1 等距 / 现代超合金微缩沙盘）：取景 36/18/9 m。
-            new View(90,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 28f, 14f, 7f, 135f),
+            // 自由镜头：同一场景四方位出图（俯角固定，方位 45/135/225/315）。
+            new View(90,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f),
+            new View(91,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 135f),
+            new View(92,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 225f),
+            new View(93,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 315f),
 
         };
 

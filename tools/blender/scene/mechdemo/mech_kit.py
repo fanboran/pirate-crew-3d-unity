@@ -102,6 +102,8 @@ def plate(m, size, at, bevel=0.04, mat="ME_SilverDark", rz=0.0, smooth=False):
 def frame_rect(m, w, h, bar=0.10, thick=0.10, at=(0, 0, 0), mat="ME_Silver",
                rz=0.0, z=0.0):
     """矩形框（四根胖倒角条），局部 XY 平面。"""
+    bar = max(bar, 0.09)
+    thick = max(thick, 0.08)
     bevel_box(m, (w, bar, thick), (at[0], at[1] + h / 2 - bar / 2, at[2] + z),
               bar * 0.35, mat, rz=rz)
     bevel_box(m, (w, bar, thick), (at[0], at[1] - h / 2 + bar / 2, at[2] + z),
@@ -113,6 +115,7 @@ def frame_rect(m, w, h, bar=0.10, thick=0.10, at=(0, 0, 0), mat="ME_Silver",
 
 
 def rivet(m, at, size=0.10, mat="ME_Silver"):
+    size = max(size, 0.14)
     bevel_box(m, (size, size, size * 0.55), at, size * 0.3, mat)
 
 
@@ -124,12 +127,14 @@ def rivet_row(m, a, b, count, size=0.10, mat="ME_Silver", z=0.0):
 
 
 def hex_bolt(m, at, r=0.11, h=0.08, mat="ME_Silver"):
+    r = max(r, 0.13)
     m.lathe([(0.0, 0.0), (r, 0.0), (r, h * 0.72), (r * 0.78, h), (0.0, h)],
             seg=6, mat=mat, smooth=False, at=at)
 
 
 def seam(m, a, b, width=0.035, mat="ME_Black", z=0.012):
     """表面深色拼缝：在 XY 平面上一条窄条。"""
+    width = max(width, 0.085)
     a, b = Vector(a), Vector(b)
     d = b - a
     L = d.length
@@ -150,14 +155,14 @@ def hazard_plate(m, w, h, at=(0, 0, 0), mat_a="ME_Yellow", mat_b="ME_Black",
     """黄黑警示条（局部 XY，法线 +Z）：黄底 + 黑斜条 + 银框。"""
     plate(m, (w, h, 0.045), at, 0.018, mat_b, rz=rz)
     n = max(2, int(w / stripe))
-    bar_w = stripe * 0.46
+    bar_w = max(stripe * 0.55, 0.11)
     for i in range(n):
         x = -w / 2 + (i + 0.5) * (w / n)
         # 斜条：小胖盒旋转 45°（在平面内），长度受带高约束
         L = min(h * 1.15, 0.55)
         bevel_box(m, (bar_w, L, 0.055), (at[0] + x, at[1], at[2] + 0.02),
                   bar_w * 0.25, mat_a, rz=rz + math.radians(45))
-    frame_rect(m, w, h, 0.055, 0.075, at, frame, rz=rz, z=0.045)
+    frame_rect(m, w, h, 0.09, 0.10, at, frame, rz=rz, z=0.045)
 
 
 def _orient_matrix(at, normal, rz=0.0):
@@ -184,11 +189,11 @@ def vent_panel(m, w, h, at=(0, 0, 0), normal=(0, 0, 1), mat="ME_SilverDark",
                slats=5, rz=0.0):
     """格栅：局部 XY 平面（法线 +Z）→ 按 normal 旋转落位。"""
     local = K.Surf()
-    frame_rect(local, w, h, 0.075, 0.10, (0, 0, 0), "ME_Silver", z=0.0)
+    frame_rect(local, w, h, 0.11, 0.13, (0, 0, 0), "ME_Silver", z=0.0)
     plate(local, (w - 0.18, h - 0.18, 0.03), (0, 0, 0.02), 0.01, mat)
     for i in range(slats):
         y = -h / 2 + 0.14 + i * (h - 0.28) / max(1, slats - 1)
-        bevel_box(local, (w - 0.24, 0.045, 0.045), (0, y, 0.055),
+        bevel_box(local, (w - 0.24, 0.075, 0.075), (0, y, 0.055),
                   0.012, "ME_Silver", smooth=False)
     n = Vector(normal).normalized()
     q = n.to_track_quat("Z", "Y")
@@ -199,11 +204,12 @@ def vent_panel(m, w, h, at=(0, 0, 0), normal=(0, 0, 1), mat="ME_SilverDark",
 def pipe_run(m, points, r=0.10, mat="ME_Silver", flange_every=1, flange_mat="ME_SilverDark",
              flanges=True, seg=10):
     pts = [Vector(p) for p in points]
+    r = max(r, 0.12)
     m.tube(pts, r, seg=seg, mat=mat, smooth=True)
     if flanges:
         for i in range(1, len(pts) - 1, max(1, flange_every)):
             p = pts[i]
-            m.torus(r * 1.45, r * 0.34, seg=12, sides=6, mat=flange_mat,
+            m.torus(r * 1.35, max(r * 0.34, 0.07), seg=12, sides=6, mat=flange_mat,
                     at=tuple(p), axis="Z", squash=1.0)
     return pts
 
@@ -218,7 +224,7 @@ def pipe_elbow(m, a, b, r=0.10, mat="ME_Silver", bend=0.35):
 
 
 def railing(m, a, b, h=1.0, mat="ME_Yellow", post_mat="ME_SilverDark",
-            post_step=0.9, post_r=0.055, rail_r=0.045):
+            post_step=0.9, post_r=0.095, rail_r=0.075):
     a, b = Vector(a), Vector(b)
     d = b - a
     L = d.length
@@ -235,12 +241,12 @@ def ladder(m, base, h=2.2, w=0.55, mat="ME_SilverDark", rung="ME_Yellow"):
     base = Vector(base)
     for s in (-1, 1):
         m.tube([base + Vector((s * w / 2, 0, 0)), base + Vector((s * w / 2, 0, h))],
-               0.045, seg=6, mat=mat, smooth=True)
+               0.08, seg=6, mat=mat, smooth=True)
     n = max(3, int(h / 0.28))
     for i in range(1, n):
         z = h * i / n
         m.tube([base + Vector((-w / 2, 0, z)), base + Vector((w / 2, 0, z))],
-               0.035, seg=5, mat=rung, smooth=True)
+               0.06, seg=5, mat=rung, smooth=True)
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +324,7 @@ def part_platform(name="Mech_Platform", at=(0, 0, 0), yaw=0.0, size=(8.0, 8.0)):
         m.tube([(-sx / 2 + 0.6, s * (sy / 2 - 0.5), -0.22),
                 (0.0, s * (sy / 2 - 0.5), -0.95),
                 (sx / 2 - 0.6, s * (sy / 2 - 0.5), -0.22)],
-               0.07, seg=6, mat="ME_SilverDark", smooth=True)
+               0.10, seg=6, mat="ME_SilverDark", smooth=True)
     # 中央引擎舱 + 发光环 + 通风鳍
     m.lathe([(0.0, 0.0), (0.95, 0.06), (1.05, 0.35), (0.92, 0.75), (0.55, 0.92), (0.0, 0.96)],
             seg=24, mat="ME_SilverDark", smooth=True, at=(0, 0, -1.62))
@@ -389,22 +395,22 @@ def part_building(name="Mech_Building", at=(0, 0, 0), yaw=0.0):
     # 正面门（-Y）：凹面板 + 门框 + 门槛 + 平顶雨棚
     bevel_box(m, (1.45, 0.10, 2.05), (0, -1.865, 0.34), 0.035, "ME_Black")
     bevel_box(m, (1.20, 0.08, 1.80), (0, -1.90, 0.44), 0.025, "ME_Yellow")
-    wall_frame(m, 1.55, 2.15, (0, -1.90, 1.415), (0, -1, 0), 0.11, 0.10, "ME_Cream")
+    wall_frame(m, 1.55, 2.15, (0, -1.90, 1.415), (0, -1, 0), 0.16, 0.14, "ME_Cream")
     hazard_plate_oriented(m, 1.45, 0.24, (0, -1.94, 0.10), (0, -1, 0), stripe=0.20)
     # 雨棚：平顶厚板 + 两根斜撑（不是拱顶）
     bevel_box(m, (1.90, 0.90, 0.14), (0, -2.25, 2.38), 0.045, "ME_SilverDark")
     for s in (-1, 1):
-        m.tube([(s * 0.72, -1.84, 1.82), (s * 0.72, -2.55, 2.34)], 0.035, seg=5,
+        m.tube([(s * 0.72, -1.84, 1.82), (s * 0.72, -2.55, 2.34)], 0.075, seg=5,
                mat="ME_Silver", smooth=True)
     # 正面编号牌（07）
     bevel_box(m, (1.25, 0.06, 0.52), (0, -1.90, 2.62), 0.02, "ME_Yellow")
-    _digit_7seg(m, -0.28, 2.44, 0.34, 0.30, 0b0111111, "ME_Black", 0.085, -1.96)
-    _digit_7seg(m, 0.28, 2.44, 0.34, 0.30, 0b0000111, "ME_Black", 0.085, -1.96)
+    _digit_7seg(m, -0.28, 2.44, 0.34, 0.30, 0b0111111, "ME_Black", 0.105, -1.96)
+    _digit_7seg(m, 0.28, 2.44, 0.34, 0.30, 0b0000111, "ME_Black", 0.105, -1.96)
     # 侧窗（-X 面，朝相机）：黑玻璃 + 青框 + 窗台
     for i in range(3):
         y = -0.95 + i * 0.95
         bevel_box(m, (0.08, 0.72, 0.62), (-1.875, y, 1.38), 0.02, "ME_Glass")
-        wall_frame(m, 0.82, 0.72, (-1.90, y, 1.38), (-1, 0, 0), 0.055, 0.06, "ME_Glow")
+        wall_frame(m, 0.82, 0.72, (-1.90, y, 1.38), (-1, 0, 0), 0.10, 0.10, "ME_Glow")
     # 侧面格栅（+Y 背/侧面）
     vent_panel(m, 0.85, 0.65, (1.90, 0.9, 1.55), normal=(1, 0, 0), slats=5)
     vent_panel(m, 0.85, 0.65, (1.90, -0.2, 0.85), normal=(1, 0, 0), slats=5)
@@ -433,7 +439,7 @@ def part_building(name="Mech_Building", at=(0, 0, 0), yaw=0.0):
     bevel_box(m, (0.08, 0.08, 0.9), (-1.75, -1.75, 2.97), 0.02, "ME_SilverDark")
     # 屋顶拼缝
     for x in (-1.0, 1.0):
-        seam(m, (x, -1.7, 2.98), (x, 1.7, 2.98), 0.04, "ME_Black", z=0.0)
+        seam(m, (x, -1.7, 2.98), (x, 1.7, 2.98), 0.085, "ME_Black", z=0.0)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
     obj.location = at
@@ -450,16 +456,16 @@ def part_crane(name="Mech_Crane", at=(0, 0, 0), yaw=0.0):
     # 塔架四柱
     for sx in (-0.30, 0.30):
         for sy in (-0.30, 0.30):
-            m.tube([(sx, sy, 0.55), (sx, sy, 2.95)], 0.07, seg=6,
+            m.tube([(sx, sy, 0.55), (sx, sy, 2.95)], 0.10, seg=6,
                    mat="ME_SilverDark", smooth=True)
     for z in (1.0, 1.6, 2.2, 2.8):
         for s in (-1, 1):
-            m.tube([(-0.30, s * 0.30, z), (0.30, s * 0.30, z)], 0.035, seg=5,
+            m.tube([(-0.30, s * 0.30, z), (0.30, s * 0.30, z)], 0.075, seg=5,
                    mat="ME_Silver", smooth=True)
-            m.tube([(s * 0.30, -0.30, z), (s * 0.30, 0.30, z)], 0.035, seg=5,
+            m.tube([(s * 0.30, -0.30, z), (s * 0.30, 0.30, z)], 0.075, seg=5,
                    mat="ME_Silver", smooth=True)
     for z0, z1 in ((0.7, 1.0), (1.0, 1.6), (1.6, 2.2), (2.2, 2.8)):
-        m.tube([(-0.30, -0.30, z0), (0.30, -0.30, z1)], 0.025, seg=4,
+        m.tube([(-0.30, -0.30, z0), (0.30, -0.30, z1)], 0.06, seg=4,
                mat="ME_Silver", smooth=True)
     # 驾驶舱
     bevel_box(m, (1.15, 1.15, 0.90), (0.0, 0.0, 1.10), 0.10, "ME_Yellow")
@@ -475,7 +481,7 @@ def part_crane(name="Mech_Crane", at=(0, 0, 0), yaw=0.0):
     for s in (-1, 1):
         rivet(m, (-0.95 + s * 0.30, -0.43, 3.0), 0.10, "ME_Silver")
     # 吊索 + 吊钩
-    m.tube([(2.15, 0.0, 2.92), (2.15, 0.0, 1.85)], 0.025, seg=5,
+    m.tube([(2.15, 0.0, 2.92), (2.15, 0.0, 1.85)], 0.045, seg=5,
            mat="ME_Black", smooth=True)
     bevel_box(m, (0.22, 0.18, 0.30), (2.15, 0.0, 1.65), 0.04, "ME_Silver")
     m.torus(0.12, 0.035, seg=12, sides=5, mat="ME_Silver",
@@ -495,13 +501,13 @@ def part_container(name="Mech_Container", at=(0, 0, 0), yaw=0.0, color="ME_Blue"
     bevel_box(m, (2.0, 1.0, 1.2), (0, 0, 0.0), 0.07, color)
     for i in range(6):
         x = -0.82 + i * 0.33
-        bevel_box(m, (0.10, 1.04, 1.12), (x, 0, 0.04), 0.025, color)
+        bevel_box(m, (0.14, 1.04, 1.12), (x, 0, 0.04), 0.03, color)
     for sx in (-0.92, 0.92):
         for sy in (-0.46, 0.46):
             bevel_box(m, (0.16, 0.16, 0.18), (sx, sy, 0.0), 0.03, "ME_SilverDark")
             bevel_box(m, (0.16, 0.16, 0.18), (sx, sy, 1.02), 0.03, "ME_SilverDark")
     for sy in (-0.30, 0.30):
-        bevel_box(m, (0.06, 0.10, 1.0), (0.93, sy, 0.10), 0.02, "ME_Silver")
+        bevel_box(m, (0.10, 0.12, 1.0), (0.93, sy, 0.10), 0.03, "ME_Silver")
     hazard_plate_oriented(m, 0.72, 0.22, (0.0, -0.52, 1.06), (0, -1, 0), stripe=0.18)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
@@ -516,7 +522,7 @@ def part_crate(name="Mech_Crate", at=(0, 0, 0), yaw=0.0, color="ME_Cream"):
     for z in (0.12, 0.88):
         bevel_box(m, (1.03, 1.03, 0.10), (0, 0, z), 0.025, "ME_SilverDark")
     for s in (-1, 1):
-        bevel_box(m, (0.10, 1.03, 0.70), (s * 0.38, 0, 0.15), 0.03, "ME_Silver")
+        bevel_box(m, (0.14, 1.03, 0.70), (s * 0.38, 0, 0.15), 0.035, "ME_Silver")
     hazard_plate_oriented(m, 0.55, 0.20, (0, -0.52, 0.72), (0, -1, 0), stripe=0.16)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
@@ -530,7 +536,7 @@ def part_canister(name="Mech_Canister", at=(0, 0, 0), yaw=0.0, color="ME_Red"):
     m.lathe([(0.0, 0.0), (0.42, 0.03), (0.46, 0.16), (0.46, 0.78),
              (0.38, 0.92), (0.0, 0.95)], seg=20, mat=color, smooth=True)
     for z in (0.18, 0.55, 0.82):
-        m.torus(0.47, 0.045, seg=20, sides=6, mat="ME_SilverDark",
+        m.torus(0.47, 0.08, seg=20, sides=6, mat="ME_SilverDark",
                 at=(0, 0, z), squash=0.9)
     m.lathe([(0.0, 0.0), (0.16, 0.02), (0.18, 0.18), (0.10, 0.24), (0.0, 0.26)],
             seg=12, mat="ME_Silver", smooth=True, at=(0, 0, 0.95))
@@ -545,8 +551,8 @@ def part_canister(name="Mech_Canister", at=(0, 0, 0), yaw=0.0, color="ME_Red"):
 def part_lamp(name="Mech_Lamp", at=(0, 0, 0), yaw=0.0):
     m = K.Surf()
     bevel_box(m, (0.62, 0.62, 0.22), (0, 0, 0.0), 0.05, "ME_Gunmetal")
-    m.tube([(0, 0, 0.22), (0, 0, 2.30)], 0.075, seg=8, mat="ME_SilverDark", smooth=True)
-    m.tube([(0, 0, 2.25), (0.55, 0, 2.25)], 0.06, seg=6, mat="ME_SilverDark", smooth=True)
+    m.tube([(0, 0, 0.22), (0, 0, 2.30)], 0.10, seg=8, mat="ME_SilverDark", smooth=True)
+    m.tube([(0, 0, 2.25), (0.55, 0, 2.25)], 0.09, seg=6, mat="ME_SilverDark", smooth=True)
     bevel_box(m, (0.62, 0.34, 0.22), (0.72, 0, 2.15), 0.05, "ME_Yellow")
     bevel_box(m, (0.48, 0.24, 0.05), (0.72, 0, 2.10), 0.015, "ME_Glow")
     m.tube([(0, 0, 1.9), (0.35, 0, 2.22)], 0.02, seg=4, mat="ME_Black", smooth=True)
@@ -561,11 +567,11 @@ def part_lamp(name="Mech_Lamp", at=(0, 0, 0), yaw=0.0):
 def part_pipe(name="Mech_Pipe", at=(0, 0, 0), yaw=0.0):
     """2 m 标准管段：法兰 + 阀门 + 支架。"""
     m = K.Surf()
-    pipe_run(m, [(-1.0, 0, 0.55), (1.0, 0, 0.55)], r=0.13, mat="ME_Silver",
+    pipe_run(m, [(-1.0, 0, 0.55), (1.0, 0, 0.55)], r=0.16, mat="ME_Silver",
              flanges=True)
     for x in (-0.75, 0.0, 0.75):
         bevel_box(m, (0.16, 0.28, 0.55), (x, 0, 0.0), 0.04, "ME_SilverDark")
-    m.torus(0.16, 0.05, seg=16, sides=6, mat="ME_Red", at=(0.35, 0, 0.55),
+    m.torus(0.16, 0.08, seg=16, sides=6, mat="ME_Red", at=(0.35, 0, 0.55),
             axis="Z", squash=1.0)
     m.tube([(0.35, 0, 0.70), (0.35, 0, 0.92)], 0.045, seg=6, mat="ME_Red", smooth=True)
     hazard_plate(m, 0.55, 0.18, (0, -0.18, 0.05), stripe=0.15)
@@ -611,13 +617,13 @@ def part_catwalk(name="Mech_Catwalk", at=(0, 0, 0), yaw=0.0, length=4.0):
 def part_antenna(name="Mech_Antenna", at=(0, 0, 0), yaw=0.0):
     m = K.Surf()
     bevel_box(m, (0.85, 0.85, 0.28), (0, 0, 0.0), 0.06, "ME_Gunmetal")
-    m.tube([(0, 0, 0.28), (0, 0, 2.9)], [0.16, 0.10], seg=8,
+    m.tube([(0, 0, 0.28), (0, 0, 2.9)], [0.18, 0.12], seg=8,
            mat="ME_SilverDark", smooth=True)
     bevel_box(m, (1.25, 0.16, 0.65), (0.45, 0, 2.55), 0.05, "ME_Silver")
     bevel_box(m, (0.95, 0.05, 0.45), (0.45, -0.10, 2.60), 0.02, "ME_Glow")
     m.sphere(0.10, at=(0, 0, 3.0), seg=10, rings=6, mat="ME_Glow", smooth=True)
     for z in (0.7, 1.3, 1.9):
-        m.torus(0.18, 0.03, seg=12, sides=5, mat="ME_Silver",
+        m.torus(0.18, 0.06, seg=12, sides=5, mat="ME_Silver",
                 at=(0, 0, z), squash=0.6)
     hazard_plate(m, 0.55, 0.18, (0, -0.44, 0.12), stripe=0.14)
     obj = m.to_object(name)
