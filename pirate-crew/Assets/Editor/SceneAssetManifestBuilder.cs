@@ -8,7 +8,7 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// 场景资产**总清单生成器**（糖豆人式资产架构）：
-    /// 扫描 <c>Assets/Art/Models/</c> 全树（SceneKit 烘焙件 + WorldKit 八图件），
+    /// 扫描 <c>Assets/Art/Models/</c> 全树（SceneKit 场景件），
     /// 按「程序化 = 配方 + 种子 / 手作 = Blender 脚本路径」登记每件资产的上游，
     /// 落一份 <c>scene-assets.json</c>——一份 manifest 覆盖全部场景资产。
     ///
@@ -60,28 +60,7 @@ namespace PirateCrew.EditorTools
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
             new UpstreamEntry { PathInModels = "SceneKit/Dock.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
-            new UpstreamEntry { PathInModels = "SceneKit/ChemPlant.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/assemble_chemplant.py（六件并行 kit 总装；历史件）" },
-            new UpstreamEntry { PathInModels = "SceneKit/ChemPlantMerged.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/assemble_chemplant_merged.py（两关合并版总装）" },
-
-            // ---- WorldKit：化工厂分件（同 chemplant kit 的单件导出）----
-            new UpstreamEntry { PathInModels = "WorldKit/ChemPlant", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/（Blender 无头，style_tokens.py 统一风格）" },
-
-            // ---- WorldKit：四组 Blender 无头批量建模（风格参数 style_tokens.py）----
-            new UpstreamEntry { PathInModels = "WorldKit/Archipelago", Origin = "handmade",
-                Source = "tools/blender/scene/archipelago/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Props", Origin = "handmade",
-                Source = "tools/blender/scene/props/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Marine", Origin = "handmade",
-                Source = "tools/blender/scene/marine/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Horizon", Origin = "handmade",
-                Source = "tools/blender/scene/horizon/（Blender 无头批量，style_tokens.py 统一风格）" },
         };
-
-        /// <summary>WorldKit 站面 manifest（随 WorldKit 资产入库，独立于 FBX 本体登记）。</summary>
-        const string StandableSource = "WorldKit 资产随件入库（站面 manifest）";
 
         [MenuItem("PirateCrew/烘焙/场景资产总清单")]
         public static void BuildAll()
@@ -151,16 +130,9 @@ namespace PirateCrew.EditorTools
                 Collect(sub.Replace('\\', '/'), assets);
         }
 
-        /// <summary>最长前缀匹配上游登记表；standable.json 优先走随件入库口径。</summary>
+        /// <summary>最长前缀匹配上游登记表。</summary>
         static void ResolveUpstream(string relative, out string origin, out string source)
         {
-            if (relative.EndsWith(".standable.json", System.StringComparison.Ordinal))
-            {
-                origin = "generated";
-                source = StandableSource;
-                return;
-            }
-
             UpstreamEntry best = null;
             for (int i = 0; i < Upstreams.Length; i++)
             {

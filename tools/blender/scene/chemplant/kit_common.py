@@ -30,7 +30,7 @@
     m = K.Mesher()
     m.box((4, 4, 0.4), at=(0, 0, 0), mat='Kit_ConcreteMid')
     m.cyl(1.6, 12.0, at=(0, 0, 0.4), seg=24, mat='Kit_Rust')
-    obj = m.to_object('ChemPlant_Towers')
+    obj = m.to_object('Example_Towers')
     K.preview([obj], 'external/chemplant-work/towers_check.jpg', cam=(28, -28, 18), target=(0, 0, 6))
 """
 

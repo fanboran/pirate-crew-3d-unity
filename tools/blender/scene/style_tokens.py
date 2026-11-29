@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-style_tokens —— 世界套件（WorldKit）统一风格参数，单一事实源。
+style_tokens —— 场景件套件的统一风格参数，单一事实源。
 
 所有 kit 脚本（tools/blender/scene/<kit>/*.py）必须：
     import sys, os
@@ -8,7 +8,6 @@ style_tokens —— 世界套件（WorldKit）统一风格参数，单一事实�
     import style_tokens as ST
 然后只用 ST 里的常量/工具，**禁止在脚本内散写色值、粗糙度、导出参数**。
 
-契约文档（已归档）：docs/项目/归档/M4-世界化/大海域世界化.md §4（尺度契约见 §1，站面平直机制见 §4.2）。
 调色板真源：pirate-crew/Assets/Data/Palette/（共享核心板 pirate_palette.json + 域板 palette_<域>.json，
 分域两层体系见 docs/技术/资产管线/调色板.md）——本文件不散写板内色值，槽位表按（域, 槽 id）引用。
 预览渲染与 FBX 参数出处：tools/blender/scene/build_scene_kit.py（样板）。
@@ -113,8 +112,7 @@ _SLOT_DECLS = {
     "Kit_Ember":      {"domain": "core", "slot": "EMBER", "roughness": 0.90},   # 篝火余烬亮色
     "Kit_Coral":      {"domain": "core", "slot": "CORAL", "roughness": 0.70},   # 珊瑚/贝彩点缀
     # 工业/废弃【提】——第三样板关「废弃化工厂」用（kit: tools/blender/scene/chemplant/）
-    # —— 化工厂域板 CONCRETE/RUST/STEEL/GLASS/PAINT 族；Unity 侧同源表：
-    #    pirate-crew/Assets/Pixelart/Editor/PixelartChemPlantSetup.cs（SlotHex）
+    # —— 化工厂域板 CONCRETE/RUST/STEEL/GLASS/PAINT 族
     "Kit_ConcreteLight": {"domain": "chemplant", "slot": "CONCRETE_LIGHT", "roughness": 0.84},
     "Kit_ConcreteMid":   {"domain": "chemplant", "slot": "CONCRETE_MID", "roughness": 0.84},
     "Kit_ConcreteDark":  {"domain": "chemplant", "slot": "CONCRETE_DARK", "roughness": 0.84},

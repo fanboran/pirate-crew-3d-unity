@@ -404,7 +404,7 @@ def check_texel_density(objects, texel_size_px, target=TARGET_PX_PER_METER,
       · 单面密度对聚合值的偏离**只计数不失败**：非均匀 UV 展开（浮雕/倒角面）天然有分布，
         把它当失败会让判据失去意义；计数进报告供人判断。
 
-    无 UV 网格 = 直接记一条 problem（密度无从谈起，且这正是存量 WorldKit 47 件的现状）。
+    无 UV 网格 = 直接记一条 problem（密度无从谈起，这是存量手工 FBX 的常态）。
     """
     result = DensityResult(name or (objects[0].name if objects else "?"))
     for obj in objects:
@@ -618,7 +618,7 @@ def unwrap_and_lock_uv_density(objects, texel_size_px, target=TARGET_PX_PER_METE
                                angle_limit_deg=66.0, island_margin=0.02, max_passes=3):
     """给没有 UV 的网格做 Smart UV Project，并把 UV 整体缩放锁定到目标纹素密度。
 
-    【为什么需要这一步】存量 47 件 WorldKit FBX **一个 UV 层都没有**（实测，见
+    【为什么需要这一步】存量手工 FBX 大多**没有 UV 层**（实测，见
     文档「Blender 导出模板使用说明」§4），密度校验对它们永远是 FAIL —— 不是"密度不对"，
     而是"没有 UV 可言"。本函数补上缺失的前置工序，让 kit 资产走完全链。
 

@@ -8,7 +8,6 @@
 | --- | --- |
 | `pixel_export.py` | **模块**（被 kit 脚本 import）：`bake_smooth_normals_to_vertex_colors` / `quantize_vertex_colors` / `check_texel_density` / `assert_texel_density` / `unwrap_and_lock_uv_density` / `export_fbx` / `load_palette_lab` / `oklab_selftest` |
 | `step_asset.py` | **CLI**：单件资产过一遍三道工序并导出（`--self-test` 跑正反对照自证判据） |
-| `check_worldkit_density.py` | **CLI**：对整个目录批量跑密度体检，出人读表格 + JSON 报告 |
 
 ## 两行复现
 
@@ -17,10 +16,10 @@
 "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
     -P tools/blender/pixel/step_asset.py -- --self-test
 
-# 全量密度体检（整个 WorldKit 目录 + 报告）
+# 单件资产过三道工序（换成一个真实 FBX 路径）
 "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
-    -P tools/blender/pixel/check_worldkit_density.py -- \
-    --root pirate-crew/Assets/Art/Models/WorldKit --tex-size 64
+    -P tools/blender/pixel/step_asset.py -- \
+    --fbx pirate-crew/Assets/Art/Models/SceneKit/Dock.fbx --unwrap-uv --roundtrip
 ```
 
 ## 三条硬边界（改代码前先看）

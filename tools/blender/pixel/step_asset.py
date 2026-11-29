@@ -11,7 +11,7 @@ step_asset —— 单件资产的**像素化导出模板** CLI（资产篇 §6 �
 【复现命令（仓库根执行）】
     "F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
         -P tools/blender/pixel/step_asset.py -- \
-        --fbx pirate-crew/Assets/Art/Models/WorldKit/Props/Barrel.fbx \
+        --fbx pirate-crew/Assets/Art/Models/SceneKit/Dock.fbx \
         --out "$TEMP/pixel-export/Barrel_pixel.fbx" --tex-size 64 --roundtrip
 
     自证（不依赖任何真实资产，正反对照跑一遍判据）：
