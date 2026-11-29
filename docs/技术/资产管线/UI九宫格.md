@@ -31,7 +31,7 @@
 （`PixelartCameraRig` 对齐 `PixelScaleState.Unit`），与 UI 画布同为 960×540；`TopViewFraming` 的
 「1 画布单位 = 1 艺术像素」即此。UI 仍是**全分辨率独立层**（不进像素化 pass，见
 [渲染管线 §4](../渲染/管线/渲染管线.md)）——「同格」指**每格占同样的屏幕像素块**，
-不是同一趟后处理。3D 世界标尺另有 1 m = 24 艺术像素（`CameraFraming.WorldPerPixel`），
+不是同一趟后处理。3D 世界标尺另有 1 m = 36 艺术像素（`PixelScaleContract.ArtPixelMeters`），
 那是世界↔艺术画布的换算，不参与 UI 布局。
 
 **装配侧像素纪律**：战斗画布开 `pixelPerfect`（UGUI 顶点吸附整屏像素），件坐标与尺寸取整；
