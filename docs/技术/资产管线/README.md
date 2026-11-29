@@ -1,6 +1,6 @@
 # 技术/资产管线
 
-> 资产生产域文档：像素纹理规格与导入落地、分域两层调色板、Blender 导出模板、UI 九宫格。
+> 资产生产域文档：像素纹理规格与导入落地、分域两层调色板、UI 九宫格。
 > 归属「烘焙器岗位」（[架构总览 §8.2](../架构/架构总览.md) 三层分离不变）。
 
 ## 规格与口径
@@ -15,7 +15,6 @@
 | 文档 | 谁读它 | 说明 |
 | --- | --- | --- |
 | [调色板.md](调色板.md) | 美术 / 管线工程师 / 任何改板的人 | **共享核心 + 域板两层结构**的族结构与阶梯族规则（现役职能 = 取色令牌真源，限色机制已取消）；JSON 真源与 Unity 镜像的一致性路径与三条对账命令；`tools/palette/palette_tool.py` 全部子命令（含 `--domain`）；量化工具仍在库（已退出生产链）与确定性证据（sha256） |
-| [Blender导出.md](Blender导出.md) | 写 kit 脚本的人 | `tools/blender/pixel/` 的现役工序（平滑法线烘顶点色 / 纹素密度校验；顶点色量化工具存档）的用法、参数、退出码；**顶点色两个互斥用途**的硬边界；判据的硬失败 vs 只计数口径；正反对照自证；Blender 5.2 的两条版本差异（`colors_type=SRGB`、没有 "Normals Only"）；实测发现存量手工 FBX 普遍没有 UV |
 
 ## 与其它域的交界
 
@@ -29,7 +28,7 @@
 
 | 域 | 路径 |
 | --- | --- |
-| 板与工具 | `pirate-crew/Assets/Data/Palette/`、`tools/palette/`、`tools/blender/pixel/` |
+| 板与工具 | `pirate-crew/Assets/Data/Palette/`、`tools/palette/` |
 | 渲染资产 | `pirate-crew/Assets/Art/`、`pirate-crew/Assets/Settings/` |
 | 美术向编辑器脚本 | `pirate-crew/Assets/Editor/Art/`、`pirate-crew/Assets/Editor/` 下的美术渲染向脚本 |
 | 本域测试 | `pirate-crew/Assets/Art/Tests/`（理由见[像素纹理.md](像素纹理.md) §3.4） |

@@ -2,7 +2,7 @@
   "name": "PiratePalette",
   "version": 1,
   "texelDensityPxPerMeter": 32,
-  "note": "全局调色板唯一真源（JSON）。Unity 侧 Assets/Data/Palette/PiratePalette.asset 由本文件生成，勿在 Inspector 手改后不回写；量化/校验工具（tools/palette、tools/blender/pixel）只读本文件。色值组织与槽位语义见 docs/技术/资产管线/调色板.md。",
+  "note": "全局调色板唯一真源（JSON）。Unity 侧 Assets/Data/Palette/PiratePalette.asset 由本文件生成，勿在 Inspector 手改后不回写；量化/校验工具（tools/palette）只读本文件。色值组织与槽位语义见 docs/技术/资产管线/调色板.md。",
   "mergeOrder": ["INK", "OUTLINE_INK", "INK_MID", "NEUTRAL_MID", "NEUTRAL_LIGHT", "NEUTRAL_HIGH", "WHITE_HOT", "SAND_WET", "SAND_DARK", "SAND_MID", "SAND_LIGHT", "SHADOW_DEEP", "SHADOW_COOL", "SHADOW_WARM", "WOOD_DEEP", "WOOD_DARK", "WOOD_MID", "WOOD_LIGHT", "ROCK_DEEP", "ROCK_DARK", "ROCK_MID", "ROCK_LIGHT", "GRASS_DARK", "GRASS_MID", "GRASS_LIGHT", "SEA_ABYSS", "SEA_DEEP", "SEA_MID", "SEA_SHALLOW", "SEA_FOAM", "HERO_RED_DEEP", "HERO_RED", "HERO_BLUE_DEEP", "HERO_BLUE", "SKY_NOON_TOP", "SKY_NOON_HORIZON", "SKY_DUSK_TOP", "SKY_DUSK_HORIZON", "SKY_STORM_TOP", "SKY_STORM_HORIZON", "GLOW_WARM", "LAMP_WARM", "CORAL", "BRASS", "EMBER", "IRON_DARK", "IRON", "ROPE", "SAIL_CANVAS", "FAR_NEAR", "FAR_FAR", "CLOUD", "UI_BEVEL_LO", "UI_PANEL", "UI_BEVEL_HI", "UI_DANGER", "UI_WARN", "NIGHT_SKY", "MOONLIGHT", "UI_BTN_BODY", "UI_HOVER_HI", "UI_ACCENT_HI", "UI_ACCENT_MID", "UI_ACCENT_DEEP", "UI_DANGER_HI", "UI_DANGER_MID", "UI_DANGER_DEEP", "UI_TEXT"],
   "slots": [
     {"id": "INK", "group": "INK", "hex": "0D0A08", "usage": "3D 反壳描边与 UI 外描边的统一墨色（3D/2D 同色）", "status": "裁定", "source": "StickTokens.INK 同步自 stick-world assets/config/ui_tokens.json；渲染篇 §5"},
