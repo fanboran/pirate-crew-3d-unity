@@ -57,6 +57,7 @@
 - 无头验证台（不入库）：`external/harness/` 用 `dotnet` 引用 Unity 已编译程序集 + NuGet NUnit，**不启动 Unity 就能编译工程源码并跑纯 C# 测试**，多 agent 并行时绕开 Library 独占锁。边界：`GameObject` / `MonoBehaviour` / `ScriptableObject` 的实例化走原生 `ECall`，脱离 Unity 运行时必抛 `SecurityException`；所以战斗数值/回合规则这类核心逻辑**刻意写成纯 C# 静态类**以便无头测试，MonoBehaviour 胶水层仍由 batchmode 收口。用法与手工副本配方（必须显式传 `-p:ProjectRoot`，否则副本反查不到工程根会"0 错误"空转）详见 `external/harness/README.md`。
 - 验收优先不出包
 - 尽量不要靠模拟点击
+- 用户电脑会睡眠（创始人要睡觉、会离开）：后台任务和子代理的墙钟时长里含睡眠时间，不能据此判断「跑得慢」或「卡死」，也不要当异常写进汇报；通宵挂机的任务被睡眠打断后，醒来先看进程和日志，再决定续等还是重跑。
 
 ### Worktree 公约（并行分支工作台）
 
