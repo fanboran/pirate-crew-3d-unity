@@ -86,6 +86,10 @@ namespace PirateCrew.Rendering
         public const string SamplingScaleName = "_PixelartSamplingScale";
         public static readonly int SamplingScaleId = Shader.PropertyToID(SamplingScaleName);
 
+        /// <summary>运行时滚轮缩放倍数（1 = 基准画面；Pass4 采样前把屏幕 UV 裁到中央 1/z 子矩形）。</summary>
+        public const string PixelartZoomName = "_PixelartZoom";
+        public static readonly int PixelartZoomId = Shader.PropertyToID(PixelartZoomName);
+
         /// <summary>上屏 UV 补偿量（xy）——相机 snap 的第二步。</summary>
         public const string SnapOffsetUvName = "_PixelartSnapOffsetUv";
         public static readonly int SnapOffsetUvId = Shader.PropertyToID(SnapOffsetUvName);

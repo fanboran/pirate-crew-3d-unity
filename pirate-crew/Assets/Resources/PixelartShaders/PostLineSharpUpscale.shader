@@ -4,7 +4,8 @@
 //（MIT License, Copyright (c) 2026 bababuyyy——移植按其许可保留声明）。
 //
 // 【公式（逐行对应规格 §2.4）】
-//   uv      = texcoord + 平移补偿.xy                 // 亚纹素滚动补偿（相机 snap 第二步）
+//   uv      = (texcoord - 0.5) / z + 0.5 + 平移补偿.xy  // 运行时刻缩放：裁中央 1/z 子矩形
+//             （z = 1 时走原式 uv = texcoord + 平移补偿.xy，逐位不变）
 //   px      = 画布纹素（1/宽, 1/高）
 //   fw      = clamp(fwidth(uv) / px, 1e-5, 1)        // 屏幕像素 : 画布纹素的密度比（≤1）
 //   grid    = uv / px - 0.5 * fw
@@ -45,9 +46,17 @@ Shader "Hidden/PirateCrew/PostLineSharpUpscale"
             float _PixelartRTWidth;
             float _PixelartRTHeight;
 
+            // 运行时滚轮缩放倍数（rig 每帧下发；名字契约见 RenderGlobals.PixelartZoomId）。
+            // 1 = 基准整张画面；> 1 = 把屏幕 UV 裁到以画面中心为中心、边长 1/z 的子矩形再放大。
+            float _PixelartZoom;
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord + _PixelartSnapOffsetUv.xy;
+
+                // 【z = 1 逐位一致】只在 > 1 时做中心裁切；分支条件是全屏统一量，不产生像素级分歧。
+                if (_PixelartZoom > 1.0000001)
+                    uv = (uv - 0.5) / _PixelartZoom + 0.5;
 
                 float2 px = float2(1.0 / _PixelartRTWidth, 1.0 / _PixelartRTHeight);
 

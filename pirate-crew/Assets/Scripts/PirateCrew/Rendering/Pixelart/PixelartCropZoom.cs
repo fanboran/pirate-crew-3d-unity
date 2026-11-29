@@ -20,13 +20,13 @@ namespace PirateCrew.Rendering.Pixelart
     public static class PixelartCropZoom
     {
         /// <summary>裁切放大到 <paramref name="destination"/>。z 先经
-        /// <see cref="PixelScaleContract.ClampZoom"/>；源/目标为空时直接返回。</summary>
+        /// <see cref="PixelScaleContract.ClampCropZoom"/>；源/目标为空时直接返回。</summary>
         public static void Blit(Texture source, RenderTexture destination, float zoom)
         {
             if (source == null || destination == null)
                 return;
 
-            float z = PixelScaleContract.ClampZoom(zoom);
+            float z = PixelScaleContract.ClampCropZoom(zoom);
             CropRect crop = PixelScaleContract.CropZoomRect(z, source.width, source.height);
             if (crop.Width <= 0f || crop.Height <= 0f)
                 return;

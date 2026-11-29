@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace PirateCrew.Rendering.Pixelart
 {
@@ -12,8 +13,12 @@ namespace PirateCrew.Rendering.Pixelart
     /// 不产生第二种美术颗粒。
     ///
     /// 【放大 = 裁切后放大，不重新渲染】<see cref="CropZoomRect"/> 给中央裁切矩形，
-    /// 调用方把这块 2× 画面放大到输出尺寸。放大倍数 z 是连续浮点数（1 ≤ z ≤ 8），
+    /// 调用方把这块 2× 画面放大到输出尺寸。出图裁切倍数 z 是连续浮点数（1 ≤ z ≤ 8），
     /// 不再有离散像素档。
+    ///
+    /// 【运行时滚轮缩放】玩家缩放 = 同一套裁切放大的连续倍数，域 [1, <see cref="MaxZoom"/>]：
+    /// <see cref="ZoomTowards"/> 指数平滑逼近目标，<see cref="ZoomToView"/> /
+    /// <see cref="ViewToZoomed"/> 互逆，供拾取与悬停把屏幕坐标换算回未缩放的视图坐标。
     /// </summary>
     public static class PixelScaleContract
     {
@@ -41,8 +46,17 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>裁切放大倍数的下限。</summary>
         public const float CropZoomMin = 1f;
 
-        /// <summary>裁切放大倍数的上限。</summary>
+        /// <summary>裁切放大倍数的上限（出图路径；运行时滚轮另受 <see cref="MaxZoom"/> 约束）。</summary>
         public const float CropZoomMax = 8f;
+
+        /// <summary>运行时滚轮缩放的上限：4 = 画面裁到中央 1/4 边长（1 = 基准整张画面）。</summary>
+        public const float MaxZoom = 4f;
+
+        /// <summary>滚轮每一格的缩放倍数（目标值乘它；向上滚放大）。</summary>
+        public const float ZoomStep = 1.1f;
+
+        /// <summary>缩放指数平滑的时间常数（秒）：约 0.08 s 追上目标。</summary>
+        public const float ZoomSmoothingSeconds = 0.08f;
 
         /// <summary>
         /// 「艺术画布高 → 可见米数」：<c>画布高 × ArtPixelMeters</c>。
@@ -62,28 +76,67 @@ namespace PirateCrew.Rendering.Pixelart
         {
             if (!(visibleMeters > 0f) || visibleMeters >= ReferenceVisibleMeters)
                 return CropZoomMin;
-            return ClampZoom(ReferenceVisibleMeters / visibleMeters);
+            return ClampCropZoom(ReferenceVisibleMeters / visibleMeters);
         }
 
-        /// <summary>把任意请求的放大倍数钳进契约域 [1, 8]（NaN/无穷按下限）。</summary>
-        public static float ClampZoom(float zoom)
+        /// <summary>把出图裁切的放大倍数钳进契约域 [1, 8]（NaN/无穷按下限）。</summary>
+        public static float ClampCropZoom(float zoom)
         {
             if (!(zoom > 0f) || float.IsInfinity(zoom) || float.IsNaN(zoom))
                 return CropZoomMin;
             return Math.Min(Math.Max(zoom, CropZoomMin), CropZoomMax);
         }
 
+        /// <summary>把运行时滚轮缩放钳进契约域 [1, <see cref="MaxZoom"/>]（NaN/无穷按下限）。</summary>
+        public static float ClampZoom(float zoom)
+        {
+            if (!(zoom > 0f) || float.IsInfinity(zoom) || float.IsNaN(zoom))
+                return CropZoomMin;
+            return Math.Min(Math.Max(zoom, CropZoomMin), MaxZoom);
+        }
+
+        /// <summary>
+        /// 缩放指数平滑一步：<c>target + (current − target)·e^(−dt / 时间常数)</c>。
+        /// dt ≤ 0 返回 current；current/target 都先经 <see cref="ClampZoom"/>。
+        /// </summary>
+        public static float ZoomTowards(float current, float target, float deltaTime)
+        {
+            if (deltaTime <= 0f)
+                return ClampZoom(current);
+
+            float to = ClampZoom(target);
+            float from = ClampZoom(current);
+            return (float)(to + (from - to) * Math.Exp(-deltaTime / ZoomSmoothingSeconds));
+        }
+
+        /// <summary>
+        /// 缩放后的画面坐标 → 未缩放的视图坐标：<c>center + (point − center) ÷ z</c>。
+        /// 与 <see cref="ViewToZoomed"/> 互逆（z = 1 恒等）。
+        /// </summary>
+        public static Vector2 ZoomToView(Vector2 zoomedScreenPoint, Vector2 screenCenter, float zoom)
+        {
+            float z = ClampZoom(zoom);
+            return screenCenter + (zoomedScreenPoint - screenCenter) / z;
+        }
+
+        /// <summary>未缩放的视图坐标 → 缩放后的画面坐标（<see cref="ZoomToView"/> 的逆）。</summary>
+        public static Vector2 ViewToZoomed(Vector2 viewPoint, Vector2 screenCenter, float zoom)
+        {
+            float z = ClampZoom(zoom);
+            return screenCenter + (viewPoint - screenCenter) * z;
+        }
+
         /// <summary>
         /// 中央裁切矩形（源图像素坐标，原点左下，与 <see cref="CanvasMetrics"/> 的画布口径一致）：
         /// 宽 = <c>width ÷ z</c>、高 = <c>height ÷ z</c>，居中。
-        /// 输入宽高 ≤ 0 时返回零矩形；z 先经 <see cref="ClampZoom"/>。
+        /// 输入宽高 ≤ 0 时返回零矩形；z 先经 <see cref="ClampCropZoom"/>。
         /// </summary>
         public static CropRect CropZoomRect(float zoom, int width, int height)
         {
             if (width <= 0 || height <= 0)
                 return new CropRect(0f, 0f, 0f, 0f);
 
-            float z = ClampZoom(zoom);
+            float z = ClampCropZoom(zoom);
             float cropWidth = width / z;
             float cropHeight = height / z;
             return new CropRect(

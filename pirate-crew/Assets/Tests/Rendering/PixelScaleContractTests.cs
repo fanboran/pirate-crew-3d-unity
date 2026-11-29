@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using PirateCrew.Rendering.Pixelart;
+using UnityEngine;
 
 namespace PirateCrew.Tests
 {
@@ -78,13 +79,91 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void ClampZoom_ClampsIntoOneToEight()
+        public void ClampCropZoom_ClampsIntoOneToEight()
         {
+            Assert.That(PixelScaleContract.ClampCropZoom(0f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampCropZoom(1f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampCropZoom(2.5f), Is.EqualTo(2.5f));
+            Assert.That(PixelScaleContract.ClampCropZoom(8f), Is.EqualTo(8f));
+            Assert.That(PixelScaleContract.ClampCropZoom(99f), Is.EqualTo(8f));
+        }
+
+        [Test]
+        public void ClampZoom_ClampsRuntimeIntoOneToFour()
+        {
+            Assert.That(PixelScaleContract.MaxZoom, Is.EqualTo(4f));
             Assert.That(PixelScaleContract.ClampZoom(0f), Is.EqualTo(1f));
             Assert.That(PixelScaleContract.ClampZoom(1f), Is.EqualTo(1f));
             Assert.That(PixelScaleContract.ClampZoom(2.5f), Is.EqualTo(2.5f));
-            Assert.That(PixelScaleContract.ClampZoom(8f), Is.EqualTo(8f));
-            Assert.That(PixelScaleContract.ClampZoom(99f), Is.EqualTo(8f));
+            Assert.That(PixelScaleContract.ClampZoom(4f), Is.EqualTo(4f));
+            Assert.That(PixelScaleContract.ClampZoom(99f), Is.EqualTo(4f));
+            Assert.That(PixelScaleContract.ClampZoom(float.NaN), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ZoomConstants_MatchDesign()
+        {
+            Assert.That(PixelScaleContract.ZoomStep, Is.EqualTo(1.1f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomSmoothingSeconds, Is.EqualTo(0.08f).Within(1e-6f));
+        }
+
+        [Test]
+        public void ZoomTowards_AfterTenTimeConstants_IsWithinOnePercent()
+        {
+            float current = 1f;
+            const float target = 4f;
+            float tenTau = PixelScaleContract.ZoomSmoothingSeconds * 10f;
+
+            float next = PixelScaleContract.ZoomTowards(current, target, tenTau);
+            float error = Math.Abs(next - target) / target;
+            Assert.That(error, Is.LessThan(0.01f), "10 倍时间常数后误差应 < 1%");
+
+            // 逐帧推进（每帧 1/60 s）同样在 10τ 内收敛。
+            float stepCurrent = current;
+            for (int i = 0; i < Mathf.RoundToInt(tenTau * 60f); i++)
+                stepCurrent = PixelScaleContract.ZoomTowards(stepCurrent, target, 1f / 60f);
+            Assert.That(Math.Abs(stepCurrent - target) / target, Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void ZoomToView_IsIdentityAtZoomOne()
+        {
+            var center = new Vector2(960f, 540f);
+            foreach (Vector2 p in new[]
+            {
+                Vector2.zero, new Vector2(0.25f, 0.75f), new Vector2(1920f, 1080f), new Vector2(123f, 456f),
+            })
+            {
+                Assert.That(PixelScaleContract.ZoomToView(p, center, 1f), Is.EqualTo(p),
+                    "z = 1 时画面坐标 → 视图坐标必须恒等");
+            }
+        }
+
+        [Test]
+        public void ZoomToView_AnchorsAtZoomTwo()
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            Vector2 unchanged = PixelScaleContract.ZoomToView(center, center, 2f);
+            Assert.That(unchanged.x, Is.EqualTo(center.x).Within(1e-7f));
+            Assert.That(unchanged.y, Is.EqualTo(center.y).Within(1e-7f));
+
+            Vector2 quarter = PixelScaleContract.ZoomToView(new Vector2(0.25f, 0.25f), center, 2f);
+            Assert.That(quarter.x, Is.EqualTo(0.375f).Within(1e-7f), "四分之一点映射到 0.375");
+            Assert.That(quarter.y, Is.EqualTo(0.375f).Within(1e-7f));
+        }
+
+        [Test]
+        public void ZoomToView_AndViewToZoomed_AreInverses()
+        {
+            var center = new Vector2(480f, 270f);
+            var p = new Vector2(123f, 456f);
+            foreach (float z in new[] { 1f, 1.37f, 2f, 4f })
+            {
+                Vector2 view = PixelScaleContract.ZoomToView(p, center, z);
+                Vector2 back = PixelScaleContract.ViewToZoomed(view, center, z);
+                Assert.That(back.x, Is.EqualTo(p.x).Within(1e-3f), "z=" + z);
+                Assert.That(back.y, Is.EqualTo(p.y).Within(1e-3f), "z=" + z);
+            }
         }
 
         [Test]

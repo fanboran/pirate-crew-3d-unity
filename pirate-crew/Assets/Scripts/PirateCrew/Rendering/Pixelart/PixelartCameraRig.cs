@@ -10,6 +10,8 @@ namespace PirateCrew.Rendering.Pixelart
     /// <list type="bullet">
     ///   <item><b>画布尺寸</b>：按「锁 pixelScale 整数倍」从实际屏幕反推艺术画布
     ///         （<see cref="ComputeTargetSize"/>），并把尺寸/单元尺寸全局下发给 shader；</item>
+    ///   <item><b>运行时缩放</b>：每帧推进 <see cref="PixelartZoom"/> 的指数平滑并把
+    ///         <c>_PixelartZoom</c> 下发（只裁切 2× 画面，不动相机/画布）；</item>
     ///   <item><b>取景</b>：艺术画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/> 反推
     ///         正交 size（<see cref="deriveOrthographicSize"/>）；</item>
     ///   <item><b>主光</b>：把主光方向/颜色/环境色下发成全局（<see cref="PushLightGlobals"/>）；</item>
@@ -196,6 +198,7 @@ namespace PirateCrew.Rendering.Pixelart
             SetCanvasSize(width, height);
 
             RenderGlobals.ActiveRig = this;
+            PixelartZoom.Reset();   // 场景加载回基准画面（缩放不进存档，每局从 1 开始）
             _initialized = true;
         }
 
@@ -230,8 +233,11 @@ namespace PirateCrew.Rendering.Pixelart
             if (_screenCamera == null)
                 return;
 
+            // 滚轮缩放只改"在 2× 画面上裁多大一块"，不改相机 / 画布 / 每像素米数。
+            PixelartZoom.Update(Time.unscaledDeltaTime);
+
             // 设置页改档 → 运行期真值（PixelScaleState）→ 本 rig 自适应对齐
-            // （真值被钳在本 rig 契约域内；滚轮步进也会回写真值，两个入口不打架）。
+            // （真值被钳在本 rig 契约域内；显示倍数没有玩家滚轮档，滚轮走 PixelartZoom）。
             // 唯一写入方 PixelScaleService 把显示倍数写进 PixelScaleState.Unit
             // （= 屏高 ÷ 540，2× 参考画布铺满屏幕）。rig 只对齐、不改取景范围。
             int contractScale = Mathf.Max(1, Core.PixelScaleState.Unit);
@@ -248,8 +254,8 @@ namespace PirateCrew.Rendering.Pixelart
             if (wantWidth != RenderWidth || wantHeight != RenderHeight)
                 SetCanvasSize(wantWidth, wantHeight);
 
-            // 正交 size = 可见高度 ÷ 2 = 画布高 × (1/36) ÷ 2。可见范围由画布高与常量决定，
-            // 没有第二条改可见范围的路径（缩放只发生在出图的裁切放大里）。
+            // 正交 size = 可见高度 ÷ 2 = 画布高 × (1/36) ÷ 2。正交可见范围由画布高与常量决定，
+            // 没有第二条改正交可见范围的路径（运行时/出图的"放大"都是画面层裁切放大）。
             // 【RenderHeight>0 守卫】尺寸算不出来时推导会得出 0 正交、视锥退化，
             // 引擎鼠标探测逐帧报 "Screen position out of view frustum"。
             if (deriveOrthographicSize && RenderHeight > 0)
@@ -308,7 +314,9 @@ namespace PirateCrew.Rendering.Pixelart
         /// </summary>
         void LogScaleMapping()
         {
-            string key = _screenWidth + "x" + _screenHeight + "@" + _chosenScale;
+            float zoom = PixelartZoom.Current;
+            int zoomBucket = Mathf.RoundToInt(zoom * 20f);   // 0.05 一档：平滑缩放时不成串刷屏
+            string key = _screenWidth + "x" + _screenHeight + "@" + _chosenScale + "z" + zoomBucket;
             if (key == _loggedMappingKey)
                 return;
             _loggedMappingKey = key;
@@ -318,6 +326,13 @@ namespace PirateCrew.Rendering.Pixelart
                 + "（块 {2} 屏幕像素，可见 {5:F1}m 高，每艺术像素 {6:F4}m）",
                 _screenWidth, _screenHeight, _chosenScale, RenderWidth, RenderHeight,
                 VisibleMeters, PixelScaleContract.ArtPixelMeters);
+
+            if (zoom > 1.0001f)
+            {
+                line += string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "；缩放 z={0:F2}（裁切区 {1}x{2}）",
+                    zoom, Mathf.RoundToInt(_screenWidth / zoom), Mathf.RoundToInt(_screenHeight / zoom));
+            }
 
             if (_exactScale)
                 global::PirateCrew.Core.Log.Info(line + " —— 整数映射严格成立。");
@@ -430,6 +445,7 @@ namespace PirateCrew.Rendering.Pixelart
             Shader.SetGlobalFloat(RenderGlobals.RTWidthId, RenderWidth);
             Shader.SetGlobalFloat(RenderGlobals.UnitSizeId, UnitSize);
             Shader.SetGlobalFloat(RenderGlobals.SamplingScaleId, _chosenScale);
+            Shader.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelartZoom.Current);
         }
 
         /// <summary>

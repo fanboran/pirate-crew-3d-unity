@@ -317,6 +317,10 @@ namespace PirateCrew.Rendering.PostLine
                     // 无 rig 的兜底相机（SceneView 等）也读同一个常量，下游吸附件的尺度不跳。
                     float unitSize = PixelScaleContract.ArtPixelMeters;
 
+                    // 滚轮缩放只属于游戏相机：兜底相机按基准画面（z = 1）渲染，
+                    // 链尾由 RestoreRigSizeGlobals 把游戏相机的 z 写回。
+                    cmd.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelScaleContract.CropZoomMin);
+
                     // 主光：rig 已就绪时它 Update 里已推过同一组全局（SceneView 也吃那一份），不重复；
                     // 无 rig（或 rig 未就绪）才按同一推导兜底——推导本体只在 PixelartCameraRig.MainLightFor。
                     if (rig == null || !rig.IsReady)
@@ -373,6 +377,7 @@ namespace PirateCrew.Rendering.PostLine
                 cmd.SetGlobalFloat(RenderGlobals.RTHeightId, rig.RenderHeight);
                 cmd.SetGlobalFloat(RenderGlobals.UnitSizeId, rig.UnitSize);
                 cmd.SetGlobalFloat(RenderGlobals.SamplingScaleId, Mathf.Max(1, rig.PixelScale));
+                cmd.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelartZoom.Current);
             }
 
             public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
