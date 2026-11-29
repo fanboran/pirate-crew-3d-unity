@@ -1,0 +1,159 @@
+        sealed class GemSpec
+        {
+            public string name;
+            public Vector4[] planes;
+            public Vector4 axes;
+            public Color tint, cut, dark, light, raw, edge, c0, c1, c2;
+            public float ior, dispersion, kind;
+        }
+
+        static readonly GemSpec[] Gallery =
+        {
+            new GemSpec
+            {
+                name = "diamond", planes = GemAtelierDesigns.StandardPlanes,
+                axes = GemAtelierDesigns.StandardAxes,
+                tint = new Color(0.88f, 0.94f, 1f), cut = new Color(0.88f, 0.94f, 1f),
+                dark = new Color(0.2024f, 0.2162f, 0.23f), light = new Color(0.958f, 0.979f, 1f),
+                raw = new Color(0.47f, 0.51f, 0.55f), edge = new Color(0.8284f, 0.8692f, 0.91f),
+                c0 = new Color(0.706f, 0.549f, 1f), c1 = new Color(0.988f, 0.424f, 0.659f),
+                c2 = new Color(0.988f, 0.988f, 0.988f), ior = 2.417f, dispersion = 0.54f, kind = 0f,
+            },
+            new GemSpec
+            {
+                name = "ruby", planes = GemAtelierDesigns.BarionPlanes,
+                axes = GemAtelierDesigns.BarionAxes,
+                tint = new Color(1f, 0.035f, 0.15f), cut = new Color(0.88f, 0.028f, 0.115f),
+                dark = new Color(0.16f, 0.005f, 0.025f), light = new Color(1f, 0.58f, 0.62f),
+                raw = new Color(0.41f, 0.22f, 0.25f), edge = new Color(0.63f, 0.055f, 0.16f),
+                c0 = new Color(1f, 0.19f, 0.28f), c1 = new Color(1f, 0.59f, 0.12f),
+                c2 = new Color(0.77f, 0.22f, 0.71f), ior = 1.77f, dispersion = 0.68f, kind = 9f,
+            },
+            new GemSpec
+            {
+                name = "sapphire", planes = GemAtelierDesigns.BarionPlanes,
+                axes = GemAtelierDesigns.BarionAxes,
+                tint = new Color(0.1333f, 0.3294f, 0.7725f), cut = new Color(0.1333f, 0.3294f, 0.7725f),
+                dark = new Color(0.0307f, 0.0758f, 0.1777f), light = new Color(0.7227f, 0.7854f, 0.9272f),
+                raw = new Color(0.47f, 0.51f, 0.55f), edge = new Color(0.3366f, 0.4641f, 0.7521f),
+                c0 = new Color(0.3f, 0.72f, 0.78f), c1 = new Color(0.55f, 0.42f, 1f),
+                c2 = new Color(0.4f, 0.55f, 1f), ior = 1.76f, dispersion = 0.23f, kind = 0f,
+            },
+            new GemSpec
+            {
+                name = "emerald", planes = GemAtelierDesigns.AsherPlanes,
+                axes = GemAtelierDesigns.AsherAxes,
+                tint = new Color(0.0863f, 0.6431f, 0.4235f), cut = new Color(0.0863f, 0.6431f, 0.4235f),
+                dark = new Color(0.0198f, 0.1479f, 0.0974f), light = new Color(0.7076f, 0.8858f, 0.8155f),
+                raw = new Color(0.47f, 0.51f, 0.55f), edge = new Color(0.3061f, 0.6680f, 0.5253f),
+                c0 = new Color(0.32f, 0.92f, 0.69f), c1 = new Color(0.12f, 0.67f, 0.53f),
+                c2 = new Color(0.57f, 1f, 0.81f), ior = 1.58f, dispersion = 0.23f, kind = 0f,
+            },
+            new GemSpec
+            {
+                name = "fluorite", planes = GemAtelierDesigns.StandardPlanes,
+                axes = GemAtelierDesigns.StandardAxes,
+                tint = new Color(0.5843f, 0.3569f, 0.8235f), cut = new Color(0.5843f, 0.3569f, 0.8235f),
+                dark = new Color(0.1344f, 0.0821f, 0.1894f), light = new Color(0.8670f, 0.7942f, 0.9435f),
+                raw = new Color(0.47f, 0.51f, 0.55f), edge = new Color(0.6298f, 0.4820f, 0.7853f),
+                c0 = new Color(0.65f, 0.35f, 0.97f), c1 = new Color(0.8f, 0.5f, 0.96f),
+                c2 = new Color(0.62f, 0.65f, 1f), ior = 1.544f, dispersion = 0.23f, kind = 0f,
+            },
+        };
+
+        [MenuItem("PirateCrew/Pixelart/宝石全量复刻出图（PostLine）")]
+        public static void CaptureGalleryPixel()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+                BuildShowcase();
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                EditorApplication.Exit(1);
+                return;
+            }
+            ApplyPostLineRenderer(camera);
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (mat == null)
+                mat = CreateMaterial();
+            string folder = Path.Combine(RepositoryRoot(), "export/crystal-island");
+            Directory.CreateDirectory(folder);
+
+            foreach (GemSpec spec in Gallery)
+            {
+                ApplySpec(mat, spec);
+                RenderTexture rt = RenderTexture.GetTemporary(720, 720, 24,
+                    RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Texture2D snapshot = null;
+                try
+                {
+                    for (int pass = 0; pass < 2; pass++)
+                    {
+                        var request = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+                        RenderPipeline.SubmitRenderRequest(camera, request);
+                        if (pass == 0)
+                            continue;
+                        RenderTexture.active = rt;
+                        snapshot = new Texture2D(720, 720, TextureFormat.RGBA32, false);
+                        snapshot.ReadPixels(new Rect(0, 0, 720, 720), 0, 0);
+                        snapshot.Apply();
+                        RenderTexture.active = null;
+                    }
+                }
+                finally
+                {
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+                string path = Path.Combine(folder, "gallery-" + spec.name + ".png");
+                File.WriteAllBytes(path, snapshot.EncodeToPNG());
+                Object.DestroyImmediate(snapshot);
+                Debug.Log(LogTag + " 全量复刻 " + spec.name + " → " + path);
+            }
+            EditorApplication.Exit(0);
+        }
+
+        static void ApplySpec(Material mat, GemSpec spec)
+        {
+            var tex = new Texture2D(256, 1, TextureFormat.RGBAFloat, false, true)
+            {
+                name = "GemSpec_" + spec.name,
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            for (int i = 0; i < 256; i++)
+            {
+                Vector4 p = i < spec.planes.Length ? spec.planes[i] : Vector4.zero;
+                tex.SetPixel(i, 0, new Color(p.x, p.y, p.z, p.w));
+            }
+            tex.Apply(false, false);
+
+            mat.SetTexture("_PlanesTex", tex);
+            mat.SetFloat("_PlaneCount", spec.planes.Length);
+            mat.SetVector("_Axes", spec.axes);
+            mat.SetVector("_StockCenter", Vector4.zero);
+            mat.SetVector("_Angle", new Vector4(0.35f, 0f, 0f, 0f));
+            mat.SetFloat("_Zoom", 2.8f * 720f / 720f / 1.90f);
+            mat.SetFloat("_ViewPitch", 29f * Mathf.Deg2Rad);
+            mat.SetVector("_Resolution", new Vector4(720f, 720f, 0f, 0f));
+            mat.SetFloat("_LinearOutput", 1f);
+            mat.SetColor("_Tint", spec.tint);
+            mat.SetColor("_CutColor", spec.cut);
+            mat.SetColor("_ShadeDark", spec.dark);
+            mat.SetColor("_ShadeLight", spec.light);
+            mat.SetColor("_RawColor", spec.raw);
+            mat.SetColor("_EdgeColor", spec.edge);
+            mat.SetColor("_Caustic0", spec.c0);
+            mat.SetColor("_Caustic1", spec.c1);
+            mat.SetColor("_Caustic2", spec.c2);
+            mat.SetFloat("_Ior", spec.ior);
+            mat.SetFloat("_Dispersion", spec.dispersion);
+            mat.SetFloat("_Kind", spec.kind);
+            mat.SetFloat("_Awakening", 0.5f);
+            mat.SetFloat("_StarGain", 1f);
+            mat.SetFloat("_CompletedOutline", 1f);
+            mat.SetFloat("_Transparent", 0f);
+            mat.SetFloat("_Caustics", 1f);
+        }
+

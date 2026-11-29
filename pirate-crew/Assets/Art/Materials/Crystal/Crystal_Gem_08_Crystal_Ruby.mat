@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Crystal_Gem_08_Crystal_Ruby
+  m_Shader: {fileID: 4800000, guid: 75c03814f60261942b36820913530f4d, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _FacetPlanes:
+        m_Texture: {fileID: 2800000, guid: 9d1ba277e7504534bb886720d5105e5d, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ColorCharacter: 0.58
+    - _FacetJitter: 0.06
+    - _FireStrength: 0.2
+    - _InternalContrast: 0.63
+    - _Ior: 1.76
+    - _LightGain: 1
+    - _PavilionDetail: 0.6
+    - _PlaneCount: 103
+    - _PolishContrast: 1.03
+    - _PolishCreamGain: 0.44
+    - _PolishRimGain: 0.75
+    - _ReturnStrength: 0.55
+    - _TableGloss: 1
+    m_Colors:
+    - _BrightColor: {r: 0.85882354, g: 0.105882354, b: 0.28627452, a: 1}
+    - _CreamColor: {r: 0.9882353, g: 0.9411765, b: 0.84705883, a: 1}
+    - _DeepColor: {r: 0.32941177, g: 0, b: 0.1882353, a: 1}
+    - _DispMagenta: {r: 0.9882353, g: 0.28235295, b: 0.6117647, a: 1}
+    - _DispOrange: {r: 0.9411765, g: 0.47058824, b: 0, a: 1}
+    - _DispPurple: {r: 0.7529412, g: 0.42352942, b: 0.9882353, a: 1}
+    - _DispYellow: {r: 1, g: 0.8156863, b: 0.3764706, a: 1}
+    - _HotColor: {r: 0.94509804, g: 0.41568628, b: 0.38039216, a: 1}
+    - _MidColor: {r: 0.65882355, g: 0, b: 0.23529412, a: 1}
+    - _ModelFill: {r: -0.15583768, g: 0.8450065, b: -0.51154524, a: 0}
+    - _ModelKey: {r: -0.015479186, g: -0.9114202, b: -0.41118553, a: 0}
+    - _ModelView: {r: 0.61237246, g: 0.61237234, b: -0.50000006, a: 0}
+  m_BuildTextureStacks: []
