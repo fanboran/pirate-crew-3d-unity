@@ -79,7 +79,7 @@ def make_material(slot_name):
     bsdf.inputs["Base Color"].default_value = (*slot_color(slot_name), 1.0)
     bsdf.inputs["Roughness"].default_value = float(spec.get("roughness", 0.8))
     bsdf.inputs["Metallic"].default_value = 0.0                  # 像素管线不吃金属度，见上
-    mat["chemplant_slot"] = slot_name
+    mat["style_slot"] = slot_name
     return mat
 
 
@@ -606,7 +606,7 @@ class Mesher(object):
             bm.free()
         me.update()
         if dropped:
-            print("[chemplant] %s: 剔除退化面 %d 个（顶点重复/完全重合）" % (name, dropped),
+            print("[kit] %s: 剔除退化面 %d 个（顶点重复/完全重合）" % (name, dropped),
                   flush=True)
         return obj
 
@@ -743,5 +743,5 @@ def preview(objects, out_path, cam=(34, -34, 18), target=(0, 0, 5), res=(640, 40
     bpy.ops.render.render(write_still=True)
     for o in tmp + [cam_obj]:
         bpy.data.objects.remove(o, do_unlink=True)
-    print("[chemplant] preview -> %s" % out_path, flush=True)
+    print("[kit] preview -> %s" % out_path, flush=True)
     return out_path
