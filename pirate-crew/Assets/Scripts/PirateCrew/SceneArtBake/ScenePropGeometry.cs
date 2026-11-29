@@ -14,9 +14,7 @@ namespace PirateCrew.SceneArtBake
     /// 更彻底的路：DrawCall 与实例数无关）。
     ///
     /// 【消费链现状】道具/水线几何家族当前**没有生产调用方**（编辑器构建器
-    /// <c>Assets/Editor/SceneArtBuilder.cs</c> 不存在）；全仓对 <see cref="ScenePropGeometry"/>
-    /// 的唯一在用入口是 <c>FloatingIslandComposer</c> 遗迹光环的 <c>AddRingLoop</c>
-    /// （写进 Glow 组）。
+    /// <c>Assets/Editor/SceneArtBuilder.cs</c> 不存在）。
     /// 【去留待定】重新接线复用前，先跑 Showcase 出图验证观感。
     ///
     /// 【分组与材质的对应】（重接时按此对照材质组）：

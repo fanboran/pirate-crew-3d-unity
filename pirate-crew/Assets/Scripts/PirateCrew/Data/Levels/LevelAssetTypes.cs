@@ -22,7 +22,7 @@ namespace PirateCrew.Data
         /// <summary>
         /// 资产 schema 版本；字段语义变化时递增，迁移器按它判断要不要重写。
         /// v4：岛形加可选逐格高度（<see cref="TerrainIsland.heights"/>，类体素）——
-        /// 空岛关把草皮穹顶烘进数据面，判定场与可见面同源；无数组岛仍按 topY 平顶（向后兼容）。
+        /// 带逐格高度的关卡把曲面烘进数据面，判定场与可见面同源；无数组岛仍按 topY 平顶（向后兼容）。
         /// </summary>
         public const int Version = 4;
 
@@ -84,7 +84,7 @@ namespace PirateCrew.Data
     /// 一座岛的形状：顶面高度 + 外轮廓（+ 可选内洞）+ 可选逐格高度。顶点是俯视平面的米制世界坐标
     /// （<c>[x0, z0, x1, z1, ...]</c> 扁平列表）；轮廓方向不限（点包含判定用 even-odd）。
     ///
-    /// 【逐格高度（类体素，v4）】空岛这类「可见面是曲面」的岛，把曲面按
+    /// 【逐格高度（类体素，v4）】「可见面是曲面」的岛，把曲面按
     /// <see cref="LevelAssetSchema.RasterCellSize"/>（2 m）采样进 <see cref="heights"/>——
     /// 烘焙期一次采样（见 SceneArt 侧采样器），运行时栅格化优先逐格值、无则回退 <see cref="topY"/> 平顶。
     /// 它**只进逻辑/碰撞高度场**（站立/弹道/遮蔽/视线判定）；视觉零改动（穹顶平滑壳照旧，不离散成台阶）。

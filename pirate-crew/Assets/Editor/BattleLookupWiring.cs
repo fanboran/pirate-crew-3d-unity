@@ -17,7 +17,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【入口】
     ///   菜单: PirateCrew/接线/写入 Battle 运行期查找接线 → <see cref="Wire"/>
-    ///   装配链: <see cref="BattleScenePipeline"/> 第 ⑥ 步 → <see cref="WireScene"/>
+    ///   装配链: <see cref="BattleScenePipeline"/> 第 ⑤ 步 → <see cref="WireScene"/>
     ///   无头: -batchmode -nographics -quit -projectPath &lt;P&gt; \
     ///         -executeMethod PirateCrew.EditorTools.BattleLookupWiring.WireFromCommandLine -logFile -
     ///   只读校验（CI 用，缺接线或字段名漂移时退出码 1）：

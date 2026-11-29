@@ -22,12 +22,9 @@ namespace PirateCrew.Battle
     /// 该关的套件资产里（`Assets/Data/Levels/SceneKits/`）。新增关卡 = 新增套件并重烘清单，
     /// 本类与场景接线都不动；本类里没有「件种类 → prefab」的分支。
     ///
-    /// 【超美空岛】是场景内静态物（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter 烘进
-    /// Battle.unity），本类只按关卡号开关（只有第 2 关激活）。
-    ///
     /// 【件解析不到怎么办】清单未接线、或某个件 id 在清单里查不到可用 prefab 时告警（缺失件按 id
     /// 汇成一条）、该件留空，不影响地形与玩法——先跑装配链（BattleSceneSetup 重建时接线，
-    /// 第 ③ 步烘套件填清单）。
+    /// 第 ② 步烘套件填清单）。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class RuntimeSceneArt : MonoBehaviour
@@ -39,13 +36,9 @@ namespace PirateCrew.Battle
         [Tooltip("生成物的父节点；为空时用本物体 transform（SceneArt 根）。")]
         [SerializeField] Transform sceneryRoot;
 
-        [Tooltip("套件清单：按「关卡号 + 件 id」查 prefab。装配链把它接进 BattleRig，第 ③ 步烘完套件后填充；"
+        [Tooltip("套件清单：按「关卡号 + 件 id」查 prefab。装配链把它接进 BattleRig，第 ② 步烘完套件后填充；"
             + "资产在 Assets/Data/Levels/SceneKitCatalog.asset。")]
         [SerializeField] LevelSceneKitCatalog sceneKitCatalog;
-
-        [Tooltip("超美空岛根（场景内静态物，由 FloatingIslandShowcaseMenu.PlaceIntoBattleCenter 烘进场景）。"
-            + "只有第 2 关激活，其余关卡隐藏。")]
-        [SerializeField] GameObject skyIslandRoot;
 
         // 运行时实例（每次重建先删后建；只删自己的，不动 Ambient 等同级子节点）。
         readonly List<GameObject> _instances = new List<GameObject>(8);
@@ -54,7 +47,7 @@ namespace PirateCrew.Battle
         public int LastLevelNumber { get; private set; }
 
         /// <summary>
-        /// 陈设件的 renderer（本次实例化的烘焙件 + 场景静态空岛）：顶视出图圈定「内容包围盒」用。
+        /// 陈设件的 renderer（本次实例化的烘焙件）：顶视出图圈定「内容包围盒」用。
         /// **只含陈设**——SceneArt 根下还挂着水面圆盘等运行期环境件（SetupBattleEnvironment 以
         /// 本 transform 为父节点），它们是背景不是内容，进盒会把取景中心拉偏、跨度撑爆
         /// （实测 centerZ=-16 / spanZ=107 两次事故）。
@@ -68,19 +61,7 @@ namespace PirateCrew.Battle
                 foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(false))
                     yield return r;
             }
-
-            if (skyIslandRoot != null && skyIslandRoot.activeSelf)
-            {
-                foreach (Renderer r in skyIslandRoot.GetComponentsInChildren<Renderer>(false))
-                    yield return r;
-            }
         }
-
-        /// <summary>
-        /// 场景内静态空岛根（只读口：顶视出图等编辑器/采集工具按它圈定「陈设层级」——
-        /// 小地图内容盒只算陈设件，环境件（水面/远景）不参与取景）。
-        /// </summary>
-        public GameObject SkyIslandRoot => skyIslandRoot;
 
         /// <summary>生成物父节点（为空回落自身）。</summary>
         Transform Root => sceneryRoot != null ? sceneryRoot : transform;
@@ -97,10 +78,6 @@ namespace PirateCrew.Battle
         {
             Clear();
 
-            // 场景内静态空岛：只有第 2 关可见（其余关一律隐藏）。
-            if (skyIslandRoot != null && skyIslandRoot.activeSelf != (levelNumber == 2))
-                skyIslandRoot.SetActive(levelNumber == 2);
-
             if (!LevelAssetLibrary.TryGetLevel(levelNumber, out _))
             {
                 global::PirateCrew.Core.Log.Warn("[RuntimeSceneArt] 关卡 " + levelNumber
@@ -113,7 +90,7 @@ namespace PirateCrew.Battle
             if (sceneKitCatalog == null)
             {
                 global::PirateCrew.Core.Log.Warn("[RuntimeSceneArt] 套件清单未接线（sceneKitCatalog 为空），"
-                    + "静态陈设留空；先跑装配链（BattleSceneSetup 重建 BattleRig 时接线，第 ③ 步烘套件填清单）。");
+                    + "静态陈设留空；先跑装配链（BattleSceneSetup 重建 BattleRig 时接线，第 ② 步烘套件填清单）。");
                 LastLevelNumber = levelNumber;
                 return;
             }
@@ -169,9 +146,9 @@ namespace PirateCrew.Battle
         void InstantiatePiece(GameObject prefab, in ShowcasePiecePlacement placement)
         {
             // 【yaw 与预制自带旋转复合，不许替换】Instantiate 的显式旋转重载会**覆盖**预制根节点
-            // 自带的旋转——FBX 导入件（化工厂整场）的根上挂着轴向约定转换（+90°X，Blender Z-up→
+            // 自带的旋转——Blender 总装 FBX 件的根上挂着轴向约定转换（+90°X，Blender Z-up→
             // Unity Y-up），被替换后整场模型立起来（实测「地面垂直了」）。
-            // 编辑器烘的预制（云场/空岛）根旋转恒 identity，复合对它们是无操作；FBX 件则保命。
+            // 编辑器烘的预制（云场）根旋转恒 identity，复合对它是无操作；FBX 件则保命。
             // yaw 语义不变：绕**世界** Y 轴的朝向，作用于模型自身姿态之后。
             Quaternion rotation = Quaternion.Euler(0f, placement.YawDegrees, 0f)
                 * prefab.transform.localRotation;

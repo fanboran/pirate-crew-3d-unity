@@ -12,11 +12,8 @@ namespace PirateCrew.Battle
         /// <summary>大船簇：底部 = 船体侧板 + 龙骨，铺板可走。</summary>
         Ship = 1,
 
-        /// <summary>空岛簇：底部 = 岩锥收尖下垂（可挂垂藤/钟乳）。</summary>
-        SkyIsland = 2,
-
         /// <summary>梯田小岛簇：底部 = 岩层，顶部多级台阶。</summary>
-        TerraceIsland = 3,
+        TerraceIsland = 2,
     }
 
     /// <summary>单格平台表面的语义档（供小地图 / 视图选形）。</summary>
@@ -29,8 +26,7 @@ namespace PirateCrew.Battle
         Water = 1,
 
         Ship = 2,
-        SkyIsland = 3,
-        TerraceIsland = 4,
+        TerraceIsland = 3,
     }
 
     /// <summary>一个平台簇的只读描述（纯 C#）。</summary>

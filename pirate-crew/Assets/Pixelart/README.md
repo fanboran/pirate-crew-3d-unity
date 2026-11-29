@@ -68,7 +68,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 日常入口是仓库根的脚本，环境变量全表见 `BattleHudScreenshot.cs` 头注释：
 
 ```bash
-bash tools/scene-review/capture.sh <名字> PC3D_CAPTURE_LEVEL=2   # 产物落 <仓库根>/temp/scene-review/<名字>/
+bash tools/scene-review/capture.sh <名字> PC3D_CAPTURE_LEVEL=1   # 产物落 <仓库根>/temp/scene-review/<名字>/
 ```
 
 ## 5. 档案与口径

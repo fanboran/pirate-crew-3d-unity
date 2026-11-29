@@ -31,7 +31,7 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void TryFindPiece_SamePieceIdInAnotherLevel_IsAnotherPiece()
         {
-            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "sky_island", 1) };
+            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "other_kit", 1) };
             SceneKitPieceBinding binding;
 
             Assert.That(LevelSceneKitRules.TryFindPiece(kits, 2, 1, out binding), Is.True);
@@ -60,7 +60,7 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void Problems_CleanList_IsEmpty()
         {
-            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "sky_island", 1), Kit(3, "chem_plant", 4) };
+            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "other_kit", 1), Kit(3, "chem_plant", 4) };
 
             Assert.That(LevelSceneKitRules.Problems(kits), Is.Empty);
         }

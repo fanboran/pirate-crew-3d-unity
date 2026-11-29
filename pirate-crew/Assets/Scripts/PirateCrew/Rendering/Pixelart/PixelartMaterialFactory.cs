@@ -201,8 +201,7 @@ namespace PirateCrew.Rendering.Pixelart
 
             // 云海世界整组哑光：这是**世界级美术规则**，不是名字巧合——
             // Cloud_Silver 是银色鱼、"Cloud_Rock" 是云石、Cloud_Glass 是水泡，金属/玻璃/岩石
-            // 角色规则在这里全是误伤；云海要的是软、哑、无镜面。岛屿遗迹（FloatingIsland_*）
-            // 与化工厂（PixelartChemPlant*）才按角色给高光。
+            // 角色规则在这里全是误伤；云海要的是软、哑、无镜面。
             // 同时这也排除了云的配色名（PixelartLevel_CloudPaleGold 之类）误命中金属词。
             if (lower.Contains("cloud"))
                 return;

@@ -4,7 +4,7 @@ namespace PirateCrew.EditorTools.SceneKits
 {
     /// <summary>
     /// 把一个套件烘焙器登记进套件注册表。挂在「含 <c>public static void Bake()</c> 的静态类」上：
-    /// 装配链第 ③ 步找出全部挂了本特性的类，逐个 Bake，再按这里登记的元数据写出 kit 资产、重建套件清单。
+    /// 装配链第 ② 步找出全部挂了本特性的类，逐个 Bake，再按这里登记的元数据写出 kit 资产、重建套件清单。
     /// 新增一关的场景件 = 新建一个带本特性的烘焙器文件。
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]

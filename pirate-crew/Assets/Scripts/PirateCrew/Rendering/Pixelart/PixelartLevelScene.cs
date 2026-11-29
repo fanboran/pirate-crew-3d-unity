@@ -8,7 +8,7 @@ namespace PirateCrew.Rendering.Pixelart
     /// 【编号分两段，各有用途】
     /// <list type="bullet">
     ///   <item><b>1–99 可玩关卡试点</b>（<see cref="Kind.Playable"/>）：号 = 关卡号，
-    ///         `-pixelartLevel N` 与选关说的是同一个号。现役两行：1 云端漫步、2 天空之岛；
+    ///         `-pixelartLevel N` 与选关说的是同一个号。现役一行：1 云端漫步；
     ///         新关上线就在这一段按关卡号补行。</item>
     ///   <item><b>201–299 美术试点 / 历史实验</b>（<see cref="Kind.ArtPilot"/>）：不参与可玩关卡，
     ///         只回答"这套观感用在这座场地上是什么样"。现役三行：201 化工厂单文件版、
@@ -28,8 +28,7 @@ namespace PirateCrew.Rendering.Pixelart
     /// <list type="bullet">
     ///   <item>可玩行（`PixelartLevelPilotSetup`）：关卡资产的烘焙摆位（`ShowcaseLevels.BakedPlacements`，
     ///         与主战斗场景 `RuntimeSceneArt` 同一张表）、出生表与逻辑高度场
-    ///         （`units` + `HeightfieldGrid.SurfaceWorldY`）；第 2 关的空岛按 `FloatingIslandShowcaseMenu.Place`
-    ///         同一入口合成，摆位沿用 <c>PlaceIntoBattleCenter</c> 的 (20, 13.3, 15)。</item>
+    ///         （`units` + `HeightfieldGrid.SurfaceWorldY`）。</item>
     ///   <item>美术试点行：各自的装配器直接摆 Blender 总装件（`PixelartChemPlant*Setup`），
     ///         不读关卡摆位表。</item>
     /// </list>
@@ -134,10 +133,9 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         /// <summary>
-        /// 全部取景行（先可玩段 1/2，再美术试点 201–203）。
+        /// 全部取景行（先可玩段 1，再美术试点 201–203）。
         ///
-        /// 【关卡竖直取值的来路】云顶中位高 4.5（`CloudFieldSpec.HeroTopY`）/ 空岛草皮面 ≈ 13.3
-        /// （`PlaceIntoBattleCenter` 的根高，与关卡 2 高度场 28 块 × 0.5 = 14.0 同档）。
+        /// 【关卡竖直取值的来路】云顶中位高 4.5（`CloudFieldSpec.HeroTopY`）。
         /// 取"略高于台面的眼位"而不是台面本身，免得构图上把场地压在画面下缘。
         ///
         ///
@@ -147,7 +145,6 @@ namespace PirateCrew.Rendering.Pixelart
         {
             // ---------------- 可玩关卡试点（号 = 关卡号）----------------
             new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f),
-            new View(2, "PixelartSkyIsland", Kind.Playable, new Vector3(20f, 12.5f, 15f), 30f, 13.7f, 7f),
 
             // ---------------- 美术试点 / 历史实验（201–299）----------------
             // 201 化工厂 · 单文件版（**提案/待定**）：内容来自 Blender 手作总装件

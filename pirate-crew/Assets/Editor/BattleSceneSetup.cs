@@ -47,7 +47,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【场景美术 = 关卡无关（运行时装配）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
     ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；本文件只把
-    ///   套件清单资产接进该组件，件 prefab 由装配链第 ③ 步（<see cref="SceneArtBaker"/> 遍历套件注册表）
+    ///   套件清单资产接进该组件，件 prefab 由装配链第 ② 步（<see cref="SceneArtBaker"/> 遍历套件注册表）
     ///   写进清单。
     ///
     /// 【约定】UI 文本一律 TMP（TextMeshProUGUI），字体资产由 FontAssetBuilder 四档位图烘制。
@@ -138,7 +138,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleSceneSetup] Battle 战斗场景重建完成。\n"
                 + "  场景: " + BattleScenePath + "（Build Settings index 2）\n"
                 + "  预制体: " + PiratePrefabPath + "\n"
-                + "  内容: 大海域世界图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
+                + "  内容: 大海域世界图（唯一玩法路径）+ 样板关兜底（ShowcaseLevels）\n"
                 + "  渲染: 环境材质库 " + BattleSceneLighting.EnvironmentMaterialFolder
                 + " / 后处理 " + BattleSceneLighting.VolumeProfilePath
                 + " / URP " + BattleSceneLighting.UrpAssetPath + "（软阴影+深度图+MSAA2）\n"
@@ -380,7 +380,7 @@ namespace PirateCrew.EditorTools
             // 预补偿后落地才是目标色；漏掉这一步就会"代码改了、颜色还是浅的"。
             camera.backgroundColor = new Color(0x35 / 255f, 0x6A / 255f, 0x95 / 255f, 1f).linear;
             // 正交 + 全场档出厂机位：运行期 BattleCameraDriver.Awake 会切基准档并接管全部写入
-            //（near/far 用 CameraFraming 常量；"跨近平面被切一半"由空岛浮件的 NearClipHider 兜底成整件消失）。
+            //（near/far 用 CameraFraming 常量；"跨近平面被切一半"由浮件的 NearClipHider 兜底成整件消失）。
             camera.orthographic = true;
             camera.orthographicSize = CameraOrthoSize;
             camera.nearClipPlane = CameraFraming.OrthoNearClip;
@@ -477,7 +477,7 @@ namespace PirateCrew.EditorTools
         /// 接线 <see cref="RuntimeSceneArt"/> 的两个序列化引用：陈设父根（本物体 transform）与
         /// 套件清单（<see cref="SceneKits.SceneKitBakeRegistry.EnsureCatalogAsset"/>，缺资产就建一份空的）。
         /// 件与 prefab 的绑定由各套件烘焙器的 <see cref="SceneKits.SceneKitBakerAttribute"/> 元数据决定，
-        /// 装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）经注册表重建清单内容——第 ① 步时清单可以为空。
+        /// 装配链第 ② 步（<c>SceneArtBaker.BuildAll</c>）经注册表重建清单内容——第 ① 步时清单可以为空。
         /// </summary>
         static void WireRuntimeSceneArt(RuntimeSceneArt runtimeSceneArt)
         {

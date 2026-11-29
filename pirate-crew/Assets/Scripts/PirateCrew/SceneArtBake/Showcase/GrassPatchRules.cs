@@ -13,7 +13,7 @@ namespace PirateCrew.SceneArtBake.Showcase
     /// docs/技术/渲染/调研/t3ssel8r像素引擎.md §1.10）。【AI 提案】尺度/阈值待实机出图裁决。
     ///
     /// 【档位即既有材质槽】0=GrassMid（主底色）/ 1=GrassLight（亮斑）/ 2=GrassDark（暗斑），
-    /// 复用空岛草皮三档材质（<see cref="FloatingIslandMaterials"/>），不新增 DrawCall。
+    /// 消费方按档位选既有草皮材质槽，不新增 DrawCall。
     /// </summary>
     public static class GrassPatchRules
     {
@@ -43,17 +43,6 @@ namespace PirateCrew.SceneArtBake.Showcase
             if (ValueNoise(worldPos.x, worldPos.z, DarkPatchSize, SaltDark) > DarkThreshold)
                 return 2;
             return 0;
-        }
-
-        /// <summary>档位 → 空岛草皮缓冲（岛总装用；档位复用既有三档材质槽）。</summary>
-        public static MeshBuffers SelectBuffer(IslandBuffers buffers, Vector3 worldPos)
-        {
-            switch (SelectBand(worldPos))
-            {
-                case 1: return buffers.GrassLight;
-                case 2: return buffers.GrassDark;
-                default: return buffers.GrassMid;
-            }
         }
 
         /// <summary>

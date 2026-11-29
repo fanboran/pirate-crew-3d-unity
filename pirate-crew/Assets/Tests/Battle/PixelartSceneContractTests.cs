@@ -31,7 +31,6 @@ namespace PirateCrew.Tests
         {
             "PixelartPilot",
             "PixelartCloud",
-            "PixelartSkyIsland",
             // 世界图试点场景（PixelartMap101…108）待重做后补回。
         };
 

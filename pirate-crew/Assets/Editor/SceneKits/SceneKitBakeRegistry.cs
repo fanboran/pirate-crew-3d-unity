@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools.SceneKits
 {
     /// <summary>
     /// 套件注册表：找出全部挂了 <see cref="SceneKitBakerAttribute"/> 的烘焙器，烘完写出 kit 资产、
-    /// 重建套件清单。装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）走这里。
+    /// 重建套件清单。装配链第 ② 步（<c>SceneArtBaker.BuildAll</c>）走这里。
     ///
     /// 【注册方式】烘焙器自己就是注册项，没有中央清单——新增一关的场景件 = 新建一个带特性的烘焙器文件，
     /// 运行时、测试名单、Build Settings 都不用动。
@@ -106,7 +106,7 @@ namespace PirateCrew.EditorTools.SceneKits
             Verify(requireCoverage: false);
         }
 
-        /// <summary>取套件清单资产；不存在就建一个空的（装配链第 ① 步接线时清单可以还是空的，第 ③ 步再填）。</summary>
+        /// <summary>取套件清单资产；不存在就建一个空的（装配链第 ① 步接线时清单可以还是空的，第 ② 步再填）。</summary>
         public static LevelSceneKitCatalog EnsureCatalogAsset()
         {
             LevelSceneKitCatalog catalog =

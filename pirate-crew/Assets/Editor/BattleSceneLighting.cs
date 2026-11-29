@@ -422,7 +422,7 @@ namespace PirateCrew.EditorTools
         ///
         /// 【色值取暖土灰的理由】暗面的颜色 = **环境光色 × 反照率**——反照率再棕，
         ///   环境光是冷灰蓝也会把棕乘成中性黑。故三色取暖土灰（天光暖灰 / 赤道暖 / 地面暖褐），
-        ///   明度不加曝；浮空岛朝下面吃到的主要是 ground 档，岛底因此回褐。
+        ///   明度不加曝；浮空地形朝下面吃到的主要是 ground 档，底面因此回褐。
         ///   注意 Trilight 下 ambientIntensity 不参与，三色即最终环境光。
         /// </summary>
         public static void ApplyThreePointAmbient()

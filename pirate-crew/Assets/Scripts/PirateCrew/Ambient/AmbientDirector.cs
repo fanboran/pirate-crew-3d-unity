@@ -646,31 +646,20 @@ namespace PirateCrew.Ambient
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 按关应用螃蟹规则（<see cref="AmbientBudget.CrabsAllowedForLevel"/>）：天空之岛（第 2 关）
-        /// 不该有滩涂生物（云端漫步第 1 关保留螃蟹）。**双向时序防御**——本方法可能早于（存号，Build 时跳过 SpawnCrabs）
-        /// 或晚于（就地清掉已刷的 Crab_N）本组件的 Start/Build，两个方向都正确。
+        /// 记录本局关卡号（水层装饰规则与日志用）。可能早于或晚于本组件 Start/Build，
+        /// 两个方向都正确：Build 时只读它，读到的就是调用方刚写入的值。
         /// 调用方：<c>BattleController.SpawnTeams</c>。
         /// </summary>
-        public void ApplyLevelCrabRules(int levelNumber)
+        public void ApplyLevel(int levelNumber)
         {
             _levelNumber = levelNumber;
-            if (AmbientBudget.CrabsAllowedForLevel(levelNumber) || _crabs.Count == 0)
-                return;
-
-            for (int i = 0; i < _crabs.Count; i++)
-            {
-                if (_crabs[i] != null)
-                    Destroy(_crabs[i].gameObject);
-            }
-            _crabs.Clear();
-            global::PirateCrew.Core.Log.Info("[AmbientDirector] 关卡 " + levelNumber + " 无滩涂：螃蟹按关规则移除。");
         }
 
         /// <summary>按关氛围规则的关卡号缓存（-1 = 未知，按默认全套氛围处理）。</summary>
         int _levelNumber = -1;
 
         /// <summary>
-        /// 全部关卡的环境色覆写（三关统一套第 1 关这一档）。
+        /// 全部关卡的环境色覆写（统一套第 1 关这一档）。
         ///
         /// 【为什么需要】战斗场景不跑 <c>applyPresetOnStart</c>（对齐调试关观感），
         /// 环境色走场景烘焙的深暖棕（ambientSkyColor #3C3834 → 线性 0.045）。
@@ -678,7 +667,7 @@ namespace PirateCrew.Ambient
         /// 单链下只剩"白顶 + 黑墙"，云台的体积感与棱线全丢（地图审计实拍确认）。
         /// 空中关给一个天空环境色（正午档 #9BABB8 × 0.85，本来就是设给"暗面亮度旋钮"
         /// 的那一档），背光面读作冷蓝灰而不是黑，同时保住"云是白的"裁决。
-        /// 三关统一；后续若要按地图区分，走 MapAtmosphere 层而不是各关手改。
+        /// 全关统一；后续若要按地图区分，走 MapAtmosphere 层而不是各关手改。
         /// </summary>
         void ApplyAmbientOverride()
         {
@@ -699,13 +688,6 @@ namespace PirateCrew.Ambient
 
         void SpawnCrabs(AmbientRandom rng)
         {
-            // 禁入关无滩涂：Build 晚于 ApplyLevelCrabRules 时在这里拦下（时序竞态的另一侧）。
-            if (!AmbientBudget.CrabsAllowedForLevel(_levelNumber))
-            {
-                global::PirateCrew.Core.Log.Info("[AmbientDirector] 关卡 " + _levelNumber + " 无滩涂：螃蟹不生成。");
-                return;
-            }
-
             int count = crabCount >= 0 ? crabCount : AmbientBudget.DefaultCrabs;
             count = Mathf.Clamp(count, 0, AmbientBudget.MaxCrabs);
 

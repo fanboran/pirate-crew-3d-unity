@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的七步收成一条有名字、有顺序、
+    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的六步收成一条有名字、有顺序、
     /// 可单独重跑的函数，链尾是折叠（场景 → `BattleRig.prefab` 的实例）。
     ///
     /// 【为什么把顺序写成代码】顺序是**真实的依赖**——每一步都读写上一步落在场景里的东西——
@@ -51,38 +51,34 @@ namespace PirateCrew.EditorTools
             new Step("① 重建 Battle 场景骨架（BattleSceneSetup.BuildAll）",
                 BattleSceneSetup.BuildAll),
 
-            // ② 空岛样板件摆入（第 2 关地面）。必须在 ① 之后：① 的 NewScene 会把它洗掉。
-            new Step("② 空岛样板件摆入（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter）",
-                FloatingIslandShowcaseMenu.PlaceIntoBattleCenter),
-
-            // ③ 场景套件烘焙（遍历套件注册表：烘件、写 kit、重建套件清单）。同样依赖 ① 的场景。
-            new Step("③ 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
+            // ② 场景套件烘焙（遍历套件注册表：烘件、写 kit、重建套件清单）。同样依赖 ① 的场景。
+            new Step("② 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
                 SceneArtBaker.BuildAll),
 
-            // ④ 场景资产总清单：把 SceneKit / WorldKit 的上游资产登记进清单资产（供运行时按名取用）。
-            new Step("④ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
+            // ③ 场景资产总清单：把 SceneKit 的上游资产登记进清单资产（供运行时按名取用）。
+            new Step("③ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
                 SceneAssetManifestBuilder.BuildAll),
 
-            // ⑤ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
+            // ④ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
             //    必须在 ① 之后（① 重建场景会洗掉这份接线）。
-            new Step("⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
+            new Step("④ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 
-            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
+            // ⑤ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
             //    BattleHud.interaction / WaterSimulationDriver.sunLight）。
             //    同样必须在 ① 之后。**注意**：整条资产管线重跑后若不跑本步，场景会缺这三条线；
             //    运行时的一次性 Find 兜底会掩盖缺陷（表现为"安静地多跑几次全场景查找"而不是报错），
             //    所以本步必须在链内。
-            new Step("⑥ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
+            new Step("⑤ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
 
-            // ⑦ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
+            // ⑥ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
             //    **必须是最后一步**：折叠之后任何往场景写字段的动作都会产生 Prefab 实例覆盖。
-            new Step("⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
+            new Step("⑥ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
                 ScenePrefabCollapse.CollapseBattle),
         };
 
         /// <summary>
-        /// 第 ⑥ 步的包装：<see cref="BattleLookupWiring.WireScene"/> 用"返回问题清单"报告成败，
+        /// 第 ⑤ 步的包装：<see cref="BattleLookupWiring.WireScene"/> 用"返回问题清单"报告成败，
         /// 这里把它转成"失败即抛"，管线才不会在接线缺失的情况下继续往下折场景。
         /// </summary>
         static void WireLookupsOrThrow()

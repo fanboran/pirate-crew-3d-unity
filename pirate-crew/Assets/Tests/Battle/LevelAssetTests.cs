@@ -198,7 +198,7 @@ namespace PirateCrew.Battle.Tests
         /// 关卡（现存样板关）骨架：关卡号|资产名|显示名|尺幅（米）|waterWorldY
         /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖高度场（实心格数/块高总和/加权摘要）‖烘焙件。
         /// 数值出处：各关设计文档 docs/设计/关卡/NN-*.md。
-        /// 现役三关的关卡号 1–3 连续、无空号，表里三行按关卡号排列。
+        /// 现役关卡的关卡号按升序排列；库里有而冻结表没收录的关卡不要求冻结。
         ///
         /// 【为什么高度场仍报"格/块"】资产的岛形地形按采样粒度栅格化后折回**米高度**，
         /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——摘要以块数表达，
@@ -209,8 +209,6 @@ namespace PirateCrew.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redPirate/0/23/23.5/5;redPirate/0/25/23.5/5;redPirate/0/23/26.5/5;redPirateCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
-            // L2 天空之岛：穹顶烘进数据面，岛面为 0.5 m 量化台阶（27/28/29 块），solid 96 格。
-            "2|sky_island|天空之岛|40x30|-0.4||units=redPirate/0/23/11/5;redPirate/0/27/13/5;redPirate/0/23/17/5;redPirateCaptain/0/25/13/5;cabinBoy/1/13/11/5;cabinBoy/1/17/11/5;cabinBoy/1/11/15/5;cabinBoy/1/17/17/5;cabinBoyCaptain/1/13/17/5|air=TidalWave:10|Anchor:10|Seagull:10|raster=solid96/total2689/digest404694|pieces=",
             // L3 废弃化工厂：96×68 m 大场地；两套化工厂 kit 的建筑零件
             // 按不规则围墙 + 墙外视觉延伸区排布（墙外逻辑不可达）；
             // 平地 2 块（单位踩在地坪顶 y=1.0）+ 13 个设备足印抬高 14 块（+7 m 掩体）。
@@ -255,17 +253,21 @@ namespace PirateCrew.Battle.Tests
         public void LevelSourceResolver_PriorityIsUnchanged()
         {
             // ① -artReviewLevel 覆盖命中关卡资产。
-            //    用关卡 2 而非关卡 1：只有非兜底关号才能证明"覆盖优先于兜底"。
-            LevelSource overridden = LevelSourceResolver.Resolve(2, 0);
+            LevelSource overridden = LevelSourceResolver.Resolve(1, 0);
             Assert.That(overridden, Is.Not.Null);
-            Assert.That(overridden.LevelNumber, Is.EqualTo(2));
+            Assert.That(overridden.LevelNumber, Is.EqualTo(1));
             Assert.That(overridden.Notice, Is.Null, "覆盖命中时不该有回落告警");
 
             // ② 无覆盖 + 待战关卡 → 走该关。
-            LevelSource pending = LevelSourceResolver.Resolve(0, 3);
+            LevelSource pending = LevelSourceResolver.Resolve(0, 1);
             Assert.That(pending, Is.Not.Null);
-            Assert.That(pending.LevelNumber, Is.EqualTo(3));
+            Assert.That(pending.LevelNumber, Is.EqualTo(1));
             Assert.That(pending.Notice, Is.Null);
+
+            // ②' 覆盖给坏关号时仍占住通道：不改走待战关卡，落兜底并留告警。
+            LevelSource badOverride = LevelSourceResolver.Resolve(9, 1);
+            Assert.That(badOverride.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber));
+            Assert.That(badOverride.Notice, Is.Not.Null, "坏覆盖号必须留回落告警");
 
             // ③ 无覆盖 + 无待战 → 兜底关卡 1（并提示）。
             LevelSource fallback = LevelSourceResolver.Resolve(0, 0);

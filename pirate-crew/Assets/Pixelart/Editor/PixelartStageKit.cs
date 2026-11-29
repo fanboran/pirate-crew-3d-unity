@@ -124,7 +124,7 @@ namespace PirateCrew.EditorTools
             // 取色优先 _BaseColor（URP Lit / PirateSurface 都写它），
             // 其次 _Color（内置着色器），最后 **_BaseColorA**——本仓的 `PirateCrew/PirateSurface`
             // 把三档色写成 `_BaseColorA/B/C`（`LowpolyStageBuilder.ColorOf` 的落点），
-            // 空岛的岩/草/土/石/木九个槽位都在这一档上（实测：只看 _BaseColor 时它们全部"取不到色"，
+            // 多材质槽整场件的岩/草/土/石/木九个槽位都在这一档上（实测：只看 _BaseColor 时它们全部"取不到色"，
             // 报错 9 行、材质一个都没换——这类"字段名选错⇒整类材质落空"是这一层的典型坑）。
             Color albedo;
             if (source.HasProperty(MaterialProps.BaseColor))

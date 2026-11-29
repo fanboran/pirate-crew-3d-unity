@@ -233,12 +233,11 @@ namespace PirateCrew.Tests
         static readonly string[] FrozenBattlePipelineSteps =
         {
             "① 重建 Battle 场景骨架（BattleSceneSetup.BuildAll）",
-            "② 空岛样板件摆入（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter）",
-            "③ 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
-            "④ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
-            "⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
-            "⑥ 运行期查找接线（BattleLookupWiring.WireScene）",
-            "⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
+            "② 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
+            "③ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
+            "④ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
+            "⑤ 运行期查找接线（BattleLookupWiring.WireScene）",
+            "⑥ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
         };
 
         static string[] ReadPipelineSteps()

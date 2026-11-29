@@ -249,7 +249,7 @@ namespace PirateCrew.ArtReview
             // （化工厂整件的几何明显偏在原点一侧）——按名义场地中心取景会把核心结构
             // 挤到图的一侧。这里以「本次实际换到平色材质的 renderer」的世界包围盒
             // （顶视 = XZ 投影）为内容实测：相机对准包围盒中心、覆盖包围盒（信箱适配）。
-            // 内容盒只收**陈设件**（本次实例化的烘焙件 + 空岛静态件）∩ 换材质成功者。
+            // 内容盒只收**陈设件**（本次实例化的烘焙件）∩ 换材质成功者。
             // 全场景/art 根粒度不可用：水面圆盘（bounds 615m）、SceneArt 根下的运行期水部件
             //（中心在场地外 z≈-16）会把联合包围盒撑爆、中心拉偏（实测 span 9998m / centerZ=-16）。
             var pieceRenderers = new HashSet<Renderer>(sceneArt.EnumeratePieceRenderers());

@@ -394,10 +394,9 @@ namespace PirateCrew.Battle
                 _teams[entry.TeamIndex].Add(pirate);
             }
 
-            // 按关氛围规则：空中关（云端/天空岛）的螃蟹是滩涂生物、出现在云侧读作噪点，
-            // 按关移除（规则本体在 AmbientBudget.CrabsAllowedForLevel，纯函数可无头测）。
+            // 把本局关卡号交给氛围层（水层装饰按关规则与日志用）。
             FindFirstObjectByType<global::PirateCrew.Ambient.AmbientDirector>()
-                ?.ApplyLevelCrabRules(LevelNumber);
+                ?.ApplyLevel(LevelNumber);
 
             _spawned = true;
         }
@@ -423,25 +422,17 @@ namespace PirateCrew.Battle
         /// 出生站面的世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，调用方叠加）。
         /// 优先级整块在 <see cref="Levels.SpawnGroundRules"/>（纯 C#，无头可测）：
         ///
-        ///   ① 数据优先——岛带逐格高度（v4 类体素，穹顶烘焙进 LevelData）时光栅化后的
-        ///      <see cref="Terrain"/> 即站面（blockWorldHeight 量化台阶，判定场与可见穹顶同源）；
-        ///   ② 穹顶兜底——数据缺失而空岛根激活（<see cref="RuntimeSceneArt.RebuildFor"/> 按关卡号
-        ///      开关，Awake 时序先于出生）时逐点贴 <see cref="FloatingIslandDome"/>
-        ///      （短期方案，保留为「场景有穹顶、资产没高度数据」窗口期的回退）；
-        ///   ③ 平顶兜底——逻辑高度场平顶；④ 基础地面。
+        ///   ① 数据优先——岛带逐格高度（v4 类体素）时光栅化后的 <see cref="Terrain"/> 即站面
+        ///      （blockWorldHeight 量化台阶属预期语义）；
+        ///   ② 平顶兜底——逻辑高度场平顶；③ 基础地面。
         /// </summary>
         float SpawnGroundWorldY(in SpawnPlanEntry entry)
         {
-            GameObject islandRoot = sceneArt != null ? sceneArt.SkyIslandRoot : null;
-            bool domeActive = islandRoot != null && islandRoot.activeInHierarchy;
-
             return Levels.SpawnGroundRules.GroundWorldY(
                 _source != null ? _source.Asset : null,
                 Terrain,
                 entry.WorldPosition.x, entry.WorldPosition.z,
-                entry.CellX, entry.CellY,
-                domeActive,
-                domeActive ? islandRoot.transform.position : Vector3.zero);
+                entry.CellX, entry.CellY);
         }
 
         /// <summary>取队伍（teamIndex 0/1）。</summary>

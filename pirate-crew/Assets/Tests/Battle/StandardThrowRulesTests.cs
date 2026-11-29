@@ -257,7 +257,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void PredictUntilImpact_HighIslandSurface14m_SettlesOnPlateau()
         {
-            // 85° 高抛弧顶约 15.9m，足以越过 14m 空岛地表并落在岛面上。
+            // 85° 高抛弧顶约 15.9m，足以越过 14m 高台地表并落在台面上。
             var p = new ThrowParams(0f, 85f, 1f);
             Vector3 origin = new Vector3(0f, StandardThrowRules.ThrowOriginHeight, 0f);
             Vector3 v0 = StandardThrowRules.LaunchVelocity(p);
@@ -272,7 +272,7 @@ namespace PirateCrew.Battle.Tests
                 groundSampler: (x, z) => z >= 2f ? 14f : LevelGeometry.GroundTopY);
 
             Assert.IsTrue(landed, "高抛在兜底步数内应落到 14m 岛面");
-            Assert.AreEqual(14f, islandImpact.y, 1e-3f, "落点应贴在 14m 空岛地表");
+            Assert.AreEqual(14f, islandImpact.y, 1e-3f, "落点应贴在 14m 高台地表");
             Assert.Less(islandImpact.z, flatImpact.z, "落到抬升岛面应缩短水平落点");
         }
 

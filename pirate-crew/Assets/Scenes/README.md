@@ -20,7 +20,7 @@
 | `MainMenu.unity` | `Editor/SceneSetup.cs` | `Prefabs/UI/MainMenuScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `CrewManagement.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/CrewManagementScreen.prefab` 实例 | 相机+ES+1 实例 |
-| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 七步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
+| **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 六步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
 | `UIShowcase.unity` | `Editor/UiShowcaseSceneSetup.cs` | 场景本体（相机 + `UiShowcaseBoot`，页面运行时自建） | 2 |
 
 > Battle 数字口径（可复现）：对象数 = Prefab YAML 的 `GameObject` 块数
@@ -37,19 +37,18 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 场景文件里仍然保留的、**不属于 Prefab** 的东西是场景级设置：`RenderSettings`（雾、环境光、
 天空盒）、`LightmapSettings`、`NavMeshSettings`、以及 `SceneRoots`。这些本来就必须在场景里。
 
-## 二、Battle 的装配链（七步，顺序是代码）
+## 二、Battle 的装配链（六步，顺序是代码）
 
-七步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
+六步都写在 `Assets/Editor/BattleScenePipeline.cs` 的 `Steps` 表里，**不靠文档背顺序**：
 
 | # | 步骤 | 为什么在这个位置 |
 | --- | --- | --- |
 | ① | `BattleSceneSetup.BuildAll` | `NewScene(EmptyScene)` 全量重建——它敢扔掉旧场景，因为后面每步都会把该补的补回来 |
-| ② | `FloatingIslandShowcaseMenu.PlaceIntoBattleCenter` | 空岛样板件（第 2 关地面）；在 ① 之后，否则被重建洗掉 |
-| ③ | `SceneArtBaker.BuildAll` | 场景套件烘焙：遍历套件注册表（`SceneKitBakeRegistry`，条目 = 挂 `SceneKitBaker` 特性的烘焙器）逐套烘件、写 kit、重建套件清单；任一套件失败则清单保持上一版 |
-| ④ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
-| ⑤ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后，否则被重建洗掉 |
-| ⑥ | `BattleLookupWiring.WireScene` | 运行期查找清退的三条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction` / `WaterSimulationDriver.sunLight`） |
-| ⑦ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
+| ② | `SceneArtBaker.BuildAll` | 场景套件烘焙：遍历套件注册表（`SceneKitBakeRegistry`，条目 = 挂 `SceneKitBaker` 特性的烘焙器）逐套烘件、写 kit、重建套件清单；任一套件失败则清单保持上一版 |
+| ③ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
+| ④ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后，否则被重建洗掉 |
+| ⑤ | `BattleLookupWiring.WireScene` | 运行期查找清退的三条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction` / `WaterSimulationDriver.sunLight`） |
+| ⑥ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
 
 ```bash
 U="F:/Unity/2022.3.62f1/Editor/Unity.exe"
@@ -113,12 +112,6 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 `BattleController` / `TurnManager` / `BattleInteraction` / `BattleCameraDriver` / `TrajectoryPreview` /
 `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
-
-### (a.5) 第 2 关的空岛地面（1 个根）
-
-`FloatingIslandShowcase`（多个按材质分组的子物体）由链内第 ② 步 `PlaceIntoBattleCenter` 摆入，
-并在同一处接给 `RuntimeSceneArt.skyIslandRoot`——**运行期由 `RuntimeSceneArt.RebuildFor` 按关卡号
-开关可见性（只有第 2 关激活）**，所以它进 Prefab 是正确的，不该当成「多出来的东西」删掉。
 
 ### (b) 按关卡参数定尺寸的几何（1 个根）
 

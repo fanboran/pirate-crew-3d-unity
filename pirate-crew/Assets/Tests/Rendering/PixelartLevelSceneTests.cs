@@ -17,7 +17,7 @@ namespace PirateCrew.Tests
     public class PixelartLevelSceneTests
     {
         /// <summary>可玩段的登记号（号 = 关卡号）。</summary>
-        static readonly int[] PlayableLevels = { 1, 2 };
+        static readonly int[] PlayableLevels = { 1 };
 
         /// <summary>美术试点段的登记号。</summary>
         static readonly int[] ArtPilotLevels = { 201, 202, 203 };

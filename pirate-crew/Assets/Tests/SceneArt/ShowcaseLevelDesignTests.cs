@@ -85,7 +85,7 @@ namespace PirateCrew.SceneArt.Tests
             switch (level)
             {
                 case 1: return 1;   // 云端漫步（教学）
-                default: return 5;  // 天空之岛 / 废弃化工厂 / 新增关卡默认同档
+                default: return 5;  // 新增关卡默认同档
             }
         }
 
@@ -114,47 +114,6 @@ namespace PirateCrew.SceneArt.Tests
             Assert.AreEqual(5, min, "最低云应为 5 块（y2.5 NW_Islet）");
             Assert.AreEqual(15, max, "最高云应为 15 块（y7.5 East 制高）");
             Assert.AreEqual(7, tiers.Count, "7 座云台应有 7 个高度档（2.5/3/4.5/5.5/6/6.5/7.5）；");
-        }
-
-        // ------------------------------------------------------------------
-        // L2 天空之岛：考核关尺度
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void L02_SkyIsland_DomeSteps_WithinThreeTiers()
-        {
-            // 穹顶已烘焙进 LevelData 逐格高度（v4 类体素）：岛面是 0.5 m 量化的穹顶台阶
-            // （27/28/29 块，y13.5–14.5）——判定场与可见穹顶同源，视觉零改动；
-            // 至少出现两档才证明「穹顶真的进了数据」。
-            HeightfieldGrid grid = ShowcaseLevels.BuildLogicGrid(2);
-            int solid = 0;
-            var tiers = new HashSet<int>();
-            ForEachSolid(grid, (blocks) =>
-            {
-                Assert.GreaterOrEqual(blocks, 27, "台阶不得低于 27 块（穹顶崖沿 13.3 → 量化 13.5）");
-                Assert.LessOrEqual(blocks, 29, "台阶不得高于 29 块（穹顶中心 14.65 → 量化 14.5）");
-                tiers.Add(blocks);
-                solid++;
-            });
-
-            Assert.GreaterOrEqual(solid, 36, "大岛面积 ≥9 人 ×4 格（出生点落位余量）");
-            Assert.GreaterOrEqual(tiers.Count, 2,
-                "岛面只有一档 = 逐格高度没生效（穹顶没烘进 LevelData，退回了平顶？）");
-        }
-
-        [Test]
-        public void L02_SkyIsland_FourVersusFive()
-        {
-            // 以少打多（设计文档 02-天空之岛 §4）：红 4 vs 蓝 5。
-            LevelData data = ShowcaseLevels.BuildLevelData(2).Value;
-            int red = 0, blue = 0;
-            for (int i = 0; i < data.Units.Count; i++)
-            {
-                if (data.Units[i].teamIndex == 0) red++;
-                else blue++;
-            }
-            Assert.AreEqual(4, red);
-            Assert.AreEqual(5, blue);
         }
 
         // ------------------------------------------------------------------

@@ -561,7 +561,7 @@ namespace PirateCrew.SceneArtBake
 
         /// <summary>
         /// 把所有平台簇底部按材质写入：<see cref="PlatformClusterKind.Ship"/> → 暗木（水线以下船板/龙骨），
-        /// 空岛 / 梯田岛 → 岩，使底部与既有材质组（DrawCall）合并。
+        /// 梯田岛 → 岩，使底部与既有材质组（DrawCall）合并。
         /// 【消费链现状】当前**没有生产调用方**（编辑器构建器 <c>SceneArtBuilder</c> 不存在）。
         /// 【去留待定】重新接线复用前，先跑 Showcase 出图验证底部收形与水线暗带的观感。
         /// 同时沿每个簇包络在**水线**处补一圈窄暗部（并入暗木/岩）与一条细泡沫线（并入 Foam 组）：
@@ -653,7 +653,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// **贴岛形轮廓**的收形锥（空岛 / 梯田岛）：取岛缘的每一条格边作为轮廓环 0，
+        /// **贴岛形轮廓**的收形锥（梯田岛）：取岛缘的每一条格边作为轮廓环 0，
         /// 再朝岛心逐环缩放（<see cref="IslandShellSettings.UndersideRings"/> 环）到锥尖。
         ///
         /// 【为什么用"轮廓环 + 逐环缩放"而不是"逐格小锥"】逐格锥会在相邻格之间留下裂缝
@@ -758,7 +758,7 @@ namespace PirateCrew.SceneArtBake
             // 末环封底：<see cref="IslandShellSettings.UndersideTipRatio"/> > 0 时末环不塌缩到点
             // （上面"收到一点"的三角形收口不走），岛底会留一圈环形洞——对每条岛缘边的末环段
             // 补一个法线朝下的扇面三角（扇心 = 锥尖轴心；相邻缘边共享缩放后的格角点，
-            // 逐边扇形拼成整圈封底，与 FloatingIslandComposer 收锥 AddFan(…, Vector3.down) 同口径）。
+            // 逐边扇形拼成整圈封底，与收锥时法线朝下的填锥同口径）。
             if (tipRatio > 1e-4f)
             {
                 Vector3 tipA = new Vector3(cx + (ax - cx) * tipRatio, tipY, cz + (az - cz) * tipRatio);

@@ -228,7 +228,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 该格地表世界 Y（基础地面 + **总**堆叠高度，总高 = 簇基准块数 + 簇内局部台阶块数）。
-        /// 【基准高度】用户裁决「每个空岛有不同悬浮基准高度」→ <see cref="PlatformClusterInfo.BaseHeight"/>
+        /// 【基准高度】用户裁决「每个悬浮平台有不同基准高度」→ <see cref="PlatformClusterInfo.BaseHeight"/>
         /// 在构造时被折进块高（见构造函数的换算注释），故本函数、<see cref="BlocksAt"/>、
         /// 碰撞方块与视觉壳**共用同一个口径**，不存在"视觉浮起来、碰撞还在地面"的错位。
         /// 【兼容口径】平台模式的水格（块 0）这里返回基础地面 <see cref="LevelGeometry.GroundTopY"/>；

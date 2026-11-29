@@ -5,7 +5,7 @@ namespace PirateCrew.SceneArt
 {
     /// <summary>
     /// 套件清单：全部 <see cref="LevelSceneKit"/> 的一张表，<c>RuntimeSceneArt</c> 只持有它这一个引用。
-    /// 装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）经 <c>SceneKitBakeRegistry</c> 重建；
+    /// 装配链第 ② 步（<c>SceneArtBaker.BuildAll</c>）经 <c>SceneKitBakeRegistry</c> 重建；
     /// 新增关卡时 kit 是新文件、本资产是生成物。
     /// </summary>
     public sealed class LevelSceneKitCatalog : ScriptableObject

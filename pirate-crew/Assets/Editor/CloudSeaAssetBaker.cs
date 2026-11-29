@@ -17,13 +17,13 @@ namespace PirateCrew.EditorTools
     /// PostLineToonLit），运行时实例化不二次换装。
     ///
     /// 【件怎么被关卡看见】本类只产出 prefab；类上的 <see cref="SceneKitBakerAttribute"/> 登记
-    /// 套件键 / 关卡号 / 件 id / prefab 路径，装配链第 ③ 步的套件注册表据此把 prefab 写进 kit 资产
+    /// 套件键 / 关卡号 / 件 id / prefab 路径，装配链第 ② 步的套件注册表据此把 prefab 写进 kit 资产
     /// （件 id → prefab），运行时经套件清单取用。第 ① 步只接线清单引用本身，与烘焙先后无关。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/烘焙/云端漫步场景件
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.CloudSeaAssetBaker.BuildAll
-    ///   注册表: 装配链第 ③ 步（<c>SceneArtBaker.BuildAll</c>）遍历套件时调本类的 <see cref="Bake"/>
+    ///   注册表: 装配链第 ② 步（<c>SceneArtBaker.BuildAll</c>）遍历套件时调本类的 <see cref="Bake"/>
     ///
     /// 【前置】两样必须先在，缺一会编译不过/报错退出：
     ///   ① <c>tools/blender/scene/cloudsea/assemble_cloudsea.py</c> 出库的
@@ -190,7 +190,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 烘云端漫步套件本体：材质换装 → 出 prefab → 挂运行时组件 → 硬门禁 → 保存后口径复检。
-        /// 由装配链第 ③ 步的套件注册表反射调用（<c>public static void Bake()</c> 是注册表契约）；
+        /// 由装配链第 ② 步的套件注册表反射调用（<c>public static void Bake()</c> 是注册表契约）；
         /// 任何门禁失败都抛出，注册表据此不重建套件清单。
         /// </summary>
         public static void Bake()

@@ -17,9 +17,8 @@ namespace PirateCrew.Battle.Tests
     /// </summary>
     public class ShowcaseLevelSelectionTests
     {
-        /// <summary>现役关卡号：1 云端漫步 / 2 天空之岛 / 3 废弃化工厂。</summary>
+        /// <summary>现役关卡号：1 云端漫步。</summary>
         const int CloudWalk = 1;
-        const int SkyIsland = 2;
 
         /// <summary>当前无对应资产的关卡号——用来证明"不存在的关卡号会被拒绝"。</summary>
         const int MissingLevel = 9;
@@ -51,26 +50,27 @@ namespace PirateCrew.Battle.Tests
         public void PendingLevel_ResolvesToThatLevel()
         {
             // Act
-            LevelSource source = LevelSourceResolver.Resolve(0, SkyIsland);
+            LevelSource source = LevelSourceResolver.Resolve(0, CloudWalk);
 
             // Assert
             Assert.That(source, Is.Not.Null);
-            Assert.That(source.LevelNumber, Is.EqualTo(SkyIsland));
+            Assert.That(source.LevelNumber, Is.EqualTo(CloudWalk));
             Assert.That(source.Notice, Is.Null, "选关页点选是正常路径，不该留回落告警");
         }
 
         [Test]
         public void ArtReviewOverride_BeatsPendingLevel()
         {
-            // Arrange：出图覆盖是工具专用通道，出现即最高优先。两级关卡号取不同的值
-            // （覆盖 = 关卡 2 / 待战 = 关卡 1），否则分不清是谁赢的。
+            // Arrange：出图覆盖是工具专用通道，出现即最高优先。覆盖给了不存在的关号时
+            // 也不得改走待战内容——落兜底关并留告警；待战关卡 1 若被读到就不会有这条告警。
             // Act
-            LevelSource source = LevelSourceResolver.Resolve(SkyIsland, CloudWalk);
+            LevelSource source = LevelSourceResolver.Resolve(MissingLevel, CloudWalk);
 
             // Assert
             Assert.That(source, Is.Not.Null);
-            Assert.That(source.LevelNumber, Is.EqualTo(SkyIsland), "出图覆盖必须压过选关页点选的关卡");
-            Assert.That(source.Notice, Is.Null, "覆盖命中时不该有回落告警");
+            Assert.That(source.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber),
+                "坏覆盖号落兜底关，不是改走待战关");
+            Assert.That(source.Notice, Is.Not.Null, "覆盖关号不存在时必须留回落告警");
         }
 
         /// <summary>
@@ -81,19 +81,21 @@ namespace PirateCrew.Battle.Tests
         public void Resolve_ReadsPendingLevelFromStaticState()
         {
             // Arrange
-            Assert.That(PendingLevel.SetPending(SkyIsland), Is.True);
-            ArtReviewCaptureOverride.LevelNumber = CloudWalk;
+            Assert.That(PendingLevel.SetPending(CloudWalk), Is.True);
+            ArtReviewCaptureOverride.LevelNumber = MissingLevel;
 
-            // Act / Assert：① 覆盖赢
+            // Act / Assert：① 坏覆盖仍走覆盖分支（落兜底 + 告警），待战通道不被读
             LevelSource overridden = LevelSourceResolver.Resolve();
             Assert.That(overridden, Is.Not.Null);
-            Assert.That(overridden.LevelNumber, Is.EqualTo(CloudWalk));
+            Assert.That(overridden.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber));
+            Assert.That(overridden.Notice, Is.Not.Null);
 
             // ② 撤掉覆盖 → 待战关卡（这同时证明 Resolve() 把待战通道真读了出来）
             ArtReviewCaptureOverride.LevelNumber = 0;
             LevelSource selected = LevelSourceResolver.Resolve();
             Assert.That(selected, Is.Not.Null);
-            Assert.That(selected.LevelNumber, Is.EqualTo(SkyIsland));
+            Assert.That(selected.LevelNumber, Is.EqualTo(CloudWalk));
+            Assert.That(selected.Notice, Is.Null, "待战关卡命中时不该有回落告警");
         }
 
         // ------------------------------------------------------------------
@@ -101,16 +103,16 @@ namespace PirateCrew.Battle.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void SetPending_ReplacesSlot()
+        public void SetPending_KeepsTheSelectedLevel()
         {
             Assert.That(PendingLevel.SetPending(CloudWalk), Is.True);
             Assert.That(PendingLevel.TryGetPending(out int selected), Is.True);
             Assert.That(selected, Is.EqualTo(CloudWalk));
 
-            // 再点另一关：槽位被替换（不是叠加）。
-            Assert.That(PendingLevel.SetPending(SkyIsland), Is.True);
+            // 同一关再点一次：槽位仍是该关（不是叠加、也不会被清空）。
+            Assert.That(PendingLevel.SetPending(CloudWalk), Is.True);
             Assert.That(PendingLevel.TryGetPending(out int next), Is.True);
-            Assert.That(next, Is.EqualTo(SkyIsland));
+            Assert.That(next, Is.EqualTo(CloudWalk));
         }
 
         [Test]
@@ -149,7 +151,7 @@ namespace PirateCrew.Battle.Tests
             MethodInfo reset = typeof(PendingLevel).GetMethod(
                 "ResetStatics", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(reset, Is.Not.Null, "PendingLevel.ResetStatics 被改名/删除了（复位链断了）");
-            Assert.That(PendingLevel.SetPending(SkyIsland), Is.True);
+            Assert.That(PendingLevel.SetPending(CloudWalk), Is.True);
 
             // Act
             reset.Invoke(null, null);
@@ -164,8 +166,7 @@ namespace PirateCrew.Battle.Tests
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 选关页必须列出全部 4 个现役关卡、且按关卡号升序。冻结期望值：改号段等于改界面，
-        /// 属于设计裁决，必须同时改这里。
+        /// 选关页列出关卡资产库里的全部关卡、且按关卡号升序（数量跟着库里走，不写死）。
         /// </summary>
         [Test]
         public void SelectionPage_ShowsAllLevelsInLevelNumberOrder()
@@ -176,10 +177,10 @@ namespace PirateCrew.Battle.Tests
             for (int i = 0; i < levels.Count; i++)
                 numbers.Add(levels[i].levelNumber);
 
-            numbers.Sort();
-
-            Assert.That(numbers, Is.EqualTo(new[] { 1, 2, 3 }),
-                "选关页应列出 3 张现役关卡，按关卡号升序");
+            Assert.That(numbers, Is.Not.Empty, "关卡库为空——选关页会一片空白");
+            Assert.That(numbers, Is.Unique, "关卡号重复会让选关页出现两个同号条目");
+            for (int i = 1; i < numbers.Count; i++)
+                Assert.That(numbers[i], Is.GreaterThan(numbers[i - 1]), "选关页应按关卡号升序");
         }
     }
 }

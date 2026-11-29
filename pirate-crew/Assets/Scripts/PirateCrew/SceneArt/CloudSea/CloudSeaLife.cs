@@ -46,7 +46,7 @@ namespace PirateCrew.SceneArt.CloudSea
     /// <see cref="System.Random"/>（<see cref="randomSeed"/> 播种，同 seed 同布局，不用全局的 UnityEngine.Random）。
     ///
     /// 【静态批合红线】被本组件驱动的 FBX 对象（生物 / 停栖鸥）**不可 isStatic**——静态批合的
-    /// 物体不响应 Transform（烘焙侧保证，同 <c>FloatingIslandDrift</c> 的口径）。
+    /// 物体不响应 Transform（烘焙侧保证，同运行时摆动画的口径）。
     ///
     /// 【开关生效时机】开关（水下生物 / 海鸥 / 停栖）只在 Start 读一次：运行中改值不建也不删，
     /// 要换布局改参数后重开场景。
