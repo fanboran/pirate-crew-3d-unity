@@ -30,6 +30,8 @@ namespace PirateCrew.EditorTools
     /// 【序列】<c>PC3D_CAPTURE_FRAMES=N</c> 逐帧抓世界层到 960×540 艺术画布；
     /// 配 <c>PC3D_CAPTURE_ZOOM_ANIM=&lt;峰值&gt;</c> 时每帧按 ease-in-out 连续改 z
     /// （前半 1→峰值、后半峰值→1），仍走同一个裁切 Blit，不叠 HUD。
+    /// 帧尺寸 960×540（1920×1080 放大结果最近邻缩 2 倍）；GIF 由 capture.sh 合成
+    /// （20 fps，超过 15 MB 自动减帧）。
     ///
     /// 【其余参数】<c>PC3D_CAPTURE_LEVEL</c> 换关、<c>PC3D_CAPTURE_HIDE</c> 隐藏对象、
     /// <c>PC3D_CAPTURE_CENTER=1 + CENTER_XZ=x,z + FOCUS_Y</c> 只把焦点平移到画面中央
@@ -509,10 +511,10 @@ namespace PirateCrew.EditorTools
 
         static void LogVariantTag()
         {
-            float z = FixedZoom();
+            float z = ZoomAnimPeak > 0f ? ZoomAnimPeak : FixedZoom();
             CropRect crop = PixelScaleContract.CropZoomRect(z, ReferenceWidth, ReferenceHeight);
             Debug.Log("[出图口径] 变体：" + VariantLabel()
-                + " / z=" + z.ToString("0.###")
+                + " / z=" + z.ToString("0.###") + (ZoomAnimPeak > 0f ? "（峰值）" : "")
                 + " / 裁切区 " + Mathf.RoundToInt(crop.Width) + "x" + Mathf.RoundToInt(crop.Height)
                 + " / 块 2z=" + (2f * z).ToString("0.###")
                 + " / 每艺术像素 0.0278 m");
@@ -567,6 +569,7 @@ namespace PirateCrew.EditorTools
         static int _seqIndex;
         static float _seqNextTime;
         static Texture2D _seqTex;
+        static Texture2D _seqTexZoom;
         static RenderTexture _rtSeq;
         static RenderTexture _rtZoomSeq;
         static readonly System.Text.StringBuilder _seqLog = new System.Text.StringBuilder();
@@ -578,7 +581,12 @@ namespace PirateCrew.EditorTools
             if (peak <= 1f || SeqFrames <= 1)
                 return FixedZoom();
             float t = index / (float)(SeqFrames - 1);
+            // 偶数帧时正中落在两帧之间：把中心半帧内都钉到峰值，保证真的到过 z=peak
+            // （也让 2z 在该帧是整数，得到 crisp 的等大像素块）。
+            float halfStep = 0.5f / (SeqFrames - 1);
             float phase = t < 0.5f ? t * 2f : (1f - t) * 2f;
+            if (Mathf.Abs(t - 0.5f) <= halfStep + 1e-5f)
+                phase = 1f;
             float ease = phase * phase * (3f - 2f * phase);   // smoothstep
             return 1f + (peak - 1f) * ease;
         }
@@ -603,15 +611,48 @@ namespace PirateCrew.EditorTools
             float z = SequenceZoom(_seqIndex);
             if (z > 1.0001f || ZoomAnimPeak > 0f || ZoomRequested)
             {
-                // 放大动画：2× 世界图裁切放大到 1920×1080，再最近邻缩到 960×540。
+                // 放大动画：先得到 1920×1080 的裁切放大图（与静帧同一个 Blit），
+                // 再按最近邻取每 2×2 的左上像素缩到 960×540。
                 if (_rtZoomSeq == null)
-                    _rtZoomSeq = new RenderTexture(ReferenceWidth, ReferenceHeight, 0, RenderTextureFormat.ARGB32);
-                PixelartCropZoom.Blit(_rt, _rtZoomSeq, z);
-                if (_rtSeq == null)
-                    _rtSeq = new RenderTexture(ReferenceCanvasWidth, ReferenceCanvasHeight, 0,
+                    _rtZoomSeq = new RenderTexture(ReferenceWidth, ReferenceHeight, 0,
                         RenderTextureFormat.ARGB32);
-                _rtZoomSeq.filterMode = FilterMode.Point;
-                Graphics.Blit(_rtZoomSeq, _rtSeq);
+                PixelartCropZoom.Blit(_rt, _rtZoomSeq, z);
+
+                RenderTexture.active = _rtZoomSeq;
+                if (_seqTexZoom == null)
+                    _seqTexZoom = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
+                _seqTexZoom.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
+                _seqTexZoom.Apply();
+                RenderTexture.active = null;
+
+                if (_seqTex == null)
+                    _seqTex = new Texture2D(ReferenceCanvasWidth, ReferenceCanvasHeight, TextureFormat.RGB24, false);
+                Color32[] src = _seqTexZoom.GetPixels32();
+                var dst = new Color32[ReferenceCanvasWidth * ReferenceCanvasHeight];
+                for (int y = 0; y < ReferenceCanvasHeight; y++)
+                {
+                    int srcRow = y * 2 * ReferenceWidth;
+                    int dstRow = y * ReferenceCanvasWidth;
+                    for (int x = 0; x < ReferenceCanvasWidth; x++)
+                        dst[dstRow + x] = src[srcRow + x * 2];
+                }
+                _seqTex.SetPixels32(dst);
+                _seqTex.Apply();
+                File.WriteAllBytes(Path.Combine(OutputDir, "frame_" + _seqIndex.ToString("D4") + ".png"),
+                    _seqTex.EncodeToPNG());
+                // 动画按帧号排 20 fps（每帧本身耗时 0.3 s，用真实时间戳会把 GIF 拉成 12 s）。
+                _seqLog.Append(_seqIndex).Append(' ')
+                    .Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
+                _seqIndex++;
+                _seqLeft--;
+                _seqNextTime = Mathf.Max(_seqNextTime + 1f / SeqFps, Time.time);
+                if (_seqLeft == 0)
+                {
+                    File.WriteAllText(Path.Combine(OutputDir, "frames.txt"), _seqLog.ToString());
+                    Debug.Log("[BattleHudScreenshot] 序列帧完成：" + _seqIndex + " 帧，最后时刻 "
+                        + Time.time.ToString("F2") + " s → " + OutputDir);
+                }
+                return;
             }
             else
             {
@@ -805,6 +846,11 @@ namespace PirateCrew.EditorTools
             {
                 Object.DestroyImmediate(_seqTex);
                 _seqTex = null;
+            }
+            if (_seqTexZoom != null)
+            {
+                Object.DestroyImmediate(_seqTexZoom);
+                _seqTexZoom = null;
             }
             if (_rtSeq != null)
             {

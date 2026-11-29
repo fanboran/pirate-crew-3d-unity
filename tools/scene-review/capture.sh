@@ -158,10 +158,33 @@ SHADER_ERRORS="$(grep -c 'Shader error' "$LOG" 2>/dev/null || true)"
 FILES="$(ls "$ROOT/$OUT" 2>/dev/null | wc -l)"
 to_win() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 
+# 连续放大缩小动画：序列帧抓完后合成 GIF（20 fps；文件 >15 MB 自动减帧）。
+GIF=""
+if [ "$RC" -eq 0 ] && [ -n "${PC3D_CAPTURE_ZOOM_ANIM:-}" ]; then
+  GIF="$ROOT/$OUT/$NAME.gif"
+  if python -c 'import PIL' >/dev/null 2>&1; then
+    python "$ROOT/tools/scene-review/make_gif.py" "$ROOT/$OUT" "$GIF" >/dev/null 2>&1 || true
+    if [ -f "$GIF" ]; then
+      SIZE="$(stat -c%s "$GIF" 2>/dev/null || echo 0)"
+      MAX=$((15 * 1024 * 1024))
+      FRAME_FILES="$(ls "$ROOT/$OUT"/frame_*.png 2>/dev/null | wc -l)"
+      KEEP=$((FRAME_FILES > 0 ? FRAME_FILES : 1))
+      while [ "$SIZE" -gt "$MAX" ] && [ "$KEEP" -gt 8 ]; do
+        KEEP=$((KEEP * 2 / 3))
+        python "$ROOT/tools/scene-review/make_gif.py" "$ROOT/$OUT" "$GIF" --max-frames "$KEEP" >/dev/null 2>&1 || true
+        SIZE="$(stat -c%s "$GIF" 2>/dev/null || echo 0)"
+      done
+    fi
+  else
+    echo "⚠ 未安装 Pillow，跳过 GIF 合成（帧仍在 $OUT）"
+  fi
+fi
+
 echo "== capture.sh 结果 =="
 echo "模式: $MODE  名字: $NAME  目录: $OUT"
 echo "Unity 退出码: $RC  产物文件数: $FILES  Shader error: $SHADER_ERRORS"
 echo "产物: $(to_win "$ROOT/$OUT")"
+[ -n "$GIF" ] && echo "GIF: $(to_win "$GIF") ($(stat -c%s "$GIF" 2>/dev/null || echo 0) bytes)"
 echo "日志: $(to_win "$LOG")"
 if [ "$RC" -ne 0 ] || [ "$SHADER_ERRORS" -gt 0 ]; then
   echo "-- 异常摘要（前 12 条）--"
