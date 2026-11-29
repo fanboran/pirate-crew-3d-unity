@@ -123,7 +123,7 @@ class Mesher(object):
         return Matrix.Translation(Vector(at)) @ rot @ Matrix.Diagonal(Vector(scale).to_4d())
 
     def add(self, local_verts, local_faces, at=(0, 0, 0), rz=0.0, ry=0.0, rx=0.0,
-            mat="Kit_ConcreteMid", smooth=False, scale=(1.0, 1.0, 1.0),
+            mat="Kit_RockMid", smooth=False, scale=(1.0, 1.0, 1.0),
             smooth_faces=None, aux=None):
         """把一段局部顶点/面按变换并进累加器。smooth_faces = 需要平滑的局部面序号集合。
 
@@ -149,7 +149,7 @@ class Mesher(object):
         return len(self.verts), len(self.faces), tris
 
     # -- 基本体 -------------------------------------------------------------
-    def box(self, size, at=(0, 0, 0), rz=0.0, ry=0.0, rx=0.0, mat="Kit_ConcreteMid",
+    def box(self, size, at=(0, 0, 0), rz=0.0, ry=0.0, rx=0.0, mat="Kit_RockMid",
             smooth=False):
         """长方体。at = **底面中心**（z 向上长 size[2]）。"""
         sx, sy, sz = size
@@ -166,7 +166,7 @@ class Mesher(object):
         return self.box(size, at2, **kw)
 
     def cyl(self, r, h, at=(0, 0, 0), seg=16, r_top=None, rz=0.0, ry=0.0, rx=0.0,
-            mat="Kit_SteelPale", smooth=True, base_r=None):
+            mat="Kit_Iron", smooth=True, base_r=None):
         """圆柱/圆台。at = **底面中心**，向 +Z 长 h；r_top 给圆台（顶半径）。
 
         smooth 只作用于侧面（端盖保持平直，法线才对）。
@@ -189,7 +189,7 @@ class Mesher(object):
         f.append(tuple(range(seg, seg * 2)))
         return self.add(v, f, at, rz, ry, rx, mat, smooth, smooth_faces=set(sf))
 
-    def revolve(self, profile, at=(0, 0, 0), seg=24, rz=0.0, mat="Kit_SteelPale",
+    def revolve(self, profile, at=(0, 0, 0), seg=24, rz=0.0, mat="Kit_Iron",
                 smooth=True, caps=True):
         """旋转体（母线绕本地 Z 轴）。profile = [(r, z), ...] 从下往上给。
 
@@ -234,7 +234,7 @@ class Mesher(object):
         return self.add(v, f, at, 0.0, 0.0, 0.0, mat, smooth, smooth_faces=set(sf))
 
     def sphere(self, r, at=(0, 0, 0), seg=24, rings=12, z_lo=-1.0, z_hi=1.0,
-               mat="Kit_SteelPale", smooth=True):
+               mat="Kit_Iron", smooth=True):
         """球/球带。at = **球心**；z_lo/z_hi = 相对半径的上下限（-1~1，可切球冠）。"""
         seg = max(int(seg), 16)
         rings = max(int(rings), 10)
@@ -275,7 +275,7 @@ class Mesher(object):
                     sf.append(len(f) - 1)
         return self.add(v, f, at, 0.0, 0.0, 0.0, mat, smooth, smooth_faces=set(sf))
 
-    def poly_extrude(self, pts2d, z0, z1, at=(0, 0, 0), rz=0.0, mat="Kit_Rust", smooth=False):
+    def poly_extrude(self, pts2d, z0, z1, at=(0, 0, 0), rz=0.0, mat="Kit_Iron", smooth=False):
         """把 XY 平面上的**凸/凹多边形**沿 Z 挤出（z0→z1）：工字钢、角钢、异形板都用它。
 
         pts2d 建议逆时针给（法线朝向由收工时的 recalc 统一修，不用自己管）。
@@ -288,7 +288,7 @@ class Mesher(object):
             f.append((i, j, n + j, n + i))
         return self.add(v, f, at, rz, 0.0, 0.0, mat, smooth)
 
-    def extrude_along(self, pts2d, a, b, mat="Kit_Rust", smooth=False, roll=0.0):
+    def extrude_along(self, pts2d, a, b, mat="Kit_Iron", smooth=False, roll=0.0):
         """把 XY 剖面沿 a→b 方向挤出（任意朝向的梁/管件）：局部 Z 轴对齐 a→b。"""
         a, b = Vector(a), Vector(b)
         d = (b - a)
@@ -313,7 +313,7 @@ class Mesher(object):
             self.face_mat.append(mat)
             self.face_smooth.append(smooth)
 
-    def tube(self, points, r, at=(0, 0, 0), seg=10, r_end=None, mat="Kit_SteelPale",
+    def tube(self, points, r, at=(0, 0, 0), seg=10, r_end=None, mat="Kit_Iron",
              caps=True, smooth=True, up=(0, 0, 1)):
         """折线管道：points = [(x,y,z), ...]（本地系）；转角按相邻段方向**斜接**。
 
@@ -356,13 +356,13 @@ class Mesher(object):
         return self.add(v, f, at, 0.0, 0.0, 0.0, mat, smooth, smooth_faces=set(sf))
 
     # -- 工业件（高频组合，省得各分件重复造轮子）-----------------------------
-    def member(self, a, b, w, t=None, mat="Kit_Rust", smooth=False, roll=0.0):
+    def member(self, a, b, w, t=None, mat="Kit_Iron", smooth=False, roll=0.0):
         """方钢构件：a→b 之间一根矩形截面型钢（w=宽，t=厚，缺省 t=w）。"""
         t = w if t is None else t
         pts = [(-w / 2, -t / 2), (w / 2, -t / 2), (w / 2, t / 2), (-w / 2, t / 2)]
         self.extrude_along(pts, a, b, mat=mat, smooth=smooth, roll=roll)
 
-    def ibeam(self, a, b, h=0.4, w=0.22, tf=0.05, tw=0.035, mat="Kit_SteelBlue",
+    def ibeam(self, a, b, h=0.4, w=0.22, tf=0.05, tw=0.035, mat="Kit_Iron",
               smooth=False, roll=0.0):
         """工字钢：a→b 一根（框架塔/管廊的主角）。"""
         hh, hw = h / 2.0, w / 2.0
@@ -371,12 +371,12 @@ class Mesher(object):
                (-tw / 2, -hh + tf), (-hw, -hh + tf)]
         self.extrude_along(pts, a, b, mat=mat, smooth=smooth, roll=roll)
 
-    def pipe_member(self, a, b, r=0.08, seg=10, mat="Kit_SteelPale"):
+    def pipe_member(self, a, b, r=0.08, seg=10, mat="Kit_Iron"):
         """两点之间的圆管（斜撑/拉杆/细管）。"""
         self.tube([a, b], r, seg=seg, mat=mat)
 
     def ladder(self, at=(0, 0, 0), h=6.0, w=0.5, r=0.03, rung_step=0.32, rz=0.0,
-               mat="Kit_Rust", cage=False, cage_r=0.34):
+               mat="Kit_Iron", cage=False, cage_r=0.34):
         """竖直爬梯（工业塔器必备）：两根边梁 + 踏棍，cage=True 加安全笼圈。"""
         mtx = Matrix.Rotation(rz, 4, "Z")
         for side in (-1, 1):
@@ -402,7 +402,7 @@ class Mesher(object):
                 z += step
 
     def railing(self, points, h=1.1, at=(0, 0, 0), rz=0.0, post_step=2.0, r_top=0.035,
-                r_mid=0.025, mat="Kit_Rust", mid_rail=True):
+                r_mid=0.025, mat="Kit_Iron", mid_rail=True):
         """沿折线的一排栏杆：立柱 + 上下横杆（平台/走道/屋顶女儿墙上的主角）。"""
         mtx = Matrix.Rotation(rz, 4, "Z")
         pts = [Vector((p[0], p[1], 0.0)) for p in points]        # 只需 XY，高度由 h 定
@@ -427,7 +427,7 @@ class Mesher(object):
                 self.pipe_member((mtx @ a) + Vector(at), (mtx @ b) + Vector(at),
                                  r=r_top if rr == h else r_mid, seg=6, mat=mat)
 
-    def platform(self, size, z, at=(0, 0, 0), thick=0.08, mat="Kit_Rust",
+    def platform(self, size, z, at=(0, 0, 0), thick=0.08, mat="Kit_Iron",
                  rail_h=1.1, rail_sides="nesw", rail_mat=None, toeboard=True):
         """操作平台：格栅板 + 四面（可选）栏杆 + 踢脚板。at = 平台中心的地面投影。"""
         w, d = size
@@ -451,7 +451,7 @@ class Mesher(object):
         if "e" in rail_sides:
             self.railing([(ox + w, oy), (ox + w, oy + d)], h=rail_h, at=(0, 0, z), mat=rail_mat)
 
-    def flange(self, r, at=(0, 0, 0), thick=0.06, bolts=8, mat="Kit_Rust",
+    def flange(self, r, at=(0, 0, 0), thick=0.06, bolts=8, mat="Kit_Iron",
                bolt_mat=None, rz=0.0):
         """法兰盘（r=管外径，盘半径取 1.45r）+ 螺栓头一圈。"""
         bolt_mat = bolt_mat or mat
@@ -464,8 +464,8 @@ class Mesher(object):
                      seg=6, mat=bolt_mat)
         return rf
 
-    def stairs(self, at=(0, 0, 0), h=3.0, w=1.0, run=3.2, rz=0.0, mat="Kit_Rust",
-               rail_mat="Kit_Rust", rail=True, steps=None):
+    def stairs(self, at=(0, 0, 0), h=3.0, w=1.0, run=3.2, rz=0.0, mat="Kit_Iron",
+               rail_mat="Kit_Iron", rail=True, steps=None):
         """直跑楼梯：踏步 + 两侧斜梁 +（可选）扶手。at = 梯段**底端**地面中心，向 +Y 上行。"""
         steps = steps or max(3, int(round(h / 0.22)))
         mtx = Matrix.Rotation(rz, 4, "Z")
@@ -497,7 +497,7 @@ class Mesher(object):
                                 (at[0] + p.x, at[1] + p.y, p.z + 1.0), 0.06, 0.06, mat=rail_mat)
         return lng if rail else None
 
-    def grating(self, size, at=(0, 0, 0), thick=0.05, bar=0.05, mat="Kit_Rust",
+    def grating(self, size, at=(0, 0, 0), thick=0.05, bar=0.05, mat="Kit_Iron",
                 direction="x"):
         """格栅平台板：面板 + 单向密铺筋条（视觉近似，便宜且读得出"格栅"）。
 
@@ -516,7 +516,7 @@ class Mesher(object):
                 self.box((bar, d, bar), (at[0] - w / 2 + w * i / n, at[1], at[2] + thick),
                          mat=mat)
 
-    def tank_shell(self, r, h, at=(0, 0, 0), seg=32, mat="Kit_SteelPale", rings=4,
+    def tank_shell(self, r, h, at=(0, 0, 0), seg=32, mat="Kit_Iron", rings=4,
                    ditch=True, dome="both", mat_band=None, band_h=0.35, smooth=True):
         """立式储罐壳体：带加强环的圆筒 + 上下封头（ellipsoid 近似）。"""
         prof = []
@@ -534,7 +534,7 @@ class Mesher(object):
             prof.append((0.0, h + 0.06 * h))
         self.revolve(prof, at=at, seg=seg, mat=mat, smooth=smooth)
         if ditch:
-            mat_band = mat_band or "Kit_RustDark"
+            mat_band = mat_band or "Kit_Iron"
             for i in range(1, rings + 1):
                 z = h * i / float(rings + 1)
                 self.revolve([(r * 0.995, z - band_h / 2), (r * 1.01, z - band_h / 2),
@@ -733,7 +733,7 @@ def preview(objects, out_path, cam=(34, -34, 18), target=(0, 0, 5), res=(640, 40
     tmp = []
     if floor:
         m = Mesher()
-        m.box((400, 400, 0.02), at=(-200, -200, -0.02), mat="Kit_ConcreteMid")
+        m.box((400, 400, 0.02), at=(-200, -200, -0.02), mat="Kit_RockMid")
         tmp.append(m.to_object("_kit_floor"))
     if sun:
         tmp.append(add_sun())

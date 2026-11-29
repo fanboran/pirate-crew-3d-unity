@@ -56,7 +56,7 @@ POLY_BUDGETS = {
 #    板管色、本表管 roughness 等材质参数）。表项按（域, 槽 id）声明，导入时解析成
 #    原始 {"hex", "roughness"} 形状 —— kit 脚本照旧 ST.slot(name)["hex"]，不感知拆分。
 #    · domain "core"                 = 共享核心板（跨关共用：墨线/金属/布缆/点缀/远景…）
-#    · domain "caribbean"/"chemplant" = 域板（palette_<域>.json，每关/每生物群系的地形风格档）
+#    · domain "caribbean" = 域板（palette_<域>.json，每关/每生物群系的地形风格档）
 #    标【板外】的槽尚未入板，暂留字面值；要收编先在共享核心板登记槽位。
 #    标【提】的槽为提案槽，Unity 侧表需同步扩展。
 # ---------------------------------------------------------------------------
@@ -111,38 +111,6 @@ _SLOT_DECLS = {
     # 特殊【提】—— 共享核心板 ACCENT 族
     "Kit_Ember":      {"domain": "core", "slot": "EMBER", "roughness": 0.90},   # 篝火余烬亮色
     "Kit_Coral":      {"domain": "core", "slot": "CORAL", "roughness": 0.70},   # 珊瑚/贝彩点缀
-    # 工业/废弃【提】——第三样板关「废弃化工厂」用（kit: tools/blender/scene/chemplant/）
-    # —— 化工厂域板 CONCRETE/RUST/STEEL/GLASS/PAINT 族
-    "Kit_ConcreteLight": {"domain": "chemplant", "slot": "CONCRETE_LIGHT", "roughness": 0.84},
-    "Kit_ConcreteMid":   {"domain": "chemplant", "slot": "CONCRETE_MID", "roughness": 0.84},
-    "Kit_ConcreteDark":  {"domain": "chemplant", "slot": "CONCRETE_DARK", "roughness": 0.84},
-    "Kit_Rust":          {"domain": "chemplant", "slot": "RUST_LIGHT", "roughness": 0.86},
-    "Kit_RustDark":      {"domain": "chemplant", "slot": "RUST_DARK", "roughness": 0.88},
-    "Kit_SteelBlue":     {"domain": "chemplant", "slot": "STEEL_DARK", "roughness": 0.62},
-    "Kit_SteelPale":     {"domain": "chemplant", "slot": "STEEL_LIGHT", "roughness": 0.60},
-    "Kit_GlassDark":     {"domain": "chemplant", "slot": "GLASS_DARK", "roughness": 0.35},
-    "Kit_PaintYellow":   {"domain": "chemplant", "slot": "PAINT_YELLOW", "roughness": 0.66},
-    # 场地/植被族（休闲化重定的浅沙/草地/苔藓/沥青/浅水/树冠）
-    "Kit_CpSand":        {"domain": "chemplant", "slot": "GROUND_SAND", "roughness": 0.82},
-    "Kit_CpGrass":       {"domain": "chemplant", "slot": "GROUND_GRASS", "roughness": 0.86},
-    "Kit_CpMoss":        {"domain": "chemplant", "slot": "MOSS", "roughness": 0.86},
-    "Kit_CpAsphalt":     {"domain": "chemplant", "slot": "ASPHALT", "roughness": 0.80},
-    "Kit_CpWater":       {"domain": "chemplant", "slot": "PUDDLE", "roughness": 0.35},
-    "Kit_CpFoliageLight": {"domain": "chemplant", "slot": "FOLIAGE_LIGHT", "roughness": 0.86},
-    "Kit_CpFoliageMid":  {"domain": "chemplant", "slot": "FOLIAGE_MID", "roughness": 0.86},
-    "Kit_CpFoliageDark": {"domain": "chemplant", "slot": "FOLIAGE_DARK", "roughness": 0.86},
-    # 远景空气透视三档（越远越灰绿、越接近天光；近景不用）。加进树线/远山/远厂房，
-    # 让 232×186 m 的场外从"一整片平绿"退成有纵深的层。
-    "Kit_CpFoliageFar":  {"domain": "chemplant", "slot": "FOLIAGE_FAR", "roughness": 0.90},
-    "Kit_CpGrassFar":    {"domain": "chemplant", "slot": "GRASS_FAR", "roughness": 0.90},
-    "Kit_CpHaze":        {"domain": "chemplant", "slot": "HAZE", "roughness": 0.95},
-    # 地面平贴细节（泥/苔/湿痕/水膜）——像素路径关闭描边：
-    # 平贴片有自己独立的轮廓，开描边会被读成“贴纸”；它们靠颜色与下垫面区分。
-    "Kit_DecSoil":       {"domain": "chemplant", "slot": "GROUND_SAND", "roughness": 0.82},
-    "Kit_DecGrass":      {"domain": "chemplant", "slot": "GROUND_GRASS", "roughness": 0.86},
-    "Kit_DecMoss":       {"domain": "chemplant", "slot": "MOSS", "roughness": 0.86},
-    "Kit_DecWet":        {"domain": "chemplant", "slot": "WET_SAND", "roughness": 0.60},
-    "Kit_DecWater":      {"domain": "chemplant", "slot": "PUDDLE", "roughness": 0.35},
     # 远景剪影（SceneArtPalette.cs:85-91；近→远两级 + 云/远帆）—— 共享核心板 FARFIELD 族
     "Kit_FarNear":    {"domain": "core", "slot": "FAR_NEAR", "roughness": 1.00},
     "Kit_FarFar":     {"domain": "core", "slot": "FAR_FAR", "roughness": 1.00},
