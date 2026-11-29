@@ -343,9 +343,6 @@ namespace PirateCrew.ArtReview
             };
         }
 
-        /// <summary>化工厂单文件版取景行的场景名（美术试点段里唯一需要整场总览的一行，场地 68×48 m）。</summary>
-        const string ChemPlantSingleSceneName = "PixelartChemPlant";
-
         /// <summary>
         /// 关卡档位表（真实内容）：三档取景 + 一张抖动态，档位名前缀 = `pl<关卡号>`。
         ///
@@ -371,23 +368,6 @@ namespace PirateCrew.ArtReview
                     (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
                     (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
                     (p + "-overview",    view.Target.x * 2f * 0.85f, 1.0f, -1, 0f),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
-                };
-            }
-
-            // 【化工厂单文件版多一张整场总览】这行场地 68×48 m，是样板关竞技场（40×30）的 2.7 倍，
-            // wide 的 32 m 可见高只盖住约三分之一——判"整场观感"不够用。它又**没有玩法数据**
-            // （美术试点，内容是一件手作总装件），不受"人物为锚、横向比观感"那条口径的约束，
-            // 故单开一张：可见高 58 m ≈ 0.85 × 场地长边（68 m），整场地进画面。
-            // 场地尺度出处：tools/blender/scene/chemplant/README.md 的 STAT 实测表。
-            if (view.SceneName == ChemPlantSingleSceneName)
-            {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
-                    (p + "-overview",    58f,                     1.0f, -1, 0f),
                     (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
                 };
             }

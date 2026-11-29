@@ -21,7 +21,7 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void TryFindPiece_HitsByLevelAndPieceId()
         {
-            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(3, "chem_plant", 4) };
+            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(3, "third_kit", 4) };
             SceneKitPieceBinding binding;
 
             Assert.That(LevelSceneKitRules.TryFindPiece(kits, 3, 4, out binding), Is.True);
@@ -60,7 +60,7 @@ namespace PirateCrew.SceneArt.Tests
         [Test]
         public void Problems_CleanList_IsEmpty()
         {
-            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "other_kit", 1), Kit(3, "chem_plant", 4) };
+            var kits = new List<LevelSceneKitData> { Kit(1, "cloud_walk", 1), Kit(2, "other_kit", 1), Kit(3, "third_kit", 4) };
 
             Assert.That(LevelSceneKitRules.Problems(kits), Is.Empty);
         }

@@ -77,8 +77,8 @@ namespace PirateCrew.EditorTools.BuildSystem
         /// 关卡像素化试点场景（取景表的全部行：可玩关卡试点 + 美术试点）：开发/测试专用，**不进发行包**。
         /// 名字与顺序取自 <see cref="PixelartLevelScene.All"/>（唯一真源，本文件不手抄）——
         /// 取景表加一行就自动进本表。它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，
-        /// 装配器按用途分：可玩段走 <c>PixelartLevelPilotSetup</c>，美术试点走各自的
-        /// <c>PixelartChemPlant*Setup</c>；只影响观感裁决与宣传图，不影响主战斗场景。
+        /// 装配器按用途分：可玩段走 <c>PixelartLevelPilotSetup</c>，美术试点段按各行的装配器登记；
+        /// 只影响观感裁决与宣传图，不影响主战斗场景。
         /// 【世界图试点场景】关卡 101–108 的世界图已删除待重做；重做时在取景表补行即可自动进入本表
         /// （出图链按场景名 LoadScene，必须进**播放器**场景集）。
         /// </summary>

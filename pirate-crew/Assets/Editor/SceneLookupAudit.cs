@@ -332,40 +332,6 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "PirateCrew/ArtReview/OrbitRunner.cs",
-                Token = "FindObjectOfType<BattleCameraDriver>",
-                LineAtRegistration = 35,
-                Kind = Kind.Tool,
-                Reason = "离线环绕出图工具路径（原 ChemPlantOrbitCapture 的嵌套载体提为顶级）：接管任意跑起来的"
-                         + "战斗场景的跟随相机，拍完自动退出，接管对象没有持有者可以注入。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
-                Path = "PirateCrew/ArtReview/OrbitRunner.cs",
-                Token = "GameObject.Find",
-                LineAtRegistration = 84,
-                Kind = Kind.Tool,
-                Reason = "离线环绕出图工具路径：按名字找关卡陈设件实例算环绕中心（候选名写死在工具里），"
-                         + "陈设件由运行时装配器实例化，工具侧拿不到显式引用。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
-                Path = "PirateCrew/ArtReview/OrbitRunner.cs",
-                Token = "FindObjectOfType<BattleTerrainView>",
-                LineAtRegistration = 104,
-                Kind = Kind.Tool,
-                Reason = "离线环绕出图工具路径：陈设件缺失时退用地形碰撞盒算环绕中心的兜底。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
-                Path = "PirateCrew/ArtReview/OrbitRunner.cs",
-                Token = "Camera.main",
-                LineAtRegistration = 44,
-                Kind = Kind.Tool,
-                Reason = "离线环绕出图工具路径：接管场景主相机摆机位出图（拍完 Application.Quit）。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
                 Path = "PirateCrew/ArtReview/MinimapTopViewCapture.cs",
                 Token = "FindObjectsOfType<Renderer>",
                 LineAtRegistration = 205,
@@ -377,9 +343,9 @@ namespace PirateCrew.EditorTools
             {
                 Path = "PirateCrew/Battle/BattleController.cs",
                 Token = "FindFirstObjectByType<global::PirateCrew.Ambient.AmbientDirector>",
-                LineAtRegistration = 401,
+                LineAtRegistration = 398,
                 Kind = Kind.Runtime,
-                Reason = "**按关氛围规则**（云端漫步的螃蟹/水层装饰开关）：AmbientDirector 由 BattleSceneSetup "
+                Reason = "**按关氛围规则**（水层装饰开关）：AmbientDirector 由 BattleSceneSetup "
                          + "装配在 SceneArt 根上、不在 BattleController 的序列化字段里；这是开局一次性的"
                          + "规则下发，不是逐帧查找。可选组件缺失时合法跳过。",
             },

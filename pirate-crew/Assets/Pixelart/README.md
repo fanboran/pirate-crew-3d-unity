@@ -60,7 +60,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
   -executeMethod PirateCrew.EditorTools.PixelartScenesRebuild.FromCommandLine -logFile -
 ```
 
-化工厂试点、合并版、角色探针场、几何标定场、资产特写场各有独立装配器：编辑器菜单
+角色探针场、几何标定场、资产特写场各有独立装配器：编辑器菜单
 `PirateCrew/Pixelart/…` 或 `PirateCrew/像素探针/…`，也可用同名 `-executeMethod …BuildAll`。
 它们不在 `PixelartScenesRebuild` 的范围内，改了共用件后按需逐个重跑。
 

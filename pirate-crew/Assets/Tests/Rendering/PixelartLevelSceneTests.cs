@@ -19,9 +19,6 @@ namespace PirateCrew.Tests
         /// <summary>可玩段的登记号（号 = 关卡号）。</summary>
         static readonly int[] PlayableLevels = { 1 };
 
-        /// <summary>美术试点段的登记号。</summary>
-        static readonly int[] ArtPilotLevels = { 201, 202, 203 };
-
         // ------------------------------------------------------------------
         // TryGet：号段语义
         // ------------------------------------------------------------------
@@ -41,16 +38,11 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void TryGet_ArtPilotLevels_ReturnsArtPilotRows()
+        public void ArtPilotSegment_HasNoRows()
         {
-            foreach (int level in ArtPilotLevels)
-            {
-                Assert.That(PixelartLevelScene.TryGet(level, out PixelartLevelScene.View view), Is.True,
-                    "美术试点 " + level + " 应在取景表里");
-                Assert.That(view.LevelNumber, Is.EqualTo(level));
-                Assert.That(view.Kind, Is.EqualTo(PixelartLevelScene.Kind.ArtPilot));
-                Assert.That(view.ShotPrefix, Is.EqualTo("pl" + level), "出图前缀应由关卡号派生");
-            }
+            // 美术试点段（201–299）当前没有登记行；段定义保留，日后有试点场景再补行。
+            Assert.That(PixelartLevelScene.All.Where(v => v.Kind == PixelartLevelScene.Kind.ArtPilot),
+                Is.Empty, "美术试点段应无行（有行就要同步装配器与 Build Settings）");
         }
 
         [Test]
@@ -60,7 +52,7 @@ namespace PirateCrew.Tests
             // 6 = 尚未登记；100/101 = 世界图号段（世界图待重做）；
             // 0/-1 = 非法号。查不到就返回 false（"未知关卡号返回 false（不静默兜底到别的关）"），
             // PlayerArtCapture.Install 依赖它走回落分支并打 error 日志。
-            foreach (int level in new[] { 0, 3, 4, 5, 6, 100, 101, -1 })
+            foreach (int level in new[] { 0, 2, 3, 4, 5, 6, 100, 101, 201, 202, 203, -1 })
             {
                 Assert.That(PixelartLevelScene.TryGet(level, out _), Is.False,
                     "关卡 " + level + " 不应在取景表里");
@@ -132,7 +124,7 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void TryGetPlayable_RejectsArtPilotAndUnknownLevels()
+        public void TryGetPlayable_RejectsUnknownAndArtPilotLevels()
         {
             foreach (int level in PlayableLevels)
             {
@@ -140,14 +132,11 @@ namespace PirateCrew.Tests
                     "可玩关卡 " + level + " 应能按可玩段查到");
             }
 
-            foreach (int level in ArtPilotLevels)
+            foreach (int level in new[] { 2, 3, 4, 5, 6, 100, 101, 201, 202, 203 })
             {
                 Assert.That(PixelartLevelScene.TryGetPlayable(level, out _), Is.False,
-                    "美术试点 " + level + " 不参与可玩关卡的装配");
+                    "没有可玩试点行的关卡号在可玩段里应查不到");
             }
-
-            Assert.That(PixelartLevelScene.TryGetPlayable(3, out _), Is.False,
-                "没有试点行的关卡号在可玩段里也应查不到");
         }
 
         [Test]

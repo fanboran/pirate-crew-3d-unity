@@ -11,8 +11,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///         `-pixelartLevel N` 与选关说的是同一个号。现役一行：1 云端漫步；
     ///         新关上线就在这一段按关卡号补行。</item>
     ///   <item><b>201–299 美术试点 / 历史实验</b>（<see cref="Kind.ArtPilot"/>）：不参与可玩关卡，
-    ///         只回答"这套观感用在这座场地上是什么样"。现役三行：201 化工厂单文件版、
-    ///         202 六件并行版、203 两关合并版。</item>
+    ///         只回答"这套观感用在这座场地上是什么样"。当前无行。</item>
     /// </list>
     ///
     /// 【为什么两段必须分开】可玩关卡的号随新关增长（3、4、5…），而美术试点是同一座场地的
@@ -29,8 +28,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///   <item>可玩行（`PixelartLevelPilotSetup`）：关卡资产的烘焙摆位（`ShowcaseLevels.BakedPlacements`，
     ///         与主战斗场景 `RuntimeSceneArt` 同一张表）、出生表与逻辑高度场
     ///         （`units` + `HeightfieldGrid.SurfaceWorldY`）。</item>
-    ///   <item>美术试点行：各自的装配器直接摆 Blender 总装件（`PixelartChemPlant*Setup`），
-    ///         不读关卡摆位表。</item>
+    ///   <item>美术试点行（当前无行）：若补行，由该行自己的装配器直接摆内容，不读关卡摆位表。</item>
     /// </list>
     ///
     /// 【构图中心：位置由坐标系的来源决定】
@@ -133,7 +131,7 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         /// <summary>
-        /// 全部取景行（先可玩段 1，再美术试点 201–203）。
+        /// 全部取景行（当前只有可玩段 1；美术试点段当前无行）。
         ///
         /// 【关卡竖直取值的来路】云顶中位高 4.5（`CloudFieldSpec.HeroTopY`）。
         /// 取"略高于台面的眼位"而不是台面本身，免得构图上把场地压在画面下缘。
@@ -145,28 +143,6 @@ namespace PirateCrew.Rendering.Pixelart
         {
             // ---------------- 可玩关卡试点（号 = 关卡号）----------------
             new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f),
-
-            // ---------------- 美术试点 / 历史实验（201–299）----------------
-            // 201 化工厂 · 单文件版（**提案/待定**）：内容来自 Blender 手作总装件
-            // `Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx`（装配器
-            // `PixelartChemPlantSetup`），这一行只服务"这套观感用在这座场地上的实机成图"，
-            // 与可玩关卡数据（`chem_plant.asset`）是两条线（见
-            // `docs/设计/关卡/03-废弃化工厂.md`）。总装件原点 = 场地中心 ⇒ 场心 = 世界原点。
-            // 竖直 6 的来路：场地地坪 0、最高件（烟囱 26.5 / 冷却塔 22.5）拉高剪影，
-            // 质量重心在 0–15 m 之间，取 6 = "场地中低部 + 略高于人眼"，与关卡取眼位同一个读法。
-            new View(201, "PixelartChemPlant", Kind.ArtPilot, new Vector3(0f, 6f, 0f), 32f, 13.7f, 7f),
-            // 202 化工厂 · 六件并行版（**提案/待定**）：内容来自 Blender 六件并行分件式 kit
-            // （`tools/blender/scene/chemplant/`）的总装件 `Assets/Art/Models/SceneKit/ChemPlant.fbx`
-            // （装配器 `PixelartChemPlantTeamSetup`）——这一行只服务
-            // 「这套观感用在这座 56×40 m 场地上的实机成图」。总装件原点 = 场地中心 ⇒ 场心 = 世界原点；
-            // 竖直 6 的读法与 201 号相同（地坪 0、最高件（烟囱）26 m，取 6 = 场地中低部 + 略高于人眼）。
-            new View(202, "PixelartChemPlantTeam", Kind.ArtPilot, new Vector3(0f, 6f, 0f), 32f, 13.7f, 7f),
-            // 203 化工厂 · 两关合并版：像素试点（装配器 `PixelartChemPlantMergedSetup`）：
-            // 内容 = `SceneKit/ChemPlantMerged.fbx`（96×68 m 可玩区 + 起伏田野/树线/远景厂区，
-            // 总范围约 412×346 m；奶油大板/圆形苔藓花园/多瓣圆冠植被/干净双坡厂房）。
-            // 取景沿用"人物大小锚"三档（宽 32 / 中 13.7 / 近 7 m）——只看场心局部，
-            // 全景以 Blender 图集为准（`docs/images/chemplant-merged/`）。
-            new View(203, "PixelartChemPlantMerged", Kind.ArtPilot, new Vector3(0f, 6f, 0f), 32f, 13.7f, 7f),
 
         };
 

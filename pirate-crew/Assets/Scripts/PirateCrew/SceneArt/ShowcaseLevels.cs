@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PirateCrew.SceneArt
 {
     /// <summary>
-    /// 既有关卡数据里的件种类表：值被关卡资产与 golden JSON 冻结（cloud_walk 用 1、chem_plant 用 4），
+    /// 既有关卡数据里的件种类表：值被关卡资产与 golden JSON 冻结（cloud_walk 用 1），
     /// **不可改值**。件 id 只要求关卡内唯一——新套件的件 id 由该套件的烘焙器登记
     /// （<c>SceneKitBakerAttribute.PieceIds</c>），经套件清单解析到 prefab，**不往本枚举里加值**。
     /// 本枚举只登记既有件种类，不承担新套件的件 id 注册。
@@ -16,21 +16,6 @@ namespace PirateCrew.SceneArt
     {
         /// <summary>低模云场（第 1 关「云端漫步」主景）。</summary>
         CloudField = 1,
-
-        /// <summary>废弃化工厂整场（Blender 手作总装件，见 tools/blender/scene/chemplant/）。
-        /// 预制引用 = FBX 本体（`Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx`）。
-        /// 现役关卡不引用，保留给美术试点场景/素材复用。</summary>
-        ChemPlantYard = 2,
-
-        /// <summary>废弃化工厂整场·六件并行版（`Assets/Art/Models/SceneKit/ChemPlant.fbx`，
-        /// 六名建模 Agent 分件 + 总装，见 tools/blender/scene/chemplant/README.md）。
-        /// 现役关卡不引用（其内容已由 4 号件覆盖），保留给试点场景/资产复用。</summary>
-        ChemPlantTeamYard = 3,
-
-        /// <summary>废弃化工厂两关合并版（现役第 3 关主景；`Assets/Art/Models/SceneKit/ChemPlantMerged.fbx`，
-        /// 两套 kit 的建筑零件重排 + 不规则围墙 + 墙外视觉延伸区，
-        /// 见 tools/blender/scene/chemplant/assemble_chemplant_merged.py）。</summary>
-        ChemPlantMergedYard = 4,
     }
 
     /// <summary>一件烘焙陈设的摆位（纯数据）。prefab 原点 = 几何烘焙原点（云场=构图中心，其余=竞技场原点）。</summary>
@@ -104,8 +89,7 @@ namespace PirateCrew.SceneArt
         /// 件 id 经套件清单（<see cref="LevelSceneKitCatalog"/>）解析到 prefab；本方法只出数据，不认 prefab。
         /// 换这里的数 = 换摆位，不需要重新烘焙。
         ///
-        /// 【号段连续】现役三关的关卡号 1–3 连续、无空号；校验器不要求号段连续，
-        /// 这条是内容现状而非数据层规则。
+        /// 【号段】校验器不要求号段连续；新地图的编号等地图做完再定。
         /// </summary>
         public static List<ShowcasePiecePlacement> BakedPlacements(int levelNumber)
         {

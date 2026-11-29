@@ -209,12 +209,6 @@ namespace PirateCrew.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redPirate/0/23/23.5/5;redPirate/0/25/23.5/5;redPirate/0/23/26.5/5;redPirateCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
-            // L3 废弃化工厂：96×68 m 大场地；两套化工厂 kit 的建筑零件
-            // 按不规则围墙 + 墙外视觉延伸区排布（墙外逻辑不可达）；
-            // 平地 2 块（单位踩在地坪顶 y=1.0）+ 13 个设备足印抬高 14 块（+7 m 掩体）。
-            // 整场件 pieceId 4 = ChemPlantMergedYard（SceneKit/ChemPlantMerged.fbx）；
-            // 轴向：Blender −Y → Unity +Z ⇒ 关卡 z = 34 − Blender y（足印与出生点均按此换算）。
-            "3|chem_plant|废弃化工厂|96x68|-0.4||units=redPirate/0/12/4.5/5;redPirate/0/16/5.5/5;redPirate/0/20/4/5;redPirateCaptain/0/24/5/5;cabinBoy/1/50/64/5;cabinBoy/1/54/64.5/5;cabinBoy/1/58/64/5;cabinBoy/1/62/64.5/5;cabinBoyCaptain/1/66/64/5|air=Dynamite:10|raster=solid1443/total12522/digest9664512|pieces=4/ChemPlantMergedYard",
         };
 
         /// <summary>

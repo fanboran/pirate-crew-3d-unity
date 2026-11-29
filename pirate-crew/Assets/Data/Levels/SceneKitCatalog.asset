@@ -14,4 +14,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kits:
   - {fileID: 11400000, guid: 9e3ef663f222a2d4da3e839322ee459d, type: 2}
-  - {fileID: 11400000, guid: 446b363e8f1b55340a51fdb8d9c46b17, type: 2}
