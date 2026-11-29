@@ -2,7 +2,7 @@
 # 场景出图（抓帧）—— 无头 Unity **带图形设备**跑 BattleHudScreenshot.CaptureHeadless。
 #
 # 口径：全项目只有一种像素画面（2× / 960×540 艺术画布 / 可见 15 米 / 每艺术像素 1/36 米）。
-# 放大 = 在 2× 画面上裁中央区域再放大，不重新渲染、不改相机。
+# 放大 = 管线内采样 2× 画面中央区域再放大（与游戏滚轮同一套），不重新渲染、不改相机。
 #
 # 用法:
 #   bash tools/scene-review/capture.sh
@@ -14,13 +14,10 @@
 #       变体图（名字必给）：产物 → temp/scene-review/<名字>~<参数名按字典序用~连接>/
 #       文件名 battle-hud-N.png；口径戳写参数 / z / 裁切区 / 块 2z。
 #
-#   放大（连续倍数 1–8；只裁切，世界仍按 2× 渲染）:
+#   放大（连续倍数 1–4；管线内缩放，与游戏同一套；世界仍按 2× 渲染）:
 #       PC3D_CAPTURE_ZOOM=4            显式倍数
-#       PC3D_CAPTURE_VISIBLE=10        可见米数（≤15；z = 15 ÷ 米）
-#       PC3D_CAPTURE_ORTHO=5           正交半高（≤7.5；等价可见 10 米）
-#       PC3D_CAPTURE_RUNTIME_ZOOM=2    管线内缩放（1–4；与上面三种事后裁切互斥，不再做事后裁切）
-#       PC3D_CAPTURE_RUNTIME_ZOOM_REF=1  与 RUNTIME_ZOOM 同用：另存同一帧的 z=1 事后裁切参考图
-#                                       （*-postcrop.png；主图不变，用于排除动画相位差）
+#       PC3D_CAPTURE_VISIBLE=10        可见米数（3.75–15；z = 15 ÷ 米）
+#       PC3D_CAPTURE_ORTHO=5           正交半高（1.875–7.5；等价可见 10 米）
 #   ｜ 放大图只有世界画面，不叠 HUD。ZOOM 与 VISIBLE 同时给以 ZOOM 为准。
 #
 #   平移焦点（不改变可见范围）:
@@ -47,8 +44,7 @@ usage() {
 用法:
   bash tools/scene-review/capture.sh                      # 基准图 → temp/scene-review/canonical/battle.png
   bash tools/scene-review/capture.sh <名字> [KEY=VALUE...] # 变体图（名字必给，目录带参数名标记）
-放大: PC3D_CAPTURE_ZOOM=<1..8> | PC3D_CAPTURE_VISIBLE=<米，≤15> | PC3D_CAPTURE_ORTHO=<半高，≤7.5>
-管线内缩放: PC3D_CAPTURE_RUNTIME_ZOOM=<1..4>（与上面三种互斥；校验管线内缩放 = 事后裁切）
+放大（管线内缩放，与游戏同一套）: PC3D_CAPTURE_ZOOM=<1..4> | PC3D_CAPTURE_VISIBLE=<米，3.75..15> | PC3D_CAPTURE_ORTHO=<半高，1.875..7.5>
 动画: PC3D_CAPTURE_FRAMES=60 PC3D_CAPTURE_ZOOM_ANIM=4   # 序列帧 + 同目录 <名字>.gif
 其余: PC3D_CAPTURE_CENTER=1 PC3D_CAPTURE_CENTER_XZ=x,z PC3D_CAPTURE_FOCUS_Y=y
       PC3D_CAPTURE_LEVEL=<关卡号> PC3D_CAPTURE_HIDE=<对象名>
@@ -67,7 +63,7 @@ if [ $# -eq 0 ]; then
   MODE="基准"
   OUT="temp/scene-review/canonical"
   # 基准内部钉死：第 1 关 / 2×；不接受任何变体参数（含环境里已经 export 的）。
-  for v in PC3D_CAPTURE_ZOOM PC3D_CAPTURE_VISIBLE PC3D_CAPTURE_ORTHO PC3D_CAPTURE_RUNTIME_ZOOM \
+  for v in PC3D_CAPTURE_ZOOM PC3D_CAPTURE_VISIBLE PC3D_CAPTURE_ORTHO \
            PC3D_CAPTURE_CENTER PC3D_CAPTURE_CENTER_XZ PC3D_CAPTURE_FOCUS_Y PC3D_CAPTURE_ZOOM_ANIM \
            PC3D_CAPTURE_FRAMES PC3D_CAPTURE_FPS PC3D_CAPTURE_HIDE PC3D_CAPTURE_PROBE \
            PC3D_CAPTURE_MIN_SIM_TIME PC3D_PIXEL_SCALE PC3D_CAPTURE_SCENE \
@@ -102,37 +98,39 @@ else
         err "PC3D_PIXEL_SCALE 已废除：全项目只有 2× 像素画面，放大请用 PC3D_CAPTURE_ZOOM";;
       PC3D_CAPTURE_PROBE)
         err "PC3D_CAPTURE_PROBE 已废除：相机没有改可见范围的路径，特写请用 PC3D_CAPTURE_ZOOM";;
+      PC3D_CAPTURE_ZOOM)
+        if awk -v v="$val" 'BEGIN{exit !(v+0 < 1 || v+0 > 4)}'; then
+          err "PC3D_CAPTURE_ZOOM=$val 超出 1–4（管线内缩放与游戏滚轮同一域）"
+        fi;;
       PC3D_CAPTURE_VISIBLE)
         if awk -v v="$val" 'BEGIN{exit !(v+0 > 15)}'; then
           err "PC3D_CAPTURE_VISIBLE=$val 超过 15 米：2× 基准下一张 1080p 图最多可见 15 米，要拍更大范围请分段拍"
+        fi
+        if awk -v v="$val" 'BEGIN{exit !(v+0 > 0 && v+0 < 3.75)}'; then
+          err "PC3D_CAPTURE_VISIBLE=$val 需要 z>4，超过管线内缩放上限（可见至少 3.75 米）"
         fi;;
       PC3D_CAPTURE_ORTHO)
         if awk -v v="$val" 'BEGIN{exit !(v+0 > 7.5)}'; then
           err "PC3D_CAPTURE_ORTHO=$val 超过 7.5：2× 基准下一张 1080p 图最多可见 15 米，要拍更大范围请分段拍"
+        fi
+        if awk -v v="$val" 'BEGIN{exit !(v+0 > 0 && v+0 < 1.875)}'; then
+          err "PC3D_CAPTURE_ORTHO=$val 需要 z>4，超过管线内缩放上限（半高至少 1.875）"
         fi;;
-      PC3D_CAPTURE_RUNTIME_ZOOM)
-        if awk -v v="$val" 'BEGIN{exit !(v+0 < 1 || v+0 > 4)}'; then
-          err "PC3D_CAPTURE_RUNTIME_ZOOM=$val 超出 1–4（运行时滚轮缩放域）"
-        fi;;
+      PC3D_CAPTURE_RUNTIME_ZOOM|PC3D_CAPTURE_RUNTIME_ZOOM_REF)
+        err "$key 已删除：放大统一走 PC3D_CAPTURE_ZOOM（管线内缩放，与游戏同一套）";;
     esac
     export "$kv"
     ARGS+=("$kv")
     KEYS+=("$key")
   done
 
-  # 管线内缩放与事后裁切是两套机制，不能叠加。
-  if [ -n "${PC3D_CAPTURE_RUNTIME_ZOOM:-}" ]; then
-    for other in PC3D_CAPTURE_ZOOM PC3D_CAPTURE_VISIBLE PC3D_CAPTURE_ORTHO; do
-      if [ -n "${!other:-}" ]; then
-        err "PC3D_CAPTURE_RUNTIME_ZOOM 与 $other 互斥（前者管线内缩放，后者出图事后裁切）"
-      fi
-    done
-  fi
-
   # 动画只在序列模式有效（参数可能在环境里，也可能在命令行里）。
   if [ -n "${PC3D_CAPTURE_ZOOM_ANIM:-}" ]; then
     if [ -z "${PC3D_CAPTURE_FRAMES:-}" ] || [ "${PC3D_CAPTURE_FRAMES:-0}" -le 0 ]; then
       err "PC3D_CAPTURE_ZOOM_ANIM 只在序列模式（PC3D_CAPTURE_FRAMES>0）下有效"
+    fi
+    if awk -v v="$PC3D_CAPTURE_ZOOM_ANIM" 'BEGIN{exit !(v+0 < 1 || v+0 > 4)}'; then
+      err "PC3D_CAPTURE_ZOOM_ANIM=$PC3D_CAPTURE_ZOOM_ANIM 峰值超出 1–4（管线内缩放与游戏滚轮同一域）"
     fi
   fi
 

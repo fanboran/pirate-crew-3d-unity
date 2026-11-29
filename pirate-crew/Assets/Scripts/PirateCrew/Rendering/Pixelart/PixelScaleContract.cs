@@ -12,9 +12,9 @@ namespace PirateCrew.Rendering.Pixelart
     /// 屏幕更高时只把同一张 960×540 画布整数倍铺满屏幕（<see cref="TargetCanvas"/>），
     /// 不产生第二种美术颗粒。
     ///
-    /// 【放大 = 裁切后放大，不重新渲染】<see cref="CropZoomRect"/> 给中央裁切矩形，
-    /// 调用方把这块 2× 画面放大到输出尺寸。出图裁切倍数 z 是连续浮点数（1 ≤ z ≤ 8），
-    /// 不再有离散像素档。
+    /// 【放大 = 管线内裁切放大，不重新渲染】<see cref="CropZoomRect"/> 给 2× 画面正中央
+    /// 的 1/z 子矩形（出图口径戳与纯函数测试用）；实际缩放由 PostLineSharpUpscale 按同一个 z
+    /// 在管线内采样。裁切倍数 z 是连续浮点数，运行时与出图实际都钳在 [1, <see cref="MaxZoom"/>]。
     ///
     /// 【运行时滚轮缩放】玩家缩放 = 同一套裁切放大的连续倍数，域 [1, <see cref="MaxZoom"/>]：
     /// <see cref="ZoomTowards"/> 指数平滑逼近目标，<see cref="ZoomToView"/> /
@@ -46,7 +46,8 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>裁切放大倍数的下限。</summary>
         public const float CropZoomMin = 1f;
 
-        /// <summary>裁切放大倍数的上限（出图路径；运行时滚轮另受 <see cref="MaxZoom"/> 约束）。</summary>
+        /// <summary>裁切矩形纯函数的倍数上限（<see cref="CropZoomRect"/> / <see cref="ZoomForVisibleMeters"/>
+        /// 自用；出图与运行时缩放实际都钳在 <see cref="MaxZoom"/>）。</summary>
         public const float CropZoomMax = 8f;
 
         /// <summary>运行时滚轮缩放的上限：4 = 画面裁到中央 1/4 边长（1 = 基准整张画面）。</summary>
@@ -79,7 +80,8 @@ namespace PirateCrew.Rendering.Pixelart
             return ClampCropZoom(ReferenceVisibleMeters / visibleMeters);
         }
 
-        /// <summary>把出图裁切的放大倍数钳进契约域 [1, 8]（NaN/无穷按下限）。</summary>
+        /// <summary>把裁切矩形的倍数钳进纯函数域 [1, 8]（NaN/无穷按下限）；
+        /// 出图与运行时缩放另经 <see cref="ClampZoom"/> 钳到 <see cref="MaxZoom"/>。</summary>
         public static float ClampCropZoom(float zoom)
         {
             if (!(zoom > 0f) || float.IsInfinity(zoom) || float.IsNaN(zoom))

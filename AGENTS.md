@@ -45,7 +45,7 @@
   - `unlock` — 清 `Temp/UnityLockfile` 僵尸锁的兜底；有 Unity 进程在跑时拒绝。
   - 出图（抓帧）不在运行器里——它各档一律 `-nographics`；出图走 `bash tools/scene-review/capture.sh`
     （零参数 = 基准图 `temp/scene-review/canonical/battle.png`；变体必须带名字，目录带参数名标记；
-    放大用 `PC3D_CAPTURE_ZOOM=<连续倍数 1–8>`；无头 Unity 带图形设备，打印 Shader error 条数；GIF / 拼图 / 对齐比分用同目录三个脚本）。
+    放大用 `PC3D_CAPTURE_ZOOM=<连续倍数 1–4>`（管线内缩放，与游戏同一套）；无头 Unity 带图形设备，打印 Shader error 条数；GIF / 拼图 / 对齐比分用同目录三个脚本）。
 - 启动次数是成本，用例数量不是：单次 Unity 冷启动 ≈2.5 分钟，而 EditMode 1300 条用例本体只要 ≈16 秒，同 HEAD + 同工作区重跑命令即命中缓存（强制真跑加 `PC3D_NO_CACHE=1`）。一次验收**不默认 open/EditMode/PlayMode 三档全跑**；按改动面选档的口径见 [docs/技术/无头验证与启动成本优化.md](docs/技术/无头验证与启动成本优化.md) §6。
 - **冒烟测试按需跑，严禁例行化**（创始人 2026-10-08 定）：不为「顺手验一下」而跑测试——存疑才跑，且只在改动真可能引入回归时才跑（文档 / 图 / 编辑器工具 / 明确的加性代码不跑）；优先级 harness 秒级档 > 单目标过滤 > 全量。把「改完随手跑一遍」当默认动作是浪费，会让每次交付都变慢。
 - 直接调 Unity 的等价命令（不经运行器手动跑时）：

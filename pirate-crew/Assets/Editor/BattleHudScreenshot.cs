@@ -24,19 +24,16 @@ namespace PirateCrew.EditorTools
     /// <c>temp/scene-review/&lt;名字&gt;~&lt;参数名按字典序用~连接&gt;/</c>，
     /// 文件名 <c>battle-hud-N.png</c>，口径戳写变体参数 / z / 裁切区 / 块 2z。
     ///
-    /// 【放大 = 裁切放大，不重新渲染】世界画面永远按 2× 渲染；变体用
-    /// <c>PC3D_CAPTURE_ZOOM=&lt;z&gt;</c>（连续 1–8）或 <c>PC3D_CAPTURE_VISIBLE=&lt;米&gt;</c>
-    /// （z = 15 ÷ 米）在 2× 画面正中央裁一块再放大到 1920×1080（<see cref="PixelartCropZoom"/>）。
+    /// 【放大 = 管线内缩放，与游戏同一套】世界画面永远按 2× 渲染；变体用
+    /// <c>PC3D_CAPTURE_ZOOM=&lt;z&gt;</c>（连续 1–4）或 <c>PC3D_CAPTURE_VISIBLE=&lt;米&gt;</c>
+    /// （z = 15 ÷ 米）把 <see cref="PirateCrew.Rendering.Pixelart.PixelartZoom"/> 的目标与现实值
+    /// 都设为 z，由 PostLineSharpUpscale 的 <c>_PixelartZoom</c> 在管线内采样 2× 画面正中央
+    /// 的 1/z 子矩形——和滚轮缩放是同一条路径，不再在出图后另做裁切 Blit。
     /// 放大图只有世界画面，不叠 HUD；相机、画布尺寸与像素网格行都不变。
-    /// <c>PC3D_CAPTURE_RUNTIME_ZOOM=&lt;z&gt;</c>（1–4）走**管线内**同一条裁切放大
-    /// （<see cref="PirateCrew.Rendering.Pixelart.PixelartZoom"/> + PostLineSharpUpscale 的
-    /// <c>_PixelartZoom</c>），用于校验「管线内缩放 = 出图事后裁切」，同样不叠 HUD、不再做事后裁切。
-    /// 配 <c>PC3D_CAPTURE_RUNTIME_ZOOM_REF=1</c> 另存**同一帧**的 z=1 事后裁切参考图
-    /// <c>*-postcrop.png</c>（主图仍不裁切），用于排除两次运行的动画相位差。
     ///
     /// 【序列】<c>PC3D_CAPTURE_FRAMES=N</c> 逐帧抓世界层到 960×540 艺术画布；
     /// 配 <c>PC3D_CAPTURE_ZOOM_ANIM=&lt;峰值&gt;</c> 时每帧按 ease-in-out 连续改 z
-    /// （前半 1→峰值、后半峰值→1），仍走同一个裁切 Blit，不叠 HUD。
+    /// （前半 1→峰值、后半峰值→1），每帧渲染前写同一套管线内缩放，不叠 HUD。
     /// 帧尺寸 960×540（1920×1080 放大结果最近邻缩 2 倍）；GIF 由 capture.sh 合成
     /// （20 fps，超过 15 MB 自动减帧）。
     ///
@@ -255,7 +252,6 @@ namespace PirateCrew.EditorTools
             {
                 "PC3D_CAPTURE_VISIBLE", "PC3D_CAPTURE_ORTHO", "PC3D_CAPTURE_CENTER",
                 "PC3D_CAPTURE_CENTER_XZ", "PC3D_CAPTURE_FOCUS_Y", "PC3D_CAPTURE_ZOOM",
-                "PC3D_CAPTURE_RUNTIME_ZOOM",
                 "PC3D_CAPTURE_ZOOM_ANIM", "PC3D_CAPTURE_FRAMES", "PC3D_CAPTURE_FPS",
                 "PC3D_CAPTURE_HIDE", "PC3D_CAPTURE_PROBE", "PC3D_CAPTURE_MIN_SIM_TIME",
                 "PC3D_PIXEL_SCALE", "PC3D_CAPTURE_SCENE", "PC3D_EDGE_T", "PC3D_EDGE_L", "PC3D_CUTS",
@@ -299,19 +295,31 @@ namespace PirateCrew.EditorTools
                     + "最多可见 15 米，要拍更大范围请分段拍。");
                 return false;
             }
-            if (EnvSet("PC3D_CAPTURE_RUNTIME_ZOOM"))
+            if (EnvSet("PC3D_CAPTURE_VISIBLE")
+                && PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_VISIBLE", 0f))
+                    > PixelScaleContract.MaxZoom)
             {
-                float z = EnvFloat("PC3D_CAPTURE_RUNTIME_ZOOM", 0f);
+                Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_VISIBLE="
+                    + EnvFloat("PC3D_CAPTURE_VISIBLE", 0f)
+                    + " 需要 z>4，超过管线内缩放上限（可见至少 3.75 米）。");
+                return false;
+            }
+            if (EnvSet("PC3D_CAPTURE_ORTHO")
+                && PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_ORTHO", 0f) * 2f)
+                    > PixelScaleContract.MaxZoom)
+            {
+                Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_ORTHO="
+                    + EnvFloat("PC3D_CAPTURE_ORTHO", 0f)
+                    + " 需要 z>4，超过管线内缩放上限（半高至少 1.875）。");
+                return false;
+            }
+            if (EnvSet("PC3D_CAPTURE_ZOOM"))
+            {
+                float z = EnvFloat("PC3D_CAPTURE_ZOOM", 0f);
                 if (z < PixelScaleContract.CropZoomMin || z > PixelScaleContract.MaxZoom)
                 {
-                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_RUNTIME_ZOOM 须在 1–"
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_ZOOM 须在 1–"
                         + PixelScaleContract.MaxZoom + "，当前 " + z + "。");
-                    return false;
-                }
-                if (ZoomRequested)
-                {
-                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_RUNTIME_ZOOM 与 ZOOM/VISIBLE/ORTHO 互斥："
-                        + "前者是管线内缩放，后者是出图事后裁切。");
                     return false;
                 }
             }
@@ -324,9 +332,10 @@ namespace PirateCrew.EditorTools
                     return false;
                 }
                 float peak = EnvFloat("PC3D_CAPTURE_ZOOM_ANIM", 0f);
-                if (peak < 1f || peak > PixelScaleContract.CropZoomMax)
+                if (peak < 1f || peak > PixelScaleContract.MaxZoom)
                 {
-                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_ZOOM_ANIM 峰值须在 1–8，当前 " + peak + "。");
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_ZOOM_ANIM 峰值须在 1–"
+                        + PixelScaleContract.MaxZoom + "，当前 " + peak + "。");
                     return false;
                 }
             }
@@ -587,11 +596,11 @@ namespace PirateCrew.EditorTools
 
         static void LogVariantTag()
         {
-            float z = RuntimeZoomRequested ? RuntimeZoom() : (ZoomAnimPeak > 0f ? ZoomAnimPeak : FixedZoom());
+            float z = ZoomAnimPeak > 0f ? ZoomAnimPeak : FixedZoom();
             CropRect crop = PixelScaleContract.CropZoomRect(z, ReferenceWidth, ReferenceHeight);
             Debug.Log("[出图口径] 变体：" + VariantLabel()
                 + " / z=" + z.ToString("0.###") + (ZoomAnimPeak > 0f ? "（峰值）" : "")
-                + (RuntimeZoomRequested ? "（管线内）" : "")
+                + "（管线内）"
                 + " / 裁切区 " + Mathf.RoundToInt(crop.Width) + "x" + Mathf.RoundToInt(crop.Height)
                 + " / 块 2z=" + (2f * z).ToString("0.###")
                 + " / 每艺术像素 0.0278 m");
@@ -605,7 +614,8 @@ namespace PirateCrew.EditorTools
             return "（未标注）";
         }
 
-        /// <summary>固定放大倍数：ZOOM 优先；否则 VISIBLE（z=15÷米）/ORTHO（z=15÷2·ortho）；默认 1。</summary>
+        /// <summary>固定放大倍数（管线内，1–4）：ZOOM 优先；否则 VISIBLE（z=15÷米）/
+        /// ORTHO（z=15÷2·ortho）；默认 1。</summary>
         static float FixedZoom()
         {
             if (EnvSet("PC3D_CAPTURE_ZOOM"))
@@ -615,25 +625,19 @@ namespace PirateCrew.EditorTools
                     _zoomConflictLogged = true;
                     Debug.LogWarning("[BattleHudScreenshot] ZOOM 与 VISIBLE 同时给出，以 ZOOM 为准。");
                 }
-                return PixelScaleContract.ClampCropZoom(EnvFloat("PC3D_CAPTURE_ZOOM", 1f));
+                return PixelScaleContract.ClampZoom(EnvFloat("PC3D_CAPTURE_ZOOM", 1f));
             }
             if (EnvSet("PC3D_CAPTURE_VISIBLE"))
-                return PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_VISIBLE", 0f));
+                return PixelScaleContract.ClampZoom(
+                    PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_VISIBLE", 0f)));
             if (EnvSet("PC3D_CAPTURE_ORTHO"))
-                return PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_ORTHO", 0f) * 2f);
+                return PixelScaleContract.ClampZoom(
+                    PixelScaleContract.ZoomForVisibleMeters(EnvFloat("PC3D_CAPTURE_ORTHO", 0f) * 2f));
             return 1f;
         }
 
         static bool ZoomRequested =>
             EnvSet("PC3D_CAPTURE_ZOOM") || EnvSet("PC3D_CAPTURE_VISIBLE") || EnvSet("PC3D_CAPTURE_ORTHO");
-
-        /// <summary>管线内缩放（1–4）：写 <see cref="PixelartZoom"/>，不再做事后裁切。</summary>
-        static bool RuntimeZoomRequested => EnvSet("PC3D_CAPTURE_RUNTIME_ZOOM");
-
-        static float RuntimeZoom()
-        {
-            return PixelScaleContract.ClampZoom(EnvFloat("PC3D_CAPTURE_RUNTIME_ZOOM", 1f));
-        }
 
         // ---- 序列帧 ----
         // PC3D_CAPTURE_FRAMES        帧数（> 0 开启；静帧只留第一张，抓完转序列帧）
@@ -654,9 +658,7 @@ namespace PirateCrew.EditorTools
         static int _seqIndex;
         static float _seqNextTime;
         static Texture2D _seqTex;
-        static Texture2D _seqTexZoom;
-        static RenderTexture _rtSeq;
-        static RenderTexture _rtZoomSeq;
+        static Texture2D _seqFull;
         static readonly System.Text.StringBuilder _seqLog = new System.Text.StringBuilder();
 
         /// <summary>第 index 帧的放大倍数：无动画 = 固定 z；有动画 = 1→峰值→1 的 ease-in-out。</summary>
@@ -691,75 +693,42 @@ namespace PirateCrew.EditorTools
                 throw new System.InvalidOperationException("序列帧：相机/RT 未就绪（PrepareCanvas 未跑？）");
 
             Canvas.ForceUpdateCanvases();
-            cam.Render();                       // 只抓世界层（2× 画面）
 
+            // 每帧的管线内缩放：目标与现实值同落，渲染前把全局写给 shader。
             float z = SequenceZoom(_seqIndex);
-            if (z > 1.0001f || ZoomAnimPeak > 0f || ZoomRequested)
-            {
-                // 放大动画：先得到 1920×1080 的裁切放大图（与静帧同一个 Blit），
-                // 再按最近邻取每 2×2 的左上像素缩到 960×540。
-                if (_rtZoomSeq == null)
-                    _rtZoomSeq = new RenderTexture(ReferenceWidth, ReferenceHeight, 0,
-                        RenderTextureFormat.ARGB32);
-                PixelartCropZoom.Blit(_rt, _rtZoomSeq, z);
+            PixelartZoom.SetImmediate(z);
+            Shader.SetGlobalFloat(global::PirateCrew.Rendering.RenderGlobals.PixelartZoomId, z);
 
-                RenderTexture.active = _rtZoomSeq;
-                if (_seqTexZoom == null)
-                    _seqTexZoom = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
-                _seqTexZoom.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
-                _seqTexZoom.Apply();
-                RenderTexture.active = null;
+            cam.Render();                       // 只抓世界层（2× 画布，shader 已完成缩放）
 
-                if (_seqTex == null)
-                    _seqTex = new Texture2D(ReferenceCanvasWidth, ReferenceCanvasHeight, TextureFormat.RGB24, false);
-                Color32[] src = _seqTexZoom.GetPixels32();
-                var dst = new Color32[ReferenceCanvasWidth * ReferenceCanvasHeight];
-                for (int y = 0; y < ReferenceCanvasHeight; y++)
-                {
-                    int srcRow = y * 2 * ReferenceWidth;
-                    int dstRow = y * ReferenceCanvasWidth;
-                    for (int x = 0; x < ReferenceCanvasWidth; x++)
-                        dst[dstRow + x] = src[srcRow + x * 2];
-                }
-                _seqTex.SetPixels32(dst);
-                _seqTex.Apply();
-                File.WriteAllBytes(Path.Combine(OutputDir, "frame_" + _seqIndex.ToString("D4") + ".png"),
-                    _seqTex.EncodeToPNG());
-                // 动画按帧号排 20 fps（每帧本身耗时 0.3 s，用真实时间戳会把 GIF 拉成 12 s）。
-                _seqLog.Append(_seqIndex).Append(' ')
-                    .Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
-                _seqIndex++;
-                _seqLeft--;
-                _seqNextTime = Mathf.Max(_seqNextTime + 1f / SeqFps, Time.time);
-                if (_seqLeft == 0)
-                {
-                    File.WriteAllText(Path.Combine(OutputDir, "frames.txt"), _seqLog.ToString());
-                    Debug.Log("[BattleHudScreenshot] 序列帧完成：" + _seqIndex + " 帧，最后时刻 "
-                        + Time.time.ToString("F2") + " s → " + OutputDir);
-                }
-                return;
-            }
-            else
-            {
-                // 普通序列：先在 GPU 上缩到艺术画布尺寸再读回（块内像素同色，无损）。
-                var seqRig = global::PirateCrew.Rendering.RenderGlobals.ActiveRig;
-                int k = seqRig != null ? Mathf.Max(1, seqRig.pixelScale) : 2;
-                if (_rtSeq == null)
-                    _rtSeq = new RenderTexture(Mathf.Max(2, _rt.width / k), Mathf.Max(2, _rt.height / k), 0,
-                        RenderTextureFormat.ARGB32);
-                Graphics.Blit(_rt, _rtSeq);
-            }
-
-            RenderTexture.active = _rtSeq;
-            if (_seqTex == null)
-                _seqTex = new Texture2D(_rtSeq.width, _rtSeq.height, TextureFormat.RGB24, false);
-            _seqTex.ReadPixels(new Rect(0, 0, _rtSeq.width, _rtSeq.height), 0, 0);
-            _seqTex.Apply();
+            // 1920×1080 → 960×540：按最近邻取每 2×2 的左上像素（块内同色，无损）。
+            RenderTexture.active = _rt;
+            if (_seqFull == null)
+                _seqFull = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
+            _seqFull.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
+            _seqFull.Apply();
             RenderTexture.active = null;
+
+            if (_seqTex == null)
+                _seqTex = new Texture2D(ReferenceCanvasWidth, ReferenceCanvasHeight, TextureFormat.RGB24, false);
+            Color32[] src = _seqFull.GetPixels32();
+            var dst = new Color32[ReferenceCanvasWidth * ReferenceCanvasHeight];
+            for (int y = 0; y < ReferenceCanvasHeight; y++)
+            {
+                int srcRow = y * 2 * ReferenceWidth;
+                int dstRow = y * ReferenceCanvasWidth;
+                for (int x = 0; x < ReferenceCanvasWidth; x++)
+                    dst[dstRow + x] = src[srcRow + x * 2];
+            }
+            _seqTex.SetPixels32(dst);
+            _seqTex.Apply();
             File.WriteAllBytes(Path.Combine(OutputDir, "frame_" + _seqIndex.ToString("D4") + ".png"),
                 _seqTex.EncodeToPNG());
 
-            _seqLog.Append(_seqIndex).Append(' ').Append(Time.time.ToString("F4")).Append('\n');
+            if (ZoomRequested || ZoomAnimPeak > 0f)
+                _seqLog.Append(_seqIndex).Append(' ').Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
+            else
+                _seqLog.Append(_seqIndex).Append(' ').Append(Time.time.ToString("F4")).Append('\n');
             _seqIndex++;
             _seqLeft--;
             _seqNextTime = Mathf.Max(_seqNextTime + 1f / SeqFps, Time.time);
@@ -787,7 +756,6 @@ namespace PirateCrew.EditorTools
 
         static RenderTexture _rt;
         static RenderTexture _rtUi;
-        static RenderTexture _rtZoom;
         static Camera _uiCam;
         static GameObject _uiCamGo;
         static readonly List<Canvas> _switchedCanvases = new List<Canvas>();
@@ -815,13 +783,6 @@ namespace PirateCrew.EditorTools
                         Debug.Log("[BattleHudScreenshot] 诊断隐藏 " + raw.Trim());
                     }
                 }
-            }
-
-            if (RuntimeZoomRequested)
-            {
-                PixelartZoom.SetImmediate(RuntimeZoom());
-                Debug.Log("[BattleHudScreenshot] 管线内缩放 z=" + RuntimeZoom().ToString("0.###")
-                    + "（PixelartZoom 已直接落值；不做事后裁切）");
             }
 
             var camData = cam.GetUniversalAdditionalCameraData();
@@ -910,11 +871,6 @@ namespace PirateCrew.EditorTools
                 _rtUi.Release();
                 _rtUi = null;
             }
-            if (_rtZoom != null)
-            {
-                _rtZoom.Release();
-                _rtZoom = null;
-            }
             foreach (Canvas canvas in _switchedCanvases)
             {
                 if (canvas == null)
@@ -939,20 +895,10 @@ namespace PirateCrew.EditorTools
                 Object.DestroyImmediate(_seqTex);
                 _seqTex = null;
             }
-            if (_seqTexZoom != null)
+            if (_seqFull != null)
             {
-                Object.DestroyImmediate(_seqTexZoom);
-                _seqTexZoom = null;
-            }
-            if (_rtSeq != null)
-            {
-                _rtSeq.Release();
-                _rtSeq = null;
-            }
-            if (_rtZoomSeq != null)
-            {
-                _rtZoomSeq.Release();
-                _rtZoomSeq = null;
+                Object.DestroyImmediate(_seqFull);
+                _seqFull = null;
             }
             _seqLeft = 0;
             _seqIndex = 0;
@@ -1005,28 +951,15 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleHudScreenshot] 材质调参 EDGE_T=" + tRaw + " EDGE_L=" + lRaw + " CUTS=" + cRaw);
         }
 
-        static Texture2D ReadWorld(float zoom)
+        /// <summary>读回世界层 1920×1080（管线内缩放已由 shader 完成，不再事后裁切）。</summary>
+        static Texture2D ReadWorld()
         {
-            if (!ZoomRequested && zoom <= 1.0001f && ZoomAnimPeak <= 0f)
-            {
-                RenderTexture.active = _rt;
-                var full = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
-                full.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
-                full.Apply();
-                RenderTexture.active = null;
-                return full;
-            }
-
-            if (_rtZoom == null)
-                _rtZoom = new RenderTexture(ReferenceWidth, ReferenceHeight, 0, RenderTextureFormat.ARGB32);
-            PixelartCropZoom.Blit(_rt, _rtZoom, zoom);
-
-            RenderTexture.active = _rtZoom;
-            var zoomed = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
-            zoomed.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
-            zoomed.Apply();
+            RenderTexture.active = _rt;
+            var full = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
+            full.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
+            full.Apply();
             RenderTexture.active = null;
-            return zoomed;
+            return full;
         }
 
         static void CaptureOne(int index)
@@ -1039,41 +972,15 @@ namespace PirateCrew.EditorTools
 
             Canvas.ForceUpdateCanvases();
 
-            // 【诊断】同帧参考：先用 z = 1 渲染并做事后裁切（时间不前进，动画与下一张一致），
-            // 再切回管线内 z 渲染。仅 PC3D_CAPTURE_RUNTIME_ZOOM_REF=1 时产出 *-postcrop.png。
-            if (RuntimeZoomRequested
-                && System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_RUNTIME_ZOOM_REF") == "1")
-            {
-                float refZoom = RuntimeZoom();
-                PixelartZoom.SetImmediate(1f);
-                Shader.SetGlobalFloat(global::PirateCrew.Rendering.RenderGlobals.PixelartZoomId, 1f);
-                cam.Render();
+            // 管线内缩放：目标与现实值同落，本帧渲染前把全局写给 shader（和游戏滚轮同一套）。
+            float z = FixedZoom();
+            PixelartZoom.SetImmediate(z);
+            Shader.SetGlobalFloat(global::PirateCrew.Rendering.RenderGlobals.PixelartZoomId, z);
 
-                if (_rtZoom == null)
-                    _rtZoom = new RenderTexture(ReferenceWidth, ReferenceHeight, 0, RenderTextureFormat.ARGB32);
-                PixelartCropZoom.Blit(_rt, _rtZoom, refZoom);
+            cam.Render();                       // 世界层 → _rt（像素化 rig 链，含管线内缩放）
 
-                RenderTexture.active = _rtZoom;
-                var refTex = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
-                refTex.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
-                refTex.Apply();
-                RenderTexture.active = null;
-
-                Directory.CreateDirectory(OutputDir);
-                File.WriteAllBytes(Path.Combine(OutputDir,
-                    "battle-hud-" + index + "-postcrop.png"), refTex.EncodeToPNG());
-                Object.DestroyImmediate(refTex);
-
-                PixelartZoom.SetImmediate(refZoom);
-                Shader.SetGlobalFloat(global::PirateCrew.Rendering.RenderGlobals.PixelartZoomId, refZoom);
-            }
-
-            cam.Render();                       // 世界层 → _rt（像素化 rig 链，含栈内叠加相机）
-
-            // 管线内缩放已经由 shader 完成；这里按 z = 1 读原图（不叠 HUD、不再次裁切）。
-            float z = RuntimeZoomRequested ? 1f : FixedZoom();
-            bool zoomOnly = ZoomRequested || RuntimeZoomRequested;
-            Texture2D world = ReadWorld(z);
+            bool zoomOnly = ZoomRequested;
+            Texture2D world = ReadWorld();
 
             var merged = world.GetPixels32();
             if (!zoomOnly)
@@ -1126,7 +1033,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleHudScreenshot] 已写入 " + path
                 + "（ortho " + cam.orthographicSize.ToString("F2")
                 + "，可见高 " + (cam.orthographicSize * 2f).ToString("F1") + " m"
-                + (zoomOnly ? "，裁切放大 z=" + z.ToString("0.###") : "") + "）");
+                + (zoomOnly ? "，管线内缩放 z=" + z.ToString("0.###") : "") + "）");
         }
     }
 }
