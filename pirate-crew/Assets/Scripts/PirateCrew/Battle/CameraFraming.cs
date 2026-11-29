@@ -31,8 +31,9 @@ namespace PirateCrew.Battle
     /// 【机位口径 — 等距像素卡通（创始人裁决）】
     ///   正交投影、**俯角锁 30°**（与出图口径 <see cref="PixelartPilotScene.PitchDegrees"/> 同一常量，
     ///   "宣传图里的观感"才等于"玩的时候的观感"）、**方位可自由旋转**（右键拖拽只改偏移的方位角）、
-    ///   **相机没有任何缩放路径**（滚轮不参与相机；画面可见高度由渲染 rig 的
-    ///   960×540 画布 × 1/36 米决定 = 15 米）。出图的"放大"是画面裁切，不是相机缩放。
+    ///   **相机本身没有任何缩放路径**（滚轮不改变相机；画面可见高度由渲染 rig 的
+    ///   960×540 画布 × 1/36 米决定 = 15 米）。运行时滚轮与出图的"放大"都是画面层裁切
+    ///   （<see cref="PirateCrew.Rendering.Pixelart.PixelScaleContract"/>），不是相机缩放。
     ///
     /// 【环绕重瞄】
     ///   右键环绕 = **画面绕焦点转动**，即 <see cref="ComputeRotationLooking"/>
@@ -192,6 +193,28 @@ namespace PirateCrew.Battle
             float c = Mathf.Cos(rad);
             float s = Mathf.Sin(rad);
             return new Vector3(dir.x * c + dir.z * s, dir.y, -dir.x * s + dir.z * c);
+        }
+
+        /// <summary>
+        /// 键盘平移的地面方向（世界 XZ，单位向量组合）：<paramref name="vertical"/> 前（画面纵深）、
+        /// <paramref name="horizontal"/> 右（画面右方）。前向 = 相机朝向的地面投影（yaw 反推），
+        /// 右向 = <c>cross(up, forward)</c>——与 <see cref="QuaternionFromForwardUp"/> 构造的相机
+        /// right 同一式，方位角任意。
+        /// </summary>
+        public static Vector3 PanDirection(float horizontal, float vertical, float yawDegrees)
+        {
+            Vector3 toCamera = ComputeFocusOffset(yawDegrees, 0f, 1f);
+            Vector3 forward = new Vector3(-toCamera.x, 0f, -toCamera.z).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            return forward * vertical + right * horizontal;
+        }
+
+        /// <summary>键盘平移一帧的世界位移（米）= <see cref="PanDirection"/> × 速度 × dt。</summary>
+        public static Vector3 PanDelta(Vector2 pan, float yawDegrees, float speedMetersPerSecond, float deltaTime)
+        {
+            if (deltaTime <= 0f || speedMetersPerSecond <= 0f)
+                return Vector3.zero;
+            return PanDirection(pan.x, pan.y, yawDegrees) * (speedMetersPerSecond * deltaTime);
         }
 
         /// <summary>焦点 + 机位偏移 = 相机位置（震屏/下压由调用方按 <see cref="PlaneOffsetToWorld"/> 叠加）。</summary>

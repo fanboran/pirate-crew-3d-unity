@@ -176,6 +176,43 @@ namespace PirateCrew.Battle.Tests
         }
 
         [Test]
+        public void CameraPanZoomCenter_OnlyFreeCameraAndSelectedIdle()
+        {
+            foreach (InteractionState open in new[]
+            {
+                InteractionState.FreeCamera, InteractionState.SelectedIdle,
+            })
+            {
+                Assert.IsTrue(InteractionRules.CameraPanAllowed(open), open + " 应允许键盘平移");
+                Assert.IsTrue(InteractionRules.CameraZoomAllowed(open), open + " 应允许滚轮缩放");
+                Assert.IsTrue(InteractionRules.CameraCenterAllowed(open), open + " 应允许居中请求");
+            }
+
+            foreach (InteractionState closed in new[]
+            {
+                InteractionState.OperationActive, InteractionState.Executing,
+            })
+            {
+                Assert.IsFalse(InteractionRules.CameraPanAllowed(closed), closed + " 不应平移（键归操作/跟随）");
+                Assert.IsFalse(InteractionRules.CameraZoomAllowed(closed), closed + " 不应缩放");
+                Assert.IsFalse(InteractionRules.CameraCenterAllowed(closed), closed + " 不应居中");
+            }
+        }
+
+        [Test]
+        public void ResolveCameraCenterTarget_SelectedWinsOverActing()
+        {
+            Assert.AreEqual(CameraCenterTarget.SelectedUnit,
+                InteractionRules.ResolveCameraCenterTarget(hasSelectedUnit: true, hasActingUnit: true));
+            Assert.AreEqual(CameraCenterTarget.SelectedUnit,
+                InteractionRules.ResolveCameraCenterTarget(true, false));
+            Assert.AreEqual(CameraCenterTarget.ActingUnit,
+                InteractionRules.ResolveCameraCenterTarget(false, true));
+            Assert.AreEqual(CameraCenterTarget.None,
+                InteractionRules.ResolveCameraCenterTarget(false, false));
+        }
+
+        [Test]
         public void OperationActiveFlag_MatchesState()
         {
             Assert.IsTrue(InteractionRules.IsOperationActive(InteractionState.OperationActive));

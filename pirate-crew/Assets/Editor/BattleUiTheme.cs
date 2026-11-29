@@ -96,6 +96,7 @@ namespace PirateCrew.EditorTools
             SetRef(so, "cancelOperationButton", result.cancelOperationButton);
             SetRef(so, "stateIndicator", result.stateIndicator);
             SetRef(so, "stateIndicatorLabel", result.stateIndicatorLabel);
+            SetRef(so, "centerButton", result.centerButton);
 
             // 模态：暂停 / 返回确认 / 结算。
             SetRef(so, "pausePanelRoot", result.pausePanelRoot);

@@ -11,7 +11,7 @@ namespace PirateCrew.Battle.Tests
     ///   · 震屏强度随"距离/爆炸半径"的衰减形状（借 §5.3 falloff）、递减包络、位移/滚转采样边界；
     ///   · 聚焦速率与"90% 到位时长"的反推、FOV 推近曲线、旁观 FOV；
     ///   · 落水下压曲线；
-    ///   · 跟随状态机（含 FocusRequested 最高优先级、超时/TargetLost 回焦）；
+    ///   · 跟随状态机（超时/TargetLost 回焦）；
     ///   · 顿帧安全上限（时长 ≤2 帧 @25fps、timeScale 下限 0.05、对局结束/他人占用 timeScale 时不施加）。
     /// </summary>
     [TestFixture]
@@ -310,16 +310,13 @@ namespace PirateCrew.Battle.Tests
                     targetActive: false, elapsedInState: 0.35f, timings: Timings));
         }
 
-        [TestCase(CameraFollowState.None)]
-        [TestCase(CameraFollowState.FollowProjectile)]
-        [TestCase(CameraFollowState.DetonationHold)]
-        [TestCase(CameraFollowState.ReturnToFocus)]
-        public void Follow_FocusRequested_AlwaysCancels(CameraFollowState state)
+        [Test]
+        public void Follow_TriggerSet_HasNoAutoFocusSource()
         {
-            // 外部聚焦（回合开始/选中角色）优先级最高：任何时候都立即取消跟随。
-            Assert.AreEqual(CameraFollowState.None,
-                CameraFeelRules.Advance(state, CameraFollowTrigger.FocusRequested,
-                    targetActive: true, elapsedInState: 0f, timings: Timings));
+            // 自动聚焦（回合开始 / 点选单位）已删除：「居中」是显式请求且不打断跟随演出，
+            // 跟随状态机的触发源只剩弹体/被抛角色自身生命周期。
+            Assert.IsFalse(System.Enum.IsDefined(typeof(CameraFollowTrigger), 4),
+                "CameraFollowTrigger 不应再有外部聚焦触发源");
         }
 
         [Test]

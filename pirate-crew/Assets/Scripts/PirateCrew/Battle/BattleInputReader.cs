@@ -20,6 +20,17 @@ namespace PirateCrew.Battle
         /// <summary>拖拽已超过阈值（右键按住且位移 &gt; 阈值——区分"点右键"与"拖拽转方位"）。</summary>
         public bool OrbitDragHeld;
 
+        /// <summary>键盘平移（前/后）：W / ↑ = +1，S / ↓ = −1。只采样原始意图，
+        /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraPanAllowed"/> 解释。</summary>
+        public float PanVertical;
+
+        /// <summary>键盘平移（左/右）：D / → = +1，A / ← = −1。</summary>
+        public float PanHorizontal;
+
+        /// <summary>滚轮增量（格数，向上滚 = +1）。只采样原始意图，
+        /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraZoomAllowed"/> 解释。</summary>
+        public float ZoomDelta;
+
         // ---- 交互意图 ----
 
         /// <summary>左键按下（边沿）。UI 悬停判定在消费方（控制器）做。</summary>
@@ -104,6 +115,14 @@ namespace PirateCrew.Battle
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             frame.CancelPressed = Input.GetKeyDown(KeyCode.Escape);
             frame.PausePressed = Input.GetKeyDown(KeyCode.P);
+
+            frame.PanVertical =
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            frame.PanHorizontal =
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            frame.ZoomDelta = Input.mouseScrollDelta.y;
 
             frame.ThrowYawInput =
                 (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);

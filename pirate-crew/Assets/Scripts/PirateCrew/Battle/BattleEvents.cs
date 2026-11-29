@@ -12,7 +12,7 @@ namespace PirateCrew.Battle
     ///         禁止在调用点内联 new Event。
     ///
     /// 【载荷】统一用本文件里定义的只读结构体（值类型，跨模块可安全传递）；
-    ///         只有 <c>TurnStarted</c> / <c>CameraFocusRequested</c> 带 <see cref="Transform"/>
+    ///         只有 <c>CameraFocusRequested</c> 带 <see cref="Transform"/>
     ///         （UnityEngine 类型，符合参照库调研「不跨模块传自定义业务类型」的约定）。
     ///
     /// 对应交付约束 D：BattleStarted / TurnStarted / TurnEnded / ActionSelected /
@@ -47,8 +47,11 @@ namespace PirateCrew.Battle
         /// <summary>对局结束（载荷 <see cref="MatchFinishedPayload"/>）。</summary>
         public static readonly Event<MatchFinishedPayload> MatchFinished = new();
 
-        /// <summary>请求战斗相机聚焦某目标（载荷 <see cref="Transform"/>，§3.2 panToCharacter）。</summary>
+        /// <summary>请求战斗相机聚焦某目标（载荷 <see cref="Transform"/>；显式动作：点血条角色方块）。</summary>
         public static readonly Event<Transform> CameraFocusRequested = new();
+
+        /// <summary>请求战斗相机平滑居中到「选中单位 &gt; 当前回合行动单位」（无载荷；HUD「居中」按钮）。</summary>
+        public static readonly PirateCrew.Core.Event CameraCenterRequested = new();
 
         /// <summary>投掷/发射释放（载荷 float：初速 m/s，米制口径）。</summary>
         public static readonly Event<float> ShotReleased = new();
@@ -95,18 +98,10 @@ namespace PirateCrew.Battle
         /// <summary>该队累计消耗的回合数（§3.3 得分公式用）。</summary>
         public readonly int TotalTurnsTaken;
 
-        /// <summary>默认镜头目标角色 id（对应 §3.2 panToCharacter；无有效目标时为 -1）。</summary>
-        public readonly int PirateId;
-
-        /// <summary>默认镜头目标 Transform（对应 §3.2 panToCharacter；可为 null）。</summary>
-        public readonly Transform PanTarget;
-
-        public TurnStartedPayload(int teamNumber, int totalTurnsTaken, int pirateId, Transform panTarget)
+        public TurnStartedPayload(int teamNumber, int totalTurnsTaken)
         {
             TeamNumber = teamNumber;
             TotalTurnsTaken = totalTurnsTaken;
-            PirateId = pirateId;
-            PanTarget = panTarget;
         }
     }
 

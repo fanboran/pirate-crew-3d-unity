@@ -191,6 +191,65 @@ namespace PirateCrew.Battle.Tests
                 "全景上限（orthoSize 60）≈ 134");
         }
 
+        // ------------------------------------------------------------------
+        // 键盘平移（自由镜头：前 = 画面纵深、右 = 画面右方）
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void PanDirection_YawZero_ForwardIsIntoDepth_RightIsScreenRight()
+        {
+            float invSqrt2 = 1f / Mathf.Sqrt(2f);
+
+            Vector3 forward = CameraFraming.PanDirection(0f, 1f, 0f);
+            Assert.AreEqual(-invSqrt2, forward.x, 1e-4f, "前 = 画面纵深（-X-Z 方向）");
+            Assert.AreEqual(0f, forward.y, 1e-5f, "平移只在地面 XZ");
+            Assert.AreEqual(-invSqrt2, forward.z, 1e-4f);
+
+            Vector3 right = CameraFraming.PanDirection(1f, 0f, 0f);
+            Assert.AreEqual(-invSqrt2, right.x, 1e-4f, "右 = 画面右方（与相机 right 同向）");
+            Assert.AreEqual(0f, right.y, 1e-5f);
+            Assert.AreEqual(invSqrt2, right.z, 1e-4f);
+
+            // 与相机实际基向量同源：right = rotation * Vector3.right、
+            // forwardGround = project(rotation * forward)。
+            Quaternion rotation = CameraFraming.ComputeRotationLooking(
+                CameraFraming.ComputeFocusOffset(0f, CameraFraming.BasePitchDegrees, 1f) * -1f, 0f);
+            Vector3 cameraRight = CameraFraming.Rotate(rotation, Vector3.right);
+            Vector3 cameraForward = Vector3.ProjectOnPlane(
+                CameraFraming.Rotate(rotation, Vector3.forward), Vector3.up).normalized;
+            Assert.AreEqual(1f, Vector3.Dot(cameraRight, right), 1e-4f, "右方向与相机 right 逐向一致");
+            Assert.AreEqual(1f, Vector3.Dot(cameraForward, forward), 1e-4f, "前方向与相机地面前向逐向一致");
+        }
+
+        [Test]
+        public void PanDirection_AnyYaw_IsOrthonormalGroundBasis()
+        {
+            Vector3 forward = CameraFraming.PanDirection(0f, 1f, 37f);
+            Vector3 right = CameraFraming.PanDirection(1f, 0f, 37f);
+
+            Assert.AreEqual(1f, forward.magnitude, 1e-5f);
+            Assert.AreEqual(1f, right.magnitude, 1e-5f);
+            Assert.AreEqual(0f, Vector3.Dot(forward, right), 1e-4f);
+            Assert.AreEqual(0f, forward.y, 1e-5f);
+            Assert.AreEqual(0f, right.y, 1e-5f);
+
+            Vector3 expectedRight = Vector3.Cross(Vector3.up, forward);
+            Assert.AreEqual(1f, Vector3.Dot(expectedRight, right), 1e-4f,
+                "右 = cross(up, forward)（与 Quaternion.LookRotation 的 right 同式）");
+        }
+
+        [Test]
+        public void PanDelta_ScalesBySpeedAndTime()
+        {
+            Vector3 delta = CameraFraming.PanDelta(new Vector2(1f, 0f), 0f, 10f, 0.5f);
+            Assert.AreEqual(5f, delta.magnitude, 1e-4f, "位移 = 方向 × 10 m/s × 0.5 s");
+
+            Assert.AreEqual(Vector3.zero,
+                CameraFraming.PanDelta(new Vector2(1f, 1f), 0f, 10f, 0f), "dt = 0 不位移");
+            Assert.AreEqual(Vector3.zero,
+                CameraFraming.PanDelta(new Vector2(1f, 1f), 0f, 0f, 0.5f), "速度为 0 不位移");
+        }
+
         [Test]
         public void MinFarClipForOrthoSize_WithinOrthoBaseline_AndMonotonic()
         {

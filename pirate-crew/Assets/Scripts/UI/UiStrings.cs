@@ -249,6 +249,9 @@
         /// <summary>状态指示钮文字：自由镜头态（交互操作契约 §G1）。</summary>
         public const string BattleStateFreeCamera = "自由镜头";
 
+        /// <summary>「居中」按钮文字（右上角状态指示钮旁的显式聚焦入口）。</summary>
+        public const string BattleCenter = "居中";
+
         /// <summary>状态指示钮文字：选中 · 浏览态。</summary>
         public const string BattleStateSelected = "已选中单位";
 
@@ -261,9 +264,9 @@
         /// <summary>状态指示钮文字：暂停态。</summary>
         public const string BattleStatePaused = "已暂停";
 
-        /// <summary>操作提示裸字（屏幕正右方贴边，无底盘，静态常驻两行）：
+        /// <summary>操作提示裸字（屏幕正右方贴边，无底盘，静态常驻三行）：
         /// 新玩家的基础操作引导，不随交互状态刷新（交互操作契约 §G2）。</summary>
-        public const string BattleSideHint = "点击单位选中\n右键拖动旋转视角";
+        public const string BattleSideHint = "点击单位选中\n右键拖动旋转视角\nWASD/方向键平移 · 滚轮缩放";
 
         /// <summary>小地图面板标题。</summary>
         public const string BattleMinimapTitle = "地图";

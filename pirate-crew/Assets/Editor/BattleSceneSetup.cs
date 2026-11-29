@@ -27,7 +27,7 @@ namespace PirateCrew.EditorTools
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.BattleSceneSetup.BuildAll
     ///
     /// 【对应章节】
-    ///   §3.2（CameraBrain/panToCharacter 的目标点）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
+    ///   §3.2（回合开始/推进的落位规则）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
     ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台关由逐格平台提供，
     ///   不铺整块 y=0 地面——渲染关闭在烘焙期落实，见 CreateWaterPlane）。
     ///

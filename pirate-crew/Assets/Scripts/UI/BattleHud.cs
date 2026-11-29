@@ -101,6 +101,7 @@ namespace PirateCrew.UI
         [Header("状态钮")]
         [SerializeField] SketchButton stateIndicator;
         [SerializeField] MaskableGraphic stateIndicatorLabel;
+        [SerializeField] Button centerButton;
 
         [Header("暂停面板")]
         [SerializeField] GameObject pausePanelRoot;
@@ -293,6 +294,8 @@ namespace PirateCrew.UI
                 confirmOperationButton.onClick.AddListener(OnConfirmOperationClicked);
             if (cancelOperationButton != null)
                 cancelOperationButton.onClick.AddListener(OnCancelOperationClicked);
+            if (centerButton != null)
+                centerButton.onClick.AddListener(OnCenterClicked);
         }
 
         // ------------------------------------------------------------------
@@ -360,6 +363,13 @@ namespace PirateCrew.UI
 
             ButtonFeedback(cancelOperationButton, success: true);
             interaction.CancelOperation();
+        }
+
+        /// <summary>「居中」：显式把画面平滑移回选中单位（无选中则当前回合行动单位）。</summary>
+        void OnCenterClicked()
+        {
+            ButtonFeedback(centerButton, success: true);
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
         }
 
         void OnBackClicked()

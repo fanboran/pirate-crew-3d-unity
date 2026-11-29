@@ -77,6 +77,7 @@ namespace PirateCrew.EditorTools
             public TextMeshProUGUI sideHintText;
             public SketchButton stateIndicator;
             public TextMeshProUGUI stateIndicatorLabel;
+            public Button centerButton;
 
             // ---- 模态：暂停 / 结算 / 返回确认 ----
             public GameObject pausePanelRoot;
@@ -584,6 +585,17 @@ namespace PirateCrew.EditorTools
             result.stateIndicatorLabel = SketchButton.LabelOf(result.stateIndicator);
             if (result.stateIndicatorLabel != null)
                 result.stateIndicatorLabel.raycastTarget = false;
+
+            // 「居中」按钮：同一组右上锚点，右缘对齐状态指示钮左缘；标准 button 皮 + 文本，
+            // 玩家显式点它才把画面移回单位（点选/回合开始不再自动居中）。
+            float stateWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleStateFreeCamera) + 8f;
+            float centerWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleCenter) + 8f;
+            result.centerButton = SketchButton.Create(hudRoot, "CenterButton",
+                new Vector2(0.5f, 1f), new Vector2(1f, 1f),
+                new Vector2(BattleHudZones.StateIndicatorFromCenterX - stateWidth - BattleHudZones.CenterButtonGap,
+                    -BattleHudZones.StateIndicatorFromTop),
+                new Vector2(centerWidth, BattleHudZones.StateIndicatorHeight),
+                secondary, UiStrings.BattleCenter, UiSkin.Font.Hud);
         }
 
         // ------------------------------------------------------------------

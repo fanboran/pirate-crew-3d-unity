@@ -37,9 +37,6 @@ namespace PirateCrew.Battle
 
         /// <summary>被跟随目标消失或已静止。</summary>
         TargetLost = 3,
-
-        /// <summary>外部请求聚焦（回合开始 / 选中角色，<see cref="BattleEvents.CameraFocusRequested"/>）。</summary>
-        FocusRequested = 4,
     }
 
     /// <summary>跟随状态机的时间参数（秒）。全部为 <b>提案/待定</b>（本项目新增的镜头跟随机制，见类头）。</summary>
@@ -301,9 +298,6 @@ namespace PirateCrew.Battle
         /// 跟随状态机一步迁移。纯函数：同样的 (state, trigger, targetActive, elapsedInState, timings)
         /// 必得同样的结果，便于无头断言。
         ///
-        /// <para><b>FocusRequested 优先级最高</b>：任何时候外部请求聚焦（回合开始 / 选中角色）都立即
-        /// 取消跟随回到 Default 态——保证回合推进/选中操作绝不会被跟随拖住。</para>
-        ///
         /// <paramref name="targetActive"/> = true 表示被跟目标仍在运动（弹体 <c>IsInFlight</c> /
         /// 被抛角色 <c>IsMoving()</c>）；false 触发 <see cref="CameraFollowTrigger.TargetLost"/> 语义
         /// （静止/消失即回焦）。
@@ -312,9 +306,6 @@ namespace PirateCrew.Battle
             CameraFollowState state, CameraFollowTrigger trigger, bool targetActive,
             float elapsedInState, CameraFeelTimings timings)
         {
-            if (trigger == CameraFollowTrigger.FocusRequested)
-                return CameraFollowState.None;
-
             switch (state)
             {
                 case CameraFollowState.None:

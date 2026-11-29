@@ -128,8 +128,12 @@ namespace PirateCrew.Battle
         /// <summary>当前回合队伍（由 TurnManager 维护）。</summary>
         public BattleTeam CurrentTeam => turnManager != null ? turnManager.CurrentTeam : _teams[0];
 
-        /// <summary>相机聚焦参考点（用于 panToCharacter 的"离相机中心最近"判定）。</summary>
+        /// <summary>相机聚焦参考点（用于「居中」目标的"离相机中心最近"判定）。</summary>
         public Vector3 CameraFocusPoint => battleCamera != null ? battleCamera.FocusPoint : transform.position;
+
+        /// <summary>「居中」按钮的当前回合行动单位（选法在 <see cref="TurnManager.PickCenterTarget"/>）。</summary>
+        public PirateBase CurrentTurnCenterUnit =>
+            turnManager != null ? turnManager.PickCenterTarget() : null;
 
         /// <summary>对局是否已结束。</summary>
         public bool IsMatchOver => TurnRules.IsMatchOver(_teams[0].AnyAlive, _teams[1].AnyAlive);
@@ -495,8 +499,7 @@ namespace PirateCrew.Battle
                 return false;
 
             // ActionSelected 频道在真正执行动作（抛自己/用武器/end go）时由交互控制器发布；
-            // 这里只做镜头聚焦提示与清零 inactivity（选择本身也是"有活动"）。
-            EventBus.Publish(BattleEvents.CameraFocusRequested, pirate.transform);
+            // 这里只清零 inactivity（选择本身也是"有活动"）——点选不再自动移动镜头。
             if (turnManager != null)
                 turnManager.NotifyActivity();
             return true;

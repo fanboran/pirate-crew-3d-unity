@@ -77,6 +77,9 @@ namespace PirateCrew.EditorTools
         public const float StateIndicatorFromTop = 34f;
         public const float StateIndicatorHeight = 20f;
 
+        /// <summary>「居中」按钮与状态指示钮的间隙（同一条顶锚带、右缘对齐状态钮左缘）。</summary>
+        public const float CenterButtonGap = 2f;
+
         /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，见 UI 设计语言 §5.4）。
         /// 宽 210 = 边框 6 + 读数区 198 + 边框 6（读数标签/值放宽，修 180 档「方向」二字贴边）；
         /// 高 64 = 内容顶 23 + 读数行 12 + 缝 2 + 按钮行 20 + 底边 6 + 1 余。</summary>
@@ -87,11 +90,12 @@ namespace PirateCrew.EditorTools
         public const float OperationReadoutRowHeight = 12f;
 
         /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**正右方贴边**的无底悬浮字——
-        /// 静态两行常驻（「点击单位选中」「右键拖动旋转视角」），新玩家基础操作引导，
-        /// 不随交互状态刷新。宽按最宽行（8 字 × Hud 字号）+ 余量，右对齐；高容两行。</summary>
+        /// 静态三行常驻（「点击单位选中」「右键拖动旋转视角」「WASD/方向键平移 · 滚轮缩放」），
+        /// 新玩家基础操作引导，不随交互状态刷新。宽按最宽行（约 16 字 × Hud 字号）+ 余量，右对齐；
+        /// 高容三行。</summary>
         public const float SideHintFromRight = Safe;
-        public const float SideHintWidth = 104f;
-        public const float SideHintHeight = 32f;
+        public const float SideHintWidth = 168f;
+        public const float SideHintHeight = 48f;
 
         /// <summary>回合提示盘（「玩家 1，该你了 / 敌方行动中」）：徽章正下方墨底盘 + 白字——
         /// 裸白字压浅色岛面读作浅灰，半透明描边救不回对比度。

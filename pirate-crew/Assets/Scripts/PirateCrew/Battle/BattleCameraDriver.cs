@@ -12,14 +12,15 @@ namespace PirateCrew.Battle
     /// 【位姿全目标化（核心不变量，相机行为契约）】
     ///   相机位姿 = {焦点, 方位, 俯角, 取景档} 四元目标 + 指数平滑的现实值。
     ///   除**对局开局的首次落位**外，全工程不存在直写现实值的路径——任何状态切换
-    ///   （选人/换人/取消/回合 pan）都是目标变更，跳变在结构上不可构造。
+    ///   （键盘平移 / 居中 / 显式聚焦）都是目标变更，跳变在结构上不可构造。
     ///   · 取景恒定一档（禁多镜头距离裁决）：Tab 无相机职责；
     ///   · 俯角恒 30°——**无任何玩家偏离通道**（创始人裁决：拖动只转方位角，俯仰角不变）。
     ///
     /// 【模式表（相机行为契约 #1）】由 <see cref="BattleInteractionController.State"/> 拉模型分派：
-    ///   FreeCamera → **FreeOrbit**（拖拽绕当前焦点转方位；焦点默认开局场地中心，
-    ///     仅由回合 pan / 点选血条的聚焦请求平滑引导，拖拽不挪焦点）；
-    ///   SelectedIdle → **Orbit**（环绕选中单位，右键拖拽改方位，俯角回基准）；
+    ///   FreeCamera → **FreeOrbit**（拖拽绕当前焦点转方位；W/S/A/D 或方向键沿 yaw 平移；
+    ///     滚轮连续缩放；焦点默认开局场地中心，仅由血条方块 / 「居中」按钮的显式请求平滑引导）；
+    ///   SelectedIdle → **Orbit**（拖拽转方位 + 键盘平移 + 滚轮缩放，与自由镜头同手感；
+    ///     焦点不再锁定选中单位——点选只标记不迁镜）；
     ///   OperationActive → **OpLock**（焦点锁定选中单位附近、取景档冻结；右键拖拽可转
     ///     方位——瞄准时观察地形与落点）；
     ///   Executing → **Follow**（既有跟随状态机：弹体/被抛角色/命中停留/回焦）。
@@ -62,6 +63,9 @@ namespace PirateCrew.Battle
 
         [Tooltip("取景档平滑速度（1/s）：近景⇄远景两档切换的指数逼近速率（【提案/待定】）。")]
         [SerializeField] float orthoSmoothingPerSecond = 8f;
+
+        [Tooltip("键盘平移速度（米/秒，屏幕上的移动速度 = 本值 × 缩放倍数）。")]
+        [SerializeField] float panMetersPerSecond = 10f;
 
         [Header("震屏（提案/待定）")]
         [Tooltip("总开关：关闭后命中/爆炸/死亡都不震屏。")]
@@ -112,6 +116,9 @@ namespace PirateCrew.Battle
         [Header("落水/死亡（提案/待定）")]
         [Tooltip("落水时相机焦点下压位移（世界单位）。")]
         [SerializeField] float drownDipWorldUnits = CameraFeelRules.DrownDipWorldUnits;
+
+        /// <summary>键盘平移的场地外扩余量（米）：焦点可越过场地边缘这么多，仍能观察外圈。</summary>
+        const float ArenaPanMarginMeters = 10f;
 
         // ---- 位姿（目标 + 现实；"位姿全目标化"不变量的载体）----
         float _yaw;
@@ -185,6 +192,9 @@ namespace PirateCrew.Battle
             }
         }
 
+        /// <summary>当前焦点目标（未平滑；诊断 / PlayMode 测试读数）。</summary>
+        public Vector3 GoalPosition => _goalPosition;
+
         /// <summary>当前跟随状态（调试/测试用）。</summary>
         public CameraFollowState FollowState => _followState;
 
@@ -241,7 +251,7 @@ namespace PirateCrew.Battle
         /// 平滑收口。消费方是编辑器侧截图器（BattleHudScreenshot）——README/验收图要把
         /// <b>整张地图</b>收进画框并指向<b>本关</b>场地中心，而场景里烘的机位是装配那关的中心、
         /// 运行时恒定取景档也只保证 32 m 窗（禁多镜头距离的裁决管运行时，不管出图口径）。
-        /// 游戏运行链路不得调用（回合 pan / 点选血条仍走各自入口）。
+        /// 游戏运行链路不得调用（显式聚焦与「居中」走各自入口）。
         /// </summary>
         public void ApplyCaptureFraming(Vector3 focusWorldPoint, float orthoSize)
         {
@@ -298,9 +308,9 @@ namespace PirateCrew.Battle
         void OnEnable()
         {
             _sceneUnloading = false;
-            EventBus.Subscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Subscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
+            EventBus.Subscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
             EventBus.Subscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -311,9 +321,9 @@ namespace PirateCrew.Battle
         void OnDisable()
         {
             // 【退订，不是再订阅】订阅/退订必须成对（把 Subscribe 抄进 OnDisable 会让订阅表翻倍）。
-            EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Unsubscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
+            EventBus.Unsubscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
             EventBus.Unsubscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -340,15 +350,23 @@ namespace PirateCrew.Battle
                 ? interaction.State
                 : InteractionState.FreeCamera;
 
-            if (InteractionRules.CameraAcceptsOrbit(state))
+            // 暂停中冻结相机输入（交互操作契约 E2）：保持位姿，恢复后继续。
+            bool cameraInputAllowed = !BattlePause.IsPaused;
+            if (cameraInputAllowed && InteractionRules.CameraAcceptsOrbit(state))
                 ApplyOrbitInput(intent);
             // 取景档输入不设入口：恒定一档（禁多镜头距离裁决），Tab 无相机职责
             //（docs/设计/操作与交互.md §恒定取景）；操作中的"取景冻结"由恒定一档天然成立。
             // Executing：跟随态，不接受任何相机输入。操作中：焦点锁定选中单位附近，
             // 右键拖拽可转方位（瞄准观察；取景档保持冻结）。
 
-            // ---- 解析焦点目标（跟随态覆盖；环绕态锁定选中单位；自由态用 _goalPosition）----
-            _goalPosition = ResolveGoalPosition(state);
+            // ---- 自由镜头输入：键盘平移 + 滚轮缩放（状态纯函数在 InteractionRules）----
+            if (cameraInputAllowed && InteractionRules.CameraPanAllowed(state))
+                ApplyPanInput(intent, Time.deltaTime);
+            if (cameraInputAllowed && InteractionRules.CameraZoomAllowed(state))
+                ApplyZoomInput(intent);
+
+            // ---- 解析焦点目标（跟随态覆盖；其余用 _goalPosition）----
+            _goalPosition = ResolveGoalPosition();
 
             // ---- 平滑 ----
             float focusScale = _followState == CameraFollowState.FollowProjectile
@@ -433,9 +451,9 @@ namespace PirateCrew.Battle
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 拖拽转方位（自由镜头与选中环绕**共用**，创始人裁决「以焦点为锚拖动旋转、俯仰角不变」）：
+        /// 拖拽转方位（自由镜头与选中**共用**，创始人裁决「以焦点为锚拖动旋转、俯仰角不变」）：
         /// 右键拖拽（超过阈值）只加方位角目标；俯角目标恒基准 30°；焦点不动——
-        /// 自由态的焦点 = 上次引导点（开局为场地中心，回合 pan / 点选血条可平滑引导）。
+        /// 焦点 = 上次显式引导点（开局为场地中心，血条方块 / 居中按钮可平滑引导）。
         /// 现实值由 <see cref="SmoothManualCamera"/> 指数平滑逼近（两态手感一致）。
         /// </summary>
         void ApplyOrbitInput(in BattleIntentFrame intent)
@@ -443,6 +461,43 @@ namespace PirateCrew.Battle
             _targetPitch = CameraFraming.BasePitchDegrees;
             if (intent.OrbitDragHeld)
                 _targetYaw += intent.LookYawDelta;
+        }
+
+        /// <summary>
+        /// 键盘平移：沿当前 yaw 的地面 forward / right 推 <see cref="_goalPosition"/>（目标值，不直写位姿），
+        /// 速度 = 基线 10 m/s × 当前缩放倍数（屏幕上的移动速度恒定）；焦点钳在场地外扩 10 米内。
+        /// </summary>
+        void ApplyPanInput(in BattleIntentFrame intent, float deltaTime)
+        {
+            if (Mathf.Abs(intent.PanHorizontal) < 0.01f && Mathf.Abs(intent.PanVertical) < 0.01f)
+                return;
+
+            Vector3 delta = CameraFraming.PanDelta(
+                new Vector2(intent.PanHorizontal, intent.PanVertical),
+                _yaw, panMetersPerSecond * PixelartZoom.Current, deltaTime);
+            _goalPosition = ClampToArena(_goalPosition + delta);
+        }
+
+        /// <summary>滚轮缩放：目标值乘 <see cref="PixelScaleContract.ZoomStep"/> 的格数次方，钳 [1, 4]。</summary>
+        void ApplyZoomInput(in BattleIntentFrame intent)
+        {
+            if (Mathf.Abs(intent.ZoomDelta) < 1e-4f)
+                return;
+
+            PixelartZoom.Target = PixelScaleContract.ClampZoom(
+                PixelartZoom.Target * Mathf.Pow(PixelScaleContract.ZoomStep, intent.ZoomDelta));
+        }
+
+        /// <summary>焦点钳制：场地范围（本关图幅，原点 0,0）外扩 <see cref="ArenaPanMarginMeters"/>。</summary>
+        Vector3 ClampToArena(Vector3 point)
+        {
+            BattlePlan plan = battle != null ? battle.Plan : null;
+            if (plan == null)
+                return point;
+
+            point.x = Mathf.Clamp(point.x, -ArenaPanMarginMeters, plan.WorldWidth + ArenaPanMarginMeters);
+            point.z = Mathf.Clamp(point.z, -ArenaPanMarginMeters, plan.WorldDepth + ArenaPanMarginMeters);
+            return point;
         }
 
         /// <summary>位姿平滑：方位与俯角目标一律指数逼近（自由/环绕两态同手感）。</summary>
@@ -459,9 +514,9 @@ namespace PirateCrew.Battle
         // 焦点目标解析
         // ------------------------------------------------------------------
 
-        /// <summary>本帧的焦点目标：跟随弹体 > 环绕选中单位（取景点）> 自由/操作/执行态的 _goalPosition
-        ///（自由态的 _goalPosition = 上次引导点，开局为场地中心）。</summary>
-        Vector3 ResolveGoalPosition(InteractionState state)
+        /// <summary>本帧的焦点目标：跟随弹体 > 落水定焦窗口 > _goalPosition。
+        /// 不按选中状态锁定单位：选中只标记，镜头只由平移 / 显式居中请求改变。</summary>
+        Vector3 ResolveGoalPosition()
         {
             switch (_followState)
             {
@@ -474,17 +529,12 @@ namespace PirateCrew.Battle
                         : _goalPosition;
 
                 case CameraFollowState.ReturnToFocus:
-                    if (interaction != null && interaction.SelectedTarget != null)
-                        return CameraFraming.FocusTargetPoint(interaction.SelectedTarget.position);
                     return _returnGoal;
             }
 
-            // None：落水定焦窗口内先看落水点；环绕态锁定选中单位；其余维持 _goalPosition。
+            // None：落水定焦窗口内先看落水点；其余维持 _goalPosition。
             if (Time.unscaledTime < _deathHoldUntilUnscaled)
                 return _deathHoldPosition;
-            if (state == InteractionState.SelectedIdle
-                && interaction != null && interaction.SelectedTarget != null)
-                return CameraFraming.FocusTargetPoint(interaction.SelectedTarget.position);
             return _goalPosition;
         }
 
@@ -612,9 +662,8 @@ namespace PirateCrew.Battle
             _followState = CameraFollowState.FollowProjectile;
             _followStateElapsed = 0f;
             _followLastPosition = target.position;
-            _returnGoal = interaction != null && interaction.SelectedTarget != null
-                ? CameraFraming.FocusTargetPoint(interaction.SelectedTarget.position)
-                : _cleanPosition;
+            // 演出结束回到**开场前的焦点**（不是选中单位）：自由镜头下玩家可能已平移到别处。
+            _returnGoal = _cleanPosition;
         }
 
         /// <summary>结束跟随并停在 <paramref name="position"/>（平滑焦点同步搬过去，切回不跳帧）。</summary>
@@ -683,10 +732,7 @@ namespace PirateCrew.Battle
                 _followProjectile = null;
                 if (next == CameraFollowState.ReturnToFocus)
                 {
-                    _returnGoal = interaction != null && interaction.SelectedTarget != null
-                        ? CameraFraming.FocusTargetPoint(interaction.SelectedTarget.position)
-                        : _followLastPosition;
-                    // 从落点平滑回焦，而不是瞬移。
+                    // 从落点平滑回开场焦点（_returnGoal 在 BeginFollow 已捕获），不瞬移。
                     _goalPosition = _returnGoal;
                 }
             }
@@ -748,17 +794,6 @@ namespace PirateCrew.Battle
         // EventBus 回调
         // ------------------------------------------------------------------
 
-        void OnTurnStarted(TurnStartedPayload turn)
-        {
-            // §3.2 panToCharacter：回合开始的**平滑提示**（不瞬跳；拖拽转方位不挪焦点、与 pan 并行不悖——
-            // 选中环绕由 SelectedTarget 每帧锁定，不经这里）。
-            if (turn.PanTarget != null)
-            {
-                _goalPosition = CameraFraming.FocusTargetPoint(turn.PanTarget.position);
-                StartPushIn();
-            }
-        }
-
         void OnTurnEnded(int teamNumber)
         {
             // 只借"回合结束"这个时机清落水定焦窗口（若有残留）。
@@ -767,13 +802,40 @@ namespace PirateCrew.Battle
 
         void OnCameraFocusRequested(Transform target)
         {
-            // 聚焦引导（点选血条角色方块等）：自由镜头下平滑把焦点挪向该单位——
-            // 这是自由态焦点的两个引导源之一（另一个是回合 pan）；环绕/操作态不抢（环绕由拉模型锁定）。
+            // 显式聚焦（点血条角色方块）：自由 / 选中态平滑挪焦点；操作中锁焦、执行中跟随，不抢。
             if (target == null)
                 return;
-            if (interaction != null && interaction.State != InteractionState.FreeCamera)
+            if (interaction != null && !InteractionRules.CameraCenterAllowed(interaction.State))
                 return;
 
+            FocusOn(target);
+        }
+
+        void OnCameraCenterRequested()
+        {
+            // 「居中」按钮：选中单位 > 当前回合行动单位；只在自由 / 选中态生效。
+            if (interaction != null && !InteractionRules.CameraCenterAllowed(interaction.State))
+                return;
+
+            PirateBase selected = interaction != null ? interaction.SelectedCharacter : null;
+            PirateBase acting = battle != null ? battle.CurrentTurnCenterUnit : null;
+            switch (InteractionRules.ResolveCameraCenterTarget(
+                selected != null && selected.Alive, acting != null && acting.Alive))
+            {
+                case CameraCenterTarget.SelectedUnit:
+                    FocusOn(selected.transform);
+                    break;
+                case CameraCenterTarget.ActingUnit:
+                    FocusOn(acting.transform);
+                    break;
+            }
+        }
+
+        /// <summary>平滑把焦点挪向目标（目标值，不直写位姿；推近表现与血条聚焦同源）。</summary>
+        void FocusOn(Transform target)
+        {
+            if (target == null)
+                return;
             _goalPosition = CameraFraming.FocusTargetPoint(target.position);
             StartPushIn();
         }
