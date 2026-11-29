@@ -32,9 +32,8 @@ import bpy
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCENE_DIR = os.path.dirname(_HERE)
-for _p in (_SCENE_DIR, os.path.join(_SCENE_DIR, "chemplant")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if _SCENE_DIR not in sys.path:
+    sys.path.insert(0, _SCENE_DIR)
 
 import kit_common as K          # noqa: E402  Mesher 图元 + 材质/收工
 import cloudsea_common as H     # noqa: E402  PLATFORMS / WATERFALL 布局真源

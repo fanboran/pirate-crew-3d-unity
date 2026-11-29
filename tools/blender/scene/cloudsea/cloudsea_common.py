@@ -27,7 +27,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCENE_DIR = os.path.dirname(HERE)
 if SCENE_DIR not in sys.path:
     sys.path.insert(0, SCENE_DIR)
-sys.path.insert(0, os.path.join(SCENE_DIR, "chemplant"))
 import kit_common as K          # noqa: E402
 import style_tokens as ST       # noqa: E402
 

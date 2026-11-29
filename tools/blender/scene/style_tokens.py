@@ -388,8 +388,8 @@ def setup_preview_world(scene):
 def print_stats(asset_name, objects, extra=None, slot_limit=None):
     """打印 STAT 行并返回统计。slot_limit 缺省 = SLOT_LIMIT_PER_ASSET（套件件纪律）。
 
-    整场总装件（一件 = 一整关，非 Unity 换装单元）可显式放宽：见 chemplant/README.md
-    「总装件槽上限」——总装 FBX 的槽数 = 各分件槽并集，天生超过 8。
+    整场总装件（一件 = 一整关，非 Unity 换装单元）可显式放宽——总装 FBX 的槽数
+    = 各分件槽并集，天生超过 8。
     """
     tri = 0
     for obj in objects:

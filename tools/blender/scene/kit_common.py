@@ -1,37 +1,28 @@
 # -*- coding: utf-8 -*-
-"""chemplant/kit_common.py —— 第三样板关「废弃化工厂」公共几何 + 材质库（Blender 5.2 无头）。
+"""kit_common.py —— 套件脚本公共库：Mesher 图元、材质、相机、预览（Blender 5.2 无头）。
 
 【这一层解决什么】各分件模块脚本（`mod_*.py`）不许自己写顶点、不许散写色值：
-一律只用本文件的 `Mesher` 图元与 `ST.SLOTS` 槽名。分件之间唯一的耦合是**分区包围盒**
-（`AREAS` 表）+ **本地坐标系口径**（见下），装配脚本 `assemble_chemplant.py` 按 `AREAS`
-把分件平移到位、导出 FBX、渲染成品图。
+一律只用本文件的 `Mesher` 图元与 `ST.SLOTS` 槽名；材质色值与粗糙度唯一取自
+`style_tokens`。
 
 【本地坐标系口径（硬指标）】
     · Blender Z-up，1 单位 = 1 米；**场地地面 z = 0**，一切物件从 z=0 往上长。
-    · 分件在**自己的本地系**里建模：原点 = 该分区包围盒的**中心**在地面的投影（即 z=0）。
-      `AREAS[名]['center']` 只是装配时的平移量，分件脚本**不关心**自己在场地哪儿。
+    · 物体在**自己的本地系**里建模：原点 = 地面上的摆放基准点，装配时的平移由调用方给。
     · 朝向：+Y = 场地「纵深向北」，-Y = 「朝向镜头/大门」那一侧；+X = 东。
-    · 分区包围盒 = 硬边界：分件不许把主体长出 `AREAS[名]['size']`（管道口、悬挑雨棚可越界 ≤1.5 m）。
 
 【面数与材质纪律】
-    · 无面数上限（口径：疯狂搞）；但**每件建议 30k~150k 三角面**，
-      细节堆在轮廓与近景可读处（栏杆/爬梯/管件/锈蚀分割线），别用高分段圆去堆。
     · 材质只能用 `ST.SLOTS` 里已登记的槽名（拼错当场 KeyError）。
-      工业槽：Kit_ConcreteLight/Mid/Dark、Kit_Rust、Kit_RustDark、Kit_SteelBlue、
-              Kit_SteelPale、Kit_GlassDark、Kit_PaintYellow；
-      借用的通用槽：Kit_Iron、Kit_RockMid、Kit_RockDark、Kit_SandDark、Kit_GrassMid、
-              Kit_GrassDark、Kit_WoodMid、Kit_WoodDark、Kit_WetSand。
+    · 细节堆在轮廓与近景可读处（栏杆/爬梯/管件/分割线），别用高分段圆去堆。
 
 【自检出图】`preview(...)` 一键出 640px / 24 采样的自检图（分件脚本收工前必须看一眼）。
-成品图由装配脚本统一出（渐变天穹 + 日光 + 补光，零贴图平色）。
 
 用法：
     import kit_common as K
     m = K.Mesher()
-    m.box((4, 4, 0.4), at=(0, 0, 0), mat='Kit_ConcreteMid')
-    m.cyl(1.6, 12.0, at=(0, 0, 0.4), seg=24, mat='Kit_Rust')
+    m.box((4, 4, 0.4), at=(0, 0, 0), mat='Kit_RockMid')
+    m.cyl(1.6, 12.0, at=(0, 0, 0.4), seg=24, mat='Kit_WoodMid')
     obj = m.to_object('Example_Towers')
-    K.preview([obj], 'external/chemplant-work/towers_check.jpg', cam=(28, -28, 18), target=(0, 0, 6))
+    K.preview([obj], 'external/work/towers_check.jpg', cam=(28, -28, 18), target=(0, 0, 6))
 """
 
 import math
@@ -44,57 +35,15 @@ import mathutils
 from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCENE_DIR = os.path.dirname(HERE)
+SCENE_DIR = HERE
 if SCENE_DIR not in sys.path:
     sys.path.insert(0, SCENE_DIR)
 import style_tokens as ST                                     # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(SCENE_DIR, "..", "..", ".."))
-WORK_DIR = os.path.join(ROOT, "external", "chemplant-work")
 FBX_DIR = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
-SHOT_DIR = os.path.join(ROOT, "docs", "images", "chemplant-scene")
-TEX_DIR = os.path.join(WORK_DIR, "tex")
 
 TAU = math.pi * 2.0
-
-# ---------------------------------------------------------------------------
-# 0. 场地分区表 —— 分件脚本与装配脚本共同的唯一事实源
-# ---------------------------------------------------------------------------
-
-#: 场地尺寸（米）：56（东西 X）× 40（南北 Y）。原点 = 场地中心，地面 z=0。
-SITE_SIZE = (56.0, 40.0)
-
-#: 分区表：'size' = 围绕盒（米，本地系），'center' = 该盒中心在场地里的平移量。
-#: 装配脚本按 center 平移，分件脚本按 size 约束自己。
-#:
-#:   俯视（+Y 向北 / -Y 朝大门与镜头，+X 向东）：
-#:   ┌──────────────────────────────────────────────────────┐ Y=+20
-#:   │  towers  X[-27,-7] Y[5,19]    tanks X[0,26] Y[5,19]   │
-#:   │  ─── 南北支路 X[-6.5,-3.5]（Y=-8 直上 Y=18）───        │
-#:   │  pipes 管廊 X[-27,27] Y[-0.1,4.5]   ← 抬高跨过支路     │
-#:   │═══ 东西主路 Y[-8,-4]（西端 X=-28 接大门）═════════════│
-#:   │  props 南院 X[-27,0] Y[-19,-8.5]   building X[2,24]   │
-#:   └──────────────────────────────────────────────────────┘ Y=-20
-#:  X=-28                                                  X=+28
-AREAS = {
-    # 主装置区（精馏塔/反应器/烟囱/框架塔）——西北
-    "towers":   {"size": (20.0, 14.0, 26.0), "center": (-17.0, 12.0, 0.0)},
-    # 罐区（立式罐/球罐/冷却塔/围堰）——东北
-    "tanks":    {"size": (26.0, 14.0, 18.0), "center": (13.0, 12.0, 0.0)},
-    # 管廊（东西横贯主管桥 + 泵组 + 阀门站）——场地中部
-    "pipes":    {"size": (54.0, 4.6, 9.0), "center": (0.0, 2.2, 0.0)},
-    # 旁楼：办公/实验楼 + 仓库附属——东南（正对大路，镜头主看面）
-    "building": {"size": (22.0, 11.0, 15.0), "center": (13.0, -13.5, 0.0)},
-    # 场地（地坪/道路/围墙/大门/荒草）——铺满全场
-    "site":     {"size": (56.0, 40.0, 6.0), "center": (0.0, 0.0, 0.0)},
-    # 散落杂物（油桶/集装箱/废料/废车/电线杆）——西南院（避开上面所有分区）
-    "props":    {"size": (33.0, 18.0, 7.0), "center": (-13.5, -13.0, 0.0)},
-}
-
-#: 道路（全场坐标）：东西主路 + 南北支路（支路抬高管廊从其上方跨过）。
-ROAD_MAIN_Y = (-8.0, -4.0)      # 东西主路（4 m 宽），西端接大门
-ROAD_SIDE_X = (-6.5, -3.5)      # 南北支路（3 m 宽），从主路北上
-GATE_X = -28.0                  # 西侧大门所在 X（围墙线上）
 
 # ---------------------------------------------------------------------------
 # 1. 材质：只从 ST.SLOTS 取，渲染侧金属度按槽名归类（Unity 侧由 C# 表重建，不受影响）

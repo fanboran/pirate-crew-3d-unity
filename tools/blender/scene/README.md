@@ -11,7 +11,7 @@
 | 目录 / 脚本 | 产出 | 谁在用 |
 | --- | --- | --- |
 | `cloudsea/` | 第 1 关「云端漫步」套件：`SceneKit/CloudWalk.fbx`（7 座云台 + 浅海 + 远景云 + 生物） | 现役；`CloudSeaAssetBaker` 烘成 `cloud_walk` 套件（件 id 1） |
-| `chemplant/kit_common.py` | 化工厂套件留下的公共几何 + 材质库（Mesher 图元） | 被 `cloudsea/` 直接 import（`cloudsea_common.py`、`mod_clouds.py` 把它加进 `sys.path`）；化工厂套件本身已随关卡下架，本文件是共享库、保留 |
+| `kit_common.py` | 套件脚本公共库：Mesher 图元、材质、相机、预览 | 被 `cloudsea/` 直接 import（`cloudsea_common.py`、`mod_clouds.py`、`creature_kit.py`） |
 | `build_scene_kit.py` | 早期样板套件：`SceneKit/Flagship.fbx`（战垒）与 `Dock.fbx`（木栈桥） | **保留、现役关卡不消费**；仅编辑器样板场 `SceneKitPilot.unity`（不在发行/开发场景集）引用 |
 | `style_tokens.py` | 槽位色表 `SLOTS`、导出参数、站面 manifest 校验、预算守卫 | 被上述各 kit 脚本 import，单一风格源 |
 
