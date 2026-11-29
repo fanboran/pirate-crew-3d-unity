@@ -72,20 +72,7 @@
 
 **退出码**：`0` 全过 / `1` 用法或资产错误 / `2` 密度未达标。
 
-### 2.2 批量体检：`check_worldkit_density.py`
-
-```bash
-"F:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup \
-    -P tools/blender/pixel/check_worldkit_density.py -- \
-    --root pirate-crew/Assets/Art/Models/WorldKit --tex-size 64 \
-    --out "$TEMP/pc3d-worldkit-density.json" [--limit N] [--self-test]
-```
-
-输出：人读表格（`asset / tris / uvless / density / jac_max / outliers / verdict`）+ JSON 报告
-（逐资产 + 逐网格，`sort_keys=True` 保证可 diff）。**退出码**：0 全达标 / 1 有资产未达标 / 2 用法错误。
-默认 `--out` 落系统临时目录（跑测产物不入 `external/`）。
-
-### 2.3 判据为什么要"正反对照"（判据三律第 1 条）
+### 2.2 判据为什么要"正反对照"（判据三律第 1 条）
 
 `--self-test` 造一个 1 米立方体，六个面各占一个 UV 方块并按 `tex_size=64` 反解出让密度**恰好 32px/m**
 的方块尺寸（0.5 UV 单位），然后：
@@ -135,8 +122,8 @@ SELFTEST PASSED
 
 ## 4. UV 展开与密度锁定（存量资产的补齐步骤）
 
-**实测发现**：`Assets/Art/Models/` 下的存量 FBX（含 WorldKit 与早期 `SceneKit` 样板件）普遍没有 UV 层，
-逐件清单与合规状态以 `check_worldkit_density.py` 的 JSON 报告为准。
+**实测发现**：`Assets/Art/Models/` 下的存量 FBX（含早期 `SceneKit` 样板件）普遍没有 UV 层；
+逐件以实际导入结果为准。
 
 ⇒ 资产篇 §5 假设的"按纹素密度展开 UV"这一步在现有资产里**从未发生**：
 kit 脚本只出几何与 `Kit_*` 材质槽，不展开 UV。所以像素纹理管线对存量资产的第一个真实动作
@@ -215,7 +202,7 @@ PX.export_fbx(export_objects, fbx_path) # 导出（单位/轴向铁律不变）
 ```
 
 `assert_texel_density` 是**硬版本**（有问题就抛），`check_texel_density` 是返回结果的软版本
-（批量体检用）——"不达标要报错而不是警告"这条要求落在硬版本上。
+（逐件试产用）——"不达标要报错而不是警告"这条要求落在硬版本上。
 **注意**：现有 kit 资产没有 UV，直接接 ② 会让所有 kit 脚本导出即失败。
 接入顺序建议：先接 ①（不动几何、不阻塞现有产出），UV 展开完成后再接 ②。
 顶点色量化（`quantize_vertex_colors`）已退出生产链，不接。
@@ -228,7 +215,6 @@ PX.export_fbx(export_objects, fbx_path) # 导出（单位/轴向铁律不变）
 | --- | --- | --- |
 | 模板自身 | 正反对照 + 平滑法线合并 + 量化边界 + OkLab 回归 | `step_asset.py --self-test`（退出码 0） |
 | 单件资产 | 密度 32±0.5% 且 Jacobian < 1.01；round-trip 顶点色通道不变 | `step_asset.py --fbx … --unwrap-uv --roundtrip` |
-| 批量资产 | 逐件表格 + JSON 报告，无 UV 资产单列 | `check_worldkit_density.py --root … --out …` |
 | 与板一致 | 顶点色量化离板 ≤ 1 个 8bit 步长 | `--self-test` 的 `QUANT` 行 |
 | 编码未污染 | round-trip 的 `SmoothNormal` 通道范围与写入值一致 | `--roundtrip` |
 
@@ -243,4 +229,4 @@ PX.export_fbx(export_objects, fbx_path) # 导出（单位/轴向铁律不变）
    （`mesh_smooth_type='FACE'`、无顶点色、无 `colors_type`）——本模块的 `export_fbx` 是新口径入口，
    两者尚未合并（合并属 M3/M5 的 kit 脚本收口，避免在途资产产出中断）；
 4. 纹素密度终值（32px/m）仍是【AI 提案·试产校准】（美术指南待定项 #5），
-   若试产改值，`--texel-target` 与 `TARGET_PX_PER_METER` 同步改，并重跑批量体检。
+   若试产改值，`--texel-target` 与 `TARGET_PX_PER_METER` 同步改，并重跑该件的密度校验。

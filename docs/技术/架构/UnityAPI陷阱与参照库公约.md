@@ -200,7 +200,7 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 | `fluid-ref/HPWater` | HPWater | <https://github.com/AshenOneArt/HPWater>（水体参照） |
 | `swf-decompile/` + `tools/` | game.swf、levels_all.json、ffdec 反编译器 | Flash 原版逆向材料与工具链，逆向文档的原始依据 |
 | `harness/` | 无头验证台母本 | 用法见 `external/harness/README.md` |
-| `*-work/`（blender-pilot / icon / scene-kit / worldkit×4） | sailor_pilot 等 .blend 源 | `tools/blender/` 管线的模型源文件；FBX 成品入 `Assets/Art/Models/SceneKit/` |
+| `*-work/`（blender-pilot / icon / scene-kit） | sailor_pilot 等 .blend 源 | `tools/blender/` 管线的模型源文件；FBX 成品入 `Assets/Art/Models/SceneKit/` |
 
 新 clone 参照库的可复现命令模板（`--depth 1`；大文件仓库用 blobless + sparse）：
 
