@@ -339,10 +339,10 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// **把 Battle 相机接上像素化着色路径**。
         ///
-        /// 【接了什么】<see cref="PixelartCameraRig"/> 挂在**主相机**上：它按
-        /// <see cref="CameraFraming.WorldPerPixel"/> 反推正交取景（deriveOrthographicSize），
-        /// PostLine 的屏后描边按 rig 的渲染尺寸推全局；<see cref="BattleCameraDriver"/> 只管
-        /// 位置/朝向，取景/跟随逻辑一行不改。
+        /// 【接了什么】<see cref="PixelartCameraRig"/> 挂在**主相机**上：它按「画布高 ×
+        /// <see cref="PixelScaleContract.ArtPixelMeters"/>」反推正交取景（deriveOrthographicSize，
+        /// 2× 下可见 15 米），PostLine 的屏后描边按 rig 的渲染尺寸推全局；
+        /// <see cref="BattleCameraDriver"/> 只管位置/朝向，取景/跟随逻辑一行不改。
         /// </summary>
         static void InstallRenderPath(Camera camera, Light sunLight)
         {
@@ -353,16 +353,14 @@ namespace PirateCrew.EditorTools
             }
 
             var rig = camera.gameObject.AddComponent<PixelartCameraRig>();
-            // 【恒定距离（禁多镜头距离）】与像素化试点场景（调试关）同源：
-            // rig 按 CameraFraming.WorldPerPixel 自反推 ortho（deriveOrthographicSize），战斗相机的
-            // 距离自此恒定——驱动只管位置/朝向，取景/聚焦/全景一律不改距离；特写=大图裁切。
-            rig.pixelScale = PirateCrew.CharCamDebug.CharCamDebugController.DefaultPixelScale;
-            rig.worldPerPixel = CameraFraming.WorldPerPixel;
+            // 【恒定距离（禁多镜头距离）】rig 按「画布高 × 1/36 米」自反推 ortho
+            // （deriveOrthographicSize），战斗相机的距离自此恒定——驱动只管位置/朝向，
+            // 取景/聚焦/全景一律不改距离；出图特写=画面裁切，不是相机缩放。
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.deriveOrthographicSize = true;
             rig.sun = sunLight;
 
-            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：像素档 " + rig.pixelScale
-                + "×（创始人习惯档，与调试场同源）。");
+            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：2× 艺术画布（960×540，可见 15 米）。");
         }
 
         static Camera CreateCamera(bool useSkybox)

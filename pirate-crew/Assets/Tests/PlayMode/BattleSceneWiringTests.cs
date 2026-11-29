@@ -5,6 +5,7 @@ using PirateCrew.Core;
 using PirateCrew.Battle;
 using PirateCrew.Data;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.Settings;
 using PirateCrew.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -22,7 +23,7 @@ namespace PirateCrew.Tests
     ///   · 单位站位落在 XZ 竞技场（<see cref="LevelGeometry.GridToArena"/>，脚底贴地、枢轴抬高）；
     ///   · 水面世界 Y = <see cref="LevelGeometry.WaterSurfaceY"/>（全局水位常量）；
     ///   · 相机是真 3D：正交、俯角锁 30°（与出图口径同一常量）——**取景（ortho）归
-    ///     <c>PixelartCameraRig</c> 的 derive 模式按 worldPerPixel 自反推，
+    ///     <c>PixelartCameraRig</c> 的 derive 模式按「画布高 × 1/36 米」自反推（2× 下可见 15 米），
     ///     <see cref="BattleCameraDriver"/> 只写位置/朝向（「禁多镜头距离」）；
     ///   · TurnManager 已开始回合，且 end go 后能推进到另一队。
     ///
@@ -43,8 +44,6 @@ namespace PirateCrew.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            // 换档断言会拨运行期真值（PixelScaleState 是跨用例静态），归还默认档。
-            PirateCrew.Core.PixelScaleState.Unit = PixelartCameraRig.PixelScaleDefault;
             yield return null;
         }
 
@@ -66,7 +65,7 @@ namespace PirateCrew.Tests
         /// 两者会分叉，这条当场红。
         /// 【ortho 不在比对面（禁多镜头距离）】LastFrame.OrthoSize 只是 Driver 的
         /// 目标档读数；实况 orthographicSize 的写入者是 rig 的 derive 模式
-        /// （<c>RenderHeight × worldPerPixel × 0.5</c>，见 PixelartCameraRig.Update），
+        /// （<c>可见米数 × 0.5</c>，见 PixelartCameraRig.Update），
         /// 数学契约由 <see cref="BattleCamera_HasRenderPathWired"/> 钉。
         /// </summary>
         static IEnumerator AssertBattleCameraDriverWired(BattleCameraDriver driver)
@@ -117,71 +116,41 @@ namespace PirateCrew.Tests
             yield return null;
             yield return null;
 
-            // ---- 像素化路径接线 ----
-            // 断的是"装配有没有真的发生"：rig 挂在主相机上、取景模式与像素档契约成立。
             var rig = Object.FindObjectOfType<PixelartCameraRig>();
             Assert.IsNotNull(rig, "Battle 场景的主相机应挂 PixelartCameraRig（否则游戏还在旧管线上）");
 
-            // ---- derive 取景模式 ----
-            // BattleRig.prefab 序列化 deriveOrthographicSize: 1：取景（ortho）由 rig 按 worldPerPixel
-            // 自反推，BattleCameraDriver 只写位置/朝向（ApplyFrame，禁多镜头距离）。
             Assert.IsTrue(rig.deriveOrthographicSize,
-                "BattleRig 装配应为 derive 取景模式（prefab 序列化 1）：ortho 由 rig 按 worldPerPixel 反推，"
-                + "BattleCameraDriver 只写位置/朝向");
-            // 像素档的运行期真值是 PixelScaleState.Unit（滚轮/设置页两入口同源），rig 每帧向它对齐；
-            // 不钉具体档数（出厂 2，设置页可改），只断档位落在契约域内。
-            Assert.That(rig.pixelScale,
-                Is.InRange(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax),
-                "像素档应被钳在契约域 [" + PixelartCameraRig.PixelScaleMin + ", "
-                + PixelartCameraRig.PixelScaleMax + "]（运行期真值 = PixelScaleState.Unit，rig 每帧对齐）");
+                "BattleRig 装配应为 derive 取景模式（prefab 序列化 1）：ortho 由 rig 按画布高 × 1/36 米反推");
+            // 显示倍数唯一来路 = PixelScaleStore.AutoUnit(屏高)；rig 每帧对齐，不是玩家档。
+            int expectedUnit = PixelScaleStore.AutoUnit(Screen.height);
+            yield return null;
+            Assert.AreEqual(expectedUnit, PixelScaleState.Unit,
+                "PixelScaleState.Unit 应等于 AutoUnit(屏高)（唯一写入方 PixelScaleService）");
+            Assert.AreEqual(expectedUnit, rig.pixelScale,
+                "rig 的显示倍数应跟 PixelScaleState.Unit 对齐");
 
-            // ---- worldPerPixel 的 k 形状口径（全仓唯一换算式 WorldPerPixelFor）----
-            // wpp = 可见米数 × k ÷ 1080；可见米数美术锚 = CloseUpOrthoSize×2 = 21.6m。
-            // 推导「可见高度 = (屏幕高÷k) × wpp」在屏高恒定时与 k 无关——换档取景不动、只变颗粒。
-            float visibleMeters = CameraFraming.CloseUpOrthoSize * 2f;   // 21.6m
-            Assert.That(PixelartCameraRig.WorldPerPixelFor(visibleMeters, 2),
-                Is.EqualTo(CameraFraming.WorldPerPixel).Within(1e-6f),
-                "k=2 的换算值应与 CameraFraming.WorldPerPixel 逐位同源（21.6m ÷ 540 行 @1080p·2×）");
+            // 每艺术像素恒定 1/36 米；可见高度 = 画布高 × 1/36。
+            Assert.That(rig.UnitSize, Is.EqualTo(PixelScaleContract.ArtPixelMeters).Within(1e-6f),
+                "每艺术像素世界尺寸应为常量 1/36 米");
+            Assert.That(rig.VisibleMeters,
+                Is.EqualTo(PixelScaleContract.VisibleMetersForCanvas(rig.RenderHeight)).Within(1e-5f),
+                "可见米数 = 画布高 × 1/36");
 
-            // ---- 运行时换档保取景（k=2 → 3 → 4 逐档验证）----
-            // 【前提摆位】prefab 的 (pixelScale=3, worldPerPixel=0.04) 两者不配对
-            // （0.04 是 k=2 形状值，运行时 3→2 对齐还会被换档重写再歪一次）；
-            // 本用例先把 rig 摆到自洽前提（k=2 + 21.6m 口径）再钉 rig 数学，不与资产数据耦合。
-            rig.pixelScale = 2;
-            rig.worldPerPixel = PixelartCameraRig.WorldPerPixelFor(visibleMeters, 2);
-            PixelScaleState.Unit = 2;
-            yield return null;   // 等 rig.Update 对齐 + derive 重算
-
-            // 可见高度 = (屏幕高÷k) × wpp（屏幕高=1080 时即美术锚 21.6m）。
-            // 用 Screen.height（无头 batchmode = 480）而非 rig.RenderHeight：无头下缓冲不建、
-            // RenderHeight 恒 0，只有这条分辨率无关式有区分度；实机上两者相等（RenderHeight = 屏高÷k）。
-            float VisibleAt(int k)
+            // 有渲染目标时，相机 ortho 必须等于可见高度的一半（derive 模式唯一写入者）。
+            if (rig.RenderHeight > 0)
             {
-                return Screen.height / (float)k * rig.worldPerPixel;
+                Camera cam = rig.GetComponent<Camera>();
+                Assert.That(cam.orthographicSize, Is.EqualTo(rig.VisibleMeters * 0.5f).Within(1e-4f),
+                    "derive 模式下 ortho = 可见高度 ÷ 2");
             }
 
-            Assert.AreEqual(2, rig.pixelScale, "摆位后档位应为 2");
-            float visibleAtK2 = VisibleAt(2);
-
-            Assert.IsTrue(rig.TryStepPixelScale(+1), "滚轮升档 2→3 应生效（未到上限）");
-            yield return null;
-            Assert.AreEqual(3, rig.pixelScale, "滚轮升档后 rig 应到 3");
-            Assert.AreEqual(3, PixelScaleState.Unit, "滚轮升档应同步运行期真值");
-            Assert.That(rig.worldPerPixel, Is.EqualTo(visibleMeters * 3f / PixelartCameraRig.ReferenceScreenHeight).Within(1e-6f),
-                "k=3 时 wpp 应呈「32m×3÷1080」形状（换档按 k新/k旧 保形重写）");
-            float visibleAtK3 = VisibleAt(3);
-
-            Assert.IsTrue(rig.TryStepPixelScale(+1), "滚轮升档 3→4 应生效（未到上限）");
-            yield return null;
-            Assert.AreEqual(4, rig.pixelScale, "滚轮升档后 rig 应到 4");
-            Assert.That(rig.worldPerPixel, Is.EqualTo(visibleMeters * 4f / PixelartCameraRig.ReferenceScreenHeight).Within(1e-6f),
-                "k=4 时 wpp 应呈「32m×4÷1080」形状");
-
-            // 换档保取景：可见世界高度与 k 无关（取景不动、只变颗粒粗细）。
-            Assert.That(VisibleAt(4), Is.EqualTo(visibleAtK2).Within(1e-3f),
-                "换档（2→4）前后可见世界高度应不变");
-            Assert.That(visibleAtK3, Is.EqualTo(visibleAtK2).Within(1e-3f),
-                "k=3 中间点可见世界高度也应与 k=2 相同");
+            // 相机没有任何改可见范围的入口：没有再序列化 worldPerPixel、没有换档方法。
+            Assert.IsNull(typeof(PixelartCameraRig).GetField("worldPerPixel",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
+                "worldPerPixel 字段应已删除（相机不再有改可见范围的路径）");
+            Assert.IsNull(typeof(PixelartCameraRig).GetMethod("TryStepPixelScale",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
+                "TryStepPixelScale 应已删除（没有玩家像素档）");
         }
 
         [UnityTest]

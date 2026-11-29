@@ -169,9 +169,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cfdac7d27248c364d9c5b274080d9d16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pixelScale: 3
+  pixelScale: 2
   runInEditMode: 0
-  worldPerPixel: 0.03888889
   deriveOrthographicSize: 1
   sun: {fileID: 2017613993}
   lightIntensity: 1
@@ -291,8 +290,6 @@ MonoBehaviour:
   bodyHeight: 1.3215
   headRadius: 0.3
   headLift: 0.1606
-  visibleMeters: 14
-  pixelScale: 3
   pitchDegrees: 30
   azimuthDegrees: 45
   renderPath: 0

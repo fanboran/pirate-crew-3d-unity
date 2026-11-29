@@ -13,8 +13,8 @@ namespace PirateCrew.CharCamDebug
     /// 【这个场景是干什么的】画面中心站一个**两件式程序化角色**（圆台 Body + 圆球 Head，几何与
     /// 游戏角色同一条生成链），挂一个 IMGUI 面板实时调两组参数，回答"镜头参数怎么设置"：
     ///   · **角色体格**：身体顶/底半径、身体高度、头部半径——改完当场重建网格；
-    ///   · **镜头取景**：可见米数（美术锚）、像素档位、俯角/方位角——直接写进
-    ///     <see cref="PixelartCameraRig"/> 的公开字段（worldPerPixel / pixelScale）与相机 Transform。
+    ///   · **镜头取景**：俯角/方位角——直接写进相机 Transform；可见高度由 rig 的
+    ///     960×540 画布 × 1/36 米守恒（15 米），本场不再有可见米数/像素档滑杆。
     /// 面板同时给**读数**：角色总高占多少**艺术像素**、占画面高度百分比、每艺术像素多少米——
     /// 像素化路径下"角色清不清楚"就是这几个数决定的（面片小于艺术像素等于白费，见
     /// `CrewVisualPrefabBuilder.HeadSegments` 的推导），调参时照着读数定，不靠目测。
@@ -25,9 +25,7 @@ namespace PirateCrew.CharCamDebug
     /// `CrewVisualPrefabBuilder` 的 16 / 12×8），调出来的形状与正式角色**同一套数学**，
     /// 参数可直接回填 Builder 常量。**本组件不写任何游戏角色的资产/预制体**。
     ///
-    /// 【worldPerPixel 换算口径】可见米数是美术锚、不随像素档位变：
-    /// <c>worldPerPixel = 可见米数 × pixelScale ÷ 1080</c>（1080 = 参考屏幕高；
-    /// 与 `PixelartPilotScene.WorldPerPixel`（÷540）同义——540 = 1080 ÷ 现役档 2）。
+    /// 【取景口径】全项目只有一种像素画面：960×540 画布、每艺术像素 1/36 米、可见 15 米。
     /// 取景重算由 rig 的 <c>deriveOrthographicSize</c> 在下一帧自动完成，本组件不碰 orthoSize。
     ///
     /// 【装配】编辑器侧 `PixelartCharCamDebugSetup` 建场景并接好全部引用后调一次
@@ -41,9 +39,6 @@ namespace PirateCrew.CharCamDebug
         // ------------------------------------------------------------------
         // 口径常量（跨"编辑器装配 / 运行时"两方的单一真源）
         // ------------------------------------------------------------------
-
-        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算的分母）。</summary>
-        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
 
         /// <summary>头球与柱顶的轴向重叠（米）——基准 0.05（`CrewVisualPrefabBuilder` 同值）。</summary>
         public const float HeadBodyOverlap = 0.05f;
@@ -66,12 +61,6 @@ namespace PirateCrew.CharCamDebug
         /// <summary>Head 球纬向分段——镜像 `HeadRings`（8）。</summary>
         public const int HeadRings = 8;
 
-        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米；算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
-        public static float WorldPerPixel(float visibleMeters, int pixelScale)
-        {
-            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
-        }
-
         // ------------------------------------------------------------------
         // 默认参数（调试场的起始状态；正式角色常量仍以
         // CrewVisualPrefabBuilder 为准——不是造型裁决）
@@ -87,12 +76,6 @@ namespace PirateCrew.CharCamDebug
         public const float DefaultHeadRadius = 0.3f;
         /// <summary>默认头颈间距（正 = 头上拉，0 = 球底与柱顶重叠口径）。</summary>
         public const float DefaultHeadLift = 0.1606f;
-        /// <summary>默认可见米数：游戏内特写档 14m（`PixelartLevelScene` 现役三档 32/14/7 的中档，
-        /// 与游戏内正交档 7 的可见高度一致）。</summary>
-        public const float DefaultVisibleMeters = 14f;
-        /// <summary>调试场默认像素档 3×。**只管本场景的起始档**，与出图契约
-        /// `PixelartPilotScene.PixelScale`（2×）是两回事——调试场按自己的起始档起步。</summary>
-        public const int DefaultPixelScale = 3;
         /// <summary>默认俯角（30° = 规则像素阶梯，`PixelartPilotScene.PitchDegrees` 同源）。</summary>
         public const float DefaultPitchDegrees = 30f;
         /// <summary>默认方位角（45° = 对称菱形；正式关卡里它是**每关可调**的取景参数，
@@ -116,7 +99,7 @@ namespace PirateCrew.CharCamDebug
         public MeshFilter headFilter;
 
         [Header("镜头（装配器接线）")]
-        [Tooltip("像素化相机 rig：worldPerPixel / pixelScale 写它，取景由它重算。")]
+        [Tooltip("像素化相机 rig：显示倍数写它，取景由它按 15 米口径重算。")]
         public PixelartCameraRig rig;
         [Tooltip("主相机（上屏器）的 Transform：俯角/方位角改了要重摆机位。")]
         public Transform cameraTransform;
@@ -134,11 +117,6 @@ namespace PirateCrew.CharCamDebug
         [Range(-0.3f, 0.5f)] public float headLift = DefaultHeadLift;
 
         [Header("镜头取景")]
-        [Tooltip("可见米数（美术锚）：1080p 屏上画面高度看到的米数；屏幕分辨率越高实际可见越多。")]
-        [Min(1f)] public float visibleMeters = DefaultVisibleMeters;
-        [Tooltip("像素档位（一个艺术像素占几个屏幕像素，2–5）。")]
-        [Range(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax)]
-        public int pixelScale = DefaultPixelScale;
         [Tooltip("俯角（度）。30° = 地面轴屏幕斜率 0.5（规则像素阶梯）。")]
         [Range(10f, 70f)] public float pitchDegrees = DefaultPitchDegrees;
         [Tooltip("方位角（度）。45° = 对称菱形。")]
@@ -171,7 +149,6 @@ namespace PirateCrew.CharCamDebug
         bool _cameraDirty = true;
         bool _styleDirty = true;
         bool _pathDirty = true;
-        int _appliedPixelScale = -1;
 
         // URP 原生对照档：场景 renderer 与其原材质的对位表（退出对照档时原样还原）。
         MeshRenderer[] _sceneRenderers;
@@ -206,7 +183,7 @@ namespace PirateCrew.CharCamDebug
         {
             if (_meshDirty)
                 RebuildMeshes();
-            if (_cameraDirty || (rig != null && rig.pixelScale != pixelScale))
+            if (_cameraDirty)
                 ApplyCamera();
             if (_pathDirty)
                 ApplyRenderPath();
@@ -408,9 +385,7 @@ namespace PirateCrew.CharCamDebug
             if (rig == null || cameraTransform == null)
                 return;
 
-            rig.pixelScale = Mathf.Clamp(pixelScale, PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax);
-            rig.worldPerPixel = WorldPerPixel(visibleMeters, rig.pixelScale);
-            _appliedPixelScale = rig.pixelScale;
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
 
             Vector3 dir = PixelartPilotScene.CameraDirection(pitchDegrees, azimuthDegrees);
             cameraTransform.position = FramingTarget + dir * CameraDistance;
@@ -424,8 +399,6 @@ namespace PirateCrew.CharCamDebug
             bodyHeight = DefaultBodyHeight;
             headRadius = DefaultHeadRadius;
             headLift = DefaultHeadLift;
-            visibleMeters = DefaultVisibleMeters;
-            pixelScale = DefaultPixelScale;
             pitchDegrees = DefaultPitchDegrees;
             azimuthDegrees = DefaultAzimuthDegrees;
             ditherMode = DefaultDitherMode;
@@ -450,8 +423,7 @@ namespace PirateCrew.CharCamDebug
                 + $"HeadLift          = {headLift.ToString("0.####")}（头颈间距，0 = 基准）\n"
                 + $"HeadSphereCenterY = {HeadCenterY.ToString("0.####")}（身高−0.05+头半径+间距）\n"
                 + $"TotalHeight       = {TotalHeight.ToString("0.####")}\n"
-                + $"可见米数          = {visibleMeters.ToString("0.#")}（worldPerPixel {WorldPerPixel(visibleMeters, pixelScale).ToString("0.####")}）\n"
-                + $"PixelScale        = {pixelScale}\n"
+                + $"可见米数          = {PixelScaleContract.ReferenceVisibleMeters.ToString("0.#")}（每艺术像素 {PixelScaleContract.ArtPixelMeters.ToString("0.####")} m）\n"
                 + $"PitchDegrees      = {pitchDegrees.ToString("0.#")}\n"
                 + $"AzimuthDegrees    = {azimuthDegrees.ToString("0.#")}\n"
                 + "—— 渲染风格 ——\n"
@@ -519,24 +491,7 @@ namespace PirateCrew.CharCamDebug
             GUILayout.Label($"  头心 y = {HeadCenterY.ToString("0.###")}，总高 = {TotalHeight.ToString("0.###")}（间距 0 = 基准，重叠 {HeadBodyOverlap}）");
 
             GUILayout.Space(6f);
-            GUILayout.Label("—— 镜头取景 ——");
-            visibleMeters = LabeledSlider("可见米数", visibleMeters, 2f, 40f, ref _cameraDirty, "0.#");
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("像素档位", GUILayout.Width(88f));
-            for (int k = PixelartCameraRig.PixelScaleMin; k <= PixelartCameraRig.PixelScaleMax; k++)
-            {
-                bool previous = GUI.enabled;
-                GUI.enabled = pixelScale != k;
-                if (GUILayout.Button(k + "×"))
-                {
-                    pixelScale = k;
-                    _cameraDirty = true;
-                }
-                GUI.enabled = previous;
-            }
-            GUILayout.EndHorizontal();
-
+            GUILayout.Label("—— 镜头取景（可见 15 米固定）——");
             pitchDegrees = LabeledSlider("俯角", pitchDegrees, 10f, 70f, ref _cameraDirty, "0.#");
             azimuthDegrees = LabeledSlider("方位角", azimuthDegrees, 0f, 90f, ref _cameraDirty, "0.#");
 
@@ -606,13 +561,13 @@ namespace PirateCrew.CharCamDebug
                 float bottomPx = bottomRadius * 2f / unit;
                 float headPx = headRadius * 2f / unit;
                 float canvasH = Mathf.Max(1, rig.RenderHeight);
-                GUILayout.Label($"每艺术像素 {unit.ToString("0.####")} m｜可见 {(rig.RenderHeight * rig.worldPerPixel).ToString("0.#")} m（实际画布 {rig.RenderWidth}×{canvasH}）");
+                GUILayout.Label($"每艺术像素 {unit.ToString("0.####")} m｜可见 {rig.VisibleMeters.ToString("0.#")} m（实际画布 {rig.RenderWidth}×{canvasH}）");
                 GUILayout.Label($"角色总高 {totalPx.ToString("0.#")} px = 画面高 {100f * totalPx / canvasH:0.#}%");
                 GUILayout.Label($"底径宽 {bottomPx.ToString("0.#")} px｜头径宽 {headPx.ToString("0.#")} px");
             }
             else
             {
-                GUILayout.Label($"worldPerPixel {WorldPerPixel(visibleMeters, pixelScale).ToString("0.####")} m（rig 未就绪，读数待首帧）");
+                GUILayout.Label($"每艺术像素 {PixelScaleContract.ArtPixelMeters.ToString("0.####")} m（rig 未就绪，读数待首帧）");
             }
 
             GUILayout.Space(6f);

@@ -639,8 +639,6 @@ MonoBehaviour:
   groundSlopeTowardCamera: {fileID: 1863293192}
   groundSlopeAwayFromCamera: {fileID: 635346478}
   groundRidge: {fileID: 977335903}
-  visibleMeters: 22.5
-  pixelScale: 2
   azimuthDegrees: 45
   groundVariant: 1
   background: 0
@@ -932,7 +930,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   pixelScale: 2
   runInEditMode: 1
-  worldPerPixel: 0.041666668
   deriveOrthographicSize: 1
   sun: {fileID: 828391768}
   lightIntensity: 1

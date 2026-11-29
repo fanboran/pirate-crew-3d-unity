@@ -404,16 +404,16 @@ namespace PirateCrew.Battle.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void CloseUpPreset_IsTheNearFramingTier()
+        public void CloseUpPreset_IsFramingLogicOnly()
         {
-            // 【恒定档 = 11.25】角色高度 ×1.42、双部件轴重合
-            // （1080p·2× 等效，可见 22.5 m）；WorldPerPixel = 1/24 = 1m/24 艺术像素。
-            Assert.AreEqual(11.25f, CameraFraming.CloseUpOrthoSize, 1e-3f, "恒定档 = 可见 22.5 m（1080p·2× 等效）");
-            Assert.AreEqual(22.5f, CameraFraming.CloseUpOrthoSize * 2f, 1e-4f, "可见高度 = 2 × OrthoSize");
-            Assert.AreEqual(0.0416667f, CameraFraming.WorldPerPixel, 1e-6f,
-                "像素密度常量 = 1m / 24 艺术像素（身 16px/头 14px 同对称于交界线 480.0 ⇒ 轴重合）");
-            Assert.AreEqual(540f * CameraFraming.WorldPerPixel / 2f, CameraFraming.CloseUpOrthoSize, 1e-4f,
-                "CloseUpOrthoSize = 1080p·2× 下按 WorldPerPixel 反推的正交半高");
+            // CloseUpOrthoSize 保留为取景/逻辑量（数值不动）；实际渲染可见高度以 rig 为准：
+            // 960×540 画布 × 1/36 米 = 15 米（正交半高 7.5）。
+            Assert.AreEqual(11.25f, CameraFraming.CloseUpOrthoSize, 1e-3f, "取景/逻辑档数值不动");
+            Assert.AreEqual(22.5f, CameraFraming.CloseUpOrthoSize * 2f, 1e-4f, "逻辑可见高度 = 2 × OrthoSize");
+            Assert.AreEqual(1f / 36f, PixelScaleContract.ArtPixelMeters, 1e-7f,
+                "渲染真值：每艺术像素 1/36 米");
+            Assert.AreEqual(15f, PixelScaleContract.VisibleMetersForCanvas(540), 1e-5f,
+                "2× 画布 540 行 = 可见 15 米（不是逻辑量的 22.5 米）");
         }
 
         [Test]
@@ -451,17 +451,6 @@ namespace PirateCrew.Battle.Tests
             Assert.That(CameraFeelRules.ProjectileFollowFocusScale,
                 Is.InRange(0f, 1f), "追焦平滑缩放应是减速因子");
             Assert.Less(CameraFeelRules.ProjectileFollowFocusScale, 1f, "追焦要比回焦更慢（迟滞感）");
-        }
-
-        [Test]
-        public void SteppedPixelScale_ClampsToRuledRange()
-        {
-            // 像素比例档只在 1:2–1:5 间步进，默认 1:3。
-            Assert.AreEqual(4, PixelartCameraRig.SteppedPixelScale(3, 1));
-            Assert.AreEqual(2, PixelartCameraRig.SteppedPixelScale(3, -1));
-            Assert.AreEqual(5, PixelartCameraRig.SteppedPixelScale(5, 1), "上限 1:5 到顶不再步进");
-            Assert.AreEqual(2, PixelartCameraRig.SteppedPixelScale(2, -1), "下限 1:2 到底不再步进");
-            Assert.AreEqual(3, PixelartCameraRig.SteppedPixelScale(3, 0), "无输入不步进");
         }
 
         [Test]

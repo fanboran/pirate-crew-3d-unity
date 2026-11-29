@@ -10,17 +10,16 @@ namespace PirateCrew.Rendering.Pixelart
     /// <list type="bullet">
     ///   <item><b>画布尺寸</b>：按「锁 pixelScale 整数倍」从实际屏幕反推艺术画布
     ///         （<see cref="ComputeTargetSize"/>），并把尺寸/单元尺寸全局下发给 shader；</item>
-    ///   <item><b>取景</b>：由「一个艺术像素的世界尺寸」（<see cref="worldPerPixel"/>）反推
+    ///   <item><b>取景</b>：艺术画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/> 反推
     ///         正交 size（<see cref="deriveOrthographicSize"/>）；</item>
     ///   <item><b>主光</b>：把主光方向/颜色/环境色下发成全局（<see cref="PushLightGlobals"/>）；</item>
     ///   <item><b>渲染器</b>：运行时按名在当前 URP 资产的渲染器列表里找 PostLine 渲染器并设给相机。</item>
     /// </list>
     ///
-    /// 【像素密度口径】`worldPerPixel = 可见米数 × pixelScale ÷ 1080`（<see cref="WorldPerPixelFor"/>，
-    /// 唯一换算式）：可见米数是**美术锚**、不随 pixelScale 变；wpp 内嵌档数后，
-    /// 取景推导「可见高度 = (屏幕高 ÷ k) × wpp」在屏高恒定时与 k 无关——
-    /// 换档取景不动、只是颗粒变细（渲染管线.md §3.1）；而**屏幕分辨率越高、可见范围越大**
-    /// （1080p 28m → 1440p 37m），因为艺术画布随屏幕变大。
+    /// 【像素密度口径】全项目只有一种像素画面：960×540 艺术画布、每艺术像素恒定
+    /// <see cref="PixelScaleContract.ArtPixelMeters"/>（1/36 米）。1080p·2× 下可见高度 15 米；
+    /// 屏幕更高只是把同一张画布整数倍铺满屏幕（<see cref="PixelScaleContract.TargetCanvas"/>），
+    /// 美术颗粒不变。
     ///
     /// 【为什么不在这里建缓冲/子相机】PostLine 是单相机全分辨率前向 + 后处理链：
     /// 场景由主相机直接画，像素化与描边全部发生在后处理（<see cref="PostLine.PostLineRendererFeature"/>），
@@ -32,7 +31,8 @@ namespace PirateCrew.Rendering.Pixelart
     public sealed class PixelartCameraRig : MonoBehaviour
     {
         [Header("低分辨率域")]
-        [Tooltip("像素化档位 = 一个艺术像素占几个**屏幕**像素（整数放大倍数，锁死）。2 = 1920×1080 下 960×540。")]
+        [Tooltip("显示倍数 = 一个艺术像素占几个**屏幕**像素（由 PixelScaleState.Unit 每帧对齐）。"
+            + "2 = 1920×1080 下 960×540；高屏只是同一张 960×540 画布铺得更大。")]
         [Min(1)] public int pixelScale = PixelScaleDefault;
 
         [Tooltip("编辑态也初始化并下发全局（默认关）。只给专用观察场用："
@@ -42,77 +42,11 @@ namespace PirateCrew.Rendering.Pixelart
         // 档位域与换算的**唯一实现**在 PixelScaleContract（纯 C#，无头可测）；
         // 这里的同名常量/方法保留为对外入口，外部调用方与既有测试不用改签名。
 
-        /// <summary>像素比例档下限（1:2）——滚轮只在 1:2–1:5 间步进。</summary>
-        public const int PixelScaleMin = PixelScaleContract.PixelScaleMin;
-        /// <summary>像素比例档上限（1:5）。</summary>
-        public const int PixelScaleMax = PixelScaleContract.PixelScaleMax;
-        /// <summary>默认档（1:2）。</summary>
-        public const int PixelScaleDefault = PixelScaleContract.PixelScaleDefault;   // 2×+拉远超采样口径(见 PixelScaleStore.ScaleDefault 同源注释);CharCamDebugController 的调试档独立于本默认
+        /// <summary>参考画布相对屏幕的显示倍数（1920×1080 → 960×540）。</summary>
+        public const int PixelScaleDefault = PixelScaleContract.PixelScaleDefault;
 
-        /// <summary>
-        /// 像素比例档步进（委托 <see cref="PixelScaleContract.StepPixelScale"/>）：当前档 ±1 步，钳在
-        /// [<see cref="PixelScaleMin"/>, <see cref="PixelScaleMax"/>]；已在端点再同向步进返回原值。
-        /// </summary>
-        public static int SteppedPixelScale(int current, int direction)
-        {
-            return PixelScaleContract.StepPixelScale(current, direction);
-        }
-
-        /// <summary>
-        /// 运行时换档入口（滚轮输入）：档位变化返回 true。
-        /// 派生尺寸由 <see cref="ComputeTargetSize"/> 在下一帧 Update 自动重算——
-        /// worldPerPixel 的**口径**不随档位变（仍是「可见米数 × 档数 ÷ 1080」，见
-        /// <see cref="WorldPerPixelFor"/>），值由下方按 k新/k旧 就地重写补齐，
-        /// **取景不动、只变颗粒粗细**（渲染域开关，不是相机缩放）。
-        /// </summary>
-        public bool TryStepPixelScale(int direction)
-        {
-            int next = SteppedPixelScale(pixelScale, direction);
-            if (next == pixelScale)
-                return false;
-            RescaleWorldPerPixelForScaleChange(pixelScale, next);
-            pixelScale = next;
-            Core.PixelScaleState.Unit = next;   // 滚轮与设置页写同一运行期真值（两入口同源）
-            return true;
-        }
-
-        /// <summary>worldPerPixel 换算的参考屏幕高（1080p 口径；<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名）。</summary>
-        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
-
-        /// <summary>
-        /// 「可见多少米 → 一个艺术像素多少米」的换算（委托 <see cref="PixelScaleContract.WorldPerPixelFor"/>，
-        /// 全仓唯一换算式）：<c>wpp = 可见米数 × pixelScale ÷ 1080</c>。
-        ///
-        /// 【为什么 wpp 要内嵌档数】本 rig 的取景推导是「可见世界高度 = (屏幕高 ÷ k) × wpp」。
-        /// wpp 按上式带上 k 之后，屏高恒定时可见高度 = 可见米数 × 屏幕高 ÷ 1080——
-        /// **与 k 无关**：换档（滚轮/设置页）取景不动、只变颗粒粗细（渲染管线.md §3.1）。
-        /// 反过来若 wpp 是「÷(1080÷k) 的死值」，k 2→3 时可见高度 32m→21.3m，镜头被凭空拉近。
-        /// 档位变化处的 worldPerPixel 重写见 <see cref="RescaleWorldPerPixelForScaleChange"/>。
-        /// </summary>
-        public static float WorldPerPixelFor(float visibleMeters, int pixelScale)
-        {
-            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
-        }
-
-        /// <summary>
-        /// 换档时把已序列化的 <see cref="worldPerPixel"/> 从旧档形状重写到新档形状（乘 k新/k旧），
-        /// 保证推导出的可见世界高度不变。**只在 derive 模式下做**：取景归外部（如 battle 的
-        /// BattleCameraDriver）时 wpp 是外部视角的镜像值，这里动它会跟外部打架。
-        /// </summary>
-        void RescaleWorldPerPixelForScaleChange(int oldScale, int newScale)
-        {
-            if (!deriveOrthographicSize || worldPerPixel <= 0f)
-                return;
-            worldPerPixel = worldPerPixel * Mathf.Max(1, newScale) / Mathf.Max(1, oldScale);
-        }
-
-        [Tooltip("一个艺术像素的世界尺寸（米），口径 = 可见米数 × pixelScale ÷ 1080（见 WorldPerPixelFor）。"
-            + "它与艺术画布高一起决定可见世界范围 = 艺术像素数 × 本值；换档时由 rig 按 k新/k旧 重写，"
-            + "取景不动、只变颗粒粗细。0.07778 = 1080p·3× 下可见 28m 高（= 广角机位）。")]
-        [Min(0.0001f)] public float worldPerPixel = 0.07778f;
-
-        [Tooltip("由 pixelScale/worldPerPixel 反推正交 size 并写进相机。"
-            + "关掉 = 相机自己管取景（本路径只保证像素网格整数倍，不保证范围随分辨率变大）。")]
+        [Tooltip("由「画布高 × 1/36 米」反推正交 size 并写进相机。"
+            + "关掉 = 相机自己管取景（本路径只保证像素网格整数倍，不保证可见高度是 15 米）。")]
         public bool deriveOrthographicSize = true;
 
         [Header("光")]
@@ -168,16 +102,18 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>本帧采用的像素化档位。</summary>
         public int PixelScale { get { return _chosenScale; } }
 
-        /// <summary>1 艺术像素的世界长度（= 2×正交size ÷ 艺术画布高，算式见
-        /// <see cref="PixelScaleContract.WorldPerPixelForCanvas"/>）。物体级吸附也用它。</summary>
+        /// <summary>1 艺术像素的世界长度 = <see cref="PixelScaleContract.ArtPixelMeters"/>（常量）。
+        /// 物体级吸附与 shader 全局都读它；相机怎么取景都不改这个值。</summary>
         public float UnitSize
         {
-            get
-            {
-                if (_screenCamera == null || RenderHeight <= 0)
-                    return 0f;
-                return PixelScaleContract.WorldPerPixelForCanvas(RenderHeight, _screenCamera.orthographicSize);
-            }
+            get { return PixelScaleContract.ArtPixelMeters; }
+        }
+
+        /// <summary>当前画布对应的可见高度（米）= 画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/>。
+        /// 2× 基准下 = 15 米；屏幕更高时同一张 960×540 画布铺满，仍是 15 米。</summary>
+        public float VisibleMeters
+        {
+            get { return PixelScaleContract.VisibleMetersForCanvas(RenderHeight); }
         }
 
         /// <summary>
@@ -189,7 +125,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// 把要画的世界点先按 <c>origin + Round((p − origin) ÷ UnitSize) × UnitSize</c>
         /// （逐分量）snap 到本格网，其屏幕投影才与像素网格**同相位**——不 snap 的话镜头
         /// 一平移，线框相对像素格就会半像素游走。格距用 <see cref="UnitSize"/>
-        /// （1 艺术像素的世界长度，随档位/取景走），别拿 worldPerPixel 自己算。
+        /// （1 艺术像素的世界长度 = 常量 1/36 米），别拿别的常量自己算。
         ///
         /// 【口径】逐世界轴分量取整（不是沿相机轴）：叠加件都活在世界 XZ 平面上，
         /// 只有世界轴格网对它们才可复用；本原点已含当前机位的全部相位信息，
@@ -296,17 +232,11 @@ namespace PirateCrew.Rendering.Pixelart
 
             // 设置页改档 → 运行期真值（PixelScaleState）→ 本 rig 自适应对齐
             // （真值被钳在本 rig 契约域内；滚轮步进也会回写真值，两个入口不打架）。
-            // 【换档保取景】wpp 内嵌档数（口径 = 可见米数 × 档数 ÷ 1080，见
-            // WorldPerPixelFor），档位一变旧值就带着旧档的形状，直接推导会拉近/拉远
-            // （k 2→3 时可见 32m→21.3m）——按 k新/k旧 就地重写补齐。只在 derive 模式下做
-            // （见 RescaleWorldPerPixelForScaleChange）；域外写点（调试场/出图脚本）改档时
-            // 本来就按新档重写 wpp，不走这条分支，不会二次补偿。
-            int contractScale = PixelScaleContract.ClampPixelScale(Core.PixelScaleState.Unit);
+            // 唯一写入方 PixelScaleService 把显示倍数写进 PixelScaleState.Unit
+            // （= 屏高 ÷ 540，2× 参考画布铺满屏幕）。rig 只对齐、不改取景范围。
+            int contractScale = Mathf.Max(1, Core.PixelScaleState.Unit);
             if (pixelScale != contractScale)
-            {
-                RescaleWorldPerPixelForScaleChange(pixelScale, contractScale);
                 pixelScale = contractScale;
-            }
 
             // 画质档切换会换掉管线资产，渲染器下标按名重解析（资产没换就是一次引用比较）。
             UniversalRenderPipelineAsset pipeline = CurrentPipelineAsset();
@@ -318,14 +248,12 @@ namespace PirateCrew.Rendering.Pixelart
             if (wantWidth != RenderWidth || wantHeight != RenderHeight)
                 SetCanvasSize(wantWidth, wantHeight);
 
-            // 由"一个艺术像素的世界尺寸"反推正交 size：可见世界 = 艺术像素数 × worldPerPixel。
-            // 【不变量】wpp 内嵌档数（WorldPerPixelFor）⇒ 可见高度 = 可见米数 × 屏幕高 ÷ 1080，
-            // 与 k 无关（换档取景不动，见 RescaleWorldPerPixelForScaleChange）。
+            // 正交 size = 可见高度 ÷ 2 = 画布高 × (1/36) ÷ 2。可见范围由画布高与常量决定，
+            // 没有第二条改可见范围的路径（缩放只发生在出图的裁切放大里）。
             // 【RenderHeight>0 守卫】尺寸算不出来时推导会得出 0 正交、视锥退化，
             // 引擎鼠标探测逐帧报 "Screen position out of view frustum"。
             if (deriveOrthographicSize && RenderHeight > 0)
-                _screenCamera.orthographicSize =
-                    PixelScaleContract.OrthographicSizeForCanvas(RenderHeight, worldPerPixel);
+                _screenCamera.orthographicSize = VisibleMeters * 0.5f;
 
             LogScaleMapping();
             PushLightGlobals();
@@ -389,7 +317,7 @@ namespace PirateCrew.Rendering.Pixelart
                 "[PixelartCameraRig] 像素网格：屏幕 {0}×{1} → 放大 {2}× → 艺术画布 {3}×{4}"
                 + "（块 {2} 屏幕像素，可见 {5:F1}m 高，每艺术像素 {6:F4}m）",
                 _screenWidth, _screenHeight, _chosenScale, RenderWidth, RenderHeight,
-                RenderHeight * worldPerPixel, worldPerPixel);
+                VisibleMeters, PixelScaleContract.ArtPixelMeters);
 
             if (_exactScale)
                 global::PirateCrew.Core.Log.Info(line + " —— 整数映射严格成立。");

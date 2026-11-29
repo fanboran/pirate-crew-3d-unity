@@ -17,8 +17,6 @@ namespace PirateCrew.Tests.Settings
             Assert.AreEqual(9, SaveSlot9.Slot);
             Assert.AreEqual(SaveSlot9.Slot, AudioSettingsStore.SettingsSlot);
             Assert.AreEqual(SaveSlot9.Slot, VideoSettingsStore.SettingsSlot);
-            Assert.AreEqual(SaveSlot9.Slot, PixelScaleStore.SettingsSlot,
-                "三个设置域必须共用槽 9；分槽会把「关面板统一落盘」写散。");
         }
 
         [Test]
@@ -43,11 +41,9 @@ namespace PirateCrew.Tests.Settings
             data.SetData(AudioSettingsStore.MasterKey, "0.4");
             data.SetData(AudioSettingsStore.MusicKey, "0.3");
 
-            // 视频与像素档各自只写自己的键，不得清掉音频键。
+            // 视频只写自己的键，不得清掉音频键。
             VideoSettingsStore.WriteTo(data, false, VideoSettingsStore.QualitySmooth);
             VideoSettingsStore.WriteDisplayTo(data, 1600, 900);
-            PixelScaleStore.WriteTo(data, PixelScaleStore.ScaleAuto);
-            PixelScaleStore.WriteTo(data, 2);
 
             Assert.AreEqual("0.4", data.GetData(AudioSettingsStore.MasterKey));
             Assert.AreEqual("0.3", data.GetData(AudioSettingsStore.MusicKey));
@@ -57,10 +53,6 @@ namespace PirateCrew.Tests.Settings
             Assert.IsTrue(VideoSettingsStore.TryReadFrom(data, ref fullscreen, ref quality));
             Assert.IsFalse(fullscreen);
             Assert.AreEqual(VideoSettingsStore.QualitySmooth, quality);
-
-            int scale = 0;
-            Assert.IsTrue(PixelScaleStore.TryReadFrom(data, ref scale));
-            Assert.AreEqual(2, scale);
         }
     }
 }

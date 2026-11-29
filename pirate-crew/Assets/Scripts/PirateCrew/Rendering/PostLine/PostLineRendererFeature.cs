@@ -313,11 +313,9 @@ namespace PirateCrew.Rendering.PostLine
 
                 if (!rigOwnsCamera)
                 {
-                    // 可视正交高 ÷ 画布高（与 rig.UnitSize 同式，算式在 PixelScaleContract）。
-                    // PostLine 只承诺正交取景；透视相机下该口径失真，但这只影响下游吸附件的精度，
-                    // 不影响本链正确性。
-                    float unitSize = PixelScaleContract.WorldPerPixelForCanvas(
-                        canvasHeight, camera.orthographicSize);
+                    // 每艺术像素的世界尺寸是契约常量（1/36 米），不由相机正交高反推——
+                    // 无 rig 的兜底相机（SceneView 等）也读同一个常量，下游吸附件的尺度不跳。
+                    float unitSize = PixelScaleContract.ArtPixelMeters;
 
                     // 主光：rig 已就绪时它 Update 里已推过同一组全局（SceneView 也吃那一份），不重复；
                     // 无 rig（或 rig 未就绪）才按同一推导兜底——推导本体只在 PixelartCameraRig.MainLightFor。

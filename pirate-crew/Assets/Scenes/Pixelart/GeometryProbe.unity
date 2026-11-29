@@ -487,7 +487,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   pixelScale: 2
   runInEditMode: 1
-  worldPerPixel: 0.041666668
   deriveOrthographicSize: 1
   sun: {fileID: 539461414}
   lightIntensity: 1

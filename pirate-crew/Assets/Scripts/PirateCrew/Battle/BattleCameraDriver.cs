@@ -41,8 +41,8 @@ namespace PirateCrew.Battle
         [Tooltip("主相机。本类是它 transform/lens 的唯一写入者（像素化 rig 只改掩码/渲染器，不碰取景）。")]
         [SerializeField] Camera mainCamera;
 
-        [Tooltip("像素化相机 rig（主相机同物体；worldPerPixel 由本类按取景实况逐帧同步——"
-                 + "像素密度与取景自洽契约）。")]
+        [Tooltip("像素化相机 rig（主相机同物体；可见高度由 rig 按 960×540 画布 × 1/36 米守恒，"
+                 + "本类不写取景）。")]
         [SerializeField] PixelartCameraRig pixelRig;
 
         [Header("组装引用（手感数据源；留空时跟随/死亡反馈降级，其余仍工作）")]
@@ -418,7 +418,7 @@ namespace PirateCrew.Battle
         /// <summary>
         /// 把一帧取景写到主相机。**全工程只有这里写主相机的 transform**——
         /// 【距离不写（禁多镜头距离）】ortho 由 rig 的
-        /// <c>deriveOrthographicSize</c> 模式按 <see cref="CameraFraming.WorldPerPixel"/> 自反推，
+        /// <c>deriveOrthographicSize</c> 模式按「画布高 × 1/36 米」自反推（2× 下可见 15 米），
         /// 本驱动只管位置/朝向；取景/聚焦/全景的距离语义在 <see cref="CameraFraming"/> 恒定。
         /// </summary>
         void ApplyFrame(in CameraFrame frame)

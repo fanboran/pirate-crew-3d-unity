@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,7 +16,7 @@ namespace PirateCrew.Battle
     ///   4. **方向可读**：整条弧线连续可见，落点用高对比度准星标出。
     ///
     /// 【视觉形态 — 变体 A「磁轨光带」· 像素块状版】
-    ///   所有视觉元素都先换算到**相机平面艺术像素网格**（1 格 = <see cref="CameraFraming.WorldPerPixel"/>，
+    ///   所有视觉元素都先换算到**相机平面艺术像素网格**（1 格 = <see cref="PixelScaleContract.ArtPixelMeters"/>，
     ///   1080p 下 = 2 屏幕像素），再用 1×1 艺术像素的小方块拼出来——没有 LineRenderer、
     ///   没有连续丝带、没有任意角度的斜边，边缘与场景同颗粒：
     ///   · **光带**：1 px 亮青核心 + 1 px 半透明青色晕边，沿弧线逐像素光栅化（阶梯状）；
@@ -42,7 +43,7 @@ namespace PirateCrew.Battle
         public const float ImpactMarkerLift = 0.06f;
 
         // ------------------------------------------------------------------
-        // 调参（长度单位一律 = 艺术像素，1 art px = CameraFraming.WorldPerPixel）
+        // 调参（长度单位一律 = 艺术像素，1 art px = PixelScaleContract.ArtPixelMeters）
         // ------------------------------------------------------------------
 
         [Header("光带（单位：艺术像素）")]
@@ -467,7 +468,7 @@ namespace PirateCrew.Battle
             else
             {
                 _camPos = t.position;
-                _unit = CameraFraming.WorldPerPixel;
+                _unit = PixelScaleContract.ArtPixelMeters;
             }
         }
 
@@ -941,7 +942,7 @@ namespace PirateCrew.Battle
             var colors = new List<Color32>();
             var triangles = new List<int>();
 
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             for (int dx = -r; dx <= r; dx++)
             {
                 for (int dy = -r; dy <= r; dy++)
@@ -960,7 +961,7 @@ namespace PirateCrew.Battle
             var vertices = new List<Vector3>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             int r = Mathf.Max(3, radiusPixels);
 
             for (int sx = -1; sx <= 1; sx += 2)
@@ -989,7 +990,7 @@ namespace PirateCrew.Battle
             var vertices = new List<Vector3>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             int r = Mathf.Max(3, radiusPixels - 3);
 
             for (int x = -r; x <= r; x++)

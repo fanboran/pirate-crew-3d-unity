@@ -129,13 +129,6 @@ namespace PirateCrew.ArtReview
                 // **不改默认值、不改资产**——"哪个参数决定了观感差异"的裁决由创始人看着对照图拍板。
                 // 【为什么必须走 MPB 覆盖】这些值已经**烘焙进 .mat 资产**，改配方不改资产是不生效的；
                 // 而 MPB 是逐 renderer 的运行时覆盖，能盖过资产里的序列化值（见 SetPixelartMaterialFloats）。
-                if (CommandLineOptions.TryGetInt(ToolFlags.PixelartPixelScale, out int scaleArg))
-                {
-                    PixelartPixelScaleOverride = Mathf.Clamp(scaleArg,
-                        global::PirateCrew.Rendering.Pixelart.PixelartCameraRig.PixelScaleMin,
-                        global::PirateCrew.Rendering.Pixelart.PixelartCameraRig.PixelScaleMax);
-                }
-
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartSmoothness, out float smoothnessArg))
                     PixelartSmoothnessOverride = Mathf.Clamp01(smoothnessArg);
 
@@ -187,9 +180,6 @@ namespace PirateCrew.ArtReview
 
         /// <summary>`-pixelartLevel` 解析出的取景口径（场景名/构图中心/可见米数）。</summary>
         static PixelartLevelView PixelartLevelViewCache { get; set; }
-
-        /// <summary>`-pixelartPixelScale` 覆盖的像素档位（0 = 不覆盖，用场景里 rig 的默认档）。</summary>
-        static int PixelartPixelScaleOverride { get; set; }
 
         /// <summary>"本项不覆盖"的哨兵（用 NaN：0 与 -1 都是这些参数的合法取值，不能当哨兵）。</summary>
         const float NoOverride = float.NaN;
@@ -328,18 +318,18 @@ namespace PirateCrew.ArtReview
         /// <summary>
         /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] PilotShots()
+        static (string name, float zoom, int ditherMode, float ditherStrength)[] PilotShots()
         {
-            return new (string, float, float, int, float)[]
+            return new (string, float, int, float)[]
             {
-                ("pa-wide",        PixelartPilotScene.WideVisibleMeters,  1.0f, -1, 0f),
-                ("pa-mid",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                ("pa-close",       PixelartPilotScene.CloseVisibleMeters, 0.3f, -1, 0f),
-                ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f),
-                ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f),
-                ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                // 与 pa-mid 同机位同参数的对照档（画面与 pa-mid 相同）。
-                ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f),
+                // 相机只有 15 米一档；名字保留为对照图标签，画面差异只来自材质旋钮。
+                ("pa-wide",        1.0f, -1, 0f),
+                ("pa-mid",         1.0f, -1, 0f),
+                ("pa-close",       1.0f, -1, 0f),
+                ("pa-mid-bayer",   1.0f,  0, 0.5f),
+                ("pa-mid-density", 1.0f,  1, 1.0f),
+                ("pa-rim",         1.0f, -1, 0f),
+                ("pa-mid-nodowngrade", 1.0f, -1, 0f),
             };
         }
 
@@ -350,35 +340,20 @@ namespace PirateCrew.ArtReview
         /// 关卡这张表是**观感裁决 + 宣传图**用的——它只需要回答"整片场地、场地上的
         /// 单位、近处细节"三件事。机制那一层已经在试点场景验过，不在这里重复。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] LevelShots(
+        static (string name, float zoom, int ditherMode, float ditherStrength)[] LevelShots(
             PixelartLevelView view)
         {
             string p = view.ShotPrefix;
 
-            // 世界图段（101–199）额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
-            // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
-            // 现役取景表没有这段的行（世界图待重做）；美术试点段（201–299）不走本分支。
-            // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
-            // 默认的 wide/mid/close 一律 32/14/7 m（人物为锚，与样板关同尺度，见取景表类头）。
-            if (view.LevelNumber >= 101 && view.LevelNumber < PixelartLevelScene.ArtPilotMinLevel)
+            // 相机只有 15 米一档（全项目唯一像素画面）；宽松/近景档位已删除。
+            // 世界图段（101–199）的整图总览也受同一条可见范围约束，不再单独拉远镜头。
+            return new (string, float, int, float)[]
             {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
-                    (p + "-overview",    view.Target.x * 2f * 0.85f, 1.0f, -1, 0f),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
-                };
-            }
-
-            return new (string, float, float, int, float)[]
-            {
-                (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
+                (p + "-wide",        1.0f, -1, 0f),
+                (p + "-mid",         1.0f, -1, 0f),
+                (p + "-close",       1.0f, -1, 0f),
                 // 强抖动档：场地是大面积同色块，抖动幅度差异在这里最容易读出来。
-                (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
+                (p + "-mid-density", 1.0f,  1, 1.0f),
             };
         }
 
@@ -417,12 +392,6 @@ namespace PirateCrew.ArtReview
                 yield break;
             }
 
-            // 【出图对照：像素档位覆盖】一次构建、多档出图。改 rig 档位后，下一帧 Update 会因目标
-            // 尺寸变化而重算画布（`PixelartCameraRig.ComputeTargetSize`）；
-            // 取景**不跟着变**——下方 shot 循环按生效档位重算"每艺术像素多少米"。
-            if (PixelartPixelScaleOverride > 0)
-                rig.pixelScale = PixelartPixelScaleOverride;
-
             // 机位口径取自共享常量（场景装配用的是同一份）——**不是本脚本自己摆的**。
             Vector3 target = levelMode
                 ? PixelartLevelViewCache.Target
@@ -440,11 +409,10 @@ namespace PirateCrew.ArtReview
 
             Directory.CreateDirectory(_outDir);
 
-            // (文件名, 可见高度(米), 推进系数, 抖动 -1=不动/0=Bayer 默认/1=Bayer 强档, 抖动幅度)
-            // 【可见高度列】机位按"看得见多少米"给，与屏幕分辨率解耦；rig 会把它换算成
-            // "每艺术像素多少米"，再由艺术像素数（= 屏幕 ÷ 放大倍数）推出正交 size
-            // ⇒ **分辨率越高看到的范围越大**（1080p 宽机位 28m、1440p 同一档 37m）。
-            (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] shots =
+            // (文件名, 推进系数, 抖动 -1=不动/0=Bayer 默认/1=Bayer 强档, 抖动幅度)
+            // 【取景只有一档】相机可见高度恒为 960×540 画布 × 1/36 米 = 15 米；
+            // 本表只切换抖动/边缘光等材质对照，不再改可见范围或像素档。
+            (string name, float zoom, int ditherMode, float ditherStrength)[] shots =
                 levelMode ? LevelShots(PixelartLevelViewCache) : PilotShots();
 
             // 单位 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
@@ -464,17 +432,9 @@ namespace PirateCrew.ArtReview
 
             foreach (var shot in shots)
             {
-                // 机位 = 改"每艺术像素多少米"（正交 size 由 rig 按它乘艺术像素数推出）。
-                // 所有档都对着取景表里的构图中心（场地上有内容的位置）。
+                // 所有档都对着取景表里的构图中心（场地上有内容的位置）；相机距离不动
+                // （正交下距离只影响裁剪，可见高度由 rig 的 15 米口径决定）。
                 Vector3 shotTarget = target;
-
-                // 取景口径 = 可见米数 ÷ 艺术画布高（画布高 = 屏幕高 ÷ 生效档位）。默认档下与
-                // `PixelartPilotScene.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）；覆盖档位时按同一式
-                // 重算——**可见米数是美术锚、不随档位变**，否则两张对照图的构成本身就不一样。
-                float worldPerPixel = PixelartPilotScene.WorldPerPixel(shot.visibleMeters);
-                if (PixelartPixelScaleOverride > 0)
-                    worldPerPixel *= PixelartPixelScaleOverride / (float)PixelartPilotScene.PixelScale;
-                rig.worldPerPixel = worldPerPixel;
                 cam.transform.position = shotTarget + orbitDir * (cameraDistance * shot.zoom);
                 cam.transform.LookAt(shotTarget);
 

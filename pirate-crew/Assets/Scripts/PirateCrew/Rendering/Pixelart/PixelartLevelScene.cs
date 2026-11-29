@@ -34,24 +34,12 @@ namespace PirateCrew.Rendering.Pixelart
     /// 【构图中心：位置由坐标系的来源决定】
     /// <list type="bullet">
     ///   <item>关卡：本工程的格 → 世界换算（`LevelGeometry.TileToWorld`，1 格 = 2 m）
-    ///         把 20×15 格的竞技场映射到世界 [0,40]×[0,30]，场心 = (20, ·, 15)。共用这一条，
-    ///         差别只在**看多高**（每关内容的高度不同，见下表）。</item>
+    ///         把 20×15 格的竞技场映射到世界 [0,40]×[0,30]，场心 = (20, ·, 15)。</item>
     /// </list>
     ///
-    /// 【三档取景的规则】一个艺术像素的世界尺寸 = 可见高度 × 档位 ÷ 1080
-    /// （= 可见高度 ÷ 参考画布高；换算式见 <see cref="WorldPerPixel"/>），可见高度是"美术锚"、
-    /// 与档位/分辨率解耦（口径同 `PixelartPilotScene`）：
-    /// <list type="bullet">
-    ///   <item><b>wide / mid / close = 32 / 14 / 7 m（不随跨度缩放）</b>：
-    ///         **人物大小才是锚**——同一档在不同关卡里角色必须一样大，否则"横向比观感"这件事本身不成立
-    ///         （mid 若绑成 0.35×跨度，280 m 的地图里角色只有 150 m 地图里的一半大）。
-    ///         32 m 是"一处台面群落 + 若干单位"的取景，与 README 成图同尺度、可直接对比；
-    ///         mid 取 **13.7 m**——纯出图构图档（游戏内是恒定基准档 16 = 可见 32 m、无滚轮缩放，
-    ///         出图与游戏内不逐档对齐，wide 档与游戏内取景同尺）。</item>
-    /// </list>
-    ///
-    /// 【这三个数不许各自漂】装配时用内容的实测包围盒
-    /// 核对"镜头确实对着内容"，对不上就报错。
+    /// 【取景只有一档】全项目唯一像素画面 = 960×540 画布 × 1/36 米 = 可见 15 米。
+    /// 宽/中/近三档取景已删除（它们靠改每像素米数改可见范围，与"每艺术像素恒定"冲突）；
+    /// 出图放大改为在 2× 画面上裁切。装配时仍用内容实测包围盒核对构图中心。
     ///
     /// 【俯角/方位沿用 <see cref="PixelartPilotScene"/>】那是同一份定义
     /// （30° = 规则像素阶梯：横移 2 像素 / 下降 1 像素）。机位距离见 <see cref="CameraDistanceFor"/>。
@@ -96,15 +84,6 @@ namespace PirateCrew.Rendering.Pixelart
             /// Y 是"看多高"，与内容高度同档（见下表）。</summary>
             public readonly Vector3 Target;
 
-            /// <summary>宽机位可见高度（米）——"一处台面群落 + 若干单位"（各行统一 32，不随跨度缩放）。</summary>
-            public readonly float WideVisibleMeters;
-
-            /// <summary>中机位可见高度（米）——台面近距离（各行统一 13.7，推导见类头）。</summary>
-            public readonly float MidVisibleMeters;
-
-            /// <summary>近机位可见高度（米）——单位与边缘细节（各行统一 7）。</summary>
-            public readonly float CloseVisibleMeters;
-
             /// <summary>
             /// 本关方位角（度）。**0 = 未覆盖，兜底用全局默认 45°**（<see cref="PixelartPilotScene.AzimuthDegrees"/>，
             /// 对称菱形）——现役取景表全部不传此参数，行为逐字节不变；要偏转某一关的构图
@@ -114,15 +93,12 @@ namespace PirateCrew.Rendering.Pixelart
             public readonly float AzimuthDegrees;
 
             public View(int levelNumber, string sceneName, Kind kind, Vector3 target,
-                float wide, float mid, float close, float azimuthDegrees = 0f)
+                float azimuthDegrees = 0f)
             {
                 LevelNumber = levelNumber;
                 Kind = kind;
                 SceneName = sceneName;
                 Target = target;
-                WideVisibleMeters = wide;
-                MidVisibleMeters = mid;
-                CloseVisibleMeters = close;
                 AzimuthDegrees = azimuthDegrees;
             }
 
@@ -142,7 +118,7 @@ namespace PirateCrew.Rendering.Pixelart
         static readonly View[] _views =
         {
             // ---------------- 可玩关卡试点（号 = 关卡号）----------------
-            new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f),
+            new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f)),
 
         };
 
@@ -216,28 +192,13 @@ namespace PirateCrew.Rendering.Pixelart
             return view.AzimuthDegrees > 0f ? view.AzimuthDegrees : PixelartPilotScene.AzimuthDegrees;
         }
 
-        /// <summary>把"可见多少米高"换算成一个艺术像素的世界尺寸（米）。口径与试点场景同源。</summary>
-        public static float WorldPerPixel(float visibleMeters)
-        {
-            return PixelartPilotScene.WorldPerPixel(visibleMeters);
-        }
-
         /// <summary>
-        /// 机位到构图中心的距离（米）。
-        ///
-        /// 【为什么不能一律用基准 60】正交相机的近平面会切掉"比相机更靠近观察者"的内容：
-        /// 机位距离必须大于**内容沿视线方向的半跨度**，否则近侧那半张图落在相机背后被裁掉
-        /// （宽机位最明显：画面里"下半张地图整片消失"，且不报错）。
-        /// 30° 俯角 / 45° 方位下它的半对角沿视线只投 0.71·span（= 0.71 × wide），
-        /// 而 60 m 的基准只够罩住关卡（40×30，半跨度 28 m）。
-        ///
-        /// 【规则】取 1.1 × 宽机位可见高度：1.1·span &gt; 0.71·span，近角在相机前还有 ~39% 余量。
-        /// 关卡算出来 33–35 m &lt; 基准 60 m ⇒ 取基准 60 m。
-        /// 装配器与出图脚本共用本函数，机位距离才不会两边各写一份。
+        /// 机位到构图中心的距离（米）：取 <see cref="PixelartPilotScene.CameraDistance"/>（60）。
+        /// 正交下距离只影响裁剪；60 m 已罩住现役样板关（40×30），且与试点场景同一份常量。
         /// </summary>
         public static float CameraDistanceFor(View view)
         {
-            return Mathf.Max(PixelartPilotScene.CameraDistance, view.WideVisibleMeters * 1.1f);
+            return PixelartPilotScene.CameraDistance;
         }
     }
 }

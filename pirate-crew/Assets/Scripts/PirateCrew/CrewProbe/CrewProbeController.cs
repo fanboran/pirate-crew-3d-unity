@@ -19,8 +19,8 @@ namespace PirateCrew.CrewProbe
     /// 【和战斗同源的部分】（不要在这里另写一份近似口径）
     ///   · 角色：`Assets/Prefabs/PirateCrew/Crew/Crew.prefab` 的两件式几何，材质用队伍红 +
     ///     木色头；与战斗单位同一份网格/材质配方。
-    ///   · 取景：可见米数 22.5、像素档 2、俯角 30°、方位 45°（战斗 yaw 0 的基准机位）、
-    ///     相机焦点抬高 `CameraFraming.LookAtHeight`。
+    ///   · 取景：可见 15 米（960×540 画布 × 1/36 米）、2×、俯角 30°、方位 45°
+    ///     （战斗 yaw 0 的基准机位）、相机焦点抬高 `CameraFraming.LookAtHeight`。
     ///   · 光照：运行时正午档 `#FFF4E0 / 1.55 / Euler(48,140)` + 环境色（AmbientDirector
     ///     每局开场应用的那一组），主光不投影（与战斗一致）。
     ///
@@ -39,12 +39,8 @@ namespace PirateCrew.CrewProbe
     {
         public const string SceneName = "PixelartCrewProbe";
 
-        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算分母）。</summary>
-        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
-
-        /// <summary>战斗恒档可见米数 = 2 × CameraFraming.CloseUpOrthoSize(11.25) = 22.5m
-        /// （1m = 24 艺术像素；身/头栅格宽同奇偶 ⇒ 双轴重合在像素交界线 480.0）。</summary>
-        public const float BattleVisibleMeters = 22.5f;
+        /// <summary>战斗实际可见米数：960×540 画布 × 1/36 米 = 15 米。</summary>
+        public const float BattleVisibleMeters = PixelScaleContract.ReferenceVisibleMeters;
 
         /// <summary>战斗 prefab 的像素档。</summary>
         public const int BattlePixelScale = 2;
@@ -102,13 +98,6 @@ namespace PirateCrew.CrewProbe
         public GameObject groundRidge;
 
         [Header("取景（默认 = 战斗同源）")]
-        [Tooltip("可见米数（美术锚）。22.5 = 战斗恒档；调小会把角色放大，但会改变 1/4 块的相对尺度。")]
-        [Range(4f, 64f)] public float visibleMeters = BattleVisibleMeters;
-
-        [Tooltip("像素档位（1 艺术像素 = N×N 屏幕像素）。2 = 战斗 prefab 档。")]
-        [Range(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax)]
-        public int pixelScale = BattlePixelScale;
-
         [Tooltip("相机方位角（度）。45 = 战斗 yaw 0 的基准机位；扫一圈可观察光照/网格相位。")]
         [Range(0f, 360f)] public float azimuthDegrees = BaseAzimuthDegrees;
 
@@ -156,8 +145,6 @@ namespace PirateCrew.CrewProbe
         Camera _camera;
         bool _sweepRunning;
         string _status = "待命";
-        int _savedPixelScaleUnit;
-        bool _pixelScaleSaved;
         Vector3 _subjectBaseLocalPosition;
         bool _subjectBaseCaptured;
         Transform _headPivot;
@@ -171,11 +158,6 @@ namespace PirateCrew.CrewProbe
 
         void OnEnable()
         {
-            if (!_pixelScaleSaved)
-            {
-                _savedPixelScaleUnit = PixelScaleState.Unit;
-                _pixelScaleSaved = true;
-            }
             _camera = cameraTransform != null ? cameraTransform.GetComponent<Camera>() : GetComponent<Camera>();
             ApplyAll();
         }
@@ -183,11 +165,6 @@ namespace PirateCrew.CrewProbe
         void OnDisable()
         {
             StopSweep();
-            if (_pixelScaleSaved)
-            {
-                PixelScaleState.Unit = _savedPixelScaleUnit;
-                _pixelScaleSaved = false;
-            }
         }
 
         void OnValidate()
@@ -249,22 +226,12 @@ namespace PirateCrew.CrewProbe
             if (rig == null)
                 return;
 
-            // rig 的 Update 会把 pixelScale 钳到 PixelScaleState.Unit；探针也要能改档，
-            // 所以先写运行期真值，再写 rig。
-            PixelScaleState.Unit = Mathf.Clamp(
-                pixelScale, PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax);
-            rig.pixelScale = PixelScaleState.Unit;
-            rig.worldPerPixel = WorldPerPixel(visibleMeters, rig.pixelScale);
+            // 显示倍数由 PixelScaleService 按屏高写 PixelScaleState.Unit；探针只对齐，不改口径。
+            rig.pixelScale = Mathf.Max(1, PixelScaleState.Unit);
 
             ApplyBackground();
             ApplyGround();
             ApplyCamera();
-        }
-
-        /// <summary>「可见多少米高」→ 一个艺术像素的世界尺寸（算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
-        public static float WorldPerPixel(float visible, int scale)
-        {
-            return PixelScaleContract.WorldPerPixelFor(visible, scale);
         }
 
         void ApplyBackground()
@@ -324,10 +291,10 @@ namespace PirateCrew.CrewProbe
                 _camera = cameraTransform.GetComponent<Camera>();
             if (_camera != null)
             {
-                // rig 的 deriveOrthographicSize 会在它自己的 Update 里按 RenderHeight×wpp
+                // rig 的 deriveOrthographicSize 会在它自己的 Update 里按画布高 × 1/36 米
                 // 重算；这里给编辑态/首帧一个同式兜底，避免 rig 尚未 Update 时视锥是旧的。
                 _camera.orthographic = true;
-                float derived = visibleMeters * Mathf.Max(1, Screen.height) / 2160f;
+                float derived = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
                 if (_camera.orthographicSize <= 0f || !Application.isPlaying)
                     _camera.orthographicSize = derived;
 
@@ -356,7 +323,7 @@ namespace PirateCrew.CrewProbe
 
             float unit = rig != null && rig.UnitSize > 0f
                 ? rig.UnitSize
-                : WorldPerPixel(visibleMeters, pixelScale);
+                : PixelScaleContract.ArtPixelMeters;
             Vector3 offset =
                 cameraTransform.right * (screenOffsetXPixels * unit)
                 + cameraTransform.up * (screenOffsetYPixels * unit);
@@ -539,9 +506,9 @@ namespace PirateCrew.CrewProbe
             _logLines.Add("CrewProbe 抓帧");
             _logLines.Add("time       = " + Stamp());
             _logLines.Add("image      = " + fileName + ".png");
-            _logLines.Add("visibleM   = " + visibleMeters.ToString("0.####"));
-            _logLines.Add("pixelScale = " + Mathf.Max(1, pixelScale));
-            _logLines.Add("worldPerPx = " + WorldPerPixel(visibleMeters, Mathf.Max(1, pixelScale)).ToString("0.######"));
+            _logLines.Add("visibleM   = " + BattleVisibleMeters.ToString("0.####"));
+            _logLines.Add("pixelScale = " + Mathf.Max(1, PixelScaleState.Unit));
+            _logLines.Add("artPixelM  = " + PixelScaleContract.ArtPixelMeters.ToString("0.######"));
             _logLines.Add("pitch      = " + PitchDegrees);
             _logLines.Add("azimuth    = " + azimuthDegrees.ToString("0.###"));
             _logLines.Add("ground     = " + groundVariant);

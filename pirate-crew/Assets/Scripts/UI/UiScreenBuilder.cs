@@ -141,8 +141,6 @@ namespace PirateCrew.UI
             public Button QualitySmoothButton;
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
-            public Button PixelScale2Button;
-            public Button PixelScaleAutoButton;
             public Button ResolutionButton;
             public GameObject QuitConfirmPanel;
             public Button QuitConfirmOkButton;
@@ -235,8 +233,6 @@ namespace PirateCrew.UI
             refs.QualitySmoothButton = settings.QualitySmoothButton;
             refs.FullscreenOnButton = settings.FullscreenOnButton;
             refs.FullscreenOffButton = settings.FullscreenOffButton;
-            refs.PixelScale2Button = settings.PixelScale2Button;
-            refs.PixelScaleAutoButton = settings.PixelScaleAutoButton;
             refs.ResolutionButton = settings.ResolutionButton;
 
             // 退出确认框（默认隐藏；theme window 直切件底板）。
@@ -358,13 +354,11 @@ namespace PirateCrew.UI
             public Button QualitySmoothButton;
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
-            public Button PixelScale2Button;
-            public Button PixelScaleAutoButton;
             public Button ResolutionButton;
         }
 
         /// <summary>
-        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 像素比例 + 分辨率 +
+        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 分辨率 +
         /// 恢复默认/返回。【接线纪律】本方法只建控件，不改任何真实设置；应用与持久化都在控制器里做。
         /// </summary>
         public static SettingsPanelResult BuildSettingsPanel(Transform canvas)
@@ -382,7 +376,7 @@ namespace PirateCrew.UI
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(426f, 386f);
+            panel.sizeDelta = new Vector2(426f, 356f);
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.SettingsTitle, hand, UiSkin.Font.Body,
                 helpButton: false, closeButton: false);
 
@@ -397,11 +391,11 @@ namespace PirateCrew.UI
                 CloseButton = settingsCloseButton,
             };
 
-            // 行容器：十行流式纵排（缝 3 设计格）。高 277 = 2 线×13 + 8 行×28 + 9 缝×3
+            // 行容器：九行流式纵排（缝 3 设计格）。高 246 = 2 线×13 + 7 行×28 + 8 缝×3
             // （行高取偶、线行取奇——奇偶相位注释见行高常量处）。
             RectTransform rows = UiKit.CreateRect("Rows", panel);
             rows.pivot = new Vector2(0.5f, 1f);
-            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 277f), new Vector2(0f, -40f));
+            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 246f), new Vector2(0f, -40f));
             UiLayout.VBox(rows, 3, default(UiPadding));
 
             BuildSettingsGroupLabel(rows, "GroupAudio", UiStrings.SettingsGroupAudio, hand);
@@ -417,11 +411,7 @@ namespace PirateCrew.UI
             BuildSettingsRow(rows, 5, UiStrings.SettingsFieldWindowMode, hand,
                 out result.FullscreenOnButton, out result.FullscreenOffButton,
                 UiStrings.SettingsOptionFullscreen, UiStrings.SettingsOptionWindowed);
-            // 手动档只保留 2×：3×/4× 会把画布缩到设置卡装不下；大屏由自动档解析。
-            BuildSettingsRow(rows, 6, UiStrings.SettingsFieldPixelScale, hand,
-                out result.PixelScale2Button, out result.PixelScaleAutoButton,
-                UiStrings.SettingsOptionPixelScale2, UiStrings.SettingsOptionPixelScaleAuto);
-            result.ResolutionButton = BuildResolutionRow(rows, 7, UiStrings.SettingsFieldResolution, hand);
+            result.ResolutionButton = BuildResolutionRow(rows, 6, UiStrings.SettingsFieldResolution, hand);
 
             // 提示：角标档 + 三级提示字（HintText，压窗底 ≥4.5:1），放底部通带。
             TextMeshProUGUI note = CreateTextExact("SaveHint", panel, UiStrings.SettingsSaveHint,

@@ -278,9 +278,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cfdac7d27248c364d9c5b274080d9d16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pixelScale: 3
+  pixelScale: 2
   runInEditMode: 0
-  worldPerPixel: 0.022222223
   deriveOrthographicSize: 1
   sun: {fileID: 146522031}
   lightIntensity: 1
@@ -823,8 +822,6 @@ MonoBehaviour:
   sun: {fileID: 146522031}
   subjectRoot: {fileID: 396813772}
   sceneRoot: {fileID: 1649811905}
-  visibleMeters: 8
-  pixelScale: 3
   pitchDegrees: 30
   azimuthDegrees: 45
   framingTarget: {x: 0, y: 0.5, z: 0}

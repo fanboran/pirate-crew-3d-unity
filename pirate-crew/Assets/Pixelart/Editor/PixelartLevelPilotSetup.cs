@@ -223,8 +223,8 @@ namespace PirateCrew.EditorTools
 
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
-            // 参考画布下的取景（运行时由 rig 按 worldPerPixel × 艺术像素数重算，分辨率越高范围越大）。
-            camera.orthographicSize = view.WideVisibleMeters * 0.5f;
+            // 参考画布下的取景（运行时由 rig 按画布高 × 1/36 米重算 = 可见 15 米）。
+            camera.orthographicSize = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 300f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -233,7 +233,6 @@ namespace PirateCrew.EditorTools
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
-            rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
 
             AssertFraming(view, payload, content, root.transform);

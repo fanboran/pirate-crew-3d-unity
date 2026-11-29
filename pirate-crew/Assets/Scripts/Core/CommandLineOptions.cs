@@ -212,14 +212,6 @@ namespace PirateCrew.Core
         public const string PixelartLevel = "-pixelartLevel";
 
         /// <summary>
-        /// `-pixelartOut` 的像素档位覆盖：<c>-pixelartPixelScale &lt;2..5&gt;</c>。
-        /// **出图对照用**（一次构建、多组参数出图）：临时改 rig 的像素化档位，
-        /// 不改场景与默认值——用于回答"颗粒更粗是不是更接近参考库观感"。
-        /// 取景口径不变（可见米数是美术锚），只是颗粒粗细变。
-        /// </summary>
-        public const string PixelartPixelScale = "-pixelartPixelScale";
-
-        /// <summary>
         /// `-pixelartOut` 的逐物体光滑度覆盖：<c>-pixelartSmoothness &lt;0..1&gt;</c>。
         /// **出图对照用**：临时给所有本路径材质的 renderer 覆盖 `_Smoothness`（材质默认 0 = 高光关），
         /// 不动材质资产——用于对照"把参考库的高光/金属度开回来，观感差多少"。

@@ -50,10 +50,7 @@ namespace PirateCrew.UI
         [SerializeField] Button fullscreenOnButton;
         [SerializeField] Button fullscreenOffButton;
 
-        [Header("像素比例与分辨率（真接线）")]
-        [Tooltip("像素比例两档（2×/自动）；真源 PixelScaleService（UI 画布与像素化渲染同档）。")]
-        [SerializeField] Button pixelScale2Button;
-        [SerializeField] Button pixelScaleAutoButton;
+        [Header("分辨率（真接线）")]
         [Tooltip("分辨率循环钮：点击在 跟随系统 → 各可选分辨率 间循环；真源 VideoSettingsService。")]
         [SerializeField] Button resolutionButton;
 
@@ -107,8 +104,6 @@ namespace PirateCrew.UI
             qualitySmoothButton = refs.QualitySmoothButton;
             fullscreenOnButton = refs.FullscreenOnButton;
             fullscreenOffButton = refs.FullscreenOffButton;
-            pixelScale2Button = refs.PixelScale2Button;
-            pixelScaleAutoButton = refs.PixelScaleAutoButton;
             resolutionButton = refs.ResolutionButton;
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
@@ -184,18 +179,6 @@ namespace PirateCrew.UI
                     SetFullscreen(false);
                 });
 
-            if (pixelScale2Button != null)
-                pixelScale2Button.onClick.AddListener(() =>
-                {
-                    RuntimeUiBuilder.ButtonFeedback(pixelScale2Button, true, _motion);
-                    SetPixelScale(2);
-                });
-            if (pixelScaleAutoButton != null)
-                pixelScaleAutoButton.onClick.AddListener(() =>
-                {
-                    RuntimeUiBuilder.ButtonFeedback(pixelScaleAutoButton, true, _motion);
-                    SetPixelScale(PixelScaleStore.ScaleAuto);
-                });
             if (resolutionButton != null)
                 resolutionButton.onClick.AddListener(() =>
                 {
@@ -330,7 +313,6 @@ namespace PirateCrew.UI
             AudioService.SaveVolumes();
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SaveSettings();
-            PixelScaleService.Save();
 
             if (statusText != null)
                 statusText.text = UiStrings.MainStatusSettingsSaved;
@@ -350,8 +332,6 @@ namespace PirateCrew.UI
                 VideoSettingsService.Instance.SetQuality(VideoSettingsStore.DefaultQuality);
                 VideoSettingsService.Instance.SetResolution(0, 0);   // 解除分辨率锁定
             }
-            PixelScaleService.SetScale(PixelScaleStore.ScaleDefault);   // 2×（现行口径）
-
             RefreshSettingsControls();
         }
 
@@ -377,13 +357,6 @@ namespace PirateCrew.UI
         {
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SetFullscreen(fullscreen);
-            RefreshVideoChips();
-        }
-
-        /// <summary>改像素比例档（真源 <see cref="PixelScaleService"/>；UI 画布与渲染 rig 同档生效）。</summary>
-        void SetPixelScale(int scaleIndex)
-        {
-            PixelScaleService.SetScale(scaleIndex);
             RefreshVideoChips();
         }
 
@@ -539,10 +512,6 @@ namespace PirateCrew.UI
             SetChipSelected(qualitySmoothButton, quality == VideoSettingsStore.QualitySmooth);
             SetChipSelected(fullscreenOnButton, fullscreen);
             SetChipSelected(fullscreenOffButton, !fullscreen);
-
-            // 像素比例两档（真源 PixelScaleService；3×/4× 只由自动档在大屏解析）。
-            SetChipSelected(pixelScale2Button, PixelScaleService.ScaleIndex == PixelScaleStore.ScaleDefault);
-            SetChipSelected(pixelScaleAutoButton, PixelScaleService.ScaleIndex == PixelScaleStore.ScaleAuto);
 
             // 分辨率循环钮：标签 = 当前选择（锁定值优先取服务真值，未走服务的刷新路径回落本地记录）。
             int width = VideoSettingsService.Instance != null

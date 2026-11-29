@@ -79,11 +79,7 @@ namespace PirateCrew.Tests
             foreach (PixelartLevelScene.View view in all)
             {
                 Assert.That(view.SceneName, Is.Not.Empty, "关卡 " + view.LevelNumber + " 场景名不应为空");
-                Assert.Greater(view.WideVisibleMeters, 0f, "三档可见米数必须为正（宽/中/近）");
-                Assert.Greater(view.MidVisibleMeters, 0f);
-                Assert.Greater(view.CloseVisibleMeters, 0f);
-                Assert.GreaterOrEqual(view.WideVisibleMeters, view.MidVisibleMeters, "宽机位不应比中机位更近");
-                Assert.GreaterOrEqual(view.MidVisibleMeters, view.CloseVisibleMeters, "中机位不应比近机位更近");
+                Assert.That(view.Target, Is.Not.EqualTo(Vector3.zero), "构图中心应来自关卡数据");
             }
         }
 
@@ -162,9 +158,9 @@ namespace PirateCrew.Tests
             // 覆盖分支：行里给了方位角（> 0）就用行值；
             // 兜底分支：0 = 未覆盖，回落全局默认 45°（PixelartPilotScene.AzimuthDegrees，对称菱形）。
             var overridden = new PixelartLevelScene.View(1, "S", PixelartLevelScene.Kind.Playable,
-                new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f, 60f);
+                new Vector3(20f, 4.5f, 15f), 60f);
             var notOverridden = new PixelartLevelScene.View(1, "S", PixelartLevelScene.Kind.Playable,
-                new Vector3(20f, 4.5f, 15f), 32f, 13.7f, 7f);
+                new Vector3(20f, 4.5f, 15f));
 
             Assert.That(PixelartLevelScene.AzimuthFor(overridden), Is.EqualTo(60f).Within(0.0001f));
             Assert.That(PixelartLevelScene.AzimuthFor(notOverridden), Is.EqualTo(45f).Within(0.0001f),
@@ -172,21 +168,18 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void CameraDistanceFor_KeepsBaselineWhenContentNarrow_ExtendsWhenContentDeep()
+        public void CameraDistanceFor_IsFixedBaseline()
         {
-            // 规则（PixelartLevelScene.CameraDistanceFor 注释）：max(基准 60, wide × 1.1)——
-            // 基准保证样板关场景的序列化值逐字节不变；深跨内容（如假想的 280 m 世界图）必须把机位
-            // 推到内容半跨度之外，否则近侧半张图被正交近平面裁掉且不报错。
-            // View 是纯数据容器，这里的 101 只作假想深跨行的标识、不进取景表。
+            // 取景只有一档：机位距离恒 = PixelartPilotScene.CameraDistance（60），
+            // 不再按内容跨度外推（宽机位档已删除）。
             var narrow = new PixelartLevelScene.View(1, "S", PixelartLevelScene.Kind.Playable,
-                Vector3.zero, 32f, 13.7f, 7f);
+                Vector3.zero);
             var deep = new PixelartLevelScene.View(101, "S", PixelartLevelScene.Kind.Playable,
-                Vector3.zero, 80f, 13.7f, 7f);
+                Vector3.zero);
 
-            Assert.That(PixelartLevelScene.CameraDistanceFor(narrow), Is.EqualTo(60f).Within(0.0001f),
-                "样板关量级应保持 60 m 基准");
-            Assert.That(PixelartLevelScene.CameraDistanceFor(deep), Is.EqualTo(88f).Within(0.0001f),
-                "深跨内容应按 1.1 × 宽机位可见高度外推");
+            Assert.That(PixelartLevelScene.CameraDistanceFor(narrow), Is.EqualTo(60f).Within(0.0001f));
+            Assert.That(PixelartLevelScene.CameraDistanceFor(deep), Is.EqualTo(60f).Within(0.0001f),
+                "距离恒定，不随跨度变化");
         }
 
         // ------------------------------------------------------------------
@@ -200,8 +193,7 @@ namespace PirateCrew.Tests
             // 转发源与 rigs 的默认/端点常量必须同值：契约说 2，滚轮却从别的档起步，就是单源失守。
             Assert.That(PixelartSceneContract.PixelScale, Is.EqualTo(PixelartPilotScene.PixelScale));
             Assert.That(PixelartPilotScene.PixelScale, Is.EqualTo(PixelartCameraRig.PixelScaleDefault));
-            Assert.That(PixelartCameraRig.PixelScaleDefault,
-                Is.InRange(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax));
+            Assert.That(PixelartCameraRig.PixelScaleDefault, Is.EqualTo(2));
         }
     }
 }
