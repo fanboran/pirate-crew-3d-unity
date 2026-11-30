@@ -161,3 +161,22 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 快照本体落在 gitignored 的 external/ 下，按工作台公约过期即弃、不入库；需要留档的是
 **比对结论**——把「哪条差异、为什么」写进对应任务文档或交接档，而不是囤转储文件。
+
+## 六、调试场景入口（开发构建）
+
+主菜单的「调试场景」钮弹一张清单窗：**关卡**一组（关卡资产表全部关卡，点行 = 待战槽 + Battle）
++ **场景**一组（Build Settings 里登记、除五个外壳场景外的全部场景，点行 = 直接切场景）。
+
+- 清单不另维护名单：场景行来自 `SceneUtility.GetScenePathByBuildIndex` 遍历登记表；分组、命名、
+  排除规则在 `Scripts/UI/Debug/DebugSceneCatalog.cs`（纯 C#，契约测试 `DebugSceneCatalogTests`）。
+  新场景登记进 `Editor/Build/BuildScenes.cs` 就出现在清单里，不用改 UI。
+- 五个外壳场景（Bootstrapper / MainMenu / Battle / CrewManagement / LevelSelect）不进清单：
+  它们是流程节点不是可跳目的地（Battle 要带待战关卡）。
+- 「调试场景」「调试面板」两钮只在编辑器 / 开发构建创建并接线，发行包里隐藏；「调试面板」是
+  原来的调试菜单启动器（组件实摆 / 新建精灵 / 菜单栏 / 陈列廊）。
+- 重烘主菜单：菜单 `PirateCrew/Scenes/重烘主菜单`，或无头
+  `-executeMethod PirateCrew.EditorTools.SceneSetup.RebakeMainMenu`（只重建 MainMenu 场景 + prefab，
+  不碰 Bootstrapper 与 Build Settings）。
+
+实机图：[主菜单](../../../docs/images/ui-debug-scenes/mainmenu.png) ·
+[清单窗](../../../docs/images/ui-debug-scenes/debugscenes.png)（1920 屏抓，艺术画布 960×540）。

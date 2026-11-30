@@ -38,11 +38,24 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void ArtPilotSegment_HasNoRows()
+        public void ArtPilotSegment_HoldsMechShowcases()
         {
-            // 美术试点段（201–299）当前没有登记行；段定义保留，日后有试点场景再补行。
-            Assert.That(PixelartLevelScene.All.Where(v => v.Kind == PixelartLevelScene.Kind.ArtPilot),
-                Is.Empty, "美术试点段应无行（有行就要同步装配器与 Build Settings）");
+            // 美术试点段（201–299）现役两行：290 机械标准件示范、291 机械机关展示场。
+            // 加行要同步三处：装配器读本表取机位（PixelartMechDemoSetup）、Build Settings 由本表
+            // 派生（BuildScenes.PixelartLevelSceneNames）、出图入口按 ShotPrefix 认关卡——
+            // 漏一处，`-pixelartLevel <号>` 会解析不到场景。
+            var artPilots = PixelartLevelScene.All
+                .Where(v => v.Kind == PixelartLevelScene.Kind.ArtPilot)
+                .ToArray();
+
+            Assert.That(artPilots.Select(v => v.LevelNumber), Is.EquivalentTo(new[] { 290, 291 }),
+                "美术试点段现役两行：机械标准件示范 / 机关展示场");
+            Assert.That(artPilots.Select(v => v.SceneName),
+                Is.EquivalentTo(new[] { "PixelartMechDemo", "PixelartMechAnim" }));
+            foreach (PixelartLevelScene.View view in artPilots)
+            {
+                Assert.That(view.AzimuthDegrees, Is.EqualTo(135f), "机械两场沿用 135° 方位");
+            }
         }
 
         [Test]

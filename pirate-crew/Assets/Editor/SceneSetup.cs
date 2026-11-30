@@ -76,6 +76,27 @@ namespace PirateCrew.EditorTools
             SaveScene(scene, SceneNames.Bootstrapper);
         }
 
+        /// <summary>
+        /// 只重烘主菜单（场景 + prefab），不碰 Bootstrapper 与 Build Settings——改了
+        /// <see cref="UiScreenBuilder"/> 的菜单部分后跑它即可。
+        /// 菜单: PirateCrew/Scenes/重烘主菜单；
+        /// 无头: -batchmode -quit -executeMethod PirateCrew.EditorTools.SceneSetup.RebakeMainMenu
+        /// </summary>
+        [MenuItem("PirateCrew/Scenes/重烘主菜单")]
+        public static void RebakeMainMenu()
+        {
+            if (!EditorDestructiveGuard.ConfirmSceneReplacement("重烘主菜单"))
+                return;
+
+            BuildMainMenuScene();
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[SceneSetup] 主菜单已重烘（Assets/Scenes/Game/MainMenu.unity + "
+                + "Assets/Prefabs/UI/MainMenuScreen.prefab）。");
+        }
+
         static void BuildMainMenuScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

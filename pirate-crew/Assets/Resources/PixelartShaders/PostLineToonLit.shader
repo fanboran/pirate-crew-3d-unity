@@ -106,6 +106,7 @@ Shader "PirateCrew/PostLineToonLit"
         [Header(Surface)]
         _Smoothness ("高光大小（指数 = exp2(5×本值+1)）", Range(0, 1)) = 0
         _Metallic ("金属度（漫反射压低、高光取固有色）", Range(0, 1)) = 0
+        _SpecFacingFalloff ("向光面高光衰减（0 = 不衰减，1 = 正面全灭）", Range(0, 1)) = 0
         _RimLightColor ("边缘光色（A = 强度，0 = 关；屏后描边趟画在轮廓线内侧）", Color) = (1, 1, 1, 0)
 
         [Header(Outline)]
@@ -162,6 +163,7 @@ Shader "PirateCrew/PostLineToonLit"
             half4 _RimLightColor;
             float _Smoothness;
             float _Metallic;
+            float _SpecFacingFalloff;
             float _OutlinePriority;
             float _CreaseMode;
             float _NoOutline;
@@ -481,6 +483,10 @@ Shader "PirateCrew/PostLineToonLit"
                 // 光滑度 0 = 哑光无高光。漏乘这个因子，所有哑光面都会摊上一大片硬边白斑。
                 float3 halfDir = normalize(mainLight.direction + viewDirWS);
                 float specMask = step(0.5, pow(saturate(dot(normalWS, halfDir)), exp2(5.0 * _Smoothness + 1.0)));
+                // 向光面衰减：N·L 越接近 1（正面迎光）高光越弱，侧光/掠射保留。
+                // 机械示范用它压掉“整面朝向太阳时一片白”的塑料感；默认 0，其他场景不受影响。
+                float nDotL = saturate(dot(normalWS, mainLight.direction));
+                specMask *= saturate(1.0 - _SpecFacingFalloff * nDotL);
                 half3 specColor = lerp(half3(1.0, 1.0, 1.0), albedo, _Metallic);
                 finalColor += specColor * specMask * saturate(_Smoothness) * shadow * mainLight.color;
 

@@ -67,8 +67,11 @@
         /// <summary>主菜单：设置。</summary>
         public const string MainSettings = "设置";
 
-        /// <summary>主菜单：调试场景（弹出可拖动调试菜单启动器：组件实摆/新建精灵/菜单栏/陈列廊）。</summary>
-        public const string MainShowcase = "调试场景";
+        /// <summary>主菜单：调试场景（场景清单窗：关卡表全部关卡 + Build Settings 登记的全部非外壳场景）。</summary>
+        public const string MainDebugScenes = "调试场景";
+
+        /// <summary>主菜单：调试面板（弹出可拖动调试菜单启动器：组件实摆/新建精灵/菜单栏/陈列廊）。</summary>
+        public const string MainDebugPanels = "调试面板";
 
         /// <summary>主菜单：退出游戏（危险态）。</summary>
         public const string MainQuit = "退出游戏";
@@ -83,6 +86,17 @@
 
         /// <summary>主菜单状态：设置已保存。</summary>
         public const string MainStatusSettingsSaved = "设置已保存。";
+
+        // —— 调试场景清单（开发构建；主菜单「调试场景」）——
+
+        /// <summary>清单窗标题带。</summary>
+        public const string DebugScenesTitle = "调试场景";
+
+        /// <summary>清单分组：关卡（关卡资产表）。</summary>
+        public const string DebugScenesGroupLevels = "关卡";
+
+        /// <summary>清单分组：场景（Build Settings 登记的非外壳场景）。</summary>
+        public const string DebugScenesGroupScenes = "场景";
 
         // ==================================================================
         // 单位管理（§6.3）

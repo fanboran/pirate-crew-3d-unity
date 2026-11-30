@@ -137,6 +137,17 @@ namespace PirateCrew.ArtReview
 
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartDitherStrength, out float ditherArg))
                     PixelartDitherStrengthOverride = Mathf.Clamp01(ditherArg);
+
+                if (CommandLineOptions.TryGetInt(ToolFlags.PixelartMotionFrames, out int motionArg))
+                    PixelartMotionFrames = Mathf.Clamp(motionArg, 2, 32);
+
+                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartMotionTime, out float motionTimeArg))
+                    PixelartMotionTime = Mathf.Max(0f, motionTimeArg);
+
+                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetX, out float targetX)
+                    && CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetY, out float targetY)
+                    && CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetZ, out float targetZ))
+                    PixelartTargetOverride = new Vector3(targetX, targetY, targetZ);
             }
 
             // 多关卡出图验收：覆盖 BattleController 的关卡解析（见 ArtReviewCaptureOverride）。
@@ -180,6 +191,15 @@ namespace PirateCrew.ArtReview
 
         /// <summary>`-pixelartLevel` 解析出的取景口径（场景名/构图中心/可见米数）。</summary>
         static PixelartLevelView PixelartLevelViewCache { get; set; }
+
+        /// <summary>`-pixelartMotionFrames` 连续抓帧数（0 = 普通出图）。</summary>
+        static int PixelartMotionFrames { get; set; }
+
+        /// <summary>`-pixelartMotionTime`：抓图时机关时间轴所处的秒数（&lt;0 = 不管，按真实游戏时间走）。</summary>
+        static float PixelartMotionTime { get; set; } = -1f;
+
+        /// <summary>`-pixelartTargetX/Y/Z`：机位目标覆盖（null = 用取景表的构图中心）。</summary>
+        static Vector3? PixelartTargetOverride { get; set; }
 
         /// <summary>"本项不覆盖"的哨兵（用 NaN：0 与 -1 都是这些参数的合法取值，不能当哨兵）。</summary>
         const float NoOverride = float.NaN;
@@ -393,9 +413,9 @@ namespace PirateCrew.ArtReview
             }
 
             // 机位口径取自共享常量（场景装配用的是同一份）——**不是本脚本自己摆的**。
-            Vector3 target = levelMode
-                ? PixelartLevelViewCache.Target
-                : PixelartPilotScene.Target;
+            // `-pixelartTargetX/Y/Z` 只平移看哪儿（单件特写 / 分镜逐件对准），可见范围不变。
+            Vector3 target = PixelartTargetOverride
+                ?? (levelMode ? PixelartLevelViewCache.Target : PixelartPilotScene.Target);
             Vector3 orbitDir = global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDirection(
                 global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
@@ -429,6 +449,49 @@ namespace PirateCrew.ArtReview
             }
 
             LogCrewRenderersOnce(expectedCrews * 2);
+
+            // 把抓图钉在机关时间线的确定相位上（-pixelartMotionTime）：循环场景里不指定的话，
+            // 抓到的是场景加载完那一刻的随机相位。钉相位而不是等游戏时间——加载本身就吃掉两秒多，
+            // 早期相位（工厂开门、碉堡开门）只能这样抓。
+            if (PixelartMotionTime >= 0f)
+            {
+                global::PirateCrew.Rendering.Pixelart.MechDemoMotion.TimeOffset = Time.time - PixelartMotionTime;
+                global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 机关时间轴钉到 "
+                    + PixelartMotionTime.ToString("F1") + " s（游戏时间 " + Time.time.ToString("F2") + "）");
+                yield return null;   // 让 Update 按新相位摆好
+            }
+
+            // 动态抓帧：默认机位（rig 按 1/36 m 推导的 15 m 可见范围），按 0.25 s 间隔连拍，
+            // 用于拼机关循环动画 GIF。
+            if (levelMode && PixelartMotionFrames > 0)
+            {
+                cam.transform.position = target + orbitDir * cameraDistance;
+                cam.transform.LookAt(target);
+                SetPixelartDither(-1, 0f);
+                SetPixelartMaterialFloats();
+                yield return new WaitForSeconds(0.5f);
+
+                string prefix = PixelartLevelViewCache.ShotPrefix + "-motion";
+                for (int i = 0; i < PixelartMotionFrames; i++)
+                {
+                    // 记下每帧的游戏时间：拼 GIF 时按真实间隔定帧长，也对得上机关时间线
+                    global::PirateCrew.Core.Log.Info("[PlayerArtCapture] motion frame " + i
+                        + " t=" + Time.time.ToString("F2"));
+                    string path = Path.Combine(_outDir, prefix + "-" + i.ToString("00") + ".png");
+                    PirateCrew.Core.GraphicsCaptureCompat.CaptureScreenshot(path);
+                    float waitDeadline = Time.unscaledTime + 10f;
+                    while (!File.Exists(path) && Time.unscaledTime < waitDeadline)
+                        yield return null;
+                    yield return new WaitForEndOfFrame();
+                    yield return new WaitForSeconds(0.25f);
+                }
+
+                global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 机关动态抓帧完成："
+                    + PixelartMotionFrames + " 张，目录：" + _outDir);
+                yield return new WaitForSeconds(0.5f);
+                Application.Quit(0);
+                yield break;
+            }
 
             foreach (var shot in shots)
             {

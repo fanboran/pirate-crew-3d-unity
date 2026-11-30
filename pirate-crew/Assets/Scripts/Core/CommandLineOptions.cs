@@ -243,6 +243,32 @@ namespace PirateCrew.Core
         /// </summary>
         public const string PixelartDitherStrength = "-pixelartDitherStrength";
 
+        /// <summary>
+        /// `-pixelartOut` 的机关动态抓帧：<c>-pixelartMotionFrames &lt;2..32&gt;</c>。
+        /// 固定 wide 机位、按 0.25 s 间隔连续截图，用于把 `MechDemoMotion` 的循环动作拼成 GIF。
+        /// </summary>
+        public const string PixelartMotionFrames = "-pixelartMotionFrames";
+
+        /// <summary>
+        /// `-pixelartOut` 抓图时机关时间轴所处的秒数：<c>-pixelartMotionTime &lt;秒&gt;</c>。
+        /// 直接把 `MechDemoMotion` 的循环钉到这个相位（不是等游戏时间走到——场景加载本身就吃掉
+        /// 两秒多，早期相位只能这样抓）。循环场景里不指定的话，抓到的是加载完那一刻的随机相位。
+        /// </summary>
+        public const string PixelartMotionTime = "-pixelartMotionTime";
+
+        /// <summary>
+        /// `-pixelartOut` 的机位目标覆盖：<c>-pixelartTargetX/Y/Z &lt;世界米&gt;</c>（三项齐全才生效）。
+        /// 取景表给的是「这一关看哪儿」的默认构图中心；单件特写 / 分镜要逐件对准时用它平移镜头，
+        /// 可见范围仍是该场景的固定口径（只移动机位，不改每像素米数）。
+        /// </summary>
+        public const string PixelartTargetX = "-pixelartTargetX";
+
+        /// <summary>机位目标覆盖 Y（世界米）。</summary>
+        public const string PixelartTargetY = "-pixelartTargetY";
+
+        /// <summary>机位目标覆盖 Z（世界米）。</summary>
+        public const string PixelartTargetZ = "-pixelartTargetZ";
+
         /// <summary>场景资产样板出图目录：<c>-sceneKitOut &lt;绝对目录&gt;</c>。</summary>
         public const string SceneKitOut = "-sceneKitOut";
     }

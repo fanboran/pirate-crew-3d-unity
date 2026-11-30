@@ -39,7 +39,8 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 预制体根原点到脚底的距离（米）。**不是猜的**：根缩放 y 0.5 × Visual.localPosition.y −0.5
         /// = −0.25，Body 圆台柱底面正落在世界 −0.25 ⇒ 根原点在脚底上方 0.25。
-        /// 于是"脚底落在 surfaceY" = 实例根放在 <c>surfaceY + 0.25</c>。总高 1.85m。
+        /// 于是"脚底落在 surfaceY" = 实例根放在 <c>surfaceY + 0.25</c>。总高 2.0321m
+        /// （<see cref="PirateCrew.Visual.CrewMeshLibrary"/> 实测；1.85 是已退役的旧归一基准）。
         /// </summary>
         public const float CrewRootToFeetOffset = 0.25f;
 
@@ -336,7 +337,8 @@ namespace PirateCrew.EditorTools
         /// ⇒ 口径是**白名单**（只留 Transform / MeshFilter / MeshRenderer），并且**多轮清扫 + 残留断言**。
         /// </summary>
         public static GameObject PlaceCrew(Transform parent, string name, Vector3 feetPosition,
-            float yawDegrees, Material bodyMaterial, Material headMaterial, string logTag)
+            float yawDegrees, Material bodyMaterial, Material headMaterial, string logTag,
+            Color? bodyTint = null)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CrewPrefabPath);
             if (prefab == null)
@@ -399,26 +401,38 @@ namespace PirateCrew.EditorTools
                 Object.DestroyImmediate(contactShadow.gameObject);
 
             // 换材质：Body（圆台柱）→ 阵营色，Head（圆球）→ 木色。
+            // 传 null = 保留预制体自己的游戏材质（与云海/战斗关单位同一份）；
+            // bodyTint 走 MPB 只盖 _BaseColor，红/蓝两队共用同一份材质资产。
             int swapped = 0;
             foreach (MeshRenderer renderer in crewRoot.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (renderer.name == "Body")
                 {
-                    renderer.sharedMaterial = bodyMaterial;
-                    swapped++;
+                    if (bodyMaterial != null)
+                    {
+                        renderer.sharedMaterial = bodyMaterial;
+                        swapped++;
+                    }
+                    if (bodyTint.HasValue)
+                    {
+                        var block = new MaterialPropertyBlock();
+                        renderer.GetPropertyBlock(block);
+                        block.SetColor("_BaseColor", bodyTint.Value);
+                        renderer.SetPropertyBlock(block);
+                    }
                 }
-                else if (renderer.name == "Head")
+                else if (renderer.name == "Head" && headMaterial != null)
                 {
                     renderer.sharedMaterial = headMaterial;
                     swapped++;
                 }
             }
 
-            if (swapped < 2)
+            if (bodyMaterial != null && headMaterial != null && swapped < 2)
             {
                 Debug.LogError(logTag + " 单位预制体的 Body/Head renderer 没有认全（只换了 "
                     + swapped + " 个）——本路径的材质没挂上，角色会以旧材质出现在试点里。"
-                    + "请核对预制体层级是否仍为 Visual/BodyPivot/TorsoPivot/Body + HeadPivot/Head。");
+                    + " 请核对预制体层级是否仍为 Visual/BodyPivot/TorsoPivot/Body + HeadPivot/Head。");
             }
 
             LogCrewPlacement(crewRoot, name, feetPosition, logTag);
