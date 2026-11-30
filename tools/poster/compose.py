@@ -5,6 +5,8 @@
 输入：temp/poster/shots/{header,main,small,vertical,library,hero}.png（PosterCapture 产物）
       temp/poster/out/title.png（title.py 产物）
 输出：temp/poster/final/{档位}.png + temp/poster/final/thumbs/*.png
+      + temp/poster/final/library-logo.png（1280 宽/720 高透明 PNG，Steamworks 上传用）
+      + temp/poster/final/hero-logo-positions.png（hero + logo 四位置示意）
 
 规则：
   - header/main 标题左上；vertical/library 标题上方居中；small 极简（左上小标题）；
@@ -23,7 +25,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 # 档位 → 画布尺寸（与 PosterCapture.Shots 一致；只用于告警，不裁剪）。
 TIERS = {
@@ -118,6 +120,52 @@ def save_thumbnail(image: Image.Image, path: Path, size: tuple[int, int] | None 
     image.resize(size, Image.NEAREST).save(path)
 
 
+def save_library_logo(title: Image.Image, out_dir: Path) -> Path:
+    """Library Logo：1280 宽或 720 高，透明 PNG（Steamworks 上传用，位置在后台预览工具选）。"""
+    scale = min(1280 / title.width, 720 / title.height)
+    logo = title.resize(
+        (max(1, round(title.width * scale)), max(1, round(title.height * scale))),
+        Image.NEAREST,
+    )
+    path = out_dir / "library-logo.png"
+    logo.save(path)
+    return path
+
+
+def save_logo_positions(hero: Image.Image, title: Image.Image, out_dir: Path) -> Path:
+    """Library Hero + Logo 四位置示意：left bottom corner / centered top / middle / bottom。"""
+    cell_w, cell_h = 900, 291
+    hero_s = hero.resize((cell_w, cell_h), Image.LANCZOS)
+    logo_w = 300
+    logo_h = max(1, round(title.height * logo_w / title.width))
+    logo_s = title.resize((logo_w, logo_h), Image.LANCZOS)
+
+    positions = [
+        ("left bottom corner", (24, cell_h - logo_h - 24)),
+        ("centered top", ((cell_w - logo_w) // 2, 24)),
+        ("centered middle", ((cell_w - logo_w) // 2, (cell_h - logo_h) // 2)),
+        ("centered bottom", ((cell_w - logo_w) // 2, cell_h - logo_h - 24)),
+    ]
+
+    canvas = Image.new("RGB", (cell_w * 2 + 30, (cell_h + 46) * 2 + 20), (18, 18, 22))
+    draw = ImageDraw.Draw(canvas)
+    try:
+        font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 17)
+    except Exception:
+        font = ImageFont.load_default()
+    for index, (name, (x, y)) in enumerate(positions):
+        cell = hero_s.convert("RGBA")
+        cell.alpha_composite(logo_s, (x, y))
+        cx = (index % 2) * (cell_w + 10) + 10
+        cy = (index // 2) * (cell_h + 46) + 10
+        canvas.paste(cell.convert("RGB"), (cx, cy))
+        draw.text((cx, cy + cell_h + 6), name, fill=(235, 235, 235), font=font)
+
+    path = out_dir / "hero-logo-positions.png"
+    canvas.save(path)
+    return path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="六档出图 + 标题 → Steam 全套海报")
     parser.add_argument("--root", help="仓库根（默认由脚本位置推导）")
@@ -191,6 +239,12 @@ def main(argv: list[str] | None = None) -> int:
         path = thumbs_dir / f"header-{width}x{height}.png"
         header.resize((width, height), Image.NEAREST).save(path)
         outputs.append(path)
+
+    # Library Logo 与 hero 四位置示意（位置本身在 Steamworks 后台选，这里只做预览）。
+    if title is not None:
+        outputs.append(save_library_logo(title, out_dir))
+        hero = Image.open(out_dir / "hero.png").convert("RGB")
+        outputs.append(save_logo_positions(hero, title, out_dir))
 
     print(f"\n合成完成: {len(outputs)} 个文件 → {out_dir}")
     for path in outputs:
