@@ -33,7 +33,7 @@ Material:
     - _FacetJitter: 0.06
     - _FireStrength: 0.2
     - _InternalContrast: 0.63
-    - _Ior: 1.54
+    - _Ior: 2.42
     - _LightGain: 1
     - _PavilionDetail: 0.6
     - _PlaneCount: 107
@@ -41,18 +41,24 @@ Material:
     - _PolishCreamGain: 0.44
     - _PolishRimGain: 0.75
     - _ReturnStrength: 0.55
+    - _SlabBevel: 0
+    - _SlabMode: 0
+    - _SlabTableRX: 8.3
+    - _SlabTableRY: 5.3
+    - _SlabThickness: 2
+    - _SlabTopY: 1
     - _TableGloss: 1
     m_Colors:
-    - _BrightColor: {r: 0.54509807, g: 0.24705882, b: 0.9098039, a: 1}
-    - _CreamColor: {r: 0.9647059, g: 0.9254902, b: 1, a: 1}
-    - _DeepColor: {r: 0.16470589, g: 0.039215688, b: 0.28235295, a: 1}
-    - _DispMagenta: {r: 0.9882353, g: 0.3764706, b: 0.7529412, a: 1}
-    - _DispOrange: {r: 0.9411765, g: 0.627451, b: 0.3137255, a: 1}
-    - _DispPurple: {r: 0.5176471, g: 0.32941177, b: 0.84705883, a: 1}
-    - _DispYellow: {r: 0.9411765, g: 0.9411765, b: 0.9411765, a: 1}
-    - _HotColor: {r: 0.7529412, g: 0.54901963, b: 1, a: 1}
-    - _MidColor: {r: 0.3529412, g: 0.12156863, b: 0.61960787, a: 1}
-    - _ModelFill: {r: -0.15583768, g: 0.8450065, b: -0.51154524, a: 0}
-    - _ModelKey: {r: -0.015479186, g: -0.9114202, b: -0.41118553, a: 0}
+    - _BrightColor: {r: 0.41999996, g: 0.54999995, b: 0.78, a: 1}
+    - _CreamColor: {r: 0.96999997, g: 0.98999995, b: 1, a: 1}
+    - _DeepColor: {r: 0.015, g: 0.02, b: 0.079999976, a: 1}
+    - _DispMagenta: {r: 0.9882353, g: 0.4235294, b: 0.65882355, a: 1}
+    - _DispOrange: {r: 0.9882353, g: 0.62745106, b: 0.23529407, a: 1}
+    - _DispPurple: {r: 0.7058823, g: 0.5490196, b: 1, a: 1}
+    - _DispYellow: {r: 0.9882353, g: 0.8784314, b: 0.43921566, a: 1}
+    - _HotColor: {r: 0.72, g: 0.82, b: 0.94, a: 1}
+    - _MidColor: {r: 0.11999995, g: 0.17999998, b: 0.33999997, a: 1}
+    - _ModelFill: {r: 0.6207659, g: 0.39503285, b: 0.67719924, a: 0}
+    - _ModelKey: {r: -0.54986256, g: 0.61984503, b: 0.55986005, a: 0}
     - _ModelView: {r: 0.61237246, g: 0.61237234, b: -0.50000006, a: 0}
   m_BuildTextureStacks: []

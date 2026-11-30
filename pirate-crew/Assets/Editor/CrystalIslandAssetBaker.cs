@@ -77,7 +77,7 @@ namespace PirateCrew.EditorTools
             { "Crystal_Emerald",  new[] { Hex(0x003018), Hex(0x0C603C), Hex(0x14A060), Hex(0x4FD08A), Hex(0xF0FCD8) } },
             { "Crystal_Amethyst", new[] { Hex(0x2A0A48), Hex(0x5A1F9E), Hex(0x8B3FE8), Hex(0xC08CFF), Hex(0xF6ECFF) } },
             { "Crystal_Topaz",    new[] { Hex(0x4A2A00), Hex(0xA86200), Hex(0xF0A32A), Hex(0xFFD06A), Hex(0xFFF4D6) } },
-            { "Crystal_Diamond",  new[] { Hex(0x00000C), Hex(0x3A3F4A), Hex(0x8C929C), Hex(0xC8CCD2), Hex(0xFCFCFC) } },
+            { "Crystal_Diamond",  new[] { Hex(0x0A1630), Hex(0x2A4568), Hex(0x6F92B8), Hex(0xB8D4E8), Hex(0xF4FAFF) } },
         };
 
         static Color Hex(int rgb)
@@ -200,11 +200,17 @@ namespace PirateCrew.EditorTools
         /// <summary>FBX 导入参数显式化（与云海件同口径：读内嵌材质取色、吃根单位、烘轴向转换）。</summary>
         static void EnsureModelImporter(List<string> problems)
         {
-            var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+            EnsureModelImporter(ModelPath, problems);
+        }
+
+        /// <summary>对任意 FBX 路径套同一套导入参数（宝石板复用）。</summary>
+        internal static void EnsureModelImporter(string path, List<string> problems)
+        {
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null)
             {
-                problems.Add("FBX 缺失或不可导入：" + ModelPath
-                    + "（先跑 tools/blender/scene/crystal/assemble_crystal.py 出库）。");
+                problems.Add("FBX 缺失或不可导入：" + path
+                    + "（先跑 tools/blender/scene/crystal/ 下的出库脚本）。");
                 return;
             }
 
@@ -221,7 +227,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>逐 renderer 逐槽换装：水/海床按对象名；宝石/棱线/轮廓/沙/金属按材质名分流。</summary>
-        static int SwapMaterials(GameObject root, Shader crystalShader, Shader seamShader,
+        internal static int SwapMaterials(GameObject root, Shader crystalShader, Shader seamShader,
             Shader outlineShader, Shader toonLit, Material clearWater, Material seabed,
             Material seabedDeep, List<string> problems)
         {
@@ -347,6 +353,8 @@ namespace PirateCrew.EditorTools
             mat.SetFloat("_FacetJitter", 0.06f);
             mat.SetFloat("_LightGain", 1.0f);
             mat.SetFloat("_TableGloss", 1.0f);
+            mat.SetFloat("_SlabMode", 0f);
+            mat.SetFloat("_NoOutline", 1f);
 
             var filter = renderer.GetComponent<MeshFilter>();
             Mesh mesh = filter != null ? filter.sharedMesh : null;
@@ -417,7 +425,7 @@ namespace PirateCrew.EditorTools
                 }
                 if (!duplicate)
                     planes.Add(new Vector4(n.x, n.y, n.z, dist));
-                if (planes.Count >= 128)
+                if (planes.Count >= 256)
                     break;
             }
             return planes.ToArray();
@@ -428,13 +436,13 @@ namespace PirateCrew.EditorTools
         {
             string path = MaterialFolder + "/" + gemName + "_Planes.asset";
             AssetDatabase.DeleteAsset(path);
-            var texture = new Texture2D(128, 1, TextureFormat.RGBAFloat, false, true)
+            var texture = new Texture2D(256, 1, TextureFormat.RGBAFloat, false, true)
             {
                 name = gemName + "_Planes",
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
             };
-            for (int i = 0; i < 128; i++)
+            for (int i = 0; i < 256; i++)
             {
                 Vector4 plane = i < planes.Length ? planes[i] : Vector4.zero;
                 texture.SetPixel(i, 0, new Color(plane.x, plane.y, plane.z, plane.w));

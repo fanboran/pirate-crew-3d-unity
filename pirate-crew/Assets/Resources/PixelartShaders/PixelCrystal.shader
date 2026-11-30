@@ -48,6 +48,13 @@ Shader "PirateCrew/PixelCrystal"
         _FacetJitter ("逐面抖动（原作 0.06）", Range(0.0, 0.3)) = 0.06
         _LightGain ("光照增益", Range(0.5, 2.0)) = 1.0
         _TableGloss ("台面高光门", Range(0.0, 1.0)) = 1.0
+        _SlabMode ("板状模式（1 = 大板表面宝石光照）", Range(0.0, 1.0)) = 0.0
+        _SlabTableRX ("板台面半宽 X", Float) = 8.3
+        _SlabTableRY ("板台面半宽 Z", Float) = 5.3
+        _SlabThickness ("板厚", Float) = 2.0
+        _SlabTopY ("板台面世界 Y", Float) = 1.0
+        _SlabBevel ("板切棱着色（1 = 倒棱面按角度分三档）", Range(0.0, 1.0)) = 0.0
+        _NoOutline ("No Outline", Float) = 0
 
         [Header(Object Space Lights)]
         _ModelKey ("key（物体空间，指向光源）", Vector) = (-0.63, 0.68, 0.36, 0)
@@ -93,6 +100,13 @@ Shader "PirateCrew/PixelCrystal"
             float _FacetJitter;
             float _LightGain;
             float _TableGloss;
+            float _SlabMode;
+            float _SlabTableRX;
+            float _SlabTableRY;
+            float _SlabThickness;
+            float _SlabTopY;
+            float _SlabBevel;
+            float _NoOutline;
             float4 _ModelKey;
             float4 _ModelFill;
             float4 _ModelView;
@@ -170,6 +184,16 @@ Shader "PirateCrew/PixelCrystal"
                 if (lv < 2.5) return _BrightColor.rgb;
                 if (lv < 3.5) return _BrightColor.rgb;
                 return lerp(_BrightColor.rgb, _HotColor.rgb, 0.22);
+            }
+
+            // 大板用五档，不合并 2/3 档：倒角/亭部之间要有明确的明暗层级。
+            half3 SlabRamp(float lv)
+            {
+                if (lv < 0.5) return _DeepColor.rgb * 0.65;
+                if (lv < 1.5) return _MidColor.rgb * 0.90;
+                if (lv < 2.5) return _BrightColor.rgb;
+                if (lv < 3.5) return _HotColor.rgb;
+                return _CreamColor.rgb;
             }
 
             struct GemRay
@@ -428,7 +452,7 @@ Shader "PirateCrew/PixelCrystal"
                 if (dot(blueRay, blueRay) < 0.001) blueRay = ray.outgoing;
 
                 float3 axis = normalize(_ModelKey.xyz * 0.72 + _ModelFill.xyz * 0.28);
-                float3 lightEdge = smoothstep(float3(0.49), float3(0.71),
+                float3 lightEdge = smoothstep(float3(0.49, 0.49, 0.49), float3(0.71, 0.71, 0.71),
                     float3(dot(redRay, axis), dot(ray.outgoing, axis), dot(blueRay, axis)));
                 float separation = max(lightEdge.r, max(lightEdge.g, lightEdge.b))
                     - min(lightEdge.r, min(lightEdge.g, lightEdge.b));
@@ -487,6 +511,94 @@ Shader "PirateCrew/PixelCrystal"
 
                 float spec = pow(max(dot(N, H), 0.0), 28.0);
                 float spec2 = pow(max(dot(N, H2), 0.0), 24.0);
+
+                // 大板专用表面宝石光照：不做整块内部折射（2 m 厚度会把环境采样拉爆），
+                // 每个平面晶面按世界法线吃主光/补光/轮廓光；台面单独走抛光渐变。
+                if (_SlabMode > 0.5)
+                {
+                    float3 Nw = normalize(TransformObjectToWorldNormal(N));
+                    float3 Vw = normalize(TransformObjectToWorldDir(V));
+                    float3 pws = TransformObjectToWorld(input.positionOS);
+                    // 大板的主光/补光固定在**世界空间**：FBX 物体可能带轴转换旋转，
+                    // 用物体空间光向量会把左右主光打反。
+                    float3 Lw = normalize(float3(-0.55, 0.62, 0.56));
+                    float3 L2w = normalize(float3(0.55, 0.35, 0.60));
+                    float3 Hw = normalize(Lw + Vw);
+                    float3 H2w = normalize(L2w + Vw);
+
+                    float table = smoothstep(0.86, 0.98, Nw.y);
+                    // 逐面法线抖动：同一条腰围/倒角带上的几何面是共面的，
+                    // 不抖的话整条边会是一条均匀的“瓷砖”。只抖着色法线，
+                    // 轮廓和台面保持不动。
+                    float3 T = normalize(cross(Nw, float3(0.0, 1.0, 0.0)) + 1e-4);
+                    float3 B = cross(Nw, T);
+                    float j1 = hash11(seed * 17.1) - 0.5;
+                    float j2 = hash11(seed * 29.3) - 0.5;
+                    // 沿切向/面内法向各抖 ±0.35：相邻腰围面才会一半受光、一半背光。
+                    float3 Ns = normalize(Nw + (T * j1 + B * j2) * 0.70 * (1.0 - table));
+                    float facetSeed = hash11(seed * 13.7);
+                    float lit = saturate(dot(Ns, Lw) + (facetSeed - 0.5) * 0.04);
+                    float fill = saturate(dot(Ns, L2w));
+                    half3 baseSlab = SlabRamp(band5(lit));
+                    // 补光只抬最暗的面，保留主光的五档对比。
+                    baseSlab = lerp(baseSlab, lerp(_MidColor.rgb, _BrightColor.rgb, 0.55),
+                                    fill * (1.0 - lit) * 0.18);
+
+                    // 硬阈值镜面：像素风亮面，只有少数晶面闪白。
+                    float specK = pow(saturate(dot(Ns, Hw)), 42.0);
+                    float specF = pow(saturate(dot(Ns, H2w)), 26.0);
+                    float glint = saturate(smoothstep(0.28, 0.52, specK)
+                                           + 0.12 * smoothstep(0.34, 0.60, specF));
+                    baseSlab = lerp(baseSlab, _CreamColor.rgb, glint * 0.88);
+
+                    // 环境反射带：反射向量落到水平亮带 → 玻璃反光。
+                    float3 R = reflect(-Vw, Ns);
+                    float envBand = smoothstep(0.16, 0.36, R.y)
+                                    * (1.0 - smoothstep(0.60, 0.80, R.y));
+                    float envLow = smoothstep(-0.08, 0.06, R.y)
+                                   * (1.0 - smoothstep(0.16, 0.30, R.y));
+                    float azim = 0.5 + 0.5 * dot(normalize(R.xz + 1e-4),
+                                                 normalize(float2(-0.70, 0.70)));
+                    half3 env = lerp(_DeepColor.rgb, _CreamColor.rgb, envBand);
+                    env = lerp(env, _BrightColor.rgb, envLow * 0.45);
+                    env *= 0.72 + 0.38 * azim;
+                    float fres = pow(1.0 - saturate(dot(Ns, Vw)), 2.6);
+                    baseSlab = lerp(baseSlab, env, 0.12 + 0.40 * fres);
+
+                    // 背光轮廓：从相机反方向打一条固定轮廓光，只提掠射边。
+                    float3 Lrw = normalize(float3(-0.25, 0.45, -0.85));
+                    float rim = pow(1.0 - saturate(dot(Ns, Vw)), 3.0)
+                                * saturate(dot(Ns, Lrw) + 0.20);
+                    baseSlab = lerp(baseSlab, _HotColor.rgb, rim * 0.42);
+
+                    // 台面：一整块纯平抛光面，沿主光方向渐变 + 斜向柔光带。
+                    float2 lxz = normalize(Lw.xz + 1e-4);
+                    float sweep = saturate(dot(pws.xz, lxz) * 0.055 + 0.50);
+                    half3 tableCol = lerp(_BrightColor.rgb, _CreamColor.rgb, sweep);
+
+                    // 台面只保留材质本身的柔光反射，不加任何边圈/分格/色散线。
+                    float2 sheenDir = normalize(float2(-0.72, 0.70));
+                    float sheen = exp(-pow((dot(pws.xz, sheenDir) - 2.2) / 3.2, 2.0));
+                    float sheenCore = exp(-pow((dot(pws.xz, sheenDir) - 2.2) / 1.6, 2.0));
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheen * 0.30);
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheenCore * 0.18);
+                    baseSlab = lerp(baseSlab, tableCol, table * 0.92);
+
+                    // 侧壁向下压暗，厚度方向有渐变，不再是一整条平灰。
+                    float sideDepth = saturate((_SlabTopY - pws.y)
+                                               / max(_SlabThickness, 0.01));
+                    baseSlab = lerp(baseSlab, _DeepColor.rgb,
+                                    (1.0 - table) * sideDepth * 0.30);
+
+                    // 钻石火彩：只给倒角强镜面一点虹彩，侧壁/台面不铺。
+                    float fireGate = smoothstep(0.42, 0.68, specK + specF * 0.55)
+                                     * (1.0 - table)
+                                     * smoothstep(0.25, 0.55, Nw.y);
+                    half3 fire = lerp(_DispPurple.rgb, _DispOrange.rgb, facetSeed);
+                    baseSlab = lerp(baseSlab, fire, fireGate * 0.06);
+
+                    return half4(baseSlab, 1.0);
+                }
 
                 GemRay ray;
                 ray.farPoint = 0.0;
@@ -563,6 +675,22 @@ Shader "PirateCrew/PixelCrystal"
                     base = FacetedPolish(base, ray, seed, smallFacet, input.positionOS, input.positionOS, N);
                 }
 
+                // 宝石板倒棱：3 个等宽切面（30°/45°/60°）按面角度分三档，
+                // 叠在完整钻石光学色上，保证三个面对称读出明暗；台面/侧壁不受影响。
+                if (_SlabBevel > 0.5)
+                {
+                    float3 Nw = normalize(TransformObjectToWorldNormal(N));
+                    float bevelMask = smoothstep(0.42, 0.50, Nw.y)
+                                      * (1.0 - smoothstep(0.90, 0.97, Nw.y));
+                    if (bevelMask > 0.01)
+                    {
+                        // 5 个倒棱面的法线 Y 从 cos30° 到 cos60°，
+                        // 直接按角度分 5 档，保证 5 个等分面对称读出层次。
+                        float t = saturate((Nw.y - 0.49) / (0.87 - 0.49));
+                        half3 tone = SlabRamp(band5(t));
+                        base = lerp(base, tone, bevelMask * 0.62);
+                    }
+                }
                 return half4(base, 1.0);
             }
             ENDHLSL
