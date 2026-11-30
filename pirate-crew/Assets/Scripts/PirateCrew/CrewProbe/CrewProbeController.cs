@@ -152,6 +152,12 @@ namespace PirateCrew.CrewProbe
         bool _headBaseCaptured;
         readonly List<string> _logLines = new List<string>();
 
+        // ---- 自由镜头（与战斗同源：右键方位 / WASD 平移 / 滚轮裁剪缩放）----
+        Vector3 _focusPoint;
+        bool _focusInitialized;
+        Vector2 _lastMousePosition;
+        bool _haveLastMousePosition;
+
         // ------------------------------------------------------------------
         // 生命周期
         // ------------------------------------------------------------------
@@ -186,16 +192,54 @@ namespace PirateCrew.CrewProbe
             if (!Application.isPlaying)
                 return;
 
-            bool dragged = Input.GetMouseButton(1);
-            if (dragged)
+            EnsureFocusInitialized();
+
+            Vector2 mousePosition = Input.mousePosition;
+            if (Input.GetMouseButton(1))
             {
-                float dx = Input.GetAxis("Mouse X");
-                if (Mathf.Abs(dx) > 1e-5f)
+                if (Input.GetMouseButtonDown(1))
                 {
-                    azimuthDegrees = Mathf.Repeat(azimuthDegrees + dx * 2.0f, 360f);
-                    ApplyCamera();
+                    _lastMousePosition = mousePosition;
+                    _haveLastMousePosition = true;
                 }
+
+                // 真实像素帧差（GetAxis("Mouse X") 已被 InputManager 的 0.1 灵敏度折算过）。
+                if (_haveLastMousePosition)
+                {
+                    float dxPixels = mousePosition.x - _lastMousePosition.x;
+                    if (Mathf.Abs(dxPixels) > 1e-5f)
+                    {
+                        azimuthDegrees = Mathf.Repeat(
+                            azimuthDegrees + dxPixels * CameraOrbitFeel.LookDegreesPerPixel, 360f);
+                        ApplyCamera();
+                    }
+                }
+
+                _lastMousePosition = mousePosition;
+                _haveLastMousePosition = true;
             }
+            else
+            {
+                _haveLastMousePosition = false;
+            }
+
+            float horizontal =
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            float vertical =
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            if (Mathf.Abs(horizontal) > 0.01f || Mathf.Abs(vertical) > 0.01f)
+            {
+                _focusPoint += CameraFraming.PanDelta(
+                    new Vector2(horizontal, vertical),
+                    azimuthDegrees - PixelartPilotScene.AzimuthDegrees,
+                    CameraOrbitFeel.PanMetersPerSecond * PixelartZoom.Current,
+                    Time.deltaTime);
+                ApplyCamera();
+            }
+
+            PixelartZoom.Scroll(Input.mouseScrollDelta.y);
         }
 
         void Update()
@@ -271,13 +315,24 @@ namespace PirateCrew.CrewProbe
                 go.SetActive(active);
         }
 
+        /// <summary>默认焦点 = 单位胸/头高度；之后由 WASD 平移推动。</summary>
+        void EnsureFocusInitialized()
+        {
+            if (_focusInitialized)
+                return;
+            _focusPoint = new Vector3(0f, CameraFraming.LookAtHeight, 0f);
+            _focusInitialized = true;
+        }
+
         void ApplyCamera()
         {
             if (cameraTransform == null)
                 return;
 
+            EnsureFocusInitialized();
+
             // 与战斗同源：焦点 = 单位位置 + LookAtHeight；正交下相机距离只影响裁剪。
-            Vector3 target = new Vector3(0f, CameraFraming.LookAtHeight, 0f);
+            Vector3 target = _focusPoint;
             Vector3 direction = PixelartPilotScene.CameraDirection(PitchDegrees, azimuthDegrees);
             Vector3 position = target + direction * CameraDistance;
             Quaternion rotation = Quaternion.LookRotation(target - position, Vector3.up);

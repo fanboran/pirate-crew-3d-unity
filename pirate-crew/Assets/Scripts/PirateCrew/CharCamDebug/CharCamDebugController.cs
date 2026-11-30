@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using PirateCrew.Battle;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
@@ -119,8 +120,8 @@ namespace PirateCrew.CharCamDebug
         [Header("镜头取景")]
         [Tooltip("俯角（度）。30° = 地面轴屏幕斜率 0.5（规则像素阶梯）。")]
         [Range(10f, 70f)] public float pitchDegrees = DefaultPitchDegrees;
-        [Tooltip("方位角（度）。45° = 对称菱形。")]
-        [Range(0f, 90f)] public float azimuthDegrees = DefaultAzimuthDegrees;
+        [Tooltip("方位角（度）。45° = 对称菱形；右键拖拽可绕焦点转方位。")]
+        [Range(0f, 360f)] public float azimuthDegrees = DefaultAzimuthDegrees;
 
         [Header("渲染风格（默认值 = 场景装配口径）")]
         [Tooltip("渲染路径：0 = 像素化着色路径（现役）；1 = URP 原生平滑渲染（对照档：rig 停用 + 材质换 URP/Lit）。")]
@@ -166,6 +167,12 @@ namespace PirateCrew.CharCamDebug
         // 运行时生成的两块网格（重建时销毁旧的，避免泄漏）。
         Mesh _bodyMesh;
         Mesh _headMesh;
+
+        // 自由镜头（与战斗同源：右键方位 / WASD 平移 / 滚轮裁剪缩放）。
+        Vector3 _focusPoint;
+        bool _focusInitialized;
+        Vector2 _lastMousePosition;
+        bool _haveLastMousePosition;
 
         void LateUpdate()
         {
@@ -379,6 +386,15 @@ namespace PirateCrew.CharCamDebug
         // 镜头（写 rig 的公开字段，取景由 rig 重算）
         // ------------------------------------------------------------------
 
+        /// <summary>默认焦点 = 角色腰高；之后由 WASD 平移推动。</summary>
+        void EnsureFocusInitialized()
+        {
+            if (_focusInitialized)
+                return;
+            _focusPoint = FramingTarget;
+            _focusInitialized = true;
+        }
+
         void ApplyCamera()
         {
             _cameraDirty = false;
@@ -387,9 +403,10 @@ namespace PirateCrew.CharCamDebug
 
             rig.pixelScale = PixelScaleContract.PixelScaleDefault;
 
+            EnsureFocusInitialized();
             Vector3 dir = PixelartPilotScene.CameraDirection(pitchDegrees, azimuthDegrees);
-            cameraTransform.position = FramingTarget + dir * CameraDistance;
-            cameraTransform.LookAt(FramingTarget);
+            cameraTransform.position = _focusPoint + dir * CameraDistance;
+            cameraTransform.LookAt(_focusPoint);
         }
 
         void ResetDefaults()
@@ -456,6 +473,58 @@ namespace PirateCrew.CharCamDebug
         {
             if (Input.GetKeyDown(KeyCode.F1))
                 showPanel = !showPanel;
+
+            if (!Application.isPlaying)
+                return;
+
+            EnsureFocusInitialized();
+
+            Vector2 mousePosition = Input.mousePosition;
+            if (Input.GetMouseButton(1))
+            {
+                if (Input.GetMouseButtonDown(1))
+                {
+                    _lastMousePosition = mousePosition;
+                    _haveLastMousePosition = true;
+                }
+
+                // 真实像素帧差（GetAxis("Mouse X") 已被 InputManager 的 0.1 灵敏度折算过）。
+                if (_haveLastMousePosition)
+                {
+                    float dxPixels = mousePosition.x - _lastMousePosition.x;
+                    if (Mathf.Abs(dxPixels) > 1e-5f)
+                    {
+                        azimuthDegrees = Mathf.Repeat(
+                            azimuthDegrees + dxPixels * CameraOrbitFeel.LookDegreesPerPixel, 360f);
+                        _cameraDirty = true;
+                    }
+                }
+
+                _lastMousePosition = mousePosition;
+                _haveLastMousePosition = true;
+            }
+            else
+            {
+                _haveLastMousePosition = false;
+            }
+
+            float horizontal =
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            float vertical =
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            if (Mathf.Abs(horizontal) > 0.01f || Mathf.Abs(vertical) > 0.01f)
+            {
+                _focusPoint += CameraFraming.PanDelta(
+                    new Vector2(horizontal, vertical),
+                    azimuthDegrees - PixelartPilotScene.AzimuthDegrees,
+                    CameraOrbitFeel.PanMetersPerSecond * PixelartZoom.Current,
+                    Time.deltaTime);
+                _cameraDirty = true;
+            }
+
+            PixelartZoom.Scroll(Input.mouseScrollDelta.y);
         }
 
         // ------------------------------------------------------------------
@@ -508,7 +577,7 @@ namespace PirateCrew.CharCamDebug
             GUILayout.Space(6f);
             GUILayout.Label("—— 镜头取景（可见 15 米固定）——");
             pitchDegrees = LabeledSlider("俯角", pitchDegrees, 10f, 70f, ref _cameraDirty, "0.#");
-            azimuthDegrees = LabeledSlider("方位角", azimuthDegrees, 0f, 90f, ref _cameraDirty, "0.#");
+            azimuthDegrees = LabeledSlider("方位角", azimuthDegrees, 0f, 360f, ref _cameraDirty, "0.#");
 
             GUILayout.Space(6f);
             GUILayout.Label("—— 渲染风格 ——");

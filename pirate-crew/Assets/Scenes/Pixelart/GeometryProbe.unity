@@ -466,6 +466,7 @@ GameObject:
   - component: {fileID: 333128573}
   - component: {fileID: 333128572}
   - component: {fileID: 333128571}
+  - component: {fileID: 333128576}
   m_Layer: 0
   m_Name: PixelartGeoProbeCamera
   m_TagString: MainCamera
@@ -601,14 +602,35 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 333128570}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.9659259, z: -0.25881907, w: 0}
-  m_LocalPosition: {x: 1.85, y: 16, z: 25.980762}
+  m_LocalRotation: {x: -0, y: 0.9659258, z: -0.25881907, w: 0}
+  m_LocalPosition: {x: 1.85, y: 16, z: 25.98076}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1724935857}
   m_Father: {fileID: 1006942056}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &333128576
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 333128570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65be4110b5586774da998a34e94984b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  focusPoint: {x: 1.85, y: 1, z: 0}
+  yawDegrees: -45
+  pitchDegrees: 30
+  distance: 30
+  lookDegreesPerPixel: 0.2
+  dragThresholdPixels: 6
+  panMetersPerSecond: 10
+  smoothingPerSecond: 10
+  panRadiusMeters: 0
 --- !u!1 &371314368
 GameObject:
   m_ObjectHideFlags: 0

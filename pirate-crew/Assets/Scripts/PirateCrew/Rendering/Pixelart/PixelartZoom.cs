@@ -30,6 +30,16 @@ namespace PirateCrew.Rendering.Pixelart
                 Current = Target;
         }
 
+        /// <summary>滚轮一格的缩放：目标倍数乘 <see cref="PixelScaleContract.ZoomStep"/> 的格数次方并钳域。
+        /// 战斗相机与调试场自由镜头共用这一条口径。</summary>
+        public static void Scroll(float steps)
+        {
+            if (Mathf.Abs(steps) < 1e-4f)
+                return;
+            Target = PixelScaleContract.ClampZoom(
+                Target * Mathf.Pow(PixelScaleContract.ZoomStep, steps));
+        }
+
         /// <summary>回基准画面（z = 1）。</summary>
         public static void Reset()
         {

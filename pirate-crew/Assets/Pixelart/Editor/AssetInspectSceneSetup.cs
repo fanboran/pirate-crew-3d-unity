@@ -103,6 +103,7 @@ namespace PirateCrew.EditorTools
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.sun = sun;
+            rig.runInEditMode = true;
 
             // ---------------- 控制器（引用在此一次接全；资产清单运行时按目录扫）----------------
             var controllerGo = new GameObject("AssetInspectController");

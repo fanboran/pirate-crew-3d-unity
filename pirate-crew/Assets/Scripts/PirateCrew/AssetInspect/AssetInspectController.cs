@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using PirateCrew.Battle;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
@@ -60,8 +61,8 @@ namespace PirateCrew.AssetInspect
             "Assets/Art/Models",
         };
 
-        /// <summary>右键拖拽环绕的角速度（度/像素；横纵同灵敏度，两态相机 0.25°/px 同款）。</summary>
-        const float OrbitDegreesPerMousePixel = 0.25f;
+        /// <summary>右键拖拽环绕的灵敏度（度/真实鼠标像素，与战斗自由镜头同源）。</summary>
+        const float OrbitDegreesPerPixel = CameraOrbitFeel.LookDegreesPerPixel;
 
         // ------------------------------------------------------------------
         // 场景引用（装配器接线）
@@ -117,6 +118,8 @@ namespace PirateCrew.AssetInspect
         bool _cameraDirty = true;
         bool _styleDirty = true;
         bool _pathDirty = true;
+        Vector2 _lastMousePosition;
+        bool _haveLastMousePosition;
 
         // 资产清单与当前选中（编辑器域填充；播放器构建里恒空）。
         readonly List<string> _catalog = new List<string>();
@@ -607,18 +610,55 @@ namespace PirateCrew.AssetInspect
             if (Input.GetKeyDown(KeyCode.F12))
                 CaptureScreenshot();
 
+            Vector2 mousePosition = Input.mousePosition;
             if (Input.GetMouseButton(1))
             {
-                float dx = Input.GetAxis("Mouse X");
-                float dy = Input.GetAxis("Mouse Y");
-                if (Mathf.Abs(dx) > 0.001f || Mathf.Abs(dy) > 0.001f)
+                if (Input.GetMouseButtonDown(1))
                 {
-                    azimuthDegrees = Mathf.Repeat(azimuthDegrees + dx * OrbitDegreesPerMousePixel, 360f);
-                    pitchDegrees = Mathf.Clamp(pitchDegrees - dy * OrbitDegreesPerMousePixel, 5f, 80f);
-                    _cameraDirty = true;
+                    _lastMousePosition = mousePosition;
+                    _haveLastMousePosition = true;
                 }
+
+                // 真实像素帧差（GetAxis("Mouse X") 已被 InputManager 的 0.1 灵敏度折算过）。
+                if (_haveLastMousePosition)
+                {
+                    float dxPixels = mousePosition.x - _lastMousePosition.x;
+                    float dyPixels = mousePosition.y - _lastMousePosition.y;
+                    if (Mathf.Abs(dxPixels) > 0.001f || Mathf.Abs(dyPixels) > 0.001f)
+                    {
+                        azimuthDegrees = Mathf.Repeat(
+                            azimuthDegrees + dxPixels * OrbitDegreesPerPixel, 360f);
+                        pitchDegrees = Mathf.Clamp(
+                            pitchDegrees - dyPixels * OrbitDegreesPerPixel, 5f, 80f);
+                        _cameraDirty = true;
+                    }
+                }
+
+                _lastMousePosition = mousePosition;
+                _haveLastMousePosition = true;
+            }
+            else
+            {
+                _haveLastMousePosition = false;
             }
 
+            float horizontal =
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            float vertical =
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            if (Mathf.Abs(horizontal) > 0.01f || Mathf.Abs(vertical) > 0.01f)
+            {
+                framingTarget += CameraFraming.PanDelta(
+                    new Vector2(horizontal, vertical),
+                    azimuthDegrees - PixelartPilotScene.AzimuthDegrees,
+                    CameraOrbitFeel.PanMetersPerSecond * PixelartZoom.Current,
+                    Time.deltaTime);
+                _cameraDirty = true;
+            }
+
+            PixelartZoom.Scroll(Input.mouseScrollDelta.y);
         }
 
         // ------------------------------------------------------------------

@@ -139,6 +139,7 @@ namespace PirateCrew.EditorTools
             rig.deriveOrthographicSize = true;
             rig.sun = sun;
             rig.runInEditMode = true;
+            PixelartStageKit.AttachDebugOrbit(camGo, focus);
 
             // ---------------- 控制器 ----------------
             var controllerGo = new GameObject("GeometryProbeController");

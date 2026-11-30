@@ -481,11 +481,7 @@ namespace PirateCrew.Battle
         /// <summary>滚轮缩放：目标值乘 <see cref="PixelScaleContract.ZoomStep"/> 的格数次方，钳 [1, 4]。</summary>
         void ApplyZoomInput(in BattleIntentFrame intent)
         {
-            if (Mathf.Abs(intent.ZoomDelta) < 1e-4f)
-                return;
-
-            PixelartZoom.Target = PixelScaleContract.ClampZoom(
-                PixelartZoom.Target * Mathf.Pow(PixelScaleContract.ZoomStep, intent.ZoomDelta));
+            PixelartZoom.Scroll(intent.ZoomDelta);
         }
 
         /// <summary>焦点钳制：场地范围（本关图幅，原点 0,0）外扩 <see cref="ArenaPanMarginMeters"/>。</summary>

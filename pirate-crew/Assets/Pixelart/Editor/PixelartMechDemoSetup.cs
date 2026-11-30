@@ -233,6 +233,9 @@ namespace PirateCrew.EditorTools
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.sun = sun;
+            // Mech 两场原始机位是镜像对角线；统一回实机基准方位（yaw 0 = 方位 45°）。
+            rig.runInEditMode = true;
+            PixelartStageKit.AttachDebugOrbit(camGo, target, 0f);
 
             string scenePath = BuildScenes.PathOf(sceneName);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scenePath);

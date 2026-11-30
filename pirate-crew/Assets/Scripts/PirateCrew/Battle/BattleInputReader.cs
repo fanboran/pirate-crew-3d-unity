@@ -15,7 +15,8 @@ namespace PirateCrew.Battle
     {
         // ---- 相机意图（自由镜头/环绕共用通道，解释权归相机驱动按模式分派）----
 
-        /// <summary>拖拽方位增量（度）。**俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变）。</summary>
+        /// <summary>拖拽方位增量（度）= 真实鼠标像素帧差 × <see cref="CameraOrbitFeel.LookDegreesPerPixel"/>。
+        /// **俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变）。</summary>
         public float LookYawDelta;
 
         /// <summary>拖拽已超过阈值（右键按住且位移 &gt; 阈值——区分"点右键"与"拖拽转方位"）。</summary>
@@ -70,41 +71,54 @@ namespace PirateCrew.Battle
     /// 战斗输入读取器：**拉模型**——由 <see cref="BattleInteractionController"/> 在自己的 Update 里
     /// 调用 <see cref="Sample"/>（不用 MonoBehaviour.Update，消费顺序确定、无双 Update 帧序抖动）。
     ///
-    /// 【规格出处】docs/技术/交互操作契约.md §B（键位表）；灵敏度/速度数值【提案/待定】。
+    /// 【规格出处】docs/技术/交互操作契约.md §B（键位表）；灵敏度 = <see cref="CameraOrbitFeel"/>（单源常量）。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BattleInputReader : MonoBehaviour
     {
-        [Tooltip("拖拽转方位的灵敏度（度/鼠标位移单位），自由/环绕两态共用。")]
-        [SerializeField] float lookDegreesPerMouseUnit = 0.45f;
+        [Tooltip("拖拽转方位的灵敏度（度/鼠标像素），自由/环绕两态共用。")]
+        [SerializeField] float lookDegreesPerPixel = CameraOrbitFeel.LookDegreesPerPixel;
 
         [Tooltip("拖拽阈值（px）：右键按住位移超过它才算拖拽（区分点按）。")]
-        [SerializeField] float orbitDragThresholdPixels = 6f;
+        [SerializeField] float orbitDragThresholdPixels = CameraOrbitFeel.DragThresholdPixels;
 
         Vector2 _rightPressPosition;
         bool _haveRightPress;
+        Vector2 _lastMousePosition;
+        bool _haveLastMousePosition;
 
         /// <summary>采样一次输入，产出意图帧。</summary>
         public BattleIntentFrame Sample()
         {
             var frame = new BattleIntentFrame();
 
+            Vector2 mousePosition = Input.mousePosition;
             bool lookHeld = Input.GetMouseButton(1);
             if (lookHeld)
             {
                 if (Input.GetMouseButtonDown(1))
                 {
-                    _rightPressPosition = Input.mousePosition;
+                    _rightPressPosition = mousePosition;
                     _haveRightPress = true;
+                    _lastMousePosition = mousePosition;
+                    _haveLastMousePosition = true;
                 }
 
-                frame.LookYawDelta = Input.GetAxis("Mouse X") * lookDegreesPerMouseUnit;
+                // 用真实像素帧差，不用 GetAxis("Mouse X")——后者被 InputManager 的
+                // sensitivity(0.1) 折算过，直接当像素乘 °/像素会让灵敏度缩水 10 倍。
+                if (_haveLastMousePosition)
+                    frame.LookYawDelta = (mousePosition.x - _lastMousePosition.x) * lookDegreesPerPixel;
+
+                _lastMousePosition = mousePosition;
+                _haveLastMousePosition = true;
+
                 frame.OrbitDragHeld = _haveRightPress
-                    && Vector2.Distance(Input.mousePosition, _rightPressPosition) >= orbitDragThresholdPixels;
+                    && Vector2.Distance(mousePosition, _rightPressPosition) >= orbitDragThresholdPixels;
             }
             else
             {
                 _haveRightPress = false;
+                _haveLastMousePosition = false;
             }
 
             frame.PrimaryPressed = Input.GetMouseButtonDown(0);

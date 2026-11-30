@@ -335,6 +335,8 @@ namespace PirateCrew.EditorTools
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.sun = sun;
+            rig.runInEditMode = true;
+            PixelartStageKit.AttachDebugOrbit(camGo, CameraTarget);
         }
 
         // ------------------------------------------------------------------

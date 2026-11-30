@@ -156,6 +156,8 @@ namespace PirateCrew.EditorTools
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
             rig.sun = sun;
+            rig.runInEditMode = true;
+            PixelartStageKit.AttachDebugOrbit(camGo, target);
 
             AssertPlacements(root.transform);
             // 材质口径收口：场景里所有物体材质统一走本路径的物体 shader

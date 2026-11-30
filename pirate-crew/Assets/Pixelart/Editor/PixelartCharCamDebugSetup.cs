@@ -104,6 +104,7 @@ namespace PirateCrew.EditorTools
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.sun = sun;
+            rig.runInEditMode = true;
 
             // ---------------- 控制器（滑杆/读数/网格重建；引用在此一次接全）----------------
             var controller = subject.AddComponent<CharCamDebugController>();

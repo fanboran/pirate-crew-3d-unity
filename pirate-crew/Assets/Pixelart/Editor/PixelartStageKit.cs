@@ -468,6 +468,37 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
+        // 调试场自由镜头
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 给调试场显示相机挂**统一自由镜头**（<see cref="PirateCrew.Debugging.DebugOrbitCamera"/>）：
+        /// 右键方位 / WASD 平移 / 滚轮裁剪缩放，手感与战斗自由镜头同源。
+        /// <paramref name="yawDegrees"/> 省略（NaN）时按当前机位反推，保持装配出的初始构图；
+        /// 传 0 = 实机基准方位 45°（Mech 两场从镜像对角线对齐回实机视角）。
+        /// </summary>
+        public static PirateCrew.Debugging.DebugOrbitCamera AttachDebugOrbit(
+            GameObject cameraGo, Vector3 focusPoint, float yawDegrees = float.NaN)
+        {
+            var orbit = cameraGo.GetComponent<PirateCrew.Debugging.DebugOrbitCamera>();
+            if (orbit == null)
+                orbit = cameraGo.AddComponent<PirateCrew.Debugging.DebugOrbitCamera>();
+
+            Vector3 offset = cameraGo.transform.position - focusPoint;
+            float distance = Mathf.Max(1f, offset.magnitude);
+            float yaw = float.IsNaN(yawDegrees) ? YawOf(offset) : yawDegrees;
+            orbit.Configure(focusPoint, yaw, PixelartPilotScene.PitchDegrees, distance);
+            return orbit;
+        }
+
+        /// <summary>机位偏移（焦点→相机）→ 战斗口径 yaw（0 = 实机基准方位 45°）。</summary>
+        static float YawOf(Vector3 offset)
+        {
+            float worldAzimuth = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+            return Mathf.Repeat(worldAzimuth - PixelartPilotScene.AzimuthDegrees + 180f, 360f) - 180f;
+        }
+
+        // ------------------------------------------------------------------
         // Build Settings 登记
         // ------------------------------------------------------------------
 
