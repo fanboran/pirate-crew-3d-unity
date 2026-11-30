@@ -210,7 +210,7 @@ namespace PirateCrew.EditorTools
             smh.highlights.value = new Vector4(1.045f, 1.00f, 0.935f, 0f);
 
             // ---- Vignette：轻微 ----
-            // 理由：把视线收拢到竞技场中心（相机固定 45° 俯视、竞技场是画面主体）。
+            // 理由：把视线收拢到竞技场中心（相机固定 30° 俯视、竞技场是画面主体）。
             //   intensity=0.22 是"能感觉到、但不会挡到边角单位"的程度；
             //   smoothness=0.45 让暗角过渡宽缓（否则会像贴了一圈黑边）；
             //   color=#101820 深蓝黑（不用纯黑，与冷环境色调一致）。

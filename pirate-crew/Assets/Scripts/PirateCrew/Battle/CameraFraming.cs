@@ -124,7 +124,7 @@ namespace PirateCrew.Battle
         /// <c>depth(b) = BaseDistance + b·cot(俯角)</c>
         /// （相机在焦点斜上方、焦点地面深度 = BaseDistance，沿视线轴的投影关系即此式）。
         /// 取屏顶 b = orthoSize（OrthoSize 即正交半高）即得本函数。
-        /// θ = 30° ⇒ cot θ = √3：基准档（16，可见 32 m）≈ 58、全景上限（60）≈ 134。
+        /// θ = 30° ⇒ cot θ = √3：基准档（CloseUpOrthoSize 11.25，可见 22.5 m）≈ 49、全景上限（60）≈ 134。
         ///
         /// 【为什么需要它】远裁剪该多大是 orthoSize 的函数，不是可以随手写死的大数；
         /// 场景里的海面、地形与陈设都落在这个可见地面范围内。
