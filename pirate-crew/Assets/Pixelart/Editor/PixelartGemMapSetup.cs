@@ -334,7 +334,6 @@ namespace PirateCrew.EditorTools
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
-            rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(VisibleMeters);
             rig.sun = sun;
         }
 
