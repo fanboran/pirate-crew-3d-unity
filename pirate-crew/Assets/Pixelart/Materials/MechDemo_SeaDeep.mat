@@ -45,9 +45,9 @@ Material:
     - _OutlinePriority: 64
     - _Smoothness: 0.3
     - _Steepness: 1
-    - _ThresholdGradientSize: 0
+    - _ThresholdGradientSize: 0.2
     - _UseDither: 0
-    - _UseToneColors: 1
+    - _UseToneColors: 0
     - _Wrap: 0
     m_Colors:
     - _BaseColor: {r: 0.078431375, g: 0.32156864, b: 0.36862746, a: 1}

@@ -33,7 +33,7 @@ TAU = math.pi * 2.0
 # ---------------------------------------------------------------------------
 ME_SLOTS = {
     "ME_Red":        ("D9433A", 0.42, 0.05),
-    "ME_Yellow":     ("F2B32C", 0.42, 0.05),
+    "ME_Yellow":     ("F7CB15", 0.42, 0.05),
     "ME_Blue":       ("2F6FD0", 0.42, 0.05),
     "ME_Green":      ("2FA36B", 0.42, 0.05),
     "ME_Orange":     ("E8782E", 0.42, 0.05),
@@ -42,6 +42,7 @@ ME_SLOTS = {
     "ME_SilverDark": ("6F7C88", 0.44, 0.35),
     "ME_Gunmetal":   ("4A5560", 0.50, 0.25),
     "ME_Black":      ("2A2E36", 0.55, 0.10),
+    "ME_Groove":     ("0B0D12", 0.35, 0.00),
     "ME_Glow":       ("6FE6E0", 0.28, 0.00),
     "ME_Glass":      ("1E3A4A", 0.20, 0.30),
     "ME_Rubber":     ("33363C", 0.78, 0.00),
@@ -237,16 +238,24 @@ def railing(m, a, b, h=1.0, mat="ME_Yellow", post_mat="ME_SilverDark",
                rail_r, seg=6, mat=mat, smooth=True)
 
 
-def ladder(m, base, h=2.2, w=0.55, mat="ME_SilverDark", rung="ME_Yellow"):
-    base = Vector(base)
+def ladder(m, base, h=2.2, w=0.55, mat="ME_SilverDark", rung="ME_Yellow",
+           yaw=0.0):
+    """竖直爬梯：局部 XZ 平面（梯级沿 X，梯面法线 ±Y），yaw 旋转到目标墙面。
+
+    默认 yaw=0 面向 ±Y；贴在 ±X 墙面（平台右侧/油罐/筒仓）必须 yaw=90，
+    否则梯级会横着插进墙体——这是第一版平台/罐体的真实穿模来源。
+    """
+    local = K.Surf()
     for s in (-1, 1):
-        m.tube([base + Vector((s * w / 2, 0, 0)), base + Vector((s * w / 2, 0, h))],
-               0.08, seg=6, mat=mat, smooth=True)
+        local.tube([(s * w / 2, 0, 0), (s * w / 2, 0, h)],
+                   0.08, seg=6, mat=mat, smooth=True)
     n = max(3, int(h / 0.28))
     for i in range(1, n):
         z = h * i / n
-        m.tube([base + Vector((-w / 2, 0, z)), base + Vector((w / 2, 0, z))],
-               0.06, seg=5, mat=rung, smooth=True)
+        local.tube([(-w / 2, 0, z), (w / 2, 0, z)],
+                   0.06, seg=5, mat=rung, smooth=True)
+    K.append_mesh(m, local,
+                  Matrix.Translation(Vector(base)) @ Matrix.Rotation(yaw, 4, "Z"))
 
 
 # ---------------------------------------------------------------------------
@@ -282,10 +291,12 @@ def part_platform(name="Mech_Platform", at=(0, 0, 0), yaw=0.0, size=(8.0, 8.0)):
     """浮空平台：顶面 z=0，厚甲板 + 底部桁架/引擎舱 + 边缘防撞 + 栏杆/爬梯。"""
     sx, sy = size
     m = K.Surf()
-    # 甲板
+    # 甲板：基座 Gunmetal，顶板 SilverDark（第一版可见面；受光 #677583，
+    # 吃硬阴影 #414B57，不是第三种材质；浅色只留给建筑屋顶/设备）。
     bevel_box(m, (sx, sy, 0.52), (0, 0, -0.52), 0.14, "ME_Gunmetal")
     bevel_box(m, (sx - 0.16, sy - 0.16, 0.06), (0, 0, -0.06), 0.03, "ME_SilverDark")
-    # 顶面拼缝 + 角铆钉
+    # 顶面拼缝 + 角铆钉。甲板保持深灰金属底，奶油地砖只沿边缘成带走（part_tile），
+    # 不铺满整块甲板——第一版观感是“深色船甲板 + 边缘浅色步道”，不是整片奶油格。
     for i in range(1, int(sx / 2)):
         x = -sx / 2 + i * 2.0
         seam(m, (x, -sy / 2 + 0.2, 0), (x, sy / 2 - 0.2, 0), 0.035, "ME_Black", z=0.006)
@@ -347,7 +358,8 @@ def part_platform(name="Mech_Platform", at=(0, 0, 0), yaw=0.0, size=(8.0, 8.0)):
     railing(m, (-sx / 2 + 0.22, -sy / 2 + 0.25, 0), (-sx / 2 + 0.22, sy / 2 - 0.25, 0),
             h=rail_h, mat="ME_Yellow", post_mat="ME_SilverDark")
     # 爬梯（右侧）
-    ladder(m, (sx / 2 - 0.10, -sy / 2 + 0.9, -2.0), h=2.0, w=0.55)
+    ladder(m, (sx / 2 + 0.04, -sy / 2 + 0.9, -2.0), h=2.0, w=0.55,
+           yaw=math.radians(90))
     # 顶部边缘大铆钉
     for i in range(5):
         x = -sx / 2 + 0.5 + i * (sx - 1.0) / 4
@@ -393,9 +405,9 @@ def part_building(name="Mech_Building", at=(0, 0, 0), yaw=0.0):
             for z in (0.55, 1.35, 2.15):
                 rivet(m, (sx, sy, z), 0.09, "ME_Silver")
     # 正面门（-Y）：凹面板 + 门框 + 门槛 + 平顶雨棚
-    bevel_box(m, (1.45, 0.10, 2.05), (0, -1.865, 0.34), 0.035, "ME_Black")
-    bevel_box(m, (1.20, 0.08, 1.80), (0, -1.90, 0.44), 0.025, "ME_Yellow")
-    wall_frame(m, 1.55, 2.15, (0, -1.90, 1.415), (0, -1, 0), 0.16, 0.14, "ME_Cream")
+    bevel_box(m, (1.45, 0.10, 2.10), (0, -1.865, 0.34), 0.035, "ME_Black")
+    bevel_box(m, (1.20, 0.08, 1.95), (0, -1.90, 0.44), 0.025, "ME_Yellow")
+    wall_frame(m, 1.55, 2.30, (0, -1.90, 1.490), (0, -1, 0), 0.16, 0.14, "ME_Cream")
     hazard_plate_oriented(m, 1.45, 0.24, (0, -1.94, 0.10), (0, -1, 0), stripe=0.20)
     # 雨棚：平顶厚板 + 两根斜撑（不是拱顶）
     bevel_box(m, (1.90, 0.90, 0.14), (0, -2.25, 2.38), 0.045, "ME_SilverDark")
@@ -447,7 +459,7 @@ def part_building(name="Mech_Building", at=(0, 0, 0), yaw=0.0):
     return obj
 
 
-def part_crane(name="Mech_Crane", at=(0, 0, 0), yaw=0.0):
+def part_crane(name="Mech_Crane", at=(0, 0, 0), yaw=0.0, scale=1.0):
     """胖机械吊机：基座 + 桁架塔 + 吊臂 + 配重 + 吊钩 + 驾驶舱。"""
     m = K.Surf()
     bevel_box(m, (1.85, 1.85, 0.30), (0, 0, 0.0), 0.08, "ME_Gunmetal")
@@ -492,23 +504,24 @@ def part_crane(name="Mech_Crane", at=(0, 0, 0), yaw=0.0):
     K.finish(obj, weld=True, smooth_all=False)
     obj.location = at
     obj.rotation_euler = (0, 0, yaw)
+    obj.scale = (scale, scale, scale)
     return obj
 
 
 def part_container(name="Mech_Container", at=(0, 0, 0), yaw=0.0, color="ME_Blue"):
-    """2×1×1.2 货柜：竖向瓦楞 + 角件 + 门闩 + 警示条。"""
+    """3.0×1.6×1.8 货柜：竖向瓦楞 + 角件 + 门闩 + 警示条。"""
     m = K.Surf()
-    bevel_box(m, (2.0, 1.0, 1.2), (0, 0, 0.0), 0.07, color)
-    for i in range(6):
-        x = -0.82 + i * 0.33
-        bevel_box(m, (0.14, 1.04, 1.12), (x, 0, 0.04), 0.03, color)
-    for sx in (-0.92, 0.92):
-        for sy in (-0.46, 0.46):
-            bevel_box(m, (0.16, 0.16, 0.18), (sx, sy, 0.0), 0.03, "ME_SilverDark")
-            bevel_box(m, (0.16, 0.16, 0.18), (sx, sy, 1.02), 0.03, "ME_SilverDark")
-    for sy in (-0.30, 0.30):
-        bevel_box(m, (0.10, 0.12, 1.0), (0.93, sy, 0.10), 0.03, "ME_Silver")
-    hazard_plate_oriented(m, 0.72, 0.22, (0.0, -0.52, 1.06), (0, -1, 0), stripe=0.18)
+    bevel_box(m, (3.0, 1.6, 1.8), (0, 0, 0.0), 0.09, color)
+    for i in range(8):
+        x = -1.28 + i * 0.36
+        bevel_box(m, (0.16, 1.64, 1.70), (x, 0, 0.05), 0.03, color)
+    for sx in (-1.40, 1.40):
+        for sy in (-0.76, 0.76):
+            bevel_box(m, (0.20, 0.20, 0.22), (sx, sy, 0.0), 0.03, "ME_SilverDark")
+            bevel_box(m, (0.20, 0.20, 0.22), (sx, sy, 1.58), 0.03, "ME_SilverDark")
+    for sy in (-0.48, -0.16, 0.16, 0.48):
+        bevel_box(m, (0.10, 0.12, 1.55), (1.42, sy, 0.12), 0.03, "ME_Silver")
+    hazard_plate_oriented(m, 1.10, 0.24, (0.0, -0.82, 1.60), (0, -1, 0), stripe=0.18)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
     obj.location = at
@@ -518,12 +531,12 @@ def part_container(name="Mech_Container", at=(0, 0, 0), yaw=0.0, color="ME_Blue"
 
 def part_crate(name="Mech_Crate", at=(0, 0, 0), yaw=0.0, color="ME_Cream"):
     m = K.Surf()
-    bevel_box(m, (1.0, 1.0, 1.0), (0, 0, 0.0), 0.08, color)
-    for z in (0.12, 0.88):
-        bevel_box(m, (1.03, 1.03, 0.10), (0, 0, z), 0.025, "ME_SilverDark")
+    bevel_box(m, (1.3, 1.3, 1.3), (0, 0, 0.0), 0.09, color)
+    for z in (0.15, 1.15):
+        bevel_box(m, (1.34, 1.34, 0.11), (0, 0, z), 0.025, "ME_SilverDark")
     for s in (-1, 1):
-        bevel_box(m, (0.14, 1.03, 0.70), (s * 0.38, 0, 0.15), 0.035, "ME_Silver")
-    hazard_plate_oriented(m, 0.55, 0.20, (0, -0.52, 0.72), (0, -1, 0), stripe=0.16)
+        bevel_box(m, (0.16, 1.34, 0.92), (s * 0.50, 0, 0.19), 0.035, "ME_Silver")
+    hazard_plate_oriented(m, 0.75, 0.22, (0, -0.67, 0.94), (0, -1, 0), stripe=0.16)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
     obj.location = at
@@ -533,14 +546,14 @@ def part_crate(name="Mech_Crate", at=(0, 0, 0), yaw=0.0, color="ME_Cream"):
 
 def part_canister(name="Mech_Canister", at=(0, 0, 0), yaw=0.0, color="ME_Red"):
     m = K.Surf()
-    m.lathe([(0.0, 0.0), (0.42, 0.03), (0.46, 0.16), (0.46, 0.78),
-             (0.38, 0.92), (0.0, 0.95)], seg=20, mat=color, smooth=True)
-    for z in (0.18, 0.55, 0.82):
-        m.torus(0.47, 0.08, seg=20, sides=6, mat="ME_SilverDark",
+    m.lathe([(0.0, 0.0), (0.46, 0.03), (0.50, 0.18), (0.50, 0.90),
+             (0.42, 1.06), (0.0, 1.10)], seg=20, mat=color, smooth=True)
+    for z in (0.20, 0.62, 0.94):
+        m.torus(0.51, 0.085, seg=20, sides=6, mat="ME_SilverDark",
                 at=(0, 0, z), squash=0.9)
-    m.lathe([(0.0, 0.0), (0.16, 0.02), (0.18, 0.18), (0.10, 0.24), (0.0, 0.26)],
-            seg=12, mat="ME_Silver", smooth=True, at=(0, 0, 0.95))
-    hazard_plate_oriented(m, 0.55, 0.18, (0, -0.478, 0.60), (0, -1, 0), stripe=0.15)
+    m.lathe([(0.0, 0.0), (0.18, 0.02), (0.20, 0.20), (0.11, 0.27), (0.0, 0.29)],
+            seg=12, mat="ME_Silver", smooth=True, at=(0, 0, 1.10))
+    hazard_plate_oriented(m, 0.62, 0.20, (0, -0.52, 0.68), (0, -1, 0), stripe=0.15)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=True)
     obj.location = at
@@ -551,11 +564,11 @@ def part_canister(name="Mech_Canister", at=(0, 0, 0), yaw=0.0, color="ME_Red"):
 def part_lamp(name="Mech_Lamp", at=(0, 0, 0), yaw=0.0):
     m = K.Surf()
     bevel_box(m, (0.62, 0.62, 0.22), (0, 0, 0.0), 0.05, "ME_Gunmetal")
-    m.tube([(0, 0, 0.22), (0, 0, 2.30)], 0.10, seg=8, mat="ME_SilverDark", smooth=True)
-    m.tube([(0, 0, 2.25), (0.55, 0, 2.25)], 0.09, seg=6, mat="ME_SilverDark", smooth=True)
-    bevel_box(m, (0.62, 0.34, 0.22), (0.72, 0, 2.15), 0.05, "ME_Yellow")
-    bevel_box(m, (0.48, 0.24, 0.05), (0.72, 0, 2.10), 0.015, "ME_Glow")
-    m.tube([(0, 0, 1.9), (0.35, 0, 2.22)], 0.02, seg=4, mat="ME_Black", smooth=True)
+    m.tube([(0, 0, 0.22), (0, 0, 3.10)], 0.11, seg=8, mat="ME_SilverDark", smooth=True)
+    m.tube([(0, 0, 3.05), (0.62, 0, 3.05)], 0.10, seg=6, mat="ME_SilverDark", smooth=True)
+    bevel_box(m, (0.70, 0.38, 0.24), (0.82, 0, 2.94), 0.05, "ME_Yellow")
+    bevel_box(m, (0.54, 0.27, 0.05), (0.82, 0, 2.89), 0.015, "ME_Glow")
+    m.tube([(0, 0, 2.75), (0.40, 0, 3.02)], 0.02, seg=4, mat="ME_Black", smooth=True)
     hazard_plate(m, 0.45, 0.16, (0, -0.32, 0.35), stripe=0.14)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
@@ -567,9 +580,9 @@ def part_lamp(name="Mech_Lamp", at=(0, 0, 0), yaw=0.0):
 def part_pipe(name="Mech_Pipe", at=(0, 0, 0), yaw=0.0):
     """2 m 标准管段：法兰 + 阀门 + 支架。"""
     m = K.Surf()
-    pipe_run(m, [(-1.0, 0, 0.55), (1.0, 0, 0.55)], r=0.16, mat="ME_Silver",
+    pipe_run(m, [(-1.3, 0, 0.65), (1.3, 0, 0.65)], r=0.18, mat="ME_Silver",
              flanges=True)
-    for x in (-0.75, 0.0, 0.75):
+    for x in (-0.95, 0.0, 0.95):
         bevel_box(m, (0.16, 0.28, 0.55), (x, 0, 0.0), 0.04, "ME_SilverDark")
     m.torus(0.16, 0.08, seg=16, sides=6, mat="ME_Red", at=(0.35, 0, 0.55),
             axis="Z", squash=1.0)
@@ -584,8 +597,8 @@ def part_pipe(name="Mech_Pipe", at=(0, 0, 0), yaw=0.0):
 
 def part_railing(name="Mech_Railing", at=(0, 0, 0), yaw=0.0):
     m = K.Surf()
-    railing(m, (-1.0, 0, 0), (1.0, 0, 0), h=1.0)
-    for x in (-1.0, 1.0):
+    railing(m, (-1.2, 0, 0), (1.2, 0, 0), h=1.1)
+    for x in (-1.2, 1.2):
         bevel_box(m, (0.24, 0.24, 0.18), (x, 0, 0.0), 0.04, "ME_SilverDark")
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
@@ -594,18 +607,18 @@ def part_railing(name="Mech_Railing", at=(0, 0, 0), yaw=0.0):
     return obj
 
 
-def part_catwalk(name="Mech_Catwalk", at=(0, 0, 0), yaw=0.0, length=4.0):
-    """4×1.2 标准栈道：格栅板 + 两侧栏杆 + 底部梁。"""
+def part_catwalk(name="Mech_Catwalk", at=(0, 0, 0), yaw=0.0, length=5.0):
+    """5×1.6 标准栈道：格栅板 + 两侧栏杆 + 底部梁。"""
     m = K.Surf()
-    bevel_box(m, (length, 1.2, 0.16), (0, 0, -0.16), 0.04, "ME_SilverDark")
+    bevel_box(m, (length, 1.6, 0.16), (0, 0, -0.16), 0.04, "ME_SilverDark")
     n = int(length / 0.28)
     for i in range(n):
         x = -length / 2 + (i + 0.5) * length / n
-        bevel_box(m, (0.12, 1.05, 0.05), (x, 0, -0.012), 0.015, "ME_Silver")
+        bevel_box(m, (0.12, 1.40, 0.05), (x, 0, -0.012), 0.015, "ME_Silver")
     for s in (-1, 1):
-        railing(m, (-length / 2, s * 0.54, 0), (length / 2, s * 0.54, 0),
-                h=0.85, mat="ME_Yellow", post_mat="ME_SilverDark")
-        bevel_box(m, (length, 0.16, 0.16), (0, s * 0.52, -0.26), 0.04, "ME_SilverDark")
+        railing(m, (-length / 2, s * 0.72, 0), (length / 2, s * 0.72, 0),
+                h=0.90, mat="ME_Yellow", post_mat="ME_SilverDark")
+        bevel_box(m, (length, 0.16, 0.16), (0, s * 0.70, -0.26), 0.04, "ME_SilverDark")
     hazard_plate(m, length * 0.45, 0.18, (0, -0.50, 0.0), stripe=0.15)
     obj = m.to_object(name)
     K.finish(obj, weld=True, smooth_all=False)
@@ -617,12 +630,12 @@ def part_catwalk(name="Mech_Catwalk", at=(0, 0, 0), yaw=0.0, length=4.0):
 def part_antenna(name="Mech_Antenna", at=(0, 0, 0), yaw=0.0):
     m = K.Surf()
     bevel_box(m, (0.85, 0.85, 0.28), (0, 0, 0.0), 0.06, "ME_Gunmetal")
-    m.tube([(0, 0, 0.28), (0, 0, 2.9)], [0.18, 0.12], seg=8,
+    m.tube([(0, 0, 0.28), (0, 0, 3.9)], [0.20, 0.13], seg=8,
            mat="ME_SilverDark", smooth=True)
-    bevel_box(m, (1.25, 0.16, 0.65), (0.45, 0, 2.55), 0.05, "ME_Silver")
-    bevel_box(m, (0.95, 0.05, 0.45), (0.45, -0.10, 2.60), 0.02, "ME_Glow")
-    m.sphere(0.10, at=(0, 0, 3.0), seg=10, rings=6, mat="ME_Glow", smooth=True)
-    for z in (0.7, 1.3, 1.9):
+    bevel_box(m, (1.45, 0.18, 0.75), (0.50, 0, 3.45), 0.05, "ME_Silver")
+    bevel_box(m, (1.10, 0.05, 0.52), (0.50, -0.11, 3.50), 0.02, "ME_Glow")
+    m.sphere(0.11, at=(0, 0, 4.0), seg=10, rings=6, mat="ME_Glow", smooth=True)
+    for z in (0.8, 1.5, 2.2, 2.9):
         m.torus(0.18, 0.06, seg=12, sides=5, mat="ME_Silver",
                 at=(0, 0, z), squash=0.6)
     hazard_plate(m, 0.55, 0.18, (0, -0.44, 0.12), stripe=0.14)

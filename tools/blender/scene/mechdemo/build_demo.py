@@ -17,6 +17,7 @@ if HERE not in sys.path:
 
 import kit_common as K
 import mech_kit as MK
+import mech_kit2 as MK2
 import style_tokens as ST
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -25,18 +26,11 @@ WORK = os.path.join(ROOT, "external", "coralbay-work")
 
 def build():
     K.reset_scene()
-    objs = MK.build_demo()
-    # 展示海面：比平台底面低 1.4 m，读得出“浮空”
-    sea = K.Surf()
-    sea.disc(120, 120, z=-3.0, rings=8, seg=96, mat="CB_Sea", smooth=True)
-    sea.disc(122, 122, z=-3.12, rings=2, seg=96, mat="CB_SeaDeep", smooth=True)
-    sea_obj = sea.to_object("Demo_Sea")
-    K.finish(sea_obj, smooth_all=True)
-    return objs + [sea_obj]
+    return MK2.build_demo()
 
 
-def render_iso(objs, out, target=(12.0, 2.0, 2.6), res=(1280, 720), samples=32,
-               ortho_width=42.0, az_deg=45.0, pitch_deg=30.0):
+def render_iso(objs, out, target=(0.0, 2.5, 0.0), res=(1280, 720), samples=32,
+               ortho_width=40.0, az_deg=45.0, pitch_deg=30.0):
     """2:1 等距正交预览：30° 俯角 / 45° 偏航；与游戏相机口径一致。"""
     import bpy
     from mathutils import Vector
@@ -53,8 +47,9 @@ def render_iso(objs, out, target=(12.0, 2.0, 2.6), res=(1280, 720), samples=32,
     cam = bpy.data.objects.new("_iso_cam", cam_data)
     scene.collection.objects.link(cam)
     az, pitch = math.radians(az_deg), math.radians(pitch_deg)
+    # 与游戏 CameraDirection 同向：az 45 = 从 +X/+Y 侧看（不是旧预览的 -Y 侧）。
     d = Vector((math.cos(pitch) * math.sin(az),
-                -math.cos(pitch) * math.cos(az), math.sin(pitch)))
+                math.cos(pitch) * math.cos(az), math.sin(pitch)))
     t = Vector(target)
     cam.location = t + d * 90.0
     cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -66,8 +61,21 @@ def render_iso(objs, out, target=(12.0, 2.0, 2.6), res=(1280, 720), samples=32,
     print("[mechdemo] iso ->", out, flush=True)
 
 
+def _apply_static_transforms():
+    """静态件把位移/旋转烘进顶点；`Anim_` 可动件保留自身原点 = 转轴/枢轴。"""
+    bpy.ops.object.select_all(action="DESELECT")
+    meshes = [o for o in bpy.context.scene.objects
+              if o.type == "MESH" and not o.name.startswith("Anim_")]
+    for obj in meshes:
+        obj.select_set(True)
+    if meshes:
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.select_all(action="DESELECT")
+
+
 def export(objs):
-    K.apply_all_transforms()
+    _apply_static_transforms()
     path = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit", "MechDemo.fbx")
     export_objs = [o for o in objs if o.type == "MESH" and o.name != "Demo_Sea"]
     ST.export_fbx(export_objs, path)
@@ -80,10 +88,10 @@ def main():
     objs = build()
     K.stats(objs, "MechDemo")
     K.preview(objs, os.path.join(WORK, "mech_demo_preview.jpg"),
-              cam=(38, -42, 26), target=(12, 2, 2.6), res=(1280, 800),
+              cam=(44, -50, 30), target=(0, 2.5, 0), res=(1280, 800),
               samples=28, floor=False)
     render_iso(objs, os.path.join(WORK, "mech_demo_iso.png"),
-               res=(1280, 720), samples=32, ortho_width=42.0)
+               res=(1280, 720), samples=32, ortho_width=40.0)
     export(objs)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, "mech_demo_preview.blend"))
 

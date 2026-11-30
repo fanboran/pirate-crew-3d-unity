@@ -132,13 +132,6 @@ namespace PirateCrew.ArtReview
                 // **不改默认值、不改资产**——"哪个参数决定了观感差异"的裁决由创始人看着对照图拍板。
                 // 【为什么必须走 MPB 覆盖】这些值已经**烘焙进 .mat 资产**，改配方不改资产是不生效的；
                 // 而 MPB 是逐 renderer 的运行时覆盖，能盖过资产里的序列化值（见 SetPixelartMaterialFloats）。
-                if (CommandLineOptions.TryGetInt(ToolFlags.PixelartPixelScale, out int scaleArg))
-                {
-                    PixelartPixelScaleOverride = Mathf.Clamp(scaleArg,
-                        global::PirateCrew.Rendering.Pixelart.PixelartCameraRig.PixelScaleMin,
-                        global::PirateCrew.Rendering.Pixelart.PixelartCameraRig.PixelScaleMax);
-                }
-
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartSmoothness, out float smoothnessArg))
                     PixelartSmoothnessOverride = Mathf.Clamp01(smoothnessArg);
 
@@ -147,6 +140,12 @@ namespace PirateCrew.ArtReview
 
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartDitherStrength, out float ditherArg))
                     PixelartDitherStrengthOverride = Mathf.Clamp01(ditherArg);
+
+                if (CommandLineOptions.TryGetInt(ToolFlags.PixelartMotionFrames, out int motionArg))
+                    PixelartMotionFrames = Mathf.Clamp(motionArg, 2, 32);
+
+                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartMotionTime, out float motionTimeArg))
+                    PixelartMotionTime = Mathf.Max(0f, motionTimeArg);
             }
 
             // 多关卡出图验收：覆盖 BattleController 的关卡解析（见 ArtReviewCaptureOverride）。
@@ -191,9 +190,6 @@ namespace PirateCrew.ArtReview
         /// <summary>`-pixelartLevel` 解析出的取景口径（场景名/构图中心/可见米数）。</summary>
         static PixelartLevelView PixelartLevelViewCache { get; set; }
 
-        /// <summary>`-pixelartPixelScale` 覆盖的像素档位（0 = 不覆盖，用场景里 rig 的默认档）。</summary>
-        static int PixelartPixelScaleOverride { get; set; }
-
         /// <summary>"本项不覆盖"的哨兵（用 NaN：0 与 -1 都是这些参数的合法取值，不能当哨兵）。</summary>
         const float NoOverride = float.NaN;
 
@@ -205,6 +201,12 @@ namespace PirateCrew.ArtReview
 
         /// <summary>`-pixelartDitherStrength` 覆盖的抖动幅度。</summary>
         static float PixelartDitherStrengthOverride { get; set; } = NoOverride;
+
+        /// <summary>`-pixelartMotionFrames` 连续抓帧数（0 = 普通出图）。</summary>
+        static int PixelartMotionFrames { get; set; }
+
+        /// <summary>`-pixelartMotionTime`：抓图时机关时间轴所处的秒数（&lt;0 = 不管，按真实游戏时间走）。</summary>
+        static float PixelartMotionTime { get; set; } = -1f;
 
         IEnumerator Start()
         {
@@ -360,6 +362,26 @@ namespace PirateCrew.ArtReview
         {
             string p = view.ShotPrefix;
 
+            // 机械标准件示范（90）：只出游戏默认视图（可见 22.5 m / 机位 30 m），一个方向。
+            if (view.LevelNumber == 90)
+            {
+                return new (string, float, float, int, float)[]
+                {
+                    (p + "-wide", view.WideVisibleMeters, 1.0f, -1, 0f),
+                };
+            }
+
+            // 机械机关展示场（91）：独立展示舞台；wide 看整体，close 看倒角/端盖/黑槽细节。
+            // close 是展示场诊断机位，不是游戏战斗镜头。
+            if (view.LevelNumber == 91)
+            {
+                return new (string, float, float, int, float)[]
+                {
+                    (p + "-wide",  view.WideVisibleMeters,  1.0f, -1, 0f),
+                    (p + "-close", view.CloseVisibleMeters, 0.6f, -1, 0f),
+                };
+            }
+
             // 世界图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
             // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
             // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
@@ -438,12 +460,6 @@ namespace PirateCrew.ArtReview
                 yield break;
             }
 
-            // 【出图对照：像素档位覆盖】一次构建、多档出图。改 rig 档位后，下一帧 Update 会因目标
-            // 尺寸变化而重算画布（`PixelartCameraRig.ComputeTargetSize`）；
-            // 取景**不跟着变**——下方 shot 循环按生效档位重算"每艺术像素多少米"。
-            if (PixelartPixelScaleOverride > 0)
-                rig.pixelScale = PixelartPixelScaleOverride;
-
             // 机位口径取自共享常量（场景装配用的是同一份）——**不是本脚本自己摆的**。
             Vector3 target = levelMode
                 ? PixelartLevelViewCache.Target
@@ -482,19 +498,59 @@ namespace PirateCrew.ArtReview
 
             LogCrewRenderersOnce(expectedCrews * 2);
 
+            // 把抓图钉在机关时间线的确定相位上（-pixelartMotionTime）：循环场景里不指定的话，
+            // 抓到的是场景加载完那一刻的随机相位。钉相位而不是等游戏时间——加载本身就吃掉两秒多，
+            // 早期相位（工厂开门、碉堡开门）只能这样抓。
+            if (PixelartMotionTime >= 0f)
+            {
+                PirateCrew.Rendering.Pixelart.MechDemoMotion.TimeOffset = Time.time - PixelartMotionTime;
+                global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 机关时间轴钉到 "
+                    + PixelartMotionTime.ToString("F1") + " s（游戏时间 " + Time.time.ToString("F2") + "）");
+                yield return null;   // 让 Update 按新相位摆好
+            }
+
+            // 动态抓帧：固定 wide 机位，按 0.25 s 间隔连拍，用于拼机关循环动画 GIF。
+            if (levelMode && PixelartMotionFrames > 0)
+            {
+                rig.worldPerPixel = PixelartPilotScene.WorldPerPixel(
+                    PixelartLevelViewCache.WideVisibleMeters);
+                cam.transform.position = target + orbitDir * cameraDistance;
+                cam.transform.LookAt(target);
+                SetPixelartDither(-1, 0f);
+                SetPixelartMaterialFloats();
+                yield return new WaitForSeconds(0.5f);
+
+                string prefix = PixelartLevelViewCache.ShotPrefix + "-motion";
+                for (int i = 0; i < PixelartMotionFrames; i++)
+                {
+                    // 记下每帧的游戏时间：拼 GIF 时按真实间隔定帧长，也对得上机关时间线
+                    global::PirateCrew.Core.Log.Info("[PlayerArtCapture] motion frame " + i
+                        + " t=" + Time.time.ToString("F2"));
+                    string path = Path.Combine(_outDir, prefix + "-" + i.ToString("00") + ".png");
+                    PirateCrew.Core.GraphicsCaptureCompat.CaptureScreenshot(path);
+                    float waitDeadline = Time.unscaledTime + 10f;
+                    while (!File.Exists(path) && Time.unscaledTime < waitDeadline)
+                        yield return null;
+                    yield return new WaitForEndOfFrame();
+                    yield return new WaitForSeconds(0.25f);
+                }
+
+                global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 机关动态抓帧完成："
+                    + PixelartMotionFrames + " 张，目录：" + _outDir);
+                yield return new WaitForSeconds(0.5f);
+                Application.Quit(0);
+                yield break;
+            }
+
             foreach (var shot in shots)
             {
                 // 机位 = 改"每艺术像素多少米"（正交 size 由 rig 按它乘艺术像素数推出）。
                 // 所有档都对着取景表里的构图中心（场地上有内容的位置）。
                 Vector3 shotTarget = target;
 
-                // 取景口径 = 可见米数 ÷ 艺术画布高（画布高 = 屏幕高 ÷ 生效档位）。默认档下与
-                // `PixelartPilotScene.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）；覆盖档位时按同一式
-                // 重算——**可见米数是美术锚、不随档位变**，否则两张对照图的构成本身就不一样。
-                float worldPerPixel = PixelartPilotScene.WorldPerPixel(shot.visibleMeters);
-                if (PixelartPixelScaleOverride > 0)
-                    worldPerPixel *= PixelartPixelScaleOverride / (float)PixelartPilotScene.PixelScale;
-                rig.worldPerPixel = worldPerPixel;
+                // 取景口径 = 可见米数 ÷ 艺术画布高（画布高 = 屏幕高 ÷ 项目固定档位 2）。
+                // 与 `PixelartPilotScene.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）。
+                rig.worldPerPixel = PixelartPilotScene.WorldPerPixel(shot.visibleMeters);
                 cam.transform.position = shotTarget + orbitDir * (cameraDistance * shot.zoom);
                 cam.transform.LookAt(shotTarget);
 
@@ -503,10 +559,12 @@ namespace PirateCrew.ArtReview
                 else
                     SetPixelartDither(-1, 0f);   // 显式清 MPB：否则上一张的抖动档会延续到本张
 
-                // 边缘光只在 `pa-rim` 那一档拨成明显偏暖的浅色（证明"逐物体边缘光色 → 编号表 →
-                // 描边趟轮廓内侧提亮"这条通路真的走通了）；其余档显式拨成关（A = 0，与材质默认一致）。
+                // 试点档的边缘光只在 `pa-rim` 拨亮、其余档显式关（通路验证）；
+                // 关卡档保留材质资产自身的 `_RimLightColor`——机械场景只给金属/玻璃槽开，
+                // 这里若统一拨 0 会把场景登记的边缘光全部盖掉。
                 // 【次序】必须放在 SetPixelartDither 之后：清 MPB 会把这里的覆盖一起清掉。
-                SetPixelartRim(shot.name == "pa-rim");
+                if (!levelMode)
+                    SetPixelartRim(shot.name == "pa-rim");
 
                 // 逐物体浮点覆盖（出图对照）。**必须放在 SetPixelartDither / SetPixelartRim 之后**
                 // ——前者的"清 MPB"会把这里的覆盖一起清掉。

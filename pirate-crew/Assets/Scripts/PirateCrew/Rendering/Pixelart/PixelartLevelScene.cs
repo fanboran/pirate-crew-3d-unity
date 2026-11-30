@@ -129,12 +129,14 @@ namespace PirateCrew.Rendering.Pixelart
             // 取景沿用"人物大小锚"三档（宽 32 / 中 13.7 / 近 7 m）——只看场心局部，
             // 全景以 Blender 图集为准（`docs/images/chemplant-merged/`）。
             new View(5,   "PixelartChemPlantMerged", new Vector3(0f, 6f, 0f), 32f, 13.7f, 7f),
-            // 机械标准件示范（2:1 等距 / 现代超合金微缩沙盘）：取景 36/18/9 m。
-            // 自由镜头：同一场景四方位出图（俯角固定，方位 45/135/225/315）。
-            new View(90,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f),
-            new View(91,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 135f),
-            new View(92,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 225f),
-            new View(93,  "PixelartMechDemo", new Vector3(12f, 2.5f, 3f), 32f, 13.7f, 7f, 315f),
+            // 机械标准件示范（2:1 等距 / 现代超合金微缩沙盘）：只出游戏默认视图
+            // （可见 22.5 m / 机位 30 m）；mid/close 是取景表检查机位，不是游戏距离。
+            // 只保留第一版同向的 135° 单方向，不再出 45/225/315 四方位图。
+            new View(90,  "PixelartMechDemo", new Vector3(0f, 2.5f, 0f), 22.5f, 22.5f, 22.5f, 135f),
+            // 机械机关展示场（独立新场地，不与旧场景混放）：32×24 m 深灰甲板 + 六件红警建筑式
+            // 可动机关（冲压线 / 开合碉堡 / 战车工厂 / 精炼厂 / 雷达塔 / 冷却塔）。构图中心略向
+            // 镜头侧偏，让甲板近角进画面、后排雷达塔顶不贴边。
+            new View(91,  "PixelartMechAnim", new Vector3(0.4f, 2.0f, -0.8f), 22.5f, 22.5f, 13f, 135f),
 
         };
 

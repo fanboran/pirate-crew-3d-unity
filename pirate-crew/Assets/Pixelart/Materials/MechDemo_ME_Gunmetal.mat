@@ -35,18 +35,19 @@ Material:
     m_Floats:
     - _CreaseMode: 2
     - _Cuts: 4
-    - _DitherStrength: 0
-    - _Metallic: 0.25
+    - _DitherStrength: 0.21
+    - _Metallic: 0.65
     - _NoOutline: 0
     - _Noise2Scale: 0.005
     - _Noise2Threshold: 0.604
     - _Noise3Scale: 0.003
     - _Noise3Threshold: 0.661
     - _OutlinePriority: 128
-    - _Smoothness: 0.38
+    - _Smoothness: 0.55
+    - _SpecFacingFalloff: 0.65
     - _Steepness: 1
-    - _ThresholdGradientSize: 0
-    - _UseDither: 0
+    - _ThresholdGradientSize: 0.2
+    - _UseDither: 1
     - _UseToneColors: 1
     - _Wrap: 0
     m_Colors:
@@ -54,6 +55,6 @@ Material:
     - _Color2: {r: 1, g: 1, b: 1, a: 1}
     - _Color3: {r: 1, g: 1, b: 1, a: 1}
     - _HighlightColor: {r: 1, g: 1, b: 1, a: 1}
-    - _RimLightColor: {r: 1, g: 1, b: 1, a: 0}
+    - _RimLightColor: {r: 0.55, g: 0.72, b: 0.95, a: 0.32}
     - _ShadowColor: {r: 0.35, g: 0.4, b: 0.55, a: 1}
   m_BuildTextureStacks: []

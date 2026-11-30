@@ -213,14 +213,6 @@ namespace PirateCrew.Core
         public const string PixelartLevel = "-pixelartLevel";
 
         /// <summary>
-        /// `-pixelartOut` 的像素档位覆盖：<c>-pixelartPixelScale &lt;2..5&gt;</c>。
-        /// **出图对照用**（一次构建、多组参数出图）：临时改 rig 的像素化档位，
-        /// 不改场景与默认值——用于回答"颗粒更粗是不是更接近参考库观感"。
-        /// 取景口径不变（可见米数是美术锚），只是颗粒粗细变。
-        /// </summary>
-        public const string PixelartPixelScale = "-pixelartPixelScale";
-
-        /// <summary>
         /// `-pixelartOut` 的逐物体光滑度覆盖：<c>-pixelartSmoothness &lt;0..1&gt;</c>。
         /// **出图对照用**：临时给所有本路径材质的 renderer 覆盖 `_Smoothness`（材质默认 0 = 高光关），
         /// 不动材质资产——用于对照"把参考库的高光/金属度开回来，观感差多少"。
@@ -251,6 +243,19 @@ namespace PirateCrew.Core
         /// 幅度 = 占一个色带步长的比例）。默认档见 `PixelartMaterialFactory.DefaultDitherStrength`。
         /// </summary>
         public const string PixelartDitherStrength = "-pixelartDitherStrength";
+
+        /// <summary>
+        /// `-pixelartOut` 的机关动态抓帧：<c>-pixelartMotionFrames &lt;2..32&gt;</c>。
+        /// 固定 wide 机位、按 0.25 s 间隔连续截图，用于把 `MechDemoMotion` 的循环动作拼成 GIF。
+        /// </summary>
+        public const string PixelartMotionFrames = "-pixelartMotionFrames";
+
+        /// <summary>
+        /// `-pixelartOut` 抓图时机关时间轴所处的秒数：<c>-pixelartMotionTime &lt;秒&gt;</c>。
+        /// 直接把 `MechDemoMotion` 的循环钉到这个相位（不是等游戏时间走到——场景加载本身就吃掉
+        /// 两秒多，早期相位只能这样抓）。循环场景里不指定的话，抓到的是加载完那一刻的随机相位。
+        /// </summary>
+        public const string PixelartMotionTime = "-pixelartMotionTime";
 
         /// <summary>场景资产样板出图目录：<c>-sceneKitOut &lt;绝对目录&gt;</c>。</summary>
         public const string SceneKitOut = "-sceneKitOut";

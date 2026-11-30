@@ -37,6 +37,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ME_Groove
+    second: {fileID: 2100000, guid: b10cfae8950a8ee40854dad81fb61d78, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: ME_Gunmetal
     second: {fileID: 2100000, guid: 2aa96c0b941ad4e47a68475a300ab7fc, type: 2}
   - first:
@@ -49,6 +54,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: ME_Red
     second: {fileID: 2100000, guid: f254bc20aa71d7445b57270a2547b10f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ME_Rubber
+    second: {fileID: 2100000, guid: 3ca8579710887fb468922c8aecddfab1, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
