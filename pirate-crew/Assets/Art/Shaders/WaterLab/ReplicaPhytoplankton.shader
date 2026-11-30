@@ -1,6 +1,6 @@
-// 夜光浮游生物粒子渲染（D 流件4，ReplicaPhytoplanktonSystem 配套）。
+// 夜光浮游生物粒子渲染（ReplicaPhytoplanktonSystem 配套）。
 //
-// 【对位说明】原作 Lit_Phytoplankton blob 在 D 流解出时 D3DDisassemble 乱码
+// 【对位说明】原作 Lit_Phytoplankton blob 反汇编为乱码
 //（D-sand.md §4.3：粒子族 shader "Dirt 2 程序 / Gravel 4 程序"，Phytoplankton 同批，
 // PS 逐指令未完成——外观=深色小方片 + 径向/距离淡出的低配粒子）。本 shader 是
 // X-exp2.md §3 可用信息 + 第一手 Culling DXBC 的直译简化：

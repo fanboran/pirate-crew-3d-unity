@@ -1,0 +1,262 @@
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using PirateCrew.Battle;
+using PirateCrew.Core;
+using PirateCrew.Rendering.Pixelart;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace PirateCrew.Tests
+{
+    /// <summary>
+    /// 自由镜头输入 / 居中的 PlayMode 冒烟（不模拟点击、不依赖真实键鼠）：
+    /// 测试旁路把 <see cref="BattleIntentFrame"/> 写进交互控制器的意图帧（生产采样路径不变），
+    /// 在 Driver 的 LateUpdate 消费前生效，逐条钉住相机行为契约 #1 / #2 / #3 / #8。
+    /// </summary>
+    public class FreeCameraInputTests
+    {
+        const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        BattleCameraDriver _driver;
+        BattleInteractionController _interaction;
+        BattleController _battle;
+        IntentInjector _injector;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            HeadlessFrustumNoise.Suppress();
+            PixelartZoom.Reset();
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            yield return null;
+            yield return null;
+
+            _driver = Object.FindObjectOfType<BattleCameraDriver>();
+            _interaction = Object.FindObjectOfType<BattleInteractionController>();
+            _battle = Object.FindObjectOfType<BattleController>();
+            Assert.IsNotNull(_driver, "Battle 场景应有 BattleCameraDriver");
+            Assert.IsNotNull(_interaction, "Battle 场景应有 BattleInteractionController");
+            Assert.IsNotNull(_battle, "Battle 场景应有 BattleController");
+
+            _injector = _driver.gameObject.AddComponent<IntentInjector>();
+            _injector.Controller = _interaction;
+            SetState(InteractionState.FreeCamera, null);
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            PixelartZoom.Reset();
+            yield return null;
+        }
+
+        // ------------------------------------------------------------------
+        // 键盘平移
+        // ------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator Pan_MovesGoalAlongCameraGroundForward()
+        {
+            Vector3 before = _driver.GoalPosition;
+            // Driver 的平移用内部 yaw 参数（不是 FocusYawDegrees：那个读数返回世界方位角，
+            // 含 45° 基准朝向偏移）。反射读同一个参数，断言「前 = 沿 yaw 的画面纵深」。
+            FieldInfo yawField = typeof(BattleCameraDriver).GetField("_yaw", PrivateInstance);
+            Assert.IsNotNull(yawField, "BattleCameraDriver._yaw 字段不存在（实现漂移？）");
+            float yaw = (float)yawField.GetValue(_driver);
+            Vector3 expected = CameraFraming.PanDirection(0f, 1f, yaw);
+
+            yield return InjectFor(new BattleIntentFrame { PanVertical = 1f }, 12);
+            yield return null;
+
+            Vector3 delta = _driver.GoalPosition - before;
+
+            Assert.Greater(delta.magnitude, 0.1f, "键盘前移应推动焦点（批次里帧率很高，只验有位移 + 方向）");
+            Assert.AreEqual(0f, delta.y, 1e-4f, "平移只在地面 XZ 平面");
+            Assert.Greater(Vector3.Dot(delta.normalized, expected.normalized), 0.99f,
+                "前移方向 = 相机朝向的地面投影（画面纵深）; delta=" + delta + " expected=" + expected);
+        }
+
+        [UnityTest]
+        public IEnumerator Pan_ClampsGoalToArenaPlusTenMeters()
+        {
+            BattlePlan plan = _battle.Plan;
+            Assert.IsNotNull(plan, "关卡计划应已生成");
+
+            // 直接把目标推到场地外 500 米，再用一帧键盘输入触发钳制（不必跑几百帧）。
+            SetPrivate(_driver, "_goalPosition",
+                new Vector3(plan.WorldWidth + 500f, 0f, plan.WorldDepth + 500f));
+            yield return InjectFor(new BattleIntentFrame { PanHorizontal = 1f }, 1);
+            yield return null;
+
+            Vector3 goal = _driver.GoalPosition;
+            Assert.LessOrEqual(goal.x, plan.WorldWidth + 10f + 0.01f, "X 不得超过场地外扩 10 米");
+            Assert.GreaterOrEqual(goal.x, -10f - 0.01f, "X 不得低于场地外扩 10 米");
+            Assert.LessOrEqual(goal.z, plan.WorldDepth + 10f + 0.01f, "Z 不得超过场地外扩 10 米");
+            Assert.GreaterOrEqual(goal.z, -10f - 0.01f, "Z 不得低于场地外扩 10 米");
+        }
+
+        // ------------------------------------------------------------------
+        // 滚轮缩放
+        // ------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator Zoom_WheelChangesTargetAndClampsToFour()
+        {
+            float before = PixelartZoom.Target;
+
+            yield return InjectFor(new BattleIntentFrame { ZoomDelta = 1f }, 2);
+            Assert.Greater(PixelartZoom.Target, before, "滚轮向上应放大目标值");
+            Assert.GreaterOrEqual(PixelartZoom.Target, 1f);
+            Assert.LessOrEqual(PixelartZoom.Target, PixelScaleContract.MaxZoom);
+
+            yield return InjectFor(new BattleIntentFrame { ZoomDelta = 1f }, 30);
+            Assert.AreEqual(PixelScaleContract.MaxZoom, PixelartZoom.Target, 1e-4f,
+                "连续放大应被钳在上限 4");
+        }
+
+        // ------------------------------------------------------------------
+        // 居中：选中单位 > 本回合行动单位；TurnStarted 不再迁镜
+        // ------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator CenterRequest_PrefersSelectedUnit()
+        {
+            BattleTeam team = _battle.CurrentTeam;
+            Assert.IsNotNull(team, "当前回合应有行动队");
+            PirateBase acting = _battle.CurrentTurnCenterUnit;
+            Assert.IsNotNull(acting, "当前回合应有行动单位");
+
+            PirateBase selected = null;
+            for (int i = 0; i < team.Characters.Count; i++)
+            {
+                PirateBase c = team.Characters[i];
+                if (c != null && c.Alive && c != acting)
+                {
+                    selected = c;
+                    break;
+                }
+            }
+            Assert.IsNotNull(selected, "需要一个非行动单位来验证『选中优先』");
+
+            SetState(InteractionState.SelectedIdle, selected);
+            SetPrivate(_driver, "_goalPosition", new Vector3(0f, 0f, 0f));
+            yield return null;
+
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            yield return null;
+            yield return null;
+
+            Vector3 expected = CameraFraming.FocusTargetPoint(selected.transform.position);
+            Assert.Less(Vector3.Distance(_driver.GoalPosition, expected), 0.01f,
+                "有选中单位时居中目标 = 选中单位");
+        }
+
+        [UnityTest]
+        public IEnumerator CenterRequest_FallsBackToActingUnit()
+        {
+            SetState(InteractionState.FreeCamera, null);
+            PirateBase acting = _battle.CurrentTurnCenterUnit;
+            Assert.IsNotNull(acting, "当前回合应有行动单位");
+
+            SetPrivate(_driver, "_goalPosition", new Vector3(0f, 0f, 0f));
+            yield return null;
+
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            yield return null;
+            yield return null;
+
+            Vector3 expected = CameraFraming.FocusTargetPoint(acting.transform.position);
+            Assert.Less(Vector3.Distance(_driver.GoalPosition, expected), 0.01f,
+                "无选中时居中目标 = 当前回合行动单位");
+        }
+
+        [UnityTest]
+        public IEnumerator TurnStarted_DoesNotMoveGoal()
+        {
+            Vector3 before = _driver.GoalPosition;
+            EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(1, 2));
+            yield return null;
+            yield return null;
+
+            Assert.Less(Vector3.Distance(before, _driver.GoalPosition), 0.001f,
+                "回合开始不再自动 pan：目标焦点必须原地不动");
+        }
+
+        // ------------------------------------------------------------------
+        // 选中只标记、不锁镜
+        // ------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator SelectedIdle_PanCanLeaveSelectedUnitFocus()
+        {
+            BattleTeam team = _battle.CurrentTeam;
+            Assert.IsNotNull(team, "当前回合应有行动队");
+            PirateBase selected = team.FirstAlive();
+            Assert.IsNotNull(selected, "当前回合应有存活单位");
+
+            SetState(InteractionState.SelectedIdle, selected);
+            Vector3 selectedFocus = CameraFraming.FocusTargetPoint(selected.transform.position);
+            SetPrivate(_driver, "_goalPosition", selectedFocus);
+            yield return null;
+
+            yield return InjectFor(new BattleIntentFrame { PanVertical = 1f }, 10);
+            yield return null;
+
+            Assert.Greater(Vector3.Distance(_driver.GoalPosition, selectedFocus), 0.2f,
+                "选中态键盘平移应能离开选中单位（不再是每帧锁定）");
+        }
+
+        // ------------------------------------------------------------------
+        // 测试旁路
+        // ------------------------------------------------------------------
+
+        IEnumerator InjectFor(BattleIntentFrame frame, int frames)
+        {
+            _injector.Frame = frame;
+            for (int i = 0; i < frames; i++)
+                yield return null;
+            _injector.Frame = default;
+        }
+
+        void SetState(InteractionState state, PirateBase selected)
+        {
+            SetPrivate(_interaction, "_state", state);
+            SetPrivate(_interaction, "_selected", selected);
+        }
+
+        static void SetPrivate(object target, string name, object value)
+        {
+            FieldInfo field = target.GetType().GetField(name, PrivateInstance);
+            Assert.IsNotNull(field, target.GetType().Name + "." + name + " 字段不存在（实现漂移？）");
+            field.SetValue(target, value);
+        }
+
+        /// <summary>
+        /// 在 Driver.LateUpdate 之前把意图帧写进交互控制器（-1000 保证先于默认执行序）。
+        /// 只存在于测试程序集，不改变生产输入采样路径。
+        /// </summary>
+        [DefaultExecutionOrder(-1000)]
+        sealed class IntentInjector : MonoBehaviour
+        {
+            public BattleInteractionController Controller;
+            public BattleIntentFrame Frame;
+
+            FieldInfo _intentField;
+
+            void Awake()
+            {
+                _intentField = typeof(BattleInteractionController)
+                    .GetField("_intent", BindingFlags.Instance | BindingFlags.NonPublic);
+            }
+
+            void LateUpdate()
+            {
+                if (Controller != null && _intentField != null)
+                    _intentField.SetValue(Controller, Frame);
+            }
+        }
+    }
+}

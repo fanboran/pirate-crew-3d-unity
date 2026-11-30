@@ -22,7 +22,7 @@ namespace PirateCrew.Battle
     /// 【程序化兜底】弹体可由 <c>BattleController.projectilePrefab</c> 提供；为空时由
     /// <see cref="BattleController"/> 用图元 + 颜色程序化构建，因此<b>既有场景无需重新装配</b>。
     ///
-    /// 【3D 运动语义（见 docs/设计/3D空间模型对齐.md）】
+    /// 【3D 运动语义（见 docs/技术/3D空间模型对齐.md）】
     ///   · 竞技场是 <b>XZ 水平面</b>、重力沿 <b>-Y</b>：弹体在 X/Z 上惯性飞行、在 Y 上受重力。
     ///   · 刚体<b>只锁旋转、不锁位置</b>。
     ///
@@ -39,11 +39,11 @@ namespace PirateCrew.Battle
         const int SpawnGraceFrames = 2;
 
         /// <summary>
-        /// 视为「静止」的世界总速度阈值（Flash 0.2px/帧 ≈ 0.15625 世界单位/秒，这里取 0.2 略宽）。
+        /// 视为「静止」的世界总速度阈值（Flash 0.2px/帧 ≈ 0.15625 米/秒，这里取 0.2 略宽）。
         /// </summary>
         const float RestSnapSpeed = 0.2f;
 
-        /// <summary>通用弹体的出界判定的宽松边距（世界单位）。</summary>
+        /// <summary>通用弹体的出界判定的宽松边距（米）。</summary>
         const float OutOfMapMargin = 4f;
 
         /// <summary>

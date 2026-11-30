@@ -1,100 +1,158 @@
 using System;
+using UnityEngine;
 
 namespace PirateCrew.Rendering.Pixelart
 {
     /// <summary>
-    /// **像素档与尺寸换算**的纯函数契约（只依赖 <see cref="System.Math"/>，不碰
+    /// **像素画面与裁切放大**的纯函数契约（只依赖 <see cref="System.Math"/>，不碰
     /// <c>GameObject</c> / <c>Camera</c> / 任何 UnityEngine 原生 API——无头验证台可直接跑）。
     ///
-    /// 【为什么单独一层】画布尺寸、1 画布像素的世界尺寸、正交取景与可见米数的互推、档位步进
-    /// 这几条换算同时被相机装配器（<see cref="PixelartCameraRig"/>）与屏后描边链
-    /// （<c>PostLineRendererFeature</c> 的兜底路径）消费。算式只写在这里一份：两侧只负责
-    /// **取输入**（屏幕 / 当前相机目标尺寸）与**写全局**，改口径不会一处改一处忘。
+    /// 【唯一像素画面】全项目只有一种艺术画面：参考 1920×1080 输出 → 艺术画布 960×540、
+    /// 可见 15 米高、每艺术像素 <see cref="ArtPixelMeters"/> = 15÷540 = 1/36 米。
+    /// 屏幕更高时只把同一张 960×540 画布整数倍铺满屏幕（<see cref="TargetCanvas"/>），
+    /// 不产生第二种美术颗粒。
     ///
-    /// 【口径】「档位」= 一个艺术画布像素占几个屏幕（或渲染目标）像素，整数、锁死；
-    /// 「可见米数」是美术锚，1 画布像素的世界尺寸 = 可见米数 × 档位 ÷
-    /// <see cref="ReferenceScreenHeight"/>（<see cref="WorldPerPixelFor"/>，全仓唯一换算式）。
+    /// 【放大 = 管线内裁切放大，不重新渲染】<see cref="CropZoomRect"/> 给 2× 画面正中央
+    /// 的 1/z 子矩形（出图口径戳与纯函数测试用）；实际缩放由 PostLineSharpUpscale 按同一个 z
+    /// 在管线内采样。裁切倍数 z 是连续浮点数，运行时与出图实际都钳在 [1, <see cref="MaxZoom"/>]。
+    ///
+    /// 【运行时滚轮缩放】玩家缩放 = 同一套裁切放大的连续倍数，域 [1, <see cref="MaxZoom"/>]：
+    /// <see cref="ZoomTowards"/> 指数平滑逼近目标，<see cref="ZoomToView"/> /
+    /// <see cref="ViewToZoomed"/> 互逆，供拾取与悬停把屏幕坐标换算回未缩放的视图坐标。
     /// </summary>
     public static class PixelScaleContract
     {
-        /// <summary>像素档位下限（1:2）。</summary>
-        public const int PixelScaleMin = 2;
+        /// <summary>参考输出宽（1080p）。</summary>
+        public const int ReferenceScreenWidth = 1920;
 
-        /// <summary>像素档位上限（1:5）。</summary>
-        public const int PixelScaleMax = 5;
-
-        /// <summary>默认档位（1:2）。</summary>
-        public const int PixelScaleDefault = 2;
-
-        /// <summary>「可见米数 → 每画布像素世界尺寸」换算的参考屏幕高（1080p 口径）。</summary>
+        /// <summary>参考输出高（1080p）。</summary>
         public const int ReferenceScreenHeight = 1080;
 
+        /// <summary>参考艺术画布宽。</summary>
+        public const int ReferenceCanvasWidth = 960;
+
+        /// <summary>参考艺术画布高。</summary>
+        public const int ReferenceCanvasHeight = 540;
+
+        /// <summary>2× 艺术画布的可见高度（米）。</summary>
+        public const float ReferenceVisibleMeters = 15f;
+
+        /// <summary>一个艺术像素的世界尺寸（米）：15 ÷ 540 = 1/36。全仓唯一常量。</summary>
+        public const float ArtPixelMeters = ReferenceVisibleMeters / ReferenceCanvasHeight;
+
+        /// <summary>参考画布相对屏幕的显示倍数（1920×1080 → 960×540）。</summary>
+        public const int PixelScaleDefault = 2;
+
+        /// <summary>裁切放大倍数的下限。</summary>
+        public const float CropZoomMin = 1f;
+
+        /// <summary>裁切矩形纯函数的倍数上限（<see cref="CropZoomRect"/> / <see cref="ZoomForVisibleMeters"/>
+        /// 自用；出图与运行时缩放实际都钳在 <see cref="MaxZoom"/>）。</summary>
+        public const float CropZoomMax = 8f;
+
+        /// <summary>运行时滚轮缩放的上限：4 = 画面裁到中央 1/4 边长（1 = 基准整张画面）。</summary>
+        public const float MaxZoom = 4f;
+
+        /// <summary>滚轮每一格的缩放倍数（目标值乘它；向上滚放大）。</summary>
+        public const float ZoomStep = 1.1f;
+
+        /// <summary>缩放指数平滑的时间常数（秒）：约 0.08 s 追上目标。</summary>
+        public const float ZoomSmoothingSeconds = 0.08f;
+
         /// <summary>
-        /// 把任意档位夹进契约域 [<see cref="PixelScaleMin"/>, <see cref="PixelScaleMax"/>]。
-        /// 运行期真值（设置页 / 滚轮）进装配器之前过这一道，域外值不会被拿去算画布。
+        /// 「艺术画布高 → 可见米数」：<c>画布高 × ArtPixelMeters</c>。
+        /// 1080p·2×（画布 540）→ 15 米。
         /// </summary>
-        public static int ClampPixelScale(int pixelScale)
+        public static float VisibleMetersForCanvas(int canvasHeight)
         {
-            return Math.Min(Math.Max(pixelScale, PixelScaleMin), PixelScaleMax);
+            return Math.Max(0, canvasHeight) * ArtPixelMeters;
         }
 
         /// <summary>
-        /// 档位步进：当前档 ±1，端点同向再步进返回原值；<paramref name="direction"/> = 0 原样返回。
-        /// 步进**只挪一格再夹取**，不会把域外输入先拽回域内（与滚轮输入的实际语义一致）。
+        /// 「想要看多少米高 → 裁切放大倍数 z」：<c>z = 15 ÷ 米数</c>，钳在
+        /// [<see cref="CropZoomMin"/>, <see cref="CropZoomMax"/>]。
+        /// 米数 ≥ 15（或非正）→ 1（整张 2× 画面，已经是最广）。
         /// </summary>
-        public static int StepPixelScale(int current, int direction)
+        public static float ZoomForVisibleMeters(float visibleMeters)
         {
-            if (direction > 0)
-                return Math.Min(current + 1, PixelScaleMax);
-            if (direction < 0)
-                return Math.Max(current - 1, PixelScaleMin);
-            return current;
+            if (!(visibleMeters > 0f) || visibleMeters >= ReferenceVisibleMeters)
+                return CropZoomMin;
+            return ClampCropZoom(ReferenceVisibleMeters / visibleMeters);
+        }
+
+        /// <summary>把裁切矩形的倍数钳进纯函数域 [1, 8]（NaN/无穷按下限）；
+        /// 出图与运行时缩放另经 <see cref="ClampZoom"/> 钳到 <see cref="MaxZoom"/>。</summary>
+        public static float ClampCropZoom(float zoom)
+        {
+            if (!(zoom > 0f) || float.IsInfinity(zoom) || float.IsNaN(zoom))
+                return CropZoomMin;
+            return Math.Min(Math.Max(zoom, CropZoomMin), CropZoomMax);
+        }
+
+        /// <summary>把运行时滚轮缩放钳进契约域 [1, <see cref="MaxZoom"/>]（NaN/无穷按下限）。</summary>
+        public static float ClampZoom(float zoom)
+        {
+            if (!(zoom > 0f) || float.IsInfinity(zoom) || float.IsNaN(zoom))
+                return CropZoomMin;
+            return Math.Min(Math.Max(zoom, CropZoomMin), MaxZoom);
         }
 
         /// <summary>
-        /// 「可见多少米高 → 1 画布像素多少米」：<c>可见米数 × 档位 ÷ 1080</c>。
-        /// 算式里内嵌档位，于是「可见世界高 = 画布高 × 本值」在屏高恒定时与档位无关
-        /// （换档取景不动、只变颗粒粗细）。档位 ≤ 0 按 1 算，不产出 0 / 负值。
+        /// 缩放指数平滑一步：<c>target + (current − target)·e^(−dt / 时间常数)</c>。
+        /// dt ≤ 0 返回 current；current/target 都先经 <see cref="ClampZoom"/>。
         /// </summary>
-        public static float WorldPerPixelFor(float visibleMeters, int pixelScale)
+        public static float ZoomTowards(float current, float target, float deltaTime)
         {
-            return visibleMeters * Math.Max(1, pixelScale) / ReferenceScreenHeight;
+            if (deltaTime <= 0f)
+                return ClampZoom(current);
+
+            float to = ClampZoom(target);
+            float from = ClampZoom(current);
+            return (float)(to + (from - to) * Math.Exp(-deltaTime / ZoomSmoothingSeconds));
         }
 
         /// <summary>
-        /// 「画布高 + 正交尺寸 → 1 画布像素多少米」：<c>2 × 正交尺寸 ÷ 画布高</c>。
-        /// 画布高 ≤ 0 或未取景时返回 0（调用方据此跳过下发，避免除零/无穷）。
+        /// 缩放后的画面坐标 → 未缩放的视图坐标：<c>center + (point − center) ÷ z</c>。
+        /// 与 <see cref="ViewToZoomed"/> 互逆（z = 1 恒等）。
         /// </summary>
-        public static float WorldPerPixelForCanvas(int canvasHeight, float orthographicSize)
+        public static Vector2 ZoomToView(Vector2 zoomedScreenPoint, Vector2 screenCenter, float zoom)
         {
-            if (canvasHeight <= 0)
-                return 0f;
-            return orthographicSize * 2f / canvasHeight;
+            float z = ClampZoom(zoom);
+            return screenCenter + (zoomedScreenPoint - screenCenter) / z;
         }
 
-        /// <summary>「画布高 + 1 画布像素世界尺寸 → 正交尺寸」：<c>画布高 × 每像素米数 × 0.5</c>。</summary>
-        public static float OrthographicSizeForCanvas(int canvasHeight, float worldPerPixel)
+        /// <summary>未缩放的视图坐标 → 缩放后的画面坐标（<see cref="ZoomToView"/> 的逆）。</summary>
+        public static Vector2 ViewToZoomed(Vector2 viewPoint, Vector2 screenCenter, float zoom)
         {
-            return canvasHeight * worldPerPixel * 0.5f;
-        }
-
-        /// <summary>可见米数 → 正交尺寸（纵向可见高度的一半）。</summary>
-        public static float OrthographicSizeForVisibleMeters(float visibleMeters)
-        {
-            return visibleMeters * 0.5f;
-        }
-
-        /// <summary>正交尺寸 → 可见米数（纵向可见高度）。</summary>
-        public static float VisibleMetersForOrthographicSize(float orthographicSize)
-        {
-            return orthographicSize * 2f;
+            float z = ClampZoom(zoom);
+            return screenCenter + (viewPoint - screenCenter) * z;
         }
 
         /// <summary>
-        /// **目标画布尺寸**：把一块实际渲染目标（屏幕 / RT 宽高）按档位整数除出画布。
+        /// 中央裁切矩形（源图像素坐标，原点左下，与 <see cref="CanvasMetrics"/> 的画布口径一致）：
+        /// 宽 = <c>width ÷ z</c>、高 = <c>height ÷ z</c>，居中。
+        /// 输入宽高 ≤ 0 时返回零矩形；z 先经 <see cref="ClampCropZoom"/>。
+        /// </summary>
+        public static CropRect CropZoomRect(float zoom, int width, int height)
+        {
+            if (width <= 0 || height <= 0)
+                return new CropRect(0f, 0f, 0f, 0f);
+
+            float z = ClampCropZoom(zoom);
+            float cropWidth = width / z;
+            float cropHeight = height / z;
+            return new CropRect(
+                (width - cropWidth) * 0.5f,
+                (height - cropHeight) * 0.5f,
+                cropWidth,
+                cropHeight);
+        }
+
+        /// <summary>
+        /// **目标画布尺寸**：把一块实际渲染目标（屏幕 / RT 宽高）按放大倍数整数除出画布。
         ///
-        /// 取法固定为「目标宽高 ÷ 档位」（向下取整、至少 2），不要求目标被档位整除——
-        /// 上采样按同一档位整数放大时，屏幕块中心与画布像素中心是同一个点。
+        /// 取法固定为「目标宽高 ÷ 倍数」（向下取整、至少 2），不要求目标被倍数整除——
+        /// 上采样按同一倍数整数放大时，屏幕块中心与画布像素中心是同一个点。
         /// 余数（<see cref="CanvasMetrics.ResidualX"/> / <see cref="CanvasMetrics.ResidualY"/>）
         /// 是整除不掉、会落在右/下一条边上的目标像素数，供装配器打日志。
         /// </summary>
@@ -114,6 +172,42 @@ namespace PirateCrew.Rendering.Pixelart
                 sourceHeight: sourceHeight,
                 residualX: sourceWidth - exactWidth,
                 residualY: sourceHeight - exactHeight);
+        }
+
+        /// <summary>可见米数 → 正交尺寸（纵向可见高度的一半）。</summary>
+        public static float OrthographicSizeForVisibleMeters(float visibleMeters)
+        {
+            return visibleMeters * 0.5f;
+        }
+
+        /// <summary>正交尺寸 → 可见米数（纵向可见高度）。</summary>
+        public static float VisibleMetersForOrthographicSize(float orthographicSize)
+        {
+            return orthographicSize * 2f;
+        }
+    }
+
+    /// <summary>中央裁切矩形（像素坐标；<see cref="PixelScaleContract.CropZoomRect"/> 的结果）。</summary>
+    public readonly struct CropRect
+    {
+        /// <summary>左边界（源图像素）。</summary>
+        public readonly float X;
+
+        /// <summary>下边界（源图像素）。</summary>
+        public readonly float Y;
+
+        /// <summary>裁切宽（源图像素）。</summary>
+        public readonly float Width;
+
+        /// <summary>裁切高（源图像素）。</summary>
+        public readonly float Height;
+
+        public CropRect(float x, float y, float width, float height)
+        {
+            X = x;
+            Y = y;
+            Width = width;
+            Height = height;
         }
     }
 

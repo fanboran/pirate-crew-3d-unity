@@ -12,12 +12,12 @@ using PirateCrew.EditorTools.BuildSystem;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 运行期查找清退的**接线补齐器**：把"原来是运行时 <c>FindObjectOfType</c> 兜底"的三条依赖
+    /// 运行期查找清退的**接线补齐器**：把运行时 <c>FindObjectOfType</c> 兜底的三条依赖
     /// 改成场景里的显式 <c>[SerializeField]</c> 连线。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/接线/写入 Battle 运行期查找接线 → <see cref="Wire"/>
-    ///   装配链: <see cref="BattleScenePipeline"/> 第 ⑥ 步 → <see cref="WireScene"/>
+    ///   装配链: <see cref="BattleScenePipeline"/> 第 ⑤ 步 → <see cref="WireScene"/>
     ///   无头: -batchmode -nographics -quit -projectPath &lt;P&gt; \
     ///         -executeMethod PirateCrew.EditorTools.BattleLookupWiring.WireFromCommandLine -logFile -
     ///   只读校验（CI 用，缺接线或字段名漂移时退出码 1）：
@@ -30,19 +30,18 @@ namespace PirateCrew.EditorTools
     ///
     /// 【绝不终止进程】<see cref="WireScene"/> 只做事并返回问题清单；终止进程是顶层 CLI 入口
     /// （<see cref="WireFromCommandLine"/>）的职责。这条纪律是可组合性的前提——
-    /// 本方法曾在 batchmode 下直接 <c>EditorApplication.Exit</c>，于是整条 <see cref="ArtGate"/>
-    /// 跑到这一步**整个编辑器就退出了**，后面的场景装配与折叠一步都没跑，
+    /// 若本方法直接 <c>EditorApplication.Exit</c>，整条 <see cref="ArtGate"/> 跑到这一步
+    /// **整个编辑器就退出了**，后面的场景装配与折叠一步都不跑，
     /// 表现为"日志戛然而止 + 后续步骤凭空消失"，排查起来极其费时。
     ///
-    /// 【为什么单独一个脚本】<c>BattleSceneSetup.cs</c> / <c>HudMinimapSceneSetup.cs</c> 不在本
-    /// 轨道文件域内，不能改；本脚本复用它们的代码模式（<c>SerializedObject</c> 写私有
-    /// <c>[SerializeField]</c>、不手写 .unity YAML、不新增对象），只补字段值。
+    /// 【为什么单独一个脚本】复用 <c>BattleSceneSetup.cs</c> / <c>HudMinimapSceneSetup.cs</c>
+    /// 的代码模式（<c>SerializedObject</c> 写私有 <c>[SerializeField]</c>、不手写 .unity YAML、
+    /// 不新增对象），只补字段值。
     ///
     /// 【幂等】只写字段：值相同就不改也不标脏；字段名漂移（<c>FindProperty</c> 为 null）会报错并
     /// 计入失败，而不是静默跳过——字段名是本脚本与被接线脚本之间的唯一契约。
     ///
-    /// 【接哪三条】三条都是"场景内对象 → 场景内对象"，与 docs/审计/专项/场景接线审计报告.md F-3 的
-    /// 修法一致：
+    /// 【接哪三条】三条都是"场景内对象 → 场景内对象"：
     ///   · <c>BattleCameraDriver.interaction</c> ← 根对象 <c>BattleInteractionController</c>
     ///     （**热路径**：LateUpdate 每帧拉取交互状态/选中目标/意图帧分派相机模式）；
     ///   · <c>BattleHud.interaction</c> ← 根对象 <c>BattleInteractionController</c>

@@ -9,12 +9,6 @@ namespace PirateCrew.Battle
     /// 物理地面。视觉层不在本类：样板关外观由烘焙 prefab（<c>RuntimeSceneArt</c>）承担。
     /// 本类只负责碰撞几何，不参与渲染。
     ///
-    /// 【旧视觉壳为何删除（2026-09-19，管线合并阶段 D）】旧"台地壳/潮沟/平台底部"路径由
-    /// <c>IslandShellGeometry</c> 在运行时逐格生成合并网格——该几何生成器已随糖豆人式资产架构
-    /// 改岗为编辑器烘焙器（<c>Assets/Editor/SceneArtBaker.cs</c>），运行时程序集不再含几何生成代码，
-    /// 本类的视觉路径随之退役（<c>Render</c>/<c>ApplyDestruction</c> 退役前已无调用方——
-    /// 战斗只有世界图与样板关两条路，都不建格子渲染层）。
-    ///
     /// 【接线】由 <c>BattleSceneSetup</c> 在场景里创建并接好 <c>blockRoot</c>；
     /// 运行时由 <see cref="BattleController.BuildLevelSource"/> 调 <see cref="RenderCollidersOnly"/>
     /// 。
@@ -121,7 +115,7 @@ namespace PirateCrew.Battle
             if (height < 0.01f)
                 height = 0.01f;   // 防御：0 高度会让 PhysX 产生退化碰撞体
 
-            // 1 格 = LevelGeometry.SampleCellSize 世界单位。
+            // 1 格 = LevelGeometry.SampleCellSize 米。
             float size = LevelGeometry.SampleCellSize;
             go.transform.localScale = new Vector3(size, height, size);
             Vector2 center = LevelGeometry.TileCenterWorld(gx, gy);

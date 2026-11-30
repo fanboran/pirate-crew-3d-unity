@@ -8,7 +8,7 @@ namespace PirateCrew.Battle.Tests
     /// <summary>
     /// 出战计划生成测试（§4.3 坐标/队伍、§4.1 luck、§5.5 初始武器、§4.4 全局水面常量）。
     /// 坐标按 3D 重投影语义（cellY→Z 纵深），数据源 = 样板第 1 关的
-    /// <see cref="ShowcaseLevels"/> 数据（一代退场后 BuildBattlePlan 的纯 C# 入口），无头可跑。
+    /// <see cref="ShowcaseLevels"/> 数据（BuildBattlePlan 的纯 C# 入口，无头可跑）。
     /// 本文件只覆盖关卡 1（云端漫步的教学口径）；其余关的设计契约见
     /// <c>ShowcaseLevelDesignTests</c>。
     /// </summary>
@@ -28,13 +28,13 @@ namespace PirateCrew.Battle.Tests
             Assert.AreEqual(7, plan.Entries.Count);
             Assert.AreEqual(4, plan.CountForTeam(0));
             Assert.AreEqual(3, plan.CountForTeam(1));
-            Assert.AreEqual(ShowcaseLevels.FirstLevel, plan.LevelNumber);
+            Assert.AreEqual(1, plan.LevelNumber, "第 1 关云端漫步");
         }
 
         [Test]
         public void Showcase1_FirstEntry_HasExpectedCoordinatesLuckAndType()
         {
-            // 云端漫步 红1：redPirate, teamIndex 0, cellX 8, cellY 6, luck 5
+            // 云端漫步 红1：redPirate, teamIndex 0, cellX 11, cellY 11, luck 5
             BattlePlan plan = LevelGeometry.BuildBattlePlan(Showcase1());
             SpawnPlanEntry first = plan.Entries[0];
 
@@ -44,8 +44,8 @@ namespace PirateCrew.Battle.Tests
             Assert.AreEqual(11, first.CellX);
             Assert.AreEqual(11, first.CellY);
 
-            // 2026-11-11 云端漫步重做：South 云台世界中心 (24,25)，首个红队出生点
-            // 世界 (23, 0.5, 23.5)，对应 2m 格 (11,11)（格心 = (格号+0.5)×SampleCellSize）。
+            // South 云台世界中心 (24,25)：首个红队出生点
+            // 世界 (23, 0.5, 23.5)，对应 2 m 格 (11,11)（格心 = (格号+0.5)×SampleCellSize）。
             Assert.AreEqual(23f, first.WorldPosition.x, 1e-5f);
             Assert.AreEqual(LevelGeometry.UnitPivotHeight, first.WorldPosition.y, 1e-5f);
             Assert.AreEqual(23.5f, first.WorldPosition.z, 1e-5f);
@@ -66,7 +66,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Showcase1_WaterWorldY_IsGlobalWaterSurfaceConstant()
         {
-            // §4.4 3D 化：水面改为全局常量 WaterSurfaceY = -0.4（LevelGeometry.cs），不再由 waterTileY 推出。
+            // §4.4：水面是全局常量 WaterSurfaceY = -0.4（LevelGeometry.cs），不由 waterTileY 推出。
             BattlePlan plan = LevelGeometry.BuildBattlePlan(Showcase1());
             Assert.AreEqual(LevelGeometry.WaterSurfaceY, plan.WaterWorldY, 1e-5f);
             Assert.AreEqual(-0.4f, plan.WaterWorldY, 1e-5f);

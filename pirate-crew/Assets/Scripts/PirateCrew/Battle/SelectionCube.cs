@@ -10,7 +10,7 @@ namespace PirateCrew.Battle
     /// 【形态】以单位脚底为底、包住整只单位的轴对齐立方体。只在 8 个角附近沿三条棱各画
     /// 一段短臂（<see cref="ArmLength"/>），棱中段留空——读起来是八个角框，而不是完整线框。
     /// 每条短臂用一条面向相机的细长四边形表示，宽度 = **1 艺术像素**
-    /// （<see cref="CameraFraming.WorldPerPixel"/>），和场景像素同一颗粒度。
+    /// （<see cref="PixelScaleContract.ArtPixelMeters"/> = 1/36 米），和场景像素同一颗粒度。
     ///
     /// 【透明覆盖件】角框走 <c>PirateCrew/PostLineTransparent</c>（与弹道预览同一个 shader）：
     /// 标准前向透明、乘顶点色、深度测试开（被角色/地形挡住），不写深度、不进描边判据。
@@ -36,7 +36,7 @@ namespace PirateCrew.Battle
         /// <summary>底边离地（米），避免与地面 z-fighting。</summary>
         const float GroundOffset = 0.02f;
         /// <summary>棱线宽 = 1 艺术像素（0.0593 m）；画在像素化透明趟里，与场景同像素大小。</summary>
-        const float LineWidth = CameraFraming.WorldPerPixel;
+        const float LineWidth = PixelScaleContract.ArtPixelMeters;
 
         /// <summary>每条角臂的长度（米）：只画角附近，棱中段留空。</summary>
         const float ArmLength = 0.28f;

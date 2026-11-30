@@ -20,9 +20,7 @@ namespace PirateCrew.EditorTools
     ///      件全部走像素皮（<see cref="UiKit.EnsureWindow"/> / <see cref="SketchButton"/> / <see cref="SketchSeparator"/>）；
     ///      字号真值 = <see cref="UiSkin.Font"/>（文本出口统一经 <see cref="UiKit.ResolvePixelFont"/> 解析字体档）。
     ///
-    /// 【历史包袱已清退】旧玻璃族工厂（CreatePanel/CreateButton/CreateGlassPanel/GetSprite/
-    /// ApplyGlassSkin 等 UiSprites + GlassPanelSpriteBuilder 兼容层）随 UiSprites / GlassPanelSpriteBuilder
-    /// 一并退役（2026-09-24 UI 清退批次）——主菜单 / 单位管理 / 选关的底板与按钮全走
+    /// 【控件皮口径】主菜单 / 单位管理 / 选关的底板与按钮全走
     /// <see cref="UiKit.EnsureWindow"/> / <see cref="UiKit.EnsurePanel"/> 直切件皮 / <see cref="SketchButton"/>。
     /// </summary>
     public static class MenuUiBuilder
@@ -33,7 +31,7 @@ namespace PirateCrew.EditorTools
 
 
         // ------------------------------------------------------------------
-        // 字体（【像素字体全局切换】三档统一 Fusion Pixel 12px 位图档；2026-09-23）
+        // 字体（【像素字体全局切换】三档统一 Fusion Pixel 12px 位图档）
         // ------------------------------------------------------------------
 
         /// <summary>像素字体资产路径（Art 侧；原生档纪律——字号档 = 字体原生设计档，不放大）。
@@ -110,7 +108,7 @@ namespace PirateCrew.EditorTools
         }
 
 
-        /// <summary>确保资产目录存在（幂等；UiSkinAssetBaker / ReleaseGate 等编辑器工具共用）。</summary>
+        /// <summary>确保资产目录存在（幂等；UiSkinAssetBaker 等编辑器工具共用）。</summary>
         public static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path))

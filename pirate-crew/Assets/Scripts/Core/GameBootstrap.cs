@@ -10,7 +10,7 @@ namespace PirateCrew.Core
     ///
     /// 【为什么需要它（架构约束）】<c>PirateCrew.Core</c> 是零游戏依赖的底座程序集，
     /// **不能**引用 <c>PirateCrew.Gameplay</c> / <c>Campaign</c> / <c>CrewManagement</c> / <c>UI</c>
-    /// （依赖方向铁律，见工业级重构总纲 §3.1）。所以"组合根调用模块的 Initialize()"
+    /// （依赖方向铁律，见 docs/技术/架构/架构总览.md §1）。所以"组合根调用模块的 Initialize()"
     /// 不能写成直接的静态调用——本类提供的是**受控的发现机制**：模块自己声明入口，
     /// 唯一入口按 <see cref="GameBootstrapPhase"/> 与 <see cref="Order"/> 的显式顺序调用。
     ///

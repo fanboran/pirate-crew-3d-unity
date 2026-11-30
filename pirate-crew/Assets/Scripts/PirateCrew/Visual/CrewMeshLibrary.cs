@@ -4,7 +4,7 @@ using UnityEngine;
 namespace PirateCrew.Visual
 {
     /// <summary>
-    /// 角色零件网格库：把 docs/设计/美术/角色造型.md §6.2 的生成器清单固化成一份**确定性零件表**
+    /// 角色零件网格库：把 docs/设计/美术.md 的生成器清单固化成一份**确定性零件表**
     /// （键 → <see cref="MeshData"/>），并给出各职业的零件用量计划（用于三角面预算核算）。
     ///
     /// 【单一来源】编辑器脚本 <c>CrewVisualPrefabBuilder</c> 用它生成网格资产；
@@ -45,22 +45,20 @@ namespace PirateCrew.Visual
         public const string HeadSphere = "CrewHeadSphere";
 
         // ------------------------------------------------------------------
-        // 两件式造型规格（世界单位；2026-09-29 创始人在角色镜头调试场定档。
-        // 2026-10-05 随职业外观塌缩从 CrewVisualPrefabBuilder 下沉至此——单一真源、
-        // 无头验证台直接可测，装配器只消费不私藏尺寸）。
+        // 两件式造型规格（米。单一真源：无头验证台直接可测，装配器只消费不私藏尺寸）。
         // ------------------------------------------------------------------
 
-        /// <summary>Body 圆台柱顶半径 = 0.30（前值 0.35）。</summary>
+        /// <summary>Body 圆台柱顶半径 = 0.30。</summary>
         public const float BodyTopRadius = 0.3f;
 
-        /// <summary>Body 圆台柱底半径 = 0.30（与顶径等宽的直筒；演进 0.4 → 0.4667 → 0.3）。
+        /// <summary>Body 圆台柱底半径 = 0.30（与顶径等宽的直筒）。
         /// 特写档直径 0.6 m 在可见 14 m@540 画布 = 23.1 px（1:2）。</summary>
         public const float BodyBottomRadius = 0.3f;
 
         /// <summary>Body 圆台柱高 = 1.3215，底面贴脚底（局部 y 0..1.3215）。</summary>
         public const float BodyHeight = 1.3215f;
 
-        /// <summary>Head 球半径 = 0.30（前值 0.35）。</summary>
+        /// <summary>Head 球半径 = 0.30。</summary>
         public const float HeadSphereRadius = 0.3f;
 
         /// <summary>头颈间距 = 0.1606：头心上抬量，正 = 拉出脖颈间隙、0 = 球底与柱顶重叠 0.05。</summary>
@@ -154,7 +152,7 @@ namespace PirateCrew.Visual
 
         /// <summary>
         /// 两件式造型的零件及实例数（镜像 ApplyTwoPieceSilhouette 的装配结构：
-        /// 圆台柱 Body + 圆球 Head。2026-10-05 职业外观塌缩裁决，7 档分职业计划随之根除）。
+        /// 圆台柱 Body + 圆球 Head）。
         /// </summary>
         public static Dictionary<string, int> CountPartInstances()
         {

@@ -5,11 +5,11 @@ using UnityEngine;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="ProjectileSpawnPlanner"/> 测试（B9 审计回填，49dc3288 误删后按当前生产代码适配）。
+    /// <see cref="ProjectileSpawnPlanner"/> 测试。
     ///
-    /// 【适配说明】单一弹体收敛后规划退化为「纯透传」：一次使用恒产 1 条、位置/速度原样透传、
-    /// 恒非 kinematic——旧版的每武器分叉（放置多弹、anchor 空投、seagull/tidalWave 入场位、
-    /// Flash 速度换算）已随武器系统空壳化删除，不再有对应生产语义可断言。
+    /// 【口径】单一弹体下规划是「纯透传」：一次使用恒产 1 条、位置/速度原样透传、
+    /// 恒非 kinematic。不按武器分叉断言（放置多弹、anchor 空投、seagull/tidalWave 入场位、
+    /// Flash 速度换算在当前武器系统里没有对应生产语义）。
     /// 「预览 = 实弹」由调用方传同一初速保证（同源约束），本测试钉的就是透传不变形。
     /// </summary>
     [TestFixture]
@@ -43,7 +43,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Plan_IsIndependentOfWeaponStats()
         {
-            // 旧签名里 stats 只是数据锚：不同武器、同一 origin/velocity → 计划逐位相同。
+            // stats 只是数据锚：不同武器、同一 origin/velocity → 计划逐位相同。
             ProjectileSpawn a = ProjectileSpawnPlanner.Plan(
                 WeaponCatalog.Get(WeaponId.CherryBomb), Origin, Velocity)[0];
             ProjectileSpawn b = ProjectileSpawnPlanner.Plan(
@@ -56,7 +56,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Plan_ZeroVelocityPassesThrough()
         {
-            // 零初速原样透传（不再有旧弹弓链的 twangMax 特判分支）。
+            // 零初速原样透传（无 twangMax 特判分支）。
             ProjectileSpawn spawn = ProjectileSpawnPlanner.Plan(Origin, Vector3.zero)[0];
             Assert.AreEqual(Vector3.zero, spawn.WorldVelocity);
             Assert.AreEqual(Origin, spawn.WorldPosition);

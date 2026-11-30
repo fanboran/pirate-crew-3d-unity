@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 「调试场景」按钮失灵取证（创始人 2026-10-08 报障：有按压反馈、无红字、启动器窗不出现）。
+    /// 「调试场景」按钮失灵取证（现象：有按压反馈、无红字、启动器窗不出现）。
     /// 按压反馈可见 = 处理器 <c>OnShowcaseClicked</c> 已执行（ButtonFeedback 是其第一行），
     /// 无红字 = Toggle/Build 未抛异常——本探针回答剩下的唯一问题：<b>Build 到底建了什么、
     /// 建在哪、活没活</b>。

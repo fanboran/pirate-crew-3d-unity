@@ -7,7 +7,6 @@ namespace PirateCrew.Tests
     /// <summary>
     /// <see cref="TerrainShapeRasterizer"/> 的解析解断言（无头可跑）：
     /// 矩形/带洞/重叠岛的格中心判定、行主序索引、even-odd 轮廓、逐格高度（v4 类体素）优先与回退。
-    /// 迁移产物的「岛形 == 旧采样数组」逐格等价由迁移器自检与冻结签名（摘要逐字不变）双面钉住。
     /// </summary>
     [TestFixture]
     public class TerrainShapeRasterizerTests

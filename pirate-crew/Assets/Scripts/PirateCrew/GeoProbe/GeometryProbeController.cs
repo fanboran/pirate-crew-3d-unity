@@ -13,7 +13,7 @@ namespace PirateCrew.GeoProbe
     /// 这里看**全相位动态**：剪影对称性、逐物体描边是否闭环（悬空物体叠在别的物体前面
     /// 的那段圈）、带界抖动点阵、1px 级特征随相位的闪动——转一圈全部现形。
     ///
-    /// 【机位口径】与角色探针同源：俯仰 30°、可见 22.5m、WPP=1/24、k=2
+    /// 【机位口径】与角色探针同源：俯仰 30°、可见 15m、每艺术像素 1/36 m、2×
     /// （常量与 <see cref="PirateCrew.CrewProbe.CrewProbeController"/> 对齐，别单边改）。
     /// </summary>
     public sealed class GeometryProbeController : MonoBehaviour
@@ -22,9 +22,9 @@ namespace PirateCrew.GeoProbe
         public const float PitchDegrees = 30f;
         public const float BaseAzimuthDegrees = 45f;
         public const float CameraDistance = 30f;
-        /// <summary>标定场紧密取景口径：可见高度 7.8m → 整排形体撑满画布（非战斗的 22.5m）。</summary>
-        public const float BattleVisibleMeters = 22.5f;
-        public const int BattlePixelScale = 2;
+        /// <summary>战斗实际可见高度（15 m）：整排形体按同一像素画面标定。</summary>
+        public const float BattleVisibleMeters = PirateCrew.Rendering.Pixelart.PixelScaleContract.ReferenceVisibleMeters;
+        public const int BattlePixelScale = PirateCrew.Rendering.Pixelart.PixelScaleContract.PixelScaleDefault;
         /// <summary>转台步进角（度）。36 帧 = 一圈。</summary>
         public const int AzimuthStep = 10;
         /// <summary>自转时的上下浮动幅度（米）。0.06m ≈ 1.4 艺术像素（P=24），轻微浮动。</summary>
@@ -93,7 +93,8 @@ namespace PirateCrew.GeoProbe
             }
             File.WriteAllText(Path.Combine(dir, "meta.txt"),
                 "pitch=" + PitchDegrees + "\nvisibleMeters=" + BattleVisibleMeters
-                + "\npixelScale=" + BattlePixelScale + "\nworldPerPixel=" + rig.worldPerPixel
+                + "\npixelScale=" + Mathf.Max(1, PirateCrew.Core.PixelScaleState.Unit) + "\nartPixelMeters="
+                + PirateCrew.Rendering.Pixelart.PixelScaleContract.ArtPixelMeters
                 + "\nframes=" + frames + "\nstep=" + AzimuthStep
                 + "\nmode=in-place spin + bob " + BobAmplitude + "m\n");
             PirateCrew.Core.Log.Info("[GeoProbe] 自转抓帧完成：" + dir + "（" + frames + " 帧）");

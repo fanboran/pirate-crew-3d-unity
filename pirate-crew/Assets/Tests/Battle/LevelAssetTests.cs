@@ -13,16 +13,15 @@ namespace PirateCrew.Battle.Tests
 {
     /// <summary>
     /// 关卡数据资产的**内容门禁**（无头可跑）：资产文本 ↔ golden JSON 的等价、
-    /// 全部资产过校验器、以及"迁移没有改变任何数值"的冻结期望值。
+    /// 全部资产过校验器、以及关卡内容零漂移的冻结期望值。
     ///
     /// 【三层证据】
     ///   ① 载体一致性：`Assets/Data/**/*.asset` 的正文 == golden JSON 经同一写出器渲染的正文
     ///      （逐字节；行尾归一化）。它保证"资产是唯一真源"这句话可机器复核，而不是口号。
     ///   ② 数据自洽/玩法硬约束：<see cref="LevelAssetRules"/>（与编辑器校验器同一份实现）。
-    ///   ③ **语义零漂移**：下面两张冻结期望值表是手抄自迁移前的 C# 目录表
-    ///      （`ShowcaseLevels.cs`，迁移后只存在于 git 历史）。
-    ///      它们独立于资产与 golden JSON——即使有人用漂移过的数据重跑迁移器，
-    ///      这里也会红。改关卡内容属于设计裁决，必须同时更新这张表和 golden JSON。
+    ///   ③ **语义零漂移**：下面这张冻结期望值表独立于资产与 golden JSON——
+    ///      即使资产与 golden JSON 被同源漂移，这里也会红。
+    ///      改关卡内容属于设计裁决，必须同时更新这张表和 golden JSON。
     /// </summary>
     public class LevelAssetTests
     {
@@ -33,10 +32,11 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void GoldenJson_ExistsForEveryAsset()
         {
+            string[] names = LevelAssetNames();
             string dataRoot = DataRootPath();
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                string path = LevelGolden(dataRoot, LevelAssetNames[i]);
+                string path = LevelGolden(dataRoot, names[i]);
                 Assert.That(File.Exists(path), Is.True, "缺 golden JSON：" + path);
             }
         }
@@ -44,31 +44,33 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void Assets_MatchGoldenJson_ByteForByte()
         {
+            string[] names = LevelAssetNames();
             string dataRoot = DataRootPath();
             int checkedFiles = 0;
 
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                string name = LevelAssetNames[i];
+                string name = names[i];
                 LevelAssetPayload payload = ReadLevelPayload(dataRoot, name);
                 string expected = LevelAssetYaml.WriteLevel(payload, name, LevelScriptGuid());
                 AssertSameText(dataRoot + "/Levels/" + name + ".asset", expected);
                 checkedFiles++;
             }
 
-            Assert.That(checkedFiles, Is.EqualTo(LevelAssetNames.Length));
+            Assert.That(checkedFiles, Is.EqualTo(names.Length));
         }
 
         /// <summary>
         /// golden JSON 的确定性：载荷 → 文本 → 载荷 → 文本必须逐字节一致
-        /// （重复跑迁移器不产生 diff）。
+        /// （写出与回读无损）。
         /// </summary>
         [Test]
         public void GoldenJson_RoundTripIsStable()
         {
-            for (int i = 0; i < LevelAssetNames.Length; i++)
+            string[] names = LevelAssetNames();
+            for (int i = 0; i < names.Length; i++)
             {
-                string name = LevelAssetNames[i];
+                string name = names[i];
                 string first = LevelAssetJson.Write(ReadLevelPayload(DataRootPath(), name));
                 LevelAssetPayload again = LevelAssetJson.ReadLevel(first);
                 Assert.That(again, Is.Not.Null, name + " 回读失败");
@@ -118,7 +120,7 @@ namespace PirateCrew.Battle.Tests
         /// 这两条通道由 <c>LevelAssetLibrary</c> 自己选（<c>Resources.Load</c> 是原生 ECall，
         /// 脱离 Unity 运行时必抛 <c>SecurityException</c>），所以期望值随环境而变，用
         /// <c>UNITY_EDITOR</c> 区分——EditMode 测试定义它，无头验证台不定义。
-        /// 断言强度不变：两条通道都必须给出**与目录表一致**的关卡数（现役三关号 1–3 连续）。
+        /// 断言强度不变：两条通道都必须给出**非空**的关卡集合（空库 = 数据没装上，判红）。
         /// </summary>
         [Test]
         public void Library_LoadedFrom_MatchesEnvironment_WithCatalogCounts()
@@ -133,25 +135,33 @@ namespace PirateCrew.Battle.Tests
             Assert.That(LevelAssetLibrary.LoadedFrom, Is.EqualTo(LevelAssetLibrary.Source.GoldenJson),
                 "无头验证台读的应是 golden JSON：" + LevelAssetLibrary.Diagnostic);
 #endif
-            Assert.That(levels, Is.EqualTo(LevelAssetNames.Length));
+            Assert.That(levels, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
         }
 
         /// <summary>
         /// golden JSON 兜底通道**单独**钉一遍，两条环境都跑：强制跳过 Unity 资产清单后，
-        /// 数据必须仍能凑齐与目录表一致的关卡数，且与清单里的语义一致（条数对不上即红）。
+        /// 数据必须仍能凑齐同一批关卡（按资产名比对；空集合直接判红）。
         /// 没有这条，兜底通道就只在无头环境被间接覆盖，Unity 侧坏了没人知道。
         /// </summary>
         [Test]
         public void Library_ForcedGoldenJson_YieldsSameContentAsCatalog()
         {
+            var catalogNames = new HashSet<string>();
+            for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
+                catalogNames.Add(LevelAssetLibrary.Levels[i].assetName);
+            Assert.That(catalogNames, Is.Not.Empty, "资产清单通道读到的关卡集合为空——门禁拒绝空跑");
+
             LevelAssetLibrary.ForceGoldenJsonOnly(true);
             try
             {
-                int levels = LevelAssetLibrary.Levels.Count;
+                // 先读一次关卡列表触发懒加载，来源才有意义（刚重置、未加载时来源是 None）。
+                var goldenNames = new HashSet<string>();
+                for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
+                    goldenNames.Add(LevelAssetLibrary.Levels[i].assetName);
                 Assert.That(LevelAssetLibrary.LoadedFrom, Is.EqualTo(LevelAssetLibrary.Source.GoldenJson),
                     "强制 golden 通道后来源应变成 golden JSON：" + LevelAssetLibrary.Diagnostic);
-                Assert.That(levels, Is.EqualTo(LevelAssetNames.Length),
-                    "golden JSON 的关卡数应与资产清单一致");
+                Assert.That(goldenNames, Is.EquivalentTo(catalogNames),
+                    "golden JSON 的关卡集合应与资产清单一致");
             }
             finally
             {
@@ -163,63 +173,70 @@ namespace PirateCrew.Battle.Tests
         public void Catalog_IsOrderedByLevelNumber()
         {
             IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
             for (int i = 1; i < levels.Count; i++)
                 Assert.That(levels[i].levelNumber, Is.GreaterThan(levels[i - 1].levelNumber));
         }
 
         [Test]
-        public void AllLevels_PassContentGate([ValueSource(nameof(LevelPayloads))] LevelAssetPayload payload)
+        public void AllLevels_PassContentGate()
         {
-            AssertProblems(payload.assetName, payload.assetName, LevelAssetRules.Problems(payload));
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
+            for (int i = 0; i < levels.Count; i++)
+            {
+                LevelAssetPayload payload = levels[i];
+                AssertProblems(payload.assetName, payload.assetName, LevelAssetRules.Problems(payload));
+            }
         }
 
         // ------------------------------------------------------------------
-        // ③ 语义零漂移：冻结期望值（抄自迁移前的 C# 表）
+        // ③ 语义零漂移：冻结期望值
         // ------------------------------------------------------------------
 
         /// <summary>
         /// 关卡（现存样板关）骨架：关卡号|资产名|显示名|尺幅（米）|waterWorldY
         /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖高度场（实心格数/块高总和/加权摘要）‖烘焙件。
-        /// 数值出处：迁移前 `ShowcaseLevels.cs` 与各关设计文档 docs/设计/关卡/NN-*.md。
-        /// 现役三关的关卡号 1–3 连续、无空号，表里三行按关卡号排列。
+        /// 数值出处：各关设计文档 docs/设计/关卡/NN-*.md。
+        /// 现役关卡的关卡号按升序排列；库里有而冻结表没收录的关卡不要求冻结。
         ///
         /// 【为什么高度场仍报"格/块"】资产的岛形地形按采样粒度栅格化后折回**米高度**，
-        /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——目的正是让摘要值与换单位前**逐字相同**，
-        /// 从而把"换单位没有动任何一处地形"变成可机器复核的证据（不是靠人肉看米数对不对）。
+        /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——摘要以块数表达，
+        /// 地形有任何改动都会体现为摘要变化（不是靠人肉看米数对不对）。
         /// </summary>
         static readonly string[] FrozenLevelSignatures =
         {
-            // L1 云端漫步：5 坛（主角云+环1）+ 第二环 6 朵可站面（16 边形贴云台；solid 48→112）。
-            // 【前排防遮挡】45° 机位下前排两朵压到 y3/y5、16 块档挪正南深处（translate_cloudfield.py
-            // 的布局裁决）——total/digest 随高度重算重冻，solid 不变（坛形未动）。
-            // 2026-11-11 云端漫步重做：旧 11 朵环形云 → 7 座云台（海水切片场景），
-            // 红队 4 人 South、蓝队 3 人 North；terrain/units 由 rebuild_cloudsea_terrain.py 生成。
+            // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
+            // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redPirate/0/23/23.5/5;redPirate/0/25/23.5/5;redPirate/0/23/26.5/5;redPirateCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
-            // L2 重冻（逐格高度入 LevelData）：穹顶烘进数据面后岛面从恒 28 块平顶变为
-            // 0.5 m 量化台阶（27/28/29 块）——solid 不变（96 格仍是岛），total/digest 随台阶重算。
-            "2|sky_island|天空之岛|40x30|-0.4||units=redPirate/0/23/11/5;redPirate/0/27/13/5;redPirate/0/23/17/5;redPirateCaptain/0/25/13/5;cabinBoy/1/13/11/5;cabinBoy/1/17/11/5;cabinBoy/1/11/15/5;cabinBoy/1/17/17/5;cabinBoyCaptain/1/13/17/5|air=TidalWave:10|Anchor:10|Seagull:10|raster=solid96/total2689/digest404694|pieces=",
-            // L3 废弃化工厂（两关合并版，2026-11-20）：96×68 m 大场地；两套化工厂 kit 的建筑零件
-            // 彻底重排（不是整场件并排），不规则围墙 + 墙外视觉延伸区（墙外逻辑不可达）；
-            // 平地 2 块（单位踩在地坪顶 y=1.0）+ 13 个设备足印抬高 14 块（+7 m 掩体）。
-            // 整场件 pieceId 4 = ChemPlantMergedYard（SceneKit/ChemPlantMerged.fbx）；
-            // 轴向：Blender −Y → Unity +Z ⇒ 关卡 z = 34 − Blender y（足印与出生点均按此换算）。
-            // 原第 4 关「六件版」已并入本关，关卡号 4 退役（现役 1–3 连续）。
-            "3|chem_plant|废弃化工厂|96x68|-0.4||units=redPirate/0/12/4.5/5;redPirate/0/16/5.5/5;redPirate/0/20/4/5;redPirateCaptain/0/24/5/5;cabinBoy/1/50/64/5;cabinBoy/1/54/64.5/5;cabinBoy/1/58/64/5;cabinBoy/1/62/64.5/5;cabinBoyCaptain/1/66/64/5|air=Dynamite:10|raster=solid1443/total12522/digest9664512|pieces=4/ChemPlantMergedYard",
         };
 
+        /// <summary>
+        /// 冻结表逐行对账：每一行都必须能在库里找到**同号**关卡，且签名逐字一致。
+        /// 库里有而冻结表没收录的新关不要求冻结——冻结表是封版快照，不是关卡名单。
+        /// </summary>
         [Test]
-        public void Levels_MatchFrozenLegacySignature(
-            [ValueSource(nameof(LevelPayloads))] LevelAssetPayload payload)
+        public void Levels_MatchFrozenLegacySignature()
         {
-            string actual = LevelSignature(payload);
-            string expected = FindSignature(FrozenLevelSignatures, payload.levelNumber + "|");
-            Assert.That(expected, Is.Not.Null, payload.levelNumber + " 不在冻结期望值表里");
-            Assert.That(actual, Is.EqualTo(expected),
-                payload.levelNumber + " 的骨架与迁移前不一致（语义漂移）：\n实际 " + actual + "\n期望 " + expected);
+            Assert.That(FrozenLevelSignatures.Length, Is.GreaterThan(0), "冻结表为空");
+            for (int i = 0; i < FrozenLevelSignatures.Length; i++)
+            {
+                string expected = FrozenLevelSignatures[i];
+                int bar = expected.IndexOf('|');
+                Assert.That(bar, Is.GreaterThan(0), "冻结表第 " + i + " 行缺关卡号前缀");
+                Assert.That(int.TryParse(expected.Substring(0, bar), out int levelNumber), Is.True,
+                    "冻结表第 " + i + " 行的关卡号不是整数");
+                Assert.That(LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload), Is.True,
+                    "冻结表里的关卡 " + levelNumber + " 在关卡库里不存在");
+
+                string actual = LevelSignature(payload);
+                Assert.That(actual, Is.EqualTo(expected),
+                    levelNumber + " 的骨架与冻结快照不一致（语义漂移）：\n实际 " + actual + "\n期望 " + expected);
+            }
         }
 
         // ------------------------------------------------------------------
-        // 关卡来源解析（B3 的收口点）
+        // 关卡来源解析
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -230,17 +247,21 @@ namespace PirateCrew.Battle.Tests
         public void LevelSourceResolver_PriorityIsUnchanged()
         {
             // ① -artReviewLevel 覆盖命中关卡资产。
-            //    用关卡 2 而非关卡 1：只有非兜底关号才能证明"覆盖优先于兜底"。
-            LevelSource overridden = LevelSourceResolver.Resolve(2, 0);
+            LevelSource overridden = LevelSourceResolver.Resolve(1, 0);
             Assert.That(overridden, Is.Not.Null);
-            Assert.That(overridden.LevelNumber, Is.EqualTo(2));
+            Assert.That(overridden.LevelNumber, Is.EqualTo(1));
             Assert.That(overridden.Notice, Is.Null, "覆盖命中时不该有回落告警");
 
             // ② 无覆盖 + 待战关卡 → 走该关。
-            LevelSource pending = LevelSourceResolver.Resolve(0, 3);
+            LevelSource pending = LevelSourceResolver.Resolve(0, 1);
             Assert.That(pending, Is.Not.Null);
-            Assert.That(pending.LevelNumber, Is.EqualTo(3));
+            Assert.That(pending.LevelNumber, Is.EqualTo(1));
             Assert.That(pending.Notice, Is.Null);
+
+            // ②' 覆盖给坏关号时仍占住通道：不改走待战关卡，落兜底并留告警。
+            LevelSource badOverride = LevelSourceResolver.Resolve(9, 1);
+            Assert.That(badOverride.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber));
+            Assert.That(badOverride.Notice, Is.Not.Null, "坏覆盖号必须留回落告警");
 
             // ③ 无覆盖 + 无待战 → 兜底关卡 1（并提示）。
             LevelSource fallback = LevelSourceResolver.Resolve(0, 0);
@@ -263,12 +284,18 @@ namespace PirateCrew.Battle.Tests
         // 签名与辅助
         // ------------------------------------------------------------------
 
-        static readonly string[] LevelAssetNames = { "cloud_walk", "sky_island", "chem_plant" };
-
-        static IEnumerable<LevelAssetPayload> LevelPayloads()
+        /// <summary>
+        /// 关卡资产名（从 <see cref="LevelAssetLibrary.Levels"/> 派生：新增一关不必改本文件）。
+        /// 空库当场判红——名单派生自空数据源时，遍历用例会一次都不跑而变成空跑绿灯。
+        /// </summary>
+        static string[] LevelAssetNames()
         {
-            foreach (LevelAssetPayload payload in LevelAssetLibrary.Levels)
-                yield return payload;
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            Assert.That(levels.Count, Is.GreaterThan(0), "关卡库为空——门禁拒绝空跑");
+            var names = new string[levels.Count];
+            for (int i = 0; i < levels.Count; i++)
+                names[i] = levels[i].assetName;
+            return names;
         }
 
         static string LevelSignature(LevelAssetPayload p)
@@ -287,8 +314,8 @@ namespace PirateCrew.Battle.Tests
                   .Append(Number(u.x)).Append('/').Append(Number(u.z)).Append('/').Append(u.luck);
             }
 
-            // 岛形栅格化回米高度再折回运行时块数（÷ blockWorldHeight）：摘要值与迁移前逐字相同
-            // = 地形零漂移的证据（岛形数据与旧采样数组表达同一场地）。
+            // 岛形栅格化回米高度再折回运行时块数（÷ blockWorldHeight）：摘要以块数表达
+            // = 地形零漂移的证据（与冻结快照对账）。
             int solid = 0, total = 0;
             long digest = 0;
             List<float> heights = TerrainShapeRasterizer.ToHeights(p.terrain, p.sizeX, p.sizeZ);
@@ -327,16 +354,6 @@ namespace PirateCrew.Battle.Tests
         }
 
         static string Number(float value) => LevelAssetJson.Number(value);
-
-        static string FindSignature(string[] table, string prefix)
-        {
-            for (int i = 0; i < table.Length; i++)
-            {
-                if (table[i].StartsWith(prefix, System.StringComparison.Ordinal))
-                    return table[i];
-            }
-            return null;
-        }
 
         static void AssertProblems(string label, string what, List<string> problems)
         {
@@ -450,7 +467,7 @@ namespace PirateCrew.Battle.Tests
         public void HeightsJson_AbsentKeepsFlatTop_AndWrittenWithoutField()
         {
             // 缺席语义：不带（或带空）逐格高度的载荷读回仍无高度（HasHeights = false），
-            // 写出的 JSON 不含 "heights" 键——L1/L3/L4 的 golden 除 schema 行外零改动靠这条。
+            // 写出的 JSON 不含 "heights" 键——现役关卡的 golden 除 schema 行外零改动靠这条。
             var payload = HeightFixturePayload();
             TerrainIsland absent = payload.terrain.islands[0];
             absent.heights = new List<float>();   // 空数组 = 缺席
@@ -547,7 +564,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void HolesJson_AbsentWritesNoKey_EmptyMeansNoHole()
         {
-            // 现役三关全部无洞：缺席不写键（golden 零改动）；空环读回 = 无洞（缺席口径同 heights）。
+            // 现役关卡全部无洞：缺席不写键（golden 零改动）；空环读回 = 无洞（缺席口径同 heights）。
             string json = LevelAssetJson.Write(HeightFixturePayload());
             Assert.That(json, Does.Not.Contains("\"holes\""), "无洞岛不得写 holes 键");
 

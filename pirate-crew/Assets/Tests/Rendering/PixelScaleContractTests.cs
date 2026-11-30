@@ -1,20 +1,18 @@
 using System;
 using NUnit.Framework;
 using PirateCrew.Rendering.Pixelart;
+using UnityEngine;
 
 namespace PirateCrew.Tests
 {
     /// <summary>
     /// <see cref="PixelScaleContract"/> 的纯函数面断言（无 GameObject——无头验证台 All 域真跑）。
-    /// 判据 = 从相机装配器抽出之前的**原公式**（下方 <c>Legacy*</c> 系列逐字抄写），
-    /// 覆盖 1080p 各档、奇数高度、极小目标与档位上下界/步进——算式任何一处漂移都会在这里失配。
+    ///
+    /// 新口径：全项目只有 960×540 艺术画布、每艺术像素 1/36 米、可见 15 米；
+    /// 放大是在 2× 画面上裁中央区域，倍数 z 连续（1–8）。判据 = 独立手写的锚点值。
     /// </summary>
     public class PixelScaleContractTests
     {
-        // ------------------------------------------------------------------
-        // 旧式判据：抽出前 PixelartCameraRig.ComputeTargetSize 的算式（逐字抄写）
-        // ------------------------------------------------------------------
-
         static void LegacyTargetCanvas(int targetWidth, int targetHeight, int pixelScale,
             out int width, out int height, out int chosenScale, out int residualX, out int residualY)
         {
@@ -32,38 +30,182 @@ namespace PirateCrew.Tests
             height = Math.Max(2, screenHeight / k);
         }
 
-        /// <summary>抽出前 PixelartCameraRig.SteppedPixelScale 的算式（边界 = 2026-09-24 裁决的 1:2–1:5）。</summary>
-        static int LegacySteppedPixelScale(int current, int direction)
-        {
-            const int min = 2;
-            const int max = 5;
-            if (direction > 0)
-                return Math.Min(current + 1, max);
-            if (direction < 0)
-                return Math.Max(current - 1, min);
-            return current;
-        }
-
-        /// <summary>抽出前 PixelartCameraRig.WorldPerPixelFor 的算式。</summary>
-        static float LegacyWorldPerPixelFor(float visibleMeters, int pixelScale)
-        {
-            return visibleMeters * Math.Max(1, pixelScale) / 1080f;
-        }
-
-        /// <summary>抽出前 rig.UnitSize 的算式。</summary>
-        static float LegacyUnitSize(int canvasHeight, float orthographicSize)
-        {
-            return orthographicSize * 2f / canvasHeight;
-        }
-
         // ------------------------------------------------------------------
-        // TargetCanvas：目标宽高 ÷ 档位（画布尺寸）
+        // 唯一像素画面：常量与可见米数
         // ------------------------------------------------------------------
 
         [Test]
-        public void TargetCanvas_1080p_AllContractScales_MatchLegacyFormula()
+        public void ArtPixelMeters_IsOneThirtySixth()
         {
-            // 1920×1080 在契约域 2..5 档下的已知画布：960×540 / 640×360 / 480×270 / 384×216。
+            Assert.That(PixelScaleContract.ArtPixelMeters, Is.EqualTo(1f / 36f).Within(1e-7f));
+            Assert.That(PixelScaleContract.ArtPixelMeters * 540f, Is.EqualTo(15f).Within(1e-5f),
+                "540 行艺术画布 × 1/36 米 = 可见 15 米");
+            Assert.That(PixelScaleContract.PixelScaleDefault, Is.EqualTo(2));
+            Assert.That(PixelScaleContract.ReferenceVisibleMeters, Is.EqualTo(15f));
+        }
+
+        [Test]
+        public void VisibleMetersForCanvas_Anchors()
+        {
+            Assert.That(PixelScaleContract.VisibleMetersForCanvas(540), Is.EqualTo(15f).Within(1e-5f));
+            Assert.That(PixelScaleContract.VisibleMetersForCanvas(270), Is.EqualTo(7.5f).Within(1e-5f));
+            Assert.That(PixelScaleContract.VisibleMetersForCanvas(0), Is.EqualTo(0f));
+        }
+
+        // ------------------------------------------------------------------
+        // 裁切放大：连续倍数
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void ZoomForVisibleMeters_Anchors()
+        {
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(15f), Is.EqualTo(1f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(7.5f), Is.EqualTo(2f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(5f), Is.EqualTo(3f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(3f), Is.EqualTo(5f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(20f), Is.EqualTo(1f),
+                "超过 15 米的请求按 1（最广）处理，由调用方决定是否报错");
+        }
+
+        [Test]
+        public void ZoomForVisibleMeters_IsContinuousAndClamped()
+        {
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(10f), Is.EqualTo(1.5f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(12f), Is.EqualTo(1.25f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(1f), Is.EqualTo(8f).Within(1e-6f),
+                "极小请求钳到上限 8");
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(0f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ZoomForVisibleMeters(-3f), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ClampCropZoom_ClampsIntoOneToEight()
+        {
+            Assert.That(PixelScaleContract.ClampCropZoom(0f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampCropZoom(1f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampCropZoom(2.5f), Is.EqualTo(2.5f));
+            Assert.That(PixelScaleContract.ClampCropZoom(8f), Is.EqualTo(8f));
+            Assert.That(PixelScaleContract.ClampCropZoom(99f), Is.EqualTo(8f));
+        }
+
+        [Test]
+        public void ClampZoom_ClampsRuntimeIntoOneToFour()
+        {
+            Assert.That(PixelScaleContract.MaxZoom, Is.EqualTo(4f));
+            Assert.That(PixelScaleContract.ClampZoom(0f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampZoom(1f), Is.EqualTo(1f));
+            Assert.That(PixelScaleContract.ClampZoom(2.5f), Is.EqualTo(2.5f));
+            Assert.That(PixelScaleContract.ClampZoom(4f), Is.EqualTo(4f));
+            Assert.That(PixelScaleContract.ClampZoom(99f), Is.EqualTo(4f));
+            Assert.That(PixelScaleContract.ClampZoom(float.NaN), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ZoomConstants_MatchDesign()
+        {
+            Assert.That(PixelScaleContract.ZoomStep, Is.EqualTo(1.1f).Within(1e-6f));
+            Assert.That(PixelScaleContract.ZoomSmoothingSeconds, Is.EqualTo(0.08f).Within(1e-6f));
+        }
+
+        [Test]
+        public void ZoomTowards_AfterTenTimeConstants_IsWithinOnePercent()
+        {
+            float current = 1f;
+            const float target = 4f;
+            float tenTau = PixelScaleContract.ZoomSmoothingSeconds * 10f;
+
+            float next = PixelScaleContract.ZoomTowards(current, target, tenTau);
+            float error = Math.Abs(next - target) / target;
+            Assert.That(error, Is.LessThan(0.01f), "10 倍时间常数后误差应 < 1%");
+
+            // 逐帧推进（每帧 1/60 s）同样在 10τ 内收敛。
+            float stepCurrent = current;
+            for (int i = 0; i < Mathf.RoundToInt(tenTau * 60f); i++)
+                stepCurrent = PixelScaleContract.ZoomTowards(stepCurrent, target, 1f / 60f);
+            Assert.That(Math.Abs(stepCurrent - target) / target, Is.LessThan(0.01f));
+        }
+
+        [Test]
+        public void ZoomToView_IsIdentityAtZoomOne()
+        {
+            var center = new Vector2(960f, 540f);
+            foreach (Vector2 p in new[]
+            {
+                Vector2.zero, new Vector2(0.25f, 0.75f), new Vector2(1920f, 1080f), new Vector2(123f, 456f),
+            })
+            {
+                Assert.That(PixelScaleContract.ZoomToView(p, center, 1f), Is.EqualTo(p),
+                    "z = 1 时画面坐标 → 视图坐标必须恒等");
+            }
+        }
+
+        [Test]
+        public void ZoomToView_AnchorsAtZoomTwo()
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            Vector2 unchanged = PixelScaleContract.ZoomToView(center, center, 2f);
+            Assert.That(unchanged.x, Is.EqualTo(center.x).Within(1e-7f));
+            Assert.That(unchanged.y, Is.EqualTo(center.y).Within(1e-7f));
+
+            Vector2 quarter = PixelScaleContract.ZoomToView(new Vector2(0.25f, 0.25f), center, 2f);
+            Assert.That(quarter.x, Is.EqualTo(0.375f).Within(1e-7f), "四分之一点映射到 0.375");
+            Assert.That(quarter.y, Is.EqualTo(0.375f).Within(1e-7f));
+        }
+
+        [Test]
+        public void ZoomToView_AndViewToZoomed_AreInverses()
+        {
+            var center = new Vector2(480f, 270f);
+            var p = new Vector2(123f, 456f);
+            foreach (float z in new[] { 1f, 1.37f, 2f, 4f })
+            {
+                Vector2 view = PixelScaleContract.ZoomToView(p, center, z);
+                Vector2 back = PixelScaleContract.ViewToZoomed(view, center, z);
+                Assert.That(back.x, Is.EqualTo(p.x).Within(1e-3f), "z=" + z);
+                Assert.That(back.y, Is.EqualTo(p.y).Within(1e-3f), "z=" + z);
+            }
+        }
+
+        [Test]
+        public void CropZoomRect_CentersAndScales()
+        {
+            CropRect four = PixelScaleContract.CropZoomRect(4f, 1920, 1080);
+            Assert.That(four.Width, Is.EqualTo(480f).Within(1e-5f));
+            Assert.That(four.Height, Is.EqualTo(270f).Within(1e-5f));
+            Assert.That(four.X, Is.EqualTo(720f).Within(1e-5f));
+            Assert.That(four.Y, Is.EqualTo(405f).Within(1e-5f));
+
+            CropRect oneAndHalf = PixelScaleContract.CropZoomRect(1.5f, 1920, 1080);
+            Assert.That(oneAndHalf.Width, Is.EqualTo(1280f).Within(1e-5f));
+            Assert.That(oneAndHalf.Height, Is.EqualTo(720f).Within(1e-5f));
+            Assert.That(oneAndHalf.X, Is.EqualTo(320f).Within(1e-5f));
+            Assert.That(oneAndHalf.Y, Is.EqualTo(180f).Within(1e-5f));
+
+            CropRect one = PixelScaleContract.CropZoomRect(1f, 1920, 1080);
+            Assert.That(one.Width, Is.EqualTo(1920f).Within(1e-5f));
+            Assert.That(one.Height, Is.EqualTo(1080f).Within(1e-5f));
+            Assert.That(one.X, Is.EqualTo(0f));
+            Assert.That(one.Y, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void CropZoomRect_DegenerateInputs_ReturnZero()
+        {
+            CropRect zeroWidth = PixelScaleContract.CropZoomRect(4f, 0, 1080);
+            Assert.That(zeroWidth.Width, Is.EqualTo(0f));
+            Assert.That(zeroWidth.Height, Is.EqualTo(0f));
+
+            CropRect negative = PixelScaleContract.CropZoomRect(4f, -1920, -1080);
+            Assert.That(negative.Width, Is.EqualTo(0f));
+        }
+
+        // ------------------------------------------------------------------
+        // TargetCanvas：目标宽高 ÷ 显示倍数（画布尺寸）
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void TargetCanvas_1080p_AllScales_MatchLegacyFormula()
+        {
             int[][] expected =
             {
                 new[] { 2, 960, 540 },
@@ -87,7 +229,6 @@ namespace PirateCrew.Tests
         [Test]
         public void TargetCanvas_ArbitraryAndOddSizes_MatchLegacyFormula()
         {
-            // 奇数高/宽、非整除分辨率、极小目标都按旧式逐值对齐（余数落在右/下一条边上）。
             int[][] targets =
             {
                 new[] { 1920, 1081 },
@@ -114,7 +255,6 @@ namespace PirateCrew.Tests
         [Test]
         public void TargetCanvas_OddHeight_LeavesResidualAndReportsNotExact()
         {
-            // 1081 高在 2× 下：画布 540、余 1 像素；3× 下：画布 360、余 1。
             CanvasMetrics even = PixelScaleContract.TargetCanvas(1920, 1081, 2);
             Assert.That(even.Height, Is.EqualTo(540));
             Assert.That(even.ResidualY, Is.EqualTo(1));
@@ -126,13 +266,11 @@ namespace PirateCrew.Tests
             Assert.That(odd.Height, Is.EqualTo(359));
             Assert.That(odd.ResidualX, Is.EqualTo(2));
             Assert.That(odd.ResidualY, Is.EqualTo(2));
-            Assert.That(odd.IsExact, Is.False);
         }
 
         [Test]
         public void TargetCanvas_DegenerateTargets_ClampSourceAndCanvasToTwo()
         {
-            // 旧式的两道 Max(2, …)：目标尺寸先夹、画布再夹。1×1 在任意档位都得到 2×2。
             foreach (int scale in new[] { 1, 2, 5, 9 })
             {
                 CanvasMetrics canvas = PixelScaleContract.TargetCanvas(1, 1, scale);
@@ -140,18 +278,6 @@ namespace PirateCrew.Tests
                 Assert.That(canvas.SourceHeight, Is.EqualTo(2), $"档位 {scale}：目标高夹到 2");
                 Assert.That(canvas.Width, Is.EqualTo(2), $"档位 {scale}：画布宽夹到 2");
                 Assert.That(canvas.Height, Is.EqualTo(2), $"档位 {scale}：画布高夹到 2");
-            }
-        }
-
-        [Test]
-        public void TargetCanvas_NonPositiveScale_UsesOneLikeLegacyFormula()
-        {
-            // 旧式的 Mathf.Max(1, pixelScale)：0/负档按 1 算，不会除零。
-            foreach (int scale in new[] { 0, -1, -7 })
-            {
-                CanvasMetrics canvas = PixelScaleContract.TargetCanvas(1920, 1080, scale);
-                AssertLegacyTargetCanvas(1920, 1080, scale, canvas);
-                Assert.That(canvas.Scale, Is.EqualTo(1));
             }
         }
 
@@ -171,117 +297,13 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // 档位域：夹取与步进（上下界规则）
+        // 正交 / 可见米数互推
         // ------------------------------------------------------------------
-
-        [Test]
-        public void ContractBounds_AreTheRuledRange()
-        {
-            // 2026-09-24 裁决：滚轮只在 1:2–1:5 间步进，默认 2。
-            Assert.That(PixelScaleContract.PixelScaleMin, Is.EqualTo(2));
-            Assert.That(PixelScaleContract.PixelScaleMax, Is.EqualTo(5));
-            Assert.That(PixelScaleContract.PixelScaleDefault, Is.EqualTo(2));
-            Assert.That(PixelScaleContract.PixelScaleDefault,
-                Is.InRange(PixelScaleContract.PixelScaleMin, PixelScaleContract.PixelScaleMax));
-        }
-
-        [Test]
-        public void ClampPixelScale_ClampsIntoContractRange()
-        {
-            Assert.That(PixelScaleContract.ClampPixelScale(0), Is.EqualTo(PixelScaleContract.PixelScaleMin));
-            Assert.That(PixelScaleContract.ClampPixelScale(1), Is.EqualTo(PixelScaleContract.PixelScaleMin));
-            Assert.That(PixelScaleContract.ClampPixelScale(2), Is.EqualTo(2));
-            Assert.That(PixelScaleContract.ClampPixelScale(3), Is.EqualTo(3));
-            Assert.That(PixelScaleContract.ClampPixelScale(5), Is.EqualTo(5));
-            Assert.That(PixelScaleContract.ClampPixelScale(6), Is.EqualTo(PixelScaleContract.PixelScaleMax));
-            Assert.That(PixelScaleContract.ClampPixelScale(99), Is.EqualTo(PixelScaleContract.PixelScaleMax));
-        }
-
-        [Test]
-        public void StepPixelScale_MatchesLegacyFormula_AcrossRangeAndDirections()
-        {
-            foreach (int current in new[] { -1, 0, 1, 2, 3, 4, 5, 6, 9 })
-            {
-                foreach (int direction in new[] { -2, -1, 0, 1, 2 })
-                {
-                    Assert.That(PixelScaleContract.StepPixelScale(current, direction),
-                        Is.EqualTo(LegacySteppedPixelScale(current, direction)),
-                        $"current={current} direction={direction}");
-                }
-            }
-        }
-
-        [Test]
-        public void StepPixelScale_StopsAtBothEnds()
-        {
-            Assert.That(PixelScaleContract.StepPixelScale(PixelScaleContract.PixelScaleMin, -1),
-                Is.EqualTo(PixelScaleContract.PixelScaleMin));
-            Assert.That(PixelScaleContract.StepPixelScale(PixelScaleContract.PixelScaleMax, +1),
-                Is.EqualTo(PixelScaleContract.PixelScaleMax));
-            Assert.That(PixelScaleContract.StepPixelScale(4, +1), Is.EqualTo(5));
-            Assert.That(PixelScaleContract.StepPixelScale(3, -1), Is.EqualTo(2));
-        }
-
-        // ------------------------------------------------------------------
-        // 每像素世界尺寸与正交 / 可见米数互推
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void WorldPerPixelFor_MatchesLegacyFormula()
-        {
-            foreach (float visible in new[] { 8f, 13.7f, 18f, 28f, 32f, 37.5f })
-            {
-                foreach (int scale in new[] { 0, 1, 2, 3, 4, 5, 7 })
-                {
-                    Assert.That(PixelScaleContract.WorldPerPixelFor(visible, scale),
-                        Is.EqualTo(LegacyWorldPerPixelFor(visible, scale)).Within(1e-7f),
-                        $"visible={visible} scale={scale}");
-                }
-            }
-        }
-
-        [Test]
-        public void WorldPerPixelFor_KeepsVisibleHeightIndependentOfScale()
-        {
-            // 不变量：画布高 × 每像素米数 = 屏幕高 ÷ 档位 × (可见米数 × 档位 ÷ 1080) = 可见米数（1080p）。
-            foreach (int scale in new[] { 2, 3, 4, 5 })
-            {
-                int canvasHeight = 1080 / scale;
-                float wpp = PixelScaleContract.WorldPerPixelFor(28f, scale);
-                Assert.That(canvasHeight * wpp, Is.EqualTo(28f).Within(0.001f),
-                    $"档位 {scale} 下可见高度应锁在 28m");
-            }
-        }
-
-        [Test]
-        public void CanvasUnitAndOrthographicSize_AreInverses()
-        {
-            foreach (int canvasHeight in new[] { 216, 270, 360, 540, 1080 })
-            {
-                foreach (float orthographicSize in new[] { 4f, 9f, 14f, 18f })
-                {
-                    float unit = PixelScaleContract.WorldPerPixelForCanvas(canvasHeight, orthographicSize);
-                    Assert.That(unit, Is.EqualTo(LegacyUnitSize(canvasHeight, orthographicSize)).Within(1e-7f),
-                        $"canvasHeight={canvasHeight} ortho={orthographicSize}");
-
-                    float derivedSize = PixelScaleContract.OrthographicSizeForCanvas(canvasHeight, unit);
-                    Assert.That(derivedSize, Is.EqualTo(orthographicSize).Within(1e-5f),
-                        "画布 × 每像素米数 × 0.5 应还原正交尺寸");
-                }
-            }
-        }
-
-        [Test]
-        public void WorldPerPixelForCanvas_DegenerateHeight_ReturnsZero()
-        {
-            Assert.That(PixelScaleContract.WorldPerPixelForCanvas(0, 14f), Is.EqualTo(0f));
-            Assert.That(PixelScaleContract.WorldPerPixelForCanvas(-3, 14f), Is.EqualTo(0f));
-        }
 
         [Test]
         public void VisibleMetersAndOrthographicSize_RoundTrip()
         {
-            foreach (float visible in new[] { 0f, 8f, 18f, 28f, 37.5f })
+            foreach (float visible in new[] { 0f, 7.5f, 15f })
             {
                 float size = PixelScaleContract.OrthographicSizeForVisibleMeters(visible);
                 Assert.That(size, Is.EqualTo(visible * 0.5f).Within(1e-7f));
@@ -290,33 +312,11 @@ namespace PirateCrew.Tests
             }
         }
 
-        // ------------------------------------------------------------------
-        // 相机装配器的同名入口仍在，且委托到契约（签名与取值都不破）
-        // ------------------------------------------------------------------
-
         [Test]
-        public void CameraRig_PublicMembersDelegateToContract()
+        public void CameraRig_DefaultDelegatesToContract()
         {
-            Assert.That(PixelartCameraRig.PixelScaleMin, Is.EqualTo(PixelScaleContract.PixelScaleMin));
-            Assert.That(PixelartCameraRig.PixelScaleMax, Is.EqualTo(PixelScaleContract.PixelScaleMax));
-            Assert.That(PixelartCameraRig.PixelScaleDefault, Is.EqualTo(PixelScaleContract.PixelScaleDefault));
-            Assert.That(PixelartCameraRig.ReferenceScreenHeight,
-                Is.EqualTo(PixelScaleContract.ReferenceScreenHeight));
-
-            foreach (int current in new[] { 2, 3, 4, 5 })
-            {
-                foreach (int direction in new[] { -1, 0, 1 })
-                {
-                    Assert.That(PixelartCameraRig.SteppedPixelScale(current, direction),
-                        Is.EqualTo(PixelScaleContract.StepPixelScale(current, direction)));
-                }
-            }
-
-            foreach (int scale in new[] { 0, 2, 3, 5 })
-            {
-                Assert.That(PixelartCameraRig.WorldPerPixelFor(28f, scale),
-                    Is.EqualTo(PixelScaleContract.WorldPerPixelFor(28f, scale)).Within(1e-7f));
-            }
+            Assert.That(PixelartCameraRig.PixelScaleDefault,
+                Is.EqualTo(PixelScaleContract.PixelScaleDefault));
         }
     }
 }

@@ -9,7 +9,7 @@ namespace PirateCrew.Tests.Settings
     /// <see cref="VideoSettingsStore"/>（视频设置持久化纯逻辑）与音频设置**同槽共存**的契约测试。
     ///
     /// 【背景】视频与音频共用设置槽 9 的同一份 <see cref="SaveData"/>（各写各的键前缀）。
-    /// 旧版音频存储是「整槽替换」，会把同槽其他域的键抹掉——本测试把「两个域写在同一容器上
+    /// 音频存储若用「整槽替换」，会把同槽其他域的键抹掉——本测试把「两个域写在同一容器上
     /// 互不覆盖」钉成契约，防止将来有人把读改写改回替换。
     /// </summary>
     public sealed class VideoSettingsStoreTests

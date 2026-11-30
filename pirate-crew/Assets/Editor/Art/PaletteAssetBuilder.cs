@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools.Art
 {
     /// <summary>
-    /// 调色板镜像的生成 / 回写 / 对账三个入口（等距像素卡通·美术工业化轨道 D1）。
+    /// 调色板镜像的生成 / 回写 / 对账三个入口。
     ///
     /// 【一致性路径（本工具选定的唯一一条，别自己发明第二条）】真源是**分域两层板**：
     /// <code>
@@ -150,7 +150,7 @@ namespace PirateCrew.EditorTools.Art
                 Debug.LogWarning("[PaletteAssetBuilder] 已确认用镜像覆盖真源。" + drift);
             }
 
-            // 真源分域后镜像不再对应单个文件：按槽位归属把改动提升回所属层（核心板/当前域板）。
+            // 镜像对应合并视图而非单个文件：按槽位归属把改动提升回所属层（核心板/当前域板）。
             // 镜像里不属于本层的槽位（其他域的）本层没有，天然跳过；镜像多余的槽位不动（保守）。
             string domain = PaletteBoard.ActiveDomain;
             int written = 0;

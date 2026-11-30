@@ -60,7 +60,7 @@ namespace PirateCrew.EditorTools.BuildSystem
     /// </summary>
     public sealed class BuildConfig
     {
-        /// <summary>本平台唯一支持的目标（轨道 E 只做 Windows 64 位，其余平台未验证不假装支持）。</summary>
+        /// <summary>本平台唯一支持的目标（只做 Windows 64 位，其余平台未验证不假装支持）。</summary>
         public const string TargetWin64 = "win64";
 
         /// <summary>参数总表（解析 + 用法文本的唯一来源）。</summary>
@@ -87,7 +87,7 @@ namespace PirateCrew.EditorTools.BuildSystem
             new BuildArg("-buildClean", null, true, null, "关",
                 "附加 BuildOptions.CleanBuildCache：丢弃增量构建缓存，用于排除脏缓存造成的怪问题。"),
             new BuildArg("-buildZip", null, true, null, "release 档默认开，development 档默认关",
-                "构建成功后把产物目录压成 <仓库根>/external/build/<版本>/PirateCrew3D_v<版本>_win64.zip。"),
+                "构建成功后把产物目录压成 <仓库根>/external/build/<版本>/PirateCrew_v<版本>_win64.zip。"),
             new BuildArg("-buildNoPlayerSettings", null, true, null, "关",
                 "跳过 PlayerSettings 写入。给「只想验证构建、不许工程被改写」的场合用。"),
             new BuildArg("-buildReport", null, false, "<path>", "<输出目录>/build-report.json",

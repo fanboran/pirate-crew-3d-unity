@@ -32,8 +32,8 @@ namespace PirateCrew.UI
         /// <summary>面板（对话框外层，Asepite dark 语法）：**直角**（对照参考截图裁决——
         /// 圆角只属于按钮），黑环 1 格 + 上/左受光唇 + 下/右背光唇 + 平涂主体。</summary>
         Panel = 3,
-        /// <summary>带标题栏窗体（theme window 3/7/3 × 15/4/5）：顶部 15u 标题带
-        /// （tone 亮档）+ 带底暗线 + 窗体面；内容须避开标题带（15u）。</summary>
+        /// <summary>带标题栏窗体（theme window 3/7/3 × 15/4/5）：顶部 15 画布像素标题带
+        /// （tone 亮档）+ 带底暗线 + 窗体面；内容须避开标题带（15 画布像素）。</summary>
         Window = 4,
     }
 
@@ -47,17 +47,16 @@ namespace PirateCrew.UI
 
     /// <summary>
     /// Beveled Pixel 皮肤的运行时取用层：全部 UI 贴图/取色从这里走，别处不许
-    /// 自己 LoadAssetAtPath / Resources.Load 像素件（槽位散落是上一版换皮难的根因）。
+    /// 自己 LoadAssetAtPath / Resources.Load 像素件（槽位散落会让换皮变难）。
     ///
-    /// 【几何口径（×1 终局，2026-09-25 创始人裁决）】1 设计格 = 1 贴图像素 = 1 画布像素，
+    /// 【几何口径】1 设计格 = 1 贴图像素 = 1 画布像素，
     /// 贴图与布局零倍率、零压缩。theme 控件件由 Editor 侧 BeveledPixelSpriteBuilder
     /// 从 sheet.png 直切（九宫格切片 = theme.xml 声明值），运行时经 <see cref="Ase"/> 取。
-    /// 【tone 贴图件族已退役（W3）】Plate/Track/Fill/Panel/Tab/Ring/Pip/Separator/Shadow
-    /// 九族程序化贴图不再烘焙；面板/窗体皮一律走 Ase 直切件（<c>"menu"</c> / <c>"window"</c>）。
+    /// 面板/窗体皮一律走 Ase 直切件（<c>"menu"</c> / <c>"window"</c>）。
     /// tone 只余**取色令牌**（<see cref="LightOf"/> / <see cref="MidOf"/> / <see cref="TextColorOn"/>
     /// 与调色板 <c>toneColors</c>），供结算星/金色武器名等平涂取色。
-    /// <see cref="Unit"/> 只余画布密度语义（CanvasScaler scaleFactor，画布 = 屏幕 ÷ 2，
-    /// 恒定像素密度栈），不再参与贴图/布局换算。
+    /// <see cref="Unit"/> 只余画布密度语义（CanvasScaler scaleFactor，画布 = 屏幕 ÷ Unit，
+    /// 恒定像素密度栈），不参与贴图/布局换算。
     /// 装配侧尺寸纪律：可见包边件的 width/height 不低于九宫格切片和，anchoredPosition
     /// 至少取整——分数像素会让色带糊宽。
     /// </summary>
@@ -68,11 +67,11 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 画布密度（CanvasScaler scaleFactor）：画布 = 屏幕 ÷ Unit（1080p → 960×540，
-        /// 显示端整数 ×2）。【×1 终局】不再兼作烘焙倍率——贴图/布局链路禁用本值。
+        /// 显示端整数 ×2）。【不是烘焙倍率】贴图/布局链路禁用本值。
         /// </summary>
         public const int Unit = 2;
 
-        /// <summary>Track 族九宫格切片 = 2（黑环 1 + 唇边 1，×1 设计格）。按钮不走本值。</summary>
+        /// <summary>Track 族九宫格切片 = 2（黑环 1 + 唇边 1，设计格）。按钮不走本值。</summary>
         public const int PlateBorder = 2;
 
         /// <summary>低于它装配就不能用九宫格（角会切进内容区），装配侧应断言。
@@ -102,11 +101,11 @@ namespace PirateCrew.UI
             }
         }
 
-        /// <summary>【存件·零调用方（UI 重构 W4 登记）】旧焦点框——现役键盘焦点一律
+        /// <summary>【存件·零调用方】焦点框存件——现役键盘焦点一律
         /// <see cref="WidgetFocus"/>（= Ase check_focus）。保留仅为烘焙器存件，新代码禁用。</summary>
         public static Sprite Focus { get { return Single("Focus", Asset != null ? Asset.Focus : null); } }
 
-        // ---------- Aseprite dark 直切件（×1 全量对齐波；sheet.png 直切，theme.xml <parts> 表） ----------
+        // ---------- Aseprite dark 直切件（sheet.png 直切，theme.xml <parts> 表） ----------
 
         /// <summary>
         /// Aseprite dark 主题直切件通用出口（part id = theme.xml &lt;parts&gt; 原名，如
@@ -130,7 +129,7 @@ namespace PirateCrew.UI
                 var index = new Dictionary<string, int>(a.AsePartNames.Count, System.StringComparer.Ordinal);
                 for (int i = 0; i < a.AsePartNames.Count; i++)
                     if (!index.ContainsKey(a.AsePartNames[i]))
-                        index.Add(a.AsePartNames[i], i);   // 同名取首个，与旧线性扫命中语义一致
+                        index.Add(a.AsePartNames[i], i);   // 同名取首个（与线性扫命中语义一致）
                 s_aseIndex = index;
             }
             if (s_aseIndex.TryGetValue(partId, out int idx) && a.AseParts[idx] != null)
@@ -140,15 +139,15 @@ namespace PirateCrew.UI
             return null;
         }
 
-        /// <summary>【存件·零调用方（UI 重构 W4 登记）】tone 族窗体皮——现役窗体一律
-        /// <see cref="Ase("window")"/> 直切件（EnsureWindow）。保留仅为烘焙器存件，
-        /// 新代码禁用；连同烘焙器程序化残段一并清退时再删。</summary>
+        /// <summary>【存件·零调用方】tone 族窗体皮——现役窗体一律
+        /// <see cref="Ase"/> 的 <c>"window"</c> 直切件（EnsureWindow）。保留仅为烘焙器存件，
+        /// 新代码禁用。</summary>
         public static Sprite Window(PixelTone tone)
         {
             return SpriteAt(Asset != null ? Asset.Windows : null, (int)tone, "Window/" + tone);
         }
 
-        /// <summary>窗体标题带高（theme window h1=15 设计格，×1 即 15 画布像素）——内容区从带底往下排。</summary>
+        /// <summary>窗体标题带高（theme window h1=15 设计格 = 15 画布像素）——内容区从带底往下排。</summary>
         public const int WindowTitleBand = 15;
 
         /// <summary>窗控钮（theme window_button 9×11；UGUI 态映射：Normal→normal、Hovered→hot、Pressed→selected）。</summary>
@@ -237,8 +236,7 @@ namespace PirateCrew.UI
 
         /// <summary>组合框下拉箭头（theme combobox_button 图标态）：常态 → normal、
         /// 弹开（UGUI Pressed 近似）→ selected、禁用 → disabled（enum 无 Disabled 档，暂不表达）；
-        /// **悬停不换图标**——theme 只给按钮底换 hot 皮，图标在 mouse 态不动
-        /// （旧版把 Pressed 映到 disabled 件、Hovered 映到 selected 件，都是自造）。</summary>
+        /// **悬停不换图标**——theme 只给按钮底换 hot 皮，图标在 mouse 态不动。</summary>
         public static Sprite ArrowDown(PixelState state)
         {
             switch (state)
@@ -248,7 +246,7 @@ namespace PirateCrew.UI
             }
         }
 
-        /// <summary>theme.xml 精确色（Aseprite dark 权威配色；搬皮件的唯一取色源）。</summary>
+        /// <summary>theme.xml 精确色（Aseprite dark 权威配色；直切件的唯一取色源）。</summary>
         public static class Theme
         {
             /// <summary>text / button_normal_text / textbox_text。</summary>
@@ -295,10 +293,10 @@ namespace PirateCrew.UI
         public static Color32 PaperWhite { get { return Asset != null ? Asset.PaperWhite : Color.white; } }
 
         /// <summary>
-        /// 某 tone 底上的正文字色（创始人 2026-09-23 裁决"背景深色就白色文字，否则才黑色"）：
+        /// 某 tone 底上的正文字色（规则：背景深色用白色文字，否则墨字）：
         /// 中档亮度高于阈值 = 浅底 → 墨字；否则 → <see cref="PaperWhite"/> 暖白。
-        /// 【旧口径已废】"本 tone 亮档字"会让 Danger 钮出红底红字、Dense 钮出灰底灰字——
-        /// 文字和背景同色相，对比度崩（走查实拍）。
+        /// 不能取「本 tone 亮档字」：会让 Danger 钮出红底红字、Dense 钮出灰底灰字——
+        /// 文字和背景同色相，对比度崩。
         /// 与烘焙器的"光来自左上"同一套感知口径（简单 sRGB 亮度，够用且可复算）。
         /// </summary>
         public static Color32 TextColorOn(PixelTone tone)

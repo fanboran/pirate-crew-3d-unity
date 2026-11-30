@@ -5,7 +5,7 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗交互状态机的状态（见 <see cref="InteractionRules.Advance"/>）。
     ///
-    /// 两态模型（创始人裁决 2026-10-03）：自由镜头 ⇄ 选中；选中态内分
+    /// 两态模型（创始人裁决）：自由镜头 ⇄ 选中；选中态内分
     /// 浏览 / 操作中 / 执行中三个子状态。规格唯一出处 =
     /// docs/技术/交互操作契约.md §A；设计意图见 docs/设计/操作与交互.md §2。
     /// </summary>
@@ -56,6 +56,19 @@ namespace PirateCrew.Battle
 
         /// <summary>直接结束回合（end go）。</summary>
         EndGo = 9,
+    }
+
+    /// <summary>「居中」按钮的目标来源（<see cref="InteractionRules.ResolveCameraCenterTarget"/> 的结果）。</summary>
+    public enum CameraCenterTarget
+    {
+        /// <summary>没有可居中的单位（焦点保持不动）。</summary>
+        None = 0,
+
+        /// <summary>当前选中单位。</summary>
+        SelectedUnit = 1,
+
+        /// <summary>当前行动方本回合的行动单位（沿用原 panToCharacter 的选法）。</summary>
+        ActingUnit = 2,
     }
 
     /// <summary>Esc 矩阵的输入情形（唯一裁决表，交互操作契约 §C）。</summary>
@@ -185,6 +198,36 @@ namespace PirateCrew.Battle
         public static bool CameraAcceptsOrbit(InteractionState state)
         {
             return state != InteractionState.Executing;
+        }
+
+        /// <summary>该状态是否接受键盘平移：自由镜头 / 选中·浏览。
+        /// 操作中与执行中仍归操作/跟随（W/S/A/D 在操作中是模组参数）。</summary>
+        public static bool CameraPanAllowed(InteractionState state)
+        {
+            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+        }
+
+        /// <summary>该状态是否接受滚轮缩放：自由镜头 / 选中·浏览；操作中与执行中不缩放。</summary>
+        public static bool CameraZoomAllowed(InteractionState state)
+        {
+            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+        }
+
+        /// <summary>该状态是否接受「居中」请求（按钮 / 血条方块的显式聚焦）：
+        /// 自由镜头 / 选中·浏览；操作中锁定焦点、执行中跟随演出，都不接受。</summary>
+        public static bool CameraCenterAllowed(InteractionState state)
+        {
+            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+        }
+
+        /// <summary>「居中」目标来源（优先级：选中单位 &gt; 当前回合行动单位）。</summary>
+        public static CameraCenterTarget ResolveCameraCenterTarget(bool hasSelectedUnit, bool hasActingUnit)
+        {
+            if (hasSelectedUnit)
+                return CameraCenterTarget.SelectedUnit;
+            if (hasActingUnit)
+                return CameraCenterTarget.ActingUnit;
+            return CameraCenterTarget.None;
         }
 
         /// <summary>当前是否处于「操作模组激活」态（挂机保护/inactivity 清零的判定口径）。</summary>

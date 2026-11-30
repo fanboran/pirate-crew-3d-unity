@@ -191,7 +191,7 @@ namespace PirateCrew.Rendering.PostLine
             RTHandle m_LowResOutline;
             RTHandle m_LowResComposite;
 
-            // （全分辨率终点直接写相机色目标；Auto 中间纹理下与原实现一致。）
+            // （全分辨率终点直接写相机色目标；Auto 中间纹理下行为相同。）
 
             /// <summary>"色目标是后台缓冲"只响一次（逐帧都会命中，不刷屏）。</summary>
             bool m_WarnedBackbuffer;
@@ -251,7 +251,7 @@ namespace PirateCrew.Rendering.PostLine
             /// 每帧全局下发（光族 / 尺寸族）+ 描边参数族推给遮罩材质；出参为画布尺寸。
             ///
             /// 【推送归属】rig 在场且**当前相机就是 rig 的屏幕相机**时，光族与尺寸族由 rig 在
-            /// <c>Update</c> 里单推（<c>PushLightGlobals</c>），本趟不再各推导一份、也不再重复写；
+            /// <c>Update</c> 里单推（<c>PushLightGlobals</c>），本趟不各推导一份、也不重复写；
             /// rig 缺位（SceneView / 无 rig 镜头 / rig 未就绪）时本趟兜底。
             ///
             /// 【SceneView 尺寸】兜底一律按**当前渲染相机**的 target descriptor ÷ 档位算画布/取样，
@@ -313,11 +313,13 @@ namespace PirateCrew.Rendering.PostLine
 
                 if (!rigOwnsCamera)
                 {
-                    // 可视正交高 ÷ 画布高（与 rig.UnitSize 同式，算式在 PixelScaleContract）。
-                    // PostLine 只承诺正交取景；透视相机下该口径失真，但这只影响下游吸附件的精度，
-                    // 不影响本链正确性。
-                    float unitSize = PixelScaleContract.WorldPerPixelForCanvas(
-                        canvasHeight, camera.orthographicSize);
+                    // 每艺术像素的世界尺寸是契约常量（1/36 米），不由相机正交高反推——
+                    // 无 rig 的兜底相机（SceneView 等）也读同一个常量，下游吸附件的尺度不跳。
+                    float unitSize = PixelScaleContract.ArtPixelMeters;
+
+                    // 滚轮缩放只属于游戏相机：兜底相机按基准画面（z = 1）渲染，
+                    // 链尾由 RestoreRigSizeGlobals 把游戏相机的 z 写回。
+                    cmd.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelScaleContract.CropZoomMin);
 
                     // 主光：rig 已就绪时它 Update 里已推过同一组全局（SceneView 也吃那一份），不重复；
                     // 无 rig（或 rig 未就绪）才按同一推导兜底——推导本体只在 PixelartCameraRig.MainLightFor。
@@ -347,7 +349,7 @@ namespace PirateCrew.Rendering.PostLine
 
                 // 描边参数族：Settings 是普通序列化字段、没有变更检测，对齐参照 PRF 每帧 SetFloat。
                 // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——它由相机 snap 侧
-                // （规格 §10 的 PostLineCameraSnap，未在本次范围）写；未写时全局为 0 = 不补偿。
+                // （规格 §10 的 PostLineCameraSnap，尚未实现）写；未写时全局为 0 = 不补偿。
                 if (m_Outline != null)
                 {
                     m_Outline.SetFloat(RenderGlobals.LineDarkenId, m_Settings.lineDarken);
@@ -375,6 +377,7 @@ namespace PirateCrew.Rendering.PostLine
                 cmd.SetGlobalFloat(RenderGlobals.RTHeightId, rig.RenderHeight);
                 cmd.SetGlobalFloat(RenderGlobals.UnitSizeId, rig.UnitSize);
                 cmd.SetGlobalFloat(RenderGlobals.SamplingScaleId, Mathf.Max(1, rig.PixelScale));
+                cmd.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelartZoom.Current);
             }
 
             public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)

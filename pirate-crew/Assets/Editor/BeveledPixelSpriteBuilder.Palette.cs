@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 调色板真源与工程路径 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -20,7 +19,7 @@ namespace PirateCrew.EditorTools
         static Dictionary<string, Color32> s_slots;
 
         /// <summary>本生成器引用到的全部槽位 id（判据用：缺槽必须在写盘前红灯，不能烘出品红贴图）。
-        /// 【tone 族退役后】只余 tone 阶梯槽位 + 焦点框两色（HERO_BLUE / WHITE_HOT）+ 描边 INK。</summary>
+        /// 只余 tone 阶梯槽位 + 焦点框两色（HERO_BLUE / WHITE_HOT）+ 描边 INK。</summary>
         public static string[] UsedSlotIds()
         {
             var ids = new List<string> { "INK", "WHITE_HOT", "HERO_BLUE" };

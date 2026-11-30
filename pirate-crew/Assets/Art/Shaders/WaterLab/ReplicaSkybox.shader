@@ -1,6 +1,6 @@
 // ============================================================================
 // ReplicaSkybox.shader —— Sandcastle 主菜单程序化天空（shader 名 "Skybox"，sa0
-// pid573）的逐指令移植（I5a，裁决 A 案：完整移植）。
+// pid573）的逐指令移植（完整移植）。
 //
 // 【反汇编依据】external/sandcastle-ref/rt/out/Borders/Skybox@202.prog.hlslasm（VS，
 //   vs_4_0，11 指令）+ Skybox@942.prog.hlslasm（PS，ps_4_0，61 指令）。
@@ -45,14 +45,14 @@
 //   PublishSunDir 发布），故 elev 公式符号取反（sunDirY = −_WaterLabSunDir.y）。
 //   菜单时刻 _WaterLabSunDir ≈ (−0.607832, 0.784886, 0.120398)（= −sunDirection）。
 //
-// 【遗留 TODO（I8/抓帧收口）】
+// 【遗留 TODO】
 //   1. cb0[122]（_SkyBaseTint）运行时真值待抓帧；默认 (1,1,1) 下天空基色 =
 //      sunColor+ambient ≈ (1.698,1.505,1.442)（HDR 域，地平线近白）。
-//   2. cb0[118].xz（_SkyBorderSize）语义推定 beachExtents.xz=(15,15)（B 流沙盘
+//   2. cb0[118].xz（_SkyBorderSize）语义推定 beachExtents.xz=(15,15)（沙盘
 //      30×30 m 的一半），未逐字钉死。
 //   3. 阴影比较采样用 URP 级联等价（MainLightRealtimeShadow）；原作是**单矩阵**
 //      _MainLightWorldToShadow + _ShadowMap 比较采样（无级联）。语义同构（出界
-//      返回 1），但级联选择/软化曲线与原作有差——L2 恒等门禁对账前先记此差。
+//      返回 1），但级联选择/软化曲线与原作有差——恒等门禁对账前先记此差。
 // ============================================================================
 
 Shader "PirateCrew/WaterLab/ReplicaSkybox"
@@ -60,13 +60,13 @@ Shader "PirateCrew/WaterLab/ReplicaSkybox"
     Properties
     {
         // cb0[122] 运行时专用待抓帧（见文件头修正说明）；Linear/HDR 域物理量用 Vector
-        _SkyBaseTint   ("天空基色调制 cb0[122]（运行时专用待抓帧）", Vector) = (0.5660378, 0.4619582, 0.4040584, 1)  // G 流 eid2522 cb0[122] 运行时真值（base=cb0[122]×sunColor+cb0[40] 第一手证实）
+        _SkyBaseTint   ("天空基色调制 cb0[122]（运行时专用待抓帧）", Vector) = (0.5660378, 0.4619582, 0.4040584, 1)  // eid2522 cb0[122] 运行时真值（base=cb0[122]×sunColor+cb0[40] 第一手证实）
         // sunGradient @ t=1/3 Morning（menu-state.json，DayCycler Evaluate 真值）
         _SkySunColor   ("太阳色（t=1/3 真值）", Vector) = (1, 0.940429, 0.872353, 1)
         // RenderSettings.ambientSkyColor 运行时真值 @ t=1/3（menu-state.json，
         // = environmentGradient 经 HSV 色相偏移后 DayCycler 写入；cb0[40] 槽）
         _SkyAmbient    ("环境光色（t=1/3 运行时真值）", Vector) = (0.698039, 0.564706, 0.569923, 1)
-        // cb0[118].xz 语义推定 beachExtents.xz（B 流：沙盘 30×30 m → 半宽 15）
+        // cb0[118].xz 语义推定 beachExtents.xz（沙盘 30×30 m → 半宽 15）
         _SkyBorderSize ("大气衰减边界半宽（语义推定）", Vector) = (15, 15, 0, 0)
     }
 
@@ -159,7 +159,7 @@ Shader "PirateCrew/WaterLab/ReplicaSkybox"
 
                 // #20-25：阴影比较采样。原作 = M·pt → sample_c_lz(_ShadowMap, uv.xy,
                 // ref=uv.z)，ref∉[0,1] 恒 1。URP 等价：级联阴影坐标 + 比较采样
-                // （界外/超阴影距离同样返回 1）。TODO：L2 对账时评估换精确单矩阵路径。
+                // （界外/超阴影距离同样返回 1）。TODO：恒等门禁对账时评估换精确单矩阵路径。
                 float shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(pt));
 
                 // #16-19：交点到沙盘边界的盒外距 d（|pt.xz| 对称四象限）

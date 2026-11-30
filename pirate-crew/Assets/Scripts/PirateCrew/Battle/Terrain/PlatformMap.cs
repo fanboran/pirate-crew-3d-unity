@@ -6,31 +6,27 @@ namespace PirateCrew.Battle
     /// <summary>平台簇的伪装类型（决定视觉底部与 kit 配方）。</summary>
     public enum PlatformClusterKind
     {
-        /// <summary>无簇（水格 / 旧版列式地形）。</summary>
+        /// <summary>无簇（水格 / 列式地形）。</summary>
         None = 0,
 
         /// <summary>大船簇：底部 = 船体侧板 + 龙骨，铺板可走。</summary>
         Ship = 1,
 
-        /// <summary>空岛簇：底部 = 岩锥收尖下垂（可挂垂藤/钟乳）。</summary>
-        SkyIsland = 2,
-
         /// <summary>梯田小岛簇：底部 = 岩层，顶部多级台阶。</summary>
-        TerraceIsland = 3,
+        TerraceIsland = 2,
     }
 
     /// <summary>单格平台表面的语义档（供小地图 / 视图选形）。</summary>
     public enum PlatformSurface : byte
     {
-        /// <summary>旧版列式地形（有基础地面、无平台语义）。</summary>
+        /// <summary>列式地形（有基础地面、无平台语义）。</summary>
         LegacyGround = 0,
 
         /// <summary>水（无地面，掉落即死）。</summary>
         Water = 1,
 
         Ship = 2,
-        SkyIsland = 3,
-        TerraceIsland = 4,
+        TerraceIsland = 3,
     }
 
     /// <summary>一个平台簇的只读描述（纯 C#）。</summary>
@@ -49,7 +45,7 @@ namespace PirateCrew.Battle
         public readonly int MinBlocks, MaxBlocks;
 
         /// <summary>
-        /// 岛基准高度（世界单位）：整簇地基相对基础地面 <see cref="LevelGeometry.GroundTopY"/> 的抬高量。
+        /// 岛基准高度（米）：整簇地基相对基础地面 <see cref="LevelGeometry.GroundTopY"/> 的抬高量。
         ///
         /// 【数据口径】<see cref="PlatformMap.CellBlocks"/> 仍只记**局部**块高（簇内台阶差），
         /// 由 <see cref="HeightfieldGrid"/> 构造时换算成「局部 + 基准」的总块高。这样：
@@ -61,7 +57,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 出生队列掩码：<c>bit0 = 红队(team0)</c>、<c>bit1 = 蓝队(team1)</c>、<c>0 = 中立</c>。
-        /// 供建关侧区分「出生台地」与「中立场景簇」（原 kit 配方已随程序化船退役）。
+        /// 供建关侧区分「出生台地」与「中立场景簇」。
         /// </summary>
         public readonly int SpawnTeamMask;
 

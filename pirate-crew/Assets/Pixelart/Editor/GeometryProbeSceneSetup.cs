@@ -136,8 +136,6 @@ namespace PirateCrew.EditorTools
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = GeometryProbeController.BattlePixelScale;
-            rig.worldPerPixel = CrewProbeController.WorldPerPixel(
-                GeometryProbeController.BattleVisibleMeters, GeometryProbeController.BattlePixelScale);
             rig.deriveOrthographicSize = true;
             rig.sun = sun;
             rig.runInEditMode = true;

@@ -204,7 +204,7 @@ namespace PirateCrew.EditorTools.Art
         }
 
         /// <summary>结构化校验（与 palette_tool.py 的 validate_palette 同口径，供 Editor 侧即时反馈）。
-        /// 色数不设区间检查——全局锁色数机制已随创始人 2026-09-29 裁决取消，板的职能是取色令牌真源。</summary>
+        /// 色数不设区间检查——板的职能是取色令牌真源，不做全局锁色数。</summary>
         public static void Validate(Root root, List<string> errors, List<string> warnings)
         {
 

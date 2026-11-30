@@ -8,9 +8,9 @@ using UnityEngine;
 namespace PirateCrew.WaterLab.Tests
 {
     /// <summary>
-    /// L1 模拟层差分恒等测试（验证协议「差分恒等门禁」L1 行，交接档 §4）。
+    /// L1 模拟层差分恒等测试（验证协议「差分恒等门禁」L1 行）。
     ///
-    /// 【主判：同相 A 组（W1）】<see cref="Differential_InPhaseAPair_WaterFieldIdentity"/>——
+    /// 【主判：同相 A 组】<see cref="Differential_InPhaseAPair_WaterFieldIdentity"/>——
     /// 原作侧真值 = B2 同相位双 dump 对（phase/dump-t0.json → dump-t0+2pi.json，Δφ=0.0141 rad，
     /// playTime 真值 622.4888/628.7860 s），我方侧 = <see cref="WaterLabRules.ReferenceSim"/>
     /// 按 compute 的完整调度序（子步 质量动量 → 海绵 → h 平流，帧末 SurfaceUpdate：蒸发 →
@@ -19,9 +19,9 @@ namespace PirateCrew.WaterLab.Tests
     /// 与终态 dump 逐格比对水位/eta。相位项消去后的判据下限 = 原作自身同窗自差
     ///（B2 §5：海区 p50≈0.033 / p90≈0.098 / max≈0.284）。
     ///
-    /// 【旧用例（信息性，判据已退役）】<see cref="Differential_Dump1ToDump2_22s_WaterFieldIdentity"/>——
-    /// dump1/dump2 相位与权重场均不可恢复时代的判据性 FAIL（首轮海区 p99=0.248，根因即
-    /// 满耦代理 + 相位盲猜）。W1 两项收紧前置都已落地，该用例保留跑数供对照，不再作门禁。
+    /// 【信息性用例】<see cref="Differential_Dump1ToDump2_22s_WaterFieldIdentity"/>——
+    /// dump1/dump2 的相位与权重场均不可恢复，判据性 FAIL 的根因是满耦代理 + 相位盲猜
+    ///（首轮海区 p99=0.248），不是翻译层缺口。该用例保留跑数供对照，不作门禁。
     ///
     /// 【输入不可伪造】数据从外部路径真读（环境变量 / 程序集目录向上爬升 / 逆向台固定
     /// 落点三级定位）；读不到 Assert.Ignore 并注明跑法，绝不内嵌替身数据。
@@ -38,11 +38,11 @@ namespace PirateCrew.WaterLab.Tests
     [TestFixture]
     public class ReplicaDifferentialTests
     {
-        // ---- 旧 22.3 s 用例的判据（已退役为信息性；数字保留用于对照） ----
+        // ---- 信息性 22.3 s 用例的判据（数字保留用于对照） ----
         const float LegacyP99 = 0.02f;
         const float LegacyMaxAbs = 0.15f;
 
-        // ---- 同相 A 组判据（W1）：下限参考 = B2 §5 原作自身同窗自差 ----
+        // ---- 同相 A 组判据：下限参考 = B2 §5 原作自身同窗自差 ----
         //  p99 ≤ 0.15 / max ≤ 0.35 ≈ 原作自身包络（海区 p99 0.0975 / max 0.284）的 1.25×，
         //  超出即翻译层存在语义缺口（不是相位/权重的锅）；p99 > 0.10 触发分层归因输出。
         const float InPhaseGateP99 = 0.15f;
@@ -52,7 +52,7 @@ namespace PirateCrew.WaterLab.Tests
         // ---- 几何 ----
         const int ReadbackRes = 256;   // 原作 Readback 层（dump 分辨率）
         const int SimRes = 512;        // 我方水域分辨率（Rules.WaterCells）
-        const float PhaseOffset = 20f * Mathf.PI; // 旧用例的 mod-2π 相位约定（同时使 amp 渐起饱和）
+        const float PhaseOffset = 20f * Mathf.PI; // 信息性用例的 mod-2π 相位约定（同时使 amp 渐起饱和）
 
         // ---- 调度（沿 WaterLabSimulation.Update 生产语义） ----
         const float FrameDt = 1f / 60f;     // 帧率假设
@@ -91,7 +91,7 @@ namespace PirateCrew.WaterLab.Tests
         }
 
         // ==================================================================
-        // 数据完整性：旧 dump 对可解析、口径与 snapshot_meta.json 一致（快速）
+        // 数据完整性：dump1/dump2 对可解析、口径与 snapshot_meta.json 一致（快速）
         // ==================================================================
 
         [Test]
@@ -145,7 +145,7 @@ namespace PirateCrew.WaterLab.Tests
         }
 
         // ==================================================================
-        // 【主判，W1】同相 A 组：dump-t0 → [Δφ≈2π] → dump-t0+2pi 逐格恒等
+        // 【主判】同相 A 组：dump-t0 → [Δφ≈2π] → dump-t0+2pi 逐格恒等
         // ==================================================================
 
         [Test]
@@ -169,7 +169,7 @@ namespace PirateCrew.WaterLab.Tests
             WaterLabReplicaSnapshot.Load(ToBytes(from.Ground), ToBytes(from.Water));
             try
             {
-                // ---- 我方侧初始化（I7 口径 + W1 升级：h=waterAmount、v=readback 解码、
+                // ---- 我方侧初始化（h=waterAmount、v=readback 解码、
                 //      地形=冻结快照、权重=真值场、floor=3 次盒式模糊）----
                 int n = SimRes * SimRes;
                 var h = new float[n];
@@ -268,7 +268,7 @@ namespace PirateCrew.WaterLab.Tests
 
                 if (p99 > InPhaseAttributionP99)
                 {
-                    // 任务口径：不进拟合循环——差异最大的 10 格 + 分层归因写进输出交协调者
+                    // 不进拟合循环——差异最大的 10 格 + 分层归因写进输出
                     string top = Top10Cells(absWater, to.Water, from.Ground, ours256);
                     string attribution = Attribution(p99, strataSea, strataSwash, strataDry, strataPaddle, absWater);
                     TestContext.Progress.WriteLine("[W1 归因] p99 超 0.10 报告线：\n" + top + "\n" + attribution);
@@ -278,8 +278,8 @@ namespace PirateCrew.WaterLab.Tests
                     return;
 
                 // 数值判据挂起（不 Assert.Fail）：donor-upwind 校正后自由海面已稳定，
-                // 残余海区结构差归「动量格式未逐指令重翻译」（见 Attribution 输出与 W1
-                // 报告遗留项）——归因交协调者，不进拟合循环。结构硬闸（finite/限幅）在上面。
+                // 残余海区结构差归「动量格式未逐指令重翻译」（见 Attribution 输出）
+                //——不进拟合循环。结构硬闸（finite/限幅）在上面。
                 string probeTrail = "\n[轨迹探针（每 10 帧）]\n" + string.Join("\n", probe);
                 string failTop = Top10Cells(absWater, to.Water, from.Ground, ours256);
                 TestContext.Progress.WriteLine("[W1] 数值判据挂起（p99=" + p99.ToString("F4")
@@ -293,8 +293,8 @@ namespace PirateCrew.WaterLab.Tests
         }
 
         // ==================================================================
-        // 旧用例（信息性）：dump1 → [22.3 s] → dump2。相位/权重真值均缺时代的
-        // 判据性 FAIL 已退役（W1 主判移交同相 A 组）；保留跑数供对照。
+        // 信息性用例：dump1 → [22.3 s] → dump2。相位/权重真值不可恢复，
+        // 此用例保留跑数供对照，不作门禁。
         // ==================================================================
 
         [Test]
@@ -322,8 +322,8 @@ namespace PirateCrew.WaterLab.Tests
                 var floor = (float[])ground.Clone();
                 WaterLabRules.BlurFloor(floor, SimRes, WaterLabRules.FloorBlurIterations);
 
-                // 旧假设的权重场：初始淹没满耦代理（Rules.CouplingWeightAt，退役语义）——
-                // 本用例的已知判据性偏差主体（B2 §7：满耦把海区硬钉潮位目标）
+                // 本用例的权重场：初始淹没满耦代理（Rules.CouplingWeightAt）——
+                // 已知判据性偏差主体（B2 §7：满耦把海区硬钉潮位目标）
                 var weights = new float[n];
                 for (int i = 0; i < n; i++)
                     weights[i] = WaterLabRules.CouplingWeightAt(ground[i]) / WaterLabRules.CouplingWeightMax;
@@ -375,8 +375,8 @@ namespace PirateCrew.WaterLab.Tests
                 AppendStrata(sb, "干区(g1>1.3) ", strataDry, absWater, baseline);
 
                 TestContext.Progress.WriteLine(sb.ToString());
-                // 判据性断言已退役：满耦代理 + 相位盲猜下的超差是 W1 前已定案的预期行为
-                //（L1 首轮报告），不再 Assert.Fail——硬门禁在同相 A 组用例。
+                // 不作判据性断言：满耦代理 + 相位盲猜下的超差是预期行为，
+                // 硬门禁在同相 A 组用例。
             }
             finally
             {
@@ -502,10 +502,10 @@ namespace PirateCrew.WaterLab.Tests
             simElapsed = simTime;
         }
 
-        /// <summary>compute SurfaceUpdate 的 CPU 镜像（W1 B2 语义，逐式一致）：
+        /// <summary>compute SurfaceUpdate 的 CPU 镜像（B2 语义，逐式一致）：
         /// target = max(SeaLevel + clamp(amp·sin(playTime), −0.5, +∞) − floor, 0.05)；
         /// `h += w·(target−h)`（w = 权重/15，每帧一次不乘 dt）。
-        /// 【干滩渗透项已删（L3-water-attrib §3#4：原作无此机制）——镜像同步删，L1 差分口径保持一致】</summary>
+        /// 【干滩渗透项不实现（L3-water-attrib §3#4：原作无此机制）——镜像与 L1 差分口径保持一致】</summary>
         static void UpdateSurface(float[] h, float[] ground, float[] floor, float[] weights,
             float playTime, float dtFrame)
         {

@@ -7,8 +7,8 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 场景资产**总清单生成器**（糖豆人式资产架构，任务书阶段 C「命名统一」）：
-    /// 扫描 <c>Assets/Art/Models/</c> 全树（SceneKit 烘焙件 + WorldKit 八图件），
+    /// 场景资产**总清单生成器**（糖豆人式资产架构）：
+    /// 扫描 <c>Assets/Art/Models/</c> 全树（SceneKit 场景件），
     /// 按「程序化 = 配方 + 种子 / 手作 = Blender 脚本路径」登记每件资产的上游，
     /// 落一份 <c>scene-assets.json</c>——一份 manifest 覆盖全部场景资产。
     ///
@@ -47,39 +47,20 @@ namespace PirateCrew.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/CloudField.prefab", Origin = "programmatic",
                 Source = "PixelartLevelPilotSetup 的像素试点云场样件（LowpolyStageBuilder.BuildCloudField, Seed=26091401）" },
             new UpstreamEntry { PathInModels = "SceneKit/Baked", Origin = "programmatic",
-                Source = "SceneArtBaker 烘焙网格资产（被同目录 prefab 引用，不单独摆放）" },
+                Source = "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
 
             // ---- SceneKit：第 1 关云场岛体（C# 程序化几何的 Blender 忠实翻译，观感与 C# 版一致）----
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/islands/translate_cloudfield.py（Blender 无头，CloudFieldGeometry 的忠实翻译）" },
+                Source = "tools/blender/scene/cloudsea/assemble_cloudsea.py（Blender 无头总装；件 prefab 由 CloudSeaAssetBaker 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.prefab", Origin = "generated",
+                Source = "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
 
             // ---- SceneKit：Blender 手作主件（§19 样板）----
             new UpstreamEntry { PathInModels = "SceneKit/Flagship.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
             new UpstreamEntry { PathInModels = "SceneKit/Dock.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
-            new UpstreamEntry { PathInModels = "SceneKit/ChemPlant.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/assemble_chemplant.py（六件并行 kit 总装；历史件）" },
-            new UpstreamEntry { PathInModels = "SceneKit/ChemPlantMerged.fbx", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/assemble_chemplant_merged.py（两关合并版总装）" },
-
-            // ---- WorldKit：化工厂分件（同 chemplant kit 的单件导出）----
-            new UpstreamEntry { PathInModels = "WorldKit/ChemPlant", Origin = "handmade",
-                Source = "tools/blender/scene/chemplant/（Blender 无头，style_tokens.py 统一风格）" },
-
-            // ---- WorldKit：四组 Blender 无头批量建模（M4，风格参数 style_tokens.py）----
-            new UpstreamEntry { PathInModels = "WorldKit/Archipelago", Origin = "handmade",
-                Source = "tools/blender/scene/archipelago/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Props", Origin = "handmade",
-                Source = "tools/blender/scene/props/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Marine", Origin = "handmade",
-                Source = "tools/blender/scene/marine/（Blender 无头批量，style_tokens.py 统一风格）" },
-            new UpstreamEntry { PathInModels = "WorldKit/Horizon", Origin = "handmade",
-                Source = "tools/blender/scene/horizon/（Blender 无头批量，style_tokens.py 统一风格）" },
         };
-
-        /// <summary>standable 站面 manifest（GENERATED 文件，独立于 FBX 本体登记）。</summary>
-        const string StandableSource = "tools/blender/scene/sync_standables.py（GENERATED，勿手改）";
 
         [MenuItem("PirateCrew/烘焙/场景资产总清单")]
         public static void BuildAll()
@@ -149,16 +130,9 @@ namespace PirateCrew.EditorTools
                 Collect(sub.Replace('\\', '/'), assets);
         }
 
-        /// <summary>最长前缀匹配上游登记表；standable.json 优先走 GENERATED 上游。</summary>
+        /// <summary>最长前缀匹配上游登记表。</summary>
         static void ResolveUpstream(string relative, out string origin, out string source)
         {
-            if (relative.EndsWith(".standable.json", System.StringComparison.Ordinal))
-            {
-                origin = "generated";
-                source = StandableSource;
-                return;
-            }
-
             UpstreamEntry best = null;
             for (int i = 0; i < Upstreams.Length; i++)
             {

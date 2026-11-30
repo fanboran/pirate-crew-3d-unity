@@ -6,7 +6,7 @@ using UnityEngine;
 namespace PirateCrew.SceneArtBake.Tests
 {
     /// <summary>
-    /// 烘焙确定性断言（糖豆人式资产架构的阶段 E 判据）：同输入两次合成，
+    /// 烘焙确定性断言（糖豆人式资产架构的判据）：同输入两次合成，
     /// 缓冲**逐顶点/逐三角一致**（bit 级）。运行时消费的是烘焙 prefab——几何源函数一旦
     /// 漂移，这里先红，资产库与代码才不会静默分叉（CI 可锁资产漂移）。
     ///
@@ -70,7 +70,7 @@ namespace PirateCrew.SceneArtBake.Tests
             int clouds = 0;
             for (int i = 0; i < placements1.Count; i++)
             {
-                if (placements1[i].Piece == ShowcasePieceId.CloudField)
+                if (placements1[i].PieceId == (int)ShowcasePieceId.CloudField)
                 {
                     clouds++;
                     Assert.AreEqual(

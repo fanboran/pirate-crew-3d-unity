@@ -8,25 +8,21 @@ using UnityEngine.UI;
 namespace PirateCrew.UI
 {
     /// <summary>
-    /// 单位管理界面（M3）：展示名册、招募状态、编成（上阵/取消），并提供「选关」「保存」「返回」入口。
-    ///
-    /// 【界面性质】本界面是 M3 新增的最小可用版。
+    /// 单位管理界面：展示名册、招募状态、编成（上阵/取消），并提供「选关」「保存」「返回」入口。
     ///
     /// 【接线约定】UI 不持有模块内部对象：
     ///   · 状态读写走 <see cref="CrewManagementApi"/>；
     ///   · 场景切换走 EventBus 切场景/返回频道（<see cref="SceneEvents.ChangeScene"/> / <see cref="SceneEvents.GoBack"/>）；
     ///   · 名册变化订阅 <see cref="CrewManagementEvents"/> 频道刷新列表。
     ///
-    /// 【本波次改造】文本 TMP 化 + 全中文（<see cref="UiStrings"/> / <see cref="UiTextRules"/>）；
-    /// 行/按钮换羊皮纸 + 木板九宫格；行字号走 <see cref="UiSkin.Font"/>（正文档）
-    ///（别名 = <see cref="UiSkin.Font.Body"/> 36：像素栅格并档后旧「双轨降档」退役，
-    /// RuntimeUiBuilder 直传渲染，字号真值 = <see cref="UiSkin.Font"/>）。
-    /// 事件契约与订阅清单不变。
+    /// 【文本与外观】文案走 <see cref="UiStrings"/> / <see cref="UiTextRules"/>（全中文）；
+    /// 行字号走 <see cref="UiSkin.Font"/> 正文档（<see cref="UiSkin.Font.Body"/>），
+    /// RuntimeUiBuilder 直传渲染，字号真值 = <see cref="UiSkin.Font"/>。
     /// </summary>
     public sealed class CrewManagementController : MonoBehaviour
     {
 
-        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（2026-09-24 紧凑档；与选关行密度一致）
+        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（与选关行密度一致）
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI summaryText;
@@ -146,7 +142,7 @@ namespace PirateCrew.UI
                     : ListItemState.Normal;
 
                 // 【list_item 口径】行 = theme list_item：**整行即命中区**（面三态就是它的按钮皮），
-                // 行内不再挂文字按钮——list_item 只有「纯色面 + 一条左对齐文本（+可选图标）」，
+                // 行内不挂文字按钮——list_item 只有「纯色面 + 一条左对齐文本（+可选图标）」，
                 // 行尾挂 44px 文字按钮是自创件（Aseprite 行内的交互件只有 timeline_box 那种小图标开关）。
                 RectTransform row = RuntimeUiBuilder.CreateRow(crewListContainer, i, RowHeight, rowState);
                 Button rowButton = RuntimeUiBuilder.RowButton(row);
@@ -267,7 +263,7 @@ namespace PirateCrew.UI
             return UiTextRules.CrewNameById(crewId);
         }
 
-        // 单位显示名 / 世界图名的本地拷贝已收编进 UiTextRules（CrewDisplayNames / MapDisplayName，
+        // 单位显示名 / 世界图名统一走 UiTextRules（CrewDisplayNames / MapDisplayName，
         // 与结算 HUD、选关同源），本类只做调用。
     }
 }

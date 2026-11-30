@@ -13,13 +13,12 @@ namespace PirateCrew.UI
     /// **唯一真相源**：烘焙期（SceneSetup / ManagementSceneSetup 经 MenuScreenPrefab）用本类
     /// 建树、接线、烘成 <c>Assets/Prefabs/UI/*Screen.prefab</c>，场景只留实例，打开即见。
     ///
-    /// 【为什么烘焙（2026-10-26 恢复）】10-03 曾把构建搬进运行时（场景只剩引导件、加载时自建），
-    /// 代价是编辑态 Scene/Game 全空——WYSIWYG 断裂，看一眼 UI 都得进 Play。烘焙与
-    /// Battle HUD（BattleHudBuilder）同构：代码即真相，prefab 是派生产物，改 UI 重跑生成器即重烘。
+    /// 【为什么烘焙】构建搬进运行时会让编辑态 Scene/Game 全空——WYSIWYG 断裂，
+    /// 看一眼 UI 都得进 Play。烘焙与 Battle HUD（BattleHudBuilder）同构：代码即真相，
+    /// prefab 是派生产物，改 UI 重跑生成器即重烘。
     ///
     /// 【纪律与出处】全部几何/皮/字号来自 theme 直切件链（UiKit/PixelSkin/AseLayout/UiSkin），
-    /// 与原编辑器装配逐值一致——移植自 SceneSetup / ManagementSceneSetup / MenuUiBuilder 的
-    /// 对应方法，注释里的像素纪律与实拍依据原样保留。
+    /// 与 theme 声明逐值一致；注释里的像素纪律与实拍依据保留。
     ///
     /// 【接线契约】构建器只建控件不碰真实服务；返回 refs 结构由烘焙器经控制器
     /// <c>Bind</c> 序列化回写（原 [SerializeField] 字段名零改动）。
@@ -76,7 +75,7 @@ namespace PirateCrew.UI
             return text;
         }
 
-        /// <summary>令牌按钮尺寸（宽 = 标签宽 + 24 艺术像素，高 24 艺术像素；= UiSkin.Px.ButtonWidth）。</summary>
+        /// <summary>令牌按钮尺寸（宽 = 标签宽 + 8 设计格，高 24 设计格；= UiSkin.Px.ButtonWidth）。</summary>
         public static Vector2 ButtonSize(string label)
         {
             return new Vector2(UiSkin.Px.ButtonWidth(label), UiSkin.Px.Button);
@@ -135,7 +134,7 @@ namespace PirateCrew.UI
             public Button SettingsBackButton;
             public Button SettingsCloseButton;
             public Button SettingsRestoreButton;
-            /// <summary>四条音量滑条（U4 已迁现役 <see cref="SketchSlider"/>，整数 0..100 取值）。</summary>
+            /// <summary>四条音量滑条（整数 0..100 取值）。</summary>
             public SketchSlider MasterSlider;
             public SketchSlider SfxSlider;
             public SketchSlider MusicSlider;
@@ -144,8 +143,6 @@ namespace PirateCrew.UI
             public Button QualitySmoothButton;
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
-            public Button PixelScale2Button;
-            public Button PixelScaleAutoButton;
             public Button ResolutionButton;
             public GameObject QuitConfirmPanel;
             public Button QuitConfirmOkButton;
@@ -174,8 +171,8 @@ namespace PirateCrew.UI
 
             CreateBackdrop(canvas);
 
-            // 主菜单**窗体化**（执行案 §4，创始人 2026-09-25 裁决）：window_with_title 容器
-            // 装标题带 + 按钮列。几何（×1 设计格）：标题带 15 原生，带下内容顶随标题字高动态
+            // 主菜单**窗体化**：window_with_title 容器
+            // 装标题带 + 按钮列。几何（设计格）：标题带 15 原生，带下内容顶随标题字高动态
             // （EnsureWindow 量行高：12 号 → 23）；按钮高 24（参考库 OK 钮）；相邻钮间距 =
             // 上钮下切片 6 + 下钮上切片 4 = 10；下 border 6。
             RectTransform menuWindow = RuntimeUiBuilder.CreateRect("MenuWindow", canvas);
@@ -246,8 +243,6 @@ namespace PirateCrew.UI
             refs.QualitySmoothButton = settings.QualitySmoothButton;
             refs.FullscreenOnButton = settings.FullscreenOnButton;
             refs.FullscreenOffButton = settings.FullscreenOffButton;
-            refs.PixelScale2Button = settings.PixelScale2Button;
-            refs.PixelScaleAutoButton = settings.PixelScaleAutoButton;
             refs.ResolutionButton = settings.ResolutionButton;
 
             // 退出确认框（默认隐藏；theme window 直切件底板）。
@@ -424,13 +419,11 @@ namespace PirateCrew.UI
             public Button QualitySmoothButton;
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
-            public Button PixelScale2Button;
-            public Button PixelScaleAutoButton;
             public Button ResolutionButton;
         }
 
         /// <summary>
-        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 像素比例 + 分辨率 +
+        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 分辨率 +
         /// 恢复默认/返回。【接线纪律】本方法只建控件，不改任何真实设置；应用与持久化都在控制器里做。
         /// </summary>
         public static SettingsPanelResult BuildSettingsPanel(Transform canvas)
@@ -448,7 +441,7 @@ namespace PirateCrew.UI
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(426f, 386f);
+            panel.sizeDelta = new Vector2(426f, 356f);
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.SettingsTitle, hand, UiSkin.Font.Body,
                 helpButton: false, closeButton: false);
 
@@ -463,11 +456,11 @@ namespace PirateCrew.UI
                 CloseButton = settingsCloseButton,
             };
 
-            // 行容器：十行流式纵排（缝 3u）。高 277 = 2 线×13 + 8 行×28 + 9 缝×3
+            // 行容器：九行流式纵排（缝 3 设计格）。高 246 = 2 线×13 + 7 行×28 + 8 缝×3
             // （行高取偶、线行取奇——奇偶相位注释见行高常量处）。
             RectTransform rows = UiKit.CreateRect("Rows", panel);
             rows.pivot = new Vector2(0.5f, 1f);
-            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 277f), new Vector2(0f, -40f));
+            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 246f), new Vector2(0f, -40f));
             UiLayout.VBox(rows, 3, default(UiPadding));
 
             BuildSettingsGroupLabel(rows, "GroupAudio", UiStrings.SettingsGroupAudio, hand);
@@ -483,11 +476,7 @@ namespace PirateCrew.UI
             BuildSettingsRow(rows, 5, UiStrings.SettingsFieldWindowMode, hand,
                 out result.FullscreenOnButton, out result.FullscreenOffButton,
                 UiStrings.SettingsOptionFullscreen, UiStrings.SettingsOptionWindowed);
-            // 手动档只保留 2×：3×/4× 会把画布缩到设置卡装不下；大屏由自动档解析。
-            BuildSettingsRow(rows, 6, UiStrings.SettingsFieldPixelScale, hand,
-                out result.PixelScale2Button, out result.PixelScaleAutoButton,
-                UiStrings.SettingsOptionPixelScale2, UiStrings.SettingsOptionPixelScaleAuto);
-            result.ResolutionButton = BuildResolutionRow(rows, 7, UiStrings.SettingsFieldResolution, hand);
+            result.ResolutionButton = BuildResolutionRow(rows, 6, UiStrings.SettingsFieldResolution, hand);
 
             // 提示：角标档 + 三级提示字（HintText，压窗底 ≥4.5:1），放底部通带。
             TextMeshProUGUI note = CreateTextExact("SaveHint", panel, UiStrings.SettingsSaveHint,
@@ -506,11 +495,10 @@ namespace PirateCrew.UI
             return result;
         }
 
-        /// <summary>建一行「字段名 + 音量滑条」。U4 退役滑条链复用收口：旧「UGUI Slider +
-        /// SliderValueLabel 按帧补丁」链整体退役，改走现役
-        /// <see cref="Stick.SketchSlider"/>（Aseprite slider.cpp 逐函数移植——槽件/双色分区
-        /// 文本/命中盒由 <see cref="Stick.SketchSlider.Create"/> 内置）。音量按 0..100 整数
-        /// 取值（源口径），文案经 valueToText 带百分号；几何与旧链一致（右缘内缩 8、槽 186×16）。</summary>
+        /// <summary>建一行「字段名 + 音量滑条」：走 <see cref="Stick.SketchSlider"/>
+        /// （Aseprite slider.cpp 逐函数移植——槽件/双色分区文本/命中盒由
+        /// <see cref="Stick.SketchSlider.Create"/> 内置）。音量按 0..100 整数
+        /// 取值（源口径），文案经 valueToText 带百分号；几何：右缘内缩 8、槽 186×16。</summary>
         static SketchSlider BuildVolumeRow(Transform rows, int index, string field, TMP_FontAsset hand)
         {
             RectTransform row = CreateSettingsRowBackground(rows, index);
@@ -662,7 +650,7 @@ namespace PirateCrew.UI
         /// <summary>
         /// 搭通用确认弹窗（默认隐藏）：走 <see cref="UiKit.CreateModal"/> 标准模态路径——
         /// Dim 遮罩 + theme window 直切窗体皮 + 标题带 + 右上 × + 卡片高随内容。
-        /// 与战斗侧返回确认同形同数（卡宽 160 / 正文 134×20 / 缝 3u）。语义由调用方定义。
+        /// 与战斗侧返回确认同形同数（卡宽 160 / 正文 134×20 / 缝 3 设计格）。语义由调用方定义。
         /// </summary>
         public static ConfirmDialogResult BuildConfirmDialog(Transform canvas, string defaultMessage)
         {
@@ -806,7 +794,7 @@ namespace PirateCrew.UI
             RuntimeUiBuilder.SetAnchored(chapterName.rectTransform, TopCenterAnchor, new Vector2(400f, 15f),
                 new Vector2(0f, -160f));
 
-            // 章节页签行（容器保留契约；页签按钮已退役，当前只承载占位）。
+            // 章节页签行（容器保留契约；当前只承载占位，页签按钮未建）。
             RectTransform chapters = RuntimeUiBuilder.CreateRect("ChapterContainer", canvas);
             RuntimeUiBuilder.SetAnchored(chapters, TopCenterAnchor, new Vector2(173f, 15f), new Vector2(0f, -72f));
 

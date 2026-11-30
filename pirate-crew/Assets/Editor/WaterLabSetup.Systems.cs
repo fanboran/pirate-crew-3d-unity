@@ -1,6 +1,5 @@
 // WaterLabSetup 的 模拟驱动与渲染系统挂接 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using UnityEditor;
 using UnityEngine;
@@ -18,13 +17,13 @@ namespace PirateCrew.EditorTools
             var sim = go.AddComponent<WaterLabSimulation>();
             sim.computeShader = AssetDatabase.LoadAssetAtPath<ComputeShader>(ComputePath);
             sim.renderCamera = renderCamera; // 白水视锥剔除的平面来源（取景相机）
-            // ReplicaMode 接线（I7/W1）：TextAsset 引用随场景序列化，构建后同样有效；
+            // ReplicaMode 接线：TextAsset 引用随场景序列化，构建后同样有效；
             // 模拟 Awake 里加载校验，缺资产 = 回退程序剖面（判定 = 资产可加载）。
             // 权重场缺失不回退 ReplicaMode，只降级回退代理场（模拟侧显式报错）。
             sim.replicaGroundSnapshot = AssetDatabase.LoadAssetAtPath<TextAsset>(ReplicaGroundPath);
             sim.replicaWaterSnapshot = AssetDatabase.LoadAssetAtPath<TextAsset>(ReplicaWaterPath);
             sim.replicaWeights = AssetDatabase.LoadAssetAtPath<TextAsset>(ReplicaWeightsPath);
-            // D 流件2：纯沙场快照（障碍增量 = ground−sand 阈值化，B2 四统计锁）——
+            // 纯沙场快照（障碍增量 = ground−sand 阈值化，四统计锁）——
             // 缺此接线则 obstaclesMap 泵禁用（礁石/珊瑚周圈的水阻行为缺失）
             sim.replicaSandSnapshot = AssetDatabase.LoadAssetAtPath<TextAsset>(
                 "Assets/Art/WaterLabReplica/MenuSand256.bytes");
@@ -34,12 +33,12 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// I4 后处理（F 流定案：原作实际生效仅 DoF + Vignette，无 tonemap/bloom/曝光）。
-        /// DoF{focus 37.49（autofocus 每帧 raycast 回写的静止值——B 流已把机制移植为
+        /// 后处理（原作实际生效仅 DoF + Vignette，无 tonemap/bloom/曝光）。
+        /// DoF{focus 37.49（autofocus 每帧 raycast 回写的静止值——机制已移植为
         /// <see cref="WaterLabDofAutofocus"/>，37.49 保留为初始值，菜单静止场景两者等价）、
         /// aperture 1.1、focalLength 106mm、kernel VeryLarge→URP Bokeh 高档}；
         /// Vignette{intensity 0.296 其余默认}。URP postProcessing 开关在相机上启用。
-        /// AA=SMAA only（E/R 流定案：运行时无 MSAA，SMAA 全屏 pass）——B 流管线件。
+        /// AA=SMAA only（运行时无 MSAA，SMAA 全屏 pass）——管线件。
         /// </summary>
         static void EnsurePostProcess(Camera cam)
         {
@@ -47,9 +46,9 @@ namespace PirateCrew.EditorTools
             var camData = UnityEngine.Rendering.Universal.CameraExtensions
                 .GetUniversalAdditionalCameraData(cam);
             camData.renderPostProcessing = true;
-            // AA：原作运行时无 MSAA（R 定案「资产 4x 未生效」），AA=SMAA 全屏 pass
+            // AA：原作运行时无 MSAA（抓帧定案「资产 4x 未生效」），AA=SMAA 全屏 pass
             // → 相机级 antialiasing = SMAA。URP 的 quality 档原作无对照（抓帧只见
-            // pass 存在，阈值参数不可恢复）→ 取 High，登记为自推项（L2 对账如有
+            // pass 存在，阈值参数不可恢复）→ 取 High，登记为自推项（对账如有
             // 边缘锐度差再降档，不动参数先查 pass 结构）。
             camData.antialiasing =
                 UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
@@ -64,14 +63,14 @@ namespace PirateCrew.EditorTools
             var profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
             profile.name = "ReplicaPost";
             var vig = profile.Add<UnityEngine.Rendering.Universal.Vignette>(true);
-            vig.intensity.Override(0.296f);   // F 流：唯一 override 项
+            vig.intensity.Override(0.296f);   // 唯一 override 项
             var dof = profile.Add<UnityEngine.Rendering.Universal.DepthOfField>(true);
             dof.mode.Override(UnityEngine.Rendering.Universal.DepthOfFieldMode.Bokeh);
             dof.focusDistance.Override(37.49f);
             dof.aperture.Override(1.1f);
             dof.focalLength.Override(106f);   // VeryLarge 档的焦段口径（F 报告）
             vol.sharedProfile = profile;
-            // B 流：autofocus 机制移植（cs-full/CameraRig.cs：每帧 raycast 相机
+            // autofocus 机制（cs-full/CameraRig.cs：每帧 raycast 相机
             // forward 回写 focusDistance、未命中保持上次值、无平滑）。上面 37.49 的
             // Override 即初始值，Play 中被命中距离覆写——菜单静止场景两者数值等价。
             var autofocus = cam.gameObject.AddComponent<WaterLabDofAutofocus>();

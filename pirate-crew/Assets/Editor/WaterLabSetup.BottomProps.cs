@@ -1,6 +1,5 @@
 // WaterLabSetup 的 水底参照物散布与道具材质 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using UnityEngine;
 using PirateCrew.WaterLab;
@@ -9,7 +8,7 @@ namespace PirateCrew.EditorTools
 {
     public static partial class WaterLabSetup
     {
-        /// <summary>焦散采样世界尺度（1/m）：周期 = 1/此值。【I2 后仅 WaterLabProp 消费】——
+        /// <summary>焦散采样世界尺度（1/m）：周期 = 1/此值。【仅 WaterLabProp 消费】——
         /// 沙面焦散已换原作真身（Texture3D，强度链为原作字面量，见 ApplySandReplicaValues），
         /// 本仓程序焦散旋钮只剩水底参照物在用。</summary>
         const float CausticScale = 0.5f;
@@ -43,7 +42,7 @@ namespace PirateCrew.EditorTools
             gravel.SetParent(beach.transform, false);
 
             // 深色水底参照物是「透明感」的载体：参考图水底是密集的大丛海草/珊瑚，
-            // 旧版 80 件 0.1–0.8 m 散石在画面里只占 <2% 像素，读不出水深。
+            // 80 件 0.1–0.8 m 的散石在画面里只占 <2% 像素，读不出水深。
             // 【色板依据】原作水底装饰是 Imposter 图集（实测不透明像均色）：
             // 橙褐脑珊瑚 (0.687,0.440,0.128)、粉珊瑚 (0.740,0.521,0.445)、
             // 灰绿生菜珊瑚 (0.610,0.560,0.431)、海带 (0.678,0.526,0.221)、
@@ -109,9 +108,9 @@ namespace PirateCrew.EditorTools
 
             var rnd = new System.Random(20261020); // 确定性：每次重建同一散布
 
-            // 【I7】散布域与干湿判据参数化：散布范围按域比例缩放（旧 64 m 取景设计值 ×s，
-            // 回退模式 s=1 数值不变、ReplicaMode 收进 30 m 网格内）；干湿判据统一改成
-            // 海平面相对量（SeaLevel 切 1.0 后旧的绝对高程判据会把整场读成"干的"）。
+            // 【散布域与干湿判据】散布范围按域比例缩放（64 m 取景设计值 ×s，
+            // 回退模式 s=1 数值不变、ReplicaMode 收进 30 m 网格内）；干湿判据用海平面相对量
+            //（SeaLevel 不为 0 时，绝对高程判据会把整场读成"干的"）。
             float s = WaterLabRules.DomainSize / 64f;
             float zSpan = 28f * s;
             float sea = WaterLabRules.SeaLevel;
@@ -142,7 +141,7 @@ namespace PirateCrew.EditorTools
             int rockCount = 0;
             for (int attempt = 0; attempt < 2400 && rockCount < 90; attempt++)
             {
-                // 礁石只撒在可见的浅/中水带；旧版撒到深水，62 块落在 1.5–2.4 m，
+                // 礁石只撒在可见的浅/中水带；撒到深水时 62 块会落在 1.5–2.4 m，
                 // 水下只剩一团团黑斑。
                 float x = Mathf.Lerp(-14f * s, 12f * s, (float)rnd.NextDouble());
                 float z = Mathf.Lerp(-zSpan, zSpan, (float)rnd.NextDouble());
@@ -151,8 +150,8 @@ namespace PirateCrew.EditorTools
 
                 // 尺寸按当地水深封顶：露出水面就不是「水底参照物」了
                 float depth = sea - h;
-                // 原作礁石多为 0.2–1.5 m 直径；旧上限 1.30 是半径，直径到 2.6 m，
-                // 在画面里就是一团大黑块。缩到 0.75 半径并抬到半埋高度，露出礁石轮廓。
+                // 原作礁石多为 0.2–1.5 m 直径；上限取 0.75 半径（1.30 半径对应 2.6 m 直径，
+                // 在画面里就是一团大黑块），并抬到半埋高度，露出礁石轮廓。
                 float size = Mathf.Min(Mathf.Lerp(0.08f, 0.75f, (float)rnd.NextDouble()), depth * 0.80f);
                 if (size < 0.08f) continue;
                 var go = NewProp($"Rock_{rockCount}", rocks, rockShapes[rnd.Next(rockShapes.Length)],
@@ -322,12 +321,9 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// C 流入口（§4b 批次并行开发中，入口名由任务板固定为
-        /// <c>WaterLabScatterSetup.EnsureScatter()</c>）：海底散布恢复件——礁石/卵石/
-        /// 贝壳/海星实体网格 + loose 群簇分布 + Gravel 粒子。C 流文件
-        /// （Assets/Editor/WaterLabScatterSetup.cs）落地与否由反射判定：缺失/入口
-        /// 不符则 Log 跳过、**不断本工程编译**；C 流合入后本调用自动接通（同程序集
-        /// 反射，每次装配一次查找，成本可忽略）。C 流收口后可替换为直接调用。
+        /// 海底散布恢复件（入口 <c>WaterLabScatterSetup.EnsureScatter()</c>）：礁石/卵石/
+        /// 贝壳/海星实体网格 + loose 群簇分布 + Gravel 粒子。类型缺失/入口不符则 Log
+        /// 跳过、**不断本工程编译**（同程序集反射，每次装配一次查找，成本可忽略）。
         /// </summary>
         static void EnsureScatter()
         {

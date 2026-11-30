@@ -28,14 +28,14 @@ namespace PirateCrew.EditorTools
     ///   ③ 顺带把 Minimaps 目录下已有 PNG 的纹理导入参数校到位（点采样/无 mipmap/不压缩），
     ///     并登记顶视平色 shader 进 Always Included（<see cref="ArtGate"/>，幂等）。
     ///
-    /// 【为什么单独一个脚本】小地图是 M2 之后追加的功能，而「其它 Editor 脚本」由协调者/其它 agent
-    /// 管理，不能改 <c>BattleSceneSetup.cs</c>；本脚本复用它的代码模式
-    /// （SerializedObject 写私有 <c>[SerializeField]</c>、不手写 .unity YAML）。
+    /// 【为什么单独一个脚本】复用 <c>BattleSceneSetup.cs</c> 的代码模式
+    /// （SerializedObject 写私有 <c>[SerializeField]</c>、不手写 .unity YAML），
+    /// 把接线与场景装配分开。
     ///
     /// 【幂等】面板按名复用；已存在的只补缺失组件并重写引用，不重复创建。
     /// 【职责边界】本脚本**只接线**（BattleMinimap 的引用字段），
     ///   面板的位置/尺寸/外框归 <see cref="BattleUiTheme"/> / <see cref="BattleHudBuilder"/>；
-    ///   只有面板缺失时才兜底建一个同款窗体，避免覆盖 UI 波次的样式。
+    ///   只有面板缺失时才兜底建一个同款窗体，避免覆盖 UI 主题的样式。
     /// </summary>
     public static class HudMinimapSceneSetup
     {

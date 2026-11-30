@@ -67,7 +67,7 @@ namespace PirateCrew.UI
         float _dotLayerWidthForSize = -1f;
         /// <summary>TryBuild 未收敛时的重试簿记：隔 <see cref="BuildRetryIntervalFrames"/> 帧试一次，
         /// 连续 <see cref="BuildRetryMaxAttempts"/> 次仍建不出（如单位根没接线）就放弃 + 警告一次，
-        /// 不再每帧全树扫描。</summary>
+        /// 避免每帧全树扫描。</summary>
         int _buildRetryFrameCounter;
         int _buildRetryAttempts;
         bool _buildAbandoned;
@@ -132,7 +132,7 @@ namespace PirateCrew.UI
         /// <see cref="LevelSourceResolver.Resolve"/> 与 BattleController.Awake 是同一解析口
         /// （命令行覆盖 > 待战内容 > 兜底关），Start 时调用与 Awake 同值。
         /// 取景参数优先读出图随 PNG 落盘的 <see cref="TopViewFrame"/>（内容包围盒实测，
-        /// 点位与底图严格同源）；缺失（旧图/未跑出图）时回落「场地矩形」口径。
+        /// 点位与底图严格同源）；缺失（底图未跑出）时回落「场地矩形」口径。
         /// </summary>
         void ApplyLevelContext()
         {
@@ -186,7 +186,7 @@ namespace PirateCrew.UI
             if (!_built)
             {
                 // 万一时序变化（例如单位在延迟一帧后生成），限频重试：60 帧一次，
-                // 连续多次仍建不出（多为单位根没接线）就放弃 + 警告一次，不再每帧全树扫描。
+                // 连续多次仍建不出（多为单位根没接线）就放弃 + 警告一次，避免每帧全树扫描。
                 if (_buildAbandoned)
                     return;
                 _buildRetryFrameCounter++;

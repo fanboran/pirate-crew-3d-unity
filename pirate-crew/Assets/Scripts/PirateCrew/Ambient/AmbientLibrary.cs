@@ -129,17 +129,14 @@ namespace PirateCrew.Ambient
     ///
     /// 【材质分工（像素化路径）】生物/道具/灯笼/风摆模板一律走**像素化物体 shader**
     /// （配方唯一来源 = <see cref="PixelartMaterialFactory"/>，色带/描边发生在低分辨率域着色趟里，
-    /// 材质不再携带描边壳与 PBR 参数）；远景海鸟剪影 → URP/Unlit 不透明深灰（无光照，纯剪影）。
-    /// 旧的反壳描边（PirateOutline）、PBR 表面（PirateSurface）、顶点风摆（Ambient/Wind）与
-    /// 加法辉光（Ambient/Glow）建材质路径已随 PBR 根除退役——Wind/Glow 的 shader 本体由清扫波删除。
+    /// 材质不携带描边壳与 PBR 参数）；远景海鸟剪影 → URP/Unlit 不透明深灰（无光照，纯剪影）。
     /// 生物三档基色全部标【提案】：美术风格指南只规定"环境去饱和、角色高饱和"，
     /// 未给海鸥/螃蟹/鱼的色值；这里取低饱和自然色，保证不与阵营红蓝抢注意。
     /// </summary>
     public sealed class AmbientMaterialSet
     {
         // ---- shader 名（集中一处，避免散落魔法字符串）----
-        // 【PirateOutline 的 shader 仍被单位描边链使用，常量保留；PirateSurface 常量已随
-        //   PBR 根除清扫波删除（shader 本体同步退役）】
+        // 【PirateOutline 的 shader 仍被单位描边链使用，故保留此常量】
         public const string OutlineShaderName = "PirateCrew/PirateOutline";
         public const string UnlitShaderName = "Universal Render Pipeline/Unlit";
 
@@ -192,8 +189,7 @@ namespace PirateCrew.Ambient
             Post = CreatePixel("Ambient_Post", PostHex);
             CorkFloat = CreatePixel("Ambient_CorkFloat", CorkHex);
 
-            // ---- 灯笼（金属壳 + 发光芯同走本路径；加法辉光随旧 Glow shader 退役，
-            //      构包里的观感与此一致——旧链下 Glow shader 本就被剥离成 Unlit 回落）----
+            // ---- 灯笼（金属壳 + 发光芯同走本路径）----
             LanternMetal = CreatePixel("Ambient_LanternMetal", LanternMetalHex);
             LanternCore = CreatePixel("Ambient_LanternCore", AmbientTimeOfDayCatalog.Hex(LanternCoreHex));
             LanternGlow = CreatePixel("Ambient_LanternGlow", AmbientTimeOfDayCatalog.Hex(LanternGlowHex));
@@ -201,7 +197,7 @@ namespace PirateCrew.Ambient
             // ---- 远景剪影 ----
             DistantBird = CreateUnlit("Ambient_DistantBird", DistantBirdHex, 1f);
 
-            // ---- 燕尾旗绳布料（像素平色；植被/旗帜风摆线已随 2026-10-23 裁决删除）----
+            // ---- 燕尾旗绳布料（像素平色）----
             WindCloth = CreatePixel("Ambient_WindCloth", PennantHex);
         }
 

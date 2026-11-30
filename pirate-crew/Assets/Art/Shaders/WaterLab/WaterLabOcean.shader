@@ -1,5 +1,5 @@
 // ============================================================================
-// WaterLabOcean.shader —— Lit/Water 像素级移植正身（I1，编译器式逐指令翻译）。
+// WaterLabOcean.shader —— Lit/Water 像素级移植正身（编译器式逐指令翻译）。
 //
 // 【移植基准】external/sandcastle-ref/rt/reports/C-water-map.md（VS@246 107 指令 +
 //   PS@8682 119 指令逐指令表 + 偏差清单 D1–D16）与 C-water.hlsl（直译底稿）；
@@ -15,7 +15,7 @@
 //   细节法线 = ±0.25 双偏移 @×0.20 两采样 tri 混合 → y=sqrt 重建；
 //   N = normalize(细节法线 + VS 字节坡度法线)；
 //   折射 UV = 屏幕UV + (N.x, N.z×aspect)×0.0121，深度安全门（背景更近→不偏移）；
-//   T = exp(−8.65617·σ·dist)×waterColor，**σ≡0（A 流定案）→ T≡waterColor**；
+//   T = exp2(−8.65617·σ·dist)×waterColor（exp2 语义 = e^(−6σd)；σ = cb0[132] R 抓帧真值）；
 //   base = bg×T×(0.9 + 0.2·NdotV⁶)；
 //   col  = lerp(base, 散射色, (1−NdotV)⁵ × min(sh+0.25,1) × 0.75)；
 //   col += 太阳色 × pow(NdotH,1500) × (1−NdotV)⁴（不乘阴影）；
@@ -25,26 +25,12 @@
 //   恒等）；坡度法线 = 自格 GB 反解（×2−1，y=sqrt 重建）；流 = 恒(−4,−4)（死通道）；
 //   可见水深 = 自格可见水柱（供 PS clip/α）。
 //
-// 【本版相对旧版的删除清单（自造项坐实，C 表 §6 D1–D12/D15）】
-//   * 散射权重方向：旧 NdotV⁵ 系反向（D1），改 (1−NdotV)⁵——旧文件头
-//     "与原作反汇编一致"的断言错误；
-//   * 镜面乘子：旧 spec×阴影 系误读（D2，寄存器活性链：r1.w 在 PS L131 被覆写为
-//     (1−NdotV)⁴ 后于 L156 消费），改 (1−NdotV)⁴ 且不乘阴影；
-//   * 天空反射整段、GI 兜底整段（D3/D4，原作 PS 无此二项）；
-//   * _ScatterStrength 显示域旋钮（D11，其存在是 D1 反向后硬压的补偿）；
-//   * detailFade 距离淡出与旧"双尺度相加"细节法线机制（D6，原作是单相位驱动、
-//     双偏移、波形混合）；
-//   * sunDir 兜底常量（D15，模拟侧 PublishSunDir 恒发非零向量）；
-//   * _WaterLabOceanDebug 诊断分格块（D15 设施，复刻验收不需要）。
-//   吸收 σ 反定标值 (5.6,1.94,0.35)/m 一并作废（A 流 §5：σ≡0 定案，旧三锚点
-//   系对 tonemap/沙侧缺项的补偿拟合）。
-//
 // 【遗留 TODO】
 //   * 渲染状态：Blend/ZWrite/ZTest 不在 DXBC blob（C 表 §4 缺口）；PS 输出
 //     α=saturate(depth×100) 暗示原作可能混合——暂保持现行 Transparent+10/ZWrite On/
-//     无 Blend，集成时按抓帧定。
+//     SrcAlpha 混合，集成时按抓帧定。
 //   * 原作 h 的"次加数"字段（u2 高 8bit + u3 bit8-23，VS L54-62）：打包端在原作
-//     compute（E 流域），我方 RT 为浮点 η 无对应字段——暂用我方 η 全精度，见 VS 注。
+//     compute，我方 RT 为浮点 η 无对应字段——暂用我方 η 全精度，见 VS 注。
 //   * cb1[0].x 双解读（refractionFactor 材质槽 vs ObjectToWorld m00）：值同为
 //     0.0121，抓帧终证时读 PS cb1[0].x 实测闭（见折射段注）。
 // ============================================================================
@@ -54,8 +40,8 @@ Shader "PirateCrew/WaterLab/Ocean"
     Properties
     {
         // 细节法线（唯一材质属性，Setup 材质序列化绑定用）：
-        // 原作 t3 = WaterNormal2D 1024²（交接档 §3），通道 = .rg 法线 xy（×2−1 解码）、
-        // .b 相位（PS L43-44）；已接原作提取贴图（WaterNormal2D_Ref.png，r98）。
+        // 原作 t3 = WaterNormal2D 1024²，通道 = .rg 法线 xy（×2−1 解码）、
+        // .b 相位（PS L43-44）；已接原作提取贴图（WaterNormal2D_Ref.png）。
         _WaterLabDetailNormal   ("细节法线", 2D) = "gray" {}
     }
 
@@ -75,12 +61,12 @@ Shader "PirateCrew/WaterLab/Ocean"
             Tags { "LightMode" = "UniversalForward" }
 
             // 【渲染状态 TODO】原作 Blend/ZWrite 在 ShaderLab 序列化（blob 外，C 表 §4）；
-            // 暂保持现行（透明调度位 + ZWrite On + 无 Blend），集成时按抓帧定。
+            // 暂保持现行（透明调度位 + ZWrite On + SrcAlpha 混合），集成时按抓帧定。
             Cull Back
             ZWrite On
             // R 流 draw 3093 管线状态实锤：depthEnable=True/depthWrites=True +
             // Blend SRC_ALPHA/INV_SRC_ALPHA（L2-run α 通道逐位闭合的模型）——半透明
-            // 混合 + 深度写并存（单层水面自遮挡由相机侧不发生；I1 TODO② 关闭）。
+            // 混合 + 深度写并存（单层水面自遮挡由相机侧不发生）。
             Blend SrcAlpha OneMinusSrcAlpha
 
             HLSLPROGRAM
@@ -189,9 +175,9 @@ Shader "PirateCrew/WaterLab/Ocean"
                     //                + ((u2>>24 | u3&0x00FFFF00)&0xFFFFFF)·1e−6
                     // （24bit 主高度 + u2/u3 跨字段的"次加数"，VS L54-62）；
                     // 我方 RT 直接存浮点 η（= ground + max(h−0.05,0)，半精度无量化）。
-                    // TODO(次加数)：原作次加数的打包端在其 compute（E 流域），字段语义
+                    // TODO(次加数)：原作次加数的打包端在其 compute，字段语义
                     // 未定；我方浮点 η 已含全精度，无对应拆分——暂用我方 η，
-                    // L2 抓帧对账时若发现高度口径差再回此对齐。
+                    // 抓帧对账时若发现高度口径差再回此对齐。
                     int iyS = max(iy - 1, 0);            // VS L48-49 南邻钳位
                     int iyN = min(iy + 1, (int)res - 1); // VS L50 北邻钳位
                     float hS = LoadEta(int2(ix, iyS));   // VS L52 南格加载
@@ -221,8 +207,8 @@ Shader "PirateCrew/WaterLab/Ocean"
                     // --- VS L107/L113：可见水深 = max(h − 0.05, 0) ---
                     // 原作从自格 u2 纯水柱量解出（无需地面）；我方 RT 的 R 是 η（内含地面），
                     // 需与地面配对相减消去：visibleDepth = η − ground。配对口径 = 同点双线性
-                    // （r98 基线行为不变：逐顶点自洽对，水线平滑；逐格 Load 版属严格
-                    // own-cell 语义，待 L2 抓帧对账后再定）。地面 R 编码同 η 式 (g+3)/5
+                    // （逐顶点自洽对，水线平滑；逐格 Load 版属严格
+                    // own-cell 语义，待抓帧对账后再定）。地面 R 编码同 η 式 (g+3)/5
                     // （WaterLabSimulation.CreateBuffers 上传端同式）。
                     float eta = SAMPLE_TEXTURE2D_LOD(_WaterLabHeightTex,
                         sampler_WaterLabHeightTex, uv, 0).r * 5.0 - 1.0;
@@ -297,7 +283,7 @@ Shader "PirateCrew/WaterLab/Ocean"
                 float2 baseUV = IN.screenPos.xy / IN.screenPos.w;   // L85-88（D14：ComputeScreenPos）
                 // 偏移 v 分量反号（L2-ours §4 unity_flipped 包 GPU 判别：ComputeScreenPos 给
                 // GL 式 v 上行，原作存储坐标 v 下行 ⇒ dv=−d(py)/H；literal 直代包被 GPU 否决
-                // p50 0.384 vs 0.0422）。L3 rt0 差分复核此约定。
+                // p50 0.384 vs 0.0422）。rt0 差分复核此约定。
                 float2 refrUV = baseUV + N.xz * _WaterLabRefractionFactor * float2(1.0, -aspect);
 
                 // --- PS L91-99：深度安全门（背景比水面近 → 回退不偏移；正面一致项） ---
@@ -309,18 +295,15 @@ Shader "PirateCrew/WaterLab/Ocean"
                 // --- PS L104：折射底色（t1 ≡ URP _CameraOpaqueTexture 语义） ---
                 float3 bg = SampleSceneColor(finalUV);
 
-                // --- PS L100-115：透射（σ≡0 折叠，数学恒等非近似） ---
+                // --- PS L100-115：透射 ---
                 // 原作：T = exp(−8.65617·σ·dist)×waterColor，dist 由 invVP 重建折射点
                 // 世界坐标后取 |refPoint − wpos|（真水下光程，L100-110）。
-                // 【A 流定案】σ=cb0[132] 无任何上传者 → ≡(0,0,0) → exp 项恒 1、dist 成
-                // 死变量 → T ≡ waterColor，整段 invVP 重建折叠。
-                // 恢复条件：抓帧终证 σ≠0（A-sigma §6 路线①）时，按 C-water.hlsl
-                // L248-255 的正身恢复整段（含 8.65617 字面量）。
-                // 真身恢复（R 流抓帧终证 σ≠0）：T = exp2(−8.65617·σ·dist)×waterColor
-                //（exp2 语义 = e^(−6σd)，X 流）；dist = invVP 重建折射点世界坐标的水下光程。
+                // σ = cb0[132] R 抓帧真值 (0.9930,0.1754,0.0558)：T = exp2(−8.65617·σ·dist)
+                // ×waterColor（exp2 语义 = e^(−6σd)，X-exp2.md）；
+                // dist = invVP 重建折射点世界坐标的水下光程。
                 // 原作 L100-110：clipP = InvVP·(ndc.x, −ndc.y, **rawDepth(finalUV)**, 1)，w 除回世界。
                 // 深度用 finalUV 处的原始设备深度（L103-105 第三行乘的就是 depth 采样值，
-                // 不是线性视深——r100 首版传 bgEye 致 30% 黑的根因）。
+                // 不是线性视深——传 bgEye 会致 30% 黑）。
                 float rawAtFinal = SampleSceneDepth(finalUV);
                 float3 refrPointW = ComputeWorldSpacePosition(finalUV, rawAtFinal, UNITY_MATRIX_I_VP);
                 float dist = distance(refrPointW, wpos);
@@ -355,7 +338,7 @@ Shader "PirateCrew/WaterLab/Ocean"
                 col += _WaterLabSunColor.rgb * spec * (om2 * om2);   // L155-156，(1−NdotV)⁴ 不乘阴影
 
                 // --- PS L157：α = saturate(可见水深 × 100) ---
-                // 无 Blend 下 α 仅写入 RT alpha 通道；混合状态 TODO（文件头），集成时按抓帧定。
+                // α 参与本 Pass 的 SrcAlpha 混合（渲染状态见 Pass 头）。
                 return float4(col, saturate(IN.visibleDepth * 100.0));
             }
             ENDHLSL

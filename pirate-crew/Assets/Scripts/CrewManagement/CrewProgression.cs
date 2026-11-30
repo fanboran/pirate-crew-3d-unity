@@ -4,7 +4,7 @@ namespace PirateCrew.CrewManagement
     /// 单位经验账本（每个单位 id → 累计经验）。纯 C#，无头验证台可断言。
     ///
     /// 【定位】**仅作存档兼容保留**：单位没有经验/等级/成长系统（用户口径），
-    ///   本类不再有升级曲线与经验发放；运行时既不写入也不读出等级，
+    ///   本类没有升级曲线与经验发放；运行时既不写入也不读出等级，
     ///   只在 <see cref="CrewManagementSaveCodec"/> 存/读档时原样搬运（旧档兼容，字段不删）。
     /// </summary>
     public sealed class CrewProgression

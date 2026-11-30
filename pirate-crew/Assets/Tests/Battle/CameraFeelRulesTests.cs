@@ -5,13 +5,13 @@ using UnityEngine;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="CameraFeelRules"/> 纯逻辑测试（可在无头验证台跑，不碰 MonoBehaviour/Cinemachine）。
+    /// <see cref="CameraFeelRules"/> 纯逻辑测试（可在无头验证台跑，不碰 MonoBehaviour）。
     ///
     /// 覆盖：
     ///   · 震屏强度随"距离/爆炸半径"的衰减形状（借 §5.3 falloff）、递减包络、位移/滚转采样边界；
     ///   · 聚焦速率与"90% 到位时长"的反推、FOV 推近曲线、旁观 FOV；
     ///   · 落水下压曲线；
-    ///   · 跟随状态机全部迁移（含 FocusRequested 最高优先级、超时/TargetLost 回焦）；
+    ///   · 跟随状态机（超时/TargetLost 回焦）；
     ///   · 顿帧安全上限（时长 ≤2 帧 @25fps、timeScale 下限 0.05、对局结束/他人占用 timeScale 时不施加）。
     /// </summary>
     [TestFixture]
@@ -310,16 +310,13 @@ namespace PirateCrew.Battle.Tests
                     targetActive: false, elapsedInState: 0.35f, timings: Timings));
         }
 
-        [TestCase(CameraFollowState.None)]
-        [TestCase(CameraFollowState.FollowProjectile)]
-        [TestCase(CameraFollowState.DetonationHold)]
-        [TestCase(CameraFollowState.ReturnToFocus)]
-        public void Follow_FocusRequested_AlwaysCancels(CameraFollowState state)
+        [Test]
+        public void Follow_TriggerSet_HasNoAutoFocusSource()
         {
-            // 外部聚焦（回合开始/选中角色）优先级最高：任何时候都立即取消跟随。
-            Assert.AreEqual(CameraFollowState.None,
-                CameraFeelRules.Advance(state, CameraFollowTrigger.FocusRequested,
-                    targetActive: true, elapsedInState: 0f, timings: Timings));
+            // 自动聚焦（回合开始 / 点选单位）已删除：「居中」是显式请求且不打断跟随演出，
+            // 跟随状态机的触发源只剩弹体/被抛角色自身生命周期。
+            Assert.IsFalse(System.Enum.IsDefined(typeof(CameraFollowTrigger), 4),
+                "CameraFollowTrigger 不应再有外部聚焦触发源");
         }
 
         [Test]
@@ -397,35 +394,32 @@ namespace PirateCrew.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // 默认机位档位（等距像素卡通 · 正交口径，创始人裁决 2026-09-22/23：
-        //   正交投影 + 整数 OrthoSize + 俯角统一 30°；两档取景制（2026-10-05 走查反馈）下
-        //   近景 = 基准档、远景 = 全景档，Tab/滚轮切换——连续无级缩放仍退役）。
+        // 默认机位档位（等距像素卡通 · 正交口径：
+        //   正交投影 + 整数 OrthoSize + 俯角统一 30°；两档取景制下
+        //   近景 = 基准档、远景 = 全景档，Tab/滚轮切换）。
         //   这些是 CameraFraming 的 public const 常量/纯函数，无需实例化 MonoBehaviour。
-        //   旧透视档位与连续滚轮缩放（MinOrthoSize/MaxOrthoSize/OrthoZoomStep）已随
-        //   2026-09-23 裁决退役，相关断言一并移除；M4 全景档语义转写为 size 档（span × 0.3）。
         // ------------------------------------------------------------------
 
         [Test]
-        public void CloseUpPreset_IsTheNearFramingTier()
+        public void CloseUpPreset_IsFramingLogicOnly()
         {
-            // 【2026-10-26 角色高度 ×1.42 / 双部件轴重合】唯一恒定档 = 11.25
-            // （1080p·2× 等效，可见 22.5 m）；WorldPerPixel = 1/24 = 1m/24 艺术像素。
-            Assert.AreEqual(11.25f, CameraFraming.CloseUpOrthoSize, 1e-3f, "恒定档 = 可见 22.5 m（1080p·2× 等效）");
-            Assert.AreEqual(22.5f, CameraFraming.CloseUpOrthoSize * 2f, 1e-4f, "可见高度 = 2 × OrthoSize");
-            Assert.AreEqual(0.0416667f, CameraFraming.WorldPerPixel, 1e-6f,
-                "像素密度常量 = 1m / 24 艺术像素（身 16px/头 14px 同对称于交界线 480.0 ⇒ 轴重合）");
-            Assert.AreEqual(540f * CameraFraming.WorldPerPixel / 2f, CameraFraming.CloseUpOrthoSize, 1e-4f,
-                "CloseUpOrthoSize = 1080p·2× 下按 WorldPerPixel 反推的正交半高");
+            // CloseUpOrthoSize 保留为取景/逻辑量（数值不动）；实际渲染可见高度以 rig 为准：
+            // 960×540 画布 × 1/36 米 = 15 米（正交半高 7.5）。
+            Assert.AreEqual(11.25f, CameraFraming.CloseUpOrthoSize, 1e-3f, "取景/逻辑档数值不动");
+            Assert.AreEqual(22.5f, CameraFraming.CloseUpOrthoSize * 2f, 1e-4f, "逻辑可见高度 = 2 × OrthoSize");
+            Assert.AreEqual(1f / 36f, PixelScaleContract.ArtPixelMeters, 1e-7f,
+                "渲染真值：每艺术像素 1/36 米");
+            Assert.AreEqual(15f, PixelScaleContract.VisibleMetersForCanvas(540), 1e-5f,
+                "2× 画布 540 行 = 可见 15 米（不是逻辑量的 22.5 米）");
         }
 
         [Test]
         public void OrthographicPreset_UsesFixed30DegreesAndBakingDistance()
         {
-            // 等距轴测：俯角锁 30°（不再随档位插值，方位角另由右键环绕自由旋转）；
+            // 等距轴测：俯角锁 30°（不随档位插值，方位角另由右键环绕自由旋转）；
             // 机位距离恒 30（只定机位，不表达视野）；
-            // 全场档 size 17 = 旧透视全场档（距离 30 + FOV 60 → 等效半高 30×tan30° ≈ 17.3）取整。
-            // 【创始人 2026-09-22 裁决】游戏内俯角 = 出图俯角 30°（sin=0.5 → 规则像素阶梯）；
-            // 旧的"真等距 35.264°"（2026-09-21）已废。
+            // 全场档 size 17 = 距离 30 + FOV 60 → 等效半高 30×tan30° ≈ 17.3 取整。
+            // 【俯角口径】游戏内俯角 = 出图俯角 30°（sin=0.5 → 规则像素阶梯）；真等距 35.264° 不采用。
             Assert.AreEqual(30f, CameraFraming.BasePitchDegrees, 1e-3f);
             Assert.AreEqual(30f, CameraFraming.BaseDistance, 1e-4f);
             Assert.AreEqual(17, CameraFraming.FullFieldOrthoSize);
@@ -434,9 +428,9 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void PanoramaOrthoSizeForSpan_ClampsPerM4Contract()
         {
-            // 【距离恒定收口（创始人 2026-10-07 裁决禁多镜头距离）】全景档与近景档合一——
-            // 任何跨度都返回恒定档，不再随 span 变化。恒定值 = 基准档 CloseUpOrthoSize
-            // 11.25（可见 22.5 m）取整 → 11；旧两档制的全景档 16 已随口径回退退役。
+            // 【禁多镜头距离】全景档与近景档合一——
+            // 任何跨度都返回恒定档，不随 span 变化。恒定值 = 基准档 CloseUpOrthoSize
+            // 11.25（可见 22.5 m）取整 → 11。
             Assert.AreEqual(11, CameraFraming.PanoramaOrthoSizeForSpan(100f));
             Assert.AreEqual(11, CameraFraming.PanoramaOrthoSizeForSpan(50f));
             Assert.AreEqual(11, CameraFraming.PanoramaOrthoSizeForSpan(300f));
@@ -445,7 +439,7 @@ namespace PirateCrew.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // M4 手感：弹体追焦（Scope/旁观已随两态重构退役）
+        // 手感：弹体追焦
         // ------------------------------------------------------------------
 
         [Test]
@@ -457,22 +451,10 @@ namespace PirateCrew.Battle.Tests
         }
 
         [Test]
-        public void SteppedPixelScale_ClampsToRuledRange()
-        {
-            // 2026-09-24 滚轮分域裁决：像素比例档只在 1:2–1:5 间步进，默认 1:3。
-            Assert.AreEqual(4, PixelartCameraRig.SteppedPixelScale(3, 1));
-            Assert.AreEqual(2, PixelartCameraRig.SteppedPixelScale(3, -1));
-            Assert.AreEqual(5, PixelartCameraRig.SteppedPixelScale(5, 1), "上限 1:5 到顶不再步进");
-            Assert.AreEqual(2, PixelartCameraRig.SteppedPixelScale(2, -1), "下限 1:2 到底不再步进");
-            Assert.AreEqual(3, PixelartCameraRig.SteppedPixelScale(3, 0), "无输入不步进");
-        }
-
-        [Test]
         public void OffsetDirectionForPitch_RoundTripsThroughPitchOf()
         {
             // 烘焙机位：offset 三分量中水平两分量等分（方位 45°）、竖直分量 sinθ；
-            // 两个 helper 必须互逆。原「x==0（+Z/+Y 平面）」是方位 0°
-            // 的旧提案口径，随渲染篇 §2.1 真等距裁决废（yaw 0 = 等距基准方位 45°）。
+            // 两个 helper 必须互逆（yaw 0 = 等距基准方位 45°）。
             foreach (float pitch in new[] { 30f, 35.264f, 25f, 45f })
             {
                 Vector3 dir = CameraFraming.OffsetDirectionForPitch(pitch);
@@ -485,8 +467,8 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void LookAtHeight_FollowsUnitHeightAndRatio()
         {
-            // lookAt 抬高 = 单位视觉高 × 比例；视觉高 = 两件式常量推导 2.0321（2026-10-05 裁决
-            // "单位 = 标定人偶体格"，预制体重烘落盘 Visual 补偿后定案）。
+            // lookAt 抬高 = 单位视觉高 × 比例；视觉高 = 两件式常量推导 2.0321
+            // （"单位 = 标定人偶体格"，预制体重烘落盘 Visual 补偿）。
             Assert.That(CameraFraming.UnitVisualHeight, Is.EqualTo(2.0321f).Within(1e-4f),
                 "单位视觉总高应 = 2.0321（身体 1.3215 + 头心 1.7321 + 头半径 0.3）");
             Assert.That(CameraFraming.LookAtHeightRatio, Is.InRange(0.6f, 0.7f),

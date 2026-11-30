@@ -7,7 +7,7 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 单位表现绑定器：收集角色全部部件 renderer，用 <see cref="MaterialPropertyBlock"/> 逐部件写
     /// 阵营色 <c>_BaseColor</c>（红/蓝队身份）与受击白闪。
-    /// 描边由 PostLine 的屏后描边承担，本类不再写描边状态。
+    /// 描边由 PostLine 的屏后描边承担，本类不写描边状态。
     ///
     /// 【为什么用 MaterialPropertyBlock 而不是 renderer.material】
     ///   <c>renderer.material</c> 会为每个单位克隆一份材质实例（12 个单位 = 12 份克隆，
@@ -18,12 +18,12 @@ namespace PirateCrew.Battle
     /// 【部件收集】自行 <c>GetComponentsInChildren&lt;Renderer&gt;(true)</c> 全量扫描，
     ///   不读 <see cref="CrewVisualRig.OutlineRenderers"/> 的懒加载缓存——那个列表一旦在
     ///   "部件尚未装配完"的时刻被读过，就会把**不完整的集合**固化下来且没有任何告警。
-    ///   收集为空会显式报错（不再静默空转）；手工接线只填 <see cref="targetRenderer"/> 的旧结构也会兜底收进来。
+    ///   收集为空会显式报错（不静默空转）；手工接线只填 <see cref="targetRenderer"/> 的单 renderer 结构也会兜底收进来。
     ///
     /// 【阵营色】只有 <c>Body</c>（阵营色圆台柱）写队伍色 <c>_BaseColor</c>；
-    ///   <c>Head</c> 是木色**不得**被染成队伍色（docs/设计/美术/角色造型.md §2.1）。
-    ///   拿不到任何阵营色部件时**绝不**回落到"整只染色"（那会把头也染成队伍色）——只有旧单立方体结构
-    ///   （无 rig、只有一个 renderer）才保持旧的整只染色行为，保证既有阵营色表现不回归。
+    ///   <c>Head</c> 是木色**不得**被染成队伍色（docs/设计/美术.md §9 单位造型）。
+    ///   拿不到任何阵营色部件时**绝不**回落到"整只染色"（那会把头也染成队伍色）——只有单立方体结构
+    ///   （无 rig、只有一个 renderer）才保持整只染色行为，保证既有阵营色表现不回归。
     ///
     /// 【为什么阵营色部件走显式引用】部件上的 <see cref="CrewTeamTintPart"/> 标记脚本与
     ///   <c>CrewVisualRig</c> 同处一个 .cs，而 Unity 只给"类名 == 文件名"的类生成 MonoScript，
@@ -70,7 +70,7 @@ namespace PirateCrew.Battle
         [Header("队伍本体着色（仅表现，用于区分红/蓝队）")]
         [SerializeField] bool tintByTeam = true;
 
-        [Tooltip("红队阵营色 #FF3A29（静态文档:721；原默认 (0.8,0.3,0.28) 为占位，本轮按规格校正）。")]
+        [Tooltip("红队阵营色 #FF3A29。")]
         [SerializeField] Color teamRedTint = new Color(1.000f, 0.228f, 0.161f, 1f);
 
         [Tooltip("蓝队阵营色 #3366FF（静态文档:721）；默认值与 CrewVisualCatalog.TeamBlue 同一出处。")]
@@ -157,7 +157,7 @@ namespace PirateCrew.Battle
                 list.Add(r);
             }
 
-            // 手工接线兜底：只填了 targetRenderer 的旧结构（或挂在不属于子层级的 renderer）也要收进来。
+            // 手工接线兜底：只填了 targetRenderer 的单 renderer 结构（或挂在不属于子层级的 renderer）也要收进来。
             if (targetRenderer != null && !list.Contains(targetRenderer))
                 list.Add(targetRenderer);
 
@@ -189,7 +189,7 @@ namespace PirateCrew.Battle
                 }
             }
 
-            // ③ 旧单立方体结构：没有 rig、只有一个 renderer —— 保持"整只染色"的旧行为。
+                // ③ 单立方体结构：没有 rig、只有一个 renderer —— 保持"整只染色"行为。
             if (rig == null && _partRenderers.Length <= 1)
                 _tintAllRenderers = true;
 

@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 烘焙目标表与资产取用 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -73,11 +72,10 @@ namespace PirateCrew.EditorTools
         // ==================================================================
 
         /// <summary>
-        /// 全部要烘焙的资产（**只余 Ase 直切件族之外的两件程序化件**）。
-        /// 【tone 贴图件族已退役（W3）】Plate/Track/Fill/Panel/Tab/Ring/Pip/Separator/Shadow
-        /// 九族不再程序化烘焙；theme 控件件一律走 <see cref="BakeAsepriteParts"/> 从
-        /// sheet.png 直切（现役管线）。本表只留：焦点框（Pixel_Focus）+ 存件的 tone 族
-        /// 窗体皮（Pixel_Window_*；仍供 PixelSkin.Window 出口）。
+        /// 全部要烘焙的资产：Ase 直切件族之外的两件程序化件。
+        /// theme 控件件一律走 <see cref="BakeAsepriteParts"/> 从
+        /// sheet.png 直切；本表只留：焦点框（Pixel_Focus）+ 存件的 tone 族
+        /// 窗体皮（Pixel_Window_*；供 PixelSkin.Window 出口）。
         /// </summary>
         public static BakeTarget[] Targets()
         {

@@ -31,7 +31,7 @@ usage() {
   chain <链名|类名.方法名>[;<类名.方法名>…] [透传参数…]
                       单入口编排：一次 Unity 启动按序串跑多件 Editor 装配，省掉每件一次的
                       ≈2.5 分钟冷启动。链名在 HeadlessChain 命名链注册表里定义（full = 字体重建 →
-                      Battle 八步管线 → M1 菜单场景；battle = 只重跑 Battle 子链），也可直接给
+                      Battle 装配子链 → M1 菜单场景；battle = 只重跑 Battle 子链），也可直接给
                       分号分隔的步骤列表。**不带缓存**——装配会改场景/资产，结果不可回放。
   harness <All|Data|Combat|DataEditor|Battle|Runtime> [过滤器…]
                       代理 external/harness/run.sh：不开 Unity，绕开 Library 独占锁。

@@ -14,8 +14,8 @@ namespace PirateCrew.EditorTools
     /// 【为什么要有这一份】这条路径现在有两个试点场景——`PixelartPilot`（图元几何，验证机制）
     /// 与 `PixelartCloud`（云彩关 L01 真实内容，验证"这一套管线的观感用在真关卡上是什么样"）。
     /// 两者必须**用同一份材质配方与同一套单位摆放口径**，否则"云场画面和试点画面不一样"时
-    /// 分不清是内容差异还是装配差异。本仓已经为"两处各写一份常量"付过学费
-    /// （`PixelartPilotScene` 的类头：场景写 35.264°、出图脚本写 30°，那张对照图根本不是同一机位），
+    /// 分不清是内容差异还是装配差异。两处各写一份常量必然漂——机位口径若在场景与
+    /// 出图脚本各写一份（35.264° vs 30°），对照图根本不是同一机位（`PixelartPilotScene` 类头），
     /// 故材质/摆放/登记三件事都只留这一个实现。
     ///
     /// 【材质是这条路径的硬约束，不是"建议统一"】本路径的物体材质统一走 PostLine 的物体
@@ -30,10 +30,9 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 单位预制体（角色几何的唯一来源）。用它是为了**试点的角色就是游戏里的角色**——
-        /// 造型早有裁决（两件式 = 圆球 + 圆台柱，见 `CrewVisualPrefabBuilder` 类头），
-        /// 自己拼图元必然走样（试过：方块 + 帽檐平板，被连着驳回两次）。
-        /// 【2026-10-21 修正】`3fb1b152` 起职业外观塌缩为单一 `Crew.prefab`，旧值指向的
-        /// `Sailor.prefab` 已不存在——`PlaceCrew` 因此静默少摆角色（四个装配器在调用）。
+        /// 造型口径是两件式 = 圆球 + 圆台柱（见 `CrewVisualPrefabBuilder` 类头），
+        /// 自己拼图元必然走样。职业外观只有单一 `Crew.prefab`；路径写错的症状是 `PlaceCrew`
+        /// 静默少摆角色（四个装配器在调用）。
         /// </summary>
         public const string CrewPrefabPath = "Assets/Prefabs/PirateCrew/Crew/Crew.prefab";
 
@@ -51,8 +50,8 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 红队衣色（像素化口径）。**与 <c>CrewVisualCatalog.TeamRed</c> #FF3A29 不同**——
-        /// 那是旧链（PirateToon + 描边壳）的原色；本路径经 3 档色带量化，原色会顶到最亮档、
-        /// 与高光/描边挤在一起，故取一档更柔的红（实测观感见 r5 归档）。
+        /// 那是另一条渲染链（PirateToon + 描边壳）的原色；本路径经 3 档色带量化，原色会顶到最亮档、
+        /// 与高光/描边挤在一起，故取一档更柔的红。
         /// </summary>
         public static Material CrewRed() => EnsureMaterial("PixelartCrew_Red", Hex("#DE524D"), 3f);
 
@@ -126,7 +125,7 @@ namespace PirateCrew.EditorTools
             // 取色优先 _BaseColor（URP Lit / PirateSurface 都写它），
             // 其次 _Color（内置着色器），最后 **_BaseColorA**——本仓的 `PirateCrew/PirateSurface`
             // 把三档色写成 `_BaseColorA/B/C`（`LowpolyStageBuilder.ColorOf` 的落点），
-            // 空岛的岩/草/土/石/木九个槽位都在这一档上（实测：只看 _BaseColor 时它们全部"取不到色"，
+            // 多材质槽整场件的岩/草/土/石/木九个槽位都在这一档上（实测：只看 _BaseColor 时它们全部"取不到色"，
             // 报错 9 行、材质一个都没换——这类"字段名选错⇒整类材质落空"是这一层的典型坑）。
             Color albedo;
             if (source.HasProperty(MaterialProps.BaseColor))
@@ -185,8 +184,8 @@ namespace PirateCrew.EditorTools
                 else if (deriveMissing && original != null)
                 {
                     // 【派生档】关卡 2/3 的岛体有十几个材质槽（岩/草/土/木/水/云/晶…），逐个手挑色号
-                    // 既慢又容易漂；这里从**关卡自己的材质色**派生（创始人 2026-09-22 对帧级调色板
-                    // 的同一条口径："从场景材质色自动生成"）。派生是显式的：每个材质一行日志说清
+                    // 既慢又容易漂；这里从**关卡自己的材质色**派生（帧级调色板的同一条口径：
+                    // "从场景材质色自动生成"）。派生是显式的：每个材质一行日志说清
                     // "从谁派生、取了什么色"，装配完还有 AssertObjectShaderOnly 兜底。
                     Material derived = EnsureDerivedMaterial(original, logTag);
                     if (derived != null)
@@ -286,18 +285,18 @@ namespace PirateCrew.EditorTools
         /// 打开它：把这里改成 <c>LightShadows.Soft</c>，并同步调 URP 资产的阴影距离/级联与光源 bias。
         ///
         /// 【环境光 = 本路径的"暗部色"】口径：渲染篇 §4.6"单平行光 + 单环境光"、蓝本 §7.2 第 5 条
-        /// "GI 用扁平环境光"（v3 的暗面来自 SH）。**不能给太小**：旧链取 #1A1E28 是有配套的
-        /// （它的暗部是材质上的**替换式暗部色** `_ShadowColor`），本路径暗面 = albedo × 环境色，
-        /// 压到 #1A1E28 时暗面与墨线几乎同值、轮廓线和暗面糊成一片。**也不能给太大**：
-        /// 加法环境光会抬平明暗跨度。#313D57（2026-09-29 由 #37486B 压暗去蓝，见契约注释）让暗面落在 sRGB 0.16 上下——明显暗于亮面、又明显亮于墨线；
-        /// 相比早期的中性 #3A4760 只做了**同明度的蓝移**（亮度权重差 &lt;1%）：暗面带一点天光冷调，
+        /// "GI 用扁平环境光"（本路径暗面来自 SH）。**不能给太小**：暗面 = albedo × 环境色，
+        /// 压到 #1A1E28 时暗面与墨线几乎同值、轮廓线和暗面糊成一片（替换式暗部色方案下
+        /// #1A1E28 有材质上的 `_ShadowColor` 配套，本路径没有）。**也不能给太大**：
+        /// 加法环境光会抬平明暗跨度。#313D57 让暗面落在 sRGB 0.16 上下——明显暗于亮面、又明显亮于墨线；
+        /// 它相对中性 #3A4760 只做**同明度的蓝移**（亮度权重差 &lt;1%）：暗面带一点天光冷调，
         /// 与暖主光拉开"亮暖暗冷"，是美术旋钮（改这里即整体调暗部色相/亮度），不是机制。
         /// </summary>
         /// <param name="castShadows">
-        /// 是否打开实时投影。**默认关**（既有各关行为不变——当年关它的原因是"160 m 大平面在阴影贴图里
-        /// 自遮挡"）：像素化路径的着色里 `light.shadowAttenuation` 早就接上了（DiffuseShading 乘它），
+        /// 是否打开实时投影。**默认关**（关它的原因是"160 m 大平面在阴影贴图里自遮挡"）：
+        /// 像素化路径的着色里 `light.shadowAttenuation` 早已接上了（DiffuseShading 乘它），
         /// 所以打开只是"改一处开关 + 给承接面留偏置"。**没有投影时画面只有三档明暗、没有任何落地影**，
-        /// 观感上就是"没光影"（创始人 2026-09-29 对化工厂那关的判断）。
+        /// 观感上就是"没光影"。
         /// </param>
         public static Light CreateSunAndAmbient(Transform parent, bool castShadows = false)
         {
@@ -478,8 +477,7 @@ namespace PirateCrew.EditorTools
         /// 【为什么走文本直改而不是 SerializedObject】`EditorBuildSettingsScene.guid` 在 2022.3 是
         /// <c>GUID</c> **结构体**而不是字符串——用 <c>SerializedProperty.stringValue</c> 读它直接抛
         /// "type is not a supported string value"，而异常发生在写完 path 之前，于是**插进去了半条脏记录**
-        /// （实测：本脚本第一版把 ToonPilot（场景已随 PBR 根除删除）变成两条、新场景反而没进去，且只在日志里留一行异常）。
-        /// 本仓已删除的装配脚本（`ToonPilotSetup`）对同一问题也是走 YAML 直改，这里沿用同一条路。
+        /// （旧条目变成两条、新场景反而没进去，且只在日志里留一行异常）。这类"默默不生效"的活走 YAML 直改。
         ///
         /// 【实现口径】先找**最后一条 guid 行**（每个场景条目的末行），在它之后插入完整的三行条目；
         /// 幂等靠"文本里已有该 path 就跳过"；写完**读文件回验**并把条数打进日志——

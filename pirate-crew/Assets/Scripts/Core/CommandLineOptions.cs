@@ -6,11 +6,11 @@ namespace PirateCrew.Core
     /// <summary>
     /// 运行期命令行开关的**唯一解析处**（进程级只读快照）。
     ///
-    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）原先各自在
-    /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 被解析七八遍、
+    /// 【为什么要集中】工具模式（无头出图、样板关覆盖、指定世界图试玩…）若各自在
+    /// <c>Boot</c> 里扫 <c>Environment.GetCommandLineArgs()</c>：同一份 argv 会被解析七八遍、
     /// 解析规则各写各的（有的认 <c>-flag value</c>、有的漏判缺参），而且"命令行解析"
-    /// 这条启动路径藏在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
-    /// 现在由 <see cref="GameEntryPoint"/> 进入播放前调一次 <see cref="Parse()"/>，
+    /// 这条启动路径散在各个工具类里，读代码时根本没法定论"启动时到底看了哪些开关"。
+    /// 由 <see cref="GameEntryPoint"/> 进入播放前调一次 <see cref="Parse()"/>，
     /// 其它人只读 <see cref="Has"/> / <see cref="GetValue"/> / 类型化取值。
     ///
     /// 【解析规则】<c>-flag value</c> 形式的裸参数对（Unity 自己传的 <c>-logFile</c>、
@@ -18,9 +18,8 @@ namespace PirateCrew.Core
     /// token 也是 <c>-</c> 开关）时记为"存在但无值"。**同一开关重复出现取最后一次**。
     ///
     /// 【可见的开关名单】见 <see cref="ToolFlags"/>。模块自己私有的调试档（如
-    /// <c>AmbientTimeOfDayCatalog.CommandLineTierSwitch</c>、<c>OceanRig</c> 的 <c>-oceanDebug</c>）
-    /// 仍由模块自己解释取值，但输入一律取 <see cref="RawArgs"/>，不再各自调
-    /// <c>Environment.GetCommandLineArgs()</c>——argv 只有这一处读。
+    /// <c>AmbientTimeOfDayCatalog.CommandLineTierSwitch</c>）
+    /// 仍由模块自己解释取值，但输入一律取 <see cref="RawArgs"/>——argv 只有这一处读。
     ///
     /// 【跨播放残留】关闭 Domain Reload 时静态字典跨播放存活，由 <see cref="GameEntryPoint"/>
     /// 在进入播放前 <see cref="Reset"/>。
@@ -173,7 +172,7 @@ namespace PirateCrew.Core
     public static class ToolFlags
     {
         /// <summary>
-        /// **启动即进战斗**：<c>-bootBattle &lt;关卡号&gt;</c>（评审/试玩用，创始人 2026-09-22 要求）。
+        /// **启动即进战斗**：<c>-bootBattle &lt;关卡号&gt;</c>（评审/试玩用，创始人要求）。
         /// 不加这个开关时启动流程是「Bootstrapper → 主菜单」，要点好几下才能进到战斗；
         /// 加了这个开关就直接进该关的战斗场景，双击 exe 即可看到目标画面。
         /// </summary>
@@ -182,7 +181,7 @@ namespace PirateCrew.Core
         /// <summary>自动评审出图输出目录：<c>-artReviewOut &lt;绝对目录&gt;</c>（内置播放器）。</summary>
         public const string ArtReviewOut = "-artReviewOut";
 
-        /// <summary>出图用样板关序号：<c>-artReviewLevel &lt;1..ShowcaseLevels.LastLevel&gt;</c>。</summary>
+        /// <summary>出图用关卡号：<c>-artReviewLevel &lt;已登记的关卡号&gt;</c>。</summary>
         public const string ArtReviewLevel = "-artReviewLevel";
 
         /// <summary>
@@ -194,20 +193,20 @@ namespace PirateCrew.Core
         public const string MinimapOut = "-minimapOut";
 
         /// <summary>
-        /// `-minimapOut` 的样板关序号：<c>-minimapLevel &lt;1..ShowcaseLevels.LastLevel&gt;</c>。
+        /// `-minimapOut` 的关卡号：<c>-minimapLevel &lt;已登记的关卡号&gt;</c>。
         /// 与 <see cref="MinimapOut"/> 同用：写 <c>ArtReviewCaptureOverride</c> 让本局解析到目标关。
         /// </summary>
         public const string MinimapLevel = "-minimapLevel";
 
         /// <summary>
-        /// 像素化着色路径（v3 蓝本重写线）试点出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
+        /// 像素化着色路径试点出图目录：<c>-pixelartOut &lt;绝对目录&gt;</c>。
         /// 进 <c>PixelartPilot</c> 场景，机位与抖动档见 <c>PlayerArtCapture.RunPixelartCapture</c>。
         /// </summary>
         public const string PixelartOut = "-pixelartOut";
 
         /// <summary>
-        /// `-pixelartOut` 的场景切换：<c>-pixelartLevel &lt;1|2|3|4&gt;</c>（现存样板关）⇒ 改拍该关的关卡试点场景
-        /// （真实内容：场地件 + 按关卡出生表摆的单位；场景名与取景口径见 `PixelartLevelScene`）。
+        /// `-pixelartOut` 的场景切换：<c>-pixelartLevel &lt;取景表里的号&gt;</c> ⇒ 改拍该号的关卡试点场景
+        /// （真实内容：场地件 + 按关卡出生表摆的单位；号段规则与场景名见 `PixelartLevelScene`）。
         /// 不带它时拍 <c>PixelartPilot</c>（图元几何，验机制）。两个档共用同一条采集流程与判据脚本。
         /// </summary>
         public const string PixelartLevel = "-pixelartLevel";
@@ -221,7 +220,7 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// `-pixelartOut` 的法线边加成档覆盖：<c>-pixelartNormalEdgeLevel &lt;-1..1&gt;</c>。
-        /// **已失效**（法线内墨线随单链合并删除）：常量保留只为旧脚本不报错，出图时忽略。
+        /// **已失效**：常量保留只为旧脚本不报错，出图时忽略。
         /// </summary>
         public const string PixelartNormalEdgeLevel = "-pixelartNormalEdgeLevel";
 
@@ -257,17 +256,20 @@ namespace PirateCrew.Core
         /// </summary>
         public const string PixelartMotionTime = "-pixelartMotionTime";
 
+        /// <summary>
+        /// `-pixelartOut` 的机位目标覆盖：<c>-pixelartTargetX/Y/Z &lt;世界米&gt;</c>（三项齐全才生效）。
+        /// 取景表给的是「这一关看哪儿」的默认构图中心；单件特写 / 分镜要逐件对准时用它平移镜头，
+        /// 可见范围仍是该场景的固定口径（只移动机位，不改每像素米数）。
+        /// </summary>
+        public const string PixelartTargetX = "-pixelartTargetX";
+
+        /// <summary>机位目标覆盖 Y（世界米）。</summary>
+        public const string PixelartTargetY = "-pixelartTargetY";
+
+        /// <summary>机位目标覆盖 Z（世界米）。</summary>
+        public const string PixelartTargetZ = "-pixelartTargetZ";
+
         /// <summary>场景资产样板出图目录：<c>-sceneKitOut &lt;绝对目录&gt;</c>。</summary>
         public const string SceneKitOut = "-sceneKitOut";
-
-        /// <summary>环绕诊断出图输出目录：<c>-orbitOut &lt;绝对目录&gt;</c>（见 ChemPlantOrbitCapture）。</summary>
-        public const string OrbitOut = "-orbitOut";
-
-        /// <summary>环绕诊断出图的样板关序号：<c>-orbitLevel &lt;N&gt;</c>（复用关卡覆盖通道出该关）。</summary>
-        public const string OrbitLevel = "-orbitLevel";
-
-
-        /// <summary>水面 shader 调试档：<c>-oceanDebug &lt;0-13&gt;</c>（模块自有开关，见 OceanRig）。</summary>
-        public const string OceanDebug = "-oceanDebug";
     }
 }

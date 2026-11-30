@@ -10,7 +10,7 @@ namespace PirateCrew.Audio
     ///
     /// 【内容依据】GDD 支柱 4「航海冒险气质」列出的听觉符号——
     /// 「船歌小调、海浪声、木桶碎裂、大炮轰鸣」（F:\VSCode\game-3\docs\gdd.md:113）；
-    /// 场景氛围基调「加勒比正午海岛」（docs/设计/美术/风格指南.md:12-16）。
+    /// 场景氛围基调「加勒比正午海岛」（docs/设计/美术.md:12-16）。
     /// 具体每个音效的配方要点见 <see cref="SfxCatalog"/> 的 Recipe 字段。
     /// </summary>
     public enum SfxId
@@ -37,7 +37,7 @@ namespace PirateCrew.Audio
         /// <summary>石块滚动：低频隆隆 + 慢速摩擦调制。</summary>
         StoneRoll = 6,
 
-        // 值 7 空缺：曾为已删除音效的编号，不复用（登记门禁按枚举成员逐一对账，允许编号有洞）。
+        // 值 7 空缺：编号不复用（登记门禁按枚举成员逐一对账，允许编号有洞）。
 
         /// <summary>单位阵亡：下行低音号角（crew_died 无位置载荷，2D 播放）。</summary>
         CrewDown = 8,

@@ -12,9 +12,9 @@ namespace PirateCrew.Tests
     /// 全部不碰 GameObject，无头验证台可跑。
     ///
     /// 【文案内容不进测试契约】具体文案字面不做逐条锁定——文案属设计迭代面，
-    /// 改字不应触发测试红行（创始人裁决 2026-10-01）。规则性判据已够用：
+    /// 改字不应触发测试红行。规则性判据已够用：
     /// 非空 / 无不允许英文 / 参数往返（喂什么拼什么）、覆盖全枚举，
-    /// 逐用例见各自注记；仅存的字面比较都在「旧英文串回归」与门禁哨兵（如回落值）上。
+    /// 逐用例见各自注记；仅存的字面比较都在「英文串回归」与门禁哨兵（如回落值）上。
     /// </summary>
     [TestFixture]
     public class UiTextRulesTests
@@ -47,13 +47,9 @@ namespace PirateCrew.Tests
         [Test]
         public void WeaponName_MineCodexPairIsSingleSource()
         {
-            // 「水雷」两表收敛为单源的裁决钉子（文案字面已按文件头裁决退役，防线改判据制）。
-            // 来历：武器中文名曾有独立两张表——UiTextRules.WeaponName 与图鉴自持短名表
-            //（UiGalleryPage.WeaponShortName）漂移成两套（「地雷」vs「水雷」），
-            // 2026-09-23 文案审计按 UiSkin.WeaponColor(Mine) 行内注的裁决语义收敛为
-            // UiTextRules 单源，图鉴侧改为直接调用本函数（短名表随后随旧画廊退役）。
-            // 现存形态的单源防线：Mine 的名字与图鉴 hover 说明必须成对出自 UiTextRules、
-            // 双双过「非空 + 无不允许英文」门禁——任一侧漏条目或再漂出英文即红。
+            // 「水雷」两表收敛为单源后的判据钉子：唯一单源是 UiTextRules.WeaponName，
+            // 图鉴 hover 说明也出自 UiTextRules；Mine 的名字与说明必须成对通过
+            // 「非空 + 无不允许英文」门禁——任一侧漏条目或漂出英文即红。
             string name = UiTextRules.WeaponName(WeaponId.Mine);
             string codexDescription = UiTextRules.WeaponDescription(WeaponId.Mine);
 
@@ -112,12 +108,9 @@ namespace PirateCrew.Tests
         // 战斗 HUD 文案
         // ------------------------------------------------------------------
 
-        // 【文案内容不进测试契约】TurnHint 的三条逐字断言退役（创始人裁决 2026-10-01）：
+        // 【文案内容不进测试契约】TurnHint 不做逐字断言：
         // TurnHint 只是 UiStrings.BattleTurnAi / BattleTurnYouFormat 两常量的二选一拼接，
         // 措辞由 UiStringsTests.EveryUiString_* 反射门禁兜底，这里再锁字面即纯重复。
-
-        // 【名册文案家族已随左下名册退役】TeamStatus / RosterRow / RosterTitle /
-        // WeaponPanelTitle / TurnCounter / Alive 的断言一并删除（图标优先裁决）。
 
         [Test]
         public void Percent_Format()
@@ -125,11 +118,11 @@ namespace PirateCrew.Tests
             Assert.AreEqual(79, UiTextRules.Percent(0.786f));
             Assert.AreEqual(0, UiTextRules.Percent(-1f));
             Assert.AreEqual(100, UiTextRules.Percent(2f));
-            // StrengthPercent/StrengthLabel 的模板措辞按文件头裁决不锁——
+            // StrengthPercent/StrengthLabel 的模板措辞不锁——
             // 它们只是 UiStrings 模板 + Percent 数值的拼接，数值正确性由上面三条钉住。
         }
 
-        // 【文案内容不进测试契约】ModeLabel 的两条逐字断言退役（创始人裁决 2026-10-01）：
+        // 【文案内容不进测试契约】ModeLabel 不做逐字断言：
         // ModeLabel 只是 UiStrings.BattleModeMove / BattleModeAction 的二选一，
         // 措辞由 UiStringsTests.EveryUiString_* 反射门禁兜底。
 

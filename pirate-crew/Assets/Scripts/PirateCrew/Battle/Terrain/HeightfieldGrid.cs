@@ -10,15 +10,14 @@ namespace PirateCrew.Battle
     /// ==================================================================
     /// 这份地形由**静态高度场**（内容：每格一个整数块数，给出该列地表抬升）与 **XZ 空间约定**
     /// （几何：平铺成世界 XZ 格、重力沿 -Y）两部分合成，各自贡献如下。
-    /// 名字里的「格」只是**存储与换算单位**（1 格 = 2 世界单位），不是玩法：
-    /// 一代「瓦片竞技场」已删除，本类不存瓦片名、不表达任何逐格玩法语义，
-    /// 只回答「这一列的地表在哪」。
+    /// 名字里的「格」只是**存储与换算单位**（1 格 = 2 米），不是玩法：
+    /// 本类不存瓦片名、不表达任何逐格玩法语义，只回答「这一列的地表在哪」。
     ///
     /// 一、<b>高度场（内容）</b>
     ///   · 行主序整数块阵列：每格 (cellX, cellY) 存一个块数，0 = 基础地面，
     ///     正值 = 该列地表相对基础地面的抬升；「无地面」（水）由地面标记表达（见构造形态）。
-    ///   · 1 格 = 2 世界单位
-    ///     （<see cref="LevelGeometry.SampleCellSize"/>，故 1 单位 = 16px = <see cref="LevelGeometry.PixelsPerUnit"/>）。
+    ///   · 1 格 = 2 米
+    ///     （<see cref="LevelGeometry.SampleCellSize"/>，故 1 米 = 16px = <see cref="LevelGeometry.PixelsPerUnit"/>）。
     ///     格号 ↔ 世界坐标的换算**只走** <see cref="LevelGeometry.WorldToTileIndex"/> /
     ///     <see cref="LevelGeometry.TileCenterWorld"/>，不要在这里手搓 <c>+0.5f</c>。
     ///   · 每格块数 = 该列**地表**（单位站的就是它）。现役生产者是关卡资产高度场
@@ -27,7 +26,7 @@ namespace PirateCrew.Battle
     ///
     /// 二、<b>XZ 空间约定（几何）</b>
     ///   · 竞技场是 <b>XZ 水平面</b>、重力沿 <b>-Y</b>、单位沿 Z 分路（见
-    ///     <c>docs/设计/3D空间模型对齐.md</c> §1/§2）。格 (gx, gz) 占世界 XZ 格，堆叠方向为 <b>+Y</b>。
+    ///     <c>docs/技术/3D空间模型对齐.md</c> §1/§2）。格 (gx, gz) 占世界 XZ 格，堆叠方向为 <b>+Y</b>。
     ///
     /// 三、<b>行号 → 高度 / 纵深</b>
     ///   · <b>行号 <c>rowY</c> = 离水面的竖直高度</b>。每座岛（栅格里的 4 连通域）取自己最
@@ -42,8 +41,7 @@ namespace PirateCrew.Battle
         ///     0 = 基础地面）——**关卡资产走的就是这一种**，
         ///     资产里都只有这一份形态（见 <c>docs/技术/架构/关卡数据资产.md</c>）；
         ///     ② <b>平台簇模式</b>（构造函数收 <see cref="PlatformMap"/>，逐格带簇归属、
-        ///     <c>Cluster &lt; 0</c> 的水格无地面无碰撞）——早期"悬空平台群浮在海面上"的形态，
-        ///     现役内容已无生产者，保留只为合成/兜底地形与既有 AI 用例逐值不变。
+        ///     <c>Cluster &lt; 0</c> 的水格无地面无碰撞）——现有内容已无生产者，保留只为合成/兜底地形与既有 AI 用例逐值不变。
         ///     为兼容旧查询，<see cref="SurfaceWorldY(int,int)"/> 对**场内水格**仍报基础地面高度，
         ///     但游戏性查询 <see cref="SurfaceWorldYAtWorld(float,float)"/> 对水格返回
         ///     <see cref="WaterVoidY"/>（水面以下的虚空哨兵），AI 投掷模拟据此判定「落水」。
@@ -54,7 +52,7 @@ namespace PirateCrew.Battle
         {
             readonly int[] _blocks;   // 行主序 [gx + gy * WidthCells]；0 = 基础地面（无抬升块）
             readonly bool[] _ground;  // 该格是否有地面（false = 水）
-            readonly int[] _cluster;  // 平台簇索引；-1 = 水 / 列式旧地形
+            readonly int[] _cluster;  // 平台簇索引；-1 = 水 / 列式地形
             readonly int[] _baseBlocks; // 该格所属簇的基准块数（整簇抬高的"地板"）；0 = 无基准
             readonly bool _platformMode;   // true = 平台簇模式（水格无地面；块清零即水）
             readonly PlatformMap _platforms;
@@ -65,7 +63,7 @@ namespace PirateCrew.Battle
         /// <summary>竞技场纵深格数（= 关卡 heightTiles）。</summary>
         public int DepthCells { get; }
 
-        /// <summary>单块世界高度（提案/待定，见类头；0.5 = 8px，格 1→2 单位后随格放大）。</summary>
+        /// <summary>单块世界高度（提案/待定，见类头；0.5 m = 8px，随格世界尺寸缩放）。</summary>
         public float BlockWorldHeight { get; }
 
         /// <summary>全平坦地面（无抬升块）的网格。</summary>
@@ -81,7 +79,7 @@ namespace PirateCrew.Battle
         public int CellYOf(int index) => WidthCells > 0 ? index / WidthCells : 0;
 
         /// <summary>
-        /// 构造地形网格（列式旧地形模式）。
+        /// 构造地形网格（列式地形模式）。
         /// </summary>
         /// <param name="widthTiles">横向格数（&gt; 0）。</param>
         /// <param name="depthTiles">纵深格数（&gt; 0）。</param>
@@ -95,7 +93,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 构造地形网格（平台簇模式）：地面/水由 <paramref name="platforms"/> 决定。
-        /// 水格块高强制归零；列式旧地形传 <c>null</c>。
+        /// 水格块高强制归零；列式地形传 <c>null</c>。
         /// </summary>
         public HeightfieldGrid(int widthTiles, int depthTiles, int[] blocks, float blockWorldHeight,
             PlatformMap platforms)
@@ -144,7 +142,7 @@ namespace PirateCrew.Battle
                     continue;
                 }
 
-                // 列式旧地形：全图有基础地面，blocks = 抬升块数。
+                // 列式地形：全图有基础地面，blocks = 抬升块数。
                 _ground[i] = true;
                 _blocks[i] = blocks != null && i < blocks.Length && blocks[i] > 0 ? blocks[i] : 0;
             }
@@ -170,7 +168,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 该格是否有地面（可站、有碰撞）。平台簇模式下 = 「属于某簇且块高 &gt; 0」，
-        /// 故平台被炸空（块归零）后该格变为水；列式旧地形恒为 true。
+        /// 故平台被炸空（块归零）后该格变为水；列式地形恒为 true。
         /// </summary>
         public bool IsGroundAt(int cellX, int cellY)
         {
@@ -180,7 +178,7 @@ namespace PirateCrew.Battle
             return _platformMode ? _cluster[index] >= 0 && _blocks[index] > 0 : _ground[index];
         }
 
-        /// <summary>该格所属平台簇索引；水格 / 列式旧地形返回 -1。</summary>
+        /// <summary>该格所属平台簇索引；水格 / 列式地形返回 -1。</summary>
         public int ClusterIndexOf(int cellX, int cellY)
         {
             int index = IndexOf(cellX, cellY);
@@ -189,7 +187,7 @@ namespace PirateCrew.Battle
             return _cluster[index];
         }
 
-        /// <summary>平台簇数量（列式旧地形为 0）。</summary>
+        /// <summary>平台簇数量（列式地形为 0）。</summary>
         public int ClusterCount => _platforms != null ? _platforms.Clusters.Count : 0;
 
         /// <summary>取平台簇描述；越界返回 default。</summary>
@@ -200,11 +198,11 @@ namespace PirateCrew.Battle
             return _platforms.Clusters[clusterIndex];
         }
 
-        /// <summary>是否平台簇模式（逐格水陆、簇基准高度生效）。列式旧地形为 false。</summary>
+        /// <summary>是否平台簇模式（逐格水陆、簇基准高度生效）。列式地形为 false。</summary>
         public bool IsPlatformMode => _platformMode;
 
         /// <summary>
-        /// 该格所属簇的基准块数（整簇"地板"）。水格 / 列式旧地形 = 0。
+        /// 该格所属簇的基准块数（整簇"地板"）。水格 / 列式地形 = 0。
         /// 视觉壳与底部收形靠它区分"岛底平面"与"局部台阶"。
         /// </summary>
         public int BaseBlocksAt(int cellX, int cellY)
@@ -213,7 +211,7 @@ namespace PirateCrew.Battle
             return index < 0 ? 0 : _baseBlocks[index];
         }
 
-        /// <summary>该格所属簇的基准高度（世界单位）；水格 / 列式旧地形 = 0。</summary>
+        /// <summary>该格所属簇的基准高度（米）；水格 / 列式地形 = 0。</summary>
         public float BaseWorldYAt(int cellX, int cellY)
         {
             return BaseBlocksAt(cellX, cellY) * BlockWorldHeight;
@@ -230,7 +228,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 该格地表世界 Y（基础地面 + **总**堆叠高度，总高 = 簇基准块数 + 簇内局部台阶块数）。
-        /// 【基准高度】用户裁决「每个空岛有不同悬浮基准高度」→ <see cref="PlatformClusterInfo.BaseHeight"/>
+        /// 【基准高度】用户裁决「每个悬浮平台有不同基准高度」→ <see cref="PlatformClusterInfo.BaseHeight"/>
         /// 在构造时被折进块高（见构造函数的换算注释），故本函数、<see cref="BlocksAt"/>、
         /// 碰撞方块与视觉壳**共用同一个口径**，不存在"视觉浮起来、碰撞还在地面"的错位。
         /// 【兼容口径】平台模式的水格（块 0）这里返回基础地面 <see cref="LevelGeometry.GroundTopY"/>；
@@ -251,7 +249,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 世界 XZ 处的**游戏性**地表世界 Y：平台模式的水格返回 <see cref="WaterVoidY"/>（落水哨兵）；
-        /// 越出竞技场返回基础地面（与旧口径一致）。
+        /// 越出竞技场返回基础地面（与既有口径一致）。
         /// </summary>
         public float SurfaceWorldYAtWorld(float worldX, float worldZ)
         {

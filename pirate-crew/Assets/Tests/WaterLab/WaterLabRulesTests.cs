@@ -21,7 +21,7 @@ namespace PirateCrew.WaterLab.Tests
         [Test]
         public void DefaultParameters_AreCflStable()
         {
-            // 原作参数契约（reverse §8.1 与 Water.Run 派生量；I7 裁决①域/分辨率对齐原作）：
+            // 原作参数契约（reverse §8.1 与 Water.Run 派生量；域/分辨率对齐原作）：
             // 域 = 主菜单沙盘 30 m（Beach.bounds）；水 512² / 地 1024²（B-terrain §2 三层
             // 分辨率）；格距 5.86 cm（30/512 = 60/1024，FormatProperty 真值）；g=16；
             // maxVelocity=0.5√g=2 m/s；子步 dt=0.5·dx/√g；damping=0；advectionFactor=0.2；
@@ -93,7 +93,7 @@ namespace PirateCrew.WaterLab.Tests
         [Test]
         public void CouplingWeightField_LocksB2TruthSemantics()
         {
-            // W1 契约：耦合权重场 = B2 运行时实测（MenuWeights512.bytes，拷贝自
+            // 耦合权重场 = B2 运行时实测（MenuWeights512.bytes，拷贝自
             // external/sandcastle-ref/rt/dumps/menu-snapshot/coupling-weights.bin）。
             // 海区/干区恒 0（B2 §3：96.9% 格 ≡0，原作无全场潮位松弛）、桨带
             // row 496..511 = [1..8,8..15]/15 ramp——从 .bytes 实测锁，不许自推。
@@ -151,9 +151,8 @@ namespace PirateCrew.WaterLab.Tests
         [Test]
         public void CouplingWeightFallbackProxy_RetiredToDataFallbackOnly()
         {
-            // 回退代理（权重资产缺失时的数据源）语义保留但已退役：满耦只服务该回退，
-            // 复刻路径逐格读真值场（上一条测试锁）。海区满耦/干区零耦的旧断言收窄为
-            // 回退数据源的行为描述。
+            // 回退代理（权重资产缺失时的数据源）：满耦只服务该回退，
+            // 复刻路径逐格读真值场（上一条测试锁）。本用例只描述回退数据源的行为。
             float sea = WaterLabRules.SeaLevel;
             Assert.That(WaterLabRules.CouplingWeightAt(sea - 2.4f), Is.EqualTo(15f),
                 "回退代理：初始淹没区满耦");

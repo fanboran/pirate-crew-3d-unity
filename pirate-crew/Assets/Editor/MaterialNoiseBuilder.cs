@@ -8,9 +8,9 @@ namespace PirateCrew.EditorTools
     /// <summary>
     /// 沙 / 草 / 岩三族「程序化噪声贴图」的**编辑器落盘器**（幂等）。
     ///
-    /// 【它解决什么问题】r3 复验 N4（高）：地形/沙地材质是**纯色平面**——同一可见面 90px 内只有 7 种
+    /// 【它解决什么问题】地形/沙地材质是**纯色平面**——同一可见面 90px 内只有 7 种
     ///   颜色、单面 RGB 恒定 <c>#E9C77E</c>。判据（美术品控 P-9 / P-10、美术风格指南 §3.1-3.2）要求：
-    ///     · 同材质 200×200 窗灰度标准差 &gt; 6（P-9，阈值见 docs/设计/美术/品控评审.md:213）；
+    ///     · 同材质 200×200 窗灰度标准差 &gt; 6（P-9，阈值见 docs/技术/美术品控评审.md）；
     ///     · 同一可见面内有颜色起伏（不能整面同色）；
     ///     · 沙/草/岩相邻面 smoothness 差 ≥ 0.15（§3.2 纪律 1）。
     ///   片元里的 FBM（<c>PirateSurface.shader:253-268</c>）只给**低频**斑块，压不出像素级纹理能量
@@ -25,14 +25,14 @@ namespace PirateCrew.EditorTools
     ///   Noise_Sand_Albedo.png   / Noise_Sand_Normal.png
     ///   Noise_Grass_Albedo.png  / Noise_Grass_Normal.png
     ///   Noise_Rock_Albedo.png   / Noise_Rock_Normal.png
-    ///   6 张 **512×512**（v2 提档；原 256²。风格指南 §3.3 给的是 256² 下限，512² 让最细八度
-    ///   从 1-2 texel/格 变成 2-4 texel/格 —— 同一世界波长下采样更充分、不再靠"每格 1 texel
+    ///   6 张 **512×512**（风格指南 §3.3 给的是 256² 下限，512² 让最细八度
+    ///   从 1-2 texel/格 变成 2-4 texel/格 —— 同一世界波长下采样更充分、不靠"每格 1 texel
     ///   的哈希白噪"撑细节。内存代价：RGBA32 + mip 约 1.33 MB/张，6 张 ≈ 8 MB，可接受）。
     ///
     /// 【两类贴图的编码口径（踩不对就整体变色，必读）】
     ///   1. albedo 细节图 = **均值保持的乘性调制图**，不是材质基色图：
     ///      像素值 = 线性域系数（均值**精确** 0.5）编码到 sRGB。shader 侧 <c>color * 2</c> 后均值恰为 1.0，
-    ///      于是「原地加起伏、不改材质已调好的平均色」——调色板（GDD §10.4 三档色）与 r3 已裁决的
+    ///      于是「原地加起伏、不改材质已调好的平均色」——调色板（GDD §10.4 三档色）与
     ///      光照/曝光口径都不被扰动。sRGB 编码是必须的：贴图导入为 sRGB=true，硬件采样时会解码回线性，
     ///      存 sRGB 才能让采样值等于我们算出的线性系数（见 <see cref="SrgbToLinear"/>/<see cref="LinearToSrgb"/>）。
     ///   2. 法线图 = 切空间法线 <c>n*0.5+0.5</c>，A=255（**A 必须是 1**）。
@@ -42,7 +42,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【无缝（tileable）】全部噪声用整数周期格点的 value 噪声，频率按 2 的幂递增（4/8/16/32…）；
     ///   每个八度在 <c>(u,v)∈[0,1)</c> 上恰好整数个格点周期 → **底层场是以 1 为周期的连续函数**，
-    ///   这是平铺无缝的充要条件（v2 的域名扭曲同样满足：扭曲场本身是周期场，故 u=0 与 u=1 的位移
+    ///   这是平铺无缝的充要条件（域名扭曲同样满足：扭曲场本身是周期场，故 u=0 与 u=1 的位移
     ///   逐点相等；python 复算实测 f(u=0)-f(u=1) ≤ 1.4e-14）。生成器按 (x+0.5)/size 的**像素中心**
     ///   口径采样，与周期场配合即为标准无缝平铺。法线用**前向差分 + 周期回绕**（<c>(x+1)%size</c>），
     ///   所以左右/上下边缘的梯度也连续，不会在平铺接缝处出现一条硬法线断线。
@@ -54,37 +54,28 @@ namespace PirateCrew.EditorTools
     ///
     /// 【幂等】再次执行时字节一致则不重写文件，只校正导入设置；.mat 不在此类改。
     ///
-    /// 【r5 对比提档（本类改动）】r4 复验实测 unit-closeup 沙面 120×120 窗 std 只有 2-3、量化色仅 5 种：
-    ///   生成端乘性系数起伏太弱。r5 把明度扰动由 ±6% 提到 **±12-18%**（沙 ±18%、草 ±15%、岩 ±14%），
-    ///   细粒由 ±4% 提到 **±8%**（三族都补 period-192 细粒），并同步提高沙的**色斑对比**
-    ///   （主色斑 2.4→3.2、中频色斑 1.4→2.4）；均值保持的两遍归一化逻辑不变（平均色零漂移）。
-    ///   复算（python，生成端逐行同构）：沙乘性系数线性明度 std 0.113→0.149、存储 8bit 灰度 std
-    ///   9.6→12.6；草 14.4→15.0、岩 22.3→22.7（8bit std，全族 ≥12）。
-    ///   配套的"世界采样尺度放大 5-7×"在 shader / BattleSceneLighting 侧（UV = 世界XZ×_NoiseWorldScale），
-    ///   本类的贴图内容尺寸不变（r5 时仍 256²；**v2 已提到 512²，见下节**）。
+    /// 【强度档】明度扰动 ±12-18%（沙 ±18%、草 ±15%、岩 ±14%），细粒 ±8%（三族都补 period-192 细粒）；
+    ///   色斑对比：主色斑 3.2、中频 2.4。均值保持的两遍归一化逻辑不变（平均色零漂移）。
+    ///   复算（python，生成端逐行同构）：沙乘性系数线性明度 std 0.149、存储 8bit 灰度 std 12.6；
+    ///   草 15.0、岩 22.7（8bit std，全族 ≥12）。配套的"世界采样尺度放大 5-7×"在 shader /
+    ///   BattleSceneLighting 侧（UV = 世界XZ×_NoiseWorldScale）。
     ///
-    /// 【v2 贴图提档（本类当前实现；观感：从"PS 云彩"变"揉皱的有机斑块"）】
-    ///   用户复验反馈"贴图质量也很低"——旧图 256²、纯 value-FBM 4 阶，观感廉价，具体两个成因：
-    ///     ① **每格 1 texel 的哈希白噪**撑最细八度（period 256 @ 256²）→ 近景是"抖动的噪点"而不是纹理；
-    ///     ② **value-FBM 的方格团块**（bilinear 格子 → 等值线偏方正、局部梯度强度过于均匀）→ "PS 云彩"。
-    ///   三处改动（**只动"看起来像什么"，不动"有多亮/多花"**）：
-    ///     1. **分辨率 256² → 512²**（六张全部）：同一世界波长下最细八度从 1 texel/格 变 2 texel/格，
-    ///        采样更充分；导入 aniso 4 → **8**（地面是 45° 俯视近水平面，斜视更锐）。mip 保持开启。
-    ///     2. **value-FBM → 域名扭曲 fBm（domain warp）**：两轮低频噪声场（period 2、2 阶）扰动采样
-    ///        坐标后再取目标 fBm —— <see cref="WarpedFbm"/>。低频/中频八度全走扭曲版（消除团块的方正
-    ///        边界与"同一个斑块尺寸重复"的云彩感）；**最细的 period 192/256 八度刻意留纯 Fbm**
-    ///        （高频扭曲肉眼不可见，白白多花 4 倍噪声求值）。
-    ///        强度取 WarpStrength1=0.28 / WarpStrength2=0.14（uv 单位 × [-0.5,0.5] → 最大位移 ±0.14 uv）：
-    ///        python 复算 512² 显示等值线长 +4.0%、|grad|CV +10.0%（局部细节"疏密不均"）、FFT 角向能量
-    ///        CV -25.5%（方格轴向印记减弱），而**场 std 只 +4.4%**（扭曲搬动格点、不改变分布）。
-    ///     3. 法线仍从"扭曲后的高度场"求梯度（<see cref="BuildNormalPixels"/> 的 RMS 归一逻辑不变，
-    ///        沙 0.07≈4° 的温和档不变）；沙最细八度权重 0.044 → **0.075**：扭曲把中频的梯度能量抬高了，
-    ///        权重不补则细粒占比会从 20% 掉到 7.5%（512² 复算：0.075 → 19.1%，维持"近景有砂粒感"的原意）。
+    /// 【贴图做法（观感：揉皱的有机斑块）】六张全 512²、导入 aniso 8（地面是 45° 俯视近水平面，
+    ///   斜视更锐），mip 开启。色斑走**域名扭曲 fBm**：两轮低频噪声场（period 2、2 阶）扰动采样
+    ///   坐标后再取目标 fBm —— <see cref="WarpedFbm"/>。低频/中频八度全走扭曲版（消除团块的方正
+    ///   边界与"同一个斑块尺寸重复"的云彩感）；**最细的 period 192/256 八度刻意留纯 Fbm**
+    ///   （高频扭曲肉眼不可见，白白多花 4 倍噪声求值）。
+    ///   强度取 WarpStrength1=0.28 / WarpStrength2=0.14（uv 单位 × [-0.5,0.5] → 最大位移 ±0.14 uv）：
+    ///   python 复算 512² 显示等值线长 +4.0%、|grad|CV +10.0%（局部细节"疏密不均"）、FFT 角向能量
+    ///   CV -25.5%（方格轴向印记减弱），而**场 std 只 +4.4%**（扭曲搬动格点、不改变分布）。
+    ///   法线仍从"扭曲后的高度场"求梯度（<see cref="BuildNormalPixels"/> 的 RMS 归一逻辑不变，
+    ///   沙 0.07≈4° 的温和档不变）；沙最细八度权重 0.075：扭曲把中频的梯度能量抬高了，
+    ///   权重不补则细粒占比会从 20% 掉到 7.5%（512² 复算：0.075 → 19.1%，维持"近景有砂粒感"的原意）。
     ///   **不变量（这两条是硬约束，改噪声函数也不许破）**：
     ///     · 均值零漂移 —— 两遍归一化后乘性系数均值**精确** 1.0（复算：沙/草/岩 lumaMean 全 1.0000）；
     ///     · 无缝 —— 扭曲场与目标场都是周期 1 的连续函数（复算：f(u=0)-f(u=1) ≤ 1.4e-14）。
     ///   【复算证据】<c>external/harness-t2/noise-recompute-v2.py</c>（不启动 Unity、numpy 复算）：
-    ///     沙 stored8bitStd 12.57→**12.82**（判据 P-9 目标 ≥12）、草 14.96→15.00、岩 22.52→22.61；
+    ///     沙 stored8bitStd 12.82（判据 P-9 目标 ≥12）、草 15.00、岩 22.61；
     ///     跨接缝相邻差分 ≤ 内部差分的 0.91×（无接缝跳变）。
     ///
     /// 【入口】
@@ -105,7 +96,7 @@ namespace PirateCrew.EditorTools
         public const string TextureFolder = "Assets/Resources/MaterialNoise";
 
         /// <summary>
-        /// 贴图边长。**v2：256 → 512**（六张全部；风格指南 §3.3 的 256² 是下限口径）。
+        /// 贴图边长。**512²**（六张全部；风格指南 §3.3 的 256² 是下限口径）。
         /// 512² 让最细八度（period 192/256）从"每格 1 texel 的哈希白噪"变成 2-4 texel/格；
         /// 内存 RGBA32 + mip 约 1.33 MB/张、6 张 ≈ 8 MB（Uncompressed 是刻意取舍，见 <see cref="ConfigureImporter"/>）。
         /// </summary>
@@ -279,7 +270,7 @@ namespace PirateCrew.EditorTools
         ///   · <c>Uncompressed</c>：BC 压缩会把 ±6% 的明度噪声压成块状伪影，把"细腻"做成"脏"；
         ///     （512² 下 6 张共约 8 MB，是刻意用内存换质量：本工程是 PC 作品集，不是移动端。）
         ///   · <c>anisoLevel = 8</c>：地面是 45° 俯视的近水平面，各向异性过滤让远处贴图不糊。
-        ///     （v2：4 → 8。512² 的高频细节更细，斜视时低 aniso 会先糊掉细粒。）
+        ///     （8：512² 的高频细节更细，斜视时低 aniso 会先糊掉细粒。）
         /// </summary>
         static void ConfigureImporter(string assetPath, bool isNormalMap)
         {
@@ -407,7 +398,7 @@ namespace PirateCrew.EditorTools
         }
 
         // 沙 albedo（任务书：基色 #E8D5A3/#C4A76A 之间按噪声取色 + 明度扰动 + 稀疏贝壳白点 <0.5%）
-        //   参数表（v2 提档；括号内为 r5 值）：色斑走**域名扭曲 fBm**（低频/中频全部扭曲，
+        //   参数表：色斑走**域名扭曲 fBm**（低频/中频全部扭曲，
         //           最细 period-192 细粒保持纯 Fbm）；主色斑周期 4、对比拉伸 3.2、权重 0.65；
         //           中频色斑周期 16、对比拉伸 2.4、权重 0.35；明度扰动周期 64、幅度 ±18%；
         //           细颗粒周期 192、幅度 ±8%；
@@ -439,7 +430,7 @@ namespace PirateCrew.EditorTools
         }
 
         // 草 albedo（任务书：#4A8C4A/#7BC67E 双色 patch）
-        //   参数表（v2）：双色 patch 走域名扭曲 fBm，周期 6、对比拉伸 2.2；细碎斑（扭曲）周期 24、权重 0.3；
+        //   参数表：双色 patch 走域名扭曲 fBm，周期 6、对比拉伸 2.2；细碎斑（扭曲）周期 24、权重 0.3；
         //           明度扰动（扭曲）周期 64、幅度 ±15%；
         //           细粒周期 192、幅度 ±8%（纯 Fbm，高频不扭曲）；
         //           深色草缝（叶隙阴影）用周期 48 的阈值噪声打点，最多压暗 22%（纯 Fbm）。
@@ -463,7 +454,7 @@ namespace PirateCrew.EditorTools
         }
 
         // 岩 albedo（任务书：#8C7B6A 基础上斑块 + 裂缝暗线（阈值化噪声））
-        //   参数表（v2）：斑块在暗档 #5C4F42 与亮档 #B8A99A 间按**域名扭曲** FBM（周期 5，对比 2.0）取色；
+        //   参数表：斑块在暗档 #5C4F42 与亮档 #B8A99A 间按**域名扭曲** FBM（周期 5，对比 2.0）取色；
         //           裂缝 = 阈值化**扭曲** FBM（周期 8、4 阶），|n-0.5| < 0.035 处为暗线，最多压暗 45%；
         //           岩层的各向异性拉长（周期 (6,24)，扭曲）给沉积纹理；
         //           明度扰动（扭曲）周期 96、幅度 ±14%；细粒周期 192、幅度 ±8%（纯 Fbm，高频不扭曲）。
@@ -577,7 +568,7 @@ namespace PirateCrew.EditorTools
         //   用整数波数 (5,3) 沿 u/v → 既与 shader 沙纹同向，又天然无缝。
         //   叠加：低频起伏（周期 16，扭曲）+ 细沙扰动（周期 64，扭曲，权重 0.25）+ 最细粒（周期 256，
         //   纯 Fbm，权重 **0.075**）—— 让特写近景有"砂粒感"，而不是只有波纹。
-        //   【v2：权重 0.044 → 0.075】法线图最终按整张高度场的梯度 RMS 归一，对"起伏感知"的贡献是
+        //   【沙细粒权重 0.075】法线图最终按整张高度场的梯度 RMS 归一，对"起伏感知"的贡献是
         //   **梯度能量**：domain warp 用链式法则把中频段（ripple/mid/fine）的梯度整体抬高（复算：
         //   扭曲后 totalGradRMS 0.0571→0.0611），若不补权重，ultra 占比会从 20.2% 掉到 7.5%。
         //   0.075 在 512² 复算下回到 **19.1%**，维持"近景有砂粒感"的原意（python 见报告复算表）。
@@ -624,7 +615,7 @@ namespace PirateCrew.EditorTools
         const int SeedSandRippleWarp = 127;
         const int SeedSandNormalMid  = 131;
         const int SeedSandNormalFine = 137;
-        const int SeedSandNormalUltra= 139;   // r5：沙法线最细一档（frequency 256）
+        const int SeedSandNormalUltra= 139;   // 沙法线最细一档（frequency 256）
         const int SeedGrassPatch     = 201;
         const int SeedGrassMid       = 203;
         const int SeedGrassGrain     = 207;
@@ -632,16 +623,16 @@ namespace PirateCrew.EditorTools
         const int SeedGrassBlade     = 211;
         const int SeedGrassClump     = 223;
         const int SeedGrassFine      = 227;
-        const int SeedGrassAlbedoFine= 229;   // r5：草 albedo 细粒（period 192）
+        const int SeedGrassAlbedoFine= 229;   // 草 albedo 细粒（period 192）
         const int SeedRockPatch      = 301;
         const int SeedRockStrata     = 303;
         const int SeedRockGrain      = 307;
         const int SeedRockCrack      = 311;
         const int SeedRockStrataN    = 313;
         const int SeedRockChunk      = 317;
-        const int SeedRockAlbedoFine = 331;   // r5：岩 albedo 细粒（period 192）
+        const int SeedRockAlbedoFine = 331;   // 岩 albedo 细粒（period 192）
 
-        // ---- 域名扭曲（domain warp）参数（v2 核心）----
+        // ---- 域名扭曲（domain warp）参数 ----
         // 一族一个扭曲场种子：三族的"揉皱形状"互不相同，避免沙/草/岩的斑块在同一处以同一方向鼓包
         // （地形材质是把三族贴图按权重混合的，形状相关性太高会在过渡带露出"同一张图案"的痕迹）。
         const int   WarpSeedSand  = 900001;
@@ -723,7 +714,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 域名扭曲 fBm（domain warp，v2 核心）：用**两轮低频噪声场**扰动采样坐标后再取目标 fBm。
+        /// 域名扭曲 fBm（domain warp）：用**两轮低频噪声场**扰动采样坐标后再取目标 fBm。
         ///
         /// 【为什么需要它】纯 value-FBM 的等值线偏方正、局部梯度强度过于均匀（每个斑块尺寸雷同）——
         ///   肉眼读作"PS 云彩"。把采样坐标先揉皱（domain warp）后，斑块边界变得蜿蜒、局部细节
@@ -763,7 +754,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>裂缝掩码：|n-0.5| &lt; 0.035 处为 1（窄线），否则 0，边缘 0.035 宽软过渡。无缝（n 无缝）。
-        /// v2：n 走域名扭曲 → 裂缝不再是"方正的格子边"，而是蜿蜒的岩裂。</summary>
+        /// n 走域名扭曲 → 裂缝不是"方正的格子边"，而是蜿蜒的岩裂。</summary>
         static float CrackMask(float u, float v)
         {
             float n = WarpedFbm(u, v, 8, 8, 4, SeedRockCrack, WarpSeedRock);

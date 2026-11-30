@@ -52,7 +52,7 @@ namespace PirateCrew.Water
             return TriangleCount(cellsX, cellsZ) * 3;
         }
 
-        /// <summary>实际格距（世界单位）。</summary>
+        /// <summary>实际格距（米）。</summary>
         public static float CellSize(float worldSize, int cells)
         {
             return Mathf.Abs(worldSize) / Mathf.Max(cells, MinCellsPerAxis);

@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// **资产特写观察调试场**装配（`Assets/Scenes/Pixelart/PixelartAssetInspect.unity`）。
     ///
     /// 【这个场景是干什么的】创始人要一个"任意游戏内资产单独上台、环绕/缩放/灯光档观察"的场
-    /// （2026-10-07 提出）——渲染/建模/描边调参不再依赖进战斗场景拍图。机制全部复用既有口径：
+    /// ——渲染/建模/描边调参无需进战斗场景拍图。机制全部复用既有口径：
     /// 像素化路径（<see cref="PixelartCameraRig"/>）、
     /// 材质配方（<see cref="PixelartStageKit"/>）、机位方向（<see cref="PixelartPilotScene"/> 常量）。
     /// 资产装载/换装/取景的运行时逻辑在 <see cref="AssetInspectController"/>，本装配器只负责
@@ -91,8 +91,8 @@ namespace PirateCrew.EditorTools
 
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
-            // 参考画布下的取景（运行时由 rig 按 worldPerPixel × 艺术像素数重算）。
-            camera.orthographicSize = AssetInspectController.DefaultVisibleMeters * 0.5f;
+            // 参考画布下的取景（运行时由 rig 按画布高 × 1/36 米重算 = 可见 15 米）。
+            camera.orthographicSize = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
             camera.nearClipPlane = 0.3f;
             // 大件资产（云田/化工厂）半径可观，裁剪面放宽——正交相机距离只影响裁剪。
             camera.farClipPlane = 600f;
@@ -101,9 +101,7 @@ namespace PirateCrew.EditorTools
             camGo.AddComponent<AudioListener>();
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
-            rig.pixelScale = AssetInspectController.DefaultPixelScale;
-            rig.worldPerPixel = AssetInspectController.WorldPerPixel(
-                AssetInspectController.DefaultVisibleMeters, AssetInspectController.DefaultPixelScale);
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.sun = sun;
 
             // ---------------- 控制器（引用在此一次接全；资产清单运行时按目录扫）----------------
@@ -125,8 +123,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log(LogTag + " 资产特写观察场烘焙完成：" + ScenePath
-                + "（默认可见 " + AssetInspectController.DefaultVisibleMeters + "m、像素档 "
-                + AssetInspectController.DefaultPixelScale + "×、俯角 "
+                + "（可见 15m、2×、俯角 "
                 + AssetInspectController.DefaultPitchDegrees + "°、方位角 "
                 + AssetInspectController.DefaultAzimuthDegrees + "°）。"
                 + "进场景按 F1 收起/唤出面板，F12 截图，Esc 返回主菜单。");

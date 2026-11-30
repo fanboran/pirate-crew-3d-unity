@@ -6,21 +6,19 @@
 //   - 悬停：inverted hull（复制一圈网格 + 法线外扩 + 只画背面）
 //   - 选中：inverted hull + 屏幕空间流动虚线
 //   - 基础描边：近处增粗
-//   实测选中的 inverted hull 版**未启用**，选中实际走全屏后处理（见 PirateOutlinePost.shader）。
+//   实测选中的 inverted hull 版**未启用**，选中实际走全屏后处理。
 //   本 shader 把 hover/selected 两种状态合并进同一个材质，用 _OutlineState 切换，
 //   免去"为每个骨骼复制一圈网格、再换 material_override"的做法。
 //
 // 【实现路径】inverted hull（法线外扩 + 只画背面）：
-//   第 1 个 Pass（Base）  ：正常画本体。**写实化后为 URP PBR**（BRDF + 主光阴影 + SH 环境光 + 雾，
-//                          与 PirateSurface / PirateTerrain 同口径；旧的简单 Lambert 已退役）。
-//                          保留此 Pass 结构（而非把单位换成 PirateSurface/URP Lit）是为了不打断
+//   第 1 个 Pass（Base）  ：正常画本体。**URP PBR**（BRDF + 主光阴影 + SH 环境光 + 雾）。
+//                          保留此 Pass 结构（而非把单位换成 URP/Lit）是为了不打断
 //                          「_OutlineState MPB 通道 + inverted hull + 选中虚线」这条选中反馈链路。
 //   第 2 个 Pass（Outline）：Cull Front 只画背面，顶点沿法线外扩，得到一圈描边。
 //   第 3 个 Pass（DepthOnly）：写入 URP 深度（_CameraDepthTexture / 深度预通道）。
-//   第 4 个 Pass（ShadowCaster）：写入主光阴影图 —— 单位投影的来源（2026-09-13 补，
-//     补前单位不投影、画面"平"；见 （原《描边 Shader 调试》，文档已删） §七-2）。
+//   第 4 个 Pass（ShadowCaster）：写入主光阴影图 —— 单位投影的来源。
 //
-// 【四个 Pass 的 LightMode 唯一性（2026-09-13 补 ShadowCaster 时特意复核）】
+// 【四个 Pass 的 LightMode 唯一性】
 //   Base        = "UniversalForward"
 //   Outline     = "SRPDefaultUnlit"
 //   DepthOnly   = "DepthOnly"
@@ -28,7 +26,7 @@
 //   四者互不相同；且都在 URP 的 ShaderTagId 取用列表内（不透明前向 DrawObjectsPass
 //   取 SRPDefaultUnlit / UniversalForward / UniversalForwardOnly；阴影通道取 ShadowCaster；
 //   深度通道取 DepthOnly）。任何"再加一个与既有 Pass 同 LightMode 的 Pass"都会被静默丢弃，
-//   详见 §八-2 的真实事故复盘与第 2 个 Pass 上方的注释。
+//   详见第 2 个 Pass 上方的注释。
 //   hover 与 selected 的差异（逐条对应）：
 //     | 维度     | hover                              | selected                          |
 //     | 颜色     | 淡白 a≈0.22                        | 青色 #49d9d6 a≈0.949              |
@@ -39,8 +37,6 @@
 //   使远处线条变细、近处不变，避免远处单位糊成一片；本 shader 保留该参数。
 //
 // 【_DebugMode 分档】图形学调试截图规范要求 shader 内含 debug_mode 拆分管线步骤。
-//   注意：本环境无可用渲染路径，实际逐层截图待有图形界面的编辑器会话补跑，
-//         采集脚本见 Assets/Editor/OutlineDebugCapture.cs，说明见 （原《描边 Shader 调试》，文档已删）。
 //   // [DEBUG] 档位语义（每一档的预期画面写在各 Pass 对应分支处）：
 //     0  关闭调试 = 正常合成（本体 + 描边）
 //     1  只显示本体不描边
@@ -50,17 +46,17 @@
 //     5  显示本体细节色斑系数（灰 0.5 = 无起伏；判据"200×200 窗 std > 0.02"）
 //
 // 【本体细节噪声（Scene_* 道具族"大色块平面"工单，本 shader 第三处用途）】
-//   SceneArtBuilder 把道具按材质组合并成**无 UV 的大网格**、本体只有一个 _BaseColor →
+//   道具按材质组合并成**无 UV 的大网格**、本体只有一个 _BaseColor →
 //   每个材质组是一整片单色平面。本 shader 加一组**默认关闭**的可选细节贴图：
 //     _DetailNoiseMap（albedo 乘性微色斑，线性均值 0.5）+ _DetailNoiseScale（世界 XZ UV 尺度）
 //     + _DetailNoiseStrength（强度，默认 0）＋ _DetailBumpMap/_DetailBumpScale（细节法线，默认 0）。
 //   贴图是**程序化资产**（算法唯一来源 Assets/Editor/MaterialNoiseBuilder.cs，512² 域名扭曲 fBm），
 //   不是外部贴图 —— 与本工程 0 外部贴图的纪律一致。
 //   【默认 0 的硬要求】单位材质（PirateOutlineUnit.mat，走 MPB 写 _OutlineState）与其他未赋值的
-//   材质必须与加贴图之前**逐像素一致**；且 2D 属性未赋值时 Unity 会回落内置贴图（"gray" 在 Linear
-//   下不是 0.5），所以强度默认 0 是唯一安全的关闭口径。赋值点见 SceneArtBuilder.EnsureOutlineMaterial。
-//   【与 PirateSurface 的口径关系】同样的"世界 XZ UV + 均值保持乘性图 + 法线重定向到世界 XZ 基"；
-//   差异是不做 UV 扭曲（_NoiseWarpStrength）—— 道具不是 1 单位格子的地形块，没有"与格子轴对齐"
+//   材质必须保持原样；且 2D 属性未赋值时 Unity 会回落内置贴图（"gray" 在 Linear
+//   下不是 0.5），所以强度默认 0 是唯一安全的关闭口径。
+//   【与地表材质的口径关系】同样的"世界 XZ UV + 均值保持乘性图 + 法线重定向到世界 XZ 基"；
+//   差异是不做 UV 扭曲（_NoiseWarpStrength）—— 道具不是 1 米格子的地形块，没有"与格子轴对齐"
 //   的问题，省掉一次低频 FBM（本 shader 里也就没有值噪声内核）。
 //
 // 【为什么用 uniform 分支而不是 multi_compile 关键字】
@@ -73,7 +69,7 @@
 //   （_MAIN_LIGHT_SHADOWS / _SHADOWS_SOFT / _FOG），这是光照本身需要的变体；
 //   描边 Pass / DepthOnly / ShadowCaster 仍保持零关键字。
 //
-// 【[CHECK] 本地 URP 包核对结果】（完整清单见 （原《描边 Shader 调试》，文档已删））
+// 【[CHECK] 本地 URP 包核对结果】
 //   以下每个 #include / 宏都已在
 //   Library/PackageCache/com.unity.render-pipelines.universal@14.0.12 与
 //   Library/PackageCache/com.unity.render-pipelines.core@14.0.12 中逐条核实存在：
@@ -93,12 +89,12 @@
 //     **LerpWhiteTo                              -> core/CommonMaterial.hlsl:352/359
 //        —— URP/Shadows.hlsl:298 调用它却**不自己 include** CommonMaterial.hlsl（只对"调用者已引入"
 //           的场景自洽）。故 ShadowCaster Pass 内必须先 include CommonMaterial.hlsl，否则真实编译报
-//           `undeclared identifier 'LerpWhiteTo' at Shadows.hlsl(298) (on d3d11)`（2026-09-13 实测，
-//           与 §八-1 的 BRDFData 事故同型：符号存在 ≠ include 自洽）。**
+//           `undeclared identifier 'LerpWhiteTo' at Shadows.hlsl(298) (on d3d11)`（实测，
+//           与下方 Base Pass 的 BRDFData 事故同型：符号存在 ≠ include 自洽）。**
 //   注：core 与 URP 均未声明 ComputeScreenPos，故屏幕 UV 由 clip.xy/w 手算，未使用该函数。
 //   注：本清单只能证明"符号存在"，**不能**证明 include 自洽——GlobalIllumination.hlsl 那次
 //       静态核对全绿、真实编译照样失败（见下方 Base Pass 的踩坑记录）；Shadows.hlsl 的
-//       LerpWhiteTo 是同一类事故的第二次实例。
+//       LerpWhiteTo 是同一类事故。
 // ============================================================================
 
 Shader "PirateCrew/PirateOutline"
@@ -106,7 +102,7 @@ Shader "PirateCrew/PirateOutline"
     Properties
     {
         // ---- 本体 ----
-        // 写实化：本体从"Lambert+SH 平光"升级为 URP PBR（见 Base Pass），故新增金属度/光滑度。
+        // 本体走 URP PBR（见 Base Pass），故有金属度/光滑度。
         // 单位材质（PirateOutlineUnit.mat）与阵营色仍只写 _BaseColor（UnitOutlineBinder 的 MPB 通道），
         // 这两个参数取默认值即可；角色波次若要区分皮/革/铁，可给各部件材质覆写。
         _BaseColor              ("本体基础色", Color) = (0.85, 0.85, 0.90, 1.0)
@@ -114,15 +110,15 @@ Shader "PirateCrew/PirateOutline"
         _Smoothness             ("本体光滑度", Range(0.0, 1.0)) = 0.35
 
         // ---- 本体细节噪声（Scene_* 道具族用；程序化资产，算法唯一来源 = Assets/Editor/MaterialNoiseBuilder.cs）----
-        // 【为什么 Scene_* 族需要它】SceneArtBuilder 把道具按材质组合并成**大网格**（1 组 = 1 DrawCall），
+        // 【为什么 Scene_* 族需要它】道具按材质组合并成**大网格**（1 组 = 1 DrawCall），
         //   这些网格只有 position+normal、**没有 UV**，本体又只有一个 _BaseColor → 每个材质组是一整片
         //   单色平面（观感"廉价"的主因）。这里给本体加一层**世界空间 XZ 采样**的程序化噪声：
         //   色斑（乘性、均值保持）+ 细节法线，把"大色块"变成"有介质感的表面"。
-        // 【默认 0 = 与加贴图之前逐像素一致（硬要求）】单位材质（PirateOutlineUnit.mat）与任何
+        // 【默认 0 = 未赋值材质保持原样（硬要求）】单位材质（PirateOutlineUnit.mat）与任何
         //   未显式赋值的材质必须保持原样；且 2D 属性未赋值时 Unity 会回落到内置贴图，其线性值不可预期
         //   （"gray" 在 Linear 下不是 0.5），所以强度默认 0 是唯一安全的"关闭"口径。
-        // 【值从哪来】Scene_Wood / Scene_Rock / Scene_Foliage / Scene_Cloth / Scene_GrassRoot /
-        //   Scene_GrassLight 等在 SceneArtBuilder.EnsureOutlineMaterial 里赋值；远影族
+        // 【适用族】Scene_Wood / Scene_Rock / Scene_Foliage / Scene_Cloth / Scene_GrassRoot /
+        //   Scene_GrassLight 等道具族用细节贴图；远影族
         //   （Silhouette / Cloud / SailFar，unlit）与 Flag/Metal 刻意保持纯净（雾里不需要细节）。
         //   _DetailNoiseMap 用 albedo 类贴图（木→沙族暖色色斑、岩/草→本族色斑）；
         //   _DetailBumpMap 用各族法线图（木→岩族法线给"木纹/节疤"、草→草族法线给"绒毛"）。
@@ -149,7 +145,7 @@ Shader "PirateCrew/PirateOutline"
         // ---- 外扩方式 ----
         // [0] 屏幕空间恒定粗细：距离无关（推荐）
         // [1] 世界/物体空间法线外扩：经典 inverted hull，粗细随距离变小；
-        //     该模式下 _OutlineWidth* 单位变成"米"，需调到 0.01~0.05 量级（见调参文档）
+        //     该模式下 _OutlineWidth* 单位变成"米"，需调到 0.01~0.05 量级
         _OutlineExpandMode      ("外扩模式 0=屏幕空间恒定 1=世界空间法线", Range(0.0, 1.0)) = 0.0
         // 距离衰减：0=恒定粗细，1=远处显著变细（默认 0.4）
         _OutlineDistanceAttenuation ("距离衰减 0=恒定 1=远处显著变细", Range(0.0, 1.0)) = 0.4
@@ -190,8 +186,7 @@ Shader "PirateCrew/PirateOutline"
             #pragma target 3.5
             #pragma vertex   BaseVertex
             #pragma fragment BaseFragment
-            // 写实化（2026-09）：本体 Pass 从"简单 Lambert + SH"升级为 URP PBR，
-            // 故本体要**接收主光阴影**与雾（否则没阴影的单位在写实光照里会"浮"在场景上）。
+            // 本体 Pass 是 URP PBR，故要**接收主光阴影**与雾（否则没阴影的单位在写实光照里会"浮"在场景上）。
             // 关键字只加在本体 Pass；描边 Pass（SRPDefaultUnlit）保持零关键字（unlit 叠加层不需要）。
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
@@ -204,8 +199,8 @@ Shader "PirateCrew/PirateOutline"
             // 由 Lighting.hlsl 的 include 链提供（Lighting.hlsl:4-9 = BRDF/Debugging3D/GlobalIllumination/
             // RealtimeLights/AmbientOcclusion/DBuffer）。
             //
-            // 【踩坑记录 · 2026-09-13，务必不要再"优化"回去】
-            //   这里原先只 include GlobalIllumination.hlsl（想缩小编译面），本环境无渲染路径时
+            // 【踩坑记录，务必不要再"优化"回去】
+            //   只 include GlobalIllumination.hlsl（想缩小编译面）时，本环境无渲染路径，
             //   静态核对"用到的符号都在"看起来成立，但在真实 GPU 会话里 d3d11 直接编译失败：
             //     Shader error in 'PirateCrew/PirateOutline': unrecognized identifier 'BRDFData'
             //       at .../ShaderLibrary/GlobalIllumination.hlsl(353)
@@ -221,13 +216,13 @@ Shader "PirateCrew/PirateOutline"
             // 【必须在 Lighting.hlsl 之后】Shadows.hlsl:298 用 LerpWhiteTo（来自 core 的
             //   CommonMaterial.hlsl，而 Shadows.hlsl 自身不 include 它）；Lighting.hlsl 的
             //   第 4 行先引入 BRDF.hlsl → CommonMaterial.hlsl，顺序才自洽。反序会复现
-            //   `undeclared identifier 'LerpWhiteTo'`（2026-09-13 实测 d3d11，见 （原《描边 Shader 调试》，文档已删） §八）。
+            //   `undeclared identifier 'LerpWhiteTo'`（d3d11 实测）。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             // CBUFFER 字段顺序必须与 Properties 声明顺序一致，否则 SRP Batcher 会判定不兼容。
             // 本体 Pass 与描边 Pass 必须声明**同一份** CBUFFER（同名字段、同顺序）。
             // （DepthOnly / ShadowCaster 两个 Pass 沿用既有状态、不声明 CBUFFER —— 它们不读材质属性，
-            //   代价只是这两个 Pass 不参与 SRP Batcher，与本 shader 改动前一致。）
+            //   代价只是这两个 Pass 不参与 SRP Batcher。）
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor;
                 float  _Metallic;
@@ -283,7 +278,7 @@ Shader "PirateCrew/PirateOutline"
                 OUT.positionCS = p.positionCS;
                 OUT.normalWS   = n.normalWS;
                 OUT.positionWS = p.positionWS;
-                // 雾因子在顶点算一次（URP 标准做法），与 PirateSurface / PirateTerrain 同口径。
+                // 雾因子在顶点算一次（URP 标准做法）。
                 OUT.fogFactor  = ComputeFogFactor(p.positionCS.z);
                 return OUT;
             }
@@ -309,34 +304,33 @@ Shader "PirateCrew/PirateOutline"
                     return half4(n.x, n.y, d, 1.0);
                 }
 
-                // 正常档 0/1：URP PBR（写实化核心改动）。
-                // 【为什么把本体 Pass 升级为 PBR，而不是让单位改用 PirateSurface / URP Lit】
+                // 正常档 0/1：URP PBR。
+                // 【为什么本体 Pass 自己算 PBR，而不是让单位改用 URP/Lit】
                 //   单位材质必须同时满足三件事：① 逐单位写 _OutlineState 的 MPB 通道；
-                //   ② inverted hull 描边 Pass；③ 选中虚线。PirateSurface 没有后两者，
-                //   URP/Lit 也没有 _OutlineState —— 换 shader 会把"选中反馈"整条链路打断
-                //   （UnitOutlineBinder.WarnIfNotOutlineMaterial 会直接告警）。
-                //   故代价最小的路径 = 保留 PirateOutline 的四个 Pass 结构，只把 Base Pass 的
-                //   光照从 Lambert 换成 URP 官方 BRDF（与 PirateSurface / PirateTerrain 同口径）。
+                //   ② inverted hull 描边 Pass；③ 选中虚线。URP/Lit 没有 _OutlineState —— 换 shader
+                //   会把"选中反馈"整条链路打断（UnitOutlineBinder.WarnIfNotOutlineMaterial 会直接告警）。
+                //   故代价最小的路径 = 保留 PirateOutline 的四个 Pass 结构，Base Pass 用
+                //   URP 官方 BRDF。
                 //   代价：本体 Pass 多了阴影/雾关键字（变体增加），但这是"写实"的必要成本。
                 float3 nrm = normalize(IN.normalWS);
                 float3 viewDirWS = GetWorldSpaceNormalizeViewDir(IN.positionWS);
 
-                // ---- 本体细节噪声（Scene_* 道具族；默认强度 0 → 单位材质逐像素与改动前一致）----
-                // 【为什么 UV 是"世界 XZ × _DetailNoiseScale"而不是模型 UV】Scene_* 族是 SceneArtBuilder
+                // ---- 本体细节噪声（Scene_* 道具族；默认强度 0 → 单位材质保持原样）----
+                // 【为什么 UV 是"世界 XZ × _DetailNoiseScale"而不是模型 UV】Scene_* 族是
                 //   落盘的**合并网格**（Assets/Art/Models/Scene/*.asset），顶点缓冲只有 position+normal、
                 //   **没有 UV 通道** → 模型 UV 路径无处可依。世界 XZ 投影顺带让相邻道具/同一构件的
-                //   纹理跨面连续（与 PirateSurface / PirateTerrain 同一口径）。
+                //   纹理跨面连续。
                 // 【已知边界】世界 XZ 投影对水平面最准确、对竖直面退化（细节被"竖向挤出"成条纹）；
-                //   故再叠一项 **worldY × (_DetailNoiseScale × 0.37)** —— 与 PirateSurface.shader:389-390
-                //   主噪声"竖直面用 y 参与坐标，避免整面同色"是同款做法（本工程既有纪律，不是新发明）。
+                //   故再叠一项 **worldY × (_DetailNoiseScale × 0.37)** —— 竖直面用 y 参与坐标，
+                //   避免整面同色（本工程既有纪律，不是新发明）。
                 //   代价：平铺严格性只在 XZ 上成立（Y 是斜切），视觉上无接缝问题。
                 // 【平铺尺度】_DetailNoiseScale = 1/平铺米数：木/布 0.5-0.55（约 2m）、岩 0.45（2.2m）、
-                //   草 0.7（1.4m）。见 SceneArtBuilder.EnsureOutlineMaterial 的 NoiseRecipe 预设表。
+                //   草 0.7（1.4m）。
                 float2 detailUV = IN.positionWS.xz * _DetailNoiseScale
                                 + IN.positionWS.y * (_DetailNoiseScale * 0.37);
 
                 // 乘性微色斑：贴图线性均值恰 0.5 → *2 后均值恰 1.0 → **不改已调好的 _BaseColor**，
-                //   只加起伏（调色板 §SceneArtPalette 与 r3 已裁决的光照口径都不被扰动）。
+                //   只加起伏（调色板 §SceneArtPalette 与既定光照口径都不被扰动）。
                 half3 detailAlb = SAMPLE_TEXTURE2D(_DetailNoiseMap, sampler_DetailNoiseMap, detailUV).rgb;
                 half3 albedo = _BaseColor.rgb
                              * lerp(half3(1.0h, 1.0h, 1.0h), detailAlb * 2.0h, (half)_DetailNoiseStrength);
@@ -367,7 +361,7 @@ Shader "PirateCrew/PirateOutline"
                 half alpha = 1.0h;
                 BRDFData brdfData;
                 // specular 传 0：URP 在非 _SPECULAR_SETUP 路径下用 kDieletricSpec 与 albedo 自行插值
-                // （BRDF.hlsl:96 `lerp(kDieletricSpec.rgb, albedo, metallic)`），与 PirateSurface 一致。
+                // （BRDF.hlsl:96 `lerp(kDieletricSpec.rgb, albedo, metallic)`）。
                 InitializeBRDFData(albedo, saturate((half)_Metallic),
                     half3(0.0h, 0.0h, 0.0h), saturate((half)_Smoothness), alpha, brdfData);
 
@@ -382,8 +376,8 @@ Shader "PirateCrew/PirateOutline"
                 half3 color = LightingPhysicallyBased(brdfData, mainLight, nrm, viewDirWS);
 
                 // 间接项：SH 环境光。**不乘阴影衰减** —— 软阴影只压直射，
-                // 否则阴影里死黑、失去"写实但通透"的观感（与 PirateSurface 同一条纪律）。
-                // 环境光来源已从"天空盒 SH"改为 Gradient 三色（见 BattleSceneLighting.ApplyThreePointAmbient）。
+                // 否则阴影里死黑、失去"写实但通透"的观感。
+                // 环境光来源 = Gradient 三色（见 BattleSceneLighting.ApplyThreePointAmbient）。
                 half3 bakedGI = SampleSH(nrm);
                 color += GlobalIllumination(brdfData, bakedGI, 1.0h, nrm, viewDirWS);
 
@@ -403,7 +397,7 @@ Shader "PirateCrew/PirateOutline"
         //   而 Unity 的 DrawRenderers **每个 tag 槽位只会取一个 pass**。所以若本 Pass 也标
         //   "UniversalForward"，它会和 Base Pass 撞同一个槽位、被静默丢弃——
         //   表现为"材质正常、本体正常、就是没有描边"，且 Console 无任何报错。
-        //   实测（2026-09-13，play mode + _DebugMode=2）：本体 Pass 已 discard（单位消失），
+        //   实测（play mode + _DebugMode=2）：本体 Pass 已 discard（单位消失），
         //   描边 Pass 的品红壳却一像素都没出现，据此定位。
         //   SRPDefaultUnlit 在 URP 列表里是独立槽位（也是 URP 官方"额外 unlit pass"的常规做法），
         //   故本 Pass 用它。
@@ -426,7 +420,7 @@ Shader "PirateCrew/PirateOutline"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             // 与 Base Pass 完全相同的 CBUFFER（同名同序，SRP Batcher 才兼容）。
-            // 新增的三个 _Detail* 标量也必须在这里同序出现（本 Pass 不采样细节贴图，但布局要一致）。
+            // 三个 _Detail* 标量也必须在这里同序出现（本 Pass 不采样细节贴图，但布局要一致）。
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseColor;
                 float  _Metallic;
@@ -542,7 +536,7 @@ Shader "PirateCrew/PirateOutline"
                 // [DEBUG] 档 2：只显示法线外扩结果 —— 品红实色壳。
                 //   预期画面：本体消失，物体轮廓发胖一圈、纯品红、无描边颜色/无虚线。
                 //   常见异常：发胖过量 -> _OutlineWidth 太大；
-                //             壳上有破洞/裂缝 -> 模型法线被压平或顶点色硬边（见调参文档）。
+                //             壳上有破洞/裂缝 -> 模型法线被压平或顶点色硬边。
                 if (_DebugMode > 1.5 && _DebugMode < 2.5)
                     return half4(1.0, 0.0, 1.0, 1.0);
 
@@ -614,8 +608,8 @@ Shader "PirateCrew/PirateOutline"
         // Pass 4 / ShadowCaster：把单位写入主光阴影图（单位投影的唯一来源）
         //
         // 【为什么必须有这个 Pass】URP 的主光阴影图只由标了 "LightMode" = "ShadowCaster" 的
-        //   Pass 填充。本 shader 自带本体 Pass（不是 URP/Lit），补 Pass 之前单位既不投影、
-        //   也不进阴影图 —— 画面因此缺少一个关键深度线索（"看起来平"的主因）。
+        //   Pass 填充。本 shader 自带本体 Pass（不是 URP/Lit），没有这个 Pass 单位既不投影、
+        //   也不进阴影图 —— 画面会缺少一个关键深度线索（"看起来平"的主因）。
         //
         // 【实现方式】直接 include URP 官方 ShadowCasterPass.hlsl（URP/Lit 也走它），
         //   而不是手写：那里已包含 ApplyShadowBias（法线偏移防自阴影条纹）与
@@ -654,18 +648,18 @@ Shader "PirateCrew/PirateOutline"
             // 方向光阴影 vs 点/聚光阴影的 Normal Bias 公式不同（见 ShadowCasterPass.hlsl 头注释）。
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
-            // 【include 顺序是硬要求 —— 2026-09-13 真实报错，不要再"顺手删掉"这两行】
+            // 【include 顺序是硬要求 —— 真实报错，不要再"顺手删掉"这两行】
             //   URP 的 Shadows.hlsl:298 调用 LerpWhiteTo()，该函数定义在 core 的
             //   CommonMaterial.hlsl 里，而 **Shadows.hlsl 自己并不 include 它** ——
             //   它只对"调用者已引入 CommonMaterial.hlsl"的场景自洽。
             //   实测（Unity 一次真实导入，d3d11）：
             //     Shader error in 'PirateCrew/PirateOutline': undeclared identifier 'LerpWhiteTo'
             //       at .../universal@14.0.12/ShaderLibrary/Shadows.hlsl(298) (on d3d11)
-            //   根因：本 Pass 原先只 include ShadowCasterPass.hlsl，而它只带 Core.hlsl + Shadows.hlsl。
+            //   根因：只 include ShadowCasterPass.hlsl 时，它只带 Core.hlsl + Shadows.hlsl。
             //   URP 官方 Lit.shader 的 ShadowCaster Pass 之所以没事，是因为它先 include 了
             //   LitInput.hlsl（其第 5 行显式 include CommonMaterial.hlsl）。
             //   故此处照抄官方顺序：Core.hlsl → CommonMaterial.hlsl → ShadowCasterPass.hlsl。
-            //   这是「符号存在 ≠ include 自洽」的又一实例（同类事故见 §八-1 的 BRDFData）。
+            //   这是「符号存在 ≠ include 自洽」的又一实例（同类事故见 Base Pass 的 BRDFData 踩坑记录）。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             // 该 include 自带 Core.hlsl + Shadows.hlsl（含 ApplyShadowBias、TransformWorldToHClip）。

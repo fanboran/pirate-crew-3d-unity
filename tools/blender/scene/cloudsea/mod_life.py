@@ -16,7 +16,7 @@
                           正中心与停栖点），随机小角度。
     · Cloud_Shell_0..6       贝壳 ×7：小扇片（顶扇面 + 裙边 + 底，闭实体），
                           Cloud_Bone/Coral 交替，散在云台顶。
-    · Cloud_FishJump_0       跃水鱼 ×1：一条银鱼（mod_creatures.bait_fish，放大到 ≈1 单位）
+    · Cloud_FishJump_0       跃水鱼 ×1：一条银鱼（mod_creatures.bait_fish，放大到 ≈1 米）
                           仰头跃出水面的瞬间；Cloud_FishSplash_0 = 3 颗水花小球。
                           原点 = 入水点（水面 -0.4）。
 
@@ -254,7 +254,7 @@ def _shell(m, rng, mat):
     m.add(v, f, mat=mat, smooth=False)
 
 
-#: 跃水鱼的体型：银鱼建模体长 0.62，放大到 ≈1 单位——和水下鱼群同一档卡通夸张。
+#: 跃水鱼的体型：银鱼建模体长 0.62，放大到 ≈1 米——和水下鱼群同一档卡通夸张。
 FISH_JUMP_SCALE = 1.6
 
 

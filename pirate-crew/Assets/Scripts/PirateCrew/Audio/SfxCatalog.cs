@@ -31,10 +31,10 @@ namespace PirateCrew.Audio
         /// <summary>默认相对音量（0–1，总线之上再做分类缩放的「素材平衡」）。</summary>
         public readonly float DefaultVolume;
 
-        /// <summary>3D 最小距离（世界单位）；小于它不衰减。</summary>
+        /// <summary>3D 最小距离（米）；小于它不衰减。</summary>
         public readonly float MinDistance;
 
-        /// <summary>3D 最大距离（世界单位）；大于它静音。</summary>
+        /// <summary>3D 最大距离（米）；大于它静音。</summary>
         public readonly float MaxDistance;
 
         /// <summary>触发来源（人可读，写入交付报告/资产 README）。</summary>
@@ -73,7 +73,7 @@ namespace PirateCrew.Audio
     ///
     /// 【内容依据】GDD 支柱 4「航海冒险气质」的听觉符号清单
     /// （F:\VSCode\game-3\docs\gdd.md:113：船歌小调 / 海浪声 / 木桶碎裂 / 大炮轰鸣）
-    /// 与场景氛围基调「加勒比正午海岛」（docs/设计/美术/风格指南.md:12-16）。
+    /// 与场景氛围基调「加勒比正午海岛」（docs/设计/美术.md:12-16）。
     ///
     /// 【版权纪律】全表零第三方素材，波形 100% 由 Synth 目录的纯函数合成，可审计。
     ///
@@ -109,11 +109,11 @@ namespace PirateCrew.Audio
         /// <summary>运行时 <c>Resources.Load</c> 路径前缀＝ <see cref="AssetFolderName"/> + <c>/</c>。</summary>
         public const string AssetLoadPrefix = AssetFolderName + "/";
 
-        /// <summary>3D 默认最小距离（世界单位）；竞技场相机距离约 30（美术风格指南 §1.1）。
-        /// 【格 1→2 单位 ×2】3 → 6（空间衰减距离类一律 ×2，保持"同一格数处响度相同"）。</summary>
+        /// <summary>3D 默认最小距离（米）；竞技场相机距离约 30 m（美术风格指南 §1.1）。
+        /// 取 6 m：格距 2 m 下保持"同一格数处响度相同"的空间衰减。</summary>
         public const float DefaultMinDistance = 6f;
 
-        /// <summary>3D 默认最大距离（世界单位）。【格 1→2 单位 ×2】50 → 100。</summary>
+        /// <summary>3D 默认最大距离（米）：100 = 格距 2 m 下的 50 格。</summary>
         public const float DefaultMaxDistance = 100f;
 
         static readonly SfxRecipe[] Recipes =
@@ -136,8 +136,8 @@ namespace PirateCrew.Audio
                 "水花（白噪 → 高通 700 Hz，起音 4 ms，tau≈0.08s）+ 音高下坠（正弦 700→250 Hz）+ 气泡尾（低通 500 Hz，11 Hz 振幅调制，tau≈0.25s）"),
 
             new SfxRecipe(SfxId.ThrowWhoosh, AudioCategory.Sfx, 0.42d, false, SpatialMode.TwoD, 0.65f, 4f, 80f,
-                "battle_shot_released（载荷为拖拽距离 px → 映射音高/音量）",
-                "带通噪声中心频率 180→2400→420 Hz 两段扫（Q≈1.2）+ 幅度 sin^1.5 包络；拖拽越远音高越高"),
+                "battle_shot_released（载荷为出手初速 m/s → 映射音高/音量）",
+                "带通噪声中心频率 180→2400→420 Hz 两段扫（Q≈1.2）+ 幅度 sin^1.5 包络；出手越快音高越高"),
 
             new SfxRecipe(SfxId.Bounce, AudioCategory.Sfx, 0.16d, false, SpatialMode.ThreeD, 0.60f, 4f, 60f,
                 "无事件（弹体落地弹跳在 WeaponProjectile 内部结算）；公开 API 手动触发",
@@ -271,7 +271,7 @@ namespace PirateCrew.Audio
         /// 分类 → 相对 Assets 的资产根（仅作说明用途；wav 实际平铺在
         /// <c>Assets/Resources/PirateCrewAudio/</c>，运行时按 <see cref="AssetFileName"/> 经
         /// <c>Resources.Load</c> 加载，AudioAssetBuilder 也按平铺路径落盘）。
-        /// 三个分类共用同一平铺目录（唯一来源见 <see cref="AssetFolderName"/>），不再按分类分支。
+        /// 三个分类共用同一平铺目录（唯一来源见 <see cref="AssetFolderName"/>），不按分类分支。
         /// </summary>
         public static string CategoryFolder(AudioCategory category)
         {

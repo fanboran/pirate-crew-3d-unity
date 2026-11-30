@@ -85,7 +85,7 @@ namespace PirateCrew.Visual
     /// <summary>
     /// 角色视觉装配根（挂在单位的 <c>Visual</c> 子节点上），持有动画层需要的部件引用。
     ///
-    /// 【层级与枢轴】（坐标口径见 docs/设计/3D空间模型对齐.md：脚底 y=0、枢轴 y=0.25）
+    /// 【层级与枢轴】（坐标口径见 docs/技术/3D空间模型对齐.md：脚底 y=0、枢轴 y=0.25）
     /// <code>
     /// 单位根（BoxCollider 1×1×1，scale 0.375/0.5/0.375 → 世界 AABB 0.375×0.5×0.375）
     /// └ Visual（本组件；localPos (0,-0.5,0)、localScale (2.6667,2,2.6667)）
@@ -99,18 +99,18 @@ namespace PirateCrew.Visual
     ///
     /// 【为什么 Visual 用非均匀缩放】单位根是 0.375/0.5/0.375 的非均匀缩放（碰撞盒契约），
     /// 若把角色零件直接挂根下会被压扁；Visual 用 (1/0.375, 1/0.5, 1/0.375) 抵消，
-    /// 使正常数矩阵 = 单位阵，零件按世界单位建模（1 单位 = 32px）。对角缩放矩阵相乘抵消后
+    /// 使正常数矩阵 = 单位阵，零件按米建模（1 m = 32px）。对角缩放矩阵相乘抵消后
     /// 再叠旋转**不会产生剪切**，所以动画可以在 Visual 以下任意节点安全旋转。
     /// 矩阵口径逆推：world = pivot + (localPos + localScale * partPos)，故 Visual.localPos.y = −0.5。
     ///
     /// 【与描边链路的关系】零件共用本路径物体材质（PostLineToonLit），描边由 PostLine
     /// 在屏后按像素块统一出线；<c>UnitOutlineBinder</c> 只收集部件写阵营色 <c>_BaseColor</c>
-    /// 与受击白闪，不再写描边状态。
+    /// 与受击白闪，不写描边状态。
     /// </summary>
     public sealed class CrewVisualRig : MonoBehaviour
     {
         // ------------------------------------------------------------------
-        // 通用比例常量（docs/设计/美术/角色造型.md §1.2）
+        // 通用比例常量（docs/设计/美术.md）
         // ------------------------------------------------------------------
 
         /// <summary>标准腿高（§1.2：0.090）。</summary>
@@ -274,7 +274,7 @@ namespace PirateCrew.Visual
 
             rig.body = NewPivot(visualRoot, "Body", Vector3.zero);
 
-            // 单一外观档（2026-10-05 创始人裁决：职业外观塌缩）——先按默认比例立起全套零件，
+            // 单一外观档——先按默认比例立起全套零件，
             // 两件式装配（ApplyTwoPieceSilhouette）随即只保三枢轴并整体重建为圆台柱 + 圆球。
             BuildCore(rig, assets, DefaultProportions(assets));
 
@@ -402,8 +402,6 @@ namespace PirateCrew.Visual
         }
 
         // ---- 公共零件 ------------------------------------------------------
-        // （AddEyePair / AddKnife 零调用死代码已删：眼睛由装配期的部件链自带，
-        // 短刀随武器槽视觉退役——Git 历史即存档。）
 
         // ---- 层级工具 ------------------------------------------------------
 

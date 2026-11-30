@@ -11,19 +11,18 @@ using UnityEngine.UI;
 namespace PirateCrew.UI
 {
     /// <summary>
-    /// 出海选关界面：**单列表**列出全部可玩关卡（关卡=唯一概念，创始人 2026-10-23 裁决），
+    /// 出海选关界面：**单列表**列出全部可玩关卡（关卡=唯一概念），
     /// **按关卡号升序**排，点任意一行即出战。没有页签/章节/解锁链——全部内容都可直接打。
     ///
     /// 【加载行为】行 → <see cref="PendingLevel.SetPending"/>（单一待战槽），
     /// Battle 侧由 <c>LevelSourceResolver</c> 解析为该关的关卡资产（关卡自带布阵，不消耗编成阵容）。
     ///
-    /// 【结算弹窗】战役结算链**占位冻结休眠中**（创始人从未设计星级/跨关卡玩法，
-    /// 见 docs/项目/待办/地图重做.md），弹窗管线保留但当前无数据来源；
-    /// 解冻设计跨关卡玩法时再启用（弹窗几何错位审计项 U1 届时必修）。
+    /// 【结算弹窗】战役结算链**占位冻结休眠**（无数据来源；星级/跨关卡玩法尚未设计，
+    /// 见 docs/项目/待办/地图重做.md），弹窗管线保留；解冻时需一并修弹窗几何错位。
     /// </summary>
     public sealed class LevelSelectController : MonoBehaviour
     {
-        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（2026-09-24 紧凑档；10 行 × 54 = 534 ≤ 列表面板 561）
+        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（10 行 × 54 = 534 ≤ 列表面板 561）
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI headerText;
@@ -332,7 +331,7 @@ namespace PirateCrew.UI
             }
         }
 
-        // 单位显示名的本地拷贝已收编进 UiTextRules（CrewDisplayNames，与结算 HUD、
+        // 单位显示名统一走 UiTextRules（CrewDisplayNames，与结算 HUD、
         // 单位管理同源），本类只做调用。
 
         // ------------------------------------------------------------------

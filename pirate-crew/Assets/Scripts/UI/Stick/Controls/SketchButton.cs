@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PirateCrew.UI.Stick
 {
     /// <summary>
-    /// Aseprite dark 按钮皮（**已退役 kind 体系**）——theme &lt;style id="button"&gt;（theme.xml:608-620）
+    /// Aseprite dark 按钮皮——theme &lt;style id="button"&gt;（theme.xml:608-620）
     /// 的 UGUI 复刻：底 = sheet.png 直切件 <c>button_normal/hot/focused/selected</c> 四态 SpriteSwap，
     /// 字色按态同步（theme.xml:614-619）。
     ///
@@ -15,19 +15,18 @@ namespace PirateCrew.UI.Stick
     /// Sticky（业务选中，如设置分类）→button_selected；
     /// **Pressed→button_selected（蓝面 + 白字）**——ButtonBase 按下 = selected+capture
     /// 状态位（button.cpp:168-175），层匹配（theme.cpp:69-73）命中 state="selected"。
-    /// 按压位移（PressOffset）随 ×1 终局整体退役。
     ///
     /// 【禁用态（theme.xml:617-619）】双层字：background 色 (x+1,y+1) 垫底影子 + disabled 色
     /// (#202125) 盖面，底皮仍 button_normal——忠实复刻，不走 CanvasGroup 压 alpha。
     ///
-    /// 【位图字纪律】禁伪粗/禁描边（创始人 2026-09-24 走查：TMP 合成加粗糊死位图字形），
+    /// 【位图字纪律】禁伪粗/禁描边（TMP 合成加粗会糊死位图字形），
     /// 层级只靠字色与皮态表达。
     ///
-    /// 【状态层引擎（单一真源）】上述"几态换哪件/哪色"已不再逐态写死在本类，而是把
+    /// 【状态层引擎（单一真源）】「几态换哪件/哪色」不逐态写死在本类，而是把
     /// UGUI 选择态 + Sticky 折算成 Aseprite 状态位（<see cref="AseButtonBase.FlagsOf"/>），
     /// 交 <see cref="AseThemeLayers"/>（theme.cpp:53-130 for_each_layer 移植）从
-    /// theme.xml &lt;style id="button"&gt; 解析件与字色。唯一与原手写版的差异登记在交付报告：
-    /// 键盘焦点态（UGUI Selected）字色由 #FFFFFF 回归源的 #C0C0C0（button 样式无 focus 文字层）。
+    /// theme.xml &lt;style id="button"&gt; 解析件与字色。键盘焦点态（UGUI Selected）字色
+    /// 取源值 #C0C0C0（button 样式无 focus 文字层）。
     /// </summary>
     public sealed class SketchButton : AseButtonBase
     {
@@ -48,7 +47,7 @@ namespace PirateCrew.UI.Stick
         private bool _applied;
         private TextMeshProUGUI _shadowLabel;   // 禁用态双层字：background 色 (x+1,y+1) 垫底
 
-        // 可见标签 Label 已上移 AseButtonBase 基类（含影子层案的完整警示注释）。
+        // 可见标签 Label 在 AseButtonBase 基类（含影子层案的完整警示注释）。
 
         /// <summary>禁用态影子层（兄弟序 0 的不可见层）。按名兜底重取，同 <see cref="Label"/>。</summary>
         private TextMeshProUGUI ShadowLabel
@@ -105,7 +104,7 @@ namespace PirateCrew.UI.Stick
 
         /// <summary>
         /// 挂四态皮（theme.xml:608-620）。Sticky 运行时可切（设置分类选中态），每次重挂。
-        /// 【状态层引擎】件 id / 字色不再逐态写死——全部经 <see cref="AseThemeLayers"/>
+        /// 【状态层引擎】件 id / 字色全部经 <see cref="AseThemeLayers"/>
         /// 从 theme.xml <c>&lt;style id="button"&gt;</c> 按状态位解析（for_each_layer 移植）。
         /// </summary>
         public override void ApplySkin()

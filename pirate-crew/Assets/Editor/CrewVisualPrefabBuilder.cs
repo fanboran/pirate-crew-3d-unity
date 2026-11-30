@@ -10,34 +10,30 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 角色视觉预制体生成器：程序化产出 7 个职业预制体（六职业 + 指挥官），
+    /// 单位视觉预制体生成器：程序化产出 <c>Crew.prefab</c>，
     /// 配套网格资产（<c>Assets/Art/Models/Generated/</c>）与共享材质（<c>Assets/Art/Materials/Crew/</c>）。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/角色/生成单位视觉预制体
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.CrewVisualPrefabBuilder.BuildAll
     ///
-    /// 【造型口径 — 用户裁决 2026-09-14；尺度口径 2026-09-14 修正（用户裁决②"角色为什么比木筏子小这么多"）】
-    ///   **单一外观档**（2026-10-05 创始人裁决：职业外观塌缩，7 档目录根除）：
+    /// 【造型口径 — **单一外观档**】
     ///   一个圆台柱 Body + 一个圆球 Head。
     ///
     ///   **造型规格单一真源 = <see cref="CrewMeshLibrary"/>**（顶/底半径 0.30、身高 1.3215、
-    ///   头球 r 0.30、总高 2.0321 与分段数，2026-09-29 调试场定档）——规格常量与两件式网格
+    ///   头球 r 0.30、总高 2.0321 与分段数）——规格常量与两件式网格
     ///   生成已下沉到该库（无头验证台直接可测），本文件只消费，不私藏尺寸。
-    ///   （历史推导链：归一基准 1.85 与换算系数 k=1 的 Machinery 已随下沉删除，
-    ///   演进史见 <c>docs/设计/美术/角色造型.md</c> 与 CrewMeshLibrary 各常量注释。）
+    ///   推导链见 CrewMeshLibrary 各常量注释与 <c>docs/设计/美术.md</c>。
     ///   材质：Head = 木色 <c>#D4A76A</c>（CrewWood），
     ///   Body = 阵营色（运行时由 UnitOutlineBinder 逐队写 <c>_BaseColor</c>）；
     ///   全部 Crew 材质走**像素化路径**物体 shader（<see cref="RenderGlobals.ToonLitShaderName"/>，
-    ///   配方唯一来源 = <see cref="PixelartMaterialFactory"/>）——反壳描边（PirateOutline）已退役，
+    ///   配方唯一来源 = <see cref="PixelartMaterialFactory"/>），
     ///   选中/悬停反馈由像素路径的屏幕空间描边承担。
-    ///   职业差异只在数据（攻/防/技能）与 HUD，**不体现在造型上**（见 docs/设计/美术/角色造型.md）。
+    ///   职业差异只在数据（攻/防/技能）与 HUD，**不体现在造型上**（见 docs/设计/美术.md §9）。
     ///
-    /// 【为什么删掉了腿/靴/臂/掌/三角帽/头巾/发/鼻/眼/手持武器】那些零件是此前多轮复验里
-    ///   **AI 自主加件**的产物（"评委"式跑偏），用户从未要求；用户原话是"一个球加一个梯形"，
-    ///   并明确"我要圆球+圆台柱那种"。故装配代码整段移除
-    ///   （见 <see cref="ApplyTwoPieceSilhouette"/>）；网格资产与 <c>CrewMeshLibrary</c> 的键
-    ///   **不删库**（生成链路与三角面预算镜像表仍在），只是预制体里不再装配它们。
+    /// 【为什么是两件式】造型按用户原话"一个球加一个梯形"（"我要圆球+圆台柱那种"）；
+    ///   装配只走 <see cref="ApplyTwoPieceSilhouette"/>。网格资产与 <c>CrewMeshLibrary</c> 的键
+    ///   **不删库**（生成链路与三角面预算镜像表仍在），预制体里只装配 Body + Head。
     ///
     /// 【预制体结构】
     /// <code>
@@ -50,20 +46,20 @@ namespace PirateCrew.EditorTools
     ///    └ BodyPivot（脚底枢轴：整身 bob / 倒地 / 落水下沉）
     ///       └ TorsoPivot（与 BodyPivot 同在脚底：呼吸缩放 + 前倾）
     ///          ├ Body（圆台柱 renderer，阵营色）
-    ///          └ HeadPivot（球心 y=1.50：点头 / 呼吸浮动）
+    ///          └ HeadPivot（球心 y=1.7321：点头 / 呼吸浮动）
     ///             └ Head（圆球 renderer，木色）
     /// </code>
     ///   BodyPivot / TorsoPivot / HeadPivot 三个动画枢轴是 <c>CrewVisualAnimator</c> 的唯一接口
     ///   （它只读写这三个枢轴并对臂/腿/手持物挂点做 null 判断），故两件式下动画链路零改动。
     ///
     /// 【为什么不替换 PirateBase.prefab 的 Cube 外观】<c>BattleSceneSetup.BuildAll</c> 会重建
-    ///   PirateBase.prefab 为 Cube；把职业外观塞进去会与该重建互相覆盖。这里改为**独立职业预制体**，
+    ///   PirateBase.prefab 为 Cube；单位外观放进**独立预制体**，
     ///   由 <c>BattleController.crewVisualPrefab</c> 单字段接线选择，
     ///   未命中/未接线时回落 PirateBase.prefab（对方块外观做兜底，不破坏既有场景）。
     ///
     /// 【坐标口径】单位根是 0.375/0.5/0.375 的非均匀缩放，Visual 用 (1/0.375, 1/0.5, 1/0.375) 抵消，
     ///   于是 **Visual 局部 1 单位 = 世界 1 单位、XZ 不畸变**；又因 Visual.localPosition.y = −0.5 而
-    ///   rootScale.y = 0.5，得 `worldY = visualLocalY − 0.25` → 以"脚底 = 0、总高 = 1.85"的口径看，
+    ///   rootScale.y = 0.5，得 `worldY = visualLocalY − 0.25` → 以"脚底 = 0、总高 = 2.0321"的口径看，
     ///   **Visual 局部 y 就等于脚底起算的世界 y**，故本文件里的尺寸常量可直接用世界值。
     ///
     /// 【幂等】
@@ -95,9 +91,8 @@ namespace PirateCrew.EditorTools
         // Body = "CrewBodyFrustum"（顶 r 0.30 / 底 r 0.30 / h 1.3215，16 段）、Head = "CrewHeadSphere"（r 0.30，12×8）。
 
         // ------------------------------------------------------------------
-        // 选中反馈（像素路径）：Crew 材质不再携带描边壳参数
-        // 反壳描边（PirateOutline 及其 _DashFrequency/_OutlineWidth* 一族）
-        // 已随 PBR 根除退役，反馈由像素路径的屏幕空间描边承担；材质侧只保留
+        // 选中反馈（像素路径）：Crew 材质不携带描边壳参数，
+        // 反馈由像素路径的屏幕空间描边承担；材质侧只保留
         // 物体配方（PixelartMaterialFactory.Configure）。
         // ------------------------------------------------------------------
 
@@ -226,7 +221,7 @@ namespace PirateCrew.EditorTools
                 }
                 else if (pixelShader != null)
                 {
-                    material.shader = pixelShader;   // 幂等重跑：把旧反壳描边材质换到本路径
+                    material.shader = pixelShader;   // 幂等重跑：把反壳描边材质换到本路径
                 }
 
                 PixelartMaterialFactory.Configure(material, CrewVisualCatalog.RoleColor(role));
@@ -287,7 +282,7 @@ namespace PirateCrew.EditorTools
         // 预制体
         // ------------------------------------------------------------------
 
-        /// <summary>单位视觉预制体文件名（不含扩展名）。单一外观档（2026-10-05 职业外观塌缩裁决）。</summary>
+        /// <summary>单位视觉预制体文件名（不含扩展名）。单一外观档。</summary>
         const string CrewPrefabName = "Crew";
 
         static GameObject BuildCrewPrefab(CrewVisualAssetSet assetSet,
@@ -324,7 +319,7 @@ namespace PirateCrew.EditorTools
                 return null;
             }
 
-            // ---- 用户裁决 2026-09-14：塌缩成两件式（圆球 + 圆台柱）----
+            // ---- 两件式造型（圆球 + 圆台柱）----
             // 保留 rig.Build 的枢轴接线（Body/TorsoPivot/HeadPivot 与动画器共用），
             // 只把"零件"部分整体换掉：删掉 legs/boots/arms/hands/hats/face/held 后重建 Body + Head。
             ApplyTwoPieceSilhouette(rig, assetSet, addOns);
@@ -388,7 +383,7 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 用户裁决 2026-09-14：两件式造型（圆台柱 Body + 圆球 Head）
+        // 两件式造型（圆台柱 Body + 圆球 Head）
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -406,7 +401,7 @@ namespace PirateCrew.EditorTools
         ///   · Head：<see cref="CrewMeshLibrary.HeadSphere"/> 网格半径 0.30，挂在 HeadPivot 下的原点 →
         ///     球心 y 1.7321（身体 1.3215 − 重叠 0.05 + 头半径 0.30 + 头颈间距 0.1606），
         ///     总高 = 1.7321 + 0.30 = 2.0321（= <see cref="CrewMeshLibrary.HeadSphereCenterY"/> + <see cref="CrewMeshLibrary.HeadSphereRadius"/>）。
-        ///   · 枢轴归位：TorsoPivot 移到脚底（呼吸缩放/前倾都绕脚底，语义与原来一致），
+        ///   · 枢轴归位：TorsoPivot 移到脚底（呼吸缩放/前倾都绕脚底，语义不变），
         ///     HeadPivot 移到球心高度；BodyPivot 保持脚底（与 rig 建的一致）。
         ///
         /// 【动画影响】<c>CrewVisualAnimator</c> 用 <c>rig.ArmLPivot</c> 等做手臂/腿摆动，两件式下这些
@@ -517,8 +512,7 @@ namespace PirateCrew.EditorTools
         /// 而 Unity 的脚本导入器只给"类名 == 文件名"的类生成 MonoScript 子资产；标记类拿不到
         /// MonoScript，序列化时 <c>m_Script</c> 只能写 fileID 0 —— 进预制体就是 missing script
         /// （控制台报 "referenced script is missing"、运行时 <c>GetComponentsInChildren</c> 收不到）。
-        /// 实测 7 个预制体 26 处，是 r3「蓝队顶着红队底色」的根因。
-        /// 删掉它、改走显式引用后，预制体不再有 missing script，也不再依赖运行时类型。
+        /// 改走显式引用后，预制体没有 missing script，也不依赖运行时类型。
         ///
         /// 【两件式下的期望】恰好 1 个（Body）；<see cref="BuildCrewPrefab"/> 会断言这一点。
         /// </summary>
@@ -536,7 +530,7 @@ namespace PirateCrew.EditorTools
             return tintRenderers.ToArray();
         }
 
-        /// <summary>RepresentativeSymbol 已随职业外观塌缩删除——预制体默认符号恒 "redPirate"（运行时覆盖）。</summary>
+        /// <summary>预制体默认符号恒 "redPirate"（运行时覆盖）。</summary>
 
         // ------------------------------------------------------------------
         // 工具

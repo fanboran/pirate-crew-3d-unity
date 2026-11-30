@@ -21,8 +21,8 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void Defaults_ShortestCrestSpacingAtLeastFourUnits()
         {
-            // 协调者口径：波峰间距不宜小于 4 单位（格 1→2 单位后由 2 ×2，WaterRules.MinCrestSpacing），
-            // 否则单位站上去像"踩碎浪"。默认最短波长 4.8（旧 2.4 ×2）。
+            // 波峰间距不宜小于 4 米（WaterRules.MinCrestSpacing），
+            // 否则单位站上去像"踩碎浪"。默认最短波长 4.8 米。
             float min = WaterRules.MinWavelengthOf(Defaults);
             Assert.That(min, Is.GreaterThanOrEqualTo(WaterRules.MinCrestSpacing));
             Assert.AreEqual(4.8f, min, 1e-4f);
@@ -40,17 +40,14 @@ namespace PirateCrew.Water.Tests
         [Test]
         public void Defaults_CrestStaysBelowGroundLevel()
         {
-            // 波峰硬约束（M4 用户裁决）：竞技场附近波峰最高点 < -0.10（不穿岛基湿沙带；
+            // 波峰硬约束：竞技场附近波峰最高点 < -0.10（不穿岛基湿沙带；
             // 岛顶最低 +0.5、静水面 -0.4）。换算：近岸振幅预算 = -0.10 − (-0.4) = 0.30
-            // （OceanRules.ShoreAmplitudeBudget），旧口径是"振幅和 < 0.4（水面距地面）"→ 0.278 上限，
-            // 新口径放宽到 0.30 → chop 振幅和 0.278 仍达标：波峰 -0.122 < -0.10 ✓。
-            // 长涌（振幅 0.5~1.2）不参与近岸预算：OceanRules.SwellEnvelope 在竞技场保护圈内把它压 0
-            //（见 OceanRulesTests）。
+            // （WaterRules.ShoreAmplitudeBudget），chop 振幅和 0.278 → 波峰 -0.122 < -0.10。
             float ampSum = WaterRules.MaxAmplitude(Defaults);
             Assert.That(LevelGeometry.WaterSurfaceY + ampSum,
-                Is.LessThan(OceanRules.MaxCrestWorldY),
-                $"chop 波峰 {LevelGeometry.WaterSurfaceY + ampSum} 必须低于 {OceanRules.MaxCrestWorldY}");
-            Assert.That(ampSum, Is.LessThanOrEqualTo(OceanRules.ShoreAmplitudeBudget));
+                Is.LessThan(WaterRules.MaxCrestWorldY),
+                $"chop 波峰 {LevelGeometry.WaterSurfaceY + ampSum} 必须低于 {WaterRules.MaxCrestWorldY}");
+            Assert.That(ampSum, Is.LessThanOrEqualTo(WaterRules.ShoreAmplitudeBudget));
             Assert.That(LevelGeometry.WaterSurfaceY + ampSum, Is.LessThan(LevelGeometry.GroundTopY));
         }
 

@@ -10,9 +10,9 @@ namespace PirateCrew.UI.Controls
 {
     /// <summary>
     /// Aseprite <c>ComboBox</c> 语义移植（<c>src/ui/combobox.cpp</c> 全文 + theme.xml
-    /// <c>combobox</c> / <c>combobox_button</c> 样式）。此前实现是「AseMenuKit 菜单弹层 + 每点必开」，
-    /// 现按源改成：两件套（sunken2 词条 + mini_button 箭头钮）、弹层 = View(sunken 边框) 里的
-    /// ListBox、点词条/点钮**开合切换**、点弹层外收、选项选中即回填词条文本、底越界翻到上方。
+    /// <c>combobox</c> / <c>combobox_button</c> 样式）：两件套（sunken2 词条 + mini_button 箭头钮）、
+    /// 弹层 = View(sunken 边框) 里的 ListBox、点词条/点钮**开合切换**、点弹层外收、
+    /// 选项选中即回填词条文本、底越界翻到上方。
     ///
     /// 源里三件套的分工（combobox.cpp:36-80、82-107、341-412）：
     /// - <c>ComboBoxEntry</c>（词条）按下 → <c>switchListBox()</c>（486-499）；

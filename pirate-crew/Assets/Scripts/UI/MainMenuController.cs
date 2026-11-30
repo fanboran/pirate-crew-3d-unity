@@ -19,11 +19,11 @@ namespace PirateCrew.UI
     /// 【行为】
     ///   - 进入战斗：发布 EventBus 切场景频道（<see cref="SceneEvents.ChangeScene"/>，载荷为场景名），
     ///     由 SceneLoader 统一处理，以此示范事件驱动架构——UI 不直接持有 SceneLoader 引用。
-    ///   - 单人战役 → <see cref="SceneNames.LevelSelect"/>；单位管理 → <see cref="SceneNames.CrewManagement"/>。
+    ///   - 战斗入口 → <see cref="SceneNames.LevelSelect"/>（必经选关）；单位管理 → <see cref="SceneNames.CrewManagement"/>。
     ///   - 设置（**真接线**）：音量四路实时改 <see cref="AudioService"/>、画质档与全屏立即切
     ///     <see cref="VideoSettingsService"/>；全部改动在关面板时统一落盘（设置槽 9）。
     ///   - 退出游戏：先弹确认框（破坏性操作），确认后退出；编辑器下 Application.Quit 不生效属预期。
-    ///   - 顺带承担 M3 管理循环的**接线点**：订阅结算事件 + 读取存档进度。
+    ///   - 承担管理循环的**接线点**：订阅结算事件 + 读取存档进度。
     /// </summary>
     public sealed class MainMenuController : MonoBehaviour
     {
@@ -52,10 +52,7 @@ namespace PirateCrew.UI
         [SerializeField] Button fullscreenOnButton;
         [SerializeField] Button fullscreenOffButton;
 
-        [Header("像素比例与分辨率（真接线）")]
-        [Tooltip("像素比例两档（2×/自动）；真源 PixelScaleService（UI 画布与像素化渲染同档）。")]
-        [SerializeField] Button pixelScale2Button;
-        [SerializeField] Button pixelScaleAutoButton;
+        [Header("分辨率（真接线）")]
         [Tooltip("分辨率循环钮：点击在 跟随系统 → 各可选分辨率 间循环；真源 VideoSettingsService。")]
         [SerializeField] Button resolutionButton;
 
@@ -122,8 +119,6 @@ namespace PirateCrew.UI
             qualitySmoothButton = refs.QualitySmoothButton;
             fullscreenOnButton = refs.FullscreenOnButton;
             fullscreenOffButton = refs.FullscreenOffButton;
-            pixelScale2Button = refs.PixelScale2Button;
-            pixelScaleAutoButton = refs.PixelScaleAutoButton;
             resolutionButton = refs.ResolutionButton;
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
@@ -140,7 +135,7 @@ namespace PirateCrew.UI
             _modalStack = UiModalStack.Ensure(transform.parent != null ? transform.parent : transform, _motion);
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, _modalStack);
 
-            // 主菜单窗体可拖动（创始人 2026-09-25：按住标题带拖——Aseprite 窗口感）。
+            // 主菜单窗体可拖动（按住标题带拖——Aseprite 窗口感）。
             Transform menuWindow = transform.parent != null ? transform.parent.Find("MenuWindow") : null;
             if (menuWindow is RectTransform menuRect)
                 DebugUi.WindowDragger.Attach(menuRect);
@@ -207,18 +202,6 @@ namespace PirateCrew.UI
                     SetFullscreen(false);
                 });
 
-            if (pixelScale2Button != null)
-                pixelScale2Button.onClick.AddListener(() =>
-                {
-                    RuntimeUiBuilder.ButtonFeedback(pixelScale2Button, true, _motion);
-                    SetPixelScale(2);
-                });
-            if (pixelScaleAutoButton != null)
-                pixelScaleAutoButton.onClick.AddListener(() =>
-                {
-                    RuntimeUiBuilder.ButtonFeedback(pixelScaleAutoButton, true, _motion);
-                    SetPixelScale(PixelScaleStore.ScaleAuto);
-                });
             if (resolutionButton != null)
                 resolutionButton.onClick.AddListener(() =>
                 {
@@ -246,7 +229,7 @@ namespace PirateCrew.UI
                 versionText.text = UiStrings.MainVersionPrefix + " " + Application.version;
             }
 
-            // M3 管理循环接线（订阅结算事件 + 首次读进度）已上移到组合根：
+            // 管理循环接线（订阅结算事件 + 首次读进度）在组合根：
             // Core/GameEntryPoint → CampaignApi.Install()。这里只做一次"进菜单时从存档刷新进度"，
             // 因为本场景可能出现"打完一局回到菜单"的情形（无存档时静默返回 false）。
             CampaignApi.LoadProgress();
@@ -294,8 +277,7 @@ namespace PirateCrew.UI
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 进入战斗：**必经选关面板**（创始人 2026-09-23：主菜单只留一个进游戏入口，选关不可绕过；
-        /// 「直接出海第一张世界图」的捷径与「单人战役」按钮一并退役）。
+        /// 进入战斗：**必经选关面板**（主菜单只留一个进游戏入口，选关不可绕过）。
         /// </summary>
         void OnBattleClicked()
         {
@@ -483,7 +465,6 @@ namespace PirateCrew.UI
             AudioService.SaveVolumes();
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SaveSettings();
-            PixelScaleService.Save();
 
             if (statusText != null)
                 statusText.text = UiStrings.MainStatusSettingsSaved;
@@ -503,14 +484,12 @@ namespace PirateCrew.UI
                 VideoSettingsService.Instance.SetQuality(VideoSettingsStore.DefaultQuality);
                 VideoSettingsService.Instance.SetResolution(0, 0);   // 解除分辨率锁定
             }
-            PixelScaleService.SetScale(PixelScaleStore.ScaleDefault);   // 2×（现行口径）
-
             RefreshSettingsControls();
         }
 
-        /// <summary>接线一条音量滑条（U4 已迁现役 SketchSlider）：源口径整数 0..100，
+        /// <summary>接线一条音量滑条：源口径整数 0..100，
         /// 回调里折回 0..1 归一音量喂 AudioService。ValueChanged 只在用户操作时发
-        /// （程序设值走 <see cref="SetSliderNoNotify"/>），与旧 UGUI onValueChanged 同语义。</summary>
+        /// （程序设值走 <see cref="SetSliderNoNotify"/>）。</summary>
         void WireVolumeSlider(Stick.SketchSlider slider, AudioCategory category)
         {
             if (slider == null)
@@ -530,13 +509,6 @@ namespace PirateCrew.UI
         {
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SetFullscreen(fullscreen);
-            RefreshVideoChips();
-        }
-
-        /// <summary>改像素比例档（真源 <see cref="PixelScaleService"/>；UI 画布与渲染 rig 同档生效）。</summary>
-        void SetPixelScale(int scaleIndex)
-        {
-            PixelScaleService.SetScale(scaleIndex);
             RefreshVideoChips();
         }
 
@@ -636,7 +608,7 @@ namespace PirateCrew.UI
                 resolutionConfirmPanel.SetActive(false);
         }
 
-        /// <summary>还原旧分辨率（■ / Esc / 倒计时走完）：恢复上一档并刷新选项。</summary>
+        /// <summary>还原上一档分辨率（■ / Esc / 倒计时走完）：恢复并刷新选项。</summary>
         void RevertResolution()
         {
             RuntimeUiBuilder.ButtonFeedback(resolutionRevertButton, true, _motion);
@@ -693,10 +665,6 @@ namespace PirateCrew.UI
             SetChipSelected(fullscreenOnButton, fullscreen);
             SetChipSelected(fullscreenOffButton, !fullscreen);
 
-            // 像素比例两档（真源 PixelScaleService；3×/4× 只由自动档在大屏解析）。
-            SetChipSelected(pixelScale2Button, PixelScaleService.ScaleIndex == PixelScaleStore.ScaleDefault);
-            SetChipSelected(pixelScaleAutoButton, PixelScaleService.ScaleIndex == PixelScaleStore.ScaleAuto);
-
             // 分辨率循环钮：标签 = 当前选择（锁定值优先取服务真值，未走服务的刷新路径回落本地记录）。
             int width = VideoSettingsService.Instance != null
                 ? VideoSettingsService.Instance.ResolutionWidth : _currentResolutionChoice.Width;
@@ -726,8 +694,8 @@ namespace PirateCrew.UI
         /// <summary>
         /// 选项块选中态。**theme buttonset_item**（<see cref="Stick.SketchButtonSet"/>）：当前值换 hot 件——
         /// 更亮面 + 底边下沉的**无彩色**件（theme <c>state="selected"</c> 的映射，语义见控件类注释）。
-        /// 【旧 Plate 皮分支已随 tone 族退役】画质/窗口模式两组选项一律出 SketchButtonSet
-        /// （MenuUiBuilder.BuildSettingsRow），不存在走 tone Plate 的选项钮。
+        /// 画质/窗口模式两组选项一律出 SketchButtonSet
+        /// （MenuUiBuilder.BuildSettingsRow），不走 tone Plate 选项钮。
         /// </summary>
         static void SetChipSelected(Button chip, bool selected)
         {
@@ -760,7 +728,7 @@ namespace PirateCrew.UI
                 return;
             }
 
-            // 没装配确认框时退回旧行为（构建后正常退出；编辑器里 Unity 会忽略）。
+            // 没装配确认框时直接退出（构建后正常退出；编辑器里 Unity 会忽略）。
             // 刻意不引用 UnityEditor 命名空间：本文件在运行时程序集里。
             Application.Quit();
         }

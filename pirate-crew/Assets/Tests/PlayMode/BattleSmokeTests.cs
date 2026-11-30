@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// M2 战斗组装层 PlayMode 冒烟测试。
+    /// 战斗组装层 PlayMode 冒烟测试。
     ///
     /// 【运行环境】只能在 Unity 里跑（<c>new GameObject()</c> 与 <c>[UnityTest]</c> 在无头验证台会抛 ECall）。
     ///   纯逻辑覆盖在 <c>Assets/Tests/Battle/*.cs</c>（HarnessScope=Battle）。
@@ -71,7 +71,7 @@ namespace PirateCrew.Tests
             PirateBase pirate = CreatePirate(0, out GameObject go);
             try
             {
-                // 3D 模型：水面是世界高度常量 WaterSurfaceY = -0.2，与 Flash 的 waterTileY 无关；
+                // 3D 模型：水面是世界高度常量 WaterSurfaceY = -0.4，与 Flash 的 waterTileY 无关；
                 // 落水即死是全局规则、方向无关（从 X 或 Z 任一侧掉出地面都会落到水面以下）。
                 // 角色沿 -Y 下落到水面之下 → 落水即死。
                 pirate.transform.position = new Vector3(0f, LevelGeometry.WaterSurfaceY - 0.5f, 0f);
@@ -115,14 +115,13 @@ namespace PirateCrew.Tests
         }
 
         /// <summary>
-        /// R4（节点重做后口径）：弹道预览的视觉节点随「磁轨光带」变体重做已换名——
-        /// 现役节点 = <c>TrajectoryArc</c>（光带网格）/ <c>TrajectoryOrigin</c>（根部锚点+引线）/
-        /// <c>TrajectoryReticle</c>（落点准星）/ <c>TrajectoryPulse{i}</c>（流动脉冲）；
-        /// 旧节点 TrajectoryDots / ImpactMarker / ImpactArrow / ImpactCenter 已根除，不再有对应物。
-        /// 断言口径 = 当前真实行为：Awake 自建齐全且收起；瞄准（Show，满力 45° 必穿地）激活；
+        /// 弹道预览的视觉节点（「磁轨光带」变体）：现役节点 =
+        /// <c>TrajectoryArc</c>（光带网格）/ <c>TrajectoryOrigin</c>（根部锚点+引线）/
+        /// <c>TrajectoryReticle</c>（落点准星）/ <c>TrajectoryPulse{i}</c>（流动脉冲）。
+        /// 断言口径 = 真实行为：Awake 自建齐全且收起；瞄准（Show，满力 45° 必穿地）激活；
         /// 失焦（Hide）整组收起。逐点位置语义（不入地/落点终止/与实弹同源）已下沉到
         /// ThrowTrajectory 纯逻辑域（EditMode/harness 覆盖），视觉网格顶点经像素格网
-        /// 光栅化（SnapToPixelGrid），不再逐位钉世界坐标。
+        /// 光栅化（SnapToPixelGrid），不逐位钉世界坐标。
         /// </summary>
         [UnityTest]
         public IEnumerator TrajectoryPreview_NodesActivateOnShow_AndCollapseOnHide()
@@ -186,8 +185,7 @@ namespace PirateCrew.Tests
 
         /// <summary>
         /// 场景级冒烟：Battle 场景装配后必须能开战（BattleController/TurnManager/双方生成/回合推进）。
-        /// 【T4 修正】原版在缺 BattleController 时 <see cref="Assert.Ignore"/> 静默跳过——那是装配期
-        /// 历史遗留；现在场景接线早已收口，PlayMode 加载场景后缺装配**就是回归**，必须响亮红
+        /// 【缺装配必须红】PlayMode 加载场景后缺 BattleController **就是回归**，必须响亮红
         /// 而不是静默绿（跳过会伪装成「没测」，让装配断裂从冒烟层漏网）。本用例无合法跳过场景。
         /// </summary>
         [UnityTest]

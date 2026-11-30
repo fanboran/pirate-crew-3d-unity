@@ -5,6 +5,7 @@ using System.IO;
 using PirateCrew.Battle;
 using PirateCrew.Battle.Levels;
 using PirateCrew.Core;
+using PirateCrew.Data;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace PirateCrew.ArtReview
     /// 战斗小地图**顶视底图**的播放器出图：命令行传 <c>-minimapOut &lt;绝对目录&gt;</c>（配
     /// <c>-minimapLevel &lt;关卡号&gt;</c>）启动播放器，本组件进 Battle 场景、等本关静态陈设
     /// 就绪后把场景从正上方渲成一帧平色缩略图（66×36 纹素，= 地图窗体内容区的艺术像素数），
-    /// 存 PNG 后自动退出。逐关跑一遍即得全套底图（协调者用 bash 循环 1..4）。
+    /// 存 PNG 后自动退出。按已登记的关卡号逐关跑一遍即得全套底图（协调者用 bash 循环）。
     ///
     /// 【为什么不实时渲染】地图窗体的定位是"顶视图缩略"——底图是静态的（场景陈设只在装配期
     /// 变化），动态的只有单位位置，单位由既有点位层表达（红/蓝点 + 死亡淡出）。运行时
@@ -25,15 +26,14 @@ namespace PirateCrew.ArtReview
     /// 【为什么是平色直渲】场景材质带色带/抖动/斑块，直接拍会把它们带进小地图；
     /// 顶视相机走普通 URP 前向渲染器，采图前把 renderer 临时换成 <see cref="TopFlatShaderName"/> 平色材质
     /// （取色单源 <see cref="PixelartMaterialFactory.TryGetAlbedo"/>）。
-    /// 取不到 albedo 的 renderer（如海面替身 Water_Ocean）直接跳过——它在本路径下不可见，
-    /// 露出的正是相机背景海色，与主画面的海一致。
+    /// 取不到 albedo 的 renderer 直接跳过——它在本路径下不可见，
     ///
     /// 【零侵入】不带 <c>-minimapOut</c> 启动时本组件不安装，无任何开销。
     /// 按名查找与临时换材质仅本出图组件豁免（同 <see cref="PlayerArtCapture"/> 的口径），
     /// 运行时代码仍禁 GameObject.Find；换的是 renderer 的材质**引用**，不写资产文件，进程即弃。
     ///
     /// 【怎么跑】构建播放器后：
-    ///   PirateCrew3D.exe -minimapOut &lt;工程&gt;/Assets/Resources/Minimaps -minimapLevel 1
+    ///   PirateCrew.exe -minimapOut &lt;工程&gt;/Assets/Resources/Minimaps -minimapLevel 1
     /// 目录直接指进 Assets/Resources/Minimaps/（运行时 Resources.Load 按此读），
     /// 之后再跑一次接线批次（HudMinimapSceneSetup.WireMinimap）设置纹理导入参数
     /// （点采样/无 mipmap/不压缩——像素图过压缩会糊）。
@@ -75,14 +75,15 @@ namespace PirateCrew.ArtReview
             }
 
             // 【相对路径双基准陷阱】Directory.CreateDirectory 按进程 CWD 解析相对路径——
-            // 入口处统一转绝对（同 PlayerArtCapture，2026-09-28 实测教训）。
+            // 入口处统一转绝对（同 PlayerArtCapture）。
             outDir = Path.GetFullPath(outDir);
 
             if (!CommandLineOptions.TryGetInt(ToolFlags.MinimapLevel, out int level)
-                || level < ShowcaseLevels.FirstLevel || level > ShowcaseLevels.LastLevel)
+                || !LevelAssetLibrary.TryGetLevel(level, out _))
             {
-                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 需要 -minimapLevel <"
-                    + ShowcaseLevels.FirstLevel + ".." + ShowcaseLevels.LastLevel + ">（样板关号）。");
+                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 需要 -minimapLevel <关卡号>"
+                    + "（已登记的关卡号：" + LevelAssetLibrary.MinLevelNumber + ".."
+                    + LevelAssetLibrary.MaxLevelNumber + "）。");
                 Application.Quit(1);
                 return;
             }
@@ -248,7 +249,7 @@ namespace PirateCrew.ArtReview
             // （化工厂整件的几何明显偏在原点一侧）——按名义场地中心取景会把核心结构
             // 挤到图的一侧。这里以「本次实际换到平色材质的 renderer」的世界包围盒
             // （顶视 = XZ 投影）为内容实测：相机对准包围盒中心、覆盖包围盒（信箱适配）。
-            // 内容盒只收**陈设件**（本次实例化的烘焙件 + 空岛静态件）∩ 换材质成功者。
+            // 内容盒只收**陈设件**（本次实例化的烘焙件）∩ 换材质成功者。
             // 全场景/art 根粒度不可用：水面圆盘（bounds 615m）、SceneArt 根下的运行期水部件
             //（中心在场地外 z≈-16）会把联合包围盒撑爆、中心拉偏（实测 span 9998m / centerZ=-16）。
             var pieceRenderers = new HashSet<Renderer>(sceneArt.EnumeratePieceRenderers());

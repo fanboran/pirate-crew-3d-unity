@@ -6,12 +6,10 @@ namespace PirateCrew.EditorTools.Art
     /// <summary>
     /// 调色板取色与 **OkLab 最近邻**查找的纯 C# 实现（无 Unity API 依赖，可无头断言）。
     ///
-    /// 【为什么 C# 侧还要一份 OkLab】本仓库现在有三份等价实现，且**故意不共享代码**：
+    /// 【为什么 C# 侧还要一份 OkLab】本仓库现在有两份等价实现，且**故意不共享代码**：
     ///   · `tools/palette/palette_tool.py`（离线量化主力，numpy 向量版）
-    ///   · `tools/blender/pixel/pixel_export.py`（Blender 侧，纯 Python 版 —— Blender 里没有 PIL，
-    ///     共享会把 blender 拖进无效依赖）
     ///   · 本文件（Unity 编辑器侧，材质工厂/UI 派生用）
-    /// 三者都以 **Ottosson 官方 XYZ→OkLab 测试表**做回归（容差 1e-3）。两个独立实现同时通过同一张
+    /// 两者都以 **Ottosson 官方 XYZ→OkLab 测试表**做回归（容差 1e-3）。两个独立实现同时通过同一张
     /// 官方表，比共享一份实现更能证明转换没写错；任一份漂移都会被它自己的自检当场抓住
     /// （本文件的自检入口：菜单 `PirateCrew/Art/调色板/自检 OkLab 转换`）。
     ///

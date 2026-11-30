@@ -1,15 +1,14 @@
 // =====================================================================
-// PirateGradientSky —— 三色渐变天空盒（视觉审计遗留 #6：环境光升级为天空盒驱动）
+// PirateGradientSky —— 三色渐变天空盒
 //
 // 【它是什么】一个"天顶 / 地平线 / 地面"三色渐变 + 可选太阳盘的天空盒 shader。
 //   三档氛围（正午 / 黄昏 / 阴云）各由一张材质资产给一组参数，
 //   参数来源是纯 C# 的 AmbientSkyboxCatalog（Assets/Scripts/PirateCrew/Ambient/）。
 //
-// 【为什么要它（而不是继续用 Skybox/Procedural）】
-//   审计（docs/审计/视觉审计报告.md §二.4、§四 遗留 #6）认定环境光是"画面假"的根因之一：
-//   现状 RenderSettings.ambientMode = Trilight，环境光只有三个手挑色按法线 Y 分区，
-//   与天空、太阳位置、云量都没有关系。切 ambientMode = Skybox 后，环境光的 SH
-//   **完全由天空盒卷积而来**——天空盒有三色渐变与太阳盘，环境光就自然有方向与色彩变化。
+// 【为什么要它（而不是 Skybox/Procedural）】
+//   环境光是"画面假"的根因之一：只有三个手挑色按法线 Y 分区，与天空、太阳位置、云量
+//   都没有关系。ambientMode = Skybox 时，环境光的 SH **完全由天空盒卷积而来**——天空盒
+//   有三色渐变与太阳盘，环境光就自然有方向与色彩变化。
 //   Skybox/Procedural 也能做环境光源，但它的参数（大气厚度/散射）无法直接表达
 //   "该档的地平线色必须等于该档雾色"这条契约；渐变式三色是可控且可测的那条路。
 //
@@ -18,17 +17,16 @@
 //    → ScriptableRenderContext.CreateSkyboxRendererList），**不经过 URP 的 DrawObjectsPass**，
 //   因此本 Pass 刻意**不写 LightMode tag**（与内置 Skybox/Procedural 一致——它同样没有 LightMode
 //   且在本工程 URP 下正常出图）。
-//   【复核欠账，实拍轮必须确认】"Pass 被静默丢弃"这类故障 Console 不报错（本项目描边 Pass 有过
-//   同族事故，见 （原《描边 Shader 调试》，文档已删） §八）。静态核对只能证明 shader 能编译，证明不了它被画出来；
-//   本 shader 是否真的出图，须在接线轮用实拍图确认（判据：天际线以上是渐变天而非纯色/黑，
-//   太阳盘出现在主光方位）。
+//   "Pass 被静默丢弃"这类故障 Console 不报错（本项目描边 Pass 有同族事故）。静态核对
+//   只能证明 shader 能编译，证明不了它被画出来；出图判据：天际线以上是渐变天而非纯色/黑，
+//   太阳盘出现在主光方位。
 //
 // 【太阳盘方位 = 主光方位（同一来源，不会错位）】太阳盘读 URP 全局 _MainLightPosition
 //   （URP 每帧在 ForwardLights.SetupShaderLightConstants 里 cmd.SetGlobalVector 写死：
 //   .../Runtime/ForwardLights.cs:511；该调用在 ScriptableRenderer.Execute 的 SetupLights 阶段完成，
 //   早于天空盒 Pass 执行——见 Runtime/ScriptableRenderer.cs:1161）。
 //   对平行光，_MainLightPosition.xyz = 指向光源的方向 = 指向太阳的方向。
-//   这条正是 PirateOcean 太阳光路方位门（PirateOcean.shader 的 azimuth 门）用的同一个主光方向，
+//   这条正是海面太阳光路方位门用的同一个主光方向，
 //   故"天上一轮日、海上两条光路"的错位在本实现里不可能发生，无需额外对齐校验。
 //
 // 【色空间】工程 m_ActiveColorSpace = Linear。本 shader 的颜色属性一律声明为**普通 Color**
@@ -113,7 +111,7 @@ Shader "PirateCrew/Skybox/PirateGradientSky"
             // _MainLightPosition 由 URP 的 Input.hlsl 声明（com.unity.render-pipelines.universal
             // 14.0.12/ShaderLibrary/Input.hlsl:101，经 Core.hlsl 的 include 链进入本 Pass），
             // 这里**不要重复声明**——重复声明会报 redefinition，且该错误只在真实图形 API 的
-            // 变体编译（播放器构建）时暴露，-nographics 导入不报（本项目 2026-09-18 实测踩坑）。
+            // 变体编译（播放器构建）时暴露，-nographics 导入不报（本项目实测踩坑）。
             // URP 每帧 ForwardLights.SetupShaderLightConstants 里 SetGlobalVector 写值
             // （.../Runtime/ForwardLights.cs:511），早于天空盒 Pass（ScriptableRenderer.cs:1161）。
 

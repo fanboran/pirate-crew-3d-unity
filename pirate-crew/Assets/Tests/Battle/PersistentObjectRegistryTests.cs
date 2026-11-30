@@ -109,18 +109,18 @@ namespace PirateCrew.Battle.Tests
             var registry = new PersistentObjectRegistry();
             // 木箱：中心 (10,0,0)、半尺寸 1（AABB x∈[9,11]）。
             int crateId = registry.Register(Entry(WeaponId.WoodenCrate, new Vector3(10f, 0f, 0f), Vector3.one));
-            // 火药桶：中心 (30,0,0)、半尺寸 0.5。
+            // 炸药桶：中心 (30,0,0)、半尺寸 0.5。
             int barrelId = registry.Register(Entry(WeaponId.GunpowderBarrel, new Vector3(30f, 0f, 0f), Vector3.one * 0.5f));
 
             var results = new List<PersistentObjectEntry>();
 
             // 爆心 (0,0,0)、半径 9.5：木箱最近点 x=9 距 9 <= 9.5 命中（中心距 10 > 9.5，
-            // 中心点口径会漏——AABB 最近点口径不漏）；火药桶不命中。
+            // 中心点口径会漏——AABB 最近点口径不漏）；炸药桶不命中。
             registry.CollectBlastAffected(new Vector3(0f, 0f, 0f), 9.5f, results);
             Assert.AreEqual(1, results.Count);
             Assert.AreEqual(crateId, results[0].Id);
 
-            // 半径 0.5 贴边命中火药桶（最近点距 29.5 <= 29.5）。
+            // 半径 0.5 贴边命中炸药桶（最近点距 29.5 <= 29.5）。
             registry.CollectBlastAffected(Vector3.zero, 29.5f, results);
             Assert.AreEqual(2, results.Count);
 

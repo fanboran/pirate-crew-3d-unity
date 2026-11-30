@@ -6,7 +6,7 @@ namespace PirateCrew.Data
     /// 全局平衡常数的 ScriptableObject 汇总。
     ///
     /// 【口径】默认值为本工程设计值：投掷系数、爆炸常数与帧率有已裁决文档背书
-    ///         （投掷见 <c>docs/技术/投掷行为契约.md</c>、爆炸见 <c>docs/设计/3D空间模型对齐.md</c> §5、
+    ///         （投掷见 <c>docs/技术/投掷行为契约.md</c>、爆炸见 <c>docs/技术/3D空间模型对齐.md</c> §5、
     ///          帧率见同文 §3）；摩擦/弹跳默认、inactivity 阈值、得分系数、角色 AABB
     ///         为 <b>【提案/待定】</b>——尚无已裁决文档为其取值背书。
     ///
@@ -68,15 +68,15 @@ namespace PirateCrew.Data
             /// <summary>角色 AABB 半高（【提案/待定】）。</summary>
             public const float CharHalfHeight = 8f;
 
-            // ---- 标准炸弹口径（占位空壳期数值）----
+            // ---- 标准炸弹口径（占位数值）----
             // 全部 WeaponId 共用的标准小炸弹：爆炸尺寸与爆心伤害。消费方是
-            // Combat/StandardBombRules（唯一入口），重做裁决后只改这里。
+            // Combat/StandardBombRules（唯一入口），武器重做定稿后只改这里。
             /// <summary>标准炸弹爆炸尺寸参数：radius = size/2 + ExplosionRadiusPadding。
-            /// 【已裁决：空壳期维持占位大覆盖档（尺寸 100→半径 70px），重做批次定稿时再裁】。</summary>
+            /// 【已裁决：当前维持占位大覆盖档（尺寸 100→半径 70px），武器重做定稿时再裁】。</summary>
             public const float StandardBombExplosionSize = 100f;
 
             /// <summary>标准炸弹爆心最大伤害（满血 100 的两发线）。
-            /// 【已裁决：空壳期维持占位档；伤害 50 有逆向 §5.2 樱桃系基准背书，重做批次定稿时再裁】。</summary>
+            /// 【已裁决：当前维持占位档；伤害 50 有逆向 §5.2 樱桃系基准背书，武器重做定稿时再裁】。</summary>
             public const float StandardBombDamage = 50f;
         }
 

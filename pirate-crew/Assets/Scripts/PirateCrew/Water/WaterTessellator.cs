@@ -23,7 +23,7 @@ namespace PirateCrew.Water
     [DisallowMultipleComponent]
     public sealed class WaterTessellator : MonoBehaviour
     {
-        [Tooltip("目标格距（世界单位）。默认 1.6（格 1→2 单位 ×2）：最短波长 4.8 下每波约 3 格。")]
+        [Tooltip("目标格距（米）。默认 1.6：最短波长 4.8 下每波约 3 格。")]
         [SerializeField] float targetCellSize = WaterMeshRules.DefaultCellSize;
 
         [Tooltip("每轴格数上限（防止把水做太大时网格爆炸）。")]
@@ -48,7 +48,7 @@ namespace PirateCrew.Water
         void OnDestroy()
         {
             // 【资源释放防线】_mesh 是运行时 new 的（非资产），销毁时显式释放
-            // （口径同 OceanRig.OnDestroy 的逐字段 Destroy；编辑器下用 DestroyImmediate，
+            // （逐字段 Destroy；编辑器下用 DestroyImmediate，
             // 同 AmbientMaterialSet.Dispose）。组件被禁用时 _mesh 尚未创建，自然空转。
             if (_mesh == null)
                 return;

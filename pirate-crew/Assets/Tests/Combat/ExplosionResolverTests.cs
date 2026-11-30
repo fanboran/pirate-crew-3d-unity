@@ -4,12 +4,12 @@ namespace PirateCrew.Combat.Tests
 {
     /// <summary>
     /// ExplosionResolver 测试（3D 球泛化）。期望值全部可由逆向文档 §5.3 的公式手算复核，
-    /// 口径见 docs/3D空间模型对齐.md §5：
+    /// 口径见 docs/技术/3D空间模型对齐.md §5：
     /// radius = size/2 + 20；d = 3D 距离（平面 (x,y) + 高度 Height）；
     /// falloff = 1 - d/radius；damage = maxDamage*falloff；k = 0.06*falloff*maxDamage；
     /// deltaVx = nx*5k；deltaVy = ny*5k；deltaVUp = nUp*5k + 6k（世界 +Y）。
-    /// 高度差 = 0 时 d 退化为平面距离，deltaVx/falloff/damage 与 2D 旧实现逐值相同；
-    /// 原 deltaVy 里的 -6k 抬升被拆到 DeltaVUp，故 deltaVy 净增 +6k。
+    /// 高度差 = 0 时 d 退化为平面距离，deltaVx/falloff/damage 与平面模型一致；
+    /// 抬升项 6k 挂在 DeltaVUp 上，deltaVy 只含平面分量。
     /// </summary>
     [TestFixture]
     public class ExplosionResolverTests
@@ -121,7 +121,7 @@ namespace PirateCrew.Combat.Tests
         [Test]
         public void Resolve_AlwaysLiftsUpward_EvenForTargetBelowCenter()
         {
-            // 3D 化后"向上"不再由平面 y 表达，而是独立的 DeltaVUp（世界 +Y）。
+            // "向上"由独立的 DeltaVUp 表达（世界 +Y），不由平面 y 表达。
             // 目标在爆心平面下方 (0,35)：ny=+1 → deltaVy = 1*5*1.5 = 7.5；nUp=0 → deltaVUp = 6*1.5 = 9 > 0。
             var result = ExplosionResolver.Resolve(100f, 50f, 0f, 0f, new[] { T(0f, 35f) });
 
@@ -217,9 +217,9 @@ namespace PirateCrew.Combat.Tests
         [Test]
         public void Resolve_HeightZero_MatchesLegacyPlanarValues()
         {
-            // 硬约束回归：高度差 = 0 时，falloff / damage / deltaVx 与原 2D 实现逐值相同。
-            // 原实现 deltaVy = ny*5k - 6k；新实现把 -6k 拆到 DeltaVUp，故：
-            //   deltaVy_new = deltaVy_legacy + 6k，deltaVUp = 6k。
+            // 硬约束回归：高度差 = 0 时，falloff / damage / deltaVx 必须等于平面模型值。
+            // 平面分量 deltaVy = ny*5k，抬升 6k 单独进 DeltaVUp，故：
+            //   deltaVy = ny*5k，deltaVUp = 6k + nUp*5k。
             var targets = new[] { T(35f, 0f), T(0f, 35f), T(0f, -35f), T(20f, 20f) };
             var result = ExplosionResolver.Resolve(100f, 50f, 0f, 0f, targets);
 

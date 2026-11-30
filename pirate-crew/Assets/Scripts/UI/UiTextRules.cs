@@ -35,7 +35,7 @@ namespace PirateCrew.UI
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
                 // 「水雷」是裁决值（UiSkin.WeaponColor(Mine) 行内注：水雷玩法语义保留不换）；
-                // 曾与图鉴短名表各自漂成「地雷」，现以本类为武器中文名单一真源。
+                // 本类为武器中文名单一真源。
                 case WeaponId.Mine: return "水雷";
                 case WeaponId.ParachuteBomb: return "降落伞炸弹";
                 case WeaponId.RumBottle: return "朗姆酒瓶";
@@ -141,10 +141,10 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 世界图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理此前各持一份拷贝）
+        // 世界图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理共用）
         // ------------------------------------------------------------------
 
-        /// <summary>结算线的关卡显示名（占位冻结：随 WorldMap 退役只剩 id 原样返回，见 CampaignApi 头注）。</summary>
+        /// <summary>结算线的关卡显示名（占位冻结：只剩 id 原样返回，见 CampaignApi 头注）。</summary>
         public static string MapDisplayName(string mapId)
         {
             return mapId;
@@ -177,10 +177,6 @@ namespace PirateCrew.UI
         {
             return aiControlled ? UiStrings.BattleTurnAi : string.Format(UiStrings.BattleTurnYouFormat, teamNumber);
         }
-
-        // 【名册文案家族已随左下名册退役】TeamStatus / RosterTitle / RosterRow / Hp /
-        // WeaponPanelTitle / Alive / TurnCounter 及其 UiStrings 模板一并删除——
-        // 双方存活由顶栏血条分段 + pips 图形化，回合数由徽章纯数字表达（图标优先裁决）。
 
         /// <summary>力度数字（操作中读数，不标「力度」）。</summary>
         public static string StrengthPercent(float normalized01)
@@ -222,8 +218,7 @@ namespace PirateCrew.UI
             return (int)(clamped * 100f + 0.5f);
         }
 
-        // 【模式开关文案已随两态重构退役】ModeLabel/BattleMode* 不复存在——交互状态
-        // 由右上状态指示钮的文字（自由镜头/已选中单位/操作中/执行中）表达。
+        // 交互状态由右上状态指示钮的文字（自由镜头/已选中单位/操作中/执行中）表达。
 
         // ------------------------------------------------------------------
         // 结算文案

@@ -11,7 +11,7 @@ namespace PirateCrew.EditorTools
     /// 材质底座一次性换底工具：把仍以旧物体 shader 为本体的材质资产整体换到
     /// PostLineToonLit，配方按 <see cref="PixelartMaterialFactory"/> 的 Toon 规则
     /// （<see cref="PixelartMaterialFactory.ToonRecipeFor"/> / <see cref="PixelartMaterialFactory.ApplyToonRecipe"/>）
-    /// 烘焙进资产——从此材质直接以 PostLineToonLit 画出，运行时不再需要任何换装步骤。
+    /// 烘焙进资产——材质直接以 PostLineToonLit 画出，运行时无需任何换装步骤。
     ///
     /// 【旧参数留档】换 shader 前先把旧链参数记下、换完原样写回：它们不在新 shader 里，
     /// 会作为材质的附加属性（m_SavedProperties）留档，审计与回退都靠它；其中
@@ -114,7 +114,7 @@ namespace PirateCrew.EditorTools
                     material.SetFloat(name, value);
                 foreach ((string name, Color value) in legacyColors)
                     material.SetColor(name, value);
-                // 边缘光按登记表收口：只有特定物品开，其余一律关（旧链彩色边缘光会把
+                // 边缘光按登记表收口：只有特定物品开，其余一律关（彩色边缘光会把
                 // 单位/道具染出彩色内缘线）。旧值不留档。
                 material.SetColor(MaterialProps.RimLightColor,
                     PixelartMaterialFactory.RimLightAllowedFor(material.name)

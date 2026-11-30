@@ -14,7 +14,7 @@ namespace PirateCrew.UI.Controls
     /// （<c>theme.xml</c> parts 段只有 scrollbar_bg/scrollbar_thumb + mini/transparent 两族）。
     ///
     /// 【几何】<c>m_barWidth = theme()->getScrollbarSize()</c>（scroll_bar.cpp:196）
-    /// = theme.xml <c>&lt;dim id="scrollbar_size" value="12"/&gt;</c> → 条宽 12（×1 终局即画布像素）。
+    /// = theme.xml <c>&lt;dim id="scrollbar_size" value="12"/&gt;</c> → 条宽 12 画布像素。
     /// 拇指长度/位置公式见 <see cref="GetScrollBarInfo"/>（scroll_bar.cpp:210-250）。
     ///
     /// 【细节件】轨道 <c>scrollbar_bg</c>、拇指 <c>scrollbar_thumb</c>，九宫格切片按 theme 声明

@@ -5,8 +5,8 @@ namespace PirateCrew.UI.Controls
 {
     /// <summary>
     /// 修饰键单点（源 message.h:52-58 的 shift/alt/cmd 键语义）。键盘导航、剪贴板、
-    /// 翻页扩展等键盘命令原先在 <c>AseListbox</c>/<c>AseMenuKit</c>/<c>AseEntry</c>
-    /// 各写一套 <c>Input.GetKey(Left|Right)</c>——收口为唯一实现。
+    /// 翻页扩展等键盘命令统一在本类实现，<c>AseListbox</c>/<c>AseMenuKit</c>/<c>AseEntry</c>
+    /// 共用，避免各写一套 <c>Input.GetKey(Left|Right)</c>。
     /// </summary>
     public static class AseKeyMods
     {
@@ -101,11 +101,11 @@ namespace PirateCrew.UI.Controls
         }
 
         // ------------------------------------------------------------------
-        // 状态映射（治三处 FlagsFor 同错）
+        // 状态映射（统一 FlagsFor 口径）
         // ------------------------------------------------------------------
         // 【归属说明】UGUI SelectionState / currentSelectionState 在 Unity 2022 是
         // Selectable 的 protected 成员，外部静态类摸不到——「SelectionState+业务位 →
-        // AseStates」的映射必须住在 Selectable 子类里（AseButtonBase，W4 落地）：
+        // AseStates」的映射必须住在 Selectable 子类里（AseButtonBase）：
         //   Disabled → Disabled；Pressed → Selected|Capture（button.cpp:168-175）；
         //   Selected → Focus |(active?Selected)；Highlighted → Mouse |(active?Selected)；
         //   Normal → active?Selected:None（theme.cpp:122-129 + 层引擎 :47-78）。

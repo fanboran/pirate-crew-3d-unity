@@ -30,7 +30,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【为什么全部平铺在 Resources/PirateCrewAudio/】<c>AudioService</c> 用
     /// <c>Resources.Load("PirateCrewAudio/" + 文件名)</c> 解析，Resources 路径不含子目录；
-    /// 分类前缀（Sfx/Ambient/Music）已由文件名承载，不再需要 Sfx/Ambient/Music 子目录。
+    /// 分类前缀（Sfx/Ambient/Music）由文件名承载，不需要 Sfx/Ambient/Music 子目录。
     ///
     /// ====================================================================
     /// 【两条路（离线资产 vs 运行时合成）的取舍 —— 必读】

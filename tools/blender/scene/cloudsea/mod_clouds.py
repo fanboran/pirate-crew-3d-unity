@@ -32,9 +32,8 @@ import bpy
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCENE_DIR = os.path.dirname(_HERE)
-for _p in (_SCENE_DIR, os.path.join(_SCENE_DIR, "chemplant")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if _SCENE_DIR not in sys.path:
+    sys.path.insert(0, _SCENE_DIR)
 
 import kit_common as K          # noqa: E402  Mesher 图元 + 材质/收工
 import cloudsea_common as H     # noqa: E402  PLATFORMS / WATERFALL 布局真源
@@ -42,7 +41,7 @@ import cloudsea_common as H     # noqa: E402  PLATFORMS / WATERFALL 布局真源
 TAU = math.pi * 2.0
 
 #: 主光水平投影（太阳在东南上方）：向阳面涂 Cloud_Warm。
-#: 【2026-11-20 翻号】本地 y 现在直通 Unity z，风向/光向量跟着翻号。
+#: 【轴向】本地 y 直通 Unity z，风向/光向量按这一轴向。
 SUN_XY = (0.61, 0.79)
 
 #: 全场风向（水平单位向量）：云腹后倾、下垂云絮斜垂都顺着它，整场读作同一阵风
@@ -107,7 +106,7 @@ _PROFILE = [
 
 
 def _h01(seed, idx, salt):
-    """uint32 混淆哈希 → [0,1)（确定性，无环境依赖；思路同旧云场生成器）。"""
+    """uint32 混淆哈希 → [0,1)（确定性，无环境依赖；与 LowpolyHash 同思路）。"""
     h = (seed & 0xFFFFFFFF) * 747796405 \
         + (idx & 0xFFFFFFFF) * 2891336453 \
         + (salt & 0xFFFFFFFF) * 1911520717 + 1442695041
@@ -557,7 +556,7 @@ def _band(frac, nz, nh, az):
         mat = "Cloud_Deep"
     else:                                                   # 腹底 / 下垂云絮
         mat = "Cloud_Blue"
-    # 【为什么不用 Cloud_Sea/SeaDeep 涂腹（2026-11-20）】这两个槽是海色（青灰），
+    # 【为什么不用 Cloud_Sea/SeaDeep 涂腹】这两个槽是海色（青灰），
     # 涂在云台侧裙上会和海面同色，云台边缘整个溶进海里——角色看起来像悬在水上。
     # 云腹要的是“蓝天反射的云影”（蓝紫灰），与海的青绿拉开色相。
     if nz < -0.45:                                          # 朝下的面压暗一档

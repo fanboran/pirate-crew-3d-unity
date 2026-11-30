@@ -17,7 +17,7 @@ namespace PirateCrew.Audio
     /// <see cref="GameBootstrapAttribute"/> 声明一个接线入口（<see cref="Install"/>），
     /// 由唯一入口 <c>Core/GameEntryPoint</c> 在进入播放前调用它创建对象并
     /// <c>DontDestroyOnLoad</c>——因此不需要修改任何场景或 Bootstrapper。
-    /// （本类不再自挂引擎回调：启动期只有 GameEntryPoint 一处，见 Core/GameEntryPoint 的注释。）
+    /// （本类不自挂引擎回调：启动期只有 GameEntryPoint 一处，见 Core/GameEntryPoint 的注释。）
     ///
     /// 【触发方式（两条并存）】
     ///   ① **EventBus 订阅**（只订阅现有频道，不新增、不改他人文件；订阅表见
@@ -207,7 +207,7 @@ namespace PirateCrew.Audio
             AudioSettingsStore.ApplyDefaults(_mixer);
             AudioSettingsStore.TryLoadInto(_mixer);
 
-            // 【全局静音（创始人 2026-11-20 裁决：游戏全程关掉声音）】Master 路强制静音，
+            // 【全局静音：游戏全程关掉声音】Master 路强制静音，
             // 在存档恢复之后执行——存档里任何音量值都不会解除。要恢复声音删掉这一行即可。
             _mixer.SetMuted(AudioCategory.Master, true);
             // 引擎层兜底：绕过混音器的任何声源也一并静掉。

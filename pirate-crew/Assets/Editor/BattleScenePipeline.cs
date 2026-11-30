@@ -5,14 +5,12 @@ using UnityEngine;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的七步收成一条有名字、有顺序、
+    /// **Battle 场景装配子链的唯一入口**：把"只碰 Battle 场景"的六步收成一条有名字、有顺序、
     /// 可单独重跑的函数，链尾是折叠（场景 → `BattleRig.prefab` 的实例）。
     ///
-    /// 【为什么把顺序写成代码】这七步原本散在 <see cref="ArtGate"/> 的步骤表与文档里，
-    /// 顺序靠人记（审计报告 F-1：`①重建` 之后必须 `②接线`，而没有任何东西钉住它）。
-    /// 顺序是**真实的依赖**——每一步都读写上一步落在场景里的东西——所以它应该是一条语句接一条语句，
-    /// 而不是一张要背的表。收进本类之后：
-    ///   · 违反顺序不再是"可能发生的事故"，而是"把两行代码写反"，改动会在 diff 里显形；
+    /// 【为什么把顺序写成代码】顺序是**真实的依赖**——每一步都读写上一步落在场景里的东西——
+    /// 所以它应该是一条语句接一条语句，而不是一张要背的表。收进本类之后：
+    ///   · 违反顺序不是"可能发生的事故"，而是"把两行代码写反"，改动会在 diff 里显形；
     ///   · 只重跑 Battle 子链变成一条命令，不必跑完整条资产管线（省两分钟的材质/音频/字体重建）；
     ///   · 折叠步骤的位置被代码固定为最后一步——它之后任何往场景写字段的动作都会变成
     ///     "Prefab 实例覆盖"，那是本工程明确要避免的状态（见 <see cref="ScenePrefabCollapse"/>）。
@@ -53,38 +51,34 @@ namespace PirateCrew.EditorTools
             new Step("① 重建 Battle 场景骨架（BattleSceneSetup.BuildAll）",
                 BattleSceneSetup.BuildAll),
 
-            // ② 空岛样板件摆入（第 2 关地面）。必须在 ① 之后：① 的 NewScene 会把它洗掉。
-            new Step("② 空岛样板件摆入（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter）",
-                FloatingIslandShowcaseMenu.PlaceIntoBattleCenter),
-
-            // ③ 样板场景件烘焙（云场 / 岛壳 / 危险线 → prefab + 接线）。同样依赖 ① 的场景。
-            new Step("③ 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
+            // ② 场景套件烘焙（遍历套件注册表：烘件、写 kit、重建套件清单）。同样依赖 ① 的场景。
+            new Step("② 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
                 SceneArtBaker.BuildAll),
 
-            // ④ 场景资产总清单：把 SceneKit / WorldKit 的上游资产登记进清单资产（供运行时按名取用）。
-            new Step("④ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
+            // ③ 场景资产总清单：把 SceneKit 的上游资产登记进清单资产（供运行时按名取用）。
+            new Step("③ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
                 SceneAssetManifestBuilder.BuildAll),
 
-            // ⑤ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
-            //    必须在 ① 之后（① 重建场景会洗掉这份接线，c78fdea 世界图空白三轮的根因）。
-            new Step("⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
+            // ④ 小地图增量接线：补 MinimapPanel 的 BattleMinimap 组件与 unitRoots/dotLayer/tileLayer/terrain。
+            //    必须在 ① 之后（① 重建场景会洗掉这份接线）。
+            new Step("④ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 
-            // ⑥ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
+            // ⑤ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
             //    BattleHud.interaction / WaterSimulationDriver.sunLight）。
-            //    同样必须在 ① 之后。**注意**：本步原先不在 ArtGate 的步骤表里——
-            //    整条资产管线重跑后场景会缺这三条线，只是运行时有一次性的 Find 兜底把它们盖住了，
-            //    于是缺陷表现为"安静地多跑几次全场景查找"而不是报错。收进本链即修复。
-            new Step("⑥ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
+            //    同样必须在 ① 之后。**注意**：整条资产管线重跑后若不跑本步，场景会缺这三条线；
+            //    运行时的一次性 Find 兜底会掩盖缺陷（表现为"安静地多跑几次全场景查找"而不是报错），
+            //    所以本步必须在链内。
+            new Step("⑤ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),
 
-            // ⑦ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
+            // ⑥ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
             //    **必须是最后一步**：折叠之后任何往场景写字段的动作都会产生 Prefab 实例覆盖。
-            new Step("⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
+            new Step("⑥ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
                 ScenePrefabCollapse.CollapseBattle),
         };
 
         /// <summary>
-        /// 第 ⑥ 步的包装：<see cref="BattleLookupWiring.WireScene"/> 用"返回问题清单"报告成败，
+        /// 第 ⑤ 步的包装：<see cref="BattleLookupWiring.WireScene"/> 用"返回问题清单"报告成败，
         /// 这里把它转成"失败即抛"，管线才不会在接线缺失的情况下继续往下折场景。
         /// </summary>
         static void WireLookupsOrThrow()
@@ -167,10 +161,10 @@ namespace PirateCrew.EditorTools
         /// （每轮 ≈3 分钟的启动开销只付一次；截图工具自带域重载存活与收尾 Exit）。
         /// 环境变量 <c>PC3D_CAPTURE_SCENE/PC3D_CAPTURE_DIR</c> 语义同截图器。
         /// 【调用铁律】**必须不带 -quit**：出图靠 <c>isPlaying=true</c> 的延迟 Play 切换，
-        /// -quit 会抢在切换生效前收掉进程（2026-10-06 实测：Library 热时这是必输竞态，
-        /// 两次重烘都在退出拆除段 MonoManager 踩空崩溃）；收口由截图器 Finish 的 Exit(0) 负责。
+        /// -quit 会抢在切换生效前收掉进程（实测：Library 热时这是必输竞态，
+        /// 重烘会在退出拆除段 MonoManager 踩空崩溃）；收口由截图器 Finish 的 Exit(0) 负责。
         /// **必须不带 -nographics**：抓像素需要真 GfxDevice，-nographics 强制 Null Device，
-        /// 相机一帧都渲不出、读回均匀灰帧（同日实测）；batchmode 隐藏窗口 + Screen.SetResolution
+        /// 相机一帧都渲不出、读回均匀灰帧（抓帧实测）；batchmode 隐藏窗口 + Screen.SetResolution
         /// 可以正常建 D3D11 设备，不踩 AGENTS.md 那条 -nographics 铁律（该条针对 open/test 档）。
         /// </summary>
         public static void CrewRebakeCapture()

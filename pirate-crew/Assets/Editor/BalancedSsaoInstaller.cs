@@ -9,9 +9,8 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// 给 <see cref="UniversalRendererData"/>（PC_Balanced_Renderer）程序化加装 URP 内置
-    /// SSAO RendererFeature，作为 M4 视觉审计批次 C「光照资产补课」的一部分
-    /// （审计结论：渲染器上唯一 Feature 是自研描边，无 SSAO；间接光无遮蔽差异是画面"塑料感"根因之一，
-    /// 见 docs/审计/归档/视觉审计报告.md §二.4 / §三 批次 C）。
+    /// SSAO RendererFeature
+    /// （间接光无遮蔽差异是画面"塑料感"根因之一）。
     ///
     /// 【为什么只对 URP/Lit 物件生效】URP 内置 SSAO 的产出路径有两条：
     ///   1. 表现侧：SSAO Pass 把 AO 图设为全局纹理 _ScreenSpaceOcclusionTexture，
@@ -19,9 +18,9 @@ namespace PirateCrew.EditorTools
     ///      （URP 14: Shaders/Lit.shader:143，光照 pass 内把 AO 乘进间接光）；
     ///   2. SSAO Pass 本身只是在 Execute 里全局开关该关键字（Runtime/RendererFeatures/
     ///      ScreenSpaceAmbientOcclusion.cs，ScreenSpaceAmbientOcclusionPass.Execute）。
-    ///   自研 Pirate shader（PirateSurface / PirateTerrain / PirateOcean / Outline）不含该关键字分支，
+    ///   自研像素物体 shader（PostLineToonLit）不含该关键字分支，
     ///   不会采样 AO 图——因此 SSAO 只会作用于 URP/Lit 物件（世界地图 kit 道具、站面灰盒、
-    ///   后续走 Lit 的资产），而这批正是审计里最"塑料"的一批。Pirate shader 的接蔽若将来要做，
+    ///   后续走 Lit 的资产），而这批正是审计里最"塑料"的一批。像素 shader 的接蔽若将来要做，
     ///   属于 shader 侧改动，不在本脚本职责内。
     ///
     /// 【为什么只装 Balanced 不装 Performant】SSAO 是全屏多 Pass（AO + 数次模糊），
@@ -98,9 +97,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 卸载 Balanced 档的 SSAO（等距像素卡通步骤 2 退役项；立项任务书 §3「SSAO Feature 退役」
-        /// 原排 M2b，随步骤 2 一并执行——色带表面上的屏幕空间遮蔽是脏渐变来源，且像素管线下
-        /// 「640×360 域内完成一切颜色处理」的红线容不下全屏 AO 模糊）。反装 = 只清不装。
+        /// 卸载 Balanced 档的 SSAO（SSAO 不在像素管线里：色带表面上的屏幕空间遮蔽是脏渐变来源，
+        /// 且像素管线下「640×360 域内完成一切颜色处理」的红线容不下全屏 AO 模糊）。反装 = 只清不装。
         /// 入口：菜单 / 无头 -executeMethod PirateCrew.EditorTools.BalancedSsaoInstaller.UninstallBalancedSsao。
         /// </summary>
         [MenuItem("PirateCrew/Rendering/卸载 SSAO RendererFeature（Balanced）")]

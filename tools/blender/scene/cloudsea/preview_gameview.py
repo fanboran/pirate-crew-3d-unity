@@ -7,7 +7,7 @@
     # 可选：--center -3.4,2.8   --res 960   --samples 16   --no-beauty
 
 【机位】与 CameraFraming 同口径：偏航 45°（相机在 +X/+Y 一侧）、俯角 30°、正交，
-    画布宽 26.67 单位（= 取景 ortho 7.5，36 艺术像素 / 单位）。--center 给画面中心落在
+    画布宽 26.67 米（= 取景 ortho 7.5，36 艺术像素 / 米）。--center 给画面中心落在
     地面（z=0）的本地坐标；缺省是场地中心。
     【怎么对上一次实拍】BattleHudScreenshot 的「勘」日志列出每个单位的世界坐标与视口 (u, v)。
     在 Unity 世界系里它们满足 u = a·x + b·z + c、v = d·x + e·z + cos30°·y/15 + f；

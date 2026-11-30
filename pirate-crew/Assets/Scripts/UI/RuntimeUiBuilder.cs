@@ -129,7 +129,7 @@ namespace PirateCrew.UI
 
         /// <summary>取按钮上的**可见** TMP 文本（结算弹窗等按状态改文案处用）。
         /// 走 <see cref="SketchButton.LabelOf"/>——泛搜 <c>GetComponentInChildren</c> 会先取到
-        /// 兄弟序 0 的**影子层**（不可见），文案写进去就不显示（实拍：曾让选关列表整列按钮无字）。</summary>
+        /// 兄弟序 0 的**影子层**（不可见），文案写进去就不显示。</summary>
         public static TextMeshProUGUI GetButtonLabel(Button button) => SketchButton.LabelOf(button);
 
         /// <summary>星形图标（UiGlyphs 程序化五角星，白形可染色）。</summary>
@@ -221,12 +221,12 @@ namespace PirateCrew.UI
 
             // 行底板：theme list_item 是纯色块（listitem_normal/selected/disabled_face 三态换色，
             // 无九宫格、无烘焙色阶——这里乘 Image.color 是"纯色层"的本职，不违反像素件禁乘色纪律）。
-            // 底板 = 行根自身 Graphic（子件画其上）；**行根必须参与父布局**——曾在此对行根
-            // 误挂 ignoreLayout，布局组把行全部忽略、叠在容器中心叠成一坨（实测事故）。
+            // 底板 = 行根自身 Graphic（子件画其上）；**行根必须参与父布局**——对行根
+            // 挂 ignoreLayout 会让布局组忽略全部行、叠在容器中心成一坨。
             //
             // 【行即命中区（theme list_item 口径）】行本体就是列表项的按钮：面三态承担视觉反馈，
             // 点击挂行根 Button。transition=None——像素皮禁乘色，态由 ListItemFace 换色表达；
-            // 行内不再挂文字按钮（list_item 只有「纯色面 + 一条左对齐文本 + 可选图标」）。
+            // 行内不挂文字按钮（list_item 只有「纯色面 + 一条左对齐文本 + 可选图标」）。
             var backplate = row.gameObject.AddComponent<UnityEngine.UI.Image>();
             backplate.sprite = null;
             backplate.color = ListItemFace(state);

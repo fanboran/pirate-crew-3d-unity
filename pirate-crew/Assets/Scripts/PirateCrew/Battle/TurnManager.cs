@@ -8,7 +8,7 @@ namespace PirateCrew.Battle
     /// 回合驱动器（MonoBehaviour 薄壳，规则在 <see cref="BattleFlowRules"/> / <see cref="TurnRules"/>）。
     ///
     /// 【对应章节】§3.1（主循环 inactivity 计数 + <c>inactivity &gt; 10</c> 两路分支）、
-    ///             §3.2（startTurn / continueTurn / finishTurn / panToCharacter）、
+    ///             §3.2（startTurn / continueTurn / finishTurn；回合开始不自动迁镜）、
     ///             §3.3（回合交替）。
     ///
     /// 【推进链】把推进链真正接上：
@@ -162,7 +162,8 @@ namespace PirateCrew.Battle
             BeginTeamTurn(battle.GetTeam(nextTeamIndex));
         }
 
-        /// <summary>§3.2 startTurn：清 selectedCharacter、totalTurnsTaken++、逐角色重置、广播、panToCharacter。</summary>
+        /// <summary>§3.2 startTurn：清 selectedCharacter、totalTurnsTaken++、逐角色重置、广播。
+        /// 回合开始**不再自动 pan**（镜头只由玩家输入或「居中」按钮改变）。</summary>
         void BeginTeamTurn(BattleTeam team)
         {
             if (team == null)
@@ -174,34 +175,34 @@ namespace PirateCrew.Battle
             team.StartTurn();
             battle.ResetTeamForTurnStart(team);
 
-            PirateBase pan = PickPanTarget(team);
-            int panId = pan != null ? pan.PirateId : -1;
-            Transform panTransform = pan != null ? pan.transform : null;
-
             TurnStarted?.Invoke(team.Number);
             EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(
-                team.Number, team.TotalTurnsTaken, panId, panTransform));
-
-            // §3.2 panToCharacter：首回合优先指挥官，否则选离相机中心最近的角色。
-            if (pan != null)
-                EventBus.Publish(BattleEvents.CameraFocusRequested, pan.transform);
+                team.Number, team.TotalTurnsTaken));
         }
 
-        /// <summary>§3.2 默认镜头目标选择。</summary>
-        PirateBase PickPanTarget(BattleTeam team)
+        /// <summary>
+        /// 「居中」按钮的目标单位（沿用原 §3.2 panToCharacter 的选法）：
+        /// 首回合优先指挥官，否则选离当前相机焦点最近的角色，最后兜底首个存活。
+        /// 回合开始时不再自动 pan——只有玩家显式点「居中」才消费本选法。
+        /// </summary>
+        public PirateBase PickCenterTarget()
         {
-            PirateBase pan = null;
+            BattleTeam team = _currentTeam;
+            if (team == null)
+                return null;
+
+            PirateBase pick = null;
 
             if (team.TotalTurnsTaken == 1)
-                pan = team.Captain();
+                pick = team.Captain();
 
-            if (pan == null && battle != null)
-                pan = team.NearestTo(battle.CameraFocusPoint);
+            if (pick == null && battle != null)
+                pick = team.NearestTo(battle.CameraFocusPoint);
 
-            if (pan == null)
-                pan = team.FirstAlive();
+            if (pick == null)
+                pick = team.FirstAlive();
 
-            return pan;
+            return pick;
         }
     }
 }

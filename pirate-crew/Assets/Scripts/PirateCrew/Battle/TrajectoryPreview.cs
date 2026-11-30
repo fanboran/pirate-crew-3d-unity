@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,7 +16,7 @@ namespace PirateCrew.Battle
     ///   4. **方向可读**：整条弧线连续可见，落点用高对比度准星标出。
     ///
     /// 【视觉形态 — 变体 A「磁轨光带」· 像素块状版】
-    ///   所有视觉元素都先换算到**相机平面艺术像素网格**（1 格 = <see cref="CameraFraming.WorldPerPixel"/>，
+    ///   所有视觉元素都先换算到**相机平面艺术像素网格**（1 格 = <see cref="PixelScaleContract.ArtPixelMeters"/>，
     ///   1080p 下 = 2 屏幕像素），再用 1×1 艺术像素的小方块拼出来——没有 LineRenderer、
     ///   没有连续丝带、没有任意角度的斜边，边缘与场景同颗粒：
     ///   · **光带**：1 px 亮青核心 + 1 px 半透明青色晕边，沿弧线逐像素光栅化（阶梯状）；
@@ -38,11 +39,11 @@ namespace PirateCrew.Battle
     /// </summary>
     public sealed class TrajectoryPreview : MonoBehaviour
     {
-        /// <summary>落点标记的抬高（世界单位，防与地面 z-fight）。</summary>
+        /// <summary>落点标记的抬高（米，防与地面 z-fight）。</summary>
         public const float ImpactMarkerLift = 0.06f;
 
         // ------------------------------------------------------------------
-        // 调参（长度单位一律 = 艺术像素，1 art px = CameraFraming.WorldPerPixel）
+        // 调参（长度单位一律 = 艺术像素，1 art px = PixelScaleContract.ArtPixelMeters）
         // ------------------------------------------------------------------
 
         [Header("光带（单位：艺术像素）")]
@@ -75,7 +76,7 @@ namespace PirateCrew.Battle
         [Tooltip("准星外框半径（艺术像素，17×17 对应 8）。")]
         [SerializeField] int reticleRadiusPixels = 8;
 
-        [Tooltip("预制体上遗留的旧轨迹 LineRenderer（两态重构退役件）；Awake 时直接禁用。")]
+        [Tooltip("预制体上自带的轨迹 LineRenderer；Awake 时禁用。")]
         [SerializeField] LineRenderer legacyLine;
 
         // ------------------------------------------------------------------
@@ -181,7 +182,7 @@ namespace PirateCrew.Battle
             if (legacyLine == null)
                 legacyLine = GetComponent<LineRenderer>();
             if (legacyLine != null)
-                legacyLine.enabled = false;   // 旧连续细线随预览重做退役
+                legacyLine.enabled = false;   // 遗留的连续细线：直接禁用（现役预览不用它）
 
             _camera = Camera.main;
             EnsureVisuals();
@@ -458,7 +459,7 @@ namespace PirateCrew.Battle
             // 【像素相位锚】格网原点/粒度取自像素管线的已吸附取景相位（rig 口径），
             // 不用未吸附的相机位——场景像素由渲染侧按吸附后的取景量化，锚在相机位上
             // 会让叠加件与场景像素格相位差最多半个艺术像素（相机平滑平移时错位/跳格）。
-            // 无 rig（试点/测试场景）回落旧口径。
+            // 无 rig（试点/测试场景）回落默认口径。
             if (_pixelRig != null)
             {
                 _camPos = _pixelRig.SnappedViewOrigin;
@@ -467,7 +468,7 @@ namespace PirateCrew.Battle
             else
             {
                 _camPos = t.position;
-                _unit = CameraFraming.WorldPerPixel;
+                _unit = PixelScaleContract.ArtPixelMeters;
             }
         }
 
@@ -941,7 +942,7 @@ namespace PirateCrew.Battle
             var colors = new List<Color32>();
             var triangles = new List<int>();
 
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             for (int dx = -r; dx <= r; dx++)
             {
                 for (int dy = -r; dy <= r; dy++)
@@ -960,7 +961,7 @@ namespace PirateCrew.Battle
             var vertices = new List<Vector3>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             int r = Mathf.Max(3, radiusPixels);
 
             for (int sx = -1; sx <= 1; sx += 2)
@@ -989,7 +990,7 @@ namespace PirateCrew.Battle
             var vertices = new List<Vector3>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
-            float u = CameraFraming.WorldPerPixel;
+            float u = PixelScaleContract.ArtPixelMeters;
             int r = Mathf.Max(3, radiusPixels - 3);
 
             for (int x = -r; x <= r; x++)

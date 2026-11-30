@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 搭建 M1 场景并写入 Build Settings。
+    /// 搭建菜单场景并写入 Build Settings。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/Scenes/批量重建 M1 场景
@@ -17,11 +17,11 @@ namespace PirateCrew.EditorTools
     ///
     /// 【产物】Assets/Scenes/Game/{Bootstrapper,MainMenu}.unity。
     ///
-    /// 【架构口径（UI 烘焙，2026-10-26 恢复）】MainMenu 场景 = 相机 + EventSystem +
+    /// 【架构口径（UI 烘焙）】MainMenu 场景 = 相机 + EventSystem +
     /// <c>Assets/Prefabs/UI/MainMenuScreen.prefab</c> 实例——页面（含设置面板/退出确认）由
     /// <see cref="UiScreenBuilder"/> 的构建代码在**烘焙期**建成（经 <see cref="MenuScreenPrefab"/>），
     /// 打开场景即见 UI。Bootstrapper 保持手摆规模（组合根 + 视频设置服务）。
-    /// Battle 自 M2 起归 BattleSceneSetup 全量重建，本类不再生成。
+    /// Battle 场景归 BattleSceneSetup 全量重建，本类不生成。
     /// </summary>
     public static class SceneSetup
     {
@@ -128,7 +128,7 @@ namespace PirateCrew.EditorTools
 
         static void RegisterBuildSettings()
         {
-            // 【单一真源】清单只在 BuildScenes.EditorRegistrationSet 维护（发行集 + UIShowcase）。
+            // 【单一真源】清单只在 BuildScenes.EditorRegistrationSet 维护（开发集 = 发行集 + 仅开发场景）。
             EditorBuildSettings.scenes = BuildSystem.BuildScenes.EditorRegistrationScenes();
         }
 

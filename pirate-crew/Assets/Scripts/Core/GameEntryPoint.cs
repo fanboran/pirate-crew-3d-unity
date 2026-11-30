@@ -15,9 +15,9 @@ namespace PirateCrew.Core
     ///     <c>UI/PixelScaleService.Install</c>（订阅 sceneLoaded、应用像素档）。
     /// 其余初始化一律走 <see cref="GameBootstrap"/> 的 ResetStatics / Initialize 阶段，不得自挂回调。
     ///
-    /// 【它解决什么问题】重构前有 14 处隐式初始化分散在 5 个程序集里（静态重置、服务自建、
-    /// 工具装配各自为政），初始化顺序"靠执行时机"而不是靠代码——出问题时既不好推理也不好测试。
-    ///   现在进程启动期的动作只有这一处，它按固定顺序做三件事：
+    /// 【它解决什么问题】隐式初始化若分散在多个程序集里（静态重置、服务自建、
+    /// 工具装配各自为政），初始化顺序就"靠执行时机"而不是靠代码——出问题时既不好推理也不好测试。
+    /// 进程启动期的动作只有这一处，它按固定顺序做三件事：
     ///   ① <b>清空静态状态</b>（事件总线订阅表 / 服务注册表 /
     ///      命令行快照，再跑一遍各模块的 <see cref="GameBootstrapPhase.ResetStatics"/>）
     ///   ② <b>解析命令行</b>（<see cref="CommandLineOptions.Parse"/>，全程只解析这一次）
@@ -36,7 +36,7 @@ namespace PirateCrew.Core
     ///
     /// 【为什么各阶段都在同一个回调里】各 <see cref="GameBootstrapPhase"/> 是**工作分类**
     /// （重置 / 初始化），不是多个引擎时机——拆成多个 <c>[RuntimeInitializeOnLoadMethod]</c>
-    /// 就把刚收掉的"时机耦合"又请回来了。同一个回调里按枚举顺序跑完，顺序由枚举 + Order 决定。
+    /// 就成了新的"时机耦合"。同一个回调里按枚举顺序跑完，顺序由枚举 + Order 决定。
     ///
     /// 【只跑一次】Unity 的 <c>BeforeSceneLoad</c> 回调在每次播放/启动只触发一次
     /// （首个场景加载前），后续场景切换不会重入——所以本入口不加"已跑过"标志：

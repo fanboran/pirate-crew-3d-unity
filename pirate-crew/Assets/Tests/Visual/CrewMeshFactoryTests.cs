@@ -173,13 +173,13 @@ namespace PirateCrew.Visual.Tests
         }
 
         // ------------------------------------------------------------------
-        // 三角面预算（docs/设计/美术/角色造型.md §1.4 / R-3）
+        // 三角面预算
         // ------------------------------------------------------------------
 
         [Test]
         public void TwoPieceSilhouette_IsWithinTriangleBudget()
         {
-            // 单一外观档（2026-10-05 职业外观塌缩裁决）：两件式 = 圆台柱 + 圆球。
+            // 单一外观档：两件式 = 圆台柱 + 圆球。
             int triangles = CrewMeshLibrary.TotalTriangles();
             Assert.Greater(triangles, 0, "两件式应有零件");
             Assert.LessOrEqual(triangles, CrewMeshFactory.MaxTrianglesPerUnit,

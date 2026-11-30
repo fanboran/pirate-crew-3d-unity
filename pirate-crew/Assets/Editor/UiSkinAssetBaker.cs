@@ -12,9 +12,7 @@ namespace PirateCrew.EditorTools
     /// 重开场景引用即丢）；<see cref="UiKit.GlyphSprite"/> 的 Editor 路径按
     /// <c>Assets/Art/Sprites/UI/Glyph_&lt;Glyph&gt;.png</c> 取这份资产，缺失时才退内存生成。
     ///
-    /// 【历史包袱已清退】旧代际的 Cartoon 平涂九宫格（CartoonSpriteFactory）与武器/职业
-    /// 静物图标（UiIconPainter → Resources/UIIcons）随 2026-09-24 UI 清退批次一并移除——
-    /// HUD 已改文字占位，无消费方。本烘焙器只剩符号图标一族。
+    /// 【范围】本烘焙器只烘符号图标一族（HUD 图标走文字占位，无静物图标消费方）。
     ///
     /// 【入口】菜单 <c>PirateCrew/UI/重烘焙符号图标</c>；也可无头：
     /// <c>-executeMethod PirateCrew.EditorTools.UiSkinAssetBaker.BakeAll</c>（纯 CPU 像素，

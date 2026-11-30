@@ -93,8 +93,8 @@ namespace PirateCrew.EditorTools
 
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
-            // 参考画布下的取景（运行时由 rig 按 worldPerPixel × 艺术像素数重算）。
-            camera.orthographicSize = CharCamDebugController.DefaultVisibleMeters * 0.5f;
+            // 参考画布下的取景（运行时由 rig 按画布高 × 1/36 米重算 = 可见 15 米）。
+            camera.orthographicSize = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 300f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -102,9 +102,7 @@ namespace PirateCrew.EditorTools
             camGo.AddComponent<AudioListener>();
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
-            rig.pixelScale = CharCamDebugController.DefaultPixelScale;
-            rig.worldPerPixel = CharCamDebugController.WorldPerPixel(
-                CharCamDebugController.DefaultVisibleMeters, CharCamDebugController.DefaultPixelScale);
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.sun = sun;
 
             // ---------------- 控制器（滑杆/读数/网格重建；引用在此一次接全）----------------
@@ -129,8 +127,7 @@ namespace PirateCrew.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log(LogTag + " 调试场烘焙完成：" + ScenePath
-                + "（默认可见 " + CharCamDebugController.DefaultVisibleMeters + "m、像素档 "
-                + CharCamDebugController.DefaultPixelScale + "×、俯角 "
+                + "（可见 15m、2×、俯角 "
                 + CharCamDebugController.DefaultPitchDegrees + "°、方位角 "
                 + CharCamDebugController.DefaultAzimuthDegrees + "°）。进场景按 F1 收起/唤出面板。");
         }

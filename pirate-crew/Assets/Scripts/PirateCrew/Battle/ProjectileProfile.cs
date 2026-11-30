@@ -21,10 +21,10 @@ namespace PirateCrew.Battle
     /// （<see cref="StandardBombRules"/>：抛出 → 重力弹道 → 撞地/静止 → 爆炸结算）。
     /// <see cref="FromStats"/> 的入参 <paramref name="stats"/> 只是数据锚
     /// （寿命投影仍消费 <c>LimitedToTurn</c> 等目录字段），物理/尺寸/爆炸数值一律取标准口径，
-    /// 不再按武器分叉——「点哪把都是它」由此在参数层成立。
+    /// 不按武器分叉——「点哪把都是它」由此在参数层成立。
     ///
     /// 【投影字段（无运行时消费者，保留待武器重做）】
-    ///   弹跳/摩擦投影族（PhysicsMaterial 三件 + 撞地积分两件）已按创始人 2026-10-23 裁决删除，
+    ///   弹跳/摩擦投影族（PhysicsMaterial 三件 + 撞地积分两件）留待武器重做时重立，
     ///   与武器重做一起重立（覆写表 ProjectileContactOverrides / ProjectileContactRules 保留）。
     ///   TwangMax、IsPersistent / IsPlaceable / PlaceableCount / ReuseCount、HitsTiles、
     ///   HasExplosion / ExplosionSize / ExplosionMaxDamage 目前没有运行时读点
@@ -46,13 +46,13 @@ namespace PirateCrew.Battle
         /// <summary>武器 id（数据锚原样透传，供日志/调试辨识"哪把武器扔出了这颗标准炸弹"）。</summary>
         public readonly WeaponId Id;
 
-        /// <summary>碰撞体半宽（世界单位）。</summary>
+        /// <summary>碰撞体半宽（米）。</summary>
         public readonly float HalfWidth;
 
-        /// <summary>碰撞体半高（世界单位）。</summary>
+        /// <summary>碰撞体半高（米）。</summary>
         public readonly float HalfHeight;
 
-        /// <summary>碰撞体半深（世界单位）；战斗平面深度，取与半宽同值以避免侧向穿模。</summary>
+        /// <summary>碰撞体半深（米）；战斗平面深度，取与半宽同值以避免侧向穿模。</summary>
         public readonly float HalfDepth;
 
         /// <summary>Rigidbody 质量（标准口径 = 标准炸弹重量）。</summary>
@@ -120,13 +120,13 @@ namespace PirateCrew.Battle
             Shape = shape;
         }
 
-        /// <summary>碰撞体全宽（世界单位）；BoxCollider.size.x 用。</summary>
+        /// <summary>碰撞体全宽（米）；BoxCollider.size.x 用。</summary>
         public float ColliderWidth => HalfWidth * 2f;
 
-        /// <summary>碰撞体全高（世界单位）；BoxCollider.size.y 用。</summary>
+        /// <summary>碰撞体全高（米）；BoxCollider.size.y 用。</summary>
         public float ColliderHeight => HalfHeight * 2f;
 
-        /// <summary>碰撞体全深（世界单位）；BoxCollider.size.z 用。</summary>
+        /// <summary>碰撞体全深（米）；BoxCollider.size.z 用。</summary>
         public float ColliderDepth => HalfDepth * 2f;
 
         /// <summary>

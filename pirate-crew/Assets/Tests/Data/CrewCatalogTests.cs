@@ -81,8 +81,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ExportSymbols_CountAndUniqueness()
         {
-            // 见 CrewCatalog.ExportSymbols 的说明：§4.2 展开 Captain 变体后共 27 个，
-            // 与任务书写的「21 个」不一致，以文档为准。
+            // 见 CrewCatalog.ExportSymbols 的说明：§4.2 展开 Captain 变体后共 27 个，以文档为准。
             Assert.That(CrewCatalog.ExportSymbolCount, Is.EqualTo(27));
 
             var seen = new HashSet<string>();

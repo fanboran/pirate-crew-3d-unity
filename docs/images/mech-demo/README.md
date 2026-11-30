@@ -3,8 +3,8 @@
 > 由 `Assets/Scenes/Pixelart/PixelartMechDemo.unity` 出图：物体 `PirateCrew/PostLineToonLit`
 > （4 色带 + Bayer 0.21、梯度 0.2、1px 描边），海面 `PirateCrew/CloudSea/CloudSeaClearWater`
 > 开阔清澈水（波带/碎金/折射/岛影全开，海面收硬影，第一版验收口径）。
-> **镜头 = 游戏战斗相机唯一档**：可见 22.5 m / 机位 30 m / 1 艺术像素 = 1/24 m / 俯角 30°；
-> 只出一个方向：当前交付 `pl90-wide.png` 是 135°；第一版抓帧是 **45°**（见 `reference/first-version.png`）。
+> **镜头 = 游戏战斗相机唯一档**：可见 15 m / 机位 30 m / 1 艺术像素 = 1/36 m / 俯角 30°；
+> 只出一个方向：当前交付 `pl290-wide.png` 是 135°；第一版抓帧是 **45°**（见 `reference/first-version.png`）。
 > 1920×1080 是播放器屏幕抓取；艺术画布 960×540（每艺术像素 2×2 屏幕像素），不另存第二套。
 > **光照**：第一版 `CreateSunAndAmbient(castShadows:true)` 全套——太阳 `Euler(58,140)`、
 > 白色 1.1、Hard 0.65、平坦环境光 `#333C4A`；不套战斗关的 Bloom/Neutral/天空盒。
@@ -12,7 +12,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `pl90-wide.png`（135°） | 游戏默认视图（可见 22.5 m）的 1920 屏抓，单方向 |
+| `pl290-wide.png`（135°） | 游戏默认视图（可见 15 m）的 1920 屏抓，单方向 |
 | `modeling/blender-iso.png` | Blender 2:1 正交预览（当前场景，40 m 宽；**建模预览，不是游戏画面**） |
 | `modeling/blender-perspective.jpg` | Blender 透视预览（当前场景；**建模预览，不是游戏画面**） |
 
@@ -27,7 +27,7 @@
   mid/close/mid-density 保留在 `reference/second-version-*.png`，**不是第一版**，不要混标。
 
 第一版当时是 **3× 艺术画布历史档**（1920 屏抓 / 640 画布），只作观感基准；当前项目固定 2× 的
-交付图仍以 `pl90-wide.png`（135°，可见 22.5 m）为准。
+交付图仍以 `pl290-wide.png`（135°，可见 15 m）为准。
 
 两版的 4 档都来自 `PlayerArtCapture.LevelShots`：`wide` → `mid` → `close` →
 `mid-density`。其中 **mid 与 mid-density 是同一机位、同一分辨率**，画面上就是建筑反光/高光
@@ -37,9 +37,9 @@
 
 甲板 `ME_SilverDark` / `ME_Gunmetal` 与反光开关的同机位 A/B：第一版隔离见
 [deck-ab/README.md](deck-ab/README.md)；**当前 v2 地图**的 SilverDark 反光候选见
-[deck-ab-current/README.md](deck-ab-current/README.md)（`pl90-wide.png` 已换成候选反光开）。
-可动机械件已移到独立展示场 **Level 91**，见 [../mech-anim/README.md](../mech-anim/README.md)；
-本目录的 Level 90 不再混放这些新件。
+[deck-ab-current/README.md](deck-ab-current/README.md)（`pl290-wide.png` 已换成候选反光开）。
+可动机械件已移到独立展示场 **Level 291**，见 [../mech-anim/README.md](../mech-anim/README.md)；
+本目录的 Level 290 不再混放这些新件。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -83,7 +83,7 @@ tools/headless/run.sh build PirateCrew.EditorTools.MechDemoCaptureBuild.Build
 
 # 出图（绝对目录；项目固定 2×，不要再传像素档覆盖）
 external/mech-demo-player/PirateCrew3D_MechDemo.exe \
-  -pixelartOut "<绝对目录>" -pixelartLevel 90 \
+  -pixelartOut "<绝对目录>" -pixelartLevel 290 \
   -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
 ```
 

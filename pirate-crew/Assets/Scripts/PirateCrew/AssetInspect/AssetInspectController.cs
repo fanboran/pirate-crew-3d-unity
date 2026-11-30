@@ -11,7 +11,7 @@ namespace PirateCrew.AssetInspect
     ///
     /// 【这个场景是干什么的】把**任意一件游戏内资产**（单位预制体 / 云 / 岛体零件 / 装饰件…）
     /// 单独摆进像素化路径的观察台，环绕、缩放、拨灯光与色带档看观感——渲染/建模/描边调参
-    /// 不再依赖进战斗场景拍图（创始人 2026-10-07 提出）。
+    /// 不依赖进战斗场景拍图。
     ///
     /// 【资产从哪来】编辑器域按目录扫描（<see cref="CatalogRoots"/> 下的 Prefab / Model / Mesh，
     /// 同 `SceneAssetManifestBuilder.Collect` 的口径），面板里过滤选中。**不搞注册表**——
@@ -21,7 +21,7 @@ namespace PirateCrew.AssetInspect
     ///
     /// 【机制全部复用既有口径】像素化路径（像素化路径装配器 +
     /// <see cref="PixelartCameraRig"/>）、机位方向（<see cref="PixelartPilotScene.CameraDirection"/>，
-    /// 30°/45° 与试点场景同源）、worldPerPixel 换算（同 CharCamDebugController）、
+    /// 30°/45° 与试点场景同源）、可见范围（960×540 画布 × 1/36 米 = 15 米，全项目唯一口径）、
     /// 运行期材质派生（<see cref="PixelartMaterialFactory"/>，TryGetAlbedo 走
     /// _BaseColor/_Color/_BaseColorA 三档）、组件剥除白名单（Transform/MeshFilter/MeshRenderer，
     /// 同 PixelartStageKit.PlaceCrew——Rigidbody/PirateBase 留着会在播放器里自由落体/
@@ -41,17 +41,8 @@ namespace PirateCrew.AssetInspect
         // 口径常量（装配器与运行时同一份真源）
         // ------------------------------------------------------------------
 
-        /// <summary>参考屏幕高（<see cref="PixelScaleContract.ReferenceScreenHeight"/> 的别名；worldPerPixel 换算的分母）。</summary>
-        public const int ReferenceScreenHeight = PixelScaleContract.ReferenceScreenHeight;
-
         /// <summary>机位到构图中心的距离（正交相机下只影响裁剪面）。</summary>
         public const float CameraDistance = 60f;
-
-        /// <summary>默认可见米数：特写起步 8 m（PixelartPilotScene 机位梯子的近档）。</summary>
-        public const float DefaultVisibleMeters = 8f;
-
-        /// <summary>默认像素档 3×（角色镜头调试场同款起步档，只管本场景起始状态）。</summary>
-        public const int DefaultPixelScale = 3;
 
         /// <summary>默认俯角 30°（规则像素阶梯，PixelartPilotScene.PitchDegrees 同源）。</summary>
         public const float DefaultPitchDegrees = 30f;
@@ -72,18 +63,12 @@ namespace PirateCrew.AssetInspect
         /// <summary>右键拖拽环绕的角速度（度/像素；横纵同灵敏度，两态相机 0.25°/px 同款）。</summary>
         const float OrbitDegreesPerMousePixel = 0.25f;
 
-        /// <summary>把「可见多少米高」换算成一个艺术像素的世界尺寸（米；算式在 <see cref="PixelScaleContract.WorldPerPixelFor"/>）。</summary>
-        public static float WorldPerPixel(float visibleMeters, int pixelScale)
-        {
-            return PixelScaleContract.WorldPerPixelFor(visibleMeters, pixelScale);
-        }
-
         // ------------------------------------------------------------------
         // 场景引用（装配器接线）
         // ------------------------------------------------------------------
 
         [Header("镜头（装配器接线）")]
-        [Tooltip("像素化相机 rig：worldPerPixel / pixelScale 写它，取景由它重算。")]
+        [Tooltip("像素化相机 rig：显示倍数写它，取景由它按 15 米口径重算。")]
         public PixelartCameraRig rig;
         [Tooltip("主相机（上屏器）的 Transform：俯角/方位角改了要重摆机位。")]
         public Transform cameraTransform;
@@ -101,11 +86,6 @@ namespace PirateCrew.AssetInspect
         // ------------------------------------------------------------------
 
         [Header("镜头取景")]
-        [Tooltip("可见米数（美术锚）：1080p 屏上画面高度看到的米数。装载特写件时按包围盒自动估。")]
-        [Min(1f)] public float visibleMeters = DefaultVisibleMeters;
-        [Tooltip("像素档位（一个艺术像素占几个屏幕像素，2–5）。")]
-        [Range(PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax)]
-        public int pixelScale = DefaultPixelScale;
         [Tooltip("俯角（度）。30° = 规则像素阶梯。")]
         [Range(5f, 80f)] public float pitchDegrees = DefaultPitchDegrees;
         [Tooltip("方位角（度）。观察台全向 0–360。")]
@@ -137,7 +117,6 @@ namespace PirateCrew.AssetInspect
         bool _cameraDirty = true;
         bool _styleDirty = true;
         bool _pathDirty = true;
-        int _appliedPixelScale = -1;
 
         // 资产清单与当前选中（编辑器域填充；播放器构建里恒空）。
         readonly List<string> _catalog = new List<string>();
@@ -180,7 +159,7 @@ namespace PirateCrew.AssetInspect
 
         void ApplyIfDirty()
         {
-            if (_cameraDirty || (rig != null && rig.pixelScale != pixelScale))
+            if (_cameraDirty)
                 ApplyCamera();
             if (_pathDirty)
                 ApplyRenderPath();
@@ -379,7 +358,7 @@ namespace PirateCrew.AssetInspect
             framingTarget = bounds.center;
             float horizontalRadius = new Vector2(bounds.size.x, bounds.size.z).magnitude * 0.5f;
             float extent = Mathf.Max(bounds.size.y, horizontalRadius);
-            visibleMeters = Mathf.Clamp(extent * 1.4f, 2f, 200f);
+            _ = extent;   // 可见范围固定 15 米，包围盒只决定构图中心
             return true;
         }
 
@@ -416,9 +395,7 @@ namespace PirateCrew.AssetInspect
             if (rig == null || cameraTransform == null)
                 return;
 
-            rig.pixelScale = Mathf.Clamp(pixelScale, PixelartCameraRig.PixelScaleMin, PixelartCameraRig.PixelScaleMax);
-            rig.worldPerPixel = WorldPerPixel(visibleMeters, rig.pixelScale);
-            _appliedPixelScale = rig.pixelScale;
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
 
             Vector3 dir = PixelartPilotScene.CameraDirection(pitchDegrees, azimuthDegrees);
             cameraTransform.position = framingTarget + dir * CameraDistance;
@@ -611,8 +588,6 @@ namespace PirateCrew.AssetInspect
         /// <summary>重置取景：有特写件按它的包围盒重估，没有回默认档。</summary>
         public void ResetFraming()
         {
-            visibleMeters = DefaultVisibleMeters;
-            pixelScale = DefaultPixelScale;
             pitchDegrees = DefaultPitchDegrees;
             azimuthDegrees = DefaultAzimuthDegrees;
             framingTarget = new Vector3(0f, 0.5f, 0f);
@@ -646,12 +621,6 @@ namespace PirateCrew.AssetInspect
                 }
             }
 
-            float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.001f)
-            {
-                visibleMeters = Mathf.Clamp(scroll > 0f ? visibleMeters * 0.9f : visibleMeters / 0.9f, 2f, 200f);
-                _cameraDirty = true;
-            }
         }
 
         // ------------------------------------------------------------------
@@ -707,24 +676,7 @@ namespace PirateCrew.AssetInspect
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6f);
-            GUILayout.Label("—— 镜头取景（右键拖拽环绕 / 滚轮缩放）——");
-            visibleMeters = LabeledSlider("可见米数", visibleMeters, 2f, 200f, ref _cameraDirty, "0.#");
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("像素档位", GUILayout.Width(88f));
-            for (int k = PixelartCameraRig.PixelScaleMin; k <= PixelartCameraRig.PixelScaleMax; k++)
-            {
-                bool previous = GUI.enabled;
-                GUI.enabled = pixelScale != k;
-                if (GUILayout.Button(k + "×"))
-                {
-                    pixelScale = k;
-                    _cameraDirty = true;
-                }
-                GUI.enabled = previous;
-            }
-            GUILayout.EndHorizontal();
-
+            GUILayout.Label("—— 镜头取景（可见 15 米固定 / 右键拖拽环绕）——");
             pitchDegrees = LabeledSlider("俯角", pitchDegrees, 5f, 80f, ref _cameraDirty, "0.#");
             azimuthDegrees = LabeledSlider("方位角", azimuthDegrees, 0f, 360f, ref _cameraDirty, "0.#");
 
@@ -786,11 +738,11 @@ namespace PirateCrew.AssetInspect
                 float unit = rig.UnitSize;
                 if (_subject != null && _subjectBoundsSize != Vector3.zero)
                     GUILayout.Label($"包围盒 {_subjectBoundsSize.x:0.##} × {_subjectBoundsSize.y:0.##} × {_subjectBoundsSize.z:0.##} m｜高 {_subjectBoundsSize.y / unit:0.#} 艺术像素");
-                GUILayout.Label($"每艺术像素 {unit:0.####} m｜可见 {rig.RenderHeight * rig.worldPerPixel:0.#} m（画布 {rig.RenderWidth}×{rig.RenderHeight}）");
+                GUILayout.Label($"每艺术像素 {unit:0.####} m｜可见 {rig.VisibleMeters:0.#} m（画布 {rig.RenderWidth}×{rig.RenderHeight}）");
             }
             else
             {
-                GUILayout.Label($"worldPerPixel {WorldPerPixel(visibleMeters, pixelScale):0.####} m（rig 未就绪，读数待首帧）");
+                GUILayout.Label($"每艺术像素 {PixelScaleContract.ArtPixelMeters:0.####} m（rig 未就绪，读数待首帧）");
             }
 
             GUILayout.Space(4f);

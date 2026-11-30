@@ -9,10 +9,8 @@ namespace PirateCrew.UI
     /// <summary>
     /// 统一 UI 控件工厂（Beveled Pixel 皮肤的唯一构建入口）。
     ///
-    /// 【为什么需要它】此前 Editor 玻璃构建器（MenuUiBuilder）与运行时构建器
-    /// （RuntimeUiBuilder/UiSprites 木纸系）双栈并行，运行时程序集拿不到新皮肤与字号映射，
-    /// 同屏两种风格——这是"简陋感"的主要技术根源。本类落在运行时程序集，
-    /// Editor 装配与运行时动态件**走同一套工厂**，皮肤 / 字号 / 动效从此单轨。
+    /// 【为什么需要它】UI 皮肤 / 字号 / 动效必须单轨：Editor 装配与运行时动态件
+    /// **走同一套工厂**，两套构建栈并行会让同屏出现两种风格。本类落在运行时程序集。
     ///
     /// 【用法纪律】
     ///   · 字号一律传 <see cref="UiSkin.Font"/> 档位；
@@ -188,7 +186,7 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 建键盘焦点环：选中态包在控件**外沿**（比本体大 2px 外扩），默认隐藏由运行时开关。
-        /// 选中反馈从此是"多一件 Focus 环"，不再是给本体乘色。
+        /// 选中反馈是"多一件 Focus 环"，不给本体乘色。
         /// 皮 = theme <c>check_focus</c> 直切件（<see cref="PixelSkin.WidgetFocus"/>）。
         /// </summary>
         public static Image CreateFocusRing(string name, Transform parent)
@@ -196,7 +194,7 @@ namespace PirateCrew.UI
             Image image = CreateRect(name, parent).gameObject.AddComponent<Image>();
             image.sprite = PixelSkin.WidgetFocus;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 1f;   // ppum 固定 1：九宫格纹素补偿已退役；贴图 ×Unit2 落盘与渲染令牌的错位悬案见 UiSkin.Px 类头
+            image.pixelsPerUnitMultiplier = 1f;   // ppum 固定 1：贴图 1:1 设计格，见 UiSkin.Px 类头
             image.color = Color.white;
             image.raycastTarget = false;
             RectTransform rect = image.rectTransform;
@@ -216,25 +214,25 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 面板皮肤：确保 panel 下有 <c>Plate</c> 一件（兄弟序 0），返回该 Image。
-        /// **根节点自身不带 Graphic**（沿用旧九砖面板的层级口径：
-        /// 外观全在孩子上，调用方往根上挂的内容天然画在面板之上）。
+        /// **根节点自身不带 Graphic**（层级口径：外观全在孩子上，
+        /// 调用方往根上挂的内容天然画在面板之上）。
         ///
         /// 【皮】无标题面板 = theme <c>window_without_title</c> 的边框直切件 <c>"menu"</c>
         /// （内容沿 <see cref="AseLayout.PopupBorder"/>=3 内缩）；带标题窗体由
         /// <see cref="EnsureWindow"/> 在其上换 <c>"window"</c> 直切件。tone 参数只余调用侧
-        /// 兼容（tone 族 Plate/Panel 贴图已整族退役）。
+        /// 兼容（面板皮已由 theme 直切件决定）。
         ///
         /// 幂等：重跑装配复用同名孩子，只刷新贴图与切片。
         /// </summary>
         public static Image EnsurePanel(RectTransform panel, PixelTone tone)
         {
             // 【源码裁决】Aseprite dark 主题 grep "shadow" 零命中——对话框没有影子层。
-            // 旧版自造的 Shadow 孩子在这里就地销毁（"面板盖两层"的观感即它）。
+            // 装配若见到名为 Shadow 的孩子就地销毁（留着会多盖一层，"面板盖两层"的观感即它）。
             Transform legacyShadow = panel.Find("Shadow");
             if (legacyShadow != null)
             {
                 // 播放中走帧末销毁队列（DestroyImmediate 是编辑器期用法；本入口有运行时
-                // 装配路径——UiScreenBuilder.CreateStickPanel 等，审计 A9 同款分流）。
+                // 装配路径——UiScreenBuilder.CreateStickPanel 等）。
                 if (Application.isPlaying)
                     Object.Destroy(legacyShadow.gameObject);
                 else
@@ -246,7 +244,7 @@ namespace PirateCrew.UI
                 plate = CreateRect("Plate", panel).gameObject.AddComponent<Image>();
             plate.sprite = PixelSkin.Ase("menu");   // theme.xml window_without_title 边框件（3/10/3×3/9/4）
             plate.type = Image.Type.Sliced;
-            plate.pixelsPerUnitMultiplier = 1f;   // ppem 固定 1：九宫格纹素补偿已退役；贴图 ×Unit2 落盘与渲染令牌的错位悬案见 UiSkin.Px 类头
+            plate.pixelsPerUnitMultiplier = 1f;   // ppem 固定 1：贴图 1:1 设计格，见 UiSkin.Px 类头
             plate.color = Color.white;
             plate.raycastTarget = true;   // 面板本体挡点击（内容件画在其上，不受影响）
             Stretch(plate.rectTransform);
@@ -259,7 +257,7 @@ namespace PirateCrew.UI
 
         /// <summary>窗体实际内容顶（标题字大时 &gt; 17）。窗根无带组件时回落原生口径。
         /// 带组件本体见 <see cref="AseWindowTitleBand"/>（独立文件——MonoBehaviour
-        /// 不许嵌套，嵌套件存不进 Prefab，2026-09-28 Battle 折叠实锤后迁出）。</summary>
+        /// 不许嵌套，嵌套件存不进 Prefab）。</summary>
         public static float WindowContentTopOf(RectTransform window)
         {
             var band = window != null ? window.GetComponent<AseWindowTitleBand>() : null;
@@ -271,10 +269,9 @@ namespace PirateCrew.UI
         /// （[0,15] 格区），字色 <see cref="PixelSkin.Theme.Text"/>，右侧让出
         /// <paramref name="rightReserve"/> 宽的窗控钮位；横向锚定拉伸，不依赖装配期窗体宽度。
         ///
-        /// 【为什么是唯一入口】此前主菜单/模态、设置面板、列表窗体三处各自手摆标题：
-        /// 字号 16/12 混杂、边距各写一套、两处漏挂顶点对齐件——实拍「标题压带 / 半格糊字」
-        /// 即由此来。收口后只此一处，字号缺省 = 正文档 12（theme 的 15 格带按 8px 拉丁字
-        /// 设计，16px 字实拍压带）。
+        /// 【为什么是唯一入口】标题若由各处手摆：字号 16/12 混杂、边距各写一套、
+        /// 漏挂顶点对齐件，就会出现「标题压带 / 半格糊字」。统一只此一处，字号缺省 = 正文档 12
+        /// （theme 的 15 格带按 8px 拉丁字设计，16px 字会压带）。
         /// </summary>
         public static TextMeshProUGUI EnsureTitleLabel(RectTransform window, string title,
             TMP_FontAsset font, float titleFontSize = 0f, float rightReserve = 18f)
@@ -393,8 +390,8 @@ namespace PirateCrew.UI
                 var iconGo = CreateRect("Icon", go.transform);
                 // 【图标按自然尺寸居中，禁 Stretch】theme window_close_button 是
                 // `<icon part="window_close_icon" color="button_normal_text"/>`——图标按件自然
-                // 尺寸 5×6 居中。旧实现 Stretch 进 9×11 的钮盒 → 1.8/1.83 倍非整数缩放，
-                // 图标竖线落到小数格（实拍：确认框 × 的 22 个奇数屏像素）。居中取整同
+                // 尺寸 5×6 居中。Stretch 进 9×11 的钮盒会得 1.8/1.83 倍非整数缩放，
+                // 图标竖线落到小数格（确认框 × 会出现 22 个奇数屏像素）。居中取整同
                 // Aseprite 的整数除法：(9−5)/2=2、(11−6)/2=2。
                 iconGo.anchorMin = iconGo.anchorMax = new Vector2(0f, 1f);
                 iconGo.pivot = new Vector2(0f, 1f);
@@ -402,7 +399,7 @@ namespace PirateCrew.UI
                 iconGo.sizeDelta = new Vector2(WindowButtonIconWidth, WindowButtonIconHeight);
                 var iconImage = iconGo.gameObject.AddComponent<Image>();
                 iconImage.type = Image.Type.Simple;
-                iconImage.pixelsPerUnitMultiplier = 1f;   // ×1 终局：贴图纹素 = 画布像素
+                iconImage.pixelsPerUnitMultiplier = 1f;   // 贴图纹素 = 画布像素
                 iconImage.raycastTarget = false;
 
                 RectTransform br = go.GetComponent<RectTransform>();
@@ -520,14 +517,14 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 图文按钮（**纯文字**）——动作钮的统一长相，theme button 灰面皮。
-        /// 【kind 体系已退役（×1 全量对齐波）】theme 无彩面按钮（参考图 OK/Cancel 同为灰面），
+        /// 【外观口径】theme 无彩面按钮（参考图 OK/Cancel 同为灰面），
         /// 语义由文字与焦点蓝描边表达；Sticky 业务选中态由调用方走 <see cref="ApplyThemeButton"/>。
         /// position 相对父容器中心（anchor/pivot 0.5,0.5）。
         ///
-        /// 【产线合一 W2】本方法是 <see cref="SketchButton.Create"/> 的**薄壳**——不再自建
-        /// Image/Button/文本，全部按钮一律出 <see cref="SketchButton"/>：白得 theme 四态皮 +
-        /// Sticky 业务选中 + 禁用双层影子字（状态层引擎单一真源）。字盒口径随之一并归
-        /// <c>SketchButton.AddLabel</c>（[PAD_X+2, 3] / [-(PAD_X+2), -1]）。同签名同语义：
+        /// 本方法是 <see cref="SketchButton.Create"/> 的**薄壳**——不自建
+        /// Image/Button/文本，全部按钮一律出 <see cref="SketchButton"/>：得到 theme 四态皮 +
+        /// Sticky 业务选中 + 禁用双层影子字（状态层引擎单一真源）。字盒口径一并归
+        /// <c>SketchButton.AddLabel</c>（[PAD_X+2, 3] / [-(PAD_X+2), -1]）。签名与语义不变：
         /// 中心锚 pivot 0.5、返回 Button（SketchButton 是 Button 子类）。
         /// </summary>
         public static Button ActionButton(string name, Transform parent,
@@ -556,7 +553,7 @@ namespace PirateCrew.UI
         }
 
         /// <summary>建模态（全屏 Stretch 的根 + Dim 遮罩 + 居中**带标题窗体**；默认隐藏）。
-        /// theme window 口径：顶 15u 标题带 + 右上 × 窗控钮（点击隐藏 Root——只对
+        /// theme window 口径：顶 15 设计格标题带 + 右上 × 窗控钮（点击隐藏 Root——只对
         /// 「隐藏即全部语义」的弹窗开，如确认框；暂停这类隐藏≠取消暂停的传 false）；
         /// 内容 VBox 顶部自动避开标题带。</summary>
         public static ModalView CreateModal(string name, Transform parent, Vector2 cardSize,

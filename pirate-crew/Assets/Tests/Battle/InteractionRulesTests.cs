@@ -4,13 +4,13 @@ namespace PirateCrew.Battle.Tests
 {
     /// <summary>
     /// InteractionRules 测试 = 交互操作契约 §A/§C 的可执行形式：
-    /// 两态状态机迁移表（T1–T8）与 Esc 矩阵逐条钉死。
+    /// 两态状态机转移表（T1–T8）与 Esc 矩阵逐条钉死。
     /// </summary>
     [TestFixture]
     public class InteractionRulesTests
     {
         // ------------------------------------------------------------------
-        // 迁移表（交互操作契约 §A：T1–T8）
+        // 转移表（交互操作契约 §A：T1–T8）
         // ------------------------------------------------------------------
 
         [Test]
@@ -173,6 +173,43 @@ namespace PirateCrew.Battle.Tests
                 "操作中开放右键拖拽转方位（瞄准观察;焦点锁定不变）");
             Assert.IsFalse(InteractionRules.CameraAcceptsOrbit(InteractionState.Executing),
                 "执行跟随态封闭");
+        }
+
+        [Test]
+        public void CameraPanZoomCenter_OnlyFreeCameraAndSelectedIdle()
+        {
+            foreach (InteractionState open in new[]
+            {
+                InteractionState.FreeCamera, InteractionState.SelectedIdle,
+            })
+            {
+                Assert.IsTrue(InteractionRules.CameraPanAllowed(open), open + " 应允许键盘平移");
+                Assert.IsTrue(InteractionRules.CameraZoomAllowed(open), open + " 应允许滚轮缩放");
+                Assert.IsTrue(InteractionRules.CameraCenterAllowed(open), open + " 应允许居中请求");
+            }
+
+            foreach (InteractionState closed in new[]
+            {
+                InteractionState.OperationActive, InteractionState.Executing,
+            })
+            {
+                Assert.IsFalse(InteractionRules.CameraPanAllowed(closed), closed + " 不应平移（键归操作/跟随）");
+                Assert.IsFalse(InteractionRules.CameraZoomAllowed(closed), closed + " 不应缩放");
+                Assert.IsFalse(InteractionRules.CameraCenterAllowed(closed), closed + " 不应居中");
+            }
+        }
+
+        [Test]
+        public void ResolveCameraCenterTarget_SelectedWinsOverActing()
+        {
+            Assert.AreEqual(CameraCenterTarget.SelectedUnit,
+                InteractionRules.ResolveCameraCenterTarget(hasSelectedUnit: true, hasActingUnit: true));
+            Assert.AreEqual(CameraCenterTarget.SelectedUnit,
+                InteractionRules.ResolveCameraCenterTarget(true, false));
+            Assert.AreEqual(CameraCenterTarget.ActingUnit,
+                InteractionRules.ResolveCameraCenterTarget(false, true));
+            Assert.AreEqual(CameraCenterTarget.None,
+                InteractionRules.ResolveCameraCenterTarget(false, false));
         }
 
         [Test]

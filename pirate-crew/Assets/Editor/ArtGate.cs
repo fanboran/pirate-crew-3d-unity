@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 一键资产管线：按依赖顺序串联十个波次留下的构建入口，产出"可直接评审"的完整工程。
+    /// 一键资产管线：按依赖顺序串联各模块的构建入口，产出"可直接评审"的完整工程。
     ///
     /// 【入口】
     ///   菜单: PirateCrew/管线/一键构建全部资产与场景
@@ -17,8 +17,8 @@ namespace PirateCrew.EditorTools
     ///         -executeMethod PirateCrew.EditorTools.ArtGate.BuildAll
     ///         -logFile -
     ///
-    /// 【为什么需要它】十个美术/玩法波次各自只提供 BuildAll 入口，且互相有顺序依赖
-    /// （材质先于场景、字体先于 HUD、角色预制体先于战斗场景、M3 最后重写 Build Settings）。
+    /// 【为什么需要它】各模块各自只提供 BuildAll 入口，且互相有顺序依赖
+    /// （材质先于场景、字体先于 HUD、角色预制体先于战斗场景、管理场景最后重写 Build Settings）。
     /// 手工按顺序点十个菜单既易漏也易错序；本类把顺序固化成代码。
     ///
     /// 【错误处理】每步独立 try/catch，**不中途静默吞异常**：先跑完全部步骤（能跑的都跑），
@@ -35,30 +35,30 @@ namespace PirateCrew.EditorTools
     ///                                    P-9/P-10 不达标）——所以这一步失败必须让管线整体失败。
     ///   ① BattleSceneLighting.BuildAll   环境材质 / 后处理 Volume / URP 设置——场景与材质引用的前置资产
     ///                                    （内部也会幂等地再调一次 MaterialNoiseBuilder，两者不冲突）
-    ///   ①.5 SkyAssetBuilder.BuildAll     三档天空盒材质（视觉审计遗留 #6 的资产层；只出资产，
-    ///                                    **不写 RenderSettings**——接线要等 A–F 实拍转正，理由见该脚本头）
+    ///   ①.5 SkyAssetBuilder.BuildAll     三档天空盒材质（只出资产，
+    ///                                    **不写 RenderSettings**——接线要等实拍转正，理由见该脚本头）
 ///   ② FontAssetBuilder.BuildAll      TMP 中文字体——HUD/菜单文本的字形前置
 ///   ④ AudioAssetBuilder.BuildAll     wav 导入设置（落 Resources/PirateCrewAudio，运行时资产优先）
     ///   ⑤ AmbientAssetBuilder.BuildAll   活物网格 / 材质（AmbientDirector 运行时引用）
-    ///   ⑥ CrewVisualPrefabBuilder.BuildAll 角色网格 / 材质 / 7 个职业预制体——M2 要按职业装载
-    ///   ⑦ BattleScenePipeline.Build     **Battle 场景子链，七步一条命令**：重建骨架 → 空岛摆入 →
+    ///   ⑥ CrewVisualPrefabBuilder.BuildAll 角色网格 / 材质 / 7 个职业预制体——战斗场景要按职业装载
+    ///   ⑦ BattleScenePipeline.Build     **Battle 场景子链，六步一条命令**：重建骨架 →
     ///                                    样板场景件烘焙 → 场景资产清单 → 小地图接线 → 运行期查找接线 →
     ///                                    折叠为 BattleRig.prefab 实例。
-    ///                                    这七步的顺序是**真实依赖**（每步读写上一步落在场景里的东西），
+    ///                                    这六步的顺序是**真实依赖**（每步读写上一步落在场景里的东西），
     ///                                    已固化成代码而不是本文档里要背的表——逐条理由见该类的 Steps。
     ///   ⑦.5 BeveledPixelSpriteBuilder.BuildAll  UI 九宫格（像素斜面浮雕）全族重烘焙 + 判据 + 接触表
     ///                                    + 美术稿 + 运行时图集（Resources/UI/PixelSkin.asset）。
     ///                                    无顺序依赖（只读调色板真源、只写自己的图集目录），
     ///                                    放这里是因为它属"资产产出"而不是"场景装配"。
-    ///   ⑨ SceneSetup.BuildAll            M1 菜单 / 引导场景批量重建
-    ///   ⑩ ManagementSceneSetup.BuildAll         M3 管理场景（它会重写 Build Settings 场景列表）
+    ///   ⑨ SceneSetup.BuildAll            菜单 / 引导场景批量重建
+    ///   ⑩ ManagementSceneSetup.BuildAll         管理场景（它会重写 Build Settings 场景列表）
     ///   ⑪ ScenePrefabCollapse.CollapseAll **必须最后**：四个场景（Battle/MainMenu/LevelSelect/
     ///                                    CrewManagement）各自折叠成一个 Prefab 实例。
     ///                                    折叠之后任何往这四个场景写字段的动作都会变成"Prefab 实例覆盖"，
     ///                                    所以它只能排在所有场景装配的末尾。Bootstrapper 有意不折（只 2 个对象）。
     ///
     /// 【复核提示】`PirateSurface` / `PirateTerrain` 的 `_DebugMode` 档 5 = 湿掩码、档 6 = 沙纹、
-    /// 档 7 = 细节贴图（r3 复验 N4 返工新增），编辑器里可把沙/地形材质临时切到这几档快速验证：
+    /// 档 7 = 细节贴图，编辑器里可把沙/地形材质临时切到这几档快速验证：
     /// 档 5 判据 = 水线 y≤-0.2 灰度 &gt;0.7、台顶 y≥+0.25 灰度 &lt;0.05；档 6 看沙纹是否平行水线且不过强；
     /// 档 7 判据 = 200×200 窗灰度 std &gt; 0.02（死平 = 强度为 0 或贴图未生成）。
     /// 复核完把 `_DebugMode` 切回 0（本管线每次重跑都会写回 0，不会残留调试档）。
@@ -84,7 +84,7 @@ namespace PirateCrew.EditorTools
         [MenuItem(MenuPath, false, 0)]
         public static void BuildAll()
         {
-            // 顺序即依赖：见类头注释的十步理由。改顺序前先想清楚 M3 为什么必须最后。
+            // 顺序即依赖：见类头注释的理由。改顺序前先想清楚管理场景为什么必须最后。
             var steps = new List<Step>
             {
                 new Step("⓪ 运行时 shader 入构建保障", EnsureRuntimeShadersIncluded),
@@ -96,7 +96,7 @@ namespace PirateCrew.EditorTools
                 new Step("⑤ 活物网格 / 材质", AmbientAssetBuilder.BuildAll),
                 new Step("⑥ 角色网格 / 材质 / 7 职业预制体", CrewVisualPrefabBuilder.BuildAll),
                 new Step("⑥.5 水面障碍图烘焙（⑦ 的 WaterSimulationDriver 要引用它）", WaterAssetBuilder.BakeObstacleMap),
-                new Step("⑦ Battle 场景子链（七步：骨架→摆件→烘焙→清单→接线→折叠为 Prefab）",
+                new Step("⑦ Battle 场景子链（六步：骨架→烘焙→清单→接线→折叠为 Prefab）",
                     BattleScenePipeline.Build),
                 new Step("⑦.5 Beveled Pixel UI 九宫格（调色板派生，纯 CPU 像素）",
                     BeveledPixelSpriteBuilder.BuildAll),
@@ -169,14 +169,12 @@ namespace PirateCrew.EditorTools
         /// 不入榜的运行时 Find 名及理由：PirateOutline / PirateSurface / URP-Unlit / URP-Lit 都有 .mat 引用；
         /// Standard / Sprites/Default / Unlit/Transparent 是引擎内置 shader（Sprites/Default 由
         /// GraphicsSettings.m_SpritesDefaultMaterial 常驻），只为 URP 工程里的最后兜底，不属于本项目产线。
-        /// 【Ambient/Glow、Ambient/Wind 曾入榜后移除】：它们的孤儿材质（Ambient/*.mat）已随 PBR 根除
-        /// 换产像素物体材质，运行时建材质路径不再按名查找这两个 shader（shader 本体由清扫波删除）。
-        /// 【URP/Particles-Unlit 曾入榜后移除（r3 轮实证）】：Always Included 会强制编译该 shader 的
+        /// 【URP/Particles-Unlit 不入榜】：Always Included 会强制编译该 shader 的
         /// 全变体，在无头构建环境连爆 20 条 d3d11 编译 OOM（BSDF/Common.hlsl 解析内存）。
         ///
         /// 【PirateCrew/Skybox/PirateGradientSky 为什么在榜】它是"孤儿材质"那一条的**现行实例**：
         /// 三张天空盒材质（Assets/Art/Materials/Sky/*.mat，由 SkyAssetBuilder 生成）目前 0 个场景引用
-        /// （视觉审计遗留 #6 的接线轮才会写 RenderSettings.skybox），构包时会随 shader 一起被剥离。
+        /// （视觉审计遗留 #6：接线时才写 RenderSettings.skybox），构包时会随 shader 一起被剥离。
         /// 那样本工程唯一的 shader 编译门禁（构建播放器 → grep "shader error"）会**因为根本没编译而报 0 条**
         /// ——"没编译 = 没错误"的假绿。登记进榜让门禁真正覆盖这个 shader；接线后它被场景材质可达引用，
         /// 留榜也无害。
@@ -189,7 +187,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 把 <see cref="RuntimeFindShaderNames"/> 追加进 Graphics Settings 的 Always Included Shaders（幂等）。
-        /// internal 供增量接线批次单独调用（如 HudMinimapSceneSetup 新增运行时 shader 后顺手登记）。
+        /// internal 供其他编辑器脚本单独调用（如 HudMinimapSceneSetup 新增运行时 shader 后顺手登记）。
         ///
         /// 【为什么是 Always Included 而不是 Preloaded Shaders】Graphics Settings 的 "Preloaded Shaders"
         /// 只接受 <c>ShaderVariantCollection</c> 资产（预热指定变体），**收不了单个 <c>Shader</c>**；

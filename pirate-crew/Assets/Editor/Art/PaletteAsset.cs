@@ -36,8 +36,7 @@ namespace PirateCrew.EditorTools.Art
     }
 
     /// <summary>
-    /// 全局调色板资产（等距像素卡通的「风格令牌表」；美术风格指南 §3.2、
-    /// 像素纹理 §5）。
+    /// 全局调色板资产（等距像素卡通的「风格令牌表」；美术.md §3.2）。
     ///
     /// 【唯一真源】<c>Assets/Data/Palette/</c> 下的分域两层板（共享核心板
     /// <c>pirate_palette.json</c> + 域板 <c>palette_&lt;域&gt;.json</c>，见 <see cref="PaletteBoard"/>）。
@@ -62,7 +61,7 @@ namespace PirateCrew.EditorTools.Art
         /// <summary>板名（与 JSON 的 <c>name</c> 一致）。</summary>
         public string paletteName = "PiratePalette";
 
-        /// <summary>板版本（吸收试产反馈时 +1；M1 v0 → M2g v1 的演进锚点）。</summary>
+        /// <summary>板版本（吸收试产反馈时 +1）。</summary>
         public int version = 1;
 
         /// <summary>全项目纹素密度（px/米，资产篇 §1；随板携带，供密度校验工具取目标值）。</summary>

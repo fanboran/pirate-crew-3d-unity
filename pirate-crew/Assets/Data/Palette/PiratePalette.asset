@@ -17,8 +17,8 @@ MonoBehaviour:
   texelDensityPxPerMeter: 32
   note: "\u5168\u5C40\u8C03\u8272\u677F\u552F\u4E00\u771F\u6E90\uFF08JSON\uFF09\u3002Unity
     \u4FA7 Assets/Data/Palette/PiratePalette.asset \u7531\u672C\u6587\u4EF6\u751F\u6210\uFF0C\u52FF\u5728
-    Inspector \u624B\u6539\u540E\u4E0D\u56DE\u5199\uFF1B\u91CF\u5316/\u6821\u9A8C\u5DE5\u5177\uFF08tools/palette\u3001tools/blender/pixel\uFF09\u53EA\u8BFB\u672C\u6587\u4EF6\u3002\u8272\u503C\u7EC4\u7EC7\u4E0E\u69FD\u4F4D\u8BED\u4E49\u89C1
-    docs/\u6280\u672F/\u8D44\u4EA7\u7BA1\u7EBF/\u8C03\u8272\u677F\u4E0E\u91CF\u5316\u624B\u518C.md\u3002"
+    Inspector \u624B\u6539\u540E\u4E0D\u56DE\u5199\uFF1B\u91CF\u5316/\u6821\u9A8C\u5DE5\u5177\uFF08tools/palette\uFF09\u53EA\u8BFB\u672C\u6587\u4EF6\u3002\u8272\u503C\u7EC4\u7EC7\u4E0E\u69FD\u4F4D\u8BED\u4E49\u89C1
+    docs/\u6280\u672F/\u8D44\u4EA7\u7BA1\u7EBF/\u8C03\u8272\u677F.md\u3002"
   slots:
   - id: INK
     group: INK
@@ -222,7 +222,7 @@ MonoBehaviour:
   - id: HERO_RED
     group: FACTION_RED
     hex: FF3A29
-    usage: "\u7EA2\u961F\u4E3B\u8272\uFF08\u8239\u5458\u5236\u670D/\u8840\u6761/\u5C0F\u5730\u56FE\u70B9\uFF09"
+    usage: "\u7EA2\u961F\u4E3B\u8272\uFF08\u5355\u4F4D\u5236\u670D/\u8840\u6761/\u5C0F\u5730\u56FE\u70B9\uFF09"
     status: "\u88C1\u5B9A"
     source: "\u53C2\u8003\u6E38\u620F\u9006\u5411-\u9759\u6001 \xA7\u5C0F\u5730\u56FE\u914D\u8272\uFF1BSceneArtPalette.TeamRed"
   - id: HERO_BLUE_DEEP
@@ -234,7 +234,7 @@ MonoBehaviour:
   - id: HERO_BLUE
     group: FACTION_BLUE
     hex: 3366FF
-    usage: "\u84DD\u961F\u4E3B\u8272\uFF08\u8239\u5458\u5236\u670D/\u8840\u6761/\u5C0F\u5730\u56FE\u70B9\uFF09"
+    usage: "\u84DD\u961F\u4E3B\u8272\uFF08\u5355\u4F4D\u5236\u670D/\u8840\u6761/\u5C0F\u5730\u56FE\u70B9\uFF09"
     status: "\u88C1\u5B9A"
     source: "\u53C2\u8003\u6E38\u620F\u9006\u5411-\u9759\u6001 \xA7\u5C0F\u5730\u56FE\u914D\u8272\uFF1BSceneArtPalette.TeamBlue"
   - id: SKY_NOON_TOP
@@ -402,52 +402,70 @@ MonoBehaviour:
     hex: 292B30
     usage: "\u6309\u94AE\u4E3B\u4F53 = Aseprite button_normal \u4E3B\u4F53\u8272"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_HOVER_HI
     group: UI
     hex: 575B61
     usage: "\u60AC\u505C\u9762\u4EAE\u6863 = Aseprite check_hot_face/slider \u4EAE\u5507"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_ACCENT_HI
     group: UI
     hex: 6E9ADB
     usage: "\u4E3B\u884C\u52A8\u4EAE\u6863 = Aseprite button_selected \u4EAE\u5507"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_ACCENT_MID
     group: UI
     hex: 4069C2
     usage: "\u4E3B\u884C\u52A8\u4E3B\u4F53 = Aseprite button_selected \u4E3B\u4F53"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_ACCENT_DEEP
     group: UI
     hex: 2A4185
     usage: "\u4E3B\u884C\u52A8\u6697\u6863 = Aseprite button_selected \u6697\u5507"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_DANGER_HI
     group: UI
     hex: DB6E6E
     usage: "\u5371\u9669\u4EAE\u6863 = \u5F3A\u8C03\u84DD\u9636 R/B \u6362\u4F4D"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_DANGER_MID
     group: UI
     hex: C24040
     usage: "\u5371\u9669\u4E3B\u4F53 = \u5F3A\u8C03\u84DD\u9636 R/B \u6362\u4F4D"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_DANGER_DEEP
     group: UI
     hex: 852A2A
     usage: "\u5371\u9669\u6697\u6863 = \u5F3A\u8C03\u84DD\u9636 R/B \u6362\u4F4D"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""
   - id: UI_TEXT
     group: UI
     hex: C0C0C0
     usage: "UI \u6B63\u6587 = Aseprite text \u8272\u539F\u503C"
     status: "\u63D0\u6848"
-    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24 \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite \u8FD9\u5957 UI\""
+    source: "Aseprite dark \u4E3B\u9898\uFF08CC-BY-4.0\uFF09dark/sheet.png \u5B9E\u6D4B\uFF1B2026-09-24
+      \u521B\u59CB\u4EBA\u88C1\u51B3\"\u6574\u4E2A\u6E38\u620F\u590D\u7528 Aseprite
+      \u8FD9\u5957 UI\""

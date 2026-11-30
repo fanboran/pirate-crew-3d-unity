@@ -4,13 +4,13 @@ using UnityEngine;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="RollRules"/> 纯逻辑测试（M4 §3.1 落地翻滚，忠实转写 Flash 逆向；
+    /// <see cref="RollRules"/> 纯逻辑测试（§3.1 落地翻滚，忠实转写 Flash 逆向；
     /// 纯 C# 无 Unity 实例化依赖，可在无头验证台跑）。
     ///
-    /// 换算核对基准：1 px/帧 = 1.5625 u/s（<see cref="LevelGeometry.FlashSpeedScale"/>），一帧 0.04s。
+    /// 换算核对基准：1 px/帧 = 1.5625 m/s（<see cref="LevelGeometry.FlashSpeedScale"/>），一帧 0.04s。
     /// 全部期望值按 Flash 出处直推：
     ///   · 空中恒转 rotation += vx*3（Character.as:151-154）→ vx=1px/帧 时 75°/s → 系数 48；
-    ///   · 落地摩擦 |vx| -= 2（Solid.as:269）→ 78.125 u/s²；
+    ///   · 落地摩擦 |vx| -= 2（Solid.as:269）→ 78.125 m/s²；
     ///   · 落地弹跳 vy *= -0.2（Solid.as:263-276）；
     ///   · 接地阻尼 rotation ×= 0.5、&lt;1° 归零（Character.as:685-697）；
     ///   · 落水 rotation += (vx+vy)*4、v×0.8、vy 钳 ≥1.5 px/帧（Character.as:164-180）→ 系数 64。
@@ -18,7 +18,7 @@ namespace PirateCrew.Battle.Tests
     [TestFixture]
     public class RollRulesTests
     {
-        const float SpeedScale = LevelGeometry.FlashSpeedScale;   // 1.5625 u/s per px/帧
+        const float SpeedScale = LevelGeometry.FlashSpeedScale;   // 1.5625 m/s per px/帧
 
         // ------------------------------------------------------------------
         // 换算表核对
@@ -35,7 +35,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void SpinDegreesPerSecond_FullTable()
         {
-            // vx = 1 px/帧 = 1.5625 u/s → 75°/s；vx = 2 px/帧 → 150°/s；负速度取大小。
+            // vx = 1 px/帧 = 1.5625 m/s → 75°/s；vx = 2 px/帧 → 150°/s；负速度取大小。
             Assert.AreEqual(75f, RollRules.SpinDegreesPerSecond(1f * SpeedScale), 1e-4f);
             Assert.AreEqual(150f, RollRules.SpinDegreesPerSecond(2f * SpeedScale), 1e-4f);
             Assert.AreEqual(75f, RollRules.SpinDegreesPerSecond(-1f * SpeedScale), 1e-4f, "方向由旋转轴承载，规则层只看大小");
@@ -55,7 +55,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void GroundDeceleration_MatchesTwoPixelsPerFramePerContactFrame()
         {
-            // |vx| -= 2 px/帧 逐接触帧 → 2 × 1.5625 / 0.04 = 78.125 u/s²。
+            // |vx| -= 2 px/帧 逐接触帧 → 2 × 1.5625 / 0.04 = 78.125 m/s²。
             Assert.AreEqual(78.125f, RollRules.GroundDecelerationUnitsPerSecond2, 1e-4f);
             Assert.AreEqual(78.125f, 2f * SpeedScale / LevelGeometry.FrameSeconds, 1e-4f);
         }
@@ -83,7 +83,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void GroundFriction_DeceleratesLinearly_AndClampsAtZero()
         {
-            // 一个接触帧（0.04s）衰减 78.125 × 0.04 = 3.125 u/s。
+            // 一个接触帧（0.04s）衰减 78.125 × 0.04 = 3.125 m/s。
             Assert.AreEqual(6.875f, RollRules.GroundSpeedAfterFriction(10f, LevelGeometry.FrameSeconds), 1e-4f);
             Assert.AreEqual(0f, RollRules.GroundSpeedAfterFriction(1f, LevelGeometry.FrameSeconds), 1e-6f, "线性衰减下限 0");
             Assert.AreEqual(10f, RollRules.GroundSpeedAfterFriction(10f, 0f), 1e-6f, "dt=0 不衰减");
@@ -92,7 +92,7 @@ namespace PirateCrew.Battle.Tests
         [Test]
         public void LandBounce_ScalesDownwardSpeedByZeroPointTwo()
         {
-            // vy *= -0.2：5 u/s 下落 → 1 u/s 向上反弹。
+            // vy *= -0.2：5 m/s 下落 → 1 m/s 向上反弹。
             Assert.AreEqual(1.0f, RollRules.LandBounceUpSpeed(5f), 1e-6f);
             Assert.AreEqual(0.2f, RollRules.LandBounceUpSpeed(1f), 1e-6f);
             Assert.AreEqual(0f, RollRules.LandBounceUpSpeed(0f), 1e-6f);

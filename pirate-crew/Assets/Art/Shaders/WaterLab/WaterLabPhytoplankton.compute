@@ -1,7 +1,6 @@
-// 夜光浮游生物粒子（D 流件4）：Sandcastle Phytoplankton compute 三 kernel 语义移植。
+// 夜光浮游生物粒子：Sandcastle Phytoplankton compute 三 kernel 语义移植。
 //
-// 【第一手依据】rt/out/Phytoplankton/*.hlslasm（game sharedassets0.assets path_id 643，
-// 本流现反汇编）：
+// 【第一手依据】rt/out/Phytoplankton/*.hlslasm（game sharedassets0.assets path_id 643）：
 //   Initialization —— `u0 = 0`（池全 0 = 全死，life<0.01 即死标记，首帧 Update 重生分支撒点）；
 //   Update @0      —— 寿命充能/衰减 + 水场驱动的域内漂移（详式见 PhytoUpdate）；
 //   Culling @0     —— `1 − exp(−4.328085·life) ≥ 0.08`（**Culling kernel 的 DXBC 是自然

@@ -47,15 +47,13 @@ namespace PirateCrew.Audio
 
     /// <summary>
     /// 声音素材搬运表：把隔壁 Game-2（stick-world）自产 WAV 映射到本项目的
-    /// <see cref="SfxId"/> / 事件，替代原来的程序化合成素材。
+    /// <see cref="SfxId"/> / 事件。
     ///
-    /// 【为什么可以跨仓库复制】两边是同一作者的原创资产（用户在 2026-09-14 裁决
-    /// 「声音直接复用隔壁 Game-2 的，全是自己做的音效」），不引入第三方版权风险；
-    /// 项目原有的「零第三方素材、波形可审计」纪律由本表 + 搬运来源登记继续保证
-    /// （每条都记了源文件相对路径，可逐条核对）。
+    /// 【为什么可以跨仓库复制】两边是同一作者的原创资产（全是自己做的音效），
+    /// 不引入第三方版权风险；项目的「零第三方素材、波形可审计」纪律由本表 +
+    /// 搬运来源登记保证（每条都记了源文件相对路径，可逐条核对）。
     ///
-    /// 【与合成回退的关系】**资产优先、合成兜底**的既有优先级不变
-    /// （见 <c>AudioService.ResolveClip</c>）：本表列出的 id 会由
+    /// 【与合成回退的关系】**资产优先、合成兜底**（见 <c>AudioService.ResolveClip</c>）：本表列出的 id 会由
     /// <c>AudioAssetBuilder.SyncPortedAssets</c> 把真实 WAV 拷进
     /// <c>Assets/Resources/PirateCrewAudio/</c>，运行时按
     /// <see cref="SfxCatalog.AssetFileName"/> 直接加载；只有资产缺失时才回落到
@@ -163,7 +161,7 @@ namespace PirateCrew.Audio
             new Game2Port(SfxId.ThrowWhoosh,
                 new[] { "sfx/swoosh_a.wav", "sfx/swoosh_b.wav", "sfx/swoosh_c.wav", "sfx/swoosh_d.wav" },
                 EvShotReleased,
-                "投掷出手 whoosh；battle_shot_released 按拖拽距离映射音高/音量，4 变奏随机"),
+                "投掷出手 whoosh；battle_shot_released 按出手初速映射音高/音量，4 变奏随机"),
 
             // ================= 回合 =================
             new Game2Port(SfxId.TurnStart,

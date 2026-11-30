@@ -8,10 +8,10 @@ namespace PirateCrew.Ambient.Tests
     /// 昼夜/天气档位的纯 C# 用例。
     ///
     /// 【最关键的一条】<c>Noon_MatchesBattleSceneLightingCurrentValues</c>：
-    /// 任务书要求"默认正午，不要改变默认可玩状态"。正午档必须与
+    /// 默认正午，不改变默认可玩状态。正午档必须与
     /// <c>Assets/Editor/BattleSceneLighting.cs</c> 的写值及 Battle.unity RenderSettings 烘焙值
-    /// **三方逐值一致**（主光 1.55 / Euler(48,140,0)，出处：docs/技术/渲染/调研/阳光感打光调研.md §4 调法 2 /
-    /// 雾 #B0D4F1 · 150→1200，口径为审计契约「可见海域预算」docs/审计/视觉审计报告.md §三
+    /// **三方逐值一致**（主光 1.55 / Euler(48,140,0)，出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 2 /
+    /// 雾 #B0D4F1 · 150→1200，口径为审计契约「可见海域预算」docs/项目/审计/归档/视觉审计报告.md §三
     /// 【提案/待定】/ 环境光 0.85），否则"默认档"一应用就把画面改了。
     /// </summary>
     [TestFixture]
@@ -30,9 +30,9 @@ namespace PirateCrew.Ambient.Tests
             AmbientLightingPreset noon = AmbientTimeOfDayCatalog.For(AmbientTimeOfDay.Noon);
 
             // 出处：Assets/Editor/BattleSceneLighting.cs CreateDirectionalLight / ApplySceneAtmosphere
-            //（主光 1.55 / 环境光 0.85 = 直射:天光 ≈4:1，docs/技术/渲染/调研/阳光感打光调研.md §4 调法 2；
-            // 姿态 Euler(48,140,0) 维持场景设计 §6.5 原裁决）。
-            // 雾距离 150→1200：审计契约「可见海域预算」（docs/审计/视觉审计报告.md §三【提案/待定】）。
+            //（主光 1.55 / 环境光 0.85 = 直射:天光 ≈4:1，docs/技术/渲染/调研/阳光感打光.md §4 调法 2；
+            // 姿态 Euler(48,140,0)（场景设计 §6.5）。
+            // 雾距离 150→1200：审计契约「可见海域预算」（docs/项目/审计/归档/视觉审计报告.md §三【提案/待定】）。
             // 【改一处必须改另一处】BattleSceneLighting 的雾写值是方法内私有字面量、无 public 常量可引，
             // 因此本测试把"目录正午档值"与"BattleSceneLighting 写值"两组数都钉在这里；
             // Battle.unity RenderSettings 的烘焙值（m_LinearFogStart/m_LinearFogEnd）也是同一组数
@@ -80,7 +80,7 @@ namespace PirateCrew.Ambient.Tests
         [Test]
         public void Presets_FogDistances_PinVisibleSeaBudgetProposal()
         {
-            // 黄昏/阴云雾距同为契约表【提案/待定】（docs/审计/视觉审计报告.md §三「可见海域预算」）：
+            // 黄昏/阴云雾距同为契约表【提案/待定】（docs/项目/审计/归档/视觉审计报告.md §三「可见海域预算」）：
             // 黄昏 130→1000、阴云 110→800，维持"正午>黄昏>阴云"的距离单调性（阴云能见度最差）。
             // 实拍验收后随契约表一起转正；改这里必须同步目录与契约表。
             Assert.AreEqual(130f, AmbientTimeOfDayCatalog.For(AmbientTimeOfDay.Dusk).FogStart, 1e-4f);
@@ -139,8 +139,8 @@ namespace PirateCrew.Ambient.Tests
         [Test]
         public void DisplayName_IsChinese()
         {
-            // 判据：逐档非空 + 无不允许英文（文案字面不锁——创始人裁决 2026-10-01，
-            // 方法名 IsChinese 与该判据自洽）；循环遍历全部档位，新增档自动纳入。
+            // 判据：逐档非空 + 无不允许英文（文案字面不锁，方法名 IsChinese 与该判据自洽）；
+            // 循环遍历全部档位，新增档自动纳入。
             for (int i = 0; i < AmbientTimeOfDayCatalog.Count; i++)
             {
                 string display = AmbientTimeOfDayCatalog.DisplayName(AmbientTimeOfDayCatalog.FromInt(i));

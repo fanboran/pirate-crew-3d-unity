@@ -78,7 +78,7 @@
 
         /// <summary>主菜单左下版本号**前缀**。数字一律运行时取 <c>Application.version</c>
         /// （= bundleVersion，构建期派生自 Editor/Build/BuildVersion.Current 单一真源）——
-        /// 文案里不得再写死版本数字（"版本 1.0" 曾在真源统一到 0.1.0 后漂了一个发行周期）。</summary>
+        /// 文案里不得写死版本数字（会与真源漂移）。</summary>
         public const string MainVersionPrefix = "版本";
 
         /// <summary>主菜单：退出确认弹窗正文。</summary>
@@ -197,7 +197,7 @@
         /// <summary>选关状态：出战加载说明（与实际行为一致：选哪关加载哪关）【AI 提案/待定】。</summary>
         public const string LevelStatusFixedArena = "提示：出战会加载所选关卡的竞技场，结算记到该关。";
 
-        // —— 大海域页签（M4 八图 UI 入口，UI 审计 P0-1）——
+        // —— 大海域页签 ——
 
         /// <summary>选关页章节名。</summary>
         public const string LevelTabWorldSeas = "出海";
@@ -263,6 +263,9 @@
         /// <summary>状态指示钮文字：自由镜头态（交互操作契约 §G1）。</summary>
         public const string BattleStateFreeCamera = "自由镜头";
 
+        /// <summary>「居中」按钮文字（右上角状态指示钮旁的显式聚焦入口）。</summary>
+        public const string BattleCenter = "居中";
+
         /// <summary>状态指示钮文字：选中 · 浏览态。</summary>
         public const string BattleStateSelected = "已选中单位";
 
@@ -275,9 +278,9 @@
         /// <summary>状态指示钮文字：暂停态。</summary>
         public const string BattleStatePaused = "已暂停";
 
-        /// <summary>操作提示裸字（屏幕正右方贴边，无底盘，静态常驻两行）：
+        /// <summary>操作提示裸字（屏幕正右方贴边，无底盘，静态常驻三行）：
         /// 新玩家的基础操作引导，不随交互状态刷新（交互操作契约 §G2）。</summary>
-        public const string BattleSideHint = "点击单位选中\n右键拖动旋转视角";
+        public const string BattleSideHint = "点击单位选中\n右键拖动旋转视角\nWASD/方向键平移 · 滚轮缩放";
 
         /// <summary>小地图面板标题。</summary>
         public const string BattleMinimapTitle = "地图";
@@ -377,15 +380,6 @@
 
         /// <summary>设置项：窗口。</summary>
         public const string SettingsOptionWindowed = "窗口";
-
-        /// <summary>设置项：像素比例（UI 画布与像素化渲染同档；详见 PixelScaleStore）。</summary>
-        public const string SettingsFieldPixelScale = "像素比例";
-
-        /// <summary>设置项：像素比例 2×（1080p → 960×540，默认档）。</summary>
-        public const string SettingsOptionPixelScale2 = "2×";
-
-        /// <summary>设置项：像素比例自动（按屏幕高 ÷ 参考画布高取最大整数倍）。</summary>
-        public const string SettingsOptionPixelScaleAuto = "自动";
 
         /// <summary>设置项：分辨率锁定。</summary>
         public const string SettingsFieldResolution = "分辨率";

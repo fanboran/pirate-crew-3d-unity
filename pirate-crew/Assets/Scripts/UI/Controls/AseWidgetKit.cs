@@ -7,14 +7,14 @@ using UnityEngine.UI;
 namespace PirateCrew.UI.Controls
 {
     /// <summary>
-    /// 调试面板公共小件工厂（theme 语义件的一次调用版本）——「一个小界面几百行」的
-    /// 架构病收口：凹槽输入框 / 复选行 / 两件套组合框，全在此一处实现，
-    /// 各面板（实摆画廊、New Sprite 对话框…）只声明布局与行为。
+    /// 调试面板公共小件工厂（theme 语义件的一次调用版本）——统一出口：凹槽输入框 /
+    /// 复选行 / 两件套组合框，全在此一处实现，各面板（实摆画廊、New Sprite 对话框…）
+    /// 只声明布局与行为。
     /// 件与色的出处同各调用点注释：theme.xml 对应 style/parts 条目。
     ///
-    /// 刻意不再提供的：通用「悬停换面」件。Aseprite 的悬停态是**逐件按 styles 表**给的
+    /// 刻意不提供的：通用「悬停换面」件。Aseprite 的悬停态是**逐件按 styles 表**给的
     /// （check_box/button 有 mouse 层，list_item/tab **没有**），一个通用 HoverFace 会把
-    /// 有悬停的件和没悬停的件一起点亮——列表行的「悬停变暗」正是这么错的。
+    /// 有悬停的件和没悬停的件一起点亮——列表行没有悬停态，正需要这种区分。
     /// 复选行的鼠标态见 <see cref="AseCheckBoxFace"/>，列表行见 <see cref="AseListBox"/>。
     /// </summary>
     public static class AseWidgetKit
@@ -26,8 +26,8 @@ namespace PirateCrew.UI.Controls
         /// <summary>凹槽数值/文本输入（theme textedit：sunken 件自绘 + 自建编辑语义 + 可选框内右缘后缀）。
         /// 锚定父件左上 (x, -y)，尺寸 w×12。
         ///
-        /// 【实现已换轨】编辑语义走 <see cref="AseEntry"/>（entry.cpp 编辑路径逐函数移植），
-        /// **不再**用 TMP_InputField 自带编辑。但公共契约不变：仍返回一枚 <c>TMP_InputField</c>
+        /// 【编辑语义】编辑走 <see cref="AseEntry"/>（entry.cpp 编辑路径逐函数移植），
+        /// **不**用 TMP_InputField 自带编辑。公共契约：仍返回一枚 <c>TMP_InputField</c>
         /// （调用方 AseDialogLoader 用它注册 id / 取 transform 当布局 rect，DebugMenuHost 读写
         /// <c>.text</c>）。该 TMP_InputField 在根上以**禁用态**纯作外向文本模型：程序写
         /// <c>.text</c> 经 onValueChanged/轮询被 AseEntry 收养，AseEntry 的编辑回写 <c>.text</c>。
@@ -75,7 +75,7 @@ namespace PirateCrew.UI.Controls
         /// <c>state="mouse"</c> 才铺 <c>check_hot_face</c>/<c>radio_hot_face</c> #575B61；
         /// 图标 8×8 @x2 或 @x14 文字）。行宽按件表尺寸提示实收
         /// （8 图标 + 2 左缩 + 4 缝 + 文字 + 2 右边框）——悬停面的**范围**必须等于件本身，
-        /// 旧版固定 160 宽会把文字右侧的空白也点亮。返回行根（可再查 Icon 换图标）。</summary>
+        /// 固定宽度会把文字右侧的空白也点亮。返回行根（可再查 Icon 换图标）。</summary>
         public static Button CheckRow(RectTransform parent, string label, float x, float y,
             bool initial, System.Action<bool> onChanged, string kind = "check")
         {
@@ -186,7 +186,7 @@ namespace PirateCrew.UI.Controls
         /// <summary>两件套组合框（theme combobox：sunken2 词条 + 右缘 15 宽 mini_button 箭头钮）。
         /// 行为逐条按 combobox.cpp：点词条/点钮开合切换、弹层 = View(sunken) 里的 ListBox、
         /// 点弹层外收、选中项回填词条文本。实现见 <see cref="AseComboBox"/>。
-        /// 弹层宿主取 parent.parent（窗的父级 overlay）——**不是** parent（窗）本身：
+        /// 弹层宿主取画布根 overlay（<see cref="AseUi.OverlayOf"/>）——**不是** parent（窗）本身：
         /// 弹层挂在窗里会被窗裁/随窗移动。
         /// 宽度由调用方给定（组合框自身的 sizeHint 反推宽度未移植，见交接报告）。</summary>
         public static TextMeshProUGUI ComboBox(RectTransform parent, string name, float x, float y,
@@ -196,9 +196,9 @@ namespace PirateCrew.UI.Controls
             UiKit.PlaceTopLeft(root, x, y, new Vector2(w, 12f));
 
             // 弹层宿主一律 null → AseComboBox.Build 缺省走 AseUi.OverlayOf（画布根）。
-            // 旧 parent.parent 只在组合框直挂窗根时碰巧等于 overlay；嵌套在盒/格里时
-            // 弹层会挂进窗内（随窗移动、被窗压层），与源语义（Manager 顶层 popup，
-            // combobox.cpp:615+652）不符——W3 登记项收口。
+            // 与源语义（Manager 顶层 popup，combobox.cpp:615+652）一致：直挂 parent.parent
+            // 只在组合框直挂窗根时碰巧等于 overlay，嵌套在盒/格里会挂进窗内
+            //（随窗移动、被窗压层）。
             var combo = root.gameObject.AddComponent<AseComboBox>();
             return combo.Build(root, options, initial, onPick, null);
         }

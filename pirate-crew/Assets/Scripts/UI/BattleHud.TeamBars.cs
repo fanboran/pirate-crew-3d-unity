@@ -18,7 +18,6 @@ namespace PirateCrew.UI
     /// 战斗 HUD 的**顶栏双队血条**分区（<see cref="BattleHud"/> 的 partial 之一）：
     /// 视图子结构（TeamBarView/UnitSegmentView/UnitPipView）、装配自检、运行时段/pip 刷新、
     /// 单位头顶血条挂接与 28 帧血量比例口径。
-    /// 拆分出处：docs/项目/待办事项.md「BattleHud 按分区拆三块」。
     /// </summary>
     public sealed partial class BattleHud
     {
@@ -62,7 +61,7 @@ namespace PirateCrew.UI
 
             /// <summary>
             /// 点击跳转（装配器建 Button 写进场景；运行时 <see cref="BuildOneTeamBar"/> 绑回调）。
-            /// 点击 = 相机对焦该单位（创始人 2026-09-29：点血条下的方块跳到对应角色）。
+            /// 点击 = 相机对焦该单位。
             /// </summary>
             public Button button;
 
@@ -108,7 +107,7 @@ namespace PirateCrew.UI
 
 
         // ------------------------------------------------------------------
-        // 顶栏双队血条（段 = 存活单位；pip = 职业头像）
+        // 顶栏双队血条（段 = 存活单位；pip = 单位状态方块）
         // ------------------------------------------------------------------
 
         void BuildTeamBars()
@@ -151,7 +150,7 @@ namespace PirateCrew.UI
                     {
                         segment.root.SetActive(true);
                         // 段填充贴图（红/蓝队档）在装配期定死，运行时只推比例——
-                        // 不再给 fill 乘队色（像素件禁令）。
+                        // 不给 fill 乘队色（像素件禁令）。
                         if (segment.ghost != null)
                             _motion.SnapFillPair(segment.fill, segment.ghost,
                                 pirate.Alive ? HealthRatio(pirate.Health, pirate.MaxHealth) : 0f);
@@ -165,7 +164,7 @@ namespace PirateCrew.UI
                         SetPipDimmed(pip.root, !alive);
                         if (pip.label != null)
                         {
-                            // 文字占位（图标退役）：存活 = 空格，阵亡 = 「×」压暗。
+                            // 文字占位：存活 = 空格，阵亡 = 「×」压暗。
                             pip.label.text = alive ? string.Empty : UiStrings.DeadMark;
                             pip.label.color = alive
                                 ? (Color)PixelSkin.PaperWhite
@@ -200,9 +199,8 @@ namespace PirateCrew.UI
 
             // 段按实际人数重排：每单位一段**标准段长**,条总长 = 两端 inset + n×段长
             // + (n-1)×缝,随人数伸缩（固定缘不动:红条 pivot 右 / 蓝条 pivot 左,向各自
-            // 外侧伸展）。标准段长 = 原固定条宽的三分之一（创始人裁决「几个单位就是
-            // 几个条加起来」）;公式与 BattleHudBuilder.BuildOneTeamBar 同式,常量同源
-            // （Editor 侧 BattleHudZones.TeamBarSegmentLength/SegmentGap/SegmentInset）
+            // 外侧伸展）。标准段长 33 画布像素;公式与 BattleHudBuilder.BuildOneTeamBar
+            // 同式,常量同源（Editor 侧 BattleHudZones.TeamBarSegmentLength/SegmentGap/SegmentInset）
             // ——改一处必改两处。
             if (count > 0 && bar.segments != null && bar.segmentRoot != null)
             {
@@ -224,11 +222,11 @@ namespace PirateCrew.UI
         }
 
     /// <summary>段间距 / 段区**两端**内边距（画布像素；与 BattleHudBuilder 同源=1——
-    /// 2026-09-28 换装波统一两侧：平涂槽 1 格缝即分段读感，两端各缩 1 露暗槽）。</summary>
+    /// 平涂槽 1 格缝即分段读感，两端各缩 1 露暗槽）。</summary>
     const float SegmentGap = 1f;
     const float SegmentInset = 1f;
 
-    /// <summary>标准段长（每单位一段的段宽,33 = 原固定条宽 99 的三分之一）；
+    /// <summary>标准段长 33 画布像素（每单位一段）；
     /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
     const float SegmentLength = 33f;
 
@@ -362,8 +360,7 @@ namespace PirateCrew.UI
             }
         }
 
-        // 文字占位版（2026-09-24）：职业头像加载（LoadPortrait / PortraitCache）随图标退役删除。
-        // 单位头顶血条已根除（非像素世界空间件清退），血量读数只走顶栏合成血条。
+        // 血量读数只走顶栏合成血条；不在单位头顶挂世界空间血条（非像素件）。
 
         // ------------------------------------------------------------------
         // 血量比例（28 帧口径，【提案/待定】）

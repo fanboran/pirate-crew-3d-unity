@@ -4,18 +4,14 @@ using UnityEngine.UI;
 namespace PirateCrew.UI.Stick
 {
     /// <summary>
-    /// 手绘涂鸦分隔线（**已换 Beveled Pixel 皮**）。
+    /// 分隔线（Beveled Pixel 皮）。
     ///
-    /// 【皮肤口径（换装后）】像素皮不再自绘波浪线：分隔线 = theme 蚀刻点线直切件
+    /// 【皮肤口径】分隔线 = theme 蚀刻点线直切件
     /// （<c>horizontal_separator</c> / <c>vertical_separator</c> 解析出的 <c>separator_horz</c> / <c>separator_vert</c>，
-    /// 1u 厚的凹刻点线，色阶由库件自带），按控件矩形铺开。
-    /// 旧版是逐公式对照的自绘波形（BORDER@0.35）；像素皮改走贴图件后，"线宽/羽化"由库件负责，
-    /// 本类只做方向 → 件 id 的映射。
+    /// 1 设计格厚的凹刻点线，色阶由库件自带），按控件矩形铺开。
+    /// "线宽/羽化"由库件负责，本类只做方向 → 件 id 的映射。
     ///
-    /// 【公开 API】Dir / Create 签名——四个调用点（主菜单标题下、
-    /// 设置面板标题下、结算弹窗、样张页）零改动即换皮。
-    ///
-    /// 【自绘层文件保留】旧的波浪自绘件（独立文件）仍在，归协调者统一处置——本类不再挂它。
+    /// 【公开 API】Dir / Create 签名——调用点按此建线。
     /// </summary>
     public sealed class SketchSeparator : MonoBehaviour
     {
@@ -62,8 +58,7 @@ namespace PirateCrew.UI.Stick
         /// <c>&lt;style id="horizontal_separator"&gt;</c> / <c>&lt;style id="vertical_separator"&gt;</c>
         /// 的 background-border 层解析（<c>separator_horz</c> 32,80 / <c>separator_vert</c> 32,96，
         /// 无状态层）。
-        /// **必须 Tiled**：件是 3 像素周期的点状线，拉伸会把点拉成实线（旧实现走自绘/自烘的
-        /// 1u 实线件，与库不同——本波改回库里那件）。
+        /// **必须 Tiled**：件是 3 像素周期的点状线，拉伸会把点拉成实线。
         /// </summary>
         private void Apply()
         {
@@ -75,7 +70,7 @@ namespace PirateCrew.UI.Stick
             if (part != null)
                 image.sprite = PixelSkin.Ase(part);
             image.type = Image.Type.Tiled;
-            image.pixelsPerUnitMultiplier = 1f;   // ×1 终局：贴图纹素 = 画布像素
+            image.pixelsPerUnitMultiplier = 1f;   // 贴图纹素 = 画布像素
             image.color = Color.white;      // 像素件禁止乘色：线色烘在贴图里
             image.raycastTarget = false;
         }

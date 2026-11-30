@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5e279542bade5f41a7351daae4820c6, type: 3}
+  m_Name: cloud_walk
+  m_EditorClassIdentifier: 
+  data:
+    levelNumber: 1
+    suiteKey: cloud_walk
+    modelPath: Assets/Art/Models/SceneKit/CloudWalk.fbx
+    blenderSource: tools/blender/scene/cloudsea/assemble_cloudsea.py
+    pieces:
+    - pieceId: 1
+      prefab: {fileID: 749116577919015819, guid: 0356378aab0a4e34ab3bf884d837244f, type: 3}

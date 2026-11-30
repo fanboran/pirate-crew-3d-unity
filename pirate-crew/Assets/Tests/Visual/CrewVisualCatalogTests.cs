@@ -5,8 +5,7 @@ namespace PirateCrew.Visual.Tests
 {
     /// <summary>
     /// <see cref="CrewVisualCatalog"/> 断言：调色板与材质角色。
-    /// （2026-10-05 创始人裁决：职业外观塌缩为单一档，符号/名册 → 外观档映射测试随之根除；
-    /// 战斗符号的 UI 短名映射由 <c>UiSkin.CrewKey</c> 独立承担，见 UiSkinTests。）
+    /// 战斗符号的 UI 短名映射由 <c>UiSkin.CrewKey</c> 独立承担，见 UiSkinTests。
     /// </summary>
     [TestFixture]
     public class CrewVisualCatalogTests

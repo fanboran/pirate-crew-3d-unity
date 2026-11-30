@@ -5,7 +5,7 @@ namespace PirateCrew.Water
     /// <summary>
     /// 单条方向波（Gerstner / sum-of-sines）的参数与解析量（纯 C#，无头可测）。
     ///
-    /// 【为什么用 Gerstner 而不是"噪声梯度当法线"】旧水面用 FBM 高度场的有限差分求法线，
+    /// 【为什么用 Gerstner 而不是"噪声梯度当法线"】FBM 高度场的有限差分求法线时，
     /// 法线与顶点位移**各算各的** → 低频起伏不上法线 → "看起来像平的"。
     /// Gerstner 的位移与法线来自**同一组公式的解析导数**，几何与明暗天然一致。
     ///
@@ -17,10 +17,10 @@ namespace PirateCrew.Water
         /// <summary>波传播方向（世界 XZ 平面；构造时归一化）。</summary>
         public readonly Vector2 Direction;
 
-        /// <summary>波长（世界单位）。</summary>
+        /// <summary>波长（米）。</summary>
         public readonly float Wavelength;
 
-        /// <summary>振幅（世界单位）。</summary>
+        /// <summary>振幅（米）。</summary>
         public readonly float Amplitude;
 
         /// <summary>陡度 Q ∈ [0,1]：0 = 纯正弦（只上下），1 = 接近卷曲的 Gerstner。</summary>
@@ -63,21 +63,27 @@ namespace PirateCrew.Water
         /// <summary>重力加速度（m/s²，与 LevelGeometry 的物理换算无关，仅用于深水色散）。</summary>
         public const float Gravity = 9.81f;
 
-        /// <summary>最小波长（世界单位），防止参数为 0 导致除零。距离类 ×2（格 1→2 单位）。</summary>
+        /// <summary>最小波长（米），防止参数为 0 导致除零。</summary>
         public const float MinWavelength = 0.5f;
 
-        /// <summary>竞技场最短允许波峰间距（世界单位）——协调者定的观感下限。距离类 ×2。</summary>
+        /// <summary>竞技场最短允许波峰间距（米）——观感下限。</summary>
         public const float MinCrestSpacing = 4f;
+
+        /// <summary>竞技场附近波峰允许的最高世界 Y：不穿岛基湿沙带（岛顶最低 +0.5 米、静水面 −0.4 米）。</summary>
+        public const float MaxCrestWorldY = -0.10f;
+
+        /// <summary>近岸振幅预算 = 允许最高波峰 − 静水面 = 0.30 米；默认 chop 的振幅和必须落在它以内。</summary>
+        public const float ShoreAmplitudeBudget = MaxCrestWorldY - PirateCrew.Battle.LevelGeometry.WaterSurfaceY;
 
         /// <summary>
         /// 默认 4 条波（与 shader 的 <c>_W1…_W4</c> Properties 默认值一一对应）。
         ///
-        /// 【默认值依据（提案/待定）】竞技场 100×34 世界单位、相机 45° 俯视 30 单位。
-        /// 【格 1→2 单位 ×2】波长/振幅整体 ×2（26 / 15 / 8.4 / 4.8，振幅 0.110 / 0.080 / 0.056 / 0.032），
-        /// 使"同一格数处有几个浪"的观感与旧口径一致：
+        /// 【默认值依据（提案/待定）】竞技场 100×34 米、相机 45° 俯视 30 单位。
+        /// 【格距换算】波长/振幅按格距 2 m 取 26 / 15 / 8.4 / 4.8，振幅 0.110 / 0.080 / 0.056 / 0.032，
+        /// 使"同一格数处有几个浪"的观感与格距匹配：
         /// 最短波长 4.8 ≥ <see cref="MinCrestSpacing"/> 4 的观感下限，否则单位站上去像"踩碎浪"；
         /// 振幅合计 0.278 < 地面到水面的 0.4 间距 → 浪尖不会穿出地面（有测试断言）；
-        /// Σ Q·A·k 与波长/振幅同倍缩放后**保持不变**（Q·A·k 中 A 加倍、k 减半）→ 仍 0.081 ≪ 1，绝不自交。
+        /// Σ Q·A·k ≈ 0.081 ≪ 1（Q·A·k 中 A 与 k 反向缩放，整体不变）→ 绝不自交。
         /// 波速按深水色散（<see cref="Gravity"/> 保持物理值 9.81）→ 长浪快、短浪慢，符合观感。
         /// </summary>
         public static readonly WaterWave[] DefaultWaves =

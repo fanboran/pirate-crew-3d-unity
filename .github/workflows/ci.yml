@@ -186,7 +186,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: PirateCrew3D-win64
+          name: PirateCrew-win64
           path: |
             build/win64/**
             build/*.zip

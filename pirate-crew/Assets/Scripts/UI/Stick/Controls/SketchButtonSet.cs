@@ -25,7 +25,7 @@ namespace PirateCrew.UI.Stick
     /// </summary>
     public sealed class SketchButtonSet : AseButtonBase
     {
-        // 可见标签 Label 已上移 AseButtonBase 基类。
+        // 可见标签 Label 在 AseButtonBase 基类。
 
         /// <summary>theme 样式 id（件表见类注释）。</summary>
         protected override string StyleId => "buttonset_item";
@@ -49,8 +49,8 @@ namespace PirateCrew.UI.Stick
 
             // 标签：像素纪律四件套走 UiKit.CreateText 单点；锚整件拉伸 + 内容区边距特化如下。
             // 标签按件**内容区**取盒（切片 w 3/10/3、h 3/8/5）：左右各让 3、底让 5、顶让 3——
-            // 内容区中心比几何中心高 1 格（同 SketchButton 标签的 +1 律），字不压底边框。
-            // （旧版借用 CheckBorder=2 是 checkbox 的边距，与本件切片差 1。）
+            // 内容区中心比几何中心高 1 格（同 SketchButton 标签的 +1 律），字不压底边框；
+            // 边距取本件切片值（CheckBorder 是 checkbox 的边距，与本件差 1，不能借用）。
             var tmp = UiKit.CreateText("Label", rect, label ?? string.Empty,
                 Mathf.RoundToInt(fontSize), TextAlignmentOptions.Center,
                 PixelSkin.Theme.Text, font, wrap: false);

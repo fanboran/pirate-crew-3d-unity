@@ -26,7 +26,7 @@
 | 屏后描边链（四趟后处理 / 环境下发 / 物体编号） | `Assets/Scripts/PirateCrew/Rendering/PostLine/` | 同上 |
 | 渲染名字契约（shader 名 / 全局名 / 材质属性名 / 渲染器名） | `Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` + `Assets/Resources/PixelartShaders/RenderGlobals.hlsl` | 字面量只允许出现一次；两文件逐名对应，由契约测试守护 |
 | shader | `Assets/Resources/PixelartShaders/` | 由 Resources 持有、经 `PixelartShaders` 取用——只靠 `Shader.Find` 的 shader 在播放器里会被构建剥离 |
-| 像素场景 | `Assets/Scenes/Pixelart/` | Unity 场景必须在 `Assets/Scenes/` 的二级目录下；场景名的真源是 `Core/SceneNames`，场景集是 `Editor/Build/BuildScenes` |
+| 像素场景 | `Assets/Scenes/Pixelart/` | Unity 场景必须在 `Assets/Scenes/` 的二级目录下；固定场景名在 `Core/SceneNames`，关卡试点场景名与进 Build Settings 的名单由取景表 `PixelartLevelScene` 派生（`Editor/Build/BuildScenes` 只是转手） |
 | 出图入口 | `Assets/Editor/BattleHudScreenshot.cs`（`CaptureHeadless`） | 与战斗 HUD 出图同一条链；必须带图形跑，`-nographics` 不编译 shader |
 
 ## 3. 单一来源表：值不在这里抄
@@ -35,7 +35,7 @@
 | --- | --- |
 | 像素档位（一个艺术像素占几个屏幕像素）、俯角/方位、可见米数梯子 | `PixelartPilotScene`（`PixelScale` / `PitchDegrees` / `AzimuthDegrees` / `Wide|Mid|CloseVisibleMeters`）。**俯角也是游戏内相机的来源**：`BattleCameraController.OrthoPitchDegrees` 直接引用 `PitchDegrees`（30°） |
 | 档位夹取、步进、可见米数 ↔ 每像素世界尺寸的换算 | `PixelScaleContract`（纯函数，无头验证台可直接跑） |
-| 真实内容关卡的场景名 / 构图中心 / 可见米数 | `PixelartLevelScene`（`All` 表；一行一关，含 `ShotPrefix` 与 `CameraDistanceFor`） |
+| 关卡试点的场景名 / 构图中心 / 可见米数 | `PixelartLevelScene`（一行一个场景：可玩关 1–99 归 `Kind.Playable`、美术试点 201–299 归 `Kind.ArtPilot`；装配器与出图脚本共用，含 `ShotPrefix` 与 `CameraDistanceFor`） |
 | 画布尺寸、相机装配、缓冲分配 | `PixelartCameraRig` |
 | 全局名、材质属性名、shader 名、渲染器名 | `RenderGlobals`（**唯一登记处**，别在别处写字面量） |
 | 后处理四趟的顺序与产物 | `PostLineRendererFeature`（降采 → 描边 → 合成 → 锐利放大） |
@@ -60,21 +60,19 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
   -executeMethod PirateCrew.EditorTools.PixelartScenesRebuild.FromCommandLine -logFile -
 ```
 
-化工厂试点、合并版、角色探针场、几何标定场、资产特写场各有独立装配器：编辑器菜单
+角色探针场、几何标定场、资产特写场各有独立装配器：编辑器菜单
 `PirateCrew/Pixelart/…` 或 `PirateCrew/像素探针/…`，也可用同名 `-executeMethod …BuildAll`。
 它们不在 `PixelartScenesRebuild` 的范围内，改了共用件后按需逐个重跑。
 
-出图走带图形的 batchmode（`-nographics` 不编译 shader）：
+出图走带图形设备的 batchmode（`-nographics` 不编译 shader）；发行包与编辑器 `CaptureHeadless` 是同一条链。
+日常入口是仓库根的脚本，环境变量全表见 `BattleHudScreenshot.cs` 头注释：
 
 ```bash
-"$OUT/PirateCrew3D.exe"   # 或编辑器里的 CaptureHeadless
-# 常用环境变量：PC3D_CAPTURE_LEVEL / PC3D_CAPTURE_CENTER_XZ / PC3D_CAPTURE_ORTHO
-#               PC3D_CAPTURE_HIDE / PC3D_PIXEL_SCALE / PC3D_CAPTURE_MIN_SIM_TIME
+bash tools/scene-review/capture.sh <名字> PC3D_CAPTURE_LEVEL=1   # 产物落 <仓库根>/temp/scene-review/<名字>/
 ```
 
 ## 5. 档案与口径
 
 - **实现口径 / 静默失效点**：[`docs/技术/渲染/管线/渲染管线.md`](../../../docs/技术/渲染/管线/渲染管线.md)。
-- **逐轮实拍与读数**：`docs/images/pixelart-path/r<轮次>/README.md`（每轮一份 README）。
 - **取景与像素档的裁决史**：`git log` 与 `docs/项目/待办/` 的归档记录；本文只写现役口径，不抄沿革。
-- 新写的物体 shader 一律自带标准前向通道（`UniversalForward`），不要再为旧线补第二套。
+- 新写的物体 shader 一律自带标准前向通道（`UniversalForward`）。

@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 图集生成与贴图落盘 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -40,7 +39,7 @@ namespace PirateCrew.EditorTools
             var toneColors = new List<Color32>();
             foreach (Tone tone in Enum.GetValues(typeof(Tone)))
             {
-                // 存件 tone 族窗体皮（其余 tone 族贴图件已退役）；toneColors = 取色令牌 tone×3。
+                // 存件 tone 族窗体皮；toneColors = 取色令牌 tone×3。
                 windows.Add(LoadSprite(AssetNameOf(tone, Piece.Window, State.Normal)));
                 Ramp r = RampOf(tone);
                 toneColors.Add(r.S4);
@@ -48,7 +47,7 @@ namespace PirateCrew.EditorTools
                 toneColors.Add(r.S2);
             }
 
-            // Aseprite dark 控件件（×1 全量迁移）：BakeAsepriteParts 的直切成品，
+            // Aseprite dark 控件件（1:1 直切）：BakeAsepriteParts 的直切成品，
             // 平行数组 aseParts/asePartNames/asePartFamilies 收**全表 345 件**——
             // 运行时 PixelSkin.Ase(id) 查它；陈列廊按 families 分组、数组序即面板序
             // （家族序 = AseFamilyOrder，同族内按 id 字典序）。
@@ -71,8 +70,8 @@ namespace PirateCrew.EditorTools
                 aseFamilies.Add(AseFamilyOf(id));
                 aseById[id] = sprite;
             }
-            // 全表灌进图集：唯一写口 ApplyBake（烘焙器专用，运行时只读），具名参数与
-            // 序列化字段一一对照，落盘内容与旧直写逐位一致。
+            // 全表灌进图集：唯一写口 ApplyBake（烘焙器专用，运行时只读），
+            // 具名参数与序列化字段一一对照。
             asset.ApplyBake(
                 windows: windows.ToArray(),
                 focus: LoadSprite("Pixel_Focus"),
@@ -137,7 +136,7 @@ namespace PirateCrew.EditorTools
                 problems.Add("图集资产缺失：" + AtlasAssetPath + "（GenerateAtlas 应在烘焙后跑）。");
                 return;
             }
-            // 只读访问器（IReadOnlyList：判空语义与旧数组一致，Length→Count 是唯一口径差）
+            // 只读访问器（IReadOnlyList：判空语义与数组一致，Count 取代 Length）
             if (asset.Windows == null || asset.Windows.Count != 7)
                 problems.Add("图集 windows 长度 " + (asset.Windows == null ? 0 : asset.Windows.Count) + "，应为 7（7 tone）。");
             if (asset.ToneColors == null || asset.ToneColors.Count != 7 * 3)

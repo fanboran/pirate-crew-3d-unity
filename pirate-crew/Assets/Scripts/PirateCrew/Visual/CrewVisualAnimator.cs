@@ -9,7 +9,7 @@ namespace PirateCrew.Visual
     /// 【职责】读 <see cref="PirateBase"/> 的状态位（存活 / 移动 / 落水标记）与外部显式通知
     /// （投掷、受击），按 <see cref="CrewAnimationRules"/> 的时长/曲线写 <see cref="CrewVisualRig"/>
     /// 的部件 Transform。所有位移/旋转都作用在 <c>Visual</c> 子层级上，**不改 Rigidbody/根 Transform**，
-    /// 因此不会影响战斗/AI/弹道判定（docs/设计/美术/角色造型.md §4 纪律）。
+    /// 因此不会影响战斗/AI/弹道判定（docs/设计/美术.md 纪律）。
     ///
     /// 【为什么不新增 EventBus 事件】投掷/受击由 <see cref="PirateBase"/> 直接方法调用通知本组件
     /// （同一 GameObject 内的强关系，不该伪装成松耦合；见 AGENTS.md 事件契约节）。
@@ -208,7 +208,7 @@ namespace PirateCrew.Visual
             if (_drownSettled && state == CrewVisualState.Drown)
                 return;
 
-            // 单一外观档（2026-10-05 职业外观塌缩裁决）：呼吸参数表保留分档接口，恒取 0 档。
+            // 单一外观档：呼吸参数表保留分档接口，恒取 0 档。
             int professionIndex = 0;
 
             // 复位到基准姿势，再按状态叠加（状态间不会残留）。
@@ -388,7 +388,7 @@ namespace PirateCrew.Visual
                 rig.Body.localScale = _bodyBaseScale * scale;
 
                 // 表现终点 = 收尾时长走完（前半下沉+摇摆，后半收拢缩放；收尾值 0.15 已缩到不可辨）。
-                // 置位后 ApplyPose 整段停写——_deadElapsed 会无限增长，旧实现此后仍每帧写
+                // 置位后 ApplyPose 整段停写——_deadElapsed 会无限增长，不停写的话此后仍每帧写
                 // Transform（且下沉位移无界，Body 一直往深处掉）。
                 if (_deadElapsed >= total)
                     _drownSettled = true;

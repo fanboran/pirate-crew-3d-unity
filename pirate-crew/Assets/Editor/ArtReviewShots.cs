@@ -74,8 +74,7 @@ namespace PirateCrew.EditorTools
     /// <c>Assets/Scripts/PirateCrew/ArtReview/PlayerArtCapture.cs</c> 引用不到它，
     /// 那边 <c>BuildShots()</c> 是**逐机位手抄**的镜像。改本文件的 Offset / Fov / 瞄准点 / 顺序，
     /// 必须同步 PlayerArtCapture.BuildShots，否则出厂机位与编辑器评审图会对不上
-    /// （教训：r3 出厂 battle-45/hud-fullscreen 的 Offset 停在旧距离 18 的 (0,12.73,12.73)，
-    /// 而游戏相机已改距离 15，出厂单位只有 21px）。
+    /// （不同步时出厂单位只有 21px）。
     /// </summary>
     public static class ArtReviewShots
     {

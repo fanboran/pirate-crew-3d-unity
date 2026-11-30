@@ -102,7 +102,7 @@ namespace PirateCrew.Combat
 
     /// <summary>
     /// 爆炸范围伤害/击退结算（<b>3D 球</b>）。
-    /// 对应逆向文档 §5.3（Explosion.as）与 <c>docs/设计/3D空间模型对齐.md</c> §5：
+    /// 对应逆向文档 §5.3（Explosion.as）与 <c>docs/技术/3D空间模型对齐.md</c> §5：
     ///   radius = size/2 + 20
     ///   d = 目标到爆心的 <b>3D 距离</b>（Flash 平面 (x,y) + 世界高度 Height）；仅 d &lt;= radius 命中
     ///   （d == radius 的 falloff = 0，产出一条 0 伤害/0 击退的空命中——忠实原版口径，调用方按 no-op 处理）
@@ -122,7 +122,7 @@ namespace PirateCrew.Combat
     public static class ExplosionResolver
     {
         // 【单一真值】爆炸常数只存于 BalanceConfig.Defaults（半径 padding / 击退系数 /
-        // 水平·竖直倍率），本类全部引用它——规则层与平衡配置层各写一份、互不引用的旧口径
+        // 水平·竖直倍率），本类全部引用它——规则层与平衡配置层各写一份、互不引用的双真值
         // 会让"改一处另一处静默失真"，这里从源头消灭双真值。
         /// <summary>半径在 size/2 基础上的额外膨胀。</summary>
         public static float RadiusPadding => BalanceConfig.Defaults.ExplosionRadiusPadding;

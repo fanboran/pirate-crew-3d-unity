@@ -1,11 +1,11 @@
 // ============================================================================
-// WaterLabWhitewater.shader —— 白水粒子（I9：Lit_Whitewater 逐指令移植）。
+// WaterLabWhitewater.shader —— 白水粒子（Lit_Whitewater 逐指令移植）。
 // 仿真侧 spawn/更新/计数（WaterLabSim.compute 的 Whitewater* kernel，泡沫场驱动）
 // → drawArgs → WaterLabRefractionFeature 的 pass DrawProceduralIndirect 出画。
 // 透明队列画在水面之上（水体 Transparent+10 已写深度，浪背面的白水被正确遮挡）。
 // StructuredBuffer 需要 target 4.5。
 //
-// 真值源（D 流逐指令表，行号 = rt/reports/D-sand.md §3 的 hlasm 行）：
+// 真值源（逐指令表，行号 = rt/reports/D-sand.md §3 的 hlasm 行）：
 //   PS = Lit_Whitewater@12070.ps_5_0（83 实指令）——D-whitewater.hlsl 为集成底稿
 //   VS = Lit_Whitewater@1702.vs_5_0（24 实指令；@2954/@4230/@450 同族）
 // 与 Sand 共用机制（同槽位同解包）：22bit 场双线性、阴影点比较、cb0[40] 回退
@@ -14,13 +14,13 @@
 //
 // 本仓代位/登记（不阻塞直译的架构差）：
 //   ① 原作场=渲染缓冲 22bit 逐像素双线性；本仓 η−ground 解析场代位（Sand 偏差
-//     表 §5-7 同口径，等渲染缓冲层）。② 域 tint 已按 A 流换 GI idiom（见片元
+//     表 §5-7 同口径，等渲染缓冲层）。② 域 tint 按 GI idiom（见片元
 //     tint 段注释）。③ y<0 裁剪改 y<ground 等价式（本仓地形低至 −1.3 m）。
 //   ④ 第二灯按式实现但菜单固定时刻 MoonLight enabled=false（menu-state/H 定案）
 //     → 恒 0，昼夜循环移植后恢复。⑤ 深度-only VS @15410（预深度/投影）与阴影视
 //     锥 drawList 我方无对应物（白水不投影，见 compute Compact 注释）。
 //
-// 【pass 布局】共用代码在 SubShader 级 HLSLINCLUDE（A 流为 Voxelizer pass 复用）；
+// 【pass 布局】共用代码在 SubShader 级 HLSLINCLUDE（Voxelizer pass 复用）；
 //   SRPDefault 恒为第 0 个 pass。Voxelizer pass 为结构占位（白水无 Renderer、
 //   透明队列——恒不被顶视 DrawRenderers(opaque) 选中，原作体素化同样仅 opaque，
 //   E 报告 §1.3①），见该 pass 注释。
@@ -32,9 +32,8 @@ Shader "PirateCrew/WaterLab/Whitewater"
     {
         _Alpha        ("不透明度上限（D 表 PS 常量 0.4）", Range(0.0, 1.0)) = 0.4
         _SizeScale    ("尺寸缩放（D 无此项，默认 1=恒等）", Range(0.1, 2.0)) = 1.0
-        // 【A 流退役】_AmbientColor（域 tint 代位占位）删除：tint = lerp(cb0[40],
-        //   giVoxels, inDomain)×0.95 正身（cb0[40]=unity_AmbientSky，URP 上传
-        //   RenderSettings.ambientSkyColor）。WaterLabSetup 对它的 SetColor 变惰性 no-op。
+        // 域 tint = lerp(cb0[40], giVoxels, inDomain)×0.95 正身（cb0[40]=unity_AmbientSky，
+        //   URP 上传 RenderSettings.ambientSkyColor）。
     }
 
     SubShader
@@ -70,11 +69,11 @@ Shader "PirateCrew/WaterLab/Whitewater"
         TEXTURE2D(_WaterLabHeightTex); SAMPLER(sampler_WaterLabHeightTex);
         TEXTURE2D(_WaterLabGroundTex); SAMPLER(sampler_WaterLabGroundTex);
 
-        // ---- GI 输入（A 流）----
+        // ---- GI 输入 ----
         // giVoxels 全局纹理（名字面 = 原作 SetGlobalTexture("giVoxels", giVoxelsBlurred)，
         // Gi.cs:186；ReplicaGiSystem.Render 每帧发布）＝ BlurGi 模糊输出，双线性 + Clamp。
         TEXTURE2D(giVoxels); SAMPLER(sampler_giVoxels);
-        // 域掩码 uniform（I3a 发布）：g_GiDomainMin=(−15,0,−15)、g_GiDomainSize=(30,0,30)。
+        // 域掩码 uniform（ReplicaGiSystem 发布）：g_GiDomainMin=(−15,0,−15)、g_GiDomainSize=(30,0,30)。
         float4 g_GiDomainMin;
         float4 g_GiDomainSize;
 
@@ -97,7 +96,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
 
         // ---- VS @1702（D-whitewater.hlsl L25-32）----
         // particle = pool[index[instanceID]]（float4，w=age 秒）
-        // scale    = 0.1 × (1 − exp2(−5.77078·age))          【X 流：=0.1×(1−e^(−4·age))，
+        // scale    = 0.1 × (1 − exp2(−5.77078·age))          【X-exp2.md：=0.1×(1−e^(−4·age))，
         //                                                       0→10 cm，τ=0.25 s】
         // alphaK   = saturate(age×10) × 0.4                  0.1 s 内升满，上限 0.4
         // world    = particle.xyz + float3(quad.x, 0, quad.y)×scale + float3(0,0.02,0)
@@ -105,7 +104,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
         //            45° 相机下读作贴水皮浮沫），抬 2 cm。
         // 本仓两处代位：① +0.02 已在池 y 里（compute Spawn/Update 写
         // ground+max(h−0.05,0)+_WwSurfaceOffset，_WwSurfaceOffset 即该字面量），VS 不再
-        // 另抬——最终世界位与原作逐项恒等。② 基准尺寸保留 ±40% 个体随机（W4 登记，
+        // 另抬——最终世界位与原作逐项恒等。② 基准尺寸保留 ±40% 个体随机（
         // vel.w，均值 0.1=D 字面量 0.1）；生长曲线照原作。
         Varyings WhitewaterVertex(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
         {
@@ -114,7 +113,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
             float4 p = _WaterLabWWPos[slot];
             float age = p.w;
             float size = _WaterLabWWVel[slot].w
-                       * (1.0 - exp2(-5.77078 * age)) * _SizeScale;  // exp2 语义（X 流）
+                       * (1.0 - exp2(-5.77078 * age)) * _SizeScale;  // exp2 语义（X-exp2.md）
             float2 corner = QuadCorners[vertexId];
             float3 worldPos = p.xyz + float3(corner.x, 0.0, corner.y) * size;
             OUT.positionCS = TransformWorldToHClip(worldPos);
@@ -124,7 +123,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
             return OUT;
         }
 
-        // 着色主体（A 流：两 pass 共用；返回 rgb，alpha 经 out 带出）。
+        // 着色主体（两 pass 共用；返回 rgb，alpha 经 out 带出）。
         float3 WhitewaterShade(Varyings IN, out float alpha)
         {
             float3 wpos = IN.positionWS;
@@ -150,7 +149,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
             if (radial < 0.0) discard;
             alpha = radial * IN.alphaK;
 
-            // ---- 域 tint（PS:15-26）【A 流 GI 闭合】----
+            // ---- 域 tint（PS:15-26）【GI 闭合】----
             // tint = lerp(cb0[40], t2.SampleLevel(域UV, 0), inDomain) × 0.95——t2 正身 =
             // giVoxels 全局纹理（BlurGi 输出，Gi.cs:186；E 报告 rt/reports/E-gi-pipeline.md
             // §1.3③：Lit_Whitewater@12070.ps:52-56 同 idiom，GI 项再 ×0.95；D-whitewater.hlsl
@@ -170,7 +169,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
             float3 tint = (inDomain * (gi - amb) + amb) * 0.95;                                 // PS:26 ×0.95
 
             // ---- 水柱场衰减（PS:27-67）：column = exp2(−0.721348×场) = e^(−0.5×场)
-            //（X 流 exp2 语义）。原作场=渲染缓冲 22bit 逐像素双线性；本仓以粒子处
+            //（X-exp2.md 语义）。原作场=渲染缓冲 22bit 逐像素双线性；本仓以粒子处
             // 可见水深 η−ground 解析代位（Sand 偏差表 §5-7 同口径）。
             float eta = DecodeEta(SAMPLE_TEXTURE2D(
                 _WaterLabHeightTex, sampler_WaterLabHeightTex, sUv).r);
@@ -184,7 +183,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
 
             // ---- 光照（PS:78-82）：粒子无法线，两盏灯只取方向 .y 分量。
             // direct = max(−cb0[123].y,0)×cb0[125]：_WaterLabSunDir 指向太阳，取 +y；
-            // 太阳色 cb0[125] 单源 = _WaterLabSunColor（ReplicaGlobals，A/H 时刻对账闭）。
+            // 太阳色 cb0[125] 单源 = _WaterLabSunColor（ReplicaGlobals）。
             float3 sunRaw = _WaterLabSunDir.xyz;
             float3 sunDir = (dot(sunRaw, sunRaw) < 0.25)
                 ? normalize(float3(-0.525, 0.669, -0.525)) : normalize(sunRaw);
@@ -197,8 +196,8 @@ Shader "PirateCrew/WaterLab/Whitewater"
             // ---- 合成（PS:83）：o0.rgb = 0.95×[(direct+second)×column + tint]
             //（= 光照项 ×0.95 + tint，tint 已含 ×0.95——D 表§3.2 修正⑤：exp 只乘
             // 光照项，域 tint 不衰减）。
-            // 【删满照归一】旧版 _BaseColor×(lightNow/lightFull) 是按「原作 HDR+tonemap」
-            // 旧判断做的显示链补偿——F 流定案原作无 tonemap（HDR RT 直出），按 D 直译。
+            // 【无满照归一】原作无 tonemap（HDR RT 直出，F-postprocess.md），不做
+            // _BaseColor×(lightNow/lightFull) 的满照归一，按 D 表直译。
             return (direct + second) * column * 0.95 + tint;
         }
         ENDHLSL
@@ -234,8 +233,7 @@ Shader "PirateCrew/WaterLab/Whitewater"
         // 【结构占位】原作 TopView 体素化 = opaque 队列 × "Voxelizer" tag（E 报告 §1.3①）；
         // 白水为 Transparent+50 且走 DrawProceduralIndirect（无 Renderer）——顶视
         // DrawRenderers(opaque×"WaterLabVoxelizer") 恒选不中本 pass，原作语义同样不含
-        // 白水（透明物不入体素图），无数值影响。按 A 流任务书补齐三 shader 结构，
-        // 输出形态与其余 Voxelizer pass 对齐：rgb=光照辐射、a=世界 Y（PS 直接写口径）。
+        // 白水（透明物不入体素图），无数值影响。输出形态与其余 Voxelizer pass 对齐：rgb=光照辐射、a=世界 Y（PS 直接写口径）。
         Pass
         {
             Name "Voxelizer"

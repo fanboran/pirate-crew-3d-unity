@@ -4,7 +4,7 @@ namespace PirateCrew.Combat
 {
     /// <summary>
     /// 弹体撞地/撞墙的速度积分纯逻辑（标量积分器）。
-    /// 投掷初速已随米制重立迁 <c>Battle/StandardThrowRules</c>（弹弓 twang 公式随之退役，
+    /// 投掷初速归 <c>Battle/StandardThrowRules</c>（弹弓 twang 公式不在本类，
     /// 见 docs/技术/投掷行为契约.md）；本类只保留**弹体落地后的速度积分**
     /// （撞地反弹/摩擦、撞墙反弹），数值为本工程设计值（<b>【提案/待定】</b>）。
     /// 全部为静态纯函数，不依赖 MonoBehaviour / GameObject，可在无头验证台运行。

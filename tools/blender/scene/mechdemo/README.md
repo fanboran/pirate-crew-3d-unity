@@ -35,7 +35,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
   （**生成物**：Unity 侧机构常量 + 整圈姿态快照，每次构建重写，不要手改）
 - `external/coralbay-work/mech_demo_iso.png`（1280×720，30°/45° 正交，与游戏同向）
 - `external/coralbay-work/mech_anim_iso.png` / `mech_anim_posed.png`（机关展示场：1920×1080，
-  与游戏 wide 档同机位 40 m 宽；posed = 摆到动作中段，检查枢轴/朝向）
+  40 m 宽构图；建模预览，不是游戏相机；posed = 摆到动作中段，检查枢轴/朝向）
 - `external/coralbay-work/mech_demo_preview.jpg` / `mech_anim_preview.jpg`（透视构图参考）
 
 ### 可动机关（`build_anim.py` / `mech_anim.py`）
@@ -170,15 +170,15 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 - 展示海面在 y=-5.5；下平台底面约 -4，读得出浮空。
 - Unity 场景摆 **2.0321 m 单位**作比例尺（车间门/门楼/坦克/下平台）；坦克缩到约 1.6 m 高 /
   3.3 m 长，与单位同一体感、占地略大一圈（战棋比例）；游戏战斗相机
-  **可见 22.5 m / 机位 30 m / 1 艺术像素 = 1/24 m**，单位约 49 艺术像素（1920 屏抓 98 px）。
+  **可见 15 m / 机位 30 m / 1 艺术像素 = 1/36 m**，单位约 73 艺术像素（1920 屏抓 146 px）。
 
 ## Unity 侧
 
 - 装配器：`pirate-crew/Assets/Pixelart/Editor/PixelartMechDemoSetup.cs`
   - 菜单 `PirateCrew/Pixelart/烘焙机械标准件示范场景`
   - 无头 `-executeMethod PirateCrew.EditorTools.PixelartMechDemoSetup.BuildAll`
-  - 产物场景：`Assets/Scenes/Pixelart/PixelartMechDemo.unity`；Level 90 只出游戏默认视图
-    （`CameraFraming`：可见 22.5 m / 机位 30 m / 俯角 30°），只保留第一版同向的 135° 单方向。
+  - 产物场景：`Assets/Scenes/Pixelart/PixelartMechDemo.unity`；美术试点 290 只出游戏默认视图
+    （`PixelScaleContract`：可见 15 m / 机位 30 m / 俯角 30°），只保留第一版同向的 135° 单方向。
   - **光照/后处理与游戏战斗关同源**：`BattleSceneLighting` 的白光 1.1、第一版硬阴影
     Hard/0.65（云海由 `CloudSeaSunShadow` 运行时切硬影）、Trilight 暗暖环境光、
     Neutral + Bloom + ColorAdjustments + Vignette；不是美术试点的平环境光。
@@ -192,11 +192,11 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
   - 逐槽参数见装配器 `Slots` 表；材质资产落 `Assets/Pixelart/Materials/MechDemo_ME_*.mat`。
 - 海面：`PirateCrew/CloudSea/CloudSeaClearWater` 开阔清澈水（波带/碎金/折射/岛影全开，
   海面收硬影），下垫 URP Unlit 深青底板 `#14525E`；不是平坦纯色档。
-- 出图：开发包 + `-pixelartOut <绝对目录> -pixelartLevel 90`；机位/出图档由 `PlayerArtCapture` 统一。
+- 出图：开发包 + `-pixelartOut <绝对目录> -pixelartLevel 290`；机位/出图档由 `PlayerArtCapture` 统一。
 
 ## 当前状态
 
 - Blender 标准件 v2 与海港样板：完成（2:1 正交预览已出）。
 - Unity 场景：已烘焙（全部材质槽走 `PostLineToonLit`，Build Settings 已注册）。
-- 实机像素图：已出图；`docs/images/mech-demo/pl90-wide.png`（1920 屏抓，艺术像素 960，2×，单方向）。
+- 实机像素图：已出图；`docs/images/mech-demo/pl290-wide.png`（1920 屏抓，艺术像素 960，2×，单方向）。
 - 下一步：按 1920 屏抓校坦克/车间/塔的形体与密度，再决定哪些件进正式关卡。

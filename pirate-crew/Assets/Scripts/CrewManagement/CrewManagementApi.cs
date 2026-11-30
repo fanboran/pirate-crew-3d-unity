@@ -16,10 +16,10 @@ namespace PirateCrew.CrewManagement
     /// 【跨模块用法】其他模块只调本类公开方法（架构原则：跨模块调用的出口放 XxxApi），
     ///   状态变化通过 <see cref="CrewManagementEvents"/> 的事件广播给 UI。
     ///
-    /// 【M3 边界（重要，别高估）】编成阵容目前**不会注入战斗**——
+    /// 【边界（重要，别高估）】编成阵容目前**不会注入战斗**——
     ///   <c>PirateCrew.Battle.BattleController</c> 的出战名单来自关卡资产（§7.2），
-    ///   本轮（M3）不允许改 PirateCrew/，故名册/编成只影响「结算奖励归属谁」。
-    ///   真正把编成喂给战斗需要 BattleController 增一个读取入口，已写进交付报告由协调者裁决。
+    ///   故名册/编成只影响「结算奖励归属谁」。
+    ///   真正把编成喂给战斗需要 BattleController 增一个读取入口。
     /// </summary>
     public static class CrewManagementApi
     {

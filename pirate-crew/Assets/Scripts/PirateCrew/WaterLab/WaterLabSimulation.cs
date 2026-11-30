@@ -87,7 +87,7 @@ namespace PirateCrew.WaterLab
 
         /// <summary>
         /// 夜光浮游生物接通开关。实验室场景恒开（自包含创建，见
-        /// <see cref="BootstrapPhytoplankton"/>）；战斗场景接入（2026-11-21 云端漫步）
+        /// <see cref="BootstrapPhytoplankton"/>）；战斗场景的云端漫步关卡
         /// 不带浮游生物——不注入 compute 也**不报错**（原作主菜单 Night=0 恒不绘制，
         /// 缺它不影响可见结果），只是不让装配缺口刷错误日志。烘焙器按场景置位。
         /// </summary>
@@ -96,7 +96,7 @@ namespace PirateCrew.WaterLab
         /// <summary>
         /// 潮位幅度缩放（**场景适配**，不是原作参数）：1 = 原作满幅，0 = 水位恒定。
         /// 原作 ±0.2 m 潮位是给沙滩场景的；云端漫步水柱只有 0.35–0.75 m，低潮会把沙脊
-        /// 整片露出水面、水面读成白花花的湿沙（2026-11-23 实拍）。第 1 关配 0.25：
+        /// 整片露出水面、水面读成白花花的湿沙（实拍）。第 1 关配 0.25：
         /// 水位基本稳定，起伏/波浪仍由高度场与波面法线读出来。实验室场景保持 1。
         /// </summary>
         [Range(0f, 1f)] public float tideAmplitudeScale = 1f;
@@ -127,11 +127,11 @@ namespace PirateCrew.WaterLab
         RenderTexture _heightTex;  // WaterCells²（ARGBHalf，见 NewDataTexture）
         RenderTexture _wetTex;     // GroundCells²（ARGBHalf，R 有效）
         RenderTexture _causticTex; // WaterCells² ARGBHalf（R=焦散拉普拉斯，带符号；OutputField 顺带烘焙）
-        RenderTexture _groundTex;  // GroundCells² ARGBHalf（R=(h+1)/5 编码；D 流件1 起改由
-                                   // GroundOutput 每帧从活沙场写，快照 t0 为初值——原为静态 Texture2D）
+        RenderTexture _groundTex;  // GroundCells² ARGBHalf（R=(h+1)/5 编码；由
+                                   // GroundOutput 每帧从活沙场写，快照 t0 为初值）
         // t0 静止地形快照（R=(groundSim+1)/5，只写一次）：活沙会演化/冲蚀，而本关可见海床
         // 是静态 Blender 网格——水体「凸出物保护」必须用这张静止地形当基准，否则冲蚀区
-        // 的沙面会被当成「高出海床 5–10 cm」而错误放行水色（2026-11-22 诊断帧实锤）。
+        // 的沙面会被当成「高出海床 5–10 cm」而错误放行水色（诊断帧实锤）。
         RenderTexture _groundStaticTex;
         RenderTexture _obstacleTex; // 256² RHalf（障碍增量，Point 采样对齐原作 obstaclesMap）
 
@@ -147,7 +147,7 @@ namespace PirateCrew.WaterLab
         /// ReplicaMode 下默认锚 B2 同相 dump 组 t0 的 Game.playTime 运行时真值
         ///（<see cref="WaterLabReplicaWeights.PlayTimeOrigin"/> = 622.4888 s）；
         /// <c>PC3D_WATERLAB_PLAYTIME0</c>（秒，≥0）可覆写（对拍不同潮相用）；
-        /// 非 Replica 回退 = 0（旧口径，playTime ≡ simTime）。
+        /// 非 Replica 回退 = 0（playTime ≡ simTime）。
         ///
         /// 【为什么锚绝对值而不是 mod-2π 相位 φ₀=0.4534 rad】潮位项 amp·sin(playTime)
         /// 只吃相位，但振幅渐起 saturate(playTime×0.05) 要 20 s 才饱和（B2 §6：菜单已
@@ -484,9 +484,9 @@ namespace PirateCrew.WaterLab
 
         // 诊断落盘（环境变量开才生效）：把高度/湿沙纹理存 PNG，供无头链排查模拟纹理内容。
         // 【模拟时间锚定】按 simTime 取样（36 s 起每 1.2 s 一张×8，覆盖一个主波周期）——
-        // 旧实现按真实时间在开机 1 秒内连拍 3 张，拍到的是开场而非稳态；且与截图链的
+        // 按真实时间在开机 1 秒内连拍 3 张只会拍到开场而非稳态；且与截图链的
         // PC3D_CAPTURE_MIN_SIM_TIME 稳态门同口径（先转储后开拍）。注意 $TEMP 里的同名
-        // 旧文件会冒充本轮产物——capture 前先清空。
+        // 文件会冒充新产物——capture 前先清空。
         if (System.Environment.GetEnvironmentVariable("PC3D_WATERLAB_DUMP") == "1")
             DumpDiagnostics();
         if (System.Environment.GetEnvironmentVariable("PC3D_WATERLAB_WW_DUMP") == "1")
@@ -770,7 +770,7 @@ namespace PirateCrew.WaterLab
             //   waterAmount 采样（语义 = 含结合水的水柱量，直接作 h），否则静水面
             //   h = max(SeaLevel − ground, 0)；v/foam=0、湿沙 0 两种模式相同。
             //   _weights ← W1：ReplicaMode 且权重资产有效 = B2 真值场（桨带 ramp，其余 0）；
-            //   否则「初始淹没满耦」回退代理场（Rules.CouplingWeightAt，已退役语义见该函数）。
+            //   否则回退到「初始淹没满耦」代理场（Rules.CouplingWeightAt）。
             //   _floor ← 潮位目标的 BlurFloor 项：水格格心采地形后 3 次 4 邻盒式模糊
             //   （Rules.BlurFloor 同式；静态场一次预计算，SurfaceUpdate 直接读）。
             var waterInit = new Vector4[waterCount];
@@ -947,8 +947,8 @@ namespace PirateCrew.WaterLab
             cs.SetFloat(ShaderIds.AdvectionFactor, WaterLabRules.AdvectionFactor);
             cs.SetFloat(ShaderIds.Kappa, WaterLabRules.Kappa);
             // 原作 UpdateAmount：waveAmplitude 每帧按 `saturate(playTime×0.05)×max(四列)` 重算；
-            // 潮位目标/5 cm 下限/蒸发从 WaterLabRules 单源下发。耦合权重不再走标量 uniform——
-            // W1 起逐格读 _CouplingWeights 静态缓冲（B2 真值场/回退代理场，CreateBuffers 灌）。
+            // 潮位目标/5 cm 下限/蒸发从 WaterLabRules 单源下发。耦合权重不走标量 uniform——
+            // 逐格读 _CouplingWeights 静态缓冲（B2 真值场/回退代理场，CreateBuffers 灌）。
             cs.SetFloat(ShaderIds.WaveAmplitude,
                 WaterLabRules.WaveAmplitude(_playTimeBase + _simTime) * tideAmplitudeScale);
             cs.SetFloat(ShaderIds.TideClampMin, WaterLabRules.TideClampMin);
@@ -1057,12 +1057,12 @@ namespace PirateCrew.WaterLab
             // 域中心发布（**世界坐标** = 本组件 transform.position + domainCenter）。
             // ocean 网格是 prefab 子物体：战斗关卡把整件 prefab 摆在竞技场中心 (20,15)，
             // 若只发 domainCenter=(0,0)，水面顶点会把世界 (20,15) 当域外采样、可见
-            // 水深=0 被整片裁掉（2026-11-21 WaterDiag 实锤：ocean 在 (20,-1.35,15)
-            // 而 origin=(0,30,0)）。实验室场景本组件在原点 → 等价于原口径。
+            // 水深=0 被整片裁掉（WaterDiag 实锤：ocean 在 (20,-1.35,15)
+            // 而 origin=(0,30,0)）。实验室场景本组件在原点 → 域中心即世界原点。
             // 【约定】shader 端 WorldToDomainUv 读 .xz 当中心、.y 当域边长——
-            // 参数序必须是 ( centerX, size, centerZ, cells )。曾误写 (0,0,64,256)，
+            // 参数序必须是 ( centerX, size, centerZ, cells )。误写成 (0,0,64,256) 会
             // y=0 除零 → UV=INF → 采样钳到边缘列 eta≈+0.5 → 全场「水深1.7m」、
-            // 水蒙整张地（2026-10-15 诊断帧实锤，28 轮隐形水的根因）。
+            // 水蒙整张地（诊断帧实锤，隐形水的根因）。
             PublishOrigin();
             Shader.SetGlobalFloat(ShaderIds.SimEnabled, 1f);
             Shader.SetGlobalFloat(ShaderIds.OceanDebug, ResolveOceanDebug());

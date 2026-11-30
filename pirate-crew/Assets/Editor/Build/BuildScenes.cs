@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using PirateCrew.Core;
+using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 
 namespace PirateCrew.EditorTools.BuildSystem
@@ -20,19 +21,18 @@ namespace PirateCrew.EditorTools.BuildSystem
     /// </list>
     /// 代价是清单改动要重编译——对「一版加几个场景」的频率来说可以忽略。
     ///
-    /// 【与 Build Settings 的关系】<b>构建时不再读写 <c>EditorBuildSettings</c></b>：场景列表经
+    /// 【与 Build Settings 的关系】<b>构建时不读写 <c>EditorBuildSettings</c></b>：场景列表经
     /// <c>BuildPlayerOptions.scenes</c> 显式传给 <c>BuildPipeline.BuildPlayer</c>。这样做的两个理由：
     /// ① 本机 batchmode 下 <c>EditorBuildSettings.scenes</c> 的 API 写入不落盘（已有事故记录，
-    /// 见 <c>Assets/Editor/ToonPilotSetup.cs</c> 的注释——该装配器已随 ToonPilot 场景退役，
-    /// 但事故教训仍适用于所有 batchmode 写 Build Settings 的路径），显式传参天然绕开这个坑；
+    /// 显式传参天然绕开这个坑）；
     /// ② Build Settings 是「编辑器里按 Play 想看什么」的列表，而发行包范围由这里单独裁决——
     /// 两者诉求可以不同，所以不该共用一个列表。
     /// 想让 Build Settings 与这里一致时用菜单 <c>PirateCrew/Build/同步 Build Settings…</c>（显式动作，不是副作用）。
     ///
-    /// 【编辑器登记集单一真源（2026-09-28 UI 重构 W1C 收口）】三个场景装配器
-    /// （SceneSetup / ManagementSceneSetup / BattleSceneSetup）历史上各持硬编码清单互写
-    /// Build Settings——UIShowcase 被砍四次的根因（BattleSceneSetup 残留 5 场景表最凶）。
-    /// 现统一走 <see cref="EditorRegistrationScenes"/>，并由
+    /// 【编辑器登记集单一真源】三个场景装配器
+    /// （SceneSetup / ManagementSceneSetup / BattleSceneSetup）一律经
+    /// <see cref="EditorRegistrationScenes"/> 写 Build Settings，不许自带清单——
+    /// 三处硬编码互写会互相覆盖，把 UIShowcase 剔出。由
     /// <c>Assets/Tests/Battle/BuildScenesContractTests</c> 钉住。
     /// </summary>
     public static class BuildScenes
@@ -74,23 +74,24 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string PixelartAssetInspect = "PixelartAssetInspect";
 
         /// <summary>
-        /// 关卡像素化试点场景（三个样板关的真实内容走本路径）：开发/测试专用，**不进发行包**。
-        /// 它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，装配器见
-        /// <c>PixelartLevelPilotSetup</c>，取景口径见 <c>PixelartLevelScene</c>；
+        /// 关卡像素化试点场景（取景表的全部行：可玩关卡试点 + 美术试点）：开发/测试专用，**不进发行包**。
+        /// 名字与顺序取自 <see cref="PixelartLevelScene.All"/>（唯一真源，本文件不手抄）——
+        /// 取景表加一行就自动进本表。它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，
+        /// 装配器按用途分：可玩段走 <c>PixelartLevelPilotSetup</c>，美术试点段按各行的装配器登记；
         /// 只影响观感裁决与宣传图，不影响主战斗场景。
+        /// 【世界图试点场景】关卡 101–108 的世界图已删除待重做；重做时在取景表补行即可自动进入本表
+        /// （出图链按场景名 LoadScene，必须进**播放器**场景集）。
         /// </summary>
-        public static readonly string[] PixelartLevelScenes =
+        public static readonly string[] PixelartLevelScenes = PixelartLevelSceneNames();
+
+        static string[] PixelartLevelSceneNames()
         {
-            "PixelartCloud",        // 关卡 1 云端漫步
-            "PixelartSkyIsland",    // 关卡 3 天空之岛
-            "PixelartChemPlant",    // 关卡 4 废弃化工厂（提案/待定：美术件试点，尚未接玩法数据）
-            "PixelartChemPlantTeam",// 关卡 5 废弃化工厂·六件并行版（历史试点）
-            "PixelartChemPlantMerged",// 关卡 5 废弃化工厂·两关合并版（现役第 3 关的美术件）
-            "PixelartMechDemo",     // 机械标准件示范（取景 90）
-            "PixelartMechAnim",     // 机械机关展示场（取景 91，独立新场地）
-            // 【世界图试点场景：当前清单为空】关卡 101–108 的世界图已删除待重做；
-            // 重做后把场景名补回这里（出图链按场景名 LoadScene，必须进**播放器**场景集）。
-        };
+            PixelartLevelScene.View[] views = PixelartLevelScene.All;
+            var names = new string[views.Length];
+            for (int i = 0; i < views.Length; i++)
+                names[i] = views[i].SceneName;
+            return names;
+        }
 
         /// <summary>
         /// 发行场景集（顺序即包内 index，必须 <c>[0] = Bootstrapper</c>）。
@@ -106,21 +107,29 @@ namespace PirateCrew.EditorTools.BuildSystem
             SceneNames.LevelSelect,
         };
 
+        /// <summary>
+        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示窗口、水体实验场）。
+        /// 登记在 <see cref="SceneNames"/> 是为了共用场景名常量与路径推导；运行时没有任何入口会切过去，
+        /// 所以它们进开发集、不进发行包，<see cref="Validate"/> 也不要求它们出现在场景集里。
+        /// </summary>
+        static readonly string[] _editorOnlyDeclaredSceneNames =
+        {
+            SceneNames.UIShowcase,
+            SceneNames.WaterLab,
+        };
+
         /// <summary>仅开发/测试集：发行包不含，Build Settings 需要含（播放器出图入口依赖）。</summary>
         static readonly string[] _developmentOnlySceneNames = BuildDevelopmentOnlySet();
 
-        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
+        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + 只在编辑器打开的登记场景 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
         static string[] BuildDevelopmentOnlySet()
         {
-            // UIShowcase / WaterLab 是 SceneNames 已声明的运行时场景（前者 UI 组件展示，
-            // 后者水体实验场）——必须进开发集，否则构建预检会红「声明了但不在场景集」。
-            var set = new string[5 + PixelartLevelScenes.Length];
+            var set = new string[3 + _editorOnlyDeclaredSceneNames.Length + PixelartLevelScenes.Length];
             set[0] = PixelartPilot;
             set[1] = PixelartCharCamDebug;
             set[2] = PixelartAssetInspect;
-            set[3] = PirateCrew.Core.SceneNames.UIShowcase;
-            set[4] = PirateCrew.Core.SceneNames.WaterLab;
-            PixelartLevelScenes.CopyTo(set, 5);
+            _editorOnlyDeclaredSceneNames.CopyTo(set, 3);
+            PixelartLevelScenes.CopyTo(set, 3 + _editorOnlyDeclaredSceneNames.Length);
             return set;
         }
 
@@ -157,9 +166,9 @@ namespace PirateCrew.EditorTools.BuildSystem
         /// 显式传 <see cref="ReleaseSet"/>，不读 EditorBuildSettings。
         /// **场景装配器的唯一写表出口**：SceneSetup / ManagementSceneSetup / BattleSceneSetup
         /// 的 RegisterBuildSettings 一律调 <see cref="EditorRegistrationScenes"/>，不许自带清单
-        /// （三处硬编码互相覆盖砍掉 UIShowcase 四次的教训，2026-09-28 收口）。
-        /// 【2026-10-05 走查】曾按仅发行集登记，场景装配链每次重建都把 Build Settings 里的
-        /// 调试场/出图试点剔掉——「角色镜头调试场」启动器报「场景不存在或未加入 Build Settings」。
+        /// （否则三处硬编码互相覆盖会把 UIShowcase 剔出）。
+        /// 必须登记开发集而非仅发行集：装配链每次重建都会重写 Build Settings，只登记发行集会把
+        /// 调试场/出图试点剔掉，「角色镜头调试场」启动器会报「场景不存在或未加入 Build Settings」。
         /// </summary>
         public static string[] EditorRegistrationSet()
         {
@@ -234,8 +243,8 @@ namespace PirateCrew.EditorTools.BuildSystem
         ///   <item>无重复项（重复会让包内出现同名场景，加载行为依赖顺序，属静默故障）</item>
         ///   <item>场景资产真实存在（<c>LoadAssetAtPath&lt;SceneAsset&gt;</c> 非空）</item>
         ///   <item><c>[0]</c> 必须是 <see cref="SceneNames.Bootstrapper"/>——播放器启动场景</item>
-        ///   <item>覆盖 <see cref="SceneNames"/> 声明的**全部**场景：运行时会 ChangeScene 到的场景若不在包里，
-        ///         会在玩家手里 <c>LoadScene</c> 失败；这是本表最有价值的一条断言</item>
+        ///   <item>覆盖 <see cref="SceneNames"/> 声明的全部场景——仅开发名单里的除外：运行时会 ChangeScene 到的场景
+        ///         若不在包里，会在玩家手里 <c>LoadScene</c> 失败；这是本表最有价值的一条断言</item>
         ///   <item><paramref name="requireReleaseSafe"/> 为 true 时，禁止出现仅开发场景（试点/像素化试点场景）</item>
         /// </list>
         /// </summary>
@@ -285,6 +294,10 @@ namespace PirateCrew.EditorTools.BuildSystem
 
             foreach (string declared in DeclaredRuntimeSceneNames())
             {
+                // 仅开发名单里的场景按定义不进发行包（它们只在编辑器里打开），不在这里查。
+                if (System.Array.IndexOf(_developmentOnlySceneNames, declared) >= 0)
+                    continue;
+
                 if (!seen.Contains(declared))
                 {
                     problems.Add("运行时 SceneNames." + declared + " 已声明，但不在场景集里——"

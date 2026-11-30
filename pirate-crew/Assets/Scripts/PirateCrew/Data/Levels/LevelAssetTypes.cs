@@ -14,15 +14,15 @@ namespace PirateCrew.Data
     /// 这条判据必须在无头环境也能算；把字段放在纯 C# 载荷上，SO 只是它的宿主，
     /// 于是 YAML/JSON 读写器、校验器、对拍测试全部不需要 Unity 运行时。
     ///
-    /// 【坐标口径】**一切数值全米**（Unity 世界单位）：尺幅、出生点、水位、高度场都是米，
-    /// 与 <c>LevelGeometry</c> 的尺度口径同源，不再有"格"这一对外概念。
+    /// 【坐标口径】**一切数值全米**（Unity 单位即米）：尺幅、出生点、水位、高度场都是米，
+    /// 与 <c>LevelGeometry</c> 的尺度口径同源，没有"格"这一对外概念。
     /// </summary>
     public static class LevelAssetSchema
     {
         /// <summary>
         /// 资产 schema 版本；字段语义变化时递增，迁移器按它判断要不要重写。
         /// v4：岛形加可选逐格高度（<see cref="TerrainIsland.heights"/>，类体素）——
-        /// 空岛关把草皮穹顶烘进数据面，判定场与可见面同源；无数组岛仍按 topY 平顶（向后兼容）。
+        /// 带逐格高度的关卡把曲面烘进数据面，判定场与可见面同源；无数组岛仍按 topY 平顶（向后兼容）。
         /// </summary>
         public const int Version = 4;
 
@@ -56,11 +56,11 @@ namespace PirateCrew.Data
     /// 地形——**岛形轮廓**（形状即数据）。一块地形 = 一组悬浮岛，每岛 = 顶面高度 +
     /// 俯视外轮廓多边形（+ 可选内洞）；顶点全部是米制世界坐标。
     ///
-    /// 【为什么是形状不是网格】场地设计是环形范围内的有机岛群，矩形采样数组是历史载体的
-    /// 遗留概念；资产直接记录岛形，运行时按需要栅格化（见 <c>TerrainShapeRasterizer</c>），
-    /// 采样数组从此只存在于运行时内部（<c>HeightfieldGrid</c>），不进资产、不进文档概念。
+    /// 【为什么是形状不是网格】场地设计是环形范围内的有机岛群，矩形采样数组表达不了；
+    /// 资产直接记录岛形，运行时按需要栅格化（见 <c>TerrainShapeRasterizer</c>），
+    /// 采样数组只存在于运行时内部（<c>HeightfieldGrid</c>），不进资产、不进文档概念。
     ///
-    /// 【全米】顶点、高度全是米（Unity 世界单位）；<see cref="blockWorldHeight"/> =
+    /// 【全米】顶点、高度全是米（Unity 单位即米）；<see cref="blockWorldHeight"/> =
     /// 运行时地形的单块世界高度（现行 0.5 = <c>LevelGeometry.BlockWorldHeight</c>），
     /// 只用于把米高度折回运行时的整数块表示，存进资产是为了让资产自解释。
     /// </summary>
@@ -84,7 +84,7 @@ namespace PirateCrew.Data
     /// 一座岛的形状：顶面高度 + 外轮廓（+ 可选内洞）+ 可选逐格高度。顶点是俯视平面的米制世界坐标
     /// （<c>[x0, z0, x1, z1, ...]</c> 扁平列表）；轮廓方向不限（点包含判定用 even-odd）。
     ///
-    /// 【逐格高度（类体素，v4）】空岛这类「可见面是曲面」的岛，把曲面按
+    /// 【逐格高度（类体素，v4）】「可见面是曲面」的岛，把曲面按
     /// <see cref="LevelAssetSchema.RasterCellSize"/>（2 m）采样进 <see cref="heights"/>——
     /// 烘焙期一次采样（见 SceneArt 侧采样器），运行时栅格化优先逐格值、无则回退 <see cref="topY"/> 平顶。
     /// 它**只进逻辑/碰撞高度场**（站立/弹道/遮蔽/视线判定）；视觉零改动（穹顶平滑壳照旧，不离散成台阶）。
@@ -144,14 +144,14 @@ namespace PirateCrew.Data
     }
 
     /// <summary>
-    /// 一件烘焙陈设的摆位（样板关：云场 / 岛壳 / 落水危险虚线）。
-    /// <see cref="pieceId"/> 是 <c>SceneArt.ShowcasePieceId</c> 的整数值——Data 层不认识 SceneArt 枚举，
-    /// 由 SceneArt 侧做一次显式转换（避免 Data → SceneArt 的反向依赖）。
+    /// 一件烘焙陈设的摆位（件 id + 世界摆位）。
+    /// <see cref="pieceId"/> 只是件 id：Data 层不认识 SceneArt 的套件与 prefab，解析到 prefab
+    /// 由 SceneArt 侧查套件清单完成（避免 Data → SceneArt 的反向依赖）。
     /// </summary>
     [Serializable]
     public struct BakedPieceEntry
     {
-        /// <summary>件种类（= <c>(int)ShowcasePieceId</c>）。</summary>
+        /// <summary>件 id（正整数，关卡内唯一；经套件清单解析到 prefab）。</summary>
         public int pieceId;
 
         /// <summary>实例名（层级可读性，非逻辑键）。</summary>
@@ -172,7 +172,7 @@ namespace PirateCrew.Data
 
     /// <summary>
     /// 单场战斗的数据快照资产载荷（样板关 / 任何"非世界图"战斗场）：编成、武器、luck、
-    /// 逻辑高度场、烘焙件摆位。字段与旧 <c>ShowcaseLevels</c> 的手写数据逐条对应。
+    /// 逻辑高度场、烘焙件摆位。字段与 <c>ShowcaseLevels</c> 的手写数据逐条对应。
     /// </summary>
     [Serializable]
     public class LevelAssetPayload
@@ -190,7 +190,7 @@ namespace PirateCrew.Data
         /// </summary>
         public int schema;
 
-        /// <summary>关卡序号（选关/结算/得分口径用；手作样板关 1–4）。</summary>
+        /// <summary>关卡序号（选关/结算/得分口径用；手作样板关 1–3）。</summary>
         public int levelNumber;
 
         /// <summary>

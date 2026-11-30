@@ -20,11 +20,11 @@ namespace PirateCrew.UI.DebugUi
     ///   · <c>startFilteringMouseDown</c> 的外点关闭 → 栏矩形之外的 4 块捕获板（点即关且不穿透，
     ///     菜单条本身不吃捕获板——源码里点在「同一菜单树」上是切换/开合，不是关闭）。
     ///
-    /// 【关键语义（创始人实测「下拉行为不对」的三处根因）】
+    /// 【关键语义（三处易错点）】
     ///   1. 定位：一层下拉 = 栏项正下、左缘钳进 workarea（menu.cpp:905-910）；二层子菜单 = 行左上 3px、
     ///      右缘贴父窗右边 -1px，重叠更多时翻到左侧（menu.cpp:917-918 + choose_side menu.cpp:115-146）。
-    ///      workarea = **画布**（源码是显示器 workarea），不是宿主调试窗——旧实现按宿主窗宽钳取，
-    ///      宿主偏右时弹层越窗、贴边不准。
+    ///      workarea = **画布**（源码是显示器 workarea），不是宿主调试窗——按宿主窗宽钳取会
+    ///      在宿主偏右时让弹层越窗、贴边不准。
     ///   2. 悬浮切换：菜单条冷态（base.was_clicked=false）悬停**不高亮**，只有 hot 档（menu.cpp:482-491
     ///      的 kMouseMove 门 + skin_theme.cpp:1590-1593）；一旦有菜单展开（was_clicked=true），
     ///      悬停其它栏项**立即**高亮并切换展开（menu.cpp:543-549，栏内 open_submenu=true，无延时）。

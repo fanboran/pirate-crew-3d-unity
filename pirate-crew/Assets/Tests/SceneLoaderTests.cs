@@ -96,7 +96,7 @@ namespace PirateCrew.Tests
         [Test]
         public void ShouldRecordReturnPoint_SameSceneReload_DoesNotRecord()
         {
-            // 「再来一局」= 原地重载：不堆历史（原 replaceTop 补丁的场景由此退役）。
+            // 「再来一局」= 原地重载：不堆历史（同场景重载不产生返回点）。
             Assert.That(SceneLoader.ShouldRecordReturnPoint("Battle", "Battle"), Is.False);
         }
 

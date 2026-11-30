@@ -278,7 +278,7 @@ namespace PirateCrew.Tests
         {
             Assert.That(_manager.SaveToSlot(3, MakeData("k", "v")), Is.True);
 
-            // 语义判据：默认显示名由槽位号生成（措辞按文案裁决 2026-10-01 不锁）。
+            // 语义判据：默认显示名由槽位号生成（措辞不锁）。
             Assert.That(_manager.LoadFromSlot(3).DisplayName, Does.Contain("3"));
         }
 

@@ -1,6 +1,6 @@
 # 机械机关展示场 · 图与动画
 
-> 独立场景 `Assets/Scenes/Pixelart/PixelartMechAnim.unity`（取景 **Level 91**），
+> 独立场景 `Assets/Scenes/Pixelart/PixelartMechAnim.unity`（取景 **Level 291**），
 > 32×24 m 深灰甲板，六件红警建筑式可动机关；不混旧 `PixelartMechDemo` 的标准件。
 > 同一套 PostLineToonLit / 水面 / 硬阴影 / 2× 艺术画布；机身 135°。
 > 形体口径 = 经典机械 Chamfer，一个壳体一个轮廓（底切角 / 直壁 / 黑夹层 / 盖 / 顶切角共用一套角切平面），
@@ -10,15 +10,14 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `pl91-wide.png` | 展示场全景（游戏战斗相机 wide 档，1920 屏抓，艺术画布 960×540） |
-| `pl91-close.png` | 诊断特写（13 m 高档，看切角/夹层/螺栓；不是游戏战斗镜头） |
+| `pl291-wide.png` | 展示场全景（游戏战斗相机，可见 15 m，1920 屏抓，艺术画布 960×540） |
 | `motion.gif` | 32 帧连拍循环（约 10.8 s，帧长按真实游戏时间）：六件同时按各自时间线动作 |
 | `sequence-bunker.png` | 碉堡一周期 9 帧：开盖 → 炮塔升起 → 扫射两发（后坐 + 炮口闪光）→ 缩回 → 关盖 |
 | `sequence-factory.png` | 战车工厂 9 帧：出车 → 门关 → 开上升降台 → 整车沉入黑井 → 空台面升回 |
 | `sequence-press.png` | 冲压线 9 帧：辊道步进 → 滑块砸下（液压杆露出、料箱压扁、蒸汽）→ 停留 → 抬起 |
 | `sequence-refinery.png` | 精炼厂 9 帧：侧面料仓经溜槽装矿 → 翻斗车沿陡轨上升 → 料斗上翻倒卸矿 → 下降 |
-| `blender-iso.jpg` | Blender 同机位正交预览，闭合态（建模预览，不是游戏画面） |
-| `blender-posed.jpg` | Blender 同机位，摆到动作中段：检查枢轴/朝向 |
+| `blender-iso.jpg` | Blender 侧 40 m 宽正交预览，闭合态（建模预览，不是游戏画面） |
+| `blender-posed.jpg` | Blender 侧预览，摆到动作中段：检查枢轴/朝向 |
 
 ## 六件机关与时间线
 
@@ -57,9 +56,9 @@ tools/headless/run.sh chain \
 #   0.5 s  = 连拍起点，帧 0 落在约 1 s、间隔约 0.4 s，32 帧覆盖工厂开门→出车→关门→沉入与
 #            碉堡开盖→升起→扫射→关盖各一个完整周期，精炼厂一整圈含装矿
 P=external/mech-demo-player
-"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 91 -pixelartMotionTime 31.8 \
+"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 -pixelartMotionTime 31.8 \
   -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
-"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 91 \
+"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 \
   -pixelartMotionTime 0.5 -pixelartMotionFrames 32 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
 
 # 连拍帧拼 GIF（帧长读 Player.log 里每帧的游戏时间）

@@ -17,7 +17,7 @@ namespace PirateCrew.EditorTools
     /// <see cref="CrewProbeController"/>，本装配器只负责摆场与接线。
     ///
     /// 【与战斗同源】
-    ///   · 取景：可见 21.6m（正交 10.8）、像素档 2、俯角 30°、方位 45°、焦点抬高
+    ///   · 取景：可见 15m、2×、俯角 30°、方位 45°、焦点抬高
     ///     `CameraFraming.LookAtHeight`；
     ///   · 光照：运行时正午档 `#FFF4E0 / 1.55 / Euler(48,140)` + Trilight 环境（0.85），
     ///     不投实时影（与战斗一致）；
@@ -148,8 +148,6 @@ namespace PirateCrew.EditorTools
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = CrewProbeController.BattlePixelScale;
-            rig.worldPerPixel = CrewProbeController.WorldPerPixel(
-                CrewProbeController.BattleVisibleMeters, CrewProbeController.BattlePixelScale);
             rig.deriveOrthographicSize = true;
             rig.sun = sun;
             rig.runInEditMode = true;
@@ -166,8 +164,6 @@ namespace PirateCrew.EditorTools
             controller.groundSlopeTowardCamera = slopeToward;
             controller.groundSlopeAwayFromCamera = slopeAway;
             controller.groundRidge = ridge;
-            controller.visibleMeters = CrewProbeController.BattleVisibleMeters;
-            controller.pixelScale = CrewProbeController.BattlePixelScale;
             controller.azimuthDegrees = CrewProbeController.BaseAzimuthDegrees;
             controller.groundVariant = CrewProbeController.GroundVariant.Flat;
             controller.background = CrewProbeController.ProbeBackground.Green;

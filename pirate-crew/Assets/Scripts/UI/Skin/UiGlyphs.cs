@@ -10,13 +10,9 @@ namespace PirateCrew.UI
     /// ② 几何判定是纯函数（<see cref="InsideGlyph"/>），可无头断言；
     /// ③ 项目纪律：禁止来源不明的图片素材。
     ///
-    /// 【图标优先原则（用户裁决）】能用图像表示的全用图像：模式开关 = 移动/准星/眼睛三图标、
-    /// 动作按钮 = 投掷弧 / 旗、暂停 = 双竖条、确认 = 勾 / 叉……文字只留横幅与提示。
-    ///
-    /// 【现役口径】战斗 HUD 已改为文字钮（见 BattleHud.cs 头注），图标面收窄：
-    /// 上产线的只有 Star（星级）；Eye/MovePad/Skull/Helm 为登记保留件
-    /// （【存件·仅测试消费】，启用前先确认口径）。准星图标已随准星点选退役清退；
-    /// 早退役的动作/确认族成员（Pause/Play/Check/Cross/Retry/Flag/ThrowArc）已清退，Git 历史即存档。
+    /// 【现役口径】上产线的只有 Star（星级）；Eye/MovePad/Skull/Helm 为登记保留件
+    /// （【存件·仅测试消费】，启用前先确认口径）。战斗 HUD 的动作钮走文字钮
+    /// （见 BattleHud.cs 头注）。
     ///
     /// 坐标约定：<paramref name="fx"/>/<paramref name="fy"/> 以图标中心为原点（y 向上），
     /// <paramref name="half"/> 为半边长；贴图内实际按 2×half 边长逐像素判定。
@@ -44,7 +40,7 @@ namespace PirateCrew.UI
         static readonly Dictionary<Glyph, Sprite> Cache = new Dictionary<Glyph, Sprite>();
 
         /// <summary>
-        /// 静态缓存跨播放复位（U12 释放路径）：关 Domain Reload（Enter Play Mode Options）时
+        /// 静态缓存跨播放复位：关 Domain Reload（Enter Play Mode Options）时
         /// 静态字典不随域卸载，上一场播放运行时生成的 Sprite/Texture2D 会以孤儿资产滞留跨进
         /// 下一次播放——播放开始前统一销毁清空，重新按需生成；开 Domain Reload 时静态本已为空，
         /// 这里空转。同文件惯用法先例：SelectionCube.ResetStaticResources。

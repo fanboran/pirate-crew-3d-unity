@@ -60,7 +60,7 @@ BED_GROWTH = 1.05
 #: 海床/水面**细节网格**的覆盖范围。镜头可见地面足迹（ortho 11.25 / 30° 俯角）约
 #: 40×45m；相机聚焦高处平台时，画面中心落水点还会向远处偏 ~13m，最远可见海面点到
 #: 场地焦点约 43m。扩到 ±80 后，无论聚焦哪座云台、转到哪个方位，切片边界（含外缘
-#: 沉到水底的收边）都在画面外，海面在画面里是连续的海，不再出现矩形切边。
+#: 沉到水底的收边）都在画面外，海面在画面里是连续的海，不出现矩形切边。
 #: 精细布景仍只在 X0..X1 / Y0..Y1 内，外圈只保留沙丘。
 BX0, BX1 = -80.0, 80.0
 BY0, BY1 = -80.0, 80.0
@@ -117,7 +117,7 @@ MOD_ROCK_CLUSTERS = list(H.ROCK_CLUSTERS) + [
 ARCH_SPOTS = [(17.7, 8.2, 2.2), (12.6, 13.2, 1.95)]
 
 #: 珊瑚丘锚点（x, y, 主材质）——主礁 6 组分布到**默认镜头可见的中部水湾**与前景水带，
-#: 卫星礁沿各条水带铺开（不再全挤 +Y 边）。C# `CloudSeaWaterLab.CoralMounds` 与本表
+#: 卫星礁沿各条水带铺开（不全挤 +Y 边）。C# `CloudSeaWaterLab.CoralMounds` 与本表
 #: 逐项同步（丘包 +0.16 m）；改表必须两边一起改。
 CORAL_SPOTS = [
     # 主礁 6 组：中部水湾 3 组（主云台南/西南/东侧）+ 前景水带 3 组
@@ -225,9 +225,9 @@ def _above_floor(z, drop):
 def _orient_faces(obj):
     """网格出口校正：只把轴对齐**侧壁**按 ±X/±Y 所在侧吸附朝外；水平面一律不动。
 
-    【为什么不再按 c.z 判顶/底（2026-11-18 修）】旧实现写
-    `want = +Z if center.z > 0 else -Z`——本件整个海都在 z<0，海床/水面/岩石顶面
-    全被当成“底面”压成朝下；像素路径 Cull Back 一裁，海床整层消失、水下岩石与鱼
+    【为什么不能按 c.z 判顶/底】`want = +Z if center.z > 0 else -Z` 的写法
+    在本件整个海都在 z<0 时，会把海床/水面/岩石顶面
+    全当成“底面”压成朝下；像素路径 Cull Back 一裁，海床整层消失、水下岩石与鱼
     顶面变黑块。水平面的朝向由建模绕序负责（海床/水面 +Z 朝上），这里只修侧壁。
     同位置出现 ± 成对法线的面是刻意双面薄片，跳过不校；斜面（坡/球）不动。
 
@@ -366,7 +366,7 @@ def _graded_axis(fine, core_half, growth, limit):
 
 def _build_bed(m):
     # 可视区（镜头足迹 ≈ ±22 m，聚焦高处平台时再偏 ~13 m）格距 BED_FINE：沙丘最短波长 ~2 m
-    # 仍有近 10 个采样、礁丘（σ ≈ 1.1 m）也有 10 个——起伏不再被采样抹平（旧版 1.6 m 格距）。
+    # 仍有近 10 个采样、礁丘（σ ≈ 1.1 m）也有 10 个——起伏不会被采样抹平。
     xs = _graded_axis(BED_FINE, BED_CORE_HALF, BED_GROWTH, BX1)
     ys = _graded_axis(BED_FINE, BED_CORE_HALF, BED_GROWTH, BY1)
     stride = len(xs)
@@ -594,7 +594,7 @@ def _shell(m, rng, x, y):
 
 def _starfish(m, rng, x, y, mat):
     z = bed_z(x, y) + 0.02
-    R = rng.uniform(0.10, 0.14)                 # 2026-11-21 放大 1.6×：五角轮廓近景可读
+    R = rng.uniform(0.10, 0.14)                 # 放大 1.6×：五角轮廓近景可读
     a0 = rng.uniform(0.0, TAU)
     pts = []
     for k in range(10):
@@ -663,7 +663,7 @@ def _table_coral(m, rng, cx, cy, mat, scale):
     faces += [(0, b2 + (k + 1) % n, b2 + k) for k in range(n)]
     faces += [(1 + k, b2 + k, b2 + (k + 1) % n, 1 + (k + 1) % n) for k in range(n)]
     # 薄盘双面：必须用**独立顶点块**叠反向面——复用同一顶点集的反向面会被
-    # Mesher.to_object 的“完全重合面”过滤当重复删掉（2026-11-22 桌珊瑚隐身的真因）。
+    # Mesher.to_object 的“完全重合面”过滤当重复删掉（桌珊瑚隐身的真因）。
     m.add(verts, faces, mat=mat, smooth=False)
     base = len(verts)
     m.add(verts + verts,
@@ -818,7 +818,7 @@ def build():
     rng = random.Random(SEED)
     objects = []
 
-    # 【开放薄面禁 recalc（2026-11-18）】海床/水面/海草是单面高度场/双面薄片，
+    # 【开放薄面禁 recalc】海床/水面/海草是单面高度场/双面薄片，
     # recalc_face_normals 会把整张朝上的面翻成朝下（Cull Back 后海床整层消失）。
     # 绕序在建模里已按 +Z 朝上写好，出口只做侧壁校正。
     bed = K.Mesher()

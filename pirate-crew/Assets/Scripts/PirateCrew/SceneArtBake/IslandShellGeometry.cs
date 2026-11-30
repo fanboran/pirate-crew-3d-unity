@@ -6,13 +6,12 @@ using PirateCrew.SceneArt;
 
 namespace PirateCrew.SceneArtBake
 {
-    /// <summary>地形视觉壳的可调参数（默认值 = 场景文档 §3.1 的【AI 提案】取值 + 用户裁决的厚底参数）。</summary>
+    /// <summary>地形视觉壳的可调参数（默认值 = 场景文档 §3.1 的【AI 提案】取值 + 厚底参数）。</summary>
     public struct IslandShellSettings
     {
         /// <summary>
-        /// 顶面边缘倒角宽度（世界单位）。
-        /// 【2026-09-14 用户裁决 1「顶面边缘圆润」：0.15 → 0.35（区间 0.3-0.5）】
-        /// 【格 1→2 单位 ×2】0.35 → 0.7：倒角是"占一格的比例"，格放大后同比例即同观感。
+        /// 顶面边缘倒角宽度（米）。取 0.7 m = 0.35 格：倒角是"占一格的比例"（区间 0.3-0.5 格），
+        /// 格距 2 m 时同比例即同观感。
         /// </summary>
         public float ChamferWidth;
 
@@ -22,10 +21,10 @@ namespace PirateCrew.SceneArtBake
         /// <summary>岩层侧面的分段数（2-3 段）。【依据场景文档 §3.1「分 2-3 段岩层」】</summary>
         public int SideLayers;
 
-        /// <summary>岩层间水平凹缝的进深（世界单位）。【依据场景文档 §3.1「0.03-0.06」】</summary>
+        /// <summary>岩层间水平凹缝的进深（米）。【依据场景文档 §3.1「0.03-0.06」】</summary>
         public float LayerRecess;
 
-        /// <summary>同列沿 Z 的侧面剪影扰动幅度（世界单位）。【依据场景文档 §3.1「±0.05-0.12」】</summary>
+        /// <summary>同列沿 Z 的侧面剪影扰动幅度（米）。【依据场景文档 §3.1「±0.05-0.12」】</summary>
         public float BoundaryJitter;
 
         /// <summary>裙边下沿世界 Y：边界台地外侧下延过水面到此处。【依据场景文档 §3.1「y=-0.6」】</summary>
@@ -37,21 +36,20 @@ namespace PirateCrew.SceneArtBake
         /// <summary>
         /// 悬空平台**岛底平面**的下限世界 Y（岛体侧壁/收形锥的最低点不能低于它）。
         /// 【AI 提案】-2.3 = 水面（-0.4）以下 1.9，让贴水档（基准 0）的岛底略沉入水面
-        /// 读作"礁/滩头"，而基准 ≥3 的岛底完全露出水面读作"悬浮"（格 ×2 后由 -1.15 乘 2）。
+        /// 读作"礁/滩头"，而基准 ≥3 的岛底完全露出水面读作"悬浮"。
         /// </summary>
         public float UndersideBottomY;
 
         /// <summary>
-        /// **岛体侧壁的下延厚度**（世界单位）：从该簇最低地表往下到"岛底平面"的距离。
-        /// 【2026-09-14 用户裁决 1：厚重底部收形，取 2.4（任务区间 2-4 的中值）】
-        /// 该厚度是"能看到厚实岛体"的关键——旧实现侧壁一路下延到基础地面（黄盒柱），
-        /// 悬浮基准高度一加就变成"柱子"而不是"岛"。
+        /// **岛体侧壁的下延厚度**（米）：从该簇最低地表往下到"岛底平面"的距离。
+        /// 取 4.8 m（= 2.4 格）。
+        /// 该厚度是"能看到厚实岛体"的关键——侧壁一路下延到基础地面会读成"柱子"而不是"岛"。
         /// </summary>
         public float SideThickness;
 
         /// <summary>
-        /// 岛底**收尖深度**（世界单位）：从岛底平面再往下锥形收尖到此。
-        /// 【2026-09-14 用户裁决 1：底尖化。岛体总厚度 = <see cref="SideThickness"/> + 本值 ≈ 3.5】
+        /// 岛底**收尖深度**（米）：从岛底平面再往下锥形收尖到此。
+        /// 岛体总厚度 = <see cref="SideThickness"/> + 本值 ≈ 3.5 格。
         /// </summary>
         public float UndersideTaperDepth;
 
@@ -64,24 +62,24 @@ namespace PirateCrew.SceneArtBake
         /// </summary>
         public int UndersideRings;
 
-        /// <summary>默认参数（场景文档 §3.1 取值 + 用户裁决的厚底/圆角参数）。</summary>
+        /// <summary>默认参数（场景文档 §3.1 取值 + 厚底/圆角参数）。</summary>
         public static IslandShellSettings Default
         {
             get
             {
                 return new IslandShellSettings
                 {
-                    // 用户裁决 1：顶面边缘圆润，倒角 0.15 → 0.35（格 1→2 单位后再 ×2 = 0.7）。
+                    // 顶面边缘圆润：倒角 0.35 格 = 0.7 m。
                     ChamferWidth = 0.7f,
                     ChamferHeight = 0.7f,
                     SideLayers = 3,              // 段数（非距离量）不动
-                    LayerRecess = 0.08f,         // 凹缝进深 ×2
-                    BoundaryJitter = 0.16f,      // 剪影扰动 ×2
-                    SkirtBottomY = -1.2f,        // 下沿世界 Y ×2（水面 -0.4 之下）
-                    LowPlateYOffset = 0.012f,    // z-fighting 抬高量 ×2
-                    UndersideBottomY = -2.3f,    // 岛底下限世界 Y ×2
-                    SideThickness = 4.8f,        // 厚底收形厚度 ×2（用户裁决 1 的 2.4 随之 ×2）
-                    UndersideTaperDepth = 2.2f,  // 收尖深度 ×2
+                    LayerRecess = 0.08f,         // 凹缝进深
+                    BoundaryJitter = 0.16f,      // 剪影扰动幅度
+                    SkirtBottomY = -1.2f,        // 下沿世界 Y（水面 -0.4 之下）
+                    LowPlateYOffset = 0.012f,    // z-fighting 抬高量
+                    UndersideBottomY = -2.3f,    // 岛底下限世界 Y
+                    SideThickness = 4.8f,        // 厚底收形厚度（2.4 格）
+                    UndersideTaperDepth = 2.2f,  // 收尖深度
                     UndersideTipRatio = 0.22f,   // 比例（无量纲）不动
                     UndersideRings = 4,          // 环数（非距离量）不动
                 };
@@ -95,12 +93,11 @@ namespace PirateCrew.SceneArtBake
     /// 【它在整个地形分层里的位置】
     ///   碰撞层 = <see cref="BattleTerrainView"/> 每实心格一个 Cube + BoxCollider，本类**不碰**；
     ///   视觉层 = 本类生成的"台地壳"：顶面与该格 <c>SurfaceWorldY</c> 严格等高（偏差 ≤ ±0.02）、
-    ///   边缘 0.35 宽 45° 倒角、侧面 3 段岩层带凹缝、同列沿 Z 的剪影扰动。
-    ///   平台簇模式（悬浮岛）时侧壁下延到**岛底平面**（簇最低地表 − 4.8 单位、下限 y=-2.3；格 ×2 前为 −2.4/−1.15），
+    ///   边缘 0.7 m 宽（0.35 格）45° 倒角、侧面 3 段岩层带凹缝、同列沿 Z 的剪影扰动。
+    ///   平台簇模式（悬浮岛）时侧壁下延到**岛底平面**（簇最低地表 − 4.8 m、下限 y=-2.3），
     ///   再由 <see cref="AddClusterUnderside"/> 的收形锥沿**不规则岛形轮廓**继续往下收尖
-    ///   （用户裁决 1：厚重底部收形、悬空可见）。列式旧地形仍走"下延成裙边到 y=-0.6"的旧路径。
-    ///   破坏流程不变：整格摧毁后该格不再参与建壳（见 <see cref="BattleTerrainView.ApplyDestruction"/>）。
-    ///   （方案出处：`docs/设计/场景/战斗竞技场.md` §3.1「视觉层与碰撞层解耦」与 §9.1。）
+    ///   （厚重底部收形、悬空可见）。列式地形仍走"下延成裙边到 y=-0.6"的路径。
+    ///   （方案出处：`docs/设计/场景.md` §3.1「视觉层与碰撞层解耦」与 §9.1。）
     ///
     /// 【为什么不改碰撞高度】单位出生高度叠在 <c>Terrain.SurfaceWorldY</c> 上
     ///   （<c>BattleController.cs:253-257</c>），任何抬高都会让单位悬空/陷地（场景文档 §9.1）。
@@ -111,11 +108,11 @@ namespace PirateCrew.SceneArtBake
         /// <summary>
         /// 单格台地壳：倒角顶面 + 侧面岩层 + 剪影扰动 + 边界裙边。
         ///
-        /// 【平台簇模式（悬浮岛）】侧壁不再一路下延到基础地面，而是下延到该簇的
+        /// 【平台簇模式（悬浮岛）】侧壁不下延到基础地面，而是下延到该簇的
         /// <b>岛底平面</b>（<see cref="IslandBottomWorldY"/> = 簇最低地表 − <see cref="IslandShellSettings.SideThickness"/>，
         /// 下限 <see cref="IslandShellSettings.UndersideBottomY"/>），再由
         /// <see cref="AddClusterUnderside"/> 的收形锥继续往下收尖 —— 这样基准高度 ≥3 的岛
-        /// 会读成"悬浮 + 厚底"，而不是"从海底长上来的柱子"（旧实现的侧壁到地面就是柱子）。
+        /// 会读成"悬浮 + 厚底"，而不是"从海底长上来的柱子"。
         /// </summary>
         public static void AddSolidCell(MeshBuffers b, HeightfieldGrid grid, int gx, int gy, in IslandShellSettings s)
         {
@@ -131,7 +128,7 @@ namespace PirateCrew.SceneArtBake
             float ch = Mathf.Max(0.01f, s.ChamferHeight);
             int layers = Mathf.Max(1, s.SideLayers);
 
-            // 格号 → 世界坐标（1 格 = LevelGeometry.SampleCellSize 单位；不要写成 gx..gx+1）。
+            // 格号 → 世界坐标（1 格 = LevelGeometry.SampleCellSize 米；不要写成 gx..gx+1）。
             float x0 = LevelGeometry.TileToWorld(gx), x1 = LevelGeometry.TileToWorld(gx + 1);
             float z0 = LevelGeometry.TileToWorld(gy), z1 = LevelGeometry.TileToWorld(gy + 1);
 
@@ -173,7 +170,7 @@ namespace PirateCrew.SceneArtBake
                 return s.UndersideBottomY;
 
             float minSurface = grid.ClusterSurfaceMinWorldY(clusterIndex);
-        // 侧壁最小厚度 0.4（旧 0.2 ×2）。
+        // 侧壁最小厚度 0.4 m。
             return Mathf.Max(minSurface - Mathf.Max(0.4f, s.SideThickness), s.UndersideBottomY);
         }
 
@@ -227,7 +224,7 @@ namespace PirateCrew.SceneArtBake
             }
             else if (outside)
             {
-                // 列式旧地形：边界台地的外侧下延成裙边，任何角度都看不到方块底面的悬空边。
+                // 列式地形：边界台地的外侧下延成裙边，任何角度都看不到方块底面的悬空边。
                 wallBottom = skirtY;
             }
             else
@@ -297,8 +294,8 @@ namespace PirateCrew.SceneArtBake
                 // 剪影扰动（**连续剪切**）：沿墙面向下逐渐加大横向进/出偏移，让同列沿 Z 的长墙
                 // 不是"一堵直线墙"（场景文档 §3.1 ③ 的 X 向 ±0.05-0.12）。
                 //
-                // 【为什么改成"按深度渐变"而不是只抖最下一层】用户裁决 2 让岛体侧壁从 0.15 单位
-                // 变成 2.4 单位厚（悬浮岛的厚底），只抖最下层会让上半截侧壁仍是一条笔直的长墙。
+                // 【为什么按深度渐变而不是只抖最下一层】悬浮岛的厚底让侧壁有 2.4 格厚，
+                // 只抖最下层会让上半截侧壁仍是一条笔直的长墙。
                 // 渐变剪切让每层的下沿 = 下一层的上沿（连续性），且最上沿偏移恒为 0
                 // （与倒角带的外沿严格对齐，不产生接缝）。
                 float ratioTop = layer / (float)layers;
@@ -356,7 +353,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 0 块**地面**格（列式旧地形的"潮沟/沙洼"）的薄水膜视觉层：一格格心高度的单面片。
+        /// 0 块**地面**格（列式地形的"潮沟/沙洼"）的薄水膜视觉层：一格格心高度的单面片。
         /// 【平台化修正】只铺在**有地面**且块高为 0 的格；平台簇模式的水格（无地面）不铺——
         /// 那里是真正的海水，由水面 shader 的泡沫承担接水面观感，不能画成沙面。
         /// </summary>
@@ -378,22 +375,22 @@ namespace PirateCrew.SceneArtBake
             return b;
         }
 
-        /// <summary>竞技场外缘"岸线抖动"幅度（世界单位）。【AI 提案：r3 白框修复】</summary>
-        const float EdgeJitter = 0.7f;      // 距离类 ×2（格 1→2 单位）
+        /// <summary>竞技场外缘"岸线抖动"幅度（米）。【AI 提案】</summary>
+        const float EdgeJitter = 0.7f;
 
         /// <summary>
-        /// 环形水平带的最大带宽（世界单位）。【AI 提案：r3 白框修复】
-        /// 原实现允许 1.0-1.2 宽的实心直边环带，45° 相机下读成"混凝土跑道"；收窄到 0.5 后
+        /// 环形水平带的最大带宽（米）。【AI 提案】
+        /// 1.0-1.2 m 宽的实心直边环带在 45° 相机下会读成"混凝土跑道"；收窄到 1.0 m（0.5 格）后
         /// 结合开缺抖动读作浪沫/暗水斑，而非一条盖在水上的跑道。</summary>
-        const float MaxRingBandWidth = 1.0f;    // 距离类 ×2
+        const float MaxRingBandWidth = 1.0f;
 
         /// <summary>
         /// 竞技场外一圈"潮间带坡"：由边界 <paramref name="innerOffset"/> 处（y=innerY）
         /// 缓降到 <paramref name="outerOffset"/> 处（y=outerY）。四边各成一条带，拐角由南北带补满。
-        /// 【依据场景文档 §3.3「1.5-3 单位宽湿沙坡，从 y=0 缓降到 y=-0.6」】
+        /// 【依据场景文档 §3.3「1.5-3 m 宽湿沙坡，从 y=0 缓降到 y=-0.6」】
         ///
-        /// 【提案/待定（r3 白框修复）】内/外缘沿墙轴按确定性哈希做 ±<see cref="EdgeJitter"/> 的
-        /// "岸线抖动"，使湿沙坡与水面的交界不再是一条笔直切线（r2 诊断：直切线 + 平色读成
+        /// 【提案/待定】内/外缘沿墙轴按确定性哈希做 ±<see cref="EdgeJitter"/> 的
+        /// "岸线抖动"，使湿沙坡与水面的交界不是一条笔直切线（直切线 + 平色会读成
         /// "混凝土跑道/一张方纸的边"）。竖直端点仍严格是 <paramref name="innerY"/> /
         /// <paramref name="outerY"/>（既有用例口径不变）；内缘只向外让，绝不进可玩区。
         /// </summary>
@@ -403,7 +400,7 @@ namespace PirateCrew.SceneArtBake
             if (b == null || outerOffset <= innerOffset)
                 return;
 
-            float seg = Mathf.Max(0.5f, segmentLength);   // 分段长度类 ×2（格 1→2 单位）
+            float seg = Mathf.Max(0.5f, segmentLength);
 
             // 北 / 南带（沿 X 铺，含四角的延伸段）。
             AddStripAlongX(b, -innerOffset, arenaWidth + innerOffset, 0f, -1f, innerOffset, outerOffset,
@@ -467,8 +464,8 @@ namespace PirateCrew.SceneArtBake
         /// 环形**水平**带（泡沫线/暗水带）：在边界外 <paramref name="innerOffset"/> ~
         /// <paramref name="outerOffset"/> 之间铺一条 y 恒定的环带。四边各一条，拐角由南北带补满。
         ///
-        /// 【提案/待定（r3 白框修复）】原实现是一圈**均匀实心的直边环带**，45° 相机下与湿沙坡、
-        /// 危险带叠成"混凝土跑道/方纸边"（r2 诊断：全宽浅灰白围框 y≈700-830）。现改为
+        /// 【提案/待定】一圈**均匀实心的直边环带**在 45° 相机下会与湿沙坡、
+        /// 危险带叠成"混凝土跑道/方纸边"；故取
         /// **贴边的不规则泡沫斑块**：
         ///   · 带宽收窄到 ≤ <see cref="MaxRingBandWidth"/>；
         ///   · 沿周长按确定性哈希开缺（有斑有缝）+ 内外缘抖动 → 读作浪沫而非切边；
@@ -480,7 +477,7 @@ namespace PirateCrew.SceneArtBake
             if (b == null || outerOffset <= innerOffset)
                 return;
 
-            float seg = Mathf.Max(0.5f, segmentLength);   // 分段长度类 ×2（格 1→2 单位）
+            float seg = Mathf.Max(0.5f, segmentLength);
             float width = Mathf.Min(outerOffset - innerOffset, MaxRingBandWidth);
 
             AddRingStripAlongX(b, -innerOffset, arenaWidth + innerOffset, 0f, -1f, innerOffset, width, y, seg, 31);
@@ -564,11 +561,11 @@ namespace PirateCrew.SceneArtBake
 
         /// <summary>
         /// 把所有平台簇底部按材质写入：<see cref="PlatformClusterKind.Ship"/> → 暗木（水线以下船板/龙骨），
-        /// 空岛 / 梯田岛 → 岩，使底部与既有材质组（DrawCall）合并。
-        /// 【消费链现状】当前**没有生产调用方**（原编辑器构建器 <c>SceneArtBuilder</c> 已删除）。
-        /// 【去留裁决留给创始人】重新接线复用前，先跑 Showcase 出图验证底部收形与水线暗带的观感。
+        /// 梯田岛 → 岩，使底部与既有材质组（DrawCall）合并。
+        /// 【消费链现状】当前**没有生产调用方**（编辑器构建器 <c>SceneArtBuilder</c> 不存在）。
+        /// 【去留待定】重新接线复用前，先跑 Showcase 出图验证底部收形与水线暗带的观感。
         /// 同时沿每个簇包络在**水线**处补一圈窄暗部（并入暗木/岩）与一条细泡沫线（并入 Foam 组）：
-        /// 修 r2 诊断「平台与水面交界是平直切边、无底面感、无接触暗部、无浪」。
+        /// 消除「平台与水面交界是平直切边、无底面感、无接触暗部、无浪」。
         /// </summary>
         public static void AddPlatformUndersides(ScenePropBuffers buffers, HeightfieldGrid grid,
             in IslandShellSettings s)
@@ -582,12 +579,12 @@ namespace PirateCrew.SceneArtBake
                 MeshBuffers target = info.Kind == PlatformClusterKind.Ship ? buffers.WoodDark : buffers.Rock;
                 AddClusterUnderside(target, grid, info, c, s);
 
-                // 簇包络（格）→ 世界（1 格 = LevelGeometry.SampleCellSize 单位）。
+                // 簇包络（格）→ 世界（1 格 = LevelGeometry.SampleCellSize 米）。
                 float cx0 = LevelGeometry.TileToWorld(info.X0), cx1 = LevelGeometry.TileToWorld(info.X1 + 1);
                 float cz0 = LevelGeometry.TileToWorld(info.Z0), cz1 = LevelGeometry.TileToWorld(info.Z1 + 1);
                 int clusterSalt = 101 + c * 17;
 
-                // 【用户裁决 2：悬浮岛】水线暗带 / 湿沙暗带 / 泡沫线都只在**岛底确实入水**时才画
+                // 【悬浮岛】水线暗带 / 湿沙暗带 / 泡沫线都只在**岛底确实入水**时才画
                 // （岛底平面 < 水面 + 0.05）：基准高度 ≥3 的岛悬在水面上方，若还画一圈贴水泡沫，
                 // 会读成"水面上浮着一圈白边"的错位。贴水档（基准 0）照旧保留四段过渡
                 // （沙 → 暗湿沙 → 泡沫 → 水）。
@@ -595,7 +592,7 @@ namespace PirateCrew.SceneArtBake
                 if (islandBottomY >= LevelGeometry.WaterSurfaceY + 0.1f)
                     continue;
 
-                // 湿沙暗带（r5 新增）：贴在簇包络外沿、比平台材质暗的一圈斜带，
+                // 湿沙暗带：贴在簇包络外沿、比平台材质暗的一圈斜带，
                 // 写进 SandWet 组复用湿沙材质 → 岸线横切面得到「沙 → 暗湿沙 → 泡沫 → 水」的暗湿段。
                 AddWaterlineWetSand(buffers.SandWet, cx0, cx1, cz0, cz1,
                     LevelGeometry.WaterSurfaceY, clusterSalt);
@@ -603,8 +600,8 @@ namespace PirateCrew.SceneArtBake
                 // 细泡沫线：写在独立 Foam 组（unlit 半透明白，与水面泡沫同材质），
                 // 贴在簇包络外的水面上（平台入水处的一圈浪沫）。
                 // y 取 WaterSurfaceY+0.14（= -0.26）：水立方体细分网格的顶面在 WaterSurfaceY+0.1=-0.30，
-                // 与 SceneArtBuilder 的岸边泡沫带同口径（WaterTopY+0.01），低于它会被水面盖住。
-                // 【r5】内侧由 0.02 外移到 0.07，让湿沙暗带不被泡沫整段盖住；开缺后泡沫缝隙里
+                // 与岸边泡沫带同口径（水面顶面 +0.01），低于它会被水面盖住。
+                // 内侧取 0.14 m（0.07 格）：0.02 会让泡沫整段盖住湿沙暗带；开缺后泡沫缝隙里
                 // 露出暗湿沙，四段过渡才成立。
                 AddWaterlineFoam(buffers.Foam, cx0, cx1, cz0, cz1,
                     LevelGeometry.WaterSurfaceY + 0.14f, 0.14f, 0.60f, clusterSalt);
@@ -615,9 +612,8 @@ namespace PirateCrew.SceneArtBake
         /// 单簇底部：按伪装类型选形（船 → V 形船壳；岛 → **贴岛形轮廓**的收形锥），
         /// 并在岛底入水时补一圈窄暗部（接触暗部）。
         ///
-        /// 【2026-09-14 用户裁决 1「厚重底部收形、悬空可见」的改动】旧实现是"矩形包络的圆台"
-        /// （<c>AddFrustum</c>：外接椭圆 + 固定收尖比），既与不规则岛形轮廓对不上（四角悬空），
-        /// 也没有"厚度"可言。现改为：
+        /// 【形制】矩形包络的圆台（<c>AddFrustum</c>：外接椭圆 + 固定收尖比）
+        /// 与不规则岛形轮廓对不上（四角悬空），也没有"厚度"可言；故取：
         ///   1. 由岛形轮廓（岛缘格边）构造收形环 0，逐环朝岛心缩放到尖 → 底部轮廓 = 真岛形；
         ///   2. 岛底平面 = 簇最低地表 − <see cref="IslandShellSettings.SideThickness"/>（侧壁负责这段厚度），
         ///      收形锥从岛底平面再往下 <see cref="IslandShellSettings.UndersideTaperDepth"/> 收尖。
@@ -632,13 +628,13 @@ namespace PirateCrew.SceneArtBake
             float bottomY = IslandBottomWorldY(grid, clusterIndex, s);
             float tipY = bottomY - Mathf.Max(0.1f, s.UndersideTaperDepth);
 
-            // 簇包络（格）→ 世界（1 格 = LevelGeometry.SampleCellSize 单位）。
+            // 簇包络（格）→ 世界（1 格 = LevelGeometry.SampleCellSize 米）。
             float x0 = LevelGeometry.TileToWorld(cluster.X0), x1 = LevelGeometry.TileToWorld(cluster.X1 + 1);
             float z0 = LevelGeometry.TileToWorld(cluster.Z0), z1 = LevelGeometry.TileToWorld(cluster.Z1 + 1);
 
             if (cluster.Kind == PlatformClusterKind.Ship)
             {
-                // 船体：矩形船壳是对的（船就是一整艘船），只是不再从基础地面起算，
+                // 船体：矩形船壳是对的（船就是一整艘船），只是不从基础地面起算，
                 // 而是从岛底平面起算（上面那段厚度由单格壳侧壁负责）。
                 AddShipHullUnderside(b, x0, x1, z0, z1, bottomY, tipY, clusterIndex);
             }
@@ -648,7 +644,7 @@ namespace PirateCrew.SceneArtBake
             }
 
             // 水线暗部环：只在岛底真的入水时画（从台顶下缘罩到水面之下），
-            // 把"平台底部悬空"的缝隙收口，读作"入水的接触暗部"（r2 诊断问题 3）。
+            // 把"平台底部悬空"的缝隙收口，读作"入水的接触暗部"。
             if (bottomY < LevelGeometry.WaterSurfaceY + 0.1f)
             {
                 AddWaterlineBand(b, x0, x1, z0, z1,
@@ -657,7 +653,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// **贴岛形轮廓**的收形锥（空岛 / 梯田岛）：取岛缘的每一条格边作为轮廓环 0，
+        /// **贴岛形轮廓**的收形锥（梯田岛）：取岛缘的每一条格边作为轮廓环 0，
         /// 再朝岛心逐环缩放（<see cref="IslandShellSettings.UndersideRings"/> 环）到锥尖。
         ///
         /// 【为什么用"轮廓环 + 逐环缩放"而不是"逐格小锥"】逐格锥会在相邻格之间留下裂缝
@@ -697,7 +693,7 @@ namespace PirateCrew.SceneArtBake
             if (cells <= 0)
                 return;
 
-            // 钟乳 / 垂藤：3-5 根细锥从岛底不同 xz 垂到不同深度（保留 r2 修复的细节层）。
+            // 钟乳 / 垂藤：3-5 根细锥从岛底不同 xz 垂到不同深度（保留细节层）。
             float halfX = LevelGeometry.TileToWorld(Mathf.Max(0.5f, (cluster.X1 - cluster.X0 + 1) * 0.5f));
             float halfZ = LevelGeometry.TileToWorld(Mathf.Max(0.5f, (cluster.Z1 - cluster.Z0 + 1) * 0.5f));
             int drips = 3 + (int)(SceneArtHash.Hash01(clusterIndex, 5, 23) * 3f);
@@ -762,7 +758,7 @@ namespace PirateCrew.SceneArtBake
             // 末环封底：<see cref="IslandShellSettings.UndersideTipRatio"/> > 0 时末环不塌缩到点
             // （上面"收到一点"的三角形收口不走），岛底会留一圈环形洞——对每条岛缘边的末环段
             // 补一个法线朝下的扇面三角（扇心 = 锥尖轴心；相邻缘边共享缩放后的格角点，
-            // 逐边扇形拼成整圈封底，与 FloatingIslandComposer 收锥 AddFan(…, Vector3.down) 同口径）。
+            // 逐边扇形拼成整圈封底，与收锥时法线朝下的填锥同口径）。
             if (tipRatio > 1e-4f)
             {
                 Vector3 tipA = new Vector3(cx + (ax - cx) * tipRatio, tipY, cz + (az - cz) * tipRatio);
@@ -810,7 +806,7 @@ namespace PirateCrew.SceneArtBake
         /// <summary>
         /// 水线暗部环（竖直薄带，绕簇包络矩形一圈）：顶 <paramref name="topY"/>、底
         /// <paramref name="bottomY"/>，向内缩 <paramref name="inset"/> 避免与地块壳外壁 z-fight。
-        /// 【提案/待定】尺寸为 AI 取值，意图是"平台入水处一圈窄暗部"（r2 诊断问题 3）。
+        /// 【提案/待定】尺寸为 AI 取值，意图是"平台入水处一圈窄暗部"。
         /// </summary>
         public static void AddWaterlineBand(MeshBuffers b, float x0, float x1, float z0, float z1,
             float topY, float bottomY, float inset)
@@ -832,31 +828,30 @@ namespace PirateCrew.SceneArtBake
                 new Vector3(ax1, bottomY, az1), new Vector3(ax1, bottomY, az0), new Vector3(1f, 0f, 0f));
         }
 
-        // ---- 水线泡沫碎斑参数（【AI 提案：r5 泡沫碎斑化】）----
-        // r4 诊断：簇级 AddWaterlineFoam 是"连续、等宽、纯色"的环，45° 相机下读成
-        // 混凝土跑道/跑道白线（sea-shore 横切面灰白带 std≈1.3、像素数 r3→r4 完全未变）。
-        // 现改为与 AddRingStripAlongX/Z 同款的"分段 + 确定性开缺 + 带宽扰动 + 内外缘抖动"。
-        /// <summary>每段泡沫的长度下限（世界单位）。</summary>
-        const float FoamSegmentMin = 1.2f;      // 距离类 ×2
-        /// <summary>每段泡沫的长度上限（世界单位）。</summary>
-        const float FoamSegmentMax = 2.4f;      // 距离类 ×2
+        // ---- 水线泡沫碎斑参数（【AI 提案】）----
+        // "连续、等宽、纯色"的簇级水线泡沫在 45° 相机下会读成
+        // 混凝土跑道/跑道白线；故取与 AddRingStripAlongX/Z 同款的"分段 + 确定性开缺 + 带宽扰动 + 内外缘抖动"。
+        /// <summary>每段泡沫的长度下限（米）。</summary>
+        const float FoamSegmentMin = 1.2f;
+        /// <summary>每段泡沫的长度上限（米）。</summary>
+        const float FoamSegmentMax = 2.4f;
         /// <summary>段保留率（≈55%，其余开缺）——泡沫本来就该断续。</summary>
         const float FoamKeepRatio = 0.55f;
-        /// <summary>单段带宽下限（世界单位）。</summary>
-        const float FoamBandWidthMin = 0.16f;   // 距离类 ×2
-        /// <summary>单段带宽上限（世界单位）。</summary>
-        const float FoamBandWidthMax = 0.84f;   // 距离类 ×2
-        /// <summary>泡沫内外缘沿法线的抖动幅度（世界单位）。</summary>
-        const float FoamEdgeJitter = 0.20f;     // 距离类 ×2
+        /// <summary>单段带宽下限（米）。</summary>
+        const float FoamBandWidthMin = 0.16f;
+        /// <summary>单段带宽上限（米）。</summary>
+        const float FoamBandWidthMax = 0.84f;
+        /// <summary>泡沫内外缘沿法线的抖动幅度（米）。</summary>
+        const float FoamEdgeJitter = 0.20f;
 
         /// <summary>
         /// 水线细泡沫线（水平薄带，绕簇包络一圈）：从包络外 <paramref name="innerGap"/> 起、
         /// 到 <paramref name="outerGap"/> 为止的名义带宽内铺贴（场景文档 §5.3 泡沫环宽
         /// 0.4-1.2 的下限再做窄化，作为"平台入水"的浪沫）。【提案/待定】
         ///
-        /// 【r5 碎斑化】不再是四条等宽实心直带，而是沿边分段铺贴：逐段按确定性哈希
-        /// **开缺**（保留 ≈55%）、**带宽在 0.08-0.42 间扰动**、**内外缘各 ±0.1 抖动**、
-        /// 段长 0.6-1.2 → 读作"浪沫碎斑贴岸"而非连续条。所有顶点仍严格在
+        /// 【碎斑化】沿边分段铺贴，不是四条等宽实心直带：逐段按确定性哈希
+        /// **开缺**（保留 ≈55%）、**带宽在 0.16-0.84 m 间扰动**、**内外缘各 ±0.20 m 抖动**、
+        /// 段长 1.2-2.4 m → 读作"浪沫碎斑贴岸"而非连续条。所有顶点仍严格在
         /// <paramref name="y"/>（水平带），且都在包络之外（<c>innerGap ≥ 0</c>，不进平台可玩区）。
         /// </summary>
         public static void AddWaterlineFoam(MeshBuffers b, float x0, float x1, float z0, float z1,
@@ -875,7 +870,7 @@ namespace PirateCrew.SceneArtBake
             if (b == null || outerGap <= innerGap)
                 return;
 
-            float ex = 1.2f;   // 角部外延，避免四条带在角上留缝（距离类 ×2）
+            float ex = 1.2f;   // 角部外延，避免四条带在角上留缝
 
             // 北(-Z) / 南(+Z)
             AddWaterlineFoamStrip(b, x0 - ex, x1 + ex, z0, -1f, innerGap, y, true, salt + 61);
@@ -886,7 +881,7 @@ namespace PirateCrew.SceneArtBake
         }
 
         /// <summary>
-        /// 单边泡沫带：沿边按 0.6-1.2 的段长逐段推进，逐段开缺（保留 ≈<see cref="FoamKeepRatio"/>）、
+        /// 单边泡沫带：沿边按 1.2-2.4 m 的段长逐段推进，逐段开缺（保留 ≈<see cref="FoamKeepRatio"/>）、
         /// 带宽扰动（<see cref="FoamBandWidthMin"/>-<see cref="FoamBandWidthMax"/>）、内外缘 ±<see cref="FoamEdgeJitter"/>。
         /// <paramref name="outwardSign"/>：由包络指向水的方向（北/西 = -1，南/东 = +1）；
         /// 偏移量恒为正 → 顶点始终在包络之外。段间端点由同一哈希派生，连续保留的段不会裂开。
@@ -941,34 +936,33 @@ namespace PirateCrew.SceneArtBake
             }
         }
 
-        // ---- 湿沙暗带参数（【AI 提案：r5】）----
+        // ---- 湿沙暗带参数（【AI 提案】）----
         /// <summary>湿沙暗带陆侧（靠平台）相对水面的抬高 → y = WaterSurfaceY+0.09。</summary>
-        const float WetSandLandRise = 0.18f;    // 距离类 ×2
+        const float WetSandLandRise = 0.18f;
         /// <summary>湿沙暗带水侧（靠外）相对水面的抬高 → y = WaterSurfaceY+0.06。</summary>
-        const float WetSandSeaRise = 0.12f;     // 距离类 ×2
+        const float WetSandSeaRise = 0.12f;
         /// <summary>湿沙暗带内侧相对包络的名义外扩（0.0 = 贴包络）。</summary>
         const float WetSandInnerOffset = 0.0f;
-        /// <summary>湿沙暗带内侧外扩的抖动幅度（世界单位）。</summary>
-        const float WetSandInnerJitter = 0.06f; // 距离类 ×2
-        /// <summary>湿沙暗带外侧名义外扩（包络外 0.0-0.25 的中值）。</summary>
-        const float WetSandOuterOffset = 0.40f; // 距离类 ×2
-        /// <summary>外侧外扩的抖动幅度（世界单位）→ 实际落在 0.15-0.25。</summary>
-        const float WetSandOuterJitter = 0.10f; // 距离类 ×2
+        /// <summary>湿沙暗带内侧外扩的抖动幅度（米）。</summary>
+        const float WetSandInnerJitter = 0.06f;
+        /// <summary>湿沙暗带外侧名义外扩（±<see cref="WetSandOuterJitter"/> 抖动）。</summary>
+        const float WetSandOuterOffset = 0.40f;
+        /// <summary>外侧外扩的抖动幅度（米）→ 实际落在 0.30-0.50。</summary>
+        const float WetSandOuterJitter = 0.10f;
         /// <summary>湿沙带段保留率（湿沙是连续潮区，只做轻微开缺打断"跑道"读感）。</summary>
         const float WetSandKeepRatio = 0.78f;
 
         /// <summary>
         /// 湿沙暗带（绕簇包络一圈的近水平浅滩）：以比平台材质暗的湿沙
         /// （写进 <c>SandWet</c> 组复用湿沙材质）铺在**渲染水面之上、泡沫陆侧**，
-        /// 陆缘 y = <paramref name="waterY"/>+<see cref="WetSandLandRise"/>（-0.11）、
-        /// 水缘 y = <paramref name="waterY"/>+<see cref="WetSandSeaRise"/>（-0.14），
-        /// 外侧水平外扩 0.15-0.25 并随位置抖动；段长 0.6-1.2、保留 ≈78%。【提案/待定：r5】
+        /// 陆缘 y = <paramref name="waterY"/>+<see cref="WetSandLandRise"/>（-0.22）、
+        /// 水缘 y = <paramref name="waterY"/>+<see cref="WetSandSeaRise"/>（-0.28），
+        /// 外侧水平外扩 0.30-0.50 m 并随位置抖动；段长 1.2-2.4 m、保留 ≈78%。【提案/待定】
         ///
         /// 【为什么是"贴水面的浅滩"而不是爬到平台顶的斜坡】两条硬约束把带子夹在水面附近：
-        ///   · 水立方体细分网格的顶面在 <c>WaterSurfaceY+0.05 = -0.15</c>（见本文件泡沫注释），
-        ///     低于它会被水面盖住、看不见；
-        ///   · 任务约束"顶点 y 不得超过 <c>WaterSurfaceY+0.1 = -0.1</c>"（避免挡弹道/被当掩体）。
-        /// 所以湿沙带只能落在 y ∈ [-0.15, -0.1] 的窄窗口里；取 <c>-0.14..-0.11</c>。
+        ///   · 湿沙带必须高于水立方体细分网格的顶面，否则会被水面盖住、看不见；
+        ///   · 湿沙带顶点 y 不得超过任务约束的上限（避免挡弹道/被当掩体）。
+        /// 所以湿沙带只能落在水面顶面与上限之间的窄窗口里。
         /// 它贴在平台包络外沿、泡沫内侧，与泡沫/水面拼成
         /// 「沙 → 暗湿沙 → 泡沫（断续）→ 水」四段过渡（场景设计 §3.3 判据）。
         /// </summary>
@@ -1047,7 +1041,7 @@ namespace PirateCrew.SceneArtBake
             float topY, float bottomY, int seed)
         {
             float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
-            float inset = 0.12f;      // 距离类 ×2
+            float inset = 0.12f;
 
             Vector3 tl = new Vector3(x0 + inset, topY, z1 - inset);   // -X,+Z
             Vector3 tr = new Vector3(x1 - inset, topY, z1 - inset);   // +X,+Z
@@ -1073,16 +1067,15 @@ namespace PirateCrew.SceneArtBake
 
             // 水线木带：只铺 **+Z 一舷**顶缘的薄条（暗木，强化侧板分层）；
             // -Z 舷没有对应件，别按"沿两舷一圈"理解。
-            float bandY = topY - 0.32f;   // 距离类 ×2
+            float bandY = topY - 0.32f;
             b.AddQuad(
                 new Vector3(x0 + inset, topY, z1 - inset), new Vector3(x1 - inset, topY, z1 - inset),
                 new Vector3(x1 - inset, bandY, z1 - inset + 0.04f), new Vector3(x0 + inset, bandY, z1 - inset + 0.04f),
                 new Vector3(0f, 0.4f, 1f));
         }
 
-        // 【已删除的旧实现】AddIslandConeUnderside / AddTerraceRockUnderside：
-        // 两者都是"矩形包络的圆台/台锥"（AddFrustum 外接椭圆），与不规则岛形轮廓对不上
-        // （四角悬空）、也没有"厚底"可言。2026-09-14 起统一走 AddIslandTaperUnderside
-        // 的"岛缘轮廓环逐环缩放"，不要再写回矩形包络的锥。
+        // 底部收形统一走 AddIslandTaperUnderside 的"岛缘轮廓环逐环缩放"：
+        // 矩形包络的锥（AddFrustum 外接椭圆）与不规则岛形轮廓对不上
+        // （四角悬空）、也没有"厚底"可言，不要再写回矩形包络的锥。
     }
 }

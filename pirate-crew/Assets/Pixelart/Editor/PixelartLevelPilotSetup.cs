@@ -12,59 +12,51 @@ using PirateCrew.EditorTools.BuildSystem;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **三个关卡各自一个像素化试点场景**的装配（一次跑完；也是 README 宣传图的成图入口）。
+    /// **可玩关卡各自一个像素化试点场景**的装配（一次跑完；也是 README 宣传图的成图入口）。
+    /// 只遍历取景表的可玩段（1–99）；美术试点（201–299 的化工厂三版）由各自的装配器负责，
+    /// 本文件不碰那些场景。
     ///
-    /// 【为什么一族多场景而不是一个】每个场景的**内容与构图都不一样**（云场在天上、
-    /// 空岛是一座 13 米高的岛），把它们塞进一个场景就得靠开关切换——那是"折叠态契约"最忌讳的状态
-    /// （场景里出现按关卡参数变化的可见性）。改成"一关一场景"，每个场景都是一份**静态、可单独打开、
-    /// 可单独出图**的内容，装配脚本是唯一的作者。
+    /// 【为什么一族多场景而不是一个】每个场景的**内容与构图都不一样**，把它们塞进一个场景
+    /// 就得靠开关切换——那是"折叠态契约"最忌讳的状态（场景里出现按关卡参数变化的可见性）。
+    /// 改成"一关一场景"，每个场景都是一份**静态、可单独打开、可单独出图**的内容，
+    /// 装配脚本是唯一的作者。
     ///
     /// 【内容逐条来自哪（一条都不自己编）】
     /// <list type="bullet">
-    ///   <item>烘焙陈设（云场 / 岛壳 / 落水危险虚线）：摆位读关卡资产的摆位表
+    ///   <item>烘焙陈设（云场等件）：摆位读关卡资产的摆位表
     ///         （<see cref="ShowcaseLevels.BakedPlacements"/>），与主战斗场景 <c>RuntimeSceneArt</c>
     ///         读的是同一张表；</item>
-    ///   <item>第 2 关的空岛**没有烘焙件**（它由 `FloatingIslandShowcaseMenu.Place` 程序化合成进场景），
-    ///         故这里调用同一个入口合成，摆位沿用 `PlaceIntoBattleCenter` 的 (20, 13.3, 15)；</item>
     ///   <item>单位：格坐标与阵营读关卡资产的出生表（`units`），站位高度用逻辑高度场的
     ///         <c>SurfaceWorldY</c>（与 <c>BattleTerrainView</c> 同一口径）；</item>
     ///   <item>镜头口径在 <see cref="PixelartLevelScene"/>（本文件不写任何机位数字）。</item>
     /// </list>
     ///
-    /// 【海面是替身，如实标注】关卡的活水面（OceanRig）是自带 shader 的运行时系统，不在本路径的
-    /// 材质口径里；三个场景都用一块**同高度（<c>LevelGeometry.WaterSurfaceY</c> = −0.4）的平色海面**占位。
+    /// 【海面是替身，如实标注】试点场景的海面不在本路径的
+    /// 材质口径里；每个场景都用一块**同高度（<c>LevelGeometry.WaterSurfaceY</c> = −0.4）的平色海面**占位。
     /// 它只影响观感的丰富度，不影响"场地 / 单位 / 构图"这三件要判的事。
     ///
-    /// 【材质】第 1 关手写映射（云的两档色取自关卡槽位色）；有岛体的关卡其岛体有十几个材质槽，
-    /// 走**派生档**（`PixelartStageKit.EnsureDerivedMaterial`：从关卡自己的材质取色），
-    /// 每个材质一行日志说清派生关系，收尾由 `AssertObjectShaderOnly` 兜底。
+    /// 【材质】第 1 关手写映射（云的两档色取自关卡槽位色）；收尾由 `AssertObjectShaderOnly` 兜底。
     ///
     /// 入口：菜单 <c>PirateCrew/Pixelart/烘焙关卡试点场景</c>；
     /// 无头 <c>-executeMethod PirateCrew.EditorTools.PixelartLevelPilotSetup.BuildAll</c>
-    /// （单关调试用 <c>BuildLevel1/2</c>）。
+    /// （单关调试用 <c>BuildLevel1</c>）。
     /// </summary>
     public static class PixelartLevelPilotSetup
     {
         const string LogTag = "[PixelartLevelPilotSetup]";
 
-        // ---- 内容件（与 SceneArtBaker 的产物路径一致）----
-        const string CloudFieldPrefabPath = "Assets/Art/Models/SceneKit/CloudField.prefab";
-
         /// <summary>海面替身尺寸：Plane 图元 10×10 × 16 = 160×160（与试点场景同量级）。</summary>
         const float SeaPlaneScale = 16f;
 
-        /// <summary>第 2 关空岛的根位置（= `FloatingIslandShowcaseMenu.PlaceIntoBattleCenter` 的取值）。</summary>
-        static readonly Vector3 IslandRootPosition = new Vector3(20f, 13.3f, 15f);
-
-        /// <summary>第 2 关空岛根名（`FloatingIslandScenePlan.RootName` 的镜像，仅用于日志核对）。</summary>
-        const string IslandRootName = "FloatingIslandShowcase";
-
         const string SeaMaterialName = "PixelartLevel_Sea";
+
+        /// <summary>第 1 关试点用的云场件（旧的 11 朵云 prefab）。</summary>
+        const string CloudFieldPrefabPath = "Assets/Art/Models/SceneKit/CloudField.prefab";
 
         [MenuItem("PirateCrew/Pixelart/烘焙关卡试点场景")]
         public static void BuildAll()
         {
-            PixelartLevelScene.View[] views = PixelartLevelScene.All;
+            PixelartLevelScene.View[] views = PixelartLevelScene.Playable;
             int ok = 0;
             for (int i = 0; i < views.Length; i++)
             {
@@ -80,13 +72,12 @@ namespace PirateCrew.EditorTools
         // ---- 单关入口（batchmode 调试用；菜单只留 BuildAll）----
 
         public static void BuildLevel1() => BuildSingle(1);
-        public static void BuildLevel2() => BuildSingle(2);
 
         static void BuildSingle(int levelNumber)
         {
-            if (!PixelartLevelScene.TryGet(levelNumber, out PixelartLevelScene.View view))
+            if (!PixelartLevelScene.TryGetPlayable(levelNumber, out PixelartLevelScene.View view))
             {
-                Debug.LogError(LogTag + " 取景表里没有关卡 " + levelNumber + "。");
+                Debug.LogError(LogTag + " 可玩关卡段里没有关卡 " + levelNumber + " 的试点行。");
                 return;
             }
 
@@ -125,23 +116,13 @@ namespace PirateCrew.EditorTools
                 PixelartStageKit.Hex("2E5F84"), 2f, outlinePixels: 0f);
 
             var materialMap = new Dictionary<string, Material>();
-            bool deriveMissing = false;
 
-            if (level == 1)
-            {
-                // 云场只有两档槽位色（`LowpolyStageBuilder.ColorOf`：暖白 #FFF2DB / 淡金 #FFD98F），
-                // 手写映射保证"云还是那朵云的颜色"。
-                materialMap["Lowpoly_CloudWarmWhite"] = PixelartStageKit.EnsureMaterial(
-                    "PixelartLevel_CloudWarmWhite", PixelartStageKit.Hex("FFF2DB"), 3f);
-                materialMap["Lowpoly_CloudPaleGold"] = PixelartStageKit.EnsureMaterial(
-                    "PixelartLevel_CloudPaleGold", PixelartStageKit.Hex("FFD98F"), 3f);
-            }
-            else
-            {
-                // 空岛与化工厂两关的岛体/场地有十几个材质槽（岩三档/草三档/土/石/木/水/沫/云/晶/光/旗），
-                // 逐个手挑色号既慢又会让"岛还是那座岛的颜色"失去保证 ⇒ 走派生档（见类头）。
-                deriveMissing = true;
-            }
+            // 云场件只有两档槽位色（暖白 #FFF2DB / 淡金 #FFD98F），手写映射保证"云还是那朵云的颜色"。
+            // 映射键是材质名，必须与 PrefabPathFor 取到的件 prefab 上的材质名一致（不一致会逐 renderer 报错）。
+            materialMap["Lowpoly_CloudWarmWhite"] = PixelartStageKit.EnsureMaterial(
+                "PixelartLevel_CloudWarmWhite", PixelartStageKit.Hex("FFF2DB"), 3f);
+            materialMap["Lowpoly_CloudPaleGold"] = PixelartStageKit.EnsureMaterial(
+                "PixelartLevel_CloudPaleGold", PixelartStageKit.Hex("FFD98F"), 3f);
 
             Material crewRed = PixelartStageKit.CrewRed();
             Material crewBlue = PixelartStageKit.CrewBlue();
@@ -149,7 +130,7 @@ namespace PirateCrew.EditorTools
 
             var root = new GameObject("PixelartLevel" + level);
 
-            // 本关的**主内容件**（云场 / 岛壳 / 空岛），供构图断言核对"镜头确实对着内容"。
+            // 本关的**主内容件**（云场），供构图断言核对"镜头确实对着内容"。
             GameObject content = null;
 
             // ---------------- 海面（同高度替身，见类头）----------------
@@ -160,34 +141,13 @@ namespace PirateCrew.EditorTools
             seaMesh.transform.localScale = new Vector3(SeaPlaneScale, 1f, SeaPlaneScale);
 
             // ---------------- 关卡内容 ----------------
-            if (level == 2)
-            {
-                // 空岛没有烘焙件：调同一个合成入口（`Place` 幂等、资产就地覆写），
-                // 摆位照抄 `PlaceIntoBattleCenter`。
-                GameObject island = FloatingIslandShowcaseMenu.Place(null);
-                if (island == null)
-                {
-                    Debug.LogError(LogTag + " 空岛合成失败（FloatingIslandShowcaseMenu.Place 返回空）——"
-                        + "关卡 2 场景没有地面。");
-                    return false;
-                }
-
-                island.name = IslandRootName;
-                // 【必须挂进本场景的根】：不挂的话它是一条**独立根**——构图断言里的内容包围盒
-                // 是按 `root` 子树统计的，独立根会被漏掉，于是"镜头对着内容吗"这条断言等于没查。
-                island.transform.SetParent(root.transform, true);
-                island.transform.position = IslandRootPosition;
-                PixelartStageKit.SwapMaterials(island, materialMap, LogTag, deriveMissing: true);
-                content = island;
-            }
-
             for (int i = 0; i < placements.Count; i++)
             {
                 ShowcasePiecePlacement placement = placements[i];
-                string prefabPath = PrefabPathFor(placement.Piece);
+                string prefabPath = PrefabPathFor(placement.PieceId);
                 if (prefabPath == null)
                 {
-                    Debug.LogWarning(LogTag + " 关卡 " + level + " 未登记烘焙件 " + placement.Piece
+                    Debug.LogWarning(LogTag + " 关卡 " + level + " 未登记烘焙件 " + placement.PieceId
                         + "（" + placement.InstanceName + "）——该件不摆。");
                     continue;
                 }
@@ -196,7 +156,7 @@ namespace PirateCrew.EditorTools
                 if (prefab == null)
                 {
                     Debug.LogError(LogTag + " 找不到烘焙件 prefab " + prefabPath
-                        + "（跑一次 PirateCrew/烘焙/样板场景件 吗？）——" + placement.InstanceName + " 未摆入。");
+                        + "——" + placement.InstanceName + " 未摆入。");
                     continue;
                 }
 
@@ -207,7 +167,7 @@ namespace PirateCrew.EditorTools
                 instance.transform.position = placement.Position;
                 instance.transform.rotation = Quaternion.Euler(0f, placement.YawDegrees, 0f);
 
-                PixelartStageKit.SwapMaterials(instance, materialMap, LogTag, deriveMissing);
+                PixelartStageKit.SwapMaterials(instance, materialMap, LogTag, deriveMissing: false);
 
                 if (content == null)
                     content = instance;
@@ -263,8 +223,8 @@ namespace PirateCrew.EditorTools
 
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
-            // 参考画布下的取景（运行时由 rig 按 worldPerPixel × 艺术像素数重算，分辨率越高范围越大）。
-            camera.orthographicSize = view.WideVisibleMeters * 0.5f;
+            // 参考画布下的取景（运行时由 rig 按画布高 × 1/36 米重算 = 可见 15 米）。
+            camera.orthographicSize = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 300f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -273,7 +233,6 @@ namespace PirateCrew.EditorTools
 
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
-            rig.worldPerPixel = PixelartLevelScene.WorldPerPixel(view.WideVisibleMeters);
             rig.sun = sun;
 
             AssertFraming(view, payload, content, root.transform);
@@ -292,11 +251,16 @@ namespace PirateCrew.EditorTools
             return true;
         }
 
-        static string PrefabPathFor(ShowcasePieceId piece)
+        /// <summary>
+        /// 试点件的固定路径。**这里有意不走套件清单**：试点场景的硬门禁要求全场景 renderer 都是物体
+        /// shader、海面用替身平面，而现役套件带水面 / 海床 / 水下生物的专用 shader，接进来门禁必红。
+        /// 所以试点仍摆旧的云场件；这条试点线与现役关卡件已脱节，去留待裁。
+        /// </summary>
+        static string PrefabPathFor(int pieceId)
         {
-            switch (piece)
+            switch (pieceId)
             {
-                case ShowcasePieceId.CloudField: return CloudFieldPrefabPath;
+                case (int)ShowcasePieceId.CloudField: return CloudFieldPrefabPath;
                 default: return null;
             }
         }
@@ -373,19 +337,19 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 站位不变式：每个出生点在**可见几何**上真的踩得到东西。
         ///
-        /// 【为什么用射线查而不是只查高度场】高度场是逻辑栅格，场地是另一份几何（云场/岛壳/空岛各由
+        /// 【为什么用射线查而不是只查高度场】高度场是逻辑栅格，场地是另一份几何（云场/岛壳各由
         /// 不同管线产出）。"逻辑上实心、可见几何上没有那一块"出图后的表现是"角色悬空站在场地外"，
         /// 很容易被当成渲染问题查半天；这里直接对碰撞体打一条向下的射线验一遍。
         ///
-        /// 【Δy 报警不是装饰】高度场给的高度与几何面不一致（例如第 2 关的岛面与 28×0.5 的栅格差
-        /// 零点几米）时，角色会悬空或陷进去——那是**关卡数据问题**，该报出来而不是悄悄贴到几何上。
+        /// 【Δy 报警不是装饰】高度场给的高度与几何面不一致时，角色会悬空或陷进去——
+        /// 那是**关卡数据问题**，该报出来而不是悄悄贴到几何上。
         /// 全 miss 则更像"编辑器批处理下物理查询不可用"，与"几何对不上"分开报。
         /// </summary>
         static void AssertCrewsStandOnGround(PixelartLevelScene.View view, LevelAssetPayload payload,
             HeightfieldGrid grid, Transform sceneRoot)
         {
             // 【先看这一关的内容有没有碰撞体】云场件每朵云带双 BoxCollider（可查），
-            // 合并出的岛壳网格**没有任何碰撞体**（纯渲染壳，碰撞由逻辑高度场/隐形方块负责）。
+            // 纯渲染壳（如合并网格）没有任何碰撞体（碰撞由逻辑高度场/隐形方块负责）。
             // 没有碰撞体时射线必然全 miss——那是"本件查不了"，不是"内容有问题"，
             // 混在一起报会把一次查询能力的限制伪装成内容缺陷（上一轮就这么误报过一关）。
             int colliders = sceneRoot.GetComponentsInChildren<Collider>(true).Length;

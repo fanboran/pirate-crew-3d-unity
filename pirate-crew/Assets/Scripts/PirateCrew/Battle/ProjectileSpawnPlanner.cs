@@ -56,7 +56,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 兼容旧调用形的转发重载。<paramref name="stats"/> 无消费者（抛掷不按武器分叉）——
-        /// 迁移调用点后删除（B14 转交：现役调用点 <c>BattleController.SpawnWeaponProjectiles</c>）。
+        /// 迁移调用点后删除（现役调用点 <c>BattleController.SpawnWeaponProjectiles</c>）。
         /// </summary>
         public static IReadOnlyList<ProjectileSpawn> Plan(
             WeaponStats stats, Vector3 originWorld, Vector3 velocity)

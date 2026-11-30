@@ -6,14 +6,12 @@ using UnityEngine;
 namespace PirateCrew.Battle.Tests
 {
     /// <summary>
-    /// <see cref="WeaponProjectile"/> 纯函数口径测试（B9 审计回填，49dc3288 误删后按当前生产代码适配）。
+    /// <see cref="WeaponProjectile"/> 纯函数口径测试。
     ///
-    /// 【适配说明】原文件的「火焰击退方位轴投影」（FlameKnockbackWorldDelta）已随武器系统
-    /// 空壳化删除（sweepingFlame 机制退役），无对应生产代码可断言；现生产代码的 Flash 帧口径
-    /// 纯函数是 <see cref="WeaponProjectile.FlashRestComponents"/>（世界速度 → Flash (vx, vy)），
-    /// 本文件承载它的全部口径断言（原寄生在 ProjectileTriggerRulesTests 里，按文件名语义归位）。
-    /// 逐帧计数的 FixedUpdate 化属结构性修复（Update/FixedUpdate 的迁移无法在 EditMode 断言），
-    /// 其数值口径由各 *Rules 测试钉住。
+    /// 【口径】Flash 帧口径的纯函数是 <see cref="WeaponProjectile.FlashRestComponents"/>
+    /// （世界速度 → Flash (vx, vy)），本文件承载它的全部口径断言。
+    /// 逐帧计数在 FixedUpdate 里跑，EditMode 无法断言其调用时序，
+    /// 数值口径由各 *Rules 测试钉住。
     /// </summary>
     [TestFixture]
     public class WeaponProjectileFlashFrameTests

@@ -26,9 +26,7 @@ namespace PirateCrew.ArtReview
     ///
     /// 【机位镜像铁律】<see cref="BuildShots"/> 是编辑器侧 <c>PlayerArtCapture</c> 的机位清单
     /// （Editor 程序集不能被运行时引用），**逐机位手抄**自 <c>Assets/Editor/ArtReviewShots.cs</c>。
-    /// 改任一侧的 Offset / Fov / 瞄准点 / 顺序，都必须同步另一侧，否则出厂机位与编辑器评审图会对不上
-    /// （教训：r3 出厂 battle-45/hud-fullscreen 的 Offset 仍停在旧距离 18 的 (0,12.73,12.73)，
-    /// 而游戏相机已改距离 15，导致出厂机位单位只有 21px）。
+    /// 改任一侧的 Offset / Fov / 瞄准点 / 顺序，都必须同步另一侧，否则出厂机位与编辑器评审图会对不上。
     /// </summary>
     public sealed class PlayerArtCapture : MonoBehaviour
     {
@@ -59,7 +57,7 @@ namespace PirateCrew.ArtReview
 
         /// <summary>
         /// 纯 HUD 演示机位（空白背景）：相机 cullingMask=0 + 纯色清屏，画面只剩 HUD 本体——
-        /// 复杂 3D 场景会把 HUD 淹没，观感验收要在"空白窗口"里看（用户 2026-09-19 裁决）。
+        /// 复杂 3D 场景会把 HUD 淹没，观感验收要在"空白窗口"里看。
         /// armed 版带武器面板（复用特写选中）。
         /// </summary>
         const string ShowcaseShotName = "hud-showcase";
@@ -97,16 +95,15 @@ namespace PirateCrew.ArtReview
 
             string outDir = CommandLineOptions.GetValue(ToolFlags.ArtReviewOut);
 
-            // 像素化着色路径（v3 蓝本重写线）试点出图：进 PixelartPilot 场景（见 RunPixelartCapture）。
+            // 像素化着色路径试点出图：进 PixelartPilot 场景（见 RunPixelartCapture）。
             string pixelartOut = CommandLineOptions.GetValue(ToolFlags.PixelartOut);
             if (!string.IsNullOrEmpty(pixelartOut))
             {
                 outDir = pixelartOut;
                 PixelartMode = true;
                 // 【拍哪个场景】默认 `PixelartPilot`（图元几何，验机制）；加 `-pixelartLevel N`
-                // 改拍该关的关卡试点场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
-                // N 取 `PixelartLevelScene` 取景表里的号：样板关 1–4，以及世界图 101–108
-                // （世界图号段有意不连续——1–33 是原版转写关卡号）。
+                // 改拍取景表里第 N 号场景（真实内容，验"这套观感用在真关卡上"，也是宣传图的成图入口）。
+                // N 的号段规则以 `PixelartLevelScene` 为准（可玩关卡号 = 关卡号；美术试点另占号段）。
                 // 两个档共用同一条采集流程与同一个判据脚本，只有场景名/构图中心/档位前缀不同。
                 if (CommandLineOptions.TryGetInt(ToolFlags.PixelartLevel, out int level))
                 {
@@ -118,7 +115,7 @@ namespace PirateCrew.ArtReview
                     else
                     {
                         global::PirateCrew.Core.Log.Error("[PlayerArtCapture] -pixelartLevel " + level
-                            + " 不在取景表里（现存样板关 1–4、世界图 101–108）——回落到关卡 "
+                            + " 不在取景表里（号段规则见 PixelartLevelScene）——回落到关卡 "
                             + PixelartDefaultLevel + "。");
                         if (PixelartLevelScene.TryGet(PixelartDefaultLevel, out PixelartLevelView fallback))
                         {
@@ -146,6 +143,11 @@ namespace PirateCrew.ArtReview
 
                 if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartMotionTime, out float motionTimeArg))
                     PixelartMotionTime = Mathf.Max(0f, motionTimeArg);
+
+                if (CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetX, out float targetX)
+                    && CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetY, out float targetY)
+                    && CommandLineOptions.TryGetFloat(ToolFlags.PixelartTargetZ, out float targetZ))
+                    PixelartTargetOverride = new Vector3(targetX, targetY, targetZ);
             }
 
             // 多关卡出图验收：覆盖 BattleController 的关卡解析（见 ArtReviewCaptureOverride）。
@@ -156,11 +158,11 @@ namespace PirateCrew.ArtReview
 
             // 【相对路径双基准陷阱】`Directory.CreateDirectory` 按**进程 CWD** 解析相对路径，
             // 而 Unity 的 `ScreenCapture` 按**播放器自身的 Data 目录**解析——传相对路径会
-            // "目录建在 A 处、截图写往 B 处"，全部静默丢失（2026-09-28 实测）。入口处统一转绝对。
+            // "目录建在 A 处、截图写往 B 处"，全部静默丢失（实测）。入口处统一转绝对。
             outDir = Path.GetFullPath(outDir);
 
             if (CommandLineOptions.TryGetInt(ToolFlags.ArtReviewLevel, out int levelArg)
-                && levelArg >= 1 && levelArg <= SceneArt.ShowcaseLevels.LastLevel)
+                && global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(levelArg, out _))
             {
                 ArtReviewCaptureOverride.LevelNumber = levelArg;
             }
@@ -190,6 +192,15 @@ namespace PirateCrew.ArtReview
         /// <summary>`-pixelartLevel` 解析出的取景口径（场景名/构图中心/可见米数）。</summary>
         static PixelartLevelView PixelartLevelViewCache { get; set; }
 
+        /// <summary>`-pixelartMotionFrames` 连续抓帧数（0 = 普通出图）。</summary>
+        static int PixelartMotionFrames { get; set; }
+
+        /// <summary>`-pixelartMotionTime`：抓图时机关时间轴所处的秒数（&lt;0 = 不管，按真实游戏时间走）。</summary>
+        static float PixelartMotionTime { get; set; } = -1f;
+
+        /// <summary>`-pixelartTargetX/Y/Z`：机位目标覆盖（null = 用取景表的构图中心）。</summary>
+        static Vector3? PixelartTargetOverride { get; set; }
+
         /// <summary>"本项不覆盖"的哨兵（用 NaN：0 与 -1 都是这些参数的合法取值，不能当哨兵）。</summary>
         const float NoOverride = float.NaN;
 
@@ -201,12 +212,6 @@ namespace PirateCrew.ArtReview
 
         /// <summary>`-pixelartDitherStrength` 覆盖的抖动幅度。</summary>
         static float PixelartDitherStrengthOverride { get; set; } = NoOverride;
-
-        /// <summary>`-pixelartMotionFrames` 连续抓帧数（0 = 普通出图）。</summary>
-        static int PixelartMotionFrames { get; set; }
-
-        /// <summary>`-pixelartMotionTime`：抓图时机关时间轴所处的秒数（&lt;0 = 不管，按真实游戏时间走）。</summary>
-        static float PixelartMotionTime { get; set; } = -1f;
 
         IEnumerator Start()
         {
@@ -260,7 +265,7 @@ namespace PirateCrew.ArtReview
 
             foreach (Shot shot in BuildShots())
             {
-                // 选中态只在特写/武器面板/HUD 演示机位需要（G-1 验收"选中青描边"；HUD 样板要武器面板滑入）；
+                // 选中态只在特写/武器面板/HUD 演示机位需要（G-1 验收选中态的阵营色立方体角框；HUD 样板要武器面板滑入）；
                 // 它带的可视化（脚下标记/描边）会污染其它评审图（r3：单位脚下洋红方块出现在所有机位）
                 // ——故拍特写前才选中，拍完立刻清掉，其余机位保持无选中。
                 if (shot.Name == UnitCloseupShotName || shot.Name == WeaponPanelShotName
@@ -311,7 +316,7 @@ namespace PirateCrew.ArtReview
         }
 
         // ================================================================
-        // 像素化着色路径出图（-pixelartOut）：v3 蓝本重写线的验收出口
+        // 像素化着色路径出图（-pixelartOut）：这条渲染路径的验收出口
         // ================================================================
 
         /// <summary>
@@ -321,32 +326,30 @@ namespace PirateCrew.ArtReview
         /// 【拍的东西分别想回答什么】
         /// <list type="bullet">
         ///   <item><c>pa-wide/mid/close</c>：新路径的基本观感——色带切分位置、档数、暗面亮度、
-        ///         角色与场景的比例（创始人两次纠正的正是这块）；低分辨率格子是否硬（判据量块边长）。</item>
+        ///         角色与场景的比例；低分辨率格子是否硬（判据量块边长）。</item>
         ///   <item><c>pa-mid-bayer / pa-mid-density</c>：抖动两种图案对照（0 = 4×4 Bayer 矩阵 /
-        ///         1 = v3 的 1-bit 密度图案）。</item>
+        ///         1 = 1-bit 密度图案）。</item>
         /// </list>
         ///
-        /// 【机位不再自带俯角】俯角/方位/构图中心/机位距离全部取自
+        /// 【机位不自带俯角】俯角/方位/构图中心/机位距离全部取自
         /// <see cref="global::PirateCrew.Rendering.Pixelart.PixelartPilotScene"/>——本表只给
-        /// 正交 size 与"推进系数"。曾经两边各写一份（场景 35.264°、脚本 30°），
-        /// 那张"30° 对照图"根本不是同一场景的机位，比对结论全是错的。
+        /// 正交 size 与"推进系数"。两边各写一份会让对照图不是同一场景的机位，比对结论全错。
         /// </summary>
         /// <summary>
         /// 试点场景（图元几何）的档位表：宽/中/近三档 + 抖动两范式 + 边缘光 + 降档 A/B。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] PilotShots()
+        static (string name, float zoom, int ditherMode, float ditherStrength)[] PilotShots()
         {
-            return new (string, float, float, int, float)[]
+            return new (string, float, int, float)[]
             {
-                ("pa-wide",        PixelartPilotScene.WideVisibleMeters,  1.0f, -1, 0f),
-                ("pa-mid",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                ("pa-close",       PixelartPilotScene.CloseVisibleMeters, 0.3f, -1, 0f),
-                ("pa-mid-bayer",   PixelartPilotScene.MidVisibleMeters,   0.6f,  0, 0.5f),
-                ("pa-mid-density", PixelartPilotScene.MidVisibleMeters,   0.6f,  1, 1.0f),
-                ("pa-rim",         PixelartPilotScene.MidVisibleMeters,   0.6f, -1, 0f),
-                // 降档 A/B 的对照档保留为同机位重拍（连通域降档已随单链合并删除，两个文件名保留
-                // 供历史对照，画面与 pa-mid 相同）。
-                ("pa-mid-nodowngrade", PixelartPilotScene.MidVisibleMeters, 0.6f, -1, 0f),
+                // 相机只有 15 米一档；名字保留为对照图标签，画面差异只来自材质旋钮。
+                ("pa-wide",        1.0f, -1, 0f),
+                ("pa-mid",         1.0f, -1, 0f),
+                ("pa-close",       1.0f, -1, 0f),
+                ("pa-mid-bayer",   1.0f,  0, 0.5f),
+                ("pa-mid-density", 1.0f,  1, 1.0f),
+                ("pa-rim",         1.0f, -1, 0f),
+                ("pa-mid-nodowngrade", 1.0f, -1, 0f),
             };
         }
 
@@ -357,71 +360,20 @@ namespace PirateCrew.ArtReview
         /// 关卡这张表是**观感裁决 + 宣传图**用的——它只需要回答"整片场地、场地上的
         /// 单位、近处细节"三件事。机制那一层已经在试点场景验过，不在这里重复。
         /// </summary>
-        static (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] LevelShots(
+        static (string name, float zoom, int ditherMode, float ditherStrength)[] LevelShots(
             PixelartLevelView view)
         {
             string p = view.ShotPrefix;
 
-            // 机械标准件示范（90）：只出游戏默认视图（可见 22.5 m / 机位 30 m），一个方向。
-            if (view.LevelNumber == 90)
+            // 相机只有 15 米一档（全项目唯一像素画面）；宽松/近景档位已删除。
+            // 世界图段（101–199）的整图总览也受同一条可见范围约束，不再单独拉远镜头。
+            return new (string, float, int, float)[]
             {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide", view.WideVisibleMeters, 1.0f, -1, 0f),
-                };
-            }
-
-            // 机械机关展示场（91）：独立展示舞台；wide 看整体，close 看倒角/端盖/黑槽细节。
-            // close 是展示场诊断机位，不是游戏战斗镜头。
-            if (view.LevelNumber == 91)
-            {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide",  view.WideVisibleMeters,  1.0f, -1, 0f),
-                    (p + "-close", view.CloseVisibleMeters, 0.6f, -1, 0f),
-                };
-            }
-
-            // 世界图额外一张「整图总览」：可见高度 = 0.85×跨度，整张地图进画面。
-            // 跨度 = 取景表里 Target.x × 2（世界图行的 Target 恒为 (跨度/2, ·, 跨度/2)，见 PixelartLevelScene）。
-            // 【为什么它不算 wide】整图取景下场地只占画面 8~12%、单位缩到 1~2 个艺术像素 ⇒ 看不出观感；
-            // 默认的 wide/mid/close 一律 32/14/7 m（人物为锚，与样板关同尺度，见取景表类头）。
-            if (view.LevelNumber >= 101)
-            {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
-                    (p + "-overview",    view.Target.x * 2f * 0.85f, 1.0f, -1, 0f),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
-                };
-            }
-
-            // 【第 3 关（废弃化工厂）多一张整场总览】本关场地 68×48 m，是样板关竞技场（40×30）的 2.7 倍，
-            // wide 的 32 m 可见高只盖住约三分之一——判"整场观感"不够用。它同时又**没有玩法数据**
-            // （不是可玩关卡，内容是一件手作总装件），不受"人物为锚、横向比观感"那条口径的约束，
-            // 故单开一张：可见高 58 m ≈ 0.85 × 场地长边（68 m），整场地进画面。
-            // 场地尺度出处：tools/blender/scene/chemplant/README.md 的 STAT 实测表。
-            if (view.LevelNumber == 3)
-            {
-                return new (string, float, float, int, float)[]
-                {
-                    (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                    (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                    (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
-                    (p + "-overview",    58f,                     1.0f, -1, 0f),
-                    (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
-                };
-            }
-
-            return new (string, float, float, int, float)[]
-            {
-                (p + "-wide",        view.WideVisibleMeters,  1.0f, -1, 0f),
-                (p + "-mid",         view.MidVisibleMeters,   0.6f, -1, 0f),
-                (p + "-close",       view.CloseVisibleMeters, 0.6f, -1, 0f),
+                (p + "-wide",        1.0f, -1, 0f),
+                (p + "-mid",         1.0f, -1, 0f),
+                (p + "-close",       1.0f, -1, 0f),
                 // 强抖动档：场地是大面积同色块，抖动幅度差异在这里最容易读出来。
-                (p + "-mid-density", view.MidVisibleMeters,   0.6f,  1, 1.0f),
+                (p + "-mid-density", 1.0f,  1, 1.0f),
             };
         }
 
@@ -461,33 +413,33 @@ namespace PirateCrew.ArtReview
             }
 
             // 机位口径取自共享常量（场景装配用的是同一份）——**不是本脚本自己摆的**。
-            Vector3 target = levelMode
-                ? PixelartLevelViewCache.Target
-                : PixelartPilotScene.Target;
+            // `-pixelartTargetX/Y/Z` 只平移看哪儿（单件特写 / 分镜逐件对准），可见范围不变。
+            Vector3 target = PixelartTargetOverride
+                ?? (levelMode ? PixelartLevelViewCache.Target : PixelartPilotScene.Target);
             Vector3 orbitDir = global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDirection(
                 global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.PitchDegrees,
                 // 方位角按关卡行走（未覆盖兜底 45°）——与装配器同一份数据，不两边各写一份。
                 global::PirateCrew.Rendering.Pixelart.PixelartLevelScene.AzimuthFor(PixelartLevelViewCache));
-            // 【机位距离也取自取景表，不再写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
+            // 【机位距离取自取景表，不写死 60】世界图的跨度 150–280 m，60 m 的基准只罩得住
             // 40×30 的样板关：近侧半张图会落到正交相机背后被近平面裁掉（画面"少了半张地图"、无报错）。
-            // 样板关算出来仍是 60 ⇒ 老场景出图逐字节不变（推导见 PixelartLevelScene.CameraDistanceFor）。
+            // 推导见 PixelartLevelScene.CameraDistanceFor。
             float cameraDistance = levelMode
                 ? PixelartLevelScene.CameraDistanceFor(PixelartLevelViewCache)
                 : global::PirateCrew.Rendering.Pixelart.PixelartPilotScene.CameraDistance;
 
             Directory.CreateDirectory(_outDir);
 
-            // (文件名, 可见高度(米), 推进系数, 抖动 -1=不动/0=Bayer 默认/1=Bayer 强档, 抖动幅度)
-            // 【可见高度列】机位按"看得见多少米"给，与屏幕分辨率解耦；rig 会把它换算成
-            // "每艺术像素多少米"，再由艺术像素数（= 屏幕 ÷ 放大倍数）推出正交 size
-            // ⇒ **分辨率越高看到的范围越大**（1080p 宽机位 28m、1440p 同一档 37m）。
-            (string name, float visibleMeters, float zoom, int ditherMode, float ditherStrength)[] shots =
+            // (文件名, 推进系数, 抖动 -1=不动/0=Bayer 默认/1=Bayer 强档, 抖动幅度)
+            // 【取景只有一档】相机可见高度恒为 960×540 画布 × 1/36 米 = 15 米；
+            // 本表只切换抖动/边缘光等材质对照，不再改可见范围或像素档。
+            (string name, float zoom, int ditherMode, float ditherStrength)[] shots =
                 levelMode ? LevelShots(PixelartLevelViewCache) : PilotShots();
 
             // 单位 renderer 的期望条数 = 角色数 × 2（Body + Head）。关卡档从关卡资产读出人数，
             // 不写死数字——某关改了编成而这里没跟，出图会缺人却看不出来。
             int expectedCrews = 2;
-            if (levelMode)
+            // 美术试点行没有关卡资产，人数以该试点场景自己摆的为准，不按关卡资产估。
+            if (levelMode && PixelartLevelViewCache.Kind != PixelartLevelScene.Kind.ArtPilot)
             {
                 expectedCrews = 0;
                 if (global::PirateCrew.Data.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))
@@ -503,17 +455,16 @@ namespace PirateCrew.ArtReview
             // 早期相位（工厂开门、碉堡开门）只能这样抓。
             if (PixelartMotionTime >= 0f)
             {
-                PirateCrew.Rendering.Pixelart.MechDemoMotion.TimeOffset = Time.time - PixelartMotionTime;
+                global::PirateCrew.Rendering.Pixelart.MechDemoMotion.TimeOffset = Time.time - PixelartMotionTime;
                 global::PirateCrew.Core.Log.Info("[PlayerArtCapture] 机关时间轴钉到 "
                     + PixelartMotionTime.ToString("F1") + " s（游戏时间 " + Time.time.ToString("F2") + "）");
                 yield return null;   // 让 Update 按新相位摆好
             }
 
-            // 动态抓帧：固定 wide 机位，按 0.25 s 间隔连拍，用于拼机关循环动画 GIF。
+            // 动态抓帧：默认机位（rig 按 1/36 m 推导的 15 m 可见范围），按 0.25 s 间隔连拍，
+            // 用于拼机关循环动画 GIF。
             if (levelMode && PixelartMotionFrames > 0)
             {
-                rig.worldPerPixel = PixelartPilotScene.WorldPerPixel(
-                    PixelartLevelViewCache.WideVisibleMeters);
                 cam.transform.position = target + orbitDir * cameraDistance;
                 cam.transform.LookAt(target);
                 SetPixelartDither(-1, 0f);
@@ -544,13 +495,9 @@ namespace PirateCrew.ArtReview
 
             foreach (var shot in shots)
             {
-                // 机位 = 改"每艺术像素多少米"（正交 size 由 rig 按它乘艺术像素数推出）。
-                // 所有档都对着取景表里的构图中心（场地上有内容的位置）。
+                // 所有档都对着取景表里的构图中心（场地上有内容的位置）；相机距离不动
+                // （正交下距离只影响裁剪，可见高度由 rig 的 15 米口径决定）。
                 Vector3 shotTarget = target;
-
-                // 取景口径 = 可见米数 ÷ 艺术画布高（画布高 = 屏幕高 ÷ 项目固定档位 2）。
-                // 与 `PixelartPilotScene.WorldPerPixel` 同值（1080 ÷ 2 = 540 参考高）。
-                rig.worldPerPixel = PixelartPilotScene.WorldPerPixel(shot.visibleMeters);
                 cam.transform.position = shotTarget + orbitDir * (cameraDistance * shot.zoom);
                 cam.transform.LookAt(shotTarget);
 
@@ -559,12 +506,10 @@ namespace PirateCrew.ArtReview
                 else
                     SetPixelartDither(-1, 0f);   // 显式清 MPB：否则上一张的抖动档会延续到本张
 
-                // 试点档的边缘光只在 `pa-rim` 拨亮、其余档显式关（通路验证）；
-                // 关卡档保留材质资产自身的 `_RimLightColor`——机械场景只给金属/玻璃槽开，
-                // 这里若统一拨 0 会把场景登记的边缘光全部盖掉。
+                // 边缘光只在 `pa-rim` 那一档拨成明显偏暖的浅色（证明"逐物体边缘光色 → 编号表 →
+                // 描边趟轮廓内侧提亮"这条通路真的走通了）；其余档显式拨成关（A = 0，与材质默认一致）。
                 // 【次序】必须放在 SetPixelartDither 之后：清 MPB 会把这里的覆盖一起清掉。
-                if (!levelMode)
-                    SetPixelartRim(shot.name == "pa-rim");
+                SetPixelartRim(shot.name == "pa-rim");
 
                 // 逐物体浮点覆盖（出图对照）。**必须放在 SetPixelartDither / SetPixelartRim 之后**
                 // ——前者的"清 MPB"会把这里的覆盖一起清掉。
@@ -734,7 +679,7 @@ namespace PirateCrew.ArtReview
         {
             _hud = FindInRoots<Canvas>();
 
-            // 竞技场中心（level_1 ≈ 50×17 单位，中心约 (25,0,8.5)）——取景与引爆共用，不写死坐标。
+            // 竞技场中心（level_1 ≈ 50×17 m，中心约 (25,0,8.5)）——取景与引爆共用，不写死坐标。
             var ground = FindRootByName("Ground");
             Bounds bounds = ground != null && ground.GetComponent<Renderer>() != null
                 ? ground.GetComponent<Renderer>().bounds
@@ -779,11 +724,11 @@ namespace PirateCrew.ArtReview
         /// <summary>
         /// 只在拍特写前选中主体。
         ///
-        /// 【为什么必须先选中】G-1 验收的是"选中态青色描边 #49D9D6"（规程:285、:295 的描边口径）；
-        /// 未选中的画面里没有描边是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
+        /// 【为什么必须先选中】G-1 验收的是选中态的阵营色立方体角框（`docs/技术/美术品控评审.md` G-1）；
+        /// 未选中的画面里没有角框是**预期行为**，unit-closeup 不选中就等于从未检验过这条判据。
         /// 走 <c>BattleController.SelectCharacter</c>（点选命中的公共入口）——它内部
         /// <c>BattleTeam.Select</c> 会同步 <c>PirateBase.SetSelected</c> 状态位；描边由
-        /// PostLine 屏后按像素块统一出线，不再有逐单位的选中描边。
+        /// PostLine 屏后按像素块统一出线，没有逐单位的选中描边。
         /// </summary>
         void SelectFocusUnitForCloseup()
         {
@@ -862,21 +807,21 @@ namespace PirateCrew.ArtReview
         }
 
 
-        /// <summary>出生群机位：沿「本队→敌方」轴反推机位（距离/高度/瞄准前推，单位 u）。</summary>
+        /// <summary>出生群机位：沿「本队→敌方」轴反推机位（距离/高度/瞄准前推，米）。</summary>
         const float SpawnShotDistance = 16f;
         const float SpawnShotHeight = 7f;
         const float SpawnShotAimHeight = 1.4f;
         const float SpawnShotAimPush = 6f;
-        /// <summary>量天际线的半径（u）：出生群周边这么大范围里的最高视觉件决定机位抬升。</summary>
+        /// <summary>量天际线的半径（米）：出生群周边这么大范围里的最高视觉件决定机位抬升。</summary>
         const float SpawnShotClearRadius = 30f;
-        /// <summary>机位要高出天际线的余量（u）。</summary>
+        /// <summary>机位要高出天际线的余量（米）。</summary>
         const float SpawnShotClearance = 5f;
-        /// <summary>每抬升 1u 额外后退多少 u（保持俯角不失控、群像不贴脸）。</summary>
+        /// <summary>每抬升 1 m 额外后退多少米（保持俯角不失控、群像不贴脸）。</summary>
         const float SpawnShotLiftToDistance = 0.7f;
 
         /// <summary>
         /// 出生群周边 <paramref name="radius"/> 内最高视觉件的顶面高度（世界 y）。
-        /// 只统计**尺寸合理**的 MeshRenderer：海面裙边那类 4200u 的巨网格不算天际线
+        /// 只统计**尺寸合理**的 MeshRenderer：海面裙边那类 4200 m 的巨网格不算天际线
         /// （它的包围盒顶面是波峰，会把机位抬到天上）。取不到任何件时返回 0。
         /// </summary>
         static float MaxVisualTopNear(Vector3 center, float radius)

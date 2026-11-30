@@ -9,8 +9,8 @@ namespace PirateCrew.UI.Controls
 {
     /// <summary>
     /// Aseprite <c>ui::Entry</c>（<c>external/aseprite-ref/src/ui/entry.cpp</c> +
-    /// <c>entry.h</c>）**编辑路径的逐函数移植**，替代「TMP_InputField 自带编辑语义」
-    /// 那套近似实现（<see cref="AseWidgetKit.SunkenEntry"/> 曾经件）。
+    /// <c>entry.h</c>）**编辑路径的逐函数移植**；TMP_InputField 只作外向文本模型，
+    /// 不带编辑语义（公共入口仍是 <see cref="AseWidgetKit.SunkenEntry"/>）。
     ///
     /// 【权威源】
     ///   · <c>entry.h:24-154</c>（Range / 状态字段 m_caret·m_scroll·m_select·m_hidden·
@@ -47,7 +47,7 @@ namespace PirateCrew.UI.Controls
     /// （调用方 AseDialogLoader 注册 id、DebugMenuHost 读写 <c>.text</c>）。该件在根上以
     /// **禁用态**挂一个 <c>TMP_InputField</c> 纯作外向文本模型：程序写 <c>.text</c> 经
     /// onValueChanged/轮询被本控件收养；本控件编辑后回写 <c>.text</c>。参数映射与偏差
-    /// 见 <see cref="AseWidgetKit.SunkenEntry"/> 注释与交付报告。
+    /// 见 <see cref="AseWidgetKit.SunkenEntry"/> 注释。
     ///
     /// 【登记偏差】①IME/中文候选窗/dead-key 不在源范围（Aseprite 英文键盘），
     /// <c>setTextInput</c>/dead-key 支路未移植；②源的空闲计时器全员共享（entry.cpp:44），
@@ -149,7 +149,7 @@ namespace PirateCrew.UI.Controls
 
         // 鼠标交互
         bool _dragging;
-        bool _imeOnByThis;   // 本件曾申领全局 IME On（全局静态状态，多实例并存时只有申领者负责还原）
+        bool _imeOnByThis;   // 本件申领了全局 IME On（全局静态状态，多实例并存时只有申领者负责还原）
 
         // 外向文本模型（禁用态 TMP_InputField）
         TMP_InputField _field;
@@ -227,7 +227,7 @@ namespace PirateCrew.UI.Controls
             _face = GetComponent<Image>();
 
             // 文本区：源 getEntryTextBounds = clientBounds 内缩 border（左右 4 / 上下 1，
-            // 与旧 SunkenEntry 的 textarea 盒一致；即 theme textedit border=2 + 内衬）。
+            // 即 theme textedit border=2 + 内衬）。
             _textArea = UiKit.CreateRect("TextArea", root);
             _textArea.anchorMin = Vector2.zero;
             _textArea.anchorMax = Vector2.one;
@@ -247,8 +247,8 @@ namespace PirateCrew.UI.Controls
 
             if (!string.IsNullOrEmpty(suffix))
             {
-                // 后缀（源 colors.entrySuffix() 色；旧实现错用了 status_bar_text，这里改回
-                // theme.xml:48 的 entry_suffix #c6c6c6）。锚右缘——源是紧接正文追加，
+                // 后缀（源 colors.entrySuffix() 色 = theme.xml:48 的 entry_suffix #c6c6c6；
+                // 别用 status_bar_text）。锚右缘——源是紧接正文追加，
                 // 本端沿用既有右锚语义（公共观感不变）。
                 _suffixLabel = AseText.PlaceLabel(root, suffix, _fontSize,
                     ColSuffix, 0f, 2f, 10f);

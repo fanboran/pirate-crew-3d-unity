@@ -14,12 +14,22 @@ namespace PirateCrew.Battle
     {
         // ---- 相机意图（自由镜头/环绕共用通道，解释权归相机驱动按模式分派）----
 
-        /// <summary>拖拽方位增量（度）。**俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变），
-        /// 自由飞行（WASD/QE）已随真自由镜头一起退役。</summary>
+        /// <summary>拖拽方位增量（度）。**俯仰不参与**——俯角恒 30°（创始人裁决：拖动旋转俯仰角不变）。</summary>
         public float LookYawDelta;
 
         /// <summary>拖拽已超过阈值（右键按住且位移 &gt; 阈值——区分"点右键"与"拖拽转方位"）。</summary>
         public bool OrbitDragHeld;
+
+        /// <summary>键盘平移（前/后）：W / ↑ = +1，S / ↓ = −1。只采样原始意图，
+        /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraPanAllowed"/> 解释。</summary>
+        public float PanVertical;
+
+        /// <summary>键盘平移（左/右）：D / → = +1，A / ← = −1。</summary>
+        public float PanHorizontal;
+
+        /// <summary>滚轮增量（格数，向上滚 = +1）。只采样原始意图，
+        /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraZoomAllowed"/> 解释。</summary>
+        public float ZoomDelta;
 
         // ---- 交互意图 ----
 
@@ -43,8 +53,8 @@ namespace PirateCrew.Battle
         /// <summary>暂停（P，边沿；全局键，不经 Esc 矩阵）。</summary>
         public bool PausePressed;
 
-        // 【Tab 无采样】取景两档翻转已随「禁多镜头距离」裁决退役（docs/设计/操作与交互.md §恒定取景），
-        // Tab 无相机职责，意图帧不再承载取景换档。
+        // 【Tab 无采样】禁多镜头距离（docs/设计/操作与交互.md §恒定取景）：Tab 无相机职责，
+        // 意图帧不承载取景换档。
 
         // ---- 标准投掷模组参数意图（-1/0/+1；只该操作中态消费）----
 
@@ -105,6 +115,14 @@ namespace PirateCrew.Battle
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             frame.CancelPressed = Input.GetKeyDown(KeyCode.Escape);
             frame.PausePressed = Input.GetKeyDown(KeyCode.P);
+
+            frame.PanVertical =
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            frame.PanHorizontal =
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            frame.ZoomDelta = Input.mouseScrollDelta.y;
 
             frame.ThrowYawInput =
                 (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);

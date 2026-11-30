@@ -15,7 +15,7 @@ namespace PirateCrew.EditorTools
     /// 页面全部由运行时建（与采集链路同一份 <see cref="PirateCrew.UI.PartsGalleryPage"/>），场景里没有
     /// 要手维护的 UI 层级。菜单：
     ///   · 构建：生成/刷新场景（不登记 Build Settings——演示场景不随构建发布）；
-    ///   · 构建并播放：构建完直接进 Play（= 创始人要的"专门开一个实机调试窗口"）；
+    ///   · 构建并播放：构建完直接进 Play（"专门开一个实机调试窗口"）；
     ///   · 采集实机截图：命令行出口（带图形的编辑器进程，非 batchmode——UGUI 截图
     ///     需要真渲染），落 <c>export/ui-pixel-4a/showcase-live.png</c> 后退出进程。
     /// </summary>
@@ -29,7 +29,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/UI/构建组件展示场景（实机调试窗口）")]
         public static void Build()
         {
-            // 确认闸（审计 T2/P1）：BuildCore 里 NewScene(Single) 会把当前打开的场景直接顶掉。
+            // 确认闸：BuildCore 里 NewScene(Single) 会把当前打开的场景直接顶掉。
             // 只挡菜单入口——截图状态机（CaptureStep，命令桥/命令行出口）是程序化链路，
             // 无人应答对话框，直接走 BuildCore 零打扰（与 HeadlessChain 放行同口径）。
             if (!EditorDestructiveGuard.ConfirmSceneReplacement("构建组件展示场景"))
@@ -42,7 +42,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/UI/打开组件展示（构建并播放）")]
         public static void BuildAndPlay()
         {
-            // 确认闸（审计 T2/P1）：破坏点与 Build 相同（BuildCore 里 NewScene(Single)），问一次。
+            // 确认闸：破坏点与 Build 相同（BuildCore 里 NewScene(Single)），问一次。
             if (!EditorDestructiveGuard.ConfirmSceneReplacement("构建组件展示场景"))
                 return;
 
@@ -71,7 +71,7 @@ namespace PirateCrew.EditorTools
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
-            // 出包注册已删（清理波裁决：演示场景不随构建发布；本场景仅供编辑器内验收对拍）。
+            // 演示场景不随构建发布（本场景仅供编辑器内验收对拍）。
             Debug.Log("[UiShowcaseSceneSetup] 组件展示场景已构建：" + ScenePath);
         }
 
@@ -88,7 +88,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 命令桥入口（**常开编辑器**）：启动截图流程但**绝不退出编辑器**——
-        /// 完成后只回写结果（2026-09-23 约定：编辑器常开，不再有任何 Exit）。
+        /// 完成后只回写结果（编辑器常开，不能 Exit）。
         /// </summary>
         public static void StartCapture()
         {

@@ -52,7 +52,7 @@ namespace PirateCrew.UI
         public bool HasColor;
         /// <summary>theme 命名色解析结果（<c>&lt;colors&gt;</c> 表）。</summary>
         public Color32 Color;
-        /// <summary>层偏移（theme.xml 的 <c>x</c>/<c>y</c>，设计格；×1 终局即画布像素，y 向下为正）。</summary>
+        /// <summary>层偏移（theme.xml 的 <c>x</c>/<c>y</c>，设计格；y 向下为正）。</summary>
         public Vector2Int Offset;
 
         public AseThemeLayer Clone()
@@ -81,10 +81,10 @@ namespace PirateCrew.UI
     /// <c>PaintWidgetPartInfo::getStyleFlagsForWidget</c> 逐函数移植，数据源 = theme.xml
     /// 的 <c>&lt;styles&gt;</c>/<c>&lt;colors&gt;</c>（运行时懒解析一次，见 <see cref="EnsureParsed"/>）。
     ///
-    /// 【它替掉什么】此前每个控件各自写死「状态 → 件/色」映射（button 的 mouse 态换
-    /// <c>button_hot</c>、组合框 focus 态换 <c>sunken2_focused</c>……），与主题声明两处维护、
-    /// 一改就漂。现在状态映射回归**单一真源** theme.xml：控件只报自己的状态位集，
-    /// 引擎按源优先级选层。移植后行为冻结（对账表见交付报告）。
+    /// 【为什么有它】每个控件若各自写死「状态 → 件/色」映射（button 的 mouse 态换
+    /// <c>button_hot</c>、组合框 focus 态换 <c>sunken2_focused</c>……），会与主题声明两处维护、
+    /// 一改就漂。状态映射因此收敛到**单一真源** theme.xml：控件只报自己的状态位集，
+    /// 引擎按源优先级选层，行为以主题声明为准（逐函数对账见交付报告）。
     ///
     /// 【匹配语义（逐行照源）】
     /// <list type="number">
@@ -131,7 +131,7 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 按 id 查 theme.xml <c>&lt;colors&gt;</c> 段的命名色（如 <c>menuitem_hot_face</c>）。
-        /// 新代码取权威色走这里，不再手抄 Color32 字面量；手抄漂移对拍防线见
+        /// 新代码取权威色走这里，不手抄 Color32 字面量；手抄漂移对拍防线见
         /// Tests/UI/ThemeColorParityTests.cs。未解析/无此 id 返回 false。
         /// </summary>
         public static bool TryGetColor(string id, out Color32 color)
@@ -427,7 +427,7 @@ namespace PirateCrew.UI
         /// <summary>
         /// 单层解析（skin_theme.cpp:953-1072）：元素名 → 层类型；state 子串命中位
         /// （禁用/选中/焦点/悬停/捕获，<c>find</c> 序同源 980-989）；color 查命名表
-        /// （<c>none</c> → 无颜色）；x/y → 偏移（源乘 scale，本端 ×1 恒等）。
+        /// （<c>none</c> → 无颜色）；x/y → 偏移（源乘 scale，本端恒等）。
         /// </summary>
         static AseThemeLayer ParseLayer(XElement el, Dictionary<string, Color32> colors)
         {

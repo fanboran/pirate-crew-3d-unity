@@ -27,28 +27,28 @@ namespace PirateCrew.EditorTools
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.BattleSceneSetup.BuildAll
     ///
     /// 【对应章节】
-    ///   §3.2（CameraBrain/panToCharacter 的目标点）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
+    ///   §3.2（回合开始/推进的落位规则）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
     ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台关由逐格平台提供，
-    ///   不铺整块 y=0 地面（海床台阶/远海床兜底装配段已删除；重烘后的场景不再含旧残留，
-    ///   BattleController 的旧退役器已随之删除——渲染退役在烘焙期落实，见 CreateWaterPlane）。
+    ///   不铺整块 y=0 地面——渲染关闭在烘焙期落实，见 CreateWaterPlane）。
     ///
     /// 【幂等】
     ///   · 预制体用 <see cref="PrefabUtility.SaveAsPrefabAsset(GameObject,string,out bool)"/> 覆盖同名资产；
     ///   · 场景用 EmptyScene 全新建后覆盖保存（不叠加旧内容）；
     ///   · 材质/文件夹按路径复用，不产生重名副本。
     ///
-    /// 【职责边界：本文件是**总编排**，渲染细节已拆出】
+    /// 【职责边界：本文件是**总编排**，渲染细节在独立文件】
     ///   · 光照 / 天空盒 / 环境光 / 雾 / 后处理 / 环境材质库 / URP 设置 → <see cref="BattleSceneLighting"/>；
-    ///   · 三个「后续波次填充」的桩钩子（本文件只负责在正确的时机用容错方式调用）：
-    ///       Assets/Editor/CrewVisualPrefabBuilder.cs → <see cref="CrewVisualPrefabBuilder.BuildAll"/>（波次 I2 角色建模）
-    ///       Assets/Editor/BattleUiTheme.cs           → <see cref="BattleUiTheme.Apply"/>（波次 I4 UI 主题）
-    ///     三者在当前提交里都是空实现；调用走 <see cref="RunArtHook"/>，空实现不报错、实现抛异常只记警告。
-    ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由角色波次放 Crew/）。
+    ///   · 场景装配期间顺带调用的三个钩子（本文件只负责在正确的时机用容错方式调用）：
+    ///       <see cref="CrewVisualPrefabBuilder.BuildAll"/>（角色建模）
+    ///       <c>HudMinimapSceneSetup.WireMinimap</c>（小地图接线）
+    ///       <see cref="BattleUiTheme.Apply"/>（UI 主题）
+    ///     调用走 <see cref="RunArtHook"/>，钩子抛异常只记警告。
+    ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由 CrewVisualPrefabBuilder 放 Crew/）。
     ///
-    /// 【场景美术 = 关卡无关（烘焙退位）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
-    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；烘焙侧
-    ///   <see cref="SceneArtBaker"/> 只产出 prefab。本文件负责把这份烘焙 prefab 引用写进场景里的该组件——
-    ///   材质/几何已烘焙进 prefab，原 21 槽材质数组随运行时几何生成退役（糖豆人式资产架构）。
+    /// 【场景美术 = 关卡无关（运行时装配）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
+    ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；本文件只把
+    ///   套件清单资产接进该组件，件 prefab 由装配链第 ② 步（<see cref="SceneArtBaker"/> 遍历套件注册表）
+    ///   写进清单。
     ///
     /// 【约定】UI 文本一律 TMP（TextMeshProUGUI），字体资产由 FontAssetBuilder 四档位图烘制。
     ///         不手写 .unity/.prefab YAML，全部走 UnityEditor API。
@@ -65,13 +65,13 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 环境类材质库目录（沙/草/岩/木/金属/水/地形）由 <see cref="BattleSceneLighting"/> 生成与管理。
         /// 天空盒材质仍是 Assets/Art/Materials/BattleSky.mat（位置不变）；
-        /// 角色类材质由角色波次放 Assets/Art/Materials/Crew/（本文件不碰）。
+        /// 角色类材质由 CrewVisualPrefabBuilder 放 Assets/Art/Materials/Crew/（本文件不碰）。
         /// </summary>
         static string ArtMaterialFolder => BattleSceneLighting.ArtMaterialFolder;
 
         const string PiratePrefabPath = PrefabFolder + "/PirateBase.prefab";
 
-        /// <summary>单位视觉预制体目录（单一外观档，2026-10-05 职业外观塌缩裁决）。</summary>
+        /// <summary>单位视觉预制体目录（单一外观档）。</summary>
         const string CrewPrefabFolder = PrefabFolder + "/Crew";
         const string CrewPrefabFileName = "Crew";
         const string OutlineMaterialPath = MaterialFolder + "/PirateOutlineUnit.mat";
@@ -80,7 +80,7 @@ namespace PirateCrew.EditorTools
         /// <summary>地形块父节点名（BattleTerrainView 挂在其下）。</summary>
         const string TerrainRootName = "Terrain";
 
-        /// <summary>场景美术陈设根节点名（样板三关的自由几何由 RuntimeSceneArt 运行时装配）。</summary>
+        /// <summary>场景美术陈设根节点名（陈设由 RuntimeSceneArt 运行时装配）。</summary>
         const string SceneArtRootName = "SceneArt";
 
         static Font _uiFont;
@@ -93,7 +93,7 @@ namespace PirateCrew.EditorTools
         [MenuItem("PirateCrew/Scenes/重建 Battle 战斗场景")]
         public static void BuildAll()
         {
-            // 确认闸抽到共享守卫（审计 T2/P1）：口径与原本地实现一致。
+            // 确认闸由共享守卫统一处理（规则见 EditorDestructiveGuard）。
             if (!EditorDestructiveGuard.ConfirmSceneReplacement("重建 Battle 战斗场景"))
                 return;
 
@@ -114,18 +114,17 @@ namespace PirateCrew.EditorTools
             // 也是水面（PirateWater 读 _CameraDepthTexture）与阴影的前提。
             BattleSceneLighting.BuildAll();
 
-            // ---- 波次 I2 钩子（角色建模）----
-            // 当前 C# 侧是空实现；空实现必须不报错，实现层抛异常也只记警告、不阻断场景重建。
+            // ---- 角色建模钩子 ----
+            // 钩子抛异常只记警告，不阻断场景重建。
             RunArtHook("CrewVisualPrefabBuilder.BuildAll", CrewVisualPrefabBuilder.BuildAll);
 
             GameObject piratePrefab = BuildPiratePrefab();
             BuildBattleScene(piratePrefab);
 
             // ---- 小地图接线（场景保存后补）----
-            // 【为什么必须在本链内】BuildBattleScene 从零新建场景再 SaveScene 覆盖——
-            // BattleMinimap 组件与 unitRoots 接线由 HudMinimapSceneSetup 增量补挂，
-            // 只存在于旧场景文件里；单独跑 BuildAll 曾把组件整颗洗掉（c78fdea 复盘，
-            // 世界图空白静默三轮），故每次重建后立即补接线，不再依赖 ArtGate 单独跟跑。
+            // 【为什么必须在本链内】BuildBattleScene 从零新建场景再 SaveScene 覆盖，
+            // BattleMinimap 组件与 unitRoots 接线由 HudMinimapSceneSetup 增量补挂；
+            // 不随重建补接线，组件会整颗丢失。
             RunArtHook("HudMinimapSceneSetup.WireMinimap", HudMinimapSceneSetup.WireMinimap);
 
             RegisterBuildSettings();
@@ -139,7 +138,7 @@ namespace PirateCrew.EditorTools
             Debug.Log("[BattleSceneSetup] Battle 战斗场景重建完成。\n"
                 + "  场景: " + BattleScenePath + "（Build Settings index 2）\n"
                 + "  预制体: " + PiratePrefabPath + "\n"
-                + "  内容: 大海域世界图（唯一玩法路径）+ 样板三关兜底（ShowcaseLevels）\n"
+                + "  内容: 大海域世界图（唯一玩法路径）+ 样板关兜底（ShowcaseLevels）\n"
                 + "  渲染: 环境材质库 " + BattleSceneLighting.EnvironmentMaterialFolder
                 + " / 后处理 " + BattleSceneLighting.VolumeProfilePath
                 + " / URP " + BattleSceneLighting.UrpAssetPath + "（软阴影+深度图+MSAA2）\n"
@@ -150,18 +149,12 @@ namespace PirateCrew.EditorTools
                 + "  场景美术: 关卡专属静态陈设不入场景（烘焙退位），开局由 RuntimeSceneArt 按实际关卡重建。");
         }
 
-        /// <summary>
-        /// 重建入口的确认闸已抽到 <see cref="EditorDestructiveGuard.ConfirmSceneReplacement"/>
-        /// （本链两处 <c>NewScene(Single)</c> 都会把当前打开的场景直接顶掉，未保存的修改随之蒸发；
-        /// batchmode / HeadlessChain / -executeMethod 命令行进程放行，交互模式弹框确认）。
-        /// </summary>
-
         // ------------------------------------------------------------------
         // 预制体
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 程序化创建 PirateBase 预制体：Cube 视觉（12×16px → 0.75×1.0 单位，1 单位 = 16px）
+        /// 程序化创建 PirateBase 预制体：Cube 视觉（12×16px → 0.75×1.0 米，1 米 = 16px）
         /// + BoxCollider + Rigidbody + <see cref="PirateBase"/> + <see cref="UnitOutlineBinder"/>。
         /// </summary>
         static GameObject BuildPiratePrefab()
@@ -172,12 +165,12 @@ namespace PirateCrew.EditorTools
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Undo.RegisterCreatedObjectUndo(go, "搭建 PirateBase 预制体原型");
             go.name = "PirateBase";
-            // §4.1：AABB 12×16px（left/rightExtent=6、top/bottomExtent=8）；1 单位 = 16px
-            // （格 1→2 单位后 px 足迹随格放大：0.375×0.5 → 0.75×1.0，与 LevelGeometry.UnitPivotHeight 自洽）。
+            // §4.1：AABB 12×16px（left/rightExtent=6、top/bottomExtent=8）；1 米 = 16px
+            // （格 1→2 米后 px 足迹随格放大：0.375×0.5 → 0.75×1.0，与 LevelGeometry.UnitPivotHeight 自洽）。
             go.transform.localScale = new Vector3(
                 LevelGeometry.PixelsToUnits(12f), LevelGeometry.PixelsToUnits(16f), LevelGeometry.PixelsToUnits(12f));
 
-            // 单位材质：旧单立方体结构沿用 PirateOutline（本体 Pass + inverted hull 描边 Pass 一体）；
+            // 单位材质沿用 PirateOutline（本体 Pass + inverted hull 描边 Pass 一体）；
             // 阵营色由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _BaseColor。
             var meshRenderer = go.GetComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = EnsureOutlineMaterial();
@@ -223,7 +216,7 @@ namespace PirateCrew.EditorTools
             // 场地尺寸 = 样板第 1 关（云端漫步，20×15 格；这是兜底场）。
             // 3D 化后 widthTiles → 世界 X，heightTiles → 世界 Z（纵深）；水面高度为全局常量。
             float waterWorldY = LevelGeometry.WaterSurfaceY;
-            // 格 1→2 单位（用户裁决 2026-09-14）：竞技场世界尺寸 = 格数 × SampleCellSize。
+            // 格 1→2 米：竞技场世界尺寸 = 格数 × SampleCellSize。
             float worldWidth = LevelGeometry.TileToWorld(ShowcaseLevels.WidthCells);
             float worldDepth = LevelGeometry.TileToWorld(ShowcaseLevels.DepthCells);
 
@@ -251,25 +244,23 @@ namespace PirateCrew.EditorTools
             // 地面 = XZ 水平面（顶面 y = 0，角色脚底贴它）；水 = 地面下方一点的水平面。
             // 落水即死因此对 X / Z 任一方向掉出竞技场都成立（§4.4 全局规则）。
             //
-            // 【场景烘成关卡无关：不建带碰撞的大地面（烘焙退位）】可站面**全部**由逐格平台提供
-            // （运行时由 BattleController 从 PlatformClusterLayout.BuildFor 推导），平台之间是水；
+            // 【场景烘成关卡无关：不建带碰撞的大地面（运行时装配）】可站面**全部**由逐格平台提供
+            // （运行时由 BattleController 经 LevelSourceResolver 取逻辑高度场），平台之间是水；
             // 若仍铺一块顶面 y=0 的整块 Ground，从平台间隙掉落的单位会被它接在 y=0（水面之上），
-            // 永远触发不了"落水即死"（§4.4）——这是玩法 bug。故**任何关卡**都不建大地面，
-            // 视觉兜底改为水面之下的远海床 Seabed_Far（无碰撞）：保证间隙透下去是海。
+            // 永远触发不了"落水即死"（§4.4）——这是玩法 bug。故**任何关卡**都不建大地面。
             Transform ground = null;
             Transform water = CreateWaterPlane(worldWidth, worldDepth, waterWorldY);
 
-            // 瓦片地形（可选）。网格在运行时由 BattleController 从 PlatformClusterLayout 推导并 Render，
-            // 这里只创建承载视图的根节点与材质。
+            // 瓦片地形（纯碰撞层）。地形由 BattleController 在运行时按逻辑高度场生成，
+            // 这里只创建承载视图的根节点。
             BattleTerrainView terrainView = CreateTerrainView();
 
-            // 场景美术陈设根节点：旧烘焙工具（SceneArtBuilder）已删除，
-            // 材质资产（Assets/Art/Materials/Scene/）保留，由 RuntimeSceneArt 消费。
+            // 场景美术陈设根节点：运行时的陈设实例挂在它下面。
             var sceneArt = new GameObject(SceneArtRootName);
             Undo.RegisterCreatedObjectUndo(sceneArt, "创建场景美术根节点");
 
-            // 运行时陈设装配器：持有烘焙 prefab 引用（SceneArtBaker 产物），
-            // 开局由 BattleController.RebuildSceneArt → RuntimeSceneArt.RebuildFor(实际关卡号) 实例化。
+            // 运行时陈设装配器：持有套件清单引用（件 id → prefab），
+            // 开局由 BattleController.RebuildSceneArt → RuntimeSceneArt.RebuildFor(实际关卡号) 查表实例化。
             RuntimeSceneArt runtimeSceneArt = sceneArt.AddComponent<RuntimeSceneArt>();
             WireRuntimeSceneArt(runtimeSceneArt);
 
@@ -280,7 +271,7 @@ namespace PirateCrew.EditorTools
             Undo.RegisterCreatedObjectUndo(team1Go, "创建蓝队根节点");
             Transform team1Root = team1Go.transform;
 
-            // 活物（波次 ambient）：挂 SceneArt 子节点，接线 ground/sun/队伍根/相机与瓦片数。
+            // 活物：挂 SceneArt 子节点，接线 ground/sun/队伍根/相机与瓦片数。
             // 不接线时 AmbientDirector 有容错回落（自动取父节点、Camera.main），但瓦片数只能靠默认 50×17。
             BuildAmbientDirector(sceneArt.transform, ground, sunLight, team0Root, team1Root, camera,
                 ShowcaseLevels.WidthCells, ShowcaseLevels.DepthCells);
@@ -321,7 +312,7 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         // ------------------------------------------------------------------
-        // 战斗相机参数（等距像素卡通 · 正交口径，创始人裁决 2026-09-22：
+        // 战斗相机参数（等距像素卡通 · 正交口径，见
         // docs/技术/渲染/管线/渲染管线.md §2——斜轴测 + 正交投影 + 整数 OrthoSize）。
         // **俯角 30° 与出图口径同源**（`CameraFraming.BasePitchDegrees` ←
         // `PixelartPilotScene.PitchDegrees`）：游戏内看到的投影必须与宣传图/观感图是同一个，
@@ -338,21 +329,20 @@ namespace PirateCrew.EditorTools
         /// 相机相对焦点的偏移（+Z/+Y 侧俯视竞技场）。这个朝向也是"屏幕拖拽 → 世界 XZ 方向"
         /// 映射的基准（见 <see cref="LevelGeometry.ScreenDragToArenaDirection"/>）。
         ///
-        /// 【为什么调运行期那个函数拿方向】俯角/方位的公式曾在装配器与运行期各写一份
-        /// （装配器写「三分量相等」= 35.264°，出图脚本写 30°），烘出来的机位与运行时写的
-        /// 机位不是同一个角度，比对图全错。方向只由 <see cref="CameraFraming.OffsetDirectionForPitch"/>
-        /// 给（θ=30°、方位 45° ⇒ (0.6124, 0.5, 0.6124)），距离由 <see cref="CameraFraming.BaseDistance"/> 定。
+        /// 【为什么调运行期那个函数拿方向】俯角/方位只由 <see cref="CameraFraming.OffsetDirectionForPitch"/>
+        /// 给（θ=30°、方位 45° ⇒ (0.6124, 0.5, 0.6124)），装配器与运行期共用同一公式，
+        /// 避免两边各写一份导致机位角度不一致；距离由 <see cref="CameraFraming.BaseDistance"/> 定。
         /// </summary>
         static Vector3 BattleCameraOffset =>
             CameraFraming.OffsetDirectionForPitch(CameraPitchDegrees) * CameraDistance;
 
         /// <summary>
-        /// **把 Battle 相机接上像素化着色路径**（创始人 2026-09-22 裁决：「以后走新管线」）。
+        /// **把 Battle 相机接上像素化着色路径**。
         ///
-        /// 【接了什么】<see cref="PixelartCameraRig"/> 挂在**主相机**上：它按
-        /// <see cref="CameraFraming.WorldPerPixel"/> 反推正交取景（deriveOrthographicSize），
-        /// PostLine 的屏后描边按 rig 的渲染尺寸推全局；<see cref="BattleCameraDriver"/> 只管
-        /// 位置/朝向，取景/跟随逻辑一行不改。
+        /// 【接了什么】<see cref="PixelartCameraRig"/> 挂在**主相机**上：它按「画布高 ×
+        /// <see cref="PixelScaleContract.ArtPixelMeters"/>」反推正交取景（deriveOrthographicSize，
+        /// 2× 下可见 15 米），PostLine 的屏后描边按 rig 的渲染尺寸推全局；
+        /// <see cref="BattleCameraDriver"/> 只管位置/朝向，取景/跟随逻辑一行不改。
         /// </summary>
         static void InstallRenderPath(Camera camera, Light sunLight)
         {
@@ -363,16 +353,14 @@ namespace PirateCrew.EditorTools
             }
 
             var rig = camera.gameObject.AddComponent<PixelartCameraRig>();
-            // 【恒定距离（创始人 2026-10-07 裁决禁多镜头距离）】与像素化试点场景（调试关）同源：
-            // rig 按 CameraFraming.WorldPerPixel 自反推 ortho（deriveOrthographicSize），战斗相机的
-            // 距离自此恒定——驱动只管位置/朝向，取景/聚焦/全景一律不改距离；特写=大图裁切。
-            rig.pixelScale = PirateCrew.CharCamDebug.CharCamDebugController.DefaultPixelScale;
-            rig.worldPerPixel = CameraFraming.WorldPerPixel;
+            // 【恒定距离（禁多镜头距离）】rig 按「画布高 × 1/36 米」自反推 ortho
+            // （deriveOrthographicSize），战斗相机的距离自此恒定——驱动只管位置/朝向，
+            // 取景/聚焦/全景一律不改距离；出图特写=画面裁切，不是相机缩放。
+            rig.pixelScale = PixelScaleContract.PixelScaleDefault;
             rig.deriveOrthographicSize = true;
             rig.sun = sunLight;
 
-            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：像素档 " + rig.pixelScale
-                + "×（创始人习惯档，与调试场同源）。");
+            Debug.Log("[BattleSceneSetup] 像素化路径已接上主相机：2× 艺术画布（960×540，可见 15 米）。");
         }
 
         static Camera CreateCamera(bool useSkybox)
@@ -382,19 +370,19 @@ namespace PirateCrew.EditorTools
 
             var camera = go.GetComponent<Camera>();
             camera.clearFlags = useSkybox ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-            // 【背景色 = 调试关的深钢蓝（创始人 2026-10-07 裁决：向调试关观感对齐）】
+            // 【背景色 = 调试关的深钢蓝（向调试关观感对齐）】
             // 像素管线清屏用的是本相机的 backgroundColor 字段（天空盒进不了这条路径）——镜头看空处时
             // 画面底色就是这一笔。目标 #356A95 = 调试关出图里背景的实测值（海面替身 #2E5F84 受光后）。
             // 【必须 .linear】Cast 颜色目标是**线性** RT，清屏色按原始值写进去、末尾再做 linear→sRGB，
-            // 直接给 sRGB 值会被整体提亮一档（实测 #2E5F84→#76A4BE、旧值 #87B8E0→#C0DDF1，逐值吻合）。
+            // 直接给 sRGB 值会被整体提亮一档（实测 #2E5F84→#76A4BE，逐值吻合）。
             // 预补偿后落地才是目标色；漏掉这一步就会"代码改了、颜色还是浅的"。
             camera.backgroundColor = new Color(0x35 / 255f, 0x6A / 255f, 0x95 / 255f, 1f).linear;
             // 正交 + 全场档出厂机位：运行期 BattleCameraDriver.Awake 会切基准档并接管全部写入
-            //（near/far 用 CameraFraming 常量；"跨近平面被切一半"由空岛浮件的 NearClipHider 兜底成整件消失）。
+            //（near/far 用 CameraFraming 常量；"跨近平面被切一半"由浮件的 NearClipHider 兜底成整件消失）。
             camera.orthographic = true;
             camera.orthographicSize = CameraOrthoSize;
             camera.nearClipPlane = CameraFraming.OrthoNearClip;
-            // 远裁剪面 ×2：竞技场世界尺寸翻倍后 50 格关 = 100×100 单位，200 已不够。
+            // 远裁剪面 400：50 格关 = 100×100 米，200 不够。
             camera.farClipPlane = 400f;
             return camera;
         }
@@ -404,15 +392,12 @@ namespace PirateCrew.EditorTools
         /// 材质：PirateWater（双层波法线 + 菲涅尔 + Scene Depth 浅深水/岸边泡沫）；
         /// 它依赖 _CameraDepthTexture（URP Asset 已打开）。
         ///
-        /// 【r3 修问题 1：水面外扩 40 → 200（每侧 20 → 100）】原水面只到竞技场外 20，
-        /// 而远海床到外 44，于是水面矩形的直边在画面里露出来、边外是米色的 Seabed_Far ——
-        /// 就是 r2 诊断的"水面矩形直边可见（左 x0-120 / 右 x1700-1920 两条直线斜边）+ 框外米色板"。
-        /// 外扩到每侧 100 后，水边落到线性雾（<c>fogEndDistance=140</c>）之外/视锥之外，与天空自然衔接。
+        /// 【水面每侧外扩 100】水边要落到线性雾（<c>fogEndDistance=140</c>）之外/视锥之外，
+        /// 与天空自然衔接；外扩不足时水面矩形的直边会在画面里露出，边外接天空或海床色板。
         /// </summary>
         static Transform CreateWaterPlane(float worldWidth, float worldDepth, float waterWorldY)
         {
-            // margin 是**每侧**外扩量（原实现把它当总量用在 +margin，故每侧只有一半）。
-            // 格 1→2 单位后 ×2（100 → 200），保持"水边落在雾/视锥之外"的同一观感。
+            // margin 是**每侧**外扩量，取值保证"水边落在雾/视锥之外"。
             const float margin = 200f;
 
             var water = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -429,15 +414,8 @@ namespace PirateCrew.EditorTools
             if (collider != null)
                 Object.DestroyImmediate(collider);
 
-            water.GetComponent<MeshRenderer>().sharedMaterial = EnsureEnvironmentMaterial(
-                BattleSceneLighting.WaterMaterial, new Color(0.13f, 0.42f, 0.68f, 1f));
-
-            // 【海面渲染统一走 OceanRig（2026-09-19，管线合并前置）】本物体只作为常驻
-            // WaterSimulationDriver 的宿主：Renderer 与 WaterTessellator 在烘焙期就禁用，
-            // 运行时不再需要"定向退役"逻辑（BattleController 的 RetireLegacyWaterPlane 已删）。
-            // 海面由 BattleController.SetupBattleEnvironment 创建的 OceanRig 圆盘渲染——
-            // 世界图与样板关同一条路径。水面 shader 没有 ShadowCaster Pass（透明水体不投影）；
-            // 组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
+            // 本物体只作为常驻 WaterSimulationDriver 的宿主：Renderer 与 WaterTessellator 在烘焙期就禁用，
+            // 海面由场景件自带。组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
             MeshRenderer waterRenderer = water.GetComponent<MeshRenderer>();
             waterRenderer.enabled = false;
             waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -445,7 +423,7 @@ namespace PirateCrew.EditorTools
             // Gerstner 顶点位移需要足够的网格密度——Cube 顶面只有 4 个顶点，
             // 不细分则波峰几何画不出来（明暗法线仍正常，因为解析法线逐像素重算）。
             // 细分粒度用组件默认（0.8 单位/格，上限 192 格/轴，见 WaterMeshRules）。
-            // 随 Renderer 一并禁用：逐帧细分服务于旧 PirateWater 平面，海面圆盘不需要它。
+            // 随 Renderer 一并禁用：逐帧细分服务于 PirateWater 平面，海面圆盘不需要它。
             var tessellator = water.AddComponent<global::PirateCrew.Water.WaterTessellator>();
             tessellator.enabled = false;
 
@@ -490,13 +468,14 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 场景美术：烘焙退位 + 运行时装配器接线
+        // 场景美术：运行时装配器接线
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 接线 <see cref="RuntimeSceneArt"/>（糖豆人式资产架构）：只写场景根引用与烘焙 prefab 引用
-        /// （按路径装载 SceneArtBaker 的产物，缺资产留 null——运行时该件告警留空、不影响玩法）。
-        /// 材质不再接线：几何/材质已烘焙进 prefab（原 21 槽 groupMaterials 数组随运行时几何生成退役）。
+        /// 接线 <see cref="RuntimeSceneArt"/> 的两个序列化引用：陈设父根（本物体 transform）与
+        /// 套件清单（<see cref="SceneKits.SceneKitBakeRegistry.EnsureCatalogAsset"/>，缺资产就建一份空的）。
+        /// 件与 prefab 的绑定由各套件烘焙器的 <see cref="SceneKits.SceneKitBakerAttribute"/> 元数据决定，
+        /// 装配链第 ② 步（<c>SceneArtBaker.BuildAll</c>）经注册表重建清单内容——第 ① 步时清单可以为空。
         /// </summary>
         static void WireRuntimeSceneArt(RuntimeSceneArt runtimeSceneArt)
         {
@@ -509,36 +488,13 @@ namespace PirateCrew.EditorTools
             if (root != null)
                 root.objectReferenceValue = runtimeSceneArt.transform;
 
-            // 合并件先对齐导入设置（槽名/轴向/缩放），再按路径装载引用。
-            ChemPlantMergedImport.EnsureImportSettings();
-
-            // 第 1 关「云端漫步」岛体（Blender 岛形驱动件，FBX 本体直接当预制引用）
-            SetPrefabRefIfExists(so, "cloudFieldPrefab", "Assets/Art/Models/SceneKit/CloudWalk.prefab");
-            // 第 3 关「废弃化工厂」两关合并版整场件（两套 kit 的建筑零件重排 + 墙外视觉延伸）
-            SetPrefabRefIfExists(so, "chemPlantMergedYardPrefab", "Assets/Art/Models/SceneKit/ChemPlantMerged.fbx");
-            // 历史件：原第 3 关整场（保留接线，旧试点场景/素材仍可引用）
-            SetPrefabRefIfExists(so, "chemPlantYardPrefab", "Assets/Art/Models/WorldKit/ChemPlant/ChemPlant_Level.fbx");
-            // 历史件：原第 4 关「六件并行版」整场（原第 4 关已并入第 3 关）
-            SetPrefabRefIfExists(so, "chemPlantTeamYardPrefab", "Assets/Art/Models/SceneKit/ChemPlant.fbx");
+            SerializedProperty catalog = so.FindProperty("sceneKitCatalog");
+            if (catalog != null)
+                catalog.objectReferenceValue = SceneKits.SceneKitBakeRegistry.EnsureCatalogAsset();
+            else
+                Debug.LogError("[BattleSceneSetup] RuntimeSceneArt 找不到序列化字段 sceneKitCatalog（字段名漂移？）");
 
             so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        /// <summary>按路径装载烘焙 prefab 写进序列化引用；资产不存在时留 null 并记提示（不阻断重建）。</summary>
-        static void SetPrefabRefIfExists(SerializedObject so, string fieldName, string path)
-        {
-            SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop == null)
-            {
-                Debug.LogError("[BattleSceneSetup] RuntimeSceneArt 找不到序列化字段 " + fieldName + "（字段名漂移？）");
-                return;
-            }
-
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            prop.objectReferenceValue = prefab;
-            if (prefab == null)
-                Debug.LogWarning("[BattleSceneSetup] 烘焙件缺失（" + path + "）——先跑 "
-                    + "PirateCrew/烘焙/样板场景件（SceneArtBaker.BuildAll），样板关该件将留空。");
         }
 
         static TrajectoryPreview CreateTrajectoryPreview()
@@ -589,15 +545,15 @@ namespace PirateCrew.EditorTools
             var hud = controllerGo.AddComponent<BattleHud>();
 
             // 战场三引用在此接线；HUD 的全部节点与序列化字段由 BattleUiTheme.Apply 重建并回写。
-            // （"先搭旧结构再被 Apply 清掉"的旧装配段已删除——Apply 会清掉
-            // Canvas 下除 BattleHud/MinimapPanel 之外的全部子节点，旧装配是纯死路径。）
+            // （Apply 会清掉 Canvas 下除 BattleHud/MinimapPanel 之外的全部子节点，
+            // 此处不要再搭会被清掉的节点。）
             var so = new SerializedObject(hud);
             so.FindProperty("battle").objectReferenceValue = battle;
             so.FindProperty("turnManager").objectReferenceValue = turnManager;
             so.FindProperty("interaction").objectReferenceValue = aimController;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // ---- 波次 I4 钩子（UI 主题）----
+            // ---- UI 主题钩子 ----
             RunArtHook("BattleUiTheme.Apply", () => BattleUiTheme.Apply(canvas.gameObject));
 
             return hud;
@@ -629,15 +585,7 @@ namespace PirateCrew.EditorTools
             SetRef(so, "sceneArt", runtimeSceneArt);
             SetBool(so, "team1IsAi", true);
 
-            // 海面：**清掉场景里烘的旧活水材质**（`Ocean_Water.mat`，shader `PirateCrew/Ocean`）。
-            // 新管线（创始人 2026-09-22「以后走新管线」）的几何只有"不透明数据 + 全屏着色"，
-            // 半透明的活水面进不来；`OceanRig` 在运行期会用 `PixelartMaterialFactory` 造**不透明替身海面**
-            // （平色 + 色带，与世界图试点场景的替身同色）。若这里留着旧材质，运行期会优先用它
-            // ——症状是海面在新管线下**整块消失**（那个 shader 没有本路径的 `PixelartOpaque` pass，
-            // 不报错、就是不画）。
-            SetRef(so, "worldOceanMaterial", null);
-
-            // 单位视觉预制体（单一外观档，2026-10-05 职业外观塌缩裁决）：
+            // 单位视觉预制体（单一外观档）：
             // 接线 crewVisualPrefab，缺失时单位回落 piratePrefab（方块外观兜底）。
             WireCrewVisualPrefab(so);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -679,7 +627,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 活物总导演（波次 ambient）：在 SceneArt 下建子节点 <c>Ambient</c> 并接线。
+        /// 活物总导演：在 SceneArt 下建子节点 <c>Ambient</c> 并接线。
         /// 瓦片数取自当前关卡（兜底 50×17），与 <see cref="AmbientDirector"/> 默认值一致；
         /// groundPlane 已接线时它按地面 localScale 推尺寸，瓦片数只是兜底。
         /// </summary>
@@ -700,11 +648,11 @@ namespace PirateCrew.EditorTools
             SetRef(so, "targetCamera", targetCamera);
             SetInt(so, "arenaWidthCells", widthTiles);
             SetInt(so, "arenaDepthCells", depthTiles);
-            // 【对齐调试关（创始人 2026-10-07 裁决"完全复刻调试关观感"）】关闭时段环境覆写——
+            // 【对齐调试关（"完全复刻调试关观感"）】关闭时段环境覆写——
             // 正午档的 ambientLight/fog 覆写会把装配期对齐好的素面打光再改亮，两关观感重新割裂。
             SetBool(so, "applyPresetOnStart", false);
 
-            // 三档天空盒材质（视觉遗留 #6 接线）：下标 = AmbientTimeOfDay。某档材质缺失就写 null——
+            // 三档天空盒材质（下标 = AmbientTimeOfDay）。某档材质缺失就写 null——
             // AmbientDirector 运行时按 AmbientSkyboxCatalog 程序化兜底，不因跳步执行而断。
             // （材质本体由 SkyAssetBuilder.BuildAll 生成，ArtGate 步骤 ①.5 在场景装配之前。）
             SerializedProperty skyboxArray = so.FindProperty("skyboxMaterials");
@@ -827,7 +775,7 @@ namespace PirateCrew.EditorTools
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
             var scaler = go.GetComponent<CanvasScaler>();
-            // 【恒定像素密度（创始人 2026-09-25 裁决，红警2 式）】1 画布单位 = Unit 屏幕像素；
+            // 【恒定像素密度（红警2 式）】1 画布单位 = Unit 屏幕像素；
             // 画布逻辑尺寸 = 屏幕 ÷ Unit 随分辨率生长（1080p→960×540、1440p→1280×720）——
             // UI 件保持像素大小不变、大屏多显示内容，任何分辨率下都是整数倍、无分数缩放。
             // 比例换档 = 改 PixelSkin.Unit 一个真源（设置界面的比例档接这里）。
@@ -937,10 +885,10 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 调一个"后续波次填充"的美术钩子。
+        /// 调一个装配期间的美术钩子。
         ///
-        /// 【为什么要容错】美术钩子（<see cref="CrewVisualPrefabBuilder"/> / <c>HudMinimapSceneSetup</c> /
-        /// <see cref="BattleUiTheme"/>）由各自波次独立填充；骨架重建不能被别人的半成品/异常打断，
+        /// 【为什么要容错】钩子（<see cref="CrewVisualPrefabBuilder"/> / <c>HudMinimapSceneSetup</c> /
+        /// <see cref="BattleUiTheme"/>）各自独立维护；骨架重建不能被钩子里的异常打断，
         /// 所以这里把异常降级为警告。
         /// 反过来说：**钩子里的异常不会中断场景重建，但会在 Console 留下警告**，
         /// 实现方调完钩子后要 read_console 确认没有自己的警告。
@@ -961,26 +909,6 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 取环境材质库中的材质（由 <see cref="BattleSceneLighting.BuildAll"/> 生成）。
-        /// 取不到时退回 URP/Lit 纯色材质，**并且建在同一个 Environment/ 路径下**，
-        /// 这样下次生成成功时会被就地替换回程序化材质，不会留下两份同名不同位置的资产。
-        /// </summary>
-        static Material EnsureEnvironmentMaterial(string materialName, Color fallbackColor)
-        {
-            Material material = BattleSceneLighting.LoadEnvironmentMaterial(materialName);
-            if (material != null)
-                return material;
-
-            Debug.LogWarning("[BattleSceneSetup] 环境材质 " + materialName
-                + " 未找到（BattleSceneLighting 生成失败？），退回 URP/Lit 纯色。"
-                + "请先在编辑器里 read_console 确认 Assets/Art/Shaders 下三个 shader 无编译错误。");
-
-            return EnsureMaterial(
-                BattleSceneLighting.EnvironmentMaterialFolder + "/" + materialName + ".mat",
-                materialName, "Universal Render Pipeline/Lit", fallbackColor, "Standard");
-        }
-
-        /// <summary>
         /// 单位材质：<c>PirateOutline</c>（本体 Pass + inverted hull 描边 Pass 一体）。
         ///
         /// 【为什么把描边材质直接当本体材质，而不是另开一圈"描边复制网格"】
@@ -988,7 +916,7 @@ namespace PirateCrew.EditorTools
         ///   mesh 复制与 material_override 管理。PirateOutline 自带本体 Pass（简单 Lambert + SH），
         ///   直接当本体材质最省事。
         ///   注：单位**会投影** —— PirateOutline.shader 已补 ShadowCaster Pass
-        ///   （2026-09-13；从此单位进主光阴影图，画面纵深感靠它）。
+        ///   （单位因此进主光阴影图，画面纵深感靠它）。
         ///
         /// 【状态 0 必须不可见】shader 的 OutlineColorForState() 在 state==0 时回落到
         ///   <c>_OutlineColor</c>，故把它的 alpha 设为 0 —— 片元里 `alpha &lt; 0.002` 会 discard，
@@ -1029,7 +957,7 @@ namespace PirateCrew.EditorTools
             material.SetFloat("_OutlineExpandMode", 0f);              // 0 = 屏幕空间恒定粗细
             material.SetFloat("_OutlineDistanceAttenuation", 0.4f);   // 默认 0.4
             material.SetFloat("_DashSpeed", 5f);
-            // 与 CrewVisualPrefabBuilder.DashFrequencySelected 同步（r5：50→150，
+            // 与 CrewVisualPrefabBuilder.DashFrequencySelected 同步（150：
             // OFF 带短于最小部件，防"整件落在 OFF 带"的描边假阴性；推导见该常量注释）。
             material.SetFloat("_DashFrequency", 150f);
             material.SetFloat("_DebugMode", 0f);
@@ -1089,9 +1017,8 @@ namespace PirateCrew.EditorTools
 
         static void RegisterBuildSettings()
         {
-            // 【根因修复（2026-09-28 W1C）】此处曾硬编码 5 场景（无 UIShowcase）——战斗装配链
-            // 每跑一遍就把别处写的 6 场景表砍回 5（UIShowcase 被摘四次的元凶）。清单一律走
-            // BuildScenes.EditorRegistrationScenes 单一真源，装配器不许自带场景表。
+            // 清单一律走 BuildScenes.EditorRegistrationScenes 单一真源，装配器不许自带场景表
+            // （自带场景表每跑一遍就会覆盖掉别处写入的列表）。
             EditorBuildSettings.scenes = BuildSystem.BuildScenes.EditorRegistrationScenes();
         }
 

@@ -124,9 +124,9 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | 频道 | 载荷类型 | 发布方 | 订阅方 |
 | --- | --- | --- | --- |
 | `BattleEvents.BattleStarted` | `BattleStartedPayload` | `BattleController` | HUD（`BattleHud`）/ 交互（`BattleInteractionController`）/ `AudioService` / `CampaignApi`（**相机不订阅本事件**——它跟 `BattleEvents.TurnStarted`；环境层 `AmbientDirector` 只订阅 `ProjectileDetonated`） |
-| `BattleEvents.TurnStarted` | `TurnStartedPayload` | `TurnManager` | HUD / 相机（pan 到行动角色） |
+| `BattleEvents.TurnStarted` | `TurnStartedPayload`（队伍编号 + 累计回合数） | `TurnManager` | HUD（**相机不订阅**——回合开始不再自动 pan） |
 | `BattleEvents.TurnEnded` | `int` 队伍编号 | `TurnManager` | HUD / 相机 / `BattleController` / `BattleInteractionController` |
-| `BattleEvents.SelectionChanged` | `SelectionChangedPayload`（PirateId + 是否选中） | `BattleInteractionController`（选中/取消/换人） | HUD（操作菜单开合；相机不订阅本事件——相机跟 `ActionSelected` / `CameraFocusRequested`）；规格见[交互操作契约](../交互操作契约.md) §事件 |
+| `BattleEvents.SelectionChanged` | `SelectionChangedPayload`（PirateId + 是否选中） | `BattleInteractionController`（选中/取消/换人） | HUD（操作菜单开合；**相机不订阅本事件**——相机只跟 `ActionSelected`（跟随演出）/ 显式 `CameraFocusRequested` / `CameraCenterRequested`）；规格见[交互操作契约](../交互操作契约.md) §事件 |
 | `BattleEvents.OperationChanged` | `OperationChangedPayload`（PirateId + 是否武器 + WeaponId + 是否激活） | `BattleInteractionController`（模组激活/取消） | HUD（操作 HUD 显隐）／音频（操作开始结束音，待接） |
 | `BattleEvents.ActionSelected` | `ActionSelectedPayload` | `BattleInteractionController` / `BattleController` | HUD（操作面收起）/ 相机（`BattleCameraDriver` 跟随） |
 | `BattleEvents.CrewDamaged` | `CrewDamagedPayload` | `PirateBase` | HUD（血条）/ 相机（震屏） |
@@ -134,7 +134,8 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | `BattleEvents.MatchFinished` | `MatchFinishedPayload` | `BattleController` | HUD / 相机 / `AudioService` / `CampaignApi`（结算） |
 | `BattleEvents.ProjectileDetonated` | `ProjectileDetonatedPayload` | `WeaponProjectile` | 表现层（`WaterSimulationDriver` 涟漪、相机震屏、音频） |
 | `BattleEvents.ShotReleased` | `float` 初速（m/s，米制口径；旧载荷为拖拽像素距离，随弹弓退役） | `BattleInteractionController` | 音频层（发射音，音高按初速映射） |
-| `BattleEvents.CameraFocusRequested` | `Transform` 目标 | `TurnManager`（回合开始 pan）/ `BattleController`（选中时环绕）/ `UI/BattleHud.TeamBars`（点击血条方块跳对应单位） | 相机（`BattleCameraDriver`，平滑过渡不瞬跳） |
+| `BattleEvents.CameraFocusRequested` | `Transform` 目标 | `UI/BattleHud.TeamBars`（点击血条方块跳对应单位，唯一发布方） | 相机（`BattleCameraDriver`，自由/选中态平滑移焦） |
+| `BattleEvents.CameraCenterRequested` | 无载荷 | `UI/BattleHud`（「居中」按钮） | 相机（`BattleCameraDriver`：选中单位 > 当前回合行动单位，平滑不瞬跳） |
 
 > **武器运行时事件备注**：`BattleEvents.ProjectileDetonated` 的频道与载荷定义在
 > `Battle/BattleEvents.cs`，由 `Battle/WeaponProjectile.cs` 发布（弹体引爆）。

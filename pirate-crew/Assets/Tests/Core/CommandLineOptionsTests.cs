@@ -123,10 +123,10 @@ namespace PirateCrew.Tests
         [Test]
         public void TryGetInt_InvalidOrMissing_ReturnsFalse()
         {
-            CommandLineOptions.Parse(new[] { "app", "-artReviewLevel", "abc", "-oceanDebug", "7" });
+            CommandLineOptions.Parse(new[] { "app", "-artReviewLevel", "abc", "-sampleLevel", "7" });
 
             Assert.That(CommandLineOptions.TryGetInt(ToolFlags.ArtReviewLevel, out _), Is.False);
-            Assert.That(CommandLineOptions.TryGetInt(ToolFlags.OceanDebug, out int mode), Is.True);
+            Assert.That(CommandLineOptions.TryGetInt("-sampleLevel", out int mode), Is.True);
             Assert.That(mode, Is.EqualTo(7));
             Assert.That(CommandLineOptions.TryGetInt("-nope", out _), Is.False);
         }
@@ -134,9 +134,9 @@ namespace PirateCrew.Tests
         [Test]
         public void TryGetFloat_InvalidOrMissing_ReturnsFalse()
         {
-            CommandLineOptions.Parse(new[] { "app", "-oceanDebug", "12.5" });
+            CommandLineOptions.Parse(new[] { "app", "-sampleLevel", "12.5" });
 
-            Assert.That(CommandLineOptions.TryGetFloat(ToolFlags.OceanDebug, out float mode), Is.True);
+            Assert.That(CommandLineOptions.TryGetFloat("-sampleLevel", out float mode), Is.True);
             Assert.That(mode, Is.EqualTo(12.5f).Within(0.0001f));
             Assert.That(CommandLineOptions.TryGetFloat("-nope", out _), Is.False);
         }
@@ -245,9 +245,8 @@ namespace PirateCrew.Tests
         {
             // 负数判据（IsNumericLiteral）对整数取值同样生效——除了 float 侧
             // （Parse_NegativeNumericValue_IsAcceptedAsValue），int 侧消费方也要吃得下负值。
-            // 消费口径例：ChemPlantOrbitCapture.Install 以 TryGetInt(ToolFlags.OrbitLevel)
-            // + level <= 0 拒绝非法关号（pirate-crew/Assets/Scripts/PirateCrew/ArtReview/ChemPlantOrbitCapture.cs:22-25）——
-            // 解析层只负责把 "-3" 原样交到调用方手里，裁值权在消费方。
+            // 消费口径例：出图入口用 TryGetInt 读关卡号，解析层只负责把 "-3" 原样交到
+            // 调用方手里，合法性裁值权在消费方。
             CommandLineOptions.Parse(new[] { "app", ToolFlags.PixelartNormalEdgeLevel, "-1" });
 
             Assert.That(CommandLineOptions.TryGetInt(ToolFlags.PixelartNormalEdgeLevel, out int level), Is.True);

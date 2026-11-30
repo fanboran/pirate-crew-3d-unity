@@ -19,9 +19,9 @@ namespace PirateCrew.EditorTools
     {
         public const string LogTag = "[PixelartMechDemo]";
         public const string SceneName = "PixelartMechDemo";
-        public const int LevelNumber = 90;
+        public const int LevelNumber = 290;
         public const string AnimSceneName = "PixelartMechAnim";
-        public const int AnimLevelNumber = 91;
+        public const int AnimLevelNumber = 291;
 
         const string ModelPath = "Assets/Art/Models/SceneKit/MechDemo.fbx";
         const string AnimModelPath = "Assets/Art/Models/SceneKit/MechAnim.fbx";
@@ -216,12 +216,13 @@ namespace PirateCrew.EditorTools
             Vector3 target = view.Target;
             Vector3 dir = PixelartPilotScene.CameraDirection(
                 PixelartPilotScene.PitchDegrees, PixelartLevelScene.AzimuthFor(view));
-            // 游戏战斗相机的唯一取景：可见 22.5 m / 机位 30 m / 1 艺术像素 = 1/24 m / 俯角 30°。
+            // 机位 = 游戏相机（1/36 m / 艺术像素，可见 15 m / 机位 30 m / 俯角 30°）；
+            // 正交 size 运行时由 rig 按 PixelScaleContract 重新推导，这里只给编辑器预览值。
             camGo.transform.position = target + dir * global::PirateCrew.Battle.CameraFraming.BaseDistance;
             camGo.transform.LookAt(target);
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
-            camera.orthographicSize = global::PirateCrew.Battle.CameraFraming.CloseUpOrthoSize;
+            camera.orthographicSize = global::PirateCrew.Rendering.Pixelart.PixelScaleContract.ReferenceVisibleMeters * 0.5f;
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 300f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -231,7 +232,6 @@ namespace PirateCrew.EditorTools
             camGo.AddComponent<AudioListener>();
             var rig = camGo.AddComponent<PixelartCameraRig>();
             rig.pixelScale = PixelartPilotScene.PixelScale;
-            rig.worldPerPixel = global::PirateCrew.Battle.CameraFraming.WorldPerPixel;
             rig.sun = sun;
 
             string scenePath = BuildScenes.PathOf(sceneName);

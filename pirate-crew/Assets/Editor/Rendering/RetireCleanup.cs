@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 旧渲染线物理退役后的**资产清理工具**（编辑器专用，batchmode 可直接 -executeMethod 调用）。
+    /// 旧渲染线遗留资产的**清理工具**（编辑器专用，batchmode 可直接 -executeMethod 调用）。
     ///
     /// 【只做五件事，每件都是独立入口】
     ///   1. <see cref="StripRetiredComponents"/>：清掉预制体上的「丢失脚本」组件、重存挂了
@@ -70,7 +70,7 @@ namespace PirateCrew.EditorTools
                 GameObject contents = PrefabUtility.LoadPrefabContents(path);
                 try
                 {
-                    // 逐层查：丢失脚本可能挂在子物体上（BattleRig 的旧子件就是一例），
+                    // 逐层查：丢失脚本可能挂在子物体上，
                     // GameObjectUtility 的计数/移除都只作用在传入的这一个 GameObject。
                     int missing = 0;
                     foreach (Transform child in contents.GetComponentsInChildren<Transform>(true))
@@ -194,7 +194,7 @@ namespace PirateCrew.EditorTools
                 return;
             }
 
-            // 旧 shader 已删 → material.shader 为 null，HasProperty/GetColor 读不到旧值；
+            // 旧 shader 不在资产库里 → material.shader 为 null，HasProperty/GetColor 读不到旧值；
             // 旧属性存在 m_SavedProperties 里，走 SerializedObject 直接读（不依赖 shader）。
             Color baseColor = ReadSavedColor(asset, "_Color", Color.white);
             Texture legacyTexture = ReadSavedTexture(asset, "_MainTex");

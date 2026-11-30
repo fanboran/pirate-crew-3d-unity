@@ -9,7 +9,7 @@ namespace PirateCrew.CrewManagement
     /// 单位管理模块的存档编解码（纯 C#，走 <see cref="SaveData"/> 现有的字符串键值 API）。
     ///
     /// 【为什么这么写】Core 的 <see cref="SaveData"/> 只提供 <c>SetData/GetData</c>（字符串键值）与
-    ///   <c>List&lt;StringKVEntry&gt;</c>；JsonUtility 不支持 Dictionary，而 M3 的数据量很小，
+    ///   <c>List&lt;StringKVEntry&gt;</c>；JsonUtility 不支持 Dictionary，而这里的数据量很小，
     ///   故用**分隔符文本**表达：id 列表 <c>"sailor|gunner"</c>、经验 <c>"sailor:250|gunner:100"</c>。
     ///   好处是编解码全部是纯 C#（无头验证台可断言），且不需要改动 Core 一行。
     ///

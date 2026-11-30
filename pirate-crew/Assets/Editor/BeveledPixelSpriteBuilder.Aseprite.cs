@@ -1,6 +1,5 @@
 // BeveledPixelSpriteBuilder 的 theme.xml 直切件烘焙与判据 分片。
 // 入口与契约见 BeveledPixelSpriteBuilder.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System;
 using System.Collections.Generic;
@@ -19,7 +18,7 @@ namespace PirateCrew.EditorTools
         // ==================================================================
 
         // ------------------------------------------------------------------
-        // 七b、Aseprite dark 全部件搬皮（theme.xml 逐件复刻，2026-09-25 创始人裁决"全学"）
+        // 七b、Aseprite dark 全部件搬皮（theme.xml 逐件复刻，创始人裁决"全学"）
         // 几何/颜色全部取自 external/aseprite-ref dark 主题的 theme.xml 原值；
         // 固定色语义件（复选/滑条/滚动条/tooltip…）不走 tone 阶梯，用 ThemeXxx 精确色。
         // ------------------------------------------------------------------
@@ -174,8 +173,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>直切全表：theme &lt;parts&gt; **全量 345 件**逐件从 sheet.png 切 PNG 落 Parts/
-        /// （创始人 2026-09-25 裁决「全部移动过来，即便本端没必要有的」），九宫格切片 = 声明值。
-        /// 旧白名单已退役——加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
+        /// （创始人裁决「全部移动过来，即便本端没必要有的」），九宫格切片 = 声明值。
+        /// 加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
         public static void BakeAsepriteParts()
         {
             Dictionary<string, AsePart> table = ParseAseParts();

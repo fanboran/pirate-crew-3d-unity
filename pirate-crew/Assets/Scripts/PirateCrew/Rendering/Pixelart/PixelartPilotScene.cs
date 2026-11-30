@@ -7,8 +7,8 @@ namespace PirateCrew.Rendering.Pixelart
     ///
     /// 【为什么单独一个类】这些量同时被三方读：编辑器侧的装配器（`PixelartPilotSetup` 造场景）、
     /// 运行时的出图脚本（`PlayerArtCapture` 摆机位）。
-    /// 各写一份的后果实测过——装配器写 35.264°、出图脚本写 30°，于是"30° 那张对照图"根本不是
-    /// 同一个场景的机位，比对结论全是错的。**凡是跨"编辑器装配 / 运行时采集 / 判据"的常量都放这里。**
+    /// 各写一份会让两者分叉，对照图不是同一个场景的机位，比对结论全错。
+    /// **凡是跨"编辑器装配 / 运行时采集 / 判据"的常量都放这里。**
     ///
     /// 【像素口径：锁"放大倍数"，不锁"画布高度"】见 <see cref="PixelScale"/> 的注释——
     /// 锁画布高度只在屏幕高是它的整数倍时成立，非整数放大就是"全屏像素不齐、放大看却正常"。
@@ -28,17 +28,13 @@ namespace PirateCrew.Rendering.Pixelart
         /// 当前值 **2**：1920×1080 → 960×540。常见分辨率下非整数倍（如 2560×1440）
         /// 会"像素不齐"（块边长混排），所以这个数一旦定下就不要按分辨率去改它。
         ///
-        /// 【沿革】2026-09-22 裁决全局锁 3×（640×360）；2026-09-24 深夜低清画布栈切换
-        /// 改为 2×。`PixelSkin.Unit` 与 `BeveledPixelSpriteBuilder` 的 u 对齐判据与本值
+        /// `PixelSkin.Unit` 与 `BeveledPixelSpriteBuilder` 的像素对齐判据与本值
         /// 保持一致（三处现值均为 2）。
         /// </summary>
         public const int PixelScale = 2;   // 与 PixelScaleStore.ScaleDefault 同源(2×+拉远超采样口径)
 
-        /// <summary>
-        /// 参考画布高（1080p ÷ 2 = 540 艺术像素）。**只用于把"看得见多少米"换算成
-        /// "每艺术像素多少米"**——真实画布尺寸由屏幕和 <see cref="PixelScale"/> 反推。
-        /// </summary>
-        public const int ReferenceRenderHeight = 540;
+        /// <summary>参考画布高（540 艺术像素）。真实画布尺寸由屏幕和 <see cref="PixelScale"/> 反推。</summary>
+        public const int ReferenceRenderHeight = PixelScaleContract.ReferenceCanvasHeight;
 
         /// <summary>俯角（度）。30° = 规则像素阶梯（2 像素横移 / 1 像素下降）。</summary>
         public const float PitchDegrees = 30f;
@@ -52,40 +48,10 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>构图中心：台阶腰高附近，不是地面（对着地面会把画面压到下半屏）。</summary>
         public static readonly Vector3 Target = new Vector3(0f, 1.2f, 0f);
 
-        // ---------------- 机位梯子（按"可见多少米高"给，与分辨率解耦）----------------
-        // 一个艺术像素的世界尺寸 = 可见高度 × 档位 ÷ 1080（= 可见高度 ÷ 参考画布高；
-        // 1080p·2× 下参考画布高 540）。**可见米数是美术锚、不随 PixelScale 变**：
-        // 5×→3× 时取景不动、只是颗粒变细（换算式见 PixelartCameraRig.WorldPerPixelFor，
-        // wpp 内嵌档数是取景与档位解耦的一半）；而屏幕分辨率越高、艺术像素越多 ⇒
-        // 可见范围越大（1080p 看 28m、1440p 看 37m）。
-
-        /// <summary>宽机位：可见 28m 高（1080p 下正交 size 14；场景装配时相机就是这一档）。</summary>
-        public const float WideVisibleMeters = 28f;
-
-        /// <summary>中机位：可见 18m 高（正交 size 9）。</summary>
-        public const float MidVisibleMeters = 18f;
-
-        /// <summary>近机位：可见 8m 高（正交 size 4），用来看角色与描边的细节。</summary>
-        public const float CloseVisibleMeters = 8f;
-
-        /// <summary>
-        /// 把"可见多少米高"换算成一个艺术像素的世界尺寸（米），按本场景锁定的
-        /// <see cref="PixelScale"/>（2×）档：口径 = 可见米数 × 档位 ÷ 1080
-        /// （<see cref="PixelartCameraRig.WorldPerPixelFor"/> 同源）。**别写成裸的「÷540」**——
-        /// 那会把档数焊死在分母里，将来改档必漂（审计 R2 的另一半）；参考画布高
-        /// <see cref="ReferenceRenderHeight"/>（540）只是 1080p·2× 下这条式的等价读法。
-        /// </summary>
-        public static float WorldPerPixel(float visibleMeters)
-        {
-            return WorldPerPixel(visibleMeters, PixelScale);
-        }
-
-        /// <summary>按显式档位换算（口径同 <see cref="PixelartCameraRig.WorldPerPixelFor"/>；
-        /// 跑非 2× 档的场景/脚本用这个口，别拿 1 参版硬算）。</summary>
-        public static float WorldPerPixel(float visibleMeters, int pixelScale)
-        {
-            return PixelartCameraRig.WorldPerPixelFor(visibleMeters, pixelScale);
-        }
+        // ---------------- 取景只有一档 ----------------
+        // 相机可见高度恒 = 960×540 画布 × PixelScaleContract.ArtPixelMeters = 15 米；
+        // 没有宽/中/近机位，也不再有"改每像素米数"的换算式。出图的放大是画面裁切，
+        // 不是相机推拉。
 
         /// <summary>
         /// 相机相对构图中心的方向（单位向量）：俯角 θ、方位 φ 时 =

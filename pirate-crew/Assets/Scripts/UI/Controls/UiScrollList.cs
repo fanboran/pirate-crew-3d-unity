@@ -8,7 +8,7 @@ namespace PirateCrew.UI.Controls
     /// 内容超高时滚动条**按需**出现在框内右缘）与控件库的行产线
     /// （<see cref="RuntimeUiBuilder.CreateRow"/> 的行直接挂进 <see cref="Content"/>）。
     ///
-    /// 【为什么需要】菜单/管理屏的列表原先是一个固定高的 VerticalLayoutGroup，行一多就
+    /// 【为什么需要】菜单/管理屏的列表若用固定高 VerticalLayoutGroup，行一多就
     /// 溢出窗体（选关窗只够 10 行）。这里把「窗体内容区」换成 view 皮 + 滚动内核，
     /// 行数变化由本件在 LateUpdate 里量高后刷新，调用点不用关心滚动条。
     ///

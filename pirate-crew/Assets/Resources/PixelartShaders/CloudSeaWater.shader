@@ -4,7 +4,7 @@
 // 【收件口径】主相机是普通 URP 前向，按标准 `LightMode = UniversalForward` 收件：
 //   `Blend SrcAlpha OneMinusSrcAlpha` + `ZWrite Off` + 硬件 `ZTest LEqual`。
 //
-// 【顶点色默认不乘（2026-11-18）】FBX 水网格没有 COLOR 通道，Unity 给顶点色输入 0
+// 【顶点色默认不乘】FBX 水网格没有 COLOR 通道，Unity 给顶点色输入 0
 //   （不是白）——`贴图 × 顶点色 × _Color` 会把整片水乘成 alpha 0。`_VertexColorWeight`
 //   默认 0，只有将来真烘了顶点渐变的水件才置 1。水色不靠贴图，`_MainTex` 也刻意不参与
 //   颜色（贴图缺失时采样可能为 0，同样会把水乘没）。
@@ -26,7 +26,7 @@ Shader "PirateCrew/CloudSea/Water"
         _VertexColorWeight ("顶点色权重（0 = 不乘，网格无 COLOR 通道时必须 0）", Range(0, 1)) = 0
         // WaterLab 域内挖洞：**只有 Cloud_Sea_Surface 专用材质置 1**（水洼/玻璃保持 0）。
         // 简版水面与 ocean 同高共存时，透明排序会把大平面简版水画在 ocean 之上，
-        // 把 WaterLab 水整片盖住（2026-11-21 实拍：多轮"焦散/海浪看不见"的真因）。
+        // 把 WaterLab 水整片盖住（"焦散/海浪看不见"的成因）。
         _WaterLabHole ("WaterLab 域内挖洞（仅海面材质置 1）", Range(0, 1)) = 0
     }
 
@@ -67,7 +67,7 @@ Shader "PirateCrew/CloudSea/Water"
                 float _DepthTest;
                 float _VertexColorWeight;
                 // 海面挖洞开关（必须进 UnityPerMaterial：CBUFFER 外的材质属性在 SRP Batcher
-                // 下不会绑定，读到的永远是 0——2026-11-21 实拍"挖洞没生效"的真因）。
+                // 下不会绑定，读到的永远是 0——挖洞不生效）。
                 float _WaterLabHole;
             CBUFFER_END
 

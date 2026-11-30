@@ -1,6 +1,5 @@
 // WaterLabSetup 的 地形网格与沙面材质真值 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using UnityEditor;
 using UnityEngine;
@@ -12,7 +11,7 @@ namespace PirateCrew.EditorTools
     {
         /// <summary>地形渲染网格每轴段数——**仅程序剖面回退用**；ReplicaMode 下网格
         /// 直接从快照 256² 出（见 CreateTerrain）。回退 512 段在 30 m 域上 = 5.86 cm/顶点，
-        /// 恰为模拟地形格距（GroundCells=1024 的 2 倍距），不再有"取一半分辨率"的省略。</summary>
+        /// 恰为模拟地形格距（GroundCells=1024 的 2 倍距），没有"取一半分辨率"的省略。</summary>
         const int TerrainSegments = 512;
 
         static void CreateTerrain()
@@ -60,7 +59,7 @@ namespace PirateCrew.EditorTools
             var go = new GameObject("Terrain");
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var sandMat = LoadOrCreateMaterial("WaterLab_Sand", ShaderPathSand);
-            ApplySandReplicaValues(sandMat); // I2：焦散真身 + Carbonate 预设 + 沙噪声真图
+            ApplySandReplicaValues(sandMat); // 焦散真身 + Carbonate 预设 + 沙噪声真图
             // 深水沙变体**关闭**（K 流闭案：原作主菜单帧 bg max=1.79、>2.5 占 0.00%，
             // 数学排除激活；r99c 凭帧色带开启系误判——浅青带实为 σ 吸收正身。将来启用
             // 须先补 VS 段第一手公式的 σ-bake 因子）。
@@ -79,7 +78,7 @@ namespace PirateCrew.EditorTools
         const float LightScale = 1.00f;
 
         /// <summary>
-        /// 沙面材质复刻值（I2，真值单源）：全部为 D 流第一手真值，逐条带出处；重建时全量
+        /// 沙面材质复刻值（真值单源）：全部为原作第一手真值，逐条带出处；重建时全量
         /// 下发，.mat 旧值残留不生效（D 表§4.2：原作运行时同样用预设覆写材质）。
         /// 颜色一律 Vector 下发——Linear 工程的 Color 属性会被 sRGB→线性再压一次
         /// （交接§6 陷阱），预设的 linear 序列化值必须原样直达 shader。
@@ -92,8 +91,8 @@ namespace PirateCrew.EditorTools
             m.SetVector("_SandColorDry", SandColorDry);     // cb0[127] = 预设 color
             m.SetVector("_SandColorWet", SandColorWet);     // cb0[129] = 预设 wetColor
             m.SetVector("_SandColorThird", SandColorThird); // cb0[130] = 预设 color2（水侧场×20 混入）
-            // 太阳色（L3-sand 分解③：全仓此前零下发，.mat 残留 level0 待机态 (1,0.971,0.940)
-            // 使 G/B 偏亮 +3.2%/+7.8%）。真值 cb0[125] = t=1/3 运行时（R2 实读，跨 Lit_* 同值）
+            // 太阳色（.mat 里是 level0 待机态 (1,0.971,0.940)，
+            // 直接透传会使 G/B 偏亮 +3.2%/+7.8%）。真值 cb0[125] = t=1/3 运行时（跨 Lit_* 同值）
             m.SetVector("_SunTint", new Vector4(1f, 0.940429f, 0.872353f, 1f));
             // 【水色】Water 材质序列化 waterColor（materials-dump.txt / 交接§3 台账）
             // ——深水沙变体 o3 的 4× 目标色（σ≡0，见 shader 深水段）。
@@ -110,7 +109,7 @@ namespace PirateCrew.EditorTools
             // cb0[126] 抓帧实测 (0,0,0)：t=1/3 Morning 第二灯（天光/月）贡献为零
             //（cb0[124]=−cb0[123] 方向同轴、色为 0 无实效）——月色 (0.0627,…) 是灯序列化待机态勿用
             m.SetVector("_SkyLightColor", new Vector4(0f, 0f, 0f, 1f));
-            // 【I2 删项】_SparkleStrength/_SparkleScale（自造哈希闪沙——原作无独立闪沙，
+            // 【不设项】_SparkleStrength/_SparkleScale（自造哈希闪沙——原作无独立闪沙，
             // D 表§5-3）；_CausticScale/_CausticGain/_CausticSampleOffset（细节法线散度程序
             // 焦散的旋钮——焦散换真身后强度链全是原作字面量，D 表§2.3 段 C/E）；
             // _GrainStrength/_GrainScale（哈希粒噪——沙噪声真图接入后幅度 0.2、尺度 ×0.3
@@ -130,8 +129,8 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 天光环境项（沙/石共用）。原作 HDR+GI 下暗部由天空 + 沙面反弹补亮；本仓只有
-        /// 这一个常数项，取 (0.18,0.20,0.22) 近似合成亮度——旧 (0.08,0.14,0.21) 只保留
-        /// 天空色，阴影里的沙红通道过低、发青发死。曝光因子已同步压到 1.08。
+        /// 这一个常数项，取 (0.10,0.11,0.12) 近似合成亮度——只保留天空色会让阴影里的
+        /// 沙红通道过低、发青发死。
         /// </summary>
         static readonly Color AmbientColor = new Color(0.10f, 0.11f, 0.12f);
     }

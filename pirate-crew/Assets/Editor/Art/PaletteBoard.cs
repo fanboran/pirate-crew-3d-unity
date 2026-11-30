@@ -13,10 +13,10 @@ namespace PirateCrew.EditorTools.Art
     ///   · pirate_palette.json   共享核心板：跨关共用槽（INK/UI 族/FACTION_*/SKY_*/WHITE_HOT 等）
     ///                           + 顶层 <c>mergeOrder</c>（合并视图的槽位顺序声明）；
     ///   · palette_&lt;域&gt;.json     域板：每关/每生物群系的地形四族（SAND/ROCK/WOOD/GRASS）与
-    ///                           SEA 风格变体（现役 caribbean；结构示例 chemplant）。
+    ///                           SEA 风格变体（现役 caribbean）
     /// 资产实际可用的板 = 共享核心 + 当前域的**合并视图**。消费方（PiratePalette.asset、
-    /// 直读 JSON 的编辑器工具）只看合并视图，不感知拆分；现役加勒比域的合并视图与
-    /// 拆分前的单板**逐位一致**（零视觉漂移；板结构与合并口径见 docs/技术/资产管线/调色板.md）。
+    /// 直读 JSON 的编辑器工具）只看合并视图，不感知拆分
+    /// （板结构与合并口径见 docs/技术/资产管线/调色板.md）。
     ///
     /// 【合并序】核心板 mergeOrder 声明已知槽位的合并顺序；order 里只属于其他域的槽位
     /// （本次合并不在场）跳过，未列入 order 的槽位按「核心板在前、域板在后」的声明序
@@ -149,7 +149,7 @@ namespace PirateCrew.EditorTools.Art
             }
         }
 
-        /// <summary>工程内相对路径 → 绝对路径（File IO 必须绝对路径；口径同 PaletteAssetBuilder 旧实现）。</summary>
+        /// <summary>工程内相对路径 → 绝对路径（File IO 必须绝对路径）。</summary>
         public static string AbsPath(string projectRelative)
         {
             return Path.GetFullPath(Path.Combine(Application.dataPath, "..", projectRelative));

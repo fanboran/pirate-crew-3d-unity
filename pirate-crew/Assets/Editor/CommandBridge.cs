@@ -38,8 +38,7 @@ namespace PirateCrew.EditorTools
     /// 【装载】[InitializeOnLoad] 随域重载自动装载；batchmode 下整桥禁用（无头进程是一次性的，
     /// 不该替常驻编辑器消费命令）。命令在主线程同步执行——长装配（chain full）期间编辑器
     /// 无响应属预期。
-    /// 【绝不调用 EditorApplication.Exit】编辑器由创始人常开，本桥的职责就是不再重启它
-    /// （2026-09-23 约定）。
+    /// 【绝不调用 EditorApplication.Exit】编辑器由创始人常开，本桥的职责就是不重启它。
     /// </summary>
     [InitializeOnLoad]
     public static class CommandBridge

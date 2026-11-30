@@ -8,7 +8,7 @@ namespace PirateCrew.Core
     /// 存档文件 IO 纯 C# 层（无 MonoBehaviour，可脱离 Unity 生命周期单独测试）。
     ///
     /// 【健壮性契约】源自 external/core-reference/savesystem-shapedbyrain 的 FileDataHandler，
-    ///   转正一步升级为同卷原子操作（Replace/Move 取代非原子的 Copy）：
+    ///   转正用同卷原子操作（Replace/Move，非原子的 Copy 不用）：
     ///   写入：写 .tmp → 回读校验 → 转正（目标已存在则 Replace、旧档自动进 .bak；
     ///   不存在则 Move 同卷重命名）；
     ///   读取：解析失败时从 .bak 回滚一次（allowRestoreFromBackup 防无限递归）。

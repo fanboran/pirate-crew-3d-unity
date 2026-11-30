@@ -20,7 +20,7 @@ namespace PirateCrew.Battle
     /// 按「新增模组规则类 + 此处分派」接入，不改状态机（交互操作契约 §F）。
     ///
     /// 【与相机】相机驱动拉取本控制器的 <see cref="State"/> / <see cref="SelectedTarget"/> /
-    /// <see cref="LastIntent"/> 决定自身模式（FreeOrbit/Orbit/OpLock/Follow）——拉模型，无帧序依赖。
+    /// <see cref="LastIntent"/> 决定自身模式（FreeOrbit / FreeOrbit / OpLock / Follow）——拉模型，无帧序依赖。
     ///
     /// 【挂机保护】操作中（<see cref="IsOperationActive"/>）计入 <c>BattleController.IsAnythingActive</c>，
     /// 回合推进器的 inactivity 清零（契约不变量 5）。
@@ -329,7 +329,7 @@ namespace PirateCrew.Battle
 
         /// <summary>
         /// 放置模组（骨架槽）：瞄准留桩——TODO(逐格定案·火药桶/木箱)：点选地面/吸附可放置面/
-        /// 重叠校验、逐件放置计数（PlaceableCount）、Ghost 预览。骨架期参数停在初始占位点。
+        /// 重叠校验、逐件放置计数（PlaceableCount）、Ghost 预览。参数暂时停在初始占位点。
         /// </summary>
         void HandlePlaceOperation()
         {
@@ -368,7 +368,7 @@ namespace PirateCrew.Battle
                 if (pirate.MarkUseWeapon(out WeaponId used))
                     spawnWeaponAction(pirate, used);
                 // 【提案/待定】MarkUseWeapon 失败（库存空/复用尽）仍发布 UseWeapon——回合语义待裁决，
-                // 保持与旧链一致的现状不改行为。
+                // 保持现状不改行为（回合语义待裁决）。
                 PublishAction(pirate, BattleActionKind.UseWeapon);
             }
             else
@@ -534,6 +534,7 @@ namespace PirateCrew.Battle
         void OnBattleStarted(BattleStartedPayload payload)
         {
             ResetAll();
+            PixelartZoom.Reset();   // 缩放不进存档：每局从基准画面开始
         }
 
         void OnTurnEnded(int teamNumber)
@@ -586,17 +587,28 @@ namespace PirateCrew.Battle
             return eventSystem != null && eventSystem.IsPointerOverGameObject();
         }
 
-        /// <summary>屏幕空间 30px 内最近的本队存活角色（§3.4 minD2=900，契约 #1 沿用）。</summary>
+        /// <summary>
+        /// 屏幕空间 30px（缩放后仍是 30 屏幕像素）内最近的本队存活角色（§3.4 minD2=900）。
+        ///
+        /// 【滚轮缩放】鼠标与单位投影都先经 <see cref="PixelScaleContract.ZoomToView"/> 逆变换回
+        /// 未缩放的视图坐标再比较；半径按 30 ÷ z 换算（视图坐标 1 单位 = 1 屏幕像素 × z）。
+        /// </summary>
         PirateBase PickTeamCharacter(Vector2 screenPosition)
         {
             BattleTeam team = battle.CurrentTeam;
             if (team == null)
                 return null;
 
-            PirateBase best = null;
-            float bestSqr = LevelGeometry.SelectionRadiusPixels * LevelGeometry.SelectionRadiusPixels;
+            int width = battleCamera.pixelWidth > 0 ? battleCamera.pixelWidth : Screen.width;
+            int height = battleCamera.pixelHeight > 0 ? battleCamera.pixelHeight : Screen.height;
+            var screenCenter = new Vector2(width * 0.5f, height * 0.5f);
+            float zoom = PixelartZoom.Current;
+            Vector2 pointerView = PixelScaleContract.ZoomToView(screenPosition, screenCenter, zoom);
 
-            Vector3 mouse = new Vector3(screenPosition.x, screenPosition.y, 0f);
+            PirateBase best = null;
+            float radiusView = LevelGeometry.SelectionRadiusPixels / zoom;
+            float bestSqr = radiusView * radiusView;
+
             for (int i = 0; i < team.Characters.Count; i++)
             {
                 PirateBase c = team.Characters[i];
@@ -607,7 +619,9 @@ namespace PirateCrew.Battle
                 if (screen.z < 0f)
                     continue;   // 相机背后
 
-                float sqr = (new Vector2(screen.x, screen.y) - screenPosition).sqrMagnitude;
+                Vector2 unitView = PixelScaleContract.ZoomToView(
+                    new Vector2(screen.x, screen.y), screenCenter, zoom);
+                float sqr = (unitView - pointerView).sqrMagnitude;
                 if (sqr < bestSqr)
                 {
                     bestSqr = sqr;

@@ -1,6 +1,5 @@
 // WaterLabSetup 的 程序化低模道具网格 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System.Collections.Generic;
 using UnityEngine;

@@ -11,7 +11,7 @@ using UnityEngine;
 namespace PirateCrew.EditorTools.BuildSystem
 {
     /// <summary>
-    /// 一键出包（轨道 E 的主入口）：把「场景集 + PlayerSettings + 版本号 + 构建报告」收成一次调用。
+    /// 一键出包（主入口）：把「场景集 + PlayerSettings + 版本号 + 构建报告」收成一次调用。
     ///
     /// <para><b>两个入口，同一份逻辑</b></para>
     /// <list type="bullet">
@@ -359,7 +359,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         }
 
         /// <summary>
-        /// 打 zip：落在输出目录的**上一级**（<c>external/build/&lt;版本&gt;/PirateCrew3D_v&lt;版本&gt;_win64.zip</c>），
+        /// 打 zip：落在输出目录的**上一级**（<c>external/build/&lt;版本&gt;/PirateCrew_v&lt;版本&gt;_win64.zip</c>），
         /// 这样「解压即可玩」的目录结构与压缩包本身不会互相嵌套。
         /// </summary>
         static string BuildZip(BuildConfig config, out long zipBytes)

@@ -6,7 +6,7 @@ namespace PirateCrew.SceneArt.CloudSea
     /// <summary>
     /// 关节矩阵：一个仿射，三行 =「旋转 × 缩放」的行 + 平移，v' = R·v + t。
     /// 行的排法与水下 shader 的蒙皮缓冲里一个关节的三行完全一致（<c>_CloudSeaJoints</c>），
-    /// 所以求解器算出来的矩阵可以原样写进缓冲，不再做一次转置。
+    /// 所以求解器算出来的矩阵可以原样写进缓冲，不做转置。
     /// </summary>
     public struct CloudSeaAffine
     {

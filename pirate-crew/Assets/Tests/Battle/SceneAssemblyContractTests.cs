@@ -15,7 +15,7 @@ namespace PirateCrew.Tests
     /// 变成会自己报警的断言。
     ///
     /// 【它在防什么】
-    ///   ① 审计报告 F-1：装配链是"重建 → 接线 → … → 折叠"，顺序是**真实依赖**，但原先只写在文档里。
+    ///   ① 装配链是"重建 → 接线 → … → 折叠"，顺序是**真实依赖**。
     ///      只跑 <c>BattleSceneSetup.BuildAll</c> 而没跑后面几步，结果是"场景能打开、能跑、
     ///      但少了小地图接线/运行期查找接线，并且没折叠"——是静默的，不报错。
     ///      折叠态断言把这种"半跑的链"变成一条红测试。
@@ -233,12 +233,11 @@ namespace PirateCrew.Tests
         static readonly string[] FrozenBattlePipelineSteps =
         {
             "① 重建 Battle 场景骨架（BattleSceneSetup.BuildAll）",
-            "② 空岛样板件摆入（FloatingIslandShowcaseMenu.PlaceIntoBattleCenter）",
-            "③ 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
-            "④ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
-            "⑤ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
-            "⑥ 运行期查找接线（BattleLookupWiring.WireScene）",
-            "⑦ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
+            "② 样板场景件烘焙 + 接线（SceneArtBaker.BuildAll）",
+            "③ 场景资产总清单（SceneAssetManifestBuilder.BuildAll）",
+            "④ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
+            "⑤ 运行期查找接线（BattleLookupWiring.WireScene）",
+            "⑥ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
         };
 
         static string[] ReadPipelineSteps()

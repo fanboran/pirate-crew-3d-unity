@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace PirateCrew.UI
 {
-    /// <summary>流式容器的内边距（四边独立，单位 = 艺术像素 u）。</summary>
+    /// <summary>流式容器的内边距（四边独立，单位 = 设计格）。</summary>
     public struct UiPadding
     {
         public int Left;
@@ -35,18 +35,17 @@ namespace PirateCrew.UI
 
     /// <summary>
     /// 像素流式布局器：UGUI LayoutGroup 族的像素纪律包装——本仓"布局器"唯一入口，
-    /// 装配侧不再手摆 anchoredPosition 常量（"怎么全是常量"的收口）。
+    /// 装配侧不手摆 anchoredPosition 常量（布局常量统一在此声明）。
     ///
     /// 【语义】对齐 Aseprite 对话框的盒子/网格排版：控件按声明顺序排布，行/列间距
-    /// （child spacing）与内边距全按艺术像素（画布单位）取值；子件尺寸用
+    /// （child spacing）与内边距全按设计格（画布像素）取值；子件尺寸用
     /// <see cref="Element"/> 声明首选值，让"件高 = 内容高 + 边带"这类规则落在声明处
     /// 而不是散落的坐标算式里。绝对定位仍然合法（HUD 徽章/血条这类屏锚件），
     /// 但流式内容一律走这里。
     ///
-    /// 【纪律】spacing/padding 参数一律传 u 数。低清画布栈下 u 数即画布像素
-    /// （1u = 1 画布单位，无 ×Unit 换算——×3 时代的内部乘法已随低清切换退役）；
-    /// Element 的首选尺寸同量纲（与 <c>UiSkin.Px</c> 一致）。
-    /// 分数 u 的间距会把色带糊宽——与装配尺寸纪律同一条。
+    /// 【纪律】spacing/padding 参数一律传设计格数。1 设计格 = 1 贴图像素 = 1 画布像素，
+    /// 无 ×Unit 换算；Element 的首选尺寸同量纲（与 <c>UiSkin.Px</c> 一致）。
+    /// 分数格的间距会把色带糊宽——与装配尺寸纪律同一条。
     /// </summary>
     public static class UiLayout
     {
@@ -85,7 +84,7 @@ namespace PirateCrew.UI
             return container;
         }
 
-        /// <summary>网格（N 列等格）：格子尺寸传屏幕像素（u 的整数倍），行列缝传 u 数。</summary>
+        /// <summary>网格（N 列等格）：格子尺寸传设计格整数，行列缝传设计格数。</summary>
         public static RectTransform Grid(RectTransform container, Vector2 cellSizePx, int columns,
             int spacingU, TextAnchor alignment = TextAnchor.UpperLeft)
         {

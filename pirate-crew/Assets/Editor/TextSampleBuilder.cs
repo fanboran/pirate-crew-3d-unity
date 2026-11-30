@@ -46,7 +46,7 @@ namespace PirateCrew.EditorTools
     ///   ——那是 StickHand 字体资产的默认材质，全工程 UI 共用，改了会污染整套 UI。
     ///
     /// 【幂等】每次运行 EditorSceneManager.NewScene 重建内存场景（会丢弃当前打开的
-    ///   未保存场景——与 M2/ManagementSceneSetup 同纪律），PNG 覆盖写，RT/相机用后即毁。
+    ///   未保存场景——与 ManagementSceneSetup 同纪律），PNG 覆盖写，RT/相机用后即毁。
     /// </summary>
     public static class TextSampleBuilder
     {

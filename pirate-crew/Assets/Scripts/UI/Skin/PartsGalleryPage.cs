@@ -7,7 +7,7 @@ namespace PirateCrew.UI
 {
     /// <summary>
     /// **Aseprite dark 直切件陈列廊（实机）**：theme.xml &lt;parts&gt; **全表**部件的运行时展示页
-    /// （创始人 2026-09-25 裁决「全部几百个组件全部移动过来，即便本端没必要有的」）。
+    /// （本端用不到的件也全部收录，保证展示与主题声明零偏差）。
     ///
     /// 【数据驱动零硬编码】不维护任何件清单——直接枚举 <see cref="PixelSkinAsset"/> 的
     /// aseParts/asePartNames/asePartFamilies 三平行数组（烘焙器按 theme.xml 全表 + 家族序填，
@@ -16,8 +16,7 @@ namespace PirateCrew.UI
     /// 【版式（行业组件画廊/storybook 惯例）】按家族分面板（窗体/按钮/时间轴/光标…），
     /// 面板 = 蓝字分组线（theme horizontal_separator 语法）+ 等宽格子流；每格 =
     /// 件按**原生尺寸 ×1** 展示（Sliced 件九宫格原尺寸渲染 = 原件）+ id 标签（两行截断）
-    /// + 尺寸/九宫标注。挂接在 <see cref="UiShowcaseBoot"/> 的滚动 content 里（唯一内容页；
-    /// 旧 tone 族演示页已随件族退役删除）。
+    /// + 尺寸/九宫标注。挂接在 <see cref="UiShowcaseBoot"/> 的滚动 content 里（唯一内容页）。
     /// </summary>
     public static class PartsGalleryPage
     {
@@ -175,8 +174,8 @@ namespace PirateCrew.UI
             UiKit.PlaceTopLeft(rect, x, y, new Vector2(w, h));
         }
 
-        /// <summary>正文档像素字体（SDF；与 UiKit 字阶同源）。旧演示页退役后，展示链路与
-        /// 调试窗（DebugWindowKit.HandFont）的字体出口收口到这里。</summary>
+        /// <summary>正文档像素字体（SDF；与 UiKit 字阶同源）。展示链路与
+        /// 调试窗（DebugWindowKit.HandFont）的字体出口统一走这里。</summary>
         public static TMP_FontAsset PixelFont()
         {
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>(UiKit.BodyPixelFontPath);

@@ -353,7 +353,7 @@ namespace PirateCrew.EditorTools
                         Transform sliderT = FindActive("Slider");
                         var slider = sliderT != null ? sliderT.GetComponent<global::PirateCrew.UI.Stick.SketchSlider>() : null;
                         if (slider != null)
-                            slider.Value = 35;                     // SketchSlider 整数取值（旧 UGUI Slider 已退役）
+                            slider.Value = 35;                     // SketchSlider 整数取值
                         Transform menuLaunch = FindActive("Open_Aseprite 菜单栏");
                         var menuBtn = menuLaunch != null ? menuLaunch.GetComponent<UnityEngine.UI.Button>() : null;
                         if (menuBtn != null)

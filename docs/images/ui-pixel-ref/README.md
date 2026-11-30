@@ -1,27 +1,23 @@
 # UI 像素化标准参照（Aseprite 主题 / Terraria 截图）
 
-> **这份目录解决什么问题**：UI 换装成「Beveled Pixel」需要一个**可量的**标准，
-> 而不是"看着像"。两张创始人指定的参照图存这里，下面把图里的结构**逐像素量成数字**——
-> 生成器与验收判据都照这些数字写。
+> **这份目录解决什么问题**：保存 UI 像素化的**量测参照与逐像素几何表**，不是现行观感权威。
+> 三张图分别量条状件的像素带、格子化状态件的三态、控件对话框的明度分级与焦点态词法——
+> 它们解释「为什么是这些带、这些明度」，不直接进生产。
 >
-> 【权威源升级 2026-09-24】参照本体确认为 **Aseprite**（像素画软件）的 UI——创始人指认
-> 并裁决"整个游戏复用 Aseprite 这套 UI"。其**主题扩展是完整可量的权威源**：
-> aseprite 仓库 `data/extensions/aseprite-theme/`（theme.xml = 尺寸/颜色/九宫格定义，
-> `dark/sheet.png` = 全部控件部件，`dark` 变体即截图那套深色皮），
-> 本地参照库 `external/aseprite-ref/`（稀疏克隆，不入库）。
-> **授权 CC-BY-4.0**（作者 David Capello / Ilija Melentijevic / Nicolas Desilets）——
-> 允许复用与改编、**须署名**（本 README 即署名处）。本仓不复制其贴图/字体文件，
-> 只把量得的几何与色值用本仓生成器重新实现（Beveled Pixel）。
-> Plate 按钮 = `dark/sheet.png` (48,0) `button_normal` 14×16 的逐像素转写；
-> 灰阶/强调色 = theme.xml `face` `#2C2C30`、`background` `#41444A`、
+> **现行唯一权威 = Aseprite dark 主题**：`pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml`
+> + `sheet.png`（源自 aseprite 仓库 `data/extensions/aseprite-theme/`，本地参照库
+> `external/aseprite-ref/`，稀疏克隆不入库）。**授权 CC-BY-4.0**（作者 David Capello /
+> Ilija Melentijevic / Nicolas Desilets）——允许复用与改编、**须署名**（本 README 即署名处）。
+> 本仓按授权把 theme.xml `<parts>` 原值直切为 `Aseprite/Parts/*.png` 入库并署名；
+> 实现口径见 [UI 九宫格与 Aseprite 直切件](../../技术/资产管线/UI九宫格.md)。
+>
+> 灰阶/强调色以 theme.xml 为准：`face` `#2C2C30`、`background` `#41444A`、
 > button 主体 `#292B30`、`editor_face` `#202125`、`check_hot_face` `#575B61`、
 > `button_selected` 蓝族 `#6E9ADB/#4069C2/#2A4185`、正文 `text` `#C0C0C0`。
-> 血条/心星两张仍为 Terraria（条槽五段语法的来源）。
 >
 > **版权与用途（读之前先看这条）**：Terraria 两张图是《Terraria》（Re-Logic）的 UI 截图片段，
-> 仅作为**内部风格目标**保存，**不得进构建产物、不得再分发**。本工程不复制它的任何贴图资源，
-> 只量它的**几何与色彩关系**，再用本工程自己的调色板重新生成。Aseprite 参照同在本地工作台，
-> 发布物只有按其授权重新实现并署名的图。
+> 仅作为**内部风格目标**保存，**不得进构建产物、不得再分发**。本工程只量它的**几何与色彩关系**，
+> 不复制其贴图资源；Aseprite 直切件是 CC-BY-4.0 授权允许的复制品。
 
 ---
 
@@ -122,52 +118,32 @@
 
 | # | 待裁 | 现状 |
 | --- | --- | --- |
-| 1 | UI 字体：像素字体（Fusion Pixel / Zpix）还是保留手写体混搭 | 【待定·创始人】，见美术风格指南 §5 |
-| 2 | 具体色值：本工程不抄 Terraria 的色相，用 `pirate_palette.json` 的 `UI_*` 槽（**当前 5 个 UI 槽里 3 个是【提案】**，需定稿） | 【提案/待定】——生成器已按这三个槽落地，定稿时改槽位表即可全族生效 |
-| 3 | UI 是否进像素化 pass | **已裁：不进**（全分辨率独立层），见渲染管线 §1 四条红线 |
-| 4 | 小件档（按钮/输入框/列表行）用几 px 斜面 | **已裁**：全族统一 `u = 2px`（小件不另设档）。依 §三 结论 1"凸起可只靠一级明度差"，但本波次先统一，是否给小件减档待 4b 出图 |
-| 5 | **分组标题/分区色缺一支**：调色板 `UI_*` 五槽里没有"标题色"（工具对话框用的是去饱和蓝） | 【提案/待定】，见 §三 结论 3 |
+| 1 | UI 字体：像素字体还是手写体混搭 | **已裁**：像素字体原生档 16/12/10/8，不放大、不伪粗，见 [UI设计语言 §七](../../设计/UI设计语言.md) |
+| 2 | 具体色值：不抄 Terraria 的色相，用 `pirate_palette.json` 的 `UI_*` 槽 | **已定**：槽位状态以 `pirate_palette.json` 为准；取值真源是 Aseprite theme.xml（见 [调色板.md](../../技术/资产管线/调色板.md)） |
+| 3 | UI 是否进像素化 pass | **已裁：不进**（全分辨率独立层），见 [渲染管线](../../技术/渲染/管线/渲染管线.md) §4 |
+| 4 | 小件档（按钮/输入框/列表行）用几 px 斜面 | **已裁**：全链 2:1（1 设计格 = 1 画布像素 = 2 屏幕像素）；控件几何以 theme.xml 声明为准，小件不另设档 |
+| 5 | 分组标题/分区色 | **已解**：用 theme `separator_label` 蓝（#6E9ADB），见 `PixelSkin.Theme.SeparatorLabel` |
 
 ---
 
-## 五.1 生成器落地状态（本目录的测量已被实现承接）
+## 五.1 量测与现行实现的关系
 
-§二/§三/§四 的测量已转写成生成器常数，实现口径见
-[Beveled Pixel 九宫格规范](../../技术/资产管线/UI九宫格.md)：
-
-- 生成器：`Assets/Editor/BeveledPixelSpriteBuilder.cs`（7 tone × {常态, 悬停, 按压, 凹槽} +
-  页签 7 + 填充 5 + 语义件 7【选人圈/焦点框/位点×2/分隔线×2/投影】，共 47 张）；
-  **基本单位 u = 3px = 1080p 下一个 3D 像素块**（640×360 RT 最近邻放大，UI 与 3D 颗粒度 1:1 对齐，
-  判据会读 URP 渲染器资产反向锁这条；**方向修正 2026-09-23：u 将改为设置可调预设档**——
-  Minecraft GUI Scale 式，拆解见 [待办事项.md](../../项目/待办事项.md) 步骤 4e，落地前 3 为现役值）；
-- 运行时取用：`Assets/Scripts/UI/Skin/PixelSkin.cs` + 图集资产 `Resources/UI/PixelSkin.asset`
-  （装配侧唯一入口，规范 §四.2 有槽位映射表）；
-- 判据：生成器 `BeveledPixelSpriteBuilder.Verify()` 自检为准（原「第二套独立契约测试」
-  已裁决退役不建）；纹理导入契约测试
-  `Assets/Art/Tests/PixelArtTextureImportTests.cs` 继续生效；
+- **现行生产链 = Aseprite dark 直切**：`Assets/Art/Sprites/UI/Aseprite/theme.xml` 的 `<parts>`
+  全表逐件切到 `Aseprite/Parts/`，九宫格切片 = theme 声明；运行时经 `PixelSkin` 取用
+  （见 [UI 九宫格与 Aseprite 直切件](../../技术/资产管线/UI九宫格.md) §三/§四）。
+- 程序化九宫格（tone 族 Plate/Track/Fill/Panel/Tab/Ring/Pip/Separator/Shadow）已整族退役；
+  只余焦点方环与 tone 窗体皮两族存件，零调用方。
+- §二/§三/§四 的量测表仍解释主题的明度语法与控件词法；**几何数值不再转写成生成器常数**，
+  权威是 theme.xml 声明。
+- 判据：`BeveledPixelSpriteBuilder.Verify()`（盘上 PNG 与 sheet 逐位一致、尺寸/切片/导入一致）；
+  纹理导入契约 `Assets/Art/Tests/PixelArtTextureImportTests.cs` 继续生效。
 - 本目录发布的图片只有 §一 表里三张**量测参照图**（`ref-bars-life-mana.png` /
-  `ref-hearts-stars.png` / `ref-pixel-tool-dialog.png`）——逐像素判据照 §二/§三/§四；
-  生成器成图的**验收**以 `BeveledPixelSpriteBuilder.Verify()` 自检为准（生成批次对照图
-  已随图库清仓退役，不再存于本目录）。**实机调试窗口**（游戏内真渲染截图）：
-  `UIShowcase.unity` 场景跑 `UiGalleryPage` 陈列页（全部件 = 运行时真件、可交互），
-  编辑器菜单 PirateCrew/UI/打开组件展示（构建并播放）即得；命令行出口
-  `UiShowcaseSceneSetup.CaptureFromCommandLine` 自动出图。
+  `ref-hearts-stars.png` / `ref-pixel-tool-dialog.png`）；实机陈列以 `UIShowcase.unity` 的
+  `UiGalleryPage` 为准（运行时真件、可交互；命令行出口 `UiShowcaseSceneSetup.CaptureFromCommandLine`）。
 
-**两套语法别互相推广**（2026-09-22 对照走查的关键结论）：`ref-bars-life-mana.png` 量出的
-**四段金框**只属于条槽（血条/进度条）；`ref-pixel-tool-dialog.png` 量出的是面板/按钮的
-**近黑描边 + 受光侧唇边 + 平脸**。第一版把金框语法推广到全部面板，被创始人一眼判
-"和我给你的界面不一样"。修正口径见规范 §一。
-
-**两族共用最外那道近黑描边**（同日第二次走查）：条槽原来彩色顶到最外缘，同屏读成两种画风，
-创始人一问"凹槽怎么画风和别的不一样"就把这条补上了——参照条自身最外圈也是深近黑，补上即贴回实测。
-条槽因此是**五段**（描边 / 外环 / 斜面 / 内暗线 / 槽底），受光侧的"亮"由填充条自带的上亮沿承担。
-
-**三层带在角上怎么收口**（走查改出来的两条，规范 §一.1/§一.2 有完整记录）：同心环（外环闭合、四角连着）
-+ 切角按整格切。第一版按"上下横贯 + 左右补边"画，四角的轮廓线不闭合（创始人一眼看出），
-改成同心环后固化成判据：外环必须 8 连通为 1 段、无端点。
-
-**§五 待裁 #4 的后续**：小件不另设档维持全族统一；u 从 2px 改为 3px 是**颗粒度对齐**（上见），
-不是小件减档。
+历史走查（金框语法别推广到面板、两族共用最外黑描边、三层带同心环收口）解释的是
+Aseprite 主题边带语法的来源与「同屏一张皮」的判据，记录在
+[交接归档](../../项目/交接/归档/Aseprite观感对齐.md)；现行几何以 theme.xml 声明为准。
 
 
 ---
@@ -186,4 +162,4 @@ for y in range(0, 45):                      # 竖切：逐行色带 = 上表
 PY
 ```
 
-判据口径：**色带边界必须落在偶数行**（2px 基本单位）；出现 1px 或 3px 的带即为生成器参数写错。
+量测口径：参照图的带厚按 **2px 基本单位**读数（整像素、无抗锯齿）；这是参照图的量测规则，不是本仓生成器参数。

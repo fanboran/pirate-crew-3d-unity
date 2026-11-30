@@ -86,6 +86,10 @@ namespace PirateCrew.Rendering
         public const string SamplingScaleName = "_PixelartSamplingScale";
         public static readonly int SamplingScaleId = Shader.PropertyToID(SamplingScaleName);
 
+        /// <summary>运行时滚轮缩放倍数（1 = 基准画面；Pass4 采样前把屏幕 UV 裁到中央 1/z 子矩形）。</summary>
+        public const string PixelartZoomName = "_PixelartZoom";
+        public static readonly int PixelartZoomId = Shader.PropertyToID(PixelartZoomName);
+
         /// <summary>上屏 UV 补偿量（xy）——相机 snap 的第二步。</summary>
         public const string SnapOffsetUvName = "_PixelartSnapOffsetUv";
         public static readonly int SnapOffsetUvId = Shader.PropertyToID(SnapOffsetUvName);
@@ -272,7 +276,7 @@ namespace PirateCrew.Rendering
         /// shader 与这里同步改（守护测试 <c>RenderGlobalsContractTests</c> 会按
         /// <see cref="Shader.HasProperty"/> 逐个验）。
         ///
-        /// 旧渲染线的留档属性（<c>_MainLightLevel</c> 等）不属于现役契约，不要往这里加。
+        /// 不属于现役契约的留档属性（<c>_MainLightLevel</c> 等）不要往这里加。
         /// </summary>
         public static class MaterialProps
         {

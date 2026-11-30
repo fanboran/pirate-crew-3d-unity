@@ -1,6 +1,5 @@
-// WaterLabSetup 的 I6b 植物系统挂接 分片。
+// WaterLabSetup 的 植物系统挂接 分片。
 // 入口与契约见 WaterLabSetup.cs。
-// 本文件只含搬运成员，逻辑未改。
 
 using System.Collections.Generic;
 using UnityEditor;
@@ -12,12 +11,12 @@ namespace PirateCrew.EditorTools
     public static partial class WaterLabSetup
     {
         /// <summary>
-        /// I6b 植物系统挂接（ReplicaMode 专属；回退链走 <see cref="CreateBottomProps"/>）。
+        /// 植物系统挂接（ReplicaMode 专属；回退链走 <see cref="CreateBottomProps"/>）。
         /// 按 G-plants.md §5 集成规格：原作 Beach 子树挂点（Coastal/CoralReef/Grassland
         /// + 13 类名空节点，Transform 恒等——placement.json world 全 identity）+ 13 材质
         /// （<see cref="ReplicaPlantTable.CreateMaterial"/> 真值逐字落盘）+ 13 凸包网格
         /// （<see cref="WaterLabPlantBake.EnsureHullMeshes"/> 资产）→ ReplicaPlantDriver
-        /// 注入后由其自举（new 系统/分布/每帧 Tick+Draw，见系统侧 I6b 段）。
+        /// 注入后由其自举（new 系统/分布/每帧 Tick+Draw，见系统侧注释）。
         /// </summary>
         static void EnsurePlants()
         {
@@ -74,7 +73,7 @@ namespace PirateCrew.EditorTools
             driver.FertilitySnapshot = AssetDatabase.LoadAssetAtPath<TextAsset>(
                 "Assets/Art/WaterLabReplica/MenuFertility1024.bytes"); // 肥力门控数据件（主菜单 dump；缺省回退恒 1 并告警）
 
-            // cb0[40] 环境色（R2 抓帧实读定案，见 Driver.MenuAmbient 注释；与
+            // cb0[40] 环境色（抓帧实读，见 Driver.MenuAmbient 注释；与
             // CreateLighting 的 RenderSettings.ambientLight 同值——重开场景后由
             // Driver.Awake 重设）。
             ReplicaPlantSystem.AmbientOverride = ReplicaPlantDriver.MenuAmbient;

@@ -27,8 +27,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【无头入口】<c>-executeMethod PirateCrew.EditorTools.WaterAssetBuilder.BakeObstacleMap</c>
     ///
-    /// 【范围】本类只管**模拟数据**烘焙。旧的海水/M4 海洋材质参数落盘（PirateWater / PirateOcean
-    /// 写实水面族）不在这里——那些 shader 由场景侧手术与清扫波退役，像素海面由 OceanRig 运行时装配。
+    /// 【范围】本类只管**模拟数据**烘焙。海面由场景件自带，材质参数不在本类落盘。
     /// </summary>
     public static class WaterAssetBuilder
     {
