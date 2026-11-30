@@ -30,6 +30,12 @@ EditorBuildSettings:
     path: Assets/Scenes/Pixelart/PixelartAssetInspect.unity
     guid: 0de4992b0b12f694e8e123cc55712036
   - enabled: 1
+    path: Assets/Scenes/Game/UIShowcase.unity
+    guid: 52a6ca89a7db7e64292561ed70475f68
+  - enabled: 1
+    path: Assets/Scenes/Lab/WaterLab.unity
+    guid: eb4b0ba634782204ba01a12677d99a3d
+  - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartCloud.unity
     guid: 32cb3f0ba847add4f87c21b83a7d0382
   - enabled: 1
@@ -47,4 +53,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartMechDemo.unity
     guid: 38ca3d048e9dd974dad344d8350ad135
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartMechAnim.unity
+    guid: 14fda805cc8c3214aaed4942f376f13a
   m_configObjects: {}

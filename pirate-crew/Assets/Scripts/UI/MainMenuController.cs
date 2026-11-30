@@ -1,8 +1,10 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using PirateCrew.Battle.Levels;
 using PirateCrew.Campaign;
 using PirateCrew.Core;
 using PirateCrew.Audio;
+using PirateCrew.Data;
 using PirateCrew.Settings;
 using TMPro;
 using UnityEngine;
@@ -68,6 +70,14 @@ namespace PirateCrew.UI
         [SerializeField] Button resolutionRevertButton;
         [SerializeField] Image resolutionCountdownFill;
 
+        [Header("调试场景清单（开发构建；按钮发行版隐藏）")]
+        [Tooltip("「调试场景」清单窗：关卡表全部关卡 + Build Settings 登记的全部非外壳场景。")]
+        [SerializeField] Button debugScenesButton;
+        [SerializeField] GameObject debugScenesPanel;
+        [SerializeField] Button debugScenesCloseButton;
+        [SerializeField] Button debugScenesBackButton;
+        [SerializeField] Transform debugScenesList;
+
         /// <summary>倒计时时长（秒）：走完自动还原。</summary>
         const float ResolutionConfirmSeconds = 15f;
         /// <summary>倒计时条满宽（画布单位，与 UiScreenBuilder 的条宽同源）。</summary>
@@ -92,6 +102,11 @@ namespace PirateCrew.UI
             crewButton = refs.CrewButton;
             settingsButton = refs.SettingsButton;
             showcaseButton = refs.ShowcaseButton;
+            debugScenesButton = refs.DebugScenesButton;
+            debugScenesPanel = refs.DebugScenesPanel;
+            debugScenesCloseButton = refs.DebugScenesCloseButton;
+            debugScenesBackButton = refs.DebugScenesBackButton;
+            debugScenesList = refs.DebugScenesList;
             quitButton = refs.QuitButton;
             statusText = refs.StatusText;
             versionText = refs.VersionText;
@@ -137,12 +152,20 @@ namespace PirateCrew.UI
             if (settingsButton != null)
                 settingsButton.onClick.AddListener(OpenSettings);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (debugScenesButton != null)
+                debugScenesButton.onClick.AddListener(OpenDebugScenes);
+            if (debugScenesCloseButton != null)
+                debugScenesCloseButton.onClick.AddListener(CloseDebugScenes);
+            if (debugScenesBackButton != null)
+                debugScenesBackButton.onClick.AddListener(CloseDebugScenes);
             if (showcaseButton != null)
                 showcaseButton.onClick.AddListener(OnShowcaseClicked);
 #else
-            // 烘焙产物固化了编辑器分支的展示钮——发行版整体隐藏（监听器也无从挂）。
+            // 烘焙产物固化了编辑器分支的调试入口——发行版整体隐藏（监听器也无从挂）。
             if (showcaseButton != null)
                 showcaseButton.gameObject.SetActive(false);
+            if (debugScenesButton != null)
+                debugScenesButton.gameObject.SetActive(false);
 #endif
             if (quitButton != null)
                 quitButton.onClick.AddListener(OnQuitClicked);
@@ -240,6 +263,12 @@ namespace PirateCrew.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (showcaseButton != null)
                 showcaseButton.onClick.RemoveListener(OnShowcaseClicked);
+            if (debugScenesButton != null)
+                debugScenesButton.onClick.RemoveListener(OpenDebugScenes);
+            if (debugScenesCloseButton != null)
+                debugScenesCloseButton.onClick.RemoveListener(CloseDebugScenes);
+            if (debugScenesBackButton != null)
+                debugScenesBackButton.onClick.RemoveListener(CloseDebugScenes);
 #endif
             if (quitButton != null)
                 quitButton.onClick.RemoveListener(OnQuitClicked);
@@ -281,10 +310,133 @@ namespace PirateCrew.UI
         }
 
         // 调试入口走编译符号而非运行时开关：发布构建里这段代码物理不存在，不给
-        // 「配置误开 / 被调起」留任何可达路径；开发构建保留符号供 QA 进调试面板。
-        // 发布包下按钮仍在场景里但未绑监听（判空照常），点击无效果、无空引用。
+        // 「配置误开 / 被调起」留任何可达路径；开发构建保留符号供 QA 进调试场景 / 调试面板。
+        // 发布包下两个按钮仍在 prefab 里但被隐藏、未绑监听（判空照常），点击无效果、无空引用。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        /// 调试场景（创始人 2026-09-25）：弹出**可拖动调试菜单启动器**——里面的按钮再开
+        /// <summary>清单行高：与选关列表同档紧凑行（正文档 12 + 上下各 2）。</summary>
+        const float DebugSceneRowHeight = 16f;
+
+        /// <summary>清单分组标签行高（奇数，与设置页分组行同档）。</summary>
+        const float DebugSceneGroupHeight = 13f;
+
+        /// <summary>
+        /// 调试场景（创始人 2026-11-30）：弹出**场景清单窗**——关卡表全部关卡 + Build Settings
+        /// 登记的**全部非外壳场景**（含关卡里没有的调试场 / 美术试点），点行直接进。
+        /// </summary>
+        void OpenDebugScenes()
+        {
+            RuntimeUiBuilder.ButtonFeedback(debugScenesButton, true, _motion);
+            if (debugScenesPanel == null)
+                return;
+
+            RebuildDebugSceneList();
+            if (_modalStack != null)
+                _modalStack.Push(debugScenesPanel);
+            else
+                RuntimeUiBuilder.OpenPanel(debugScenesPanel, _motion);
+        }
+
+        void CloseDebugScenes()
+        {
+            RuntimeUiBuilder.ButtonFeedback(debugScenesBackButton, true, _motion);
+            RuntimeUiBuilder.ButtonFeedback(debugScenesCloseButton, true, _motion);
+
+            if (_modalStack != null)
+                _modalStack.Pop(debugScenesPanel);
+            else
+                RuntimeUiBuilder.ClosePanel(debugScenesPanel, _motion);
+        }
+
+        /// <summary>
+        /// 重建清单（每次打开都重建）：关卡行来自关卡资产表，场景行来自 Build Settings 当前登记
+        /// （<c>SceneUtility</c> 是唯一需要 Unity 运行时的部分）——新场景登记了就在表里，不用改这里。
+        /// </summary>
+        void RebuildDebugSceneList()
+        {
+            if (debugScenesList == null)
+                return;
+
+            TMP_FontAsset bodyFont = UiScreenBuilder.BodyFont;
+            UiTextUtil.WarnIfMissing(bodyFont, "调试场景清单");
+            RuntimeUiBuilder.ClearChildren(debugScenesList);
+
+            List<DebugUi.DebugSceneCatalog.Entry> entries =
+                DebugUi.DebugSceneCatalog.Build(LevelAssetLibrary.Levels, RegisteredScenePaths());
+
+            int index = 0;
+            DebugUi.DebugSceneCatalog.Kind? group = null;
+            foreach (DebugUi.DebugSceneCatalog.Entry entry in entries)
+            {
+                if (group != entry.Kind)
+                {
+                    group = entry.Kind;
+                    CreateDebugSceneGroupRow(index++, entry.Kind, bodyFont);
+                }
+
+                RectTransform row = RuntimeUiBuilder.CreateRow(debugScenesList, index++, DebugSceneRowHeight);
+                Button rowButton = RuntimeUiBuilder.RowButton(row);
+                TextMeshProUGUI label = RuntimeUiBuilder.CreateText("Label", row, entry.Label,
+                    UiSkin.Font.Body, TextAlignmentOptions.Left,
+                    RuntimeUiBuilder.ListItemTextColor(ListItemState.Normal), bodyFont);
+
+                DebugUi.DebugSceneCatalog.Entry captured = entry;
+                rowButton.onClick.AddListener(() => OnDebugSceneClicked(captured, rowButton));
+
+                RuntimeUiBuilder.LayoutRowContent(row, label, DebugSceneRowHeight);
+            }
+        }
+
+        /// <summary>分组标签行（关卡 / 场景）：蓝字提示，不接点击（不是列表项）。</summary>
+        void CreateDebugSceneGroupRow(int index, DebugUi.DebugSceneCatalog.Kind kind, TMP_FontAsset bodyFont)
+        {
+            string text = kind == DebugUi.DebugSceneCatalog.Kind.Level
+                ? UiStrings.DebugScenesGroupLevels
+                : UiStrings.DebugScenesGroupScenes;
+            TextMeshProUGUI label = RuntimeUiBuilder.CreateText("Group" + index, debugScenesList, text,
+                UiSkin.Font.Body, TextAlignmentOptions.Left, PixelSkin.Theme.SeparatorLabel, bodyFont);
+            label.margin = new Vector4(4f, 0f, 0f, 0f);   // 与行内文字左缩进同档（4 艺术像素）
+            var element = label.gameObject.AddComponent<LayoutElement>();
+            element.preferredHeight = DebugSceneGroupHeight;
+            element.minHeight = DebugSceneGroupHeight;
+        }
+
+        /// <summary>点清单行：关卡 → 待战槽 + Battle；场景 → 直接切场景名（标准切场景通道）。</summary>
+        void OnDebugSceneClicked(DebugUi.DebugSceneCatalog.Entry entry, Button action)
+        {
+            RuntimeUiBuilder.ButtonFeedback(action, true, _motion);
+
+            if (entry.Kind == DebugUi.DebugSceneCatalog.Kind.Level)
+            {
+                if (!PendingLevel.SetPending(entry.LevelNumber))
+                {
+                    if (statusText != null)
+                        statusText.text = UiStrings.LevelStatusShowcaseMissing;
+                    return;
+                }
+
+                EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
+                return;
+            }
+
+            EventBus.Publish(SceneEvents.ChangeScene, entry.SceneName);
+        }
+
+        /// <summary>Build Settings 里登记的场景资产路径（编辑器登记集 = 开发集，见 BuildScenes）。</summary>
+        static List<string> RegisteredScenePaths()
+        {
+            int count = UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings;
+            var paths = new List<string>(count);
+            for (int i = 0; i < count; i++)
+            {
+                string path = UnityEngine.SceneManagement.SceneUtility.GetScenePathByBuildIndex(i);
+                if (!string.IsNullOrEmpty(path))
+                    paths.Add(path);
+            }
+
+            return paths;
+        }
+
+        /// 调试面板（创始人 2026-09-25）：弹出**可拖动调试菜单启动器**——里面的按钮再开
         /// 具体调试面板（组件实摆 / New Sprite 对话框复刻 / Aseprite 菜单栏 / 部件陈列廊）。
         void OnShowcaseClicked()
         {

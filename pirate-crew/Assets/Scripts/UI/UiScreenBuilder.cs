@@ -124,7 +124,9 @@ namespace PirateCrew.UI
             public SketchButton BattleButton;
             public SketchButton CrewButton;
             public SketchButton SettingsButton;
-            /// <summary>调试展示入口（U3 收口）：只在编辑器/开发构建创建，正式包恒 null（控制器判空照常）。</summary>
+            /// <summary>「调试场景」清单窗入口（只在编辑器/开发构建创建；正式包恒 null，控制器判空照常）。</summary>
+            public SketchButton DebugScenesButton;
+            /// <summary>「调试面板」启动器入口（U3 收口：同上，只在编辑器/开发构建创建）。</summary>
             public SketchButton ShowcaseButton;
             public SketchButton QuitButton;
             public TextMeshProUGUI StatusText;
@@ -154,6 +156,12 @@ namespace PirateCrew.UI
             public Button ResolutionKeepButton;
             public Button ResolutionRevertButton;
             public Image ResolutionCountdownFill;
+
+            // 调试场景清单窗（默认隐藏；行由控制器每次打开时重建——清单来自运行时登记表）。
+            public GameObject DebugScenesPanel;
+            public Button DebugScenesCloseButton;
+            public Button DebugScenesBackButton;
+            public Transform DebugScenesList;
         }
 
         /// <summary>
@@ -174,10 +182,10 @@ namespace PirateCrew.UI
             UiKit.EnsureWindow(menuWindow, PixelTone.Frame, UiStrings.MainTitle,
                 hand, UiSkin.Font.Body, helpButton: false, closeButton: false);
             float contentTop = UiKit.WindowContentTopOf(menuWindow);
-            // 【U3 调试 UI 收口】Showcase 按钮只进编辑器/开发构建：正式包按钮列少一行，
+            // 【U3 调试 UI 收口】调试场景 / 调试面板两钮只进编辑器/开发构建：正式包按钮列少两行，
             // 窗高按编译符号取按钮数（行高 24 与缝 10 与下方 CreateMenuButton 序列同源）。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            const int MenuButtonCount = 5;
+            const int MenuButtonCount = 6;
 #else
             const int MenuButtonCount = 4;
 #endif
@@ -205,7 +213,9 @@ namespace PirateCrew.UI
             refs.CrewButton = CreateMenuButton(menuWindow, "CrewButton", UiStrings.MainCrew, hand);
             refs.SettingsButton = CreateMenuButton(menuWindow, "SettingsButton", UiStrings.MainSettings, hand);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            refs.ShowcaseButton = CreateMenuButton(menuWindow, "ShowcaseButton", UiStrings.MainShowcase, hand);
+            refs.DebugScenesButton = CreateMenuButton(menuWindow, "DebugScenesButton", UiStrings.MainDebugScenes, hand);
+            // GameObject 名保持 ShowcaseButton：截图工具的 dbg-* 走查按这个名字点启动器，改名即静默扑空。
+            refs.ShowcaseButton = CreateMenuButton(menuWindow, "ShowcaseButton", UiStrings.MainDebugPanels, hand);
 #endif
             refs.QuitButton = CreateMenuButton(menuWindow, "QuitButton", UiStrings.MainQuit, hand);
 
@@ -252,6 +262,13 @@ namespace PirateCrew.UI
             refs.ResolutionKeepButton = resolutionConfirm.KeepButton;
             refs.ResolutionRevertButton = resolutionConfirm.RevertButton;
             refs.ResolutionCountdownFill = resolutionConfirm.CountdownFill;
+
+            // 调试场景清单窗（默认隐藏；发行版按钮隐藏后不可达，面板本体留在 prefab 里不碍事）。
+            DebugScenesPanelResult debugScenes = BuildDebugScenesPanel(canvas);
+            refs.DebugScenesPanel = debugScenes.Root;
+            refs.DebugScenesCloseButton = debugScenes.CloseButton;
+            refs.DebugScenesBackButton = debugScenes.BackButton;
+            refs.DebugScenesList = debugScenes.List;
 
             return refs;
         }
@@ -338,6 +355,54 @@ namespace PirateCrew.UI
             element.preferredHeight = UiSkin.Px.Button;
             element.minHeight = UiSkin.Px.Button;
             return button;
+        }
+
+        // ------------------------------------------------------------------
+        // 调试场景清单（主菜单「调试场景」：关卡表 + Build Settings 登记的全部非外壳场景）
+        // ------------------------------------------------------------------
+
+        /// <summary>「调试场景」清单窗构建产物（控制器按字段接线）。</summary>
+        public sealed class DebugScenesPanelResult
+        {
+            public GameObject Root;
+            public Button CloseButton;
+            public Button BackButton;
+            public Transform List;
+        }
+
+        /// <summary>
+        /// 搭主菜单「调试场景」清单窗（默认隐藏）：模态遮罩 + 带标题带的列表窗体 + 返回钮。
+        /// 行内容不在这里建——清单来自运行时登记表（关卡资产 + Build Settings），由控制器每次
+        /// 打开时重建，新场景登记后无需重烘本窗。
+        /// </summary>
+        public static DebugScenesPanelResult BuildDebugScenesPanel(Transform canvas)
+        {
+            TMP_FontAsset hand = TitleFont;
+
+            RectTransform root = RuntimeUiBuilder.CreateRect("DebugScenesPanel", canvas);
+            RuntimeUiBuilder.Stretch(root);
+            CreateDimOverlay(root);
+
+            // 列表窗体：宽与选关 / 名册列表同档 334（偶数——中心锚 + 奇数宽落半格）；
+            // 高 380 让当前 3 关 + 14 场景一屏放下，再多由 UiScrollList 按需出条。
+            // 中心 y=16：底缘 86 给返回钮让位，顶缘 466 不出 540 画布。
+            RectTransform list = CreateTitledListPanel("DebugScenesListPanel", root, CenterAnchor,
+                new Vector2(0f, 16f), new Vector2(334f, 380f), UiStrings.DebugScenesTitle, hand);
+            Button closeButton = UiKit.CreateWindowButton(list, "DebugScenesCloseButton",
+                PixelSkin.WindowIconSprite(PixelSkin.WindowIcon.Close),
+                AseLayout.Px(AseLayout.CloseButtonMarginRight));
+            Button backButton = CreateSketchButton("DebugScenesBackButton", root, UiStrings.Back,
+                BottomCenterAnchor, new Vector2(0f, 30f), ButtonSize(UiStrings.Back), BodyFont);
+
+            root.gameObject.SetActive(false);
+
+            return new DebugScenesPanelResult
+            {
+                Root = root.gameObject,
+                CloseButton = closeButton,
+                BackButton = backButton,
+                List = AddListContent(list),
+            };
         }
 
         // ------------------------------------------------------------------

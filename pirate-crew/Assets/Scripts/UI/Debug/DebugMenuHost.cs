@@ -11,12 +11,12 @@ using PirateCrew.UI.Controls;
 namespace PirateCrew.UI.DebugUi
 {
     /// <summary>
-    /// 调试菜单宿主：主菜单「调试场景」按钮点开的那枚**可拖动启动器窗**（创始人 2026-09-25
+    /// 调试菜单宿主：主菜单「调试面板」按钮点开的那枚**可拖动启动器窗**（创始人 2026-09-25
     /// 流程：主菜单按钮 → 弹出可拖动菜单 → 菜单里一堆按钮 → 各自打开具体调试面板）。
     ///
     /// 面板四枚，全部可拖动、独立 × 关闭：①组件实摆（全交互）②New Sprite 对话框复刻
     /// ③Aseprite 菜单栏复刻（File/Edit/Sprite 真下拉）④部件陈列廊（theme 345 件全量，
-    /// 数据驱动）。启动器本体 = 一列 SketchButton，再点「调试场景」收起。
+    /// 数据驱动）。启动器本体 = 一列 SketchButton，再点「调试面板」收起。
     ///
     /// 唯一入口 <see cref="Toggle"/> 由 MainMenuController 以编译符号隔离
     /// （UNITY_EDITOR / DEVELOPMENT_BUILD），本类入口自身再带同款守卫双保险：
@@ -33,7 +33,7 @@ namespace PirateCrew.UI.DebugUi
         static RectTransform _dupDialog;
         static RectTransform _gotoDialog;
 
-        /// <summary>主菜单「调试场景」入口：开/收启动器（首次点开时整树构建）。</summary>
+        /// <summary>主菜单「调试面板」入口：开/收启动器（首次点开时整树构建）。</summary>
         public static void Toggle(Transform canvas)
         {
 #if !UNITY_EDITOR && !DEVELOPMENT_BUILD

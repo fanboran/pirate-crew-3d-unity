@@ -54,7 +54,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>调试面板四连采（遥控通道独立跑不动时挂 GUI 编辑器启动参数用）：
-        /// 走主菜单「调试场景」→ 启动器按钮的真用户路径，逐面板进 Play 截图。
+        /// 走主菜单「调试面板」→ 启动器按钮的真用户路径，逐面板进 Play 截图。
         /// 采完自动退出编辑器（<c>-executeMethod</c> 场景没有别的收尾机会）。</summary>
         public static void CaptureDebugPanels()
         {
@@ -63,6 +63,16 @@ namespace PirateCrew.EditorTools
             SessionState.SetInt(QueueIndexKey, 0);
             SessionState.SetBool(AutoQuitKey, true);
             Start(SceneNames.MainMenu + "+dbg-widget");
+        }
+
+        /// <summary>主菜单 + 调试场景清单窗两连采（GUI 编辑器无头启动用；采完自退）。</summary>
+        public static void CaptureDebugScenes()
+        {
+            SessionState.SetString(QueueKey, string.Join("|", new[]
+                { SceneNames.MainMenu, SceneNames.MainMenu + "+debugscenes" }));
+            SessionState.SetInt(QueueIndexKey, 0);
+            SessionState.SetBool(AutoQuitKey, true);
+            Start(SceneNames.MainMenu);
         }
 
         static void Start(string sceneName)
@@ -130,8 +140,21 @@ namespace PirateCrew.EditorTools
             switch (overlay)
             {
                 case "settings": return "SettingsPanel";
+                case "debugscenes": return "DebugScenesPanel";   // 主菜单「调试场景」清单窗
                 case "confirm": return "ConfirmDialog";   // MainMenu 确认框根名（旧值 BackConfirmDialog 不存在）
                 case "pause": return "PausePanel";   // 战斗暂停菜单（直接激活——视觉走查不需要 timeScale/暂停态）
+                default: return null;
+            }
+        }
+
+        /// <summary>隐藏弹窗 overlay → 打开它的入口钮名。走用户路径点它，面板里才有控制器填好的内容
+        /// （设置页的真实百分比、清单窗的行）。</summary>
+        static string OverlayOpenerName(string overlay)
+        {
+            switch (overlay)
+            {
+                case "settings": return "SettingsButton";
+                case "debugscenes": return "DebugScenesButton";
                 default: return null;
             }
         }
@@ -266,24 +289,24 @@ namespace PirateCrew.EditorTools
                         string target = OverlayTargetName(overlayName);
                         if (!string.IsNullOrEmpty(target))
                         {
-                            // 设置面板走**用户真路径**：点「设置」钮（控制器 OpenSettings →
-                            // RefreshSettingsControls）——这样音量滑条显示真实百分比、选项块
-                            // 显示真实当前值；直接 SetActive 会让这两类控制在图里全是未选中/0%。
-                            Transform opener = overlayName == "settings" ? FindActive("SettingsButton") : null;
+                            // 设置 / 调试场景清单走**用户真路径**：点入口钮（控制器 Open* 里刷新状态、
+                            // 重建清单行）——直接 SetActive 会让面板里是空清单 / 未选中态。
+                            string openerName = OverlayOpenerName(overlayName);
+                            Transform opener = openerName != null ? FindActive(openerName) : null;
                             if (opener != null)
                             {
                                 var openerButton = opener.GetComponent<UnityEngine.UI.Button>();
                                 if (openerButton != null)
                                     openerButton.onClick.Invoke();
-                                Debug.Log("[UiPixelScreenCapture] 设置覆盖层：opener=" + opener.name
+                                Debug.Log("[UiPixelScreenCapture] 覆盖层 " + overlayName + "：opener=" + opener.name
                                     + " button=" + (openerButton != null)
                                     + " 面板已激活=" + IsActiveNamed(target)
                                     + " 选项块 active 数=" + CountActiveOptionSets());
                             }
-                            else
+                            else if (openerName != null)
                             {
-                                Debug.LogWarning("[UiPixelScreenCapture] 设置覆盖层：找不到 SettingsButton，"
-                                    + "只能直接激活面板（控制器状态不会应用）。");
+                                Debug.LogWarning("[UiPixelScreenCapture] 覆盖层 " + overlayName + "：找不到入口钮 "
+                                    + openerName + "，只能直接激活面板（控制器状态不会应用）。");
                             }
                             if (!IsActiveNamed(target))
                             {
