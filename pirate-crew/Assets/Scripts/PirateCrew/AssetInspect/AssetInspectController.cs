@@ -32,7 +32,7 @@ namespace PirateCrew.AssetInspect
     /// 右键拖拽环绕、滚轮缩放（右键环绕与两态交互惯例一致）；面板滑杆与鼠标写同一组字段。
     /// 调试工具不走游戏 UI 三层：IMGUI 一次性、零资产依赖（CharCamDebugController 同款）。
     /// </summary>
-    public sealed class AssetInspectController : MonoBehaviour
+    public sealed class AssetInspectController : MonoBehaviour, IEscapeHandler
     {
         /// <summary>场景名（装配器保存的资产名；调试菜单按名 LoadScene 用）。</summary>
         public const string SceneName = "PixelartAssetInspect";
@@ -606,8 +606,6 @@ namespace PirateCrew.AssetInspect
                 showPanel = !showPanel;
             if (Input.GetKeyDown(KeyCode.F12))
                 CaptureScreenshot();
-            if (Input.GetKeyDown(KeyCode.Escape))
-                GoBack();
 
             if (Input.GetMouseButton(1))
             {
@@ -621,6 +619,23 @@ namespace PirateCrew.AssetInspect
                 }
             }
 
+        }
+
+        // ------------------------------------------------------------------
+        // Esc 出口（EscapeRouter 处理层）
+        // ------------------------------------------------------------------
+
+        /// <summary>场景自带出口的优先级：高于调试场兜底，低于战斗/菜单层。</summary>
+        public int EscapePriority => 50;
+
+        void OnEnable() => EscapeRouter.Register(this);
+
+        void OnDisable() => EscapeRouter.Unregister(this);
+
+        public bool HandleEscape()
+        {
+            GoBack();
+            return true;
         }
 
         // ------------------------------------------------------------------

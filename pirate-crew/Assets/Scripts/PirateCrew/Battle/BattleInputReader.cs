@@ -4,8 +4,9 @@ namespace PirateCrew.Battle
 {
     /// <summary>
     /// 战斗玩家输入的一次采样（纯数据意图帧）。<see cref="BattleInputReader"/> 只读 legacy Input、
-    /// 只产出本结构；**全工程唯一的玩家输入采样点**——交互控制器消费它驱动状态机，
-    /// 相机驱动经控制器的 <c>LastIntent</c> 拉取（交互操作契约不变量 3：禁止绕过采样点直读 Input）。
+    /// 只产出本结构；**战斗键位唯一采样点**（Esc 除外——由 Core/EscapeRouter 统一采样与仲裁，
+    /// 见交互操作契约 §C）——交互控制器消费它驱动状态机，相机驱动经控制器的
+    /// <c>LastIntent</c> 拉取（交互操作契约不变量 3：禁止绕过采样点直读 Input）。
     ///
     /// 【键位语义】每个键在每个交互状态下的含义由交互操作契约 §B 唯一裁决；本结构只承载
     /// 「原始意图」（按住/边沿/增量），不预设任何状态语义。
@@ -47,10 +48,7 @@ namespace PirateCrew.Battle
         /// <summary>确认（回车，边沿）。</summary>
         public bool ConfirmPressed;
 
-        /// <summary>取消（Esc，边沿；经交互操作契约 §C 矩阵解析）。</summary>
-        public bool CancelPressed;
-
-        /// <summary>暂停（P，边沿；全局键，不经 Esc 矩阵）。</summary>
+        /// <summary>暂停（P，边沿；全局键，决议见交互操作契约 §B B13）。</summary>
         public bool PausePressed;
 
         // 【Tab 无采样】禁多镜头距离（docs/设计/操作与交互.md §恒定取景）：Tab 无相机职责，
@@ -113,7 +111,6 @@ namespace PirateCrew.Battle
             frame.PrimaryHeld = Input.GetMouseButton(0);
             frame.PointerScreenPosition = Input.mousePosition;
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-            frame.CancelPressed = Input.GetKeyDown(KeyCode.Escape);
             frame.PausePressed = Input.GetKeyDown(KeyCode.P);
 
             frame.PanVertical =

@@ -36,6 +36,7 @@ namespace PirateCrew.UI.DebugUi
         //   kKeyRight→RightArrow / kKeyEnter,kKeyEnterPad→Return,KeypadEnter /
         //   修饰键 kKeyAlt→LeftAlt|RightAlt、kKeyCtrl|kKeyCmd→LeftControl|RightControl|
         //   LeftCommand|RightCommand、kKeyShift→LeftShift|RightShift。键位按下用 Input.GetKeyDown 泵。
+        //   例外：kKeyEsc 由 EscapeRouter 统一采样后调 HandleEscape，本会话不自行读 Input。
         // 登记偏差：kKeyEnterPad 在源里与 kKeyEnter 同分支，本移植把 KeypadEnter 并入即可；IME
         // 组合中/中文键入走 Input.inputString（助记符 unicodeChar 通道），无 IME 预编辑态处理。
         // ------------------------------------------------------------------
@@ -99,6 +100,23 @@ namespace PirateCrew.UI.DebugUi
                 CancelMenuLoop();
         }
 
+        /// <summary>EscapeRouter 处理层：只接管有焦点（弹层链 / 高亮中的菜单栏）时的 Esc。</summary>
+        public int EscapePriority => 300;
+
+        public bool HandleEscape()
+        {
+            if (_closing || _isProcessing)
+                return false;
+
+            MenuScope focus = FocusScope();
+            if (focus == null)
+                return false;
+
+            _wasClicked = false;
+            KeyEscape(focus, ChildWithSubmenuOpened(focus));
+            return true;
+        }
+
         /// <summary>menu.cpp:640-783 的 <c>switch (scancode)</c>。返回是否消费了按键。</summary>
         bool HandleMovementKey(MenuScope scope)
         {
@@ -107,12 +125,6 @@ namespace PirateCrew.UI.DebugUi
             MenuRow childWithSubmenuOpened = ChildWithSubmenuOpened(scope);
             if (highlight == null && childWithSubmenuOpened != null)
                 highlight = childWithSubmenuOpened;
-
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                KeyEscape(scope, childWithSubmenuOpened);
-                return true;
-            }
 
             if (Input.GetKeyDown(KeyCode.UpArrow))
             {

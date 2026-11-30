@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PirateCrew.Core;
 using PirateCrew.UI.Stick;
 using TMPro;
 using UnityEngine;
@@ -22,7 +23,8 @@ namespace PirateCrew.UI.Controls
     ///   （364-393），且**这一击照常传给下层控件**（过滤器返回 false 后仍发给原收件控件）；
     /// - kClose/kWinMove → 收（344-349）；kKeyEsc → 收（351-362）；列表 kKey space/enter → 收（570-580）。
     /// </summary>
-    internal sealed class AseComboBoxPopup : MonoBehaviour, IAsePopup, IPointerUpHandler, IPointerDownHandler
+    internal sealed class AseComboBoxPopup : MonoBehaviour, IAsePopup, IPointerUpHandler, IPointerDownHandler,
+        IEscapeHandler
     {
         /// <summary>theme <c>view</c>：border="3" border-top="4"（公共口径见 <see cref="AseWidgetKit"/>）。</summary>
         public const float ViewBorderLeft = AseWidgetKit.ViewBorderLeft;
@@ -144,8 +146,8 @@ namespace PirateCrew.UI.Controls
                 return;
             }
 
-            // combobox.cpp:351-362 kKeyEsc → 收；570-580 列表 kKey space/enter → 收
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return)
+            // combobox.cpp:570-580 列表 kKey space/enter → 收（Esc 由 EscapeRouter 分发，见 HandleEscape）
+            if (Input.GetKeyDown(KeyCode.Return)
                 || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
             {
                 Close();
@@ -168,6 +170,26 @@ namespace PirateCrew.UI.Controls
                 _combo.CloseListBox();
             else
                 Hide();
+        }
+
+        // ------------------------------------------------------------------
+        // Esc 处理层（EscapeRouter，优先级高于菜单栏/浮层栈：最上层弹层先收）
+        // ------------------------------------------------------------------
+
+        public int EscapePriority => 320;
+
+        void OnEnable() => EscapeRouter.Register(this);
+
+        void OnDisable() => EscapeRouter.Unregister(this);
+
+        /// <summary>combobox.cpp:351-362 kKeyEsc → 收当前下拉。</summary>
+        public bool HandleEscape()
+        {
+            if (_combo == null)
+                return false;
+
+            Close();
+            return true;
         }
 
         /// <summary>IAsePopup：新浮层打开前被全局收起。</summary>

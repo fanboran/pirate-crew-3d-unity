@@ -101,6 +101,7 @@ namespace PirateCrew.Core
             if (Services.TryGet<SceneLoader>(out SceneLoader existing) && existing != null)
             {
                 EnsureHostReference(existing);
+                EnsureInputComponents();
                 return false;
             }
 
@@ -118,8 +119,29 @@ namespace PirateCrew.Core
             var saveManager = _servicesHost.AddComponent<SaveManager>();
             Services.Register(saveManager);
 
+            EnsureInputComponents();
+
             Log.Info("[Bootstrapper] 服务宿主已建立：SceneLoader / SaveManager 已登记进 Services。");
             return true;
+        }
+
+        /// <summary>
+        /// 输入仲裁组件（幂等）：全构建装 <see cref="EscapeRouter"/>（Esc 的唯一采样点），
+        /// 开发构建再装调试场兜底出口。挂跨场景服务宿主，场景侧零接线。
+        /// </summary>
+        static void EnsureInputComponents()
+        {
+            if (_servicesHost == null)
+                return;
+
+            if (_servicesHost.GetComponent<EscapeRouter>() == null)
+                _servicesHost.AddComponent<EscapeRouter>();
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // 正式包不装：正式场景的 Esc 语义由主菜单浮层栈 / 战斗矩阵自己持有。
+            if (_servicesHost.GetComponent<DebugSceneExit>() == null)
+                _servicesHost.AddComponent<DebugSceneExit>();
+#endif
         }
 
         /// <summary>宿主对象被外部销毁（场景重载等）后重新取回引用；取不到则下次装配重建。</summary>

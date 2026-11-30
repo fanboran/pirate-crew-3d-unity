@@ -27,8 +27,8 @@ namespace PirateCrew.UI
     ///   · **操作 HUD**（操作中弹出，与操作菜单互斥同位）：方向/仰角/力度三读数 + 发射/取消钮；
     ///   · **操作提示裸字**（正右方贴边，无底盘）与**回合提示盘**（徽章正下方）：
     ///     前者静态两行常驻（点击单位选中 / 右键拖动旋转视角），后者宽随文案自适应；
-    ///   · 底部无文字钮：暂停/返回全走 ESC 矩阵——自由镜头 ESC 开暂停面板，返回经
-    ///     暂停面板内按钮（P 键亦可暂停，Esc 矩阵由交互控制器解析，经本类公开口开合面板）。
+    ///   · 底部无文字钮：暂停走 P，返回走 Esc → 退出确认（确认后 GoBack 回上一页）；
+    ///     暂停面板内的返回钮走同一张确认弹窗（Esc 矩阵由交互控制器解析，经本类公开口开合面板）。
     ///
     /// 【架构约定】引用一律 <c>[SerializeField]</c>（<c>BattleUiTheme.WireHud</c> 回写）；
     /// 状态刷新全部 EventBus 事件驱动；皮肤 / 字号 / 颜色一律 <see cref="UiSkin"/> Token。
@@ -216,6 +216,7 @@ namespace PirateCrew.UI
             BattleUiBridge.OpenPauseRequested += OpenPause;
             BattleUiBridge.ResumePauseRequested += ClosePause;
             BattleUiBridge.CloseDialogRequested += CloseConfirmDialog;
+            BattleUiBridge.BackConfirmRequested += ShowBackConfirm;
 
             EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Subscribe(BattleEvents.TurnStarted, OnTurnStarted);
@@ -236,6 +237,7 @@ namespace PirateCrew.UI
             BattleUiBridge.OpenPauseRequested -= OpenPause;
             BattleUiBridge.ResumePauseRequested -= ClosePause;
             BattleUiBridge.CloseDialogRequested -= CloseConfirmDialog;
+            BattleUiBridge.BackConfirmRequested -= ShowBackConfirm;
 
             EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
@@ -457,7 +459,10 @@ namespace PirateCrew.UI
                 root.SetActive(false);
         }
 
-        /// <summary>返回主菜单/选关前先确认（结算面板的返回按钮不经过这里）。</summary>
+        /// <summary>
+        /// 退出本局前先确认：Esc 矩阵 C5 与暂停面板返回钮共用（确认后 GoBack 回上一页——
+        /// 调试入口回主菜单、正常流程回选关；结算面板的返回按钮不经过这里）。
+        /// </summary>
         void ShowBackConfirm()
         {
             if (confirmDialogRoot == null)

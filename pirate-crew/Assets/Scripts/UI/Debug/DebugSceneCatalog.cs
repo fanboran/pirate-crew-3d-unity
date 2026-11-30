@@ -63,19 +63,6 @@ namespace PirateCrew.UI.DebugUi
             }
         }
 
-        /// <summary>
-        /// 应用外壳场景：入口 / 主菜单 / 战斗容器 / 管理屏。它们是流程节点不是「可进的地方」，
-        /// 也不该从主菜单直接跳（Battle 要带待战关卡、管理屏有自己的返回路径）。
-        /// </summary>
-        static readonly string[] ShellScenes =
-        {
-            SceneNames.Bootstrapper,
-            SceneNames.MainMenu,
-            SceneNames.Battle,
-            SceneNames.CrewManagement,
-            SceneNames.LevelSelect,
-        };
-
         /// <summary>场景名 → 中文说明（调试清单专用；未登记的场景直接显示原名）。</summary>
         static readonly Dictionary<string, string> DisplayNames = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -93,10 +80,14 @@ namespace PirateCrew.UI.DebugUi
             { "WaterLab", "水体实验场" },
         };
 
-        /// <summary>是否为应用外壳场景（外壳场景不进清单）。</summary>
+        /// <summary>
+        /// 是否为应用外壳场景（外壳场景不进清单）。名单唯一真源在
+        /// <see cref="SceneNames.IsShellScene"/>——调试清单的排除与调试场 ESC 出口的排除
+        /// 必须是同一份，否则会出现"清单里能进、ESC 却退不回来"的错位。
+        /// </summary>
         public static bool IsShellScene(string sceneName)
         {
-            return Array.IndexOf(ShellScenes, sceneName) >= 0;
+            return SceneNames.IsShellScene(sceneName);
         }
 
         /// <summary>场景名 → 行标签：中文说明 + 原名（原名是调试要用的那个键）；无说明的只出原名。</summary>

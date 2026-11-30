@@ -11,9 +11,11 @@ namespace PirateCrew.Battle
     /// <summary>
     /// 战斗交互编排薄壳（两态状态机的持有者）。
     ///
-    /// 【职责】每帧采样一次 <see cref="BattleInputReader"/>（唯一输入采样点），把意图翻译成
-    /// <see cref="InteractionTrigger"/> 交给纯规则 <see cref="InteractionRules"/> 迁移，然后应用结果：
-    /// 点选/换人/取消（选中域）、操作模组的激活/瞄准/确认/取消（操作域）、执行落定分流（回合经济域）。
+    /// 【职责】每帧采样一次 <see cref="BattleInputReader"/>（战斗键位唯一采样点；Esc 由
+    /// <see cref="EscapeRouter"/> 统一采样后经 <see cref="HandleEscape"/> 进入本控制器），
+    /// 把意图翻译成 <see cref="InteractionTrigger"/> 交给纯规则 <see cref="InteractionRules"/> 迁移，
+    /// 然后应用结果：点选/换人/取消（选中域）、操作模组的激活/瞄准/确认/取消（操作域）、
+    /// 执行落定分流（回合经济域）。
     /// 规格唯一出处 = docs/技术/交互操作契约.md；设计意图见 docs/设计/操作与交互.md。
     ///
     /// 【操作模组】现役 = 标准投掷（<see cref="StandardThrowRules"/> 三参数）；专用模组（轨道轰炸等）
@@ -26,7 +28,7 @@ namespace PirateCrew.Battle
     /// 回合推进器的 inactivity 清零（契约不变量 5）。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleInteractionController : MonoBehaviour
+    public sealed class BattleInteractionController : MonoBehaviour, IEscapeHandler
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] Camera battleCamera;
@@ -93,15 +95,58 @@ namespace PirateCrew.Battle
 
         void OnEnable()
         {
+            EscapeRouter.Register(this);
             EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
         }
 
         void OnDisable()
         {
+            EscapeRouter.Unregister(this);
             EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             ResetAll();
+        }
+
+        // ------------------------------------------------------------------
+        // Esc 处理层（EscapeRouter 优先级 100）
+        // ------------------------------------------------------------------
+
+        /// <summary>战斗矩阵：高于调试场兜底，低于菜单浮层。</summary>
+        public int EscapePriority => 100;
+
+        public bool HandleEscape()
+        {
+            if (battle == null || battleCamera == null)
+                return false;
+
+            EscAction action = InteractionRules.ResolveEsc(
+                BattleUiBridge.ConfirmDialogOpen, BattlePause.IsPaused, _state);
+
+            // 对局已结束：结算面板自己管返回，C5 的退出确认不再叠加（C1–C4 照旧）。
+            if (action == EscAction.OpenBackConfirm && battle.IsMatchOver)
+                return true;
+
+            switch (action)
+            {
+                case EscAction.CloseDialog:
+                    BattleUiBridge.RequestCloseDialog();
+                    break;
+                case EscAction.ResumePause:
+                    BattleUiBridge.RequestResumePause();
+                    break;
+                case EscAction.CancelOperation:
+                    CancelOperation();
+                    break;
+                case EscAction.DeselectUnit:
+                    Deselect();
+                    break;
+                case EscAction.OpenBackConfirm:
+                    BattleUiBridge.RequestBackConfirm();
+                    break;
+            }
+
+            return true;
         }
 
         void Update()
@@ -111,34 +156,11 @@ namespace PirateCrew.Battle
 
             _intent = _input.Sample();
 
-            // P = 全局暂停键（不经 Esc 矩阵；对局结束的守卫在 HUD 的 OpenPause 内）。
+            // P = 全局暂停键（唯一的开暂停入口；对局结束的守卫在 HUD 的 OpenPause 内）。
             if (_intent.PausePressed)
                 TogglePause();
 
-            // Esc 矩阵：唯一解析点（交互操作契约 §C）；UI 层动作经 BattleUiBridge 跨程序集门面。
-            if (_intent.CancelPressed)
-            {
-                switch (InteractionRules.ResolveEsc(BattleUiBridge.ConfirmDialogOpen, BattlePause.IsPaused, _state))
-                {
-                    case EscAction.CloseDialog:
-                        BattleUiBridge.RequestCloseDialog();
-                        break;
-                    case EscAction.ResumePause:
-                        BattleUiBridge.RequestResumePause();
-                        break;
-                    case EscAction.CancelOperation:
-                        CancelOperation();
-                        break;
-                    case EscAction.DeselectUnit:
-                        Deselect();
-                        break;
-                    case EscAction.OpenPause:
-                        BattleUiBridge.RequestOpenPause();
-                        break;
-                }
-            }
-
-            // 暂停中：除上面的 P/Esc 外冻结一切玩法输入。
+            // 暂停中：P 之外冻结一切玩法输入（Esc 由 EscapeRouter 在暂停层解析为恢复）。
             if (BattlePause.IsPaused)
             {
                 SetHoverTarget(null);

@@ -38,8 +38,8 @@
         /// <summary>通用：返回主菜单。</summary>
         public const string BackToMainMenu = "返回主菜单";
 
-        /// <summary>通用：返回确认弹窗正文。</summary>
-        public const string BackConfirm = "确定要返回主菜单吗？本局进度不会保留。";
+        /// <summary>通用：退出本局确认弹窗正文（返回目标按来源不同，不写死页面名）。</summary>
+        public const string BackConfirm = "确定要退出本局吗？本局进度不会保留。";
 
         // ==================================================================
         // 队伍与术语（§6.1 术语统一）
