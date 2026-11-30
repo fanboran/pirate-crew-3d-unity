@@ -49,15 +49,18 @@ namespace PirateCrew.Rendering.PostLine
         const int ScanInterval = 15;
 
         /// <summary>
-        /// 参与编号的 shader 名（都带写编号的 DepthNormals 通道）：物体 shader + 云海海床。
+        /// 参与编号的 shader 名（都带写编号的 DepthNormals 通道）：物体 shader + 云海海床 + 晶体。
         /// 云海水下生物**不在名单里**——它的 shader 刻意不带 DepthNormals 通道（海草这类薄片
         /// 进了描边趟，摆动时两侧的深线会把草吃掉），编号无处可写，登记只会白付一份属性块。
+        /// 晶体（PixelCrystal）在名单里：它写深度/法线，编号占住宝石表面，身后的金币
+        /// 就不会被描边趟选中；晶体材质 `_NoOutline=1`，只压掉自己的线。
         /// 名字契约的单一字面量在 <see cref="RenderGlobals"/> 与对应 shader 的 Shader "…" 行，
         /// 改名两边同步。
         /// </summary>
         static readonly string[] ParticipatingShaders =
         {
             RenderGlobals.ToonLitShaderName,
+            RenderGlobals.CrystalShaderName,
             Pixelart.CloudSeaPath.SeabedShaderName,
         };
 

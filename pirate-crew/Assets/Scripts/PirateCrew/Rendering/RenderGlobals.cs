@@ -54,6 +54,18 @@ namespace PirateCrew.Rendering
         public const string ToonLitShaderName = "PirateCrew/PostLineToonLit";
 
         /// <summary>
+        /// 晶体 shader（晶体岛原型的晶体件）：云海家族定色画法 + 面片色带/内透光/反光，
+        /// 四 pass 齐全（含 DepthNormals 的编号通道），由 PostLine 链统一像素化与描边。
+        /// </summary>
+        public const string CrystalShaderName = "PirateCrew/PixelCrystal";
+
+        /// <summary>宝石晶面棱线 shader（独立细带网格，unlit 低 alpha）。</summary>
+        public const string GemSeamShaderName = "PirateCrew/PixelGemSeam";
+
+        /// <summary>宝石外轮廓壳 shader（反向外扩壳，unlit 近黑）。</summary>
+        public const string GemOutlineShaderName = "PirateCrew/PixelGemOutline";
+
+        /// <summary>
         /// 半透明覆盖件 shader（弹道预览 / 选中框这类按艺术像素画线画框的件）：
         /// 标准前向透明、乘顶点色、可关深度测试（<c>_ZTest = 8</c> 表示纯覆盖）。
         /// 只带一个 Forward 通道，没有 DepthOnly / DepthNormals / ShadowCaster——覆盖层语义。

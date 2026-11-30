@@ -188,6 +188,28 @@ _SLOT_DECLS = {
     "Cloud_Starfish":     {"hex": "#FF8A5C", "roughness": 0.80},   # 海星（珊瑚橙）
     "Cloud_Anemone":      {"hex": "#FF7FA8", "roughness": 0.80},   # 海葵触手
     "Cloud_AnemoneBase":  {"hex": "#C0577A", "roughness": 0.80},   # 海葵基座
+
+    # ------------------------------------------------------------------
+    # 宝石岛 Crystal_* / Kit_GemEdge（tools/blender/scene/crystal/ 专用）。
+    # 口径直接对照参考视频（timbercyke 像素宝石）：**半透明规则刻面**——每个晶面一块平色，
+    # 受光表冠亮、亭部深、台面米白；晶面之间是米白细棱线（Kit_GemEdge，几何细带），
+    # 外轮廓靠 shader 的深色掠射环读成黑边。底色取宝石本色（红宝/蓝宝/祖母绿/紫晶/托帕/钻）。
+    # ------------------------------------------------------------------
+    "Crystal_Ruby":      {"hex": "#D8333F", "roughness": 0.25},
+    "Crystal_Sapphire":  {"hex": "#2E5BFF", "roughness": 0.25},
+    "Crystal_Emerald":   {"hex": "#1FA65A", "roughness": 0.25},
+    "Crystal_Amethyst":  {"hex": "#8B3FE8", "roughness": 0.25},
+    "Crystal_Topaz":     {"hex": "#F0A32A", "roughness": 0.25},
+    "Crystal_Diamond":   {"hex": "#D9E6F2", "roughness": 0.20},
+    #: 沙滩岛：暖沙（上）/ 湿沙（水线以下），与海床沙色拉开（海床沙偏灰白，透水后发绿）。
+    "Beach_Sand":        {"hex": "#EAD6A6", "roughness": 0.86},
+    "Beach_WetSand":     {"hex": "#C7A36A", "roughness": 0.78},
+    #: 晶面棱线（抛光态深色低 alpha，原作 seam_dark ×0.16；本仓按像素密度用 0.45）。
+    "Crystal_Seam":      {"hex": "#4C0031", "roughness": 0.90},
+    #: 宝石外轮廓壳（反向外扩 1.045×；近黑，不纯黑——原作是宝石 deep 档）。
+    "Crystal_Outline":   {"hex": "#05040A", "roughness": 1.00},
+    #: 台面米白（宝石 shader 的表冠顶面用色；从各自固有色派生会偏灰，单独给一档）。
+    "Crystal_Table":     {"hex": "#FFF3DE", "roughness": 0.35},
 }
 
 

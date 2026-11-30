@@ -1,0 +1,120 @@
+{
+ "slab": {
+  "x": 0.0,
+  "z": 0.0,
+  "plateauTop": 0.0,
+  "halfX": 8.0,
+  "halfZ": 5.0,
+  "top": 0.0,
+  "rx": 9.0,
+  "ry": 6.0,
+  "table_rx": 8.0,
+  "table_ry": 5.0,
+  "thickness": 2.0,
+  "corner_cut": 1.2,
+  "crown_steps": 3,
+  "girdle_height": 0.3,
+  "pavilion_steps": 4,
+  "profile": [
+   [
+    8.0,
+    5.0,
+    0.0
+   ],
+   [
+    8.4,
+    5.4,
+    -0.22
+   ],
+   [
+    8.7,
+    5.7,
+    -0.44
+   ],
+   [
+    9.0,
+    6.0,
+    -0.66
+   ],
+   [
+    9.0,
+    6.0,
+    -0.96
+   ],
+   [
+    8.7,
+    5.7,
+    -1.26
+   ],
+   [
+    8.2,
+    5.2,
+    -1.56
+   ],
+   [
+    7.5,
+    4.5,
+    -1.8
+   ],
+   [
+    6.5,
+    3.5,
+    -2.0
+   ]
+  ]
+ },
+ "crew": [
+  {
+   "x": -3.2,
+   "z": -2.2,
+   "top": 0.0
+  },
+  {
+   "x": 2.6,
+   "z": -3.0,
+   "top": 0.0
+  },
+  {
+   "x": 3.4,
+   "z": 2.2,
+   "top": 0.0
+  },
+  {
+   "x": -2.4,
+   "z": 3.0,
+   "top": 0.0
+  }
+ ],
+ "platforms": [
+  {
+   "name": "GemSlab",
+   "tableRx": 8.0,
+   "tableRy": 5.0,
+   "boardRx": 9.0,
+   "boardRy": 6.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": true
+  },
+  {
+   "name": "GemSlabSideA",
+   "tableRx": 4.0,
+   "tableRy": 3.0,
+   "boardRx": 5.0,
+   "boardRy": 4.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": false
+  },
+  {
+   "name": "GemSlabSideB",
+   "tableRx": 3.0,
+   "tableRy": 2.0,
+   "boardRx": 4.0,
+   "boardRy": 3.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": false
+  }
+ ]
+}

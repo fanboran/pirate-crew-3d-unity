@@ -44,4 +44,13 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartMechAnim.unity
     guid: 14fda805cc8c3214aaed4942f376f13a
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartCrystal.unity
+    guid: 6f9107caab9fe124c899343e06c18773
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartGemSlab.unity
+    guid: d24507645314c79449e081fd39c2a5ea
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartGemMap.unity
+    guid: da3e8285dc39f094fa8b8159a5d00960
   m_configObjects: {}
