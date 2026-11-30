@@ -1,5 +1,10 @@
 {
  "slab": {
+  "x": 0.0,
+  "z": 0.0,
+  "plateauTop": 0.0,
+  "halfX": 8.0,
+  "halfZ": 5.0,
   "top": 0.0,
   "rx": 9.0,
   "ry": 6.0,
@@ -78,6 +83,38 @@
    "x": -2.4,
    "z": 3.0,
    "top": 0.0
+  }
+ ],
+ "platforms": [
+  {
+   "name": "GemSlab",
+   "tableRx": 8.0,
+   "tableRy": 5.0,
+   "boardRx": 9.0,
+   "boardRy": 6.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": true
+  },
+  {
+   "name": "GemSlabSideA",
+   "tableRx": 4.0,
+   "tableRy": 3.0,
+   "boardRx": 5.0,
+   "boardRy": 4.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": false
+  },
+  {
+   "name": "GemSlabSideB",
+   "tableRx": 3.0,
+   "tableRy": 2.0,
+   "boardRx": 4.0,
+   "boardRy": 3.0,
+   "thickness": 2.0,
+   "cornerCut": 1.2,
+   "isCenter": false
   }
  ]
 }

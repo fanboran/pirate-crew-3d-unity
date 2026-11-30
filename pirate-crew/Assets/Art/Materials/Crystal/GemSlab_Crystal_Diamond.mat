@@ -43,11 +43,11 @@ Material:
     - _PolishRimGain: 0.75
     - _ReturnStrength: 0.55
     - _SlabBevel: 0
-    - _SlabMode: 0
+    - _SlabMode: 1
     - _SlabTableRX: 8.3
     - _SlabTableRY: 5.3
     - _SlabThickness: 2
-    - _SlabTopY: 1
+    - _SlabTopY: 0
     - _TableGloss: 1
     m_Colors:
     - _BrightColor: {r: 0.42, g: 0.55, b: 0.78, a: 1}

@@ -2,11 +2,11 @@
 """巨宝石金币岛：金币堆岛屿 + 中央宝石板 + 6 颗巨型标准切工宝石墙。
 
 口径：
-  · 岛体 = 金币堆。核心是低模金币色山体，表面铺静态金币壳；另导出 1200 个
-    表层金币点，Unity 侧实例化成带 Rigidbody/BoxCollider 的物理金币。
-  · 中央板 = 12 × 8 m（GemSlab.prefab 等比 0.75），板面 y=5.5，板底落在金币岛顶 y=4。
-  · 巨宝石 = 10–15 m 高的场景墙，不是摆件：祖母绿阶梯 / 圆明亮 / 椭圆 / 枕形 /
-    梨形 / 公主方六种标准切工，每种不同宝石材质；底面埋进金币岛，不做外轮廓壳。
+  · 岛体 = 金币堆。核心是低模金币色山体，表面铺静态金币壳；另导出表层金币点，
+    Unity 侧实例化成带 Rigidbody/BoxCollider 的物理金币。中央板浮空，板底金币不挖洞。
+  · 中央板 = 16 × 10 m，台面 y=9，板底 y=7，浮在金币场上方 1 m。
+  · 巨宝石 = 9–11 m 高的场景墙，不是摆件：标准圆明亮 / 祖母绿阶梯 / 梨形 / 马眼 /
+    枕形 / Asscher 六种标准切工，每种不同宝石材质；按最低顶点落地并下沉 1 m 嵌入岛面。
   · 15 m 标准视角下金币直径 0.44 m（0.22 m 半径），能读出币形。
 
 用法（仓库根）：
@@ -41,11 +41,12 @@ import style_tokens as ST     # noqa: E402
 TAU = math.tau
 SEED = 20261130
 
-#: 金币岛尺寸 / 高度：椭圆形岛，平顶 y=4，边缘落水。
-ISLAND_RX, ISLAND_RY = 22.0, 18.0
+#: 金币岛尺寸 / 高度：椭圆形岛，平顶 y=6，边缘落水。
+#: 岛比 15 m 画面大得多：实机自由镜头会绕到巨宝石墙背面和外圈金币坡。
+ISLAND_RX, ISLAND_RY = 30.0, 24.0
 ISLAND_TOP = 6.0
 WATER_Z = -0.4
-PLATEAU_Q = 0.45
+PLATEAU_Q = 0.80
 
 #: 中央宝石板（12 × 8 m）的半宽，金币壳避开板底。
 SLAB_HALF_X, SLAB_HALF_Z = 8.0, 5.0
@@ -143,7 +144,7 @@ def build_coin_core():
 
 
 def build_coin_shell(rng):
-    """静态金币壳：抖动网格铺满岛面，避开板底；返回物理金币点。"""
+    """静态金币壳：抖动网格铺满岛面（中央板下方也铺）；返回物理金币点。"""
     m = K.Mesher()
     spots = []
     spacing = 0.46
@@ -152,32 +153,31 @@ def build_coin_shell(rng):
     while y <= ISLAND_RY:
         x = -ISLAND_RX
         while x <= ISLAND_RX:
-            if not under_slab(x, y):
-                q = math.sqrt((x / ISLAND_RX) ** 2 + (y / ISLAND_RY) ** 2)
-                if q <= 0.99:
-                    z = island_height(x, y)
-                    if z > -0.3:
-                        jx = x + rng.uniform(-0.12, 0.12)
-                        jy = y + rng.uniform(-0.12, 0.12)
-                        jz = island_height(jx, jy) - 0.02
-                        n = island_normal(jx, jy)
-                        # 小角度贴坡；平顶时也随机斜一点，币堆才有厚度和闪面。
-                        rx = math.atan2(n[1], n[2]) * 0.85
-                        ry = -math.atan2(n[0], n[2]) * 0.85
-                        if jz > 2.8 and rng.random() < 0.35:
-                            rx += rng.uniform(-0.35, 0.35)
-                            ry += rng.uniform(-0.35, 0.35)
-                            jz += 0.02
-                        yaw = rng.uniform(0.0, TAU)
-                        m.cyl(COIN_R, COIN_H, at=(jx, jy, jz), seg=12,
-                              mat="Kit_Brass", rz=yaw, ry=ry, rx=rx,
-                              smooth=False)
-                        # 表层物理金币点：平顶/上坡，约每 5 枚取 1 枚。
-                        if z > 2.6 and ((row * 7 + int(x * 3)) % 2 == 0):
-                            spots.append({
-                                "x": round(jx, 3), "y": round(jy, 3),
-                                "z": round(jz, 3), "yaw": round(yaw, 3),
-                            })
+            q = math.sqrt((x / ISLAND_RX) ** 2 + (y / ISLAND_RY) ** 2)
+            if q <= 0.99:
+                z = island_height(x, y)
+                if z > -0.3:
+                    jx = x + rng.uniform(-0.12, 0.12)
+                    jy = y + rng.uniform(-0.12, 0.12)
+                    jz = island_height(jx, jy) - 0.02
+                    n = island_normal(jx, jy)
+                    # 小角度贴坡；平顶时也随机斜一点，币堆才有厚度和闪面。
+                    rx = math.atan2(n[1], n[2]) * 0.85
+                    ry = -math.atan2(n[0], n[2]) * 0.85
+                    if jz > 2.8 and rng.random() < 0.35:
+                        rx += rng.uniform(-0.35, 0.35)
+                        ry += rng.uniform(-0.35, 0.35)
+                        jz += 0.02
+                    yaw = rng.uniform(0.0, TAU)
+                    m.cyl(COIN_R, COIN_H, at=(jx, jy, jz), seg=12,
+                          mat="Kit_Brass", rz=yaw, ry=ry, rx=rx,
+                          smooth=False)
+                    # 表层物理金币点：平顶/上坡，约每 5 枚取 1 枚。
+                    if z > 2.6 and ((row * 7 + int(x * 3)) % 4 == 0):
+                        spots.append({
+                            "x": round(jx, 3), "y": round(jy, 3),
+                            "z": round(jz, 3), "yaw": round(yaw, 3),
+                        })
             x += spacing
         y += spacing
         row += 1
@@ -188,8 +188,6 @@ def build_coin_shell(rng):
         q = rng.uniform(PLATEAU_Q * 0.72, 0.92)
         x = math.cos(a) * ISLAND_RX * q
         y = math.sin(a) * ISLAND_RY * q
-        if under_slab(x, y, 0.5):
-            continue
         z = island_height(x, y) + rng.uniform(0.04, 0.12)
         yaw = rng.uniform(0.0, TAU)
         m.cyl(COIN_R, COIN_H, at=(x, y, z), seg=12,
@@ -432,6 +430,46 @@ def build_giant_gems():
     return objects
 
 
+# ---------------------------------------------------------------------------
+# 巨宝石重力落定：Blender 刚体模拟，结果直接烘进对象变换
+# ---------------------------------------------------------------------------
+
+def _select_only(obj):
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+
+def _add_passive(obj, shape):
+    _select_only(obj)
+    bpy.ops.rigidbody.object_add(type='PASSIVE')
+    rb = obj.rigid_body
+    rb.collision_shape = shape
+    rb.friction = 0.95
+    rb.restitution = 0.0
+
+
+def settle_giant_gems(gems, core, rng, frames=0):
+    """巨宝石是场景墙，不做自由滚石：只按最低顶点落地，并下沉 0.8 m 嵌入岛面。
+
+    自由刚体模拟会让 10 m 级宝石滚出岛/翻倒，墙的布局就没了；这里保留
+    “重力落定”的落点判据（最低点贴岛面），但锁死朝向。金币/锭/碎宝石的
+    自由落定交给 Unity 物理；巨宝石按地形件处理。
+    """
+    for obj in gems:
+        # 把原点挪到包围盒中心，FBX 里是一个干净的、可复位的物体变换。
+        _select_only(obj)
+        bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        zmin = min((obj.matrix_world @ v.co).z for v in obj.data.vertices)
+        x, y = obj.location.x, obj.location.y
+        surface = island_height(x, y)
+        obj.location.z += (surface - 0.8) - zmin
+        bottom = min((obj.matrix_world @ v.co).z for v in obj.data.vertices)
+        print("SETTLED", obj.name,
+              "x=%.3f y=%.3f z=%.3f" % (obj.location.x, obj.location.y, obj.location.z),
+              "bottom=%.3f surface=%.3f" % (bottom, surface), flush=True)
+    return gems
+
 def main():
     K.reset_scene()
     rng = random.Random(SEED)
@@ -439,6 +477,7 @@ def main():
     core = build_coin_core()
     coins, spots = build_coin_shell(rng)
     gems = build_giant_gems()
+    settle_giant_gems(gems, core, random.Random(SEED + 7))
 
     fbx_dir = os.path.join("pirate-crew", "Assets", "Art", "Models", "SceneKit")
     os.makedirs(fbx_dir, exist_ok=True)

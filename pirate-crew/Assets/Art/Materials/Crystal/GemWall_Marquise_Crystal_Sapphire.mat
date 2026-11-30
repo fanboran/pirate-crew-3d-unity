@@ -37,7 +37,7 @@ Material:
     - _LightGain: 1
     - _NoOutline: 1
     - _PavilionDetail: 0.6
-    - _PlaneCount: 164
+    - _PlaneCount: 128
     - _PolishContrast: 1.03
     - _PolishCreamGain: 0.44
     - _PolishRimGain: 0.75

@@ -2,10 +2,10 @@
 // PixelartGemMapSetup.cs —— 巨宝石金币岛（15 m 标准视角）。
 //
 // · 岛体 = GemMap.prefab：金币岛核心 + 静态金币壳，整件换成 Sloane 金币材质；
-//   表层 1,232 枚金币在 Unity 侧实例化为 Rigidbody + BoxCollider。
-// · 巨宝石 = GemMap.prefab 里的 6 颗 10–15 m 墙：祖母绿阶梯 / 圆明亮 / 椭圆 /
-//   枕形 / 梨形 / 公主方，每颗不同宝石材质；底座埋进金币岛，没有外轮廓壳。
-// · 中央 = GemSlab.prefab 等比 0.75 → 12 × 8 m，板底落在金币岛顶 y=4，台面 y=5.5。
+//   表层金币点在 Unity 侧实例化为 Rigidbody + BoxCollider（数量以 GemMap.spots.json 为准）。
+// · 巨宝石 = GemMap.prefab 里的 6 颗 9–11 m 墙：标准圆明亮 / 祖母绿阶梯 / 梨形 /
+//   马眼 / 枕形 / Asscher，每颗不同宝石材质；底座埋进金币岛，没有外轮廓壳。
+// · 中央 = GemSlab.prefab 16 × 10 m，浮在金币场上方 1 m，台面 y=9。
 // · 描边：巨宝石/地板/金币/锭 `_NoOutline=1`；单位保留细描边。
 // ============================================================================
 
@@ -14,10 +14,12 @@ using System.IO;
 using PirateCrew.EditorTools.BuildSystem;
 using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.SceneArt;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using UnityEngine.Rendering.Universal;
 
 namespace PirateCrew.EditorTools
@@ -28,8 +30,11 @@ namespace PirateCrew.EditorTools
         const string SceneName = "PixelartGemMap";
         const string GemMapPrefabPath = "Assets/Art/Models/SceneKit/GemMap.prefab";
         const string SlabPrefabPath = "Assets/Art/Models/SceneKit/GemSlab.prefab";
+        const string SideASlabPrefabPath = "Assets/Art/Models/SceneKit/GemSlabSideA.prefab";
+        const string SideBSlabPrefabPath = "Assets/Art/Models/SceneKit/GemSlabSideB.prefab";
         const string SpotsPath = "Assets/Art/Models/SceneKit/GemMap.spots.json";
         const string DitherPath = "Assets/Art/Textures/dither_6.png";
+        const string ShadowMaterialPath = "Assets/Art/Materials/Crystal/GemSlab_Shadow.mat";
         const string IngotModelPath = "Assets/Art/Models/SceneKit/GoldIngot.fbx";
         const string WaterRigPath = "Assets/Art/Models/SceneKit/CrystalIsland.prefab";
         const string CaptureDir = "export/crystal-island";
@@ -40,13 +45,14 @@ namespace PirateCrew.EditorTools
         const float CameraDistance = 30f;
         const float PlateauTop = 6.0f;
 
-        /// <summary>宝石板 16 × 10 → 12 × 8；板底在岛顶，台面 y=5.5。</summary>
+        /// <summary>宝石板 16 × 10；浮在金币场上方 1 m，台面 y=9。</summary>
         const float SlabScale = 1.0f;
         const float SlabNativeThickness = 2.0f;
-        const float SlabTop = PlateauTop + SlabNativeThickness * SlabScale;
+        const float SlabFloat = 1.0f;
+        const float SlabTop = PlateauTop + SlabNativeThickness * SlabScale + SlabFloat;
 
-        static readonly Vector3 CameraTarget = new Vector3(0f, 8.6f, 0f);
-        static readonly Vector3 OverviewTarget = new Vector3(0f, 6.0f, 0f);
+        static readonly Vector3 CameraTarget = new Vector3(0f, 9.6f, 0f);
+        static readonly Vector3 OverviewTarget = new Vector3(0f, 8.0f, 0f);
 
         struct GemTemplate
         {
@@ -83,7 +89,7 @@ namespace PirateCrew.EditorTools
             var root = new GameObject("PixelartGemMap");
 
             Material gold = EnsureMetal("GemIsland_Gold",
-                new Color(1f, 0.84409267f, 0.495283f, 1f), 0.9f);
+                new Color(1f, 0.84409267f, 0.495283f, 1f), 0.55f);
             Material iron = EnsureMetal("GemIsland_Iron",
                 new Color(0.8537736f, 1f, 0.9846329f, 1f), 0.8f);
 
@@ -100,10 +106,17 @@ namespace PirateCrew.EditorTools
             BindCoinIsland(map, gold);
             List<GemTemplate> gemTemplates = BindGemWalls(map);
             InstantiateSlab(root.transform);
+            // 两块浮空侧台：与中央同一切工/材质，只改台面长宽；高度错开，实机自由镜头可绕到背面。
+            InstantiateSidePlatform(root.transform, SideASlabPrefabPath, "GemSlabSideA",
+                new Vector3(-7f, 12f, -8f), 8f, 6f);
+            InstantiateSidePlatform(root.transform, SideBSlabPrefabPath, "GemSlabSideB",
+                new Vector3(7f, 13f, -8f), 6f, 4f);
             InstantiateWaterRig(root.transform);
-            PlaceCrew(root.transform);
+            PlaceCrew(root.transform, EnsureShadow());
             PlaceProps(root.transform, gold, iron, gemTemplates);
             SpawnPhysicsCoins(root.transform, gold);
+            SpawnGroundGems(root.transform, gemTemplates);
+            CreateAirCoinPlatform(root.transform, gold, new Vector3(-8f, 14.5f, 5f));
             CreateTreasureLights(root.transform);
 
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
@@ -113,6 +126,7 @@ namespace PirateCrew.EditorTools
             RenderSettings.ambientLight = new Color(0.42f, 0.46f, 0.55f, 1f);
 
             CreateCamera(root.transform, sun);
+            SettlePhysics();
 
             string scenePath = BuildScenes.PathOf(SceneName);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scenePath);
@@ -139,7 +153,7 @@ namespace PirateCrew.EditorTools
                     slots[i] = gold;
                 r.sharedMaterials = slots;
 
-                if (r.gameObject.name.Contains("Core"))
+                if (r.gameObject.name.Contains("Core") || r.gameObject.name.Contains("Coins"))
                 {
                     var mf = r.GetComponent<MeshFilter>();
                     if (mf != null)
@@ -193,6 +207,29 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
+        /// 浮空侧台：prefab 原点在台面顶，位置直接给台面高度；碰撞只覆盖平顶台面。
+        /// 长宽是各自台面的实际尺寸，不是把中央板缩放后的尺寸。
+        /// </summary>
+        static void InstantiateSidePlatform(Transform parent, string prefabPath, string name,
+            Vector3 topPosition, float tableWidth, float tableDepth)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null)
+            {
+                Debug.LogError(LogTag + " 找不到 " + prefabPath + "（先烘宝石板场景件）。");
+                return;
+            }
+            var platform = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            platform.name = name;
+            platform.transform.SetParent(parent, false);
+            platform.transform.localPosition = topPosition;
+            platform.transform.localScale = Vector3.one;
+            var collider = platform.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, -1f, 0f);
+            collider.size = new Vector3(tableWidth, SlabNativeThickness, tableDepth);
+        }
+
+        /// <summary>
         /// 只借晶体岛的水面/海床质量档：实例化后隐藏沙岛、岛生宝石、岛生小锭；
         /// 保留 Cloud_Sea_Surface / Cloud_Sea_Bed 与根上的水/岛影组件。
         /// </summary>
@@ -219,7 +256,7 @@ namespace PirateCrew.EditorTools
         // 单位 / 相机
         // ------------------------------------------------------------------
 
-        static void PlaceCrew(Transform parent)
+        static void PlaceCrew(Transform parent, Material shadow)
         {
             Vector2[] spots = new[]
             {
@@ -235,9 +272,45 @@ namespace PirateCrew.EditorTools
                 Vector3 toCenter = CameraTarget - feet;
                 toCenter.y = 0f;
                 float yaw = Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg;
-                PixelartStageKit.PlaceCrew(parent, "Crew" + i, feet, yaw,
+                GameObject crew = PixelartStageKit.PlaceCrew(parent, "Crew" + i, feet, yaw,
                     i % 2 == 0 ? crewBlue : crewRed, crewHead, LogTag);
+                if (crew != null && shadow != null)
+                    AddCrewShadow(crew.transform, shadow);
             }
+        }
+
+        /// <summary>
+        /// 单位脚下的落地影：宝石板不吃 URP 动态阴影，先给一枚低透明度暗盘。
+        /// 影盘挂在角色根下，角色移动时跟着走，不参与描边/物理。
+        /// </summary>
+        /// <summary>
+        /// 场景里所有带 Rigidbody 的物体（金币/锭/碎宝石）统一跑一遍重力，落定后把
+        /// 变换写回场景。中央宝石平台与巨宝石墙是静态件，不参与这一步。
+        /// </summary>
+        static void SettlePhysics()
+        {
+            PhysicsScene physics = EditorSceneManager.GetActiveScene().GetPhysicsScene();
+            for (int i = 0; i < 120; i++)
+                physics.Simulate(1f / 60f);
+            Physics.SyncTransforms();
+            Debug.Log(LogTag + " 物理落定 120 步（金币/锭/碎宝石）。");
+        }
+
+        static void AddCrewShadow(Transform crew, Material shadow)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "CrewShadow";
+            go.transform.SetParent(crew, false);
+            // 抬高到散落币面之上：板面本身被金币/金堆盖住时，影子仍能读出来。
+            go.transform.localPosition = new Vector3(0f, 0.07f, 0f);
+            go.transform.localScale = new Vector3(1.0f, 0.004f, 1.0f);
+            var collider = go.GetComponent<Collider>();
+            if (collider != null)
+                Object.DestroyImmediate(collider);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = shadow;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         static void CreateCamera(Transform parent, Light sun)
@@ -314,7 +387,10 @@ namespace PirateCrew.EditorTools
             go.name = "Coin";
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            // 同一层内给一点斜度：平躺的币顶面是连续的金色面，加斜度后才读得出是一枚枚币。
+            float tiltX = Mathf.Sin(pos.x * 12.9898f + pos.z * 78.233f) * 0.06f;
+            float tiltZ = Mathf.Cos(pos.x * 39.346f + pos.z * 11.135f) * 0.06f;
+            go.transform.rotation = Quaternion.Euler(tiltX, yaw, tiltZ);
             go.transform.localScale = new Vector3(0.4f, 0.03f, 0.4f);
             var old = go.GetComponent<Collider>();
             if (old != null)
@@ -353,6 +429,28 @@ namespace PirateCrew.EditorTools
             mc.convex = true;
             var rb = pivot.AddComponent<Rigidbody>();
             rb.mass = 0.15f;
+        }
+
+        static Material EnsureShadow()
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(ShadowMaterialPath);
+            Shader shader = Shader.Find("PirateCrew/PostLineTransparent");
+            if (shader == null)
+            {
+                Debug.LogWarning(LogTag + " 找不到 PostLineTransparent shader，单位落地影未生成。");
+                return null;
+            }
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "GemSlab_Shadow" };
+                AssetDatabase.CreateAsset(mat, ShadowMaterialPath);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", new Color(0f, 0f, 0f, 0.45f));
+            mat.SetFloat("_ZTest", 4f);
+            mat.renderQueue = 3000;
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         static Material EnsureMetal(string name, Color baseColor, float normalEdgeThreshold)
@@ -404,39 +502,38 @@ namespace PirateCrew.EditorTools
             AddIngot(parent, ingot, iron, new Vector3(3.3f, SlabTop + 0.69f, 0.3f), 60f, 1.9f);
             AddIngot(parent, ingot, iron, new Vector3(0f, SlabTop, -2.6f), 40f, 2.2f);
 
-            // 板面金币堆：1,200 枚，直径 0.4 m。
+            // 板面金币堆：2,100 枚，直径 0.4 m。
+            // 用连续锥形堆，不用逐层圆盘：逐层会叠出一圈圈“年轮”，俯视像金币蛋糕。
             Vector3 heap = new Vector3(0.2f, SlabTop, 0.3f);
-            for (int i = 0; i < 1800; i++)
+            for (int i = 0; i < 2100; i++)
             {
-                int layer = i / 120;
-                int index = i % 120;
-                float a = i * 2.399963f;
-                float r = (3.0f - layer * 0.10f)
-                    * Mathf.Sqrt((index + 0.5f) / 120f);
-                Vector3 pos = heap + new Vector3(
-                    Mathf.Cos(a) * r, 0.02f + layer * 0.028f, Mathf.Sin(a) * r);
+                float u = Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
+                float r = 3.2f * Mathf.Sqrt(u);
+                float a = i * 2.399963f + (u - 0.5f) * 0.35f;
+                float h = Mathf.Repeat(Mathf.Sin(i * 78.233f) * 12345.678f, 1f);
+                float y = 0.032f + (1f - r / 3.2f) * 0.82f + h * 0.055f;
+                Vector3 pos = heap + new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
                 AddCoin(parent, gold, pos, (i * 37f) % 360f);
             }
             for (int i = 0; i < 300; i++)
             {
                 float a = i * 2.399963f + 0.7f;
-                float r = 3.0f + 1.5f * Mathf.Sqrt((i + 0.5f) / 300f);
+                float r = 3.2f + 1.5f * Mathf.Sqrt((i + 0.5f) / 300f);
                 Vector3 pos = heap + new Vector3(
-                    Mathf.Cos(a) * r, 0.02f, Mathf.Sin(a) * r);
+                    Mathf.Cos(a) * r, 0.032f, Mathf.Sin(a) * r);
                 AddCoin(parent, gold, pos, (i * 53f) % 360f);
             }
 
-            // 板面右侧第二堆：避免 16×10 台面右半空成一块黑板。
-            Vector3 heap2 = new Vector3(4.6f, SlabTop, 2.8f);
+            // 板面右侧第二堆：避免 16×10 台面右半空成一块黑板；避开右前单位站位。
+            Vector3 heap2 = new Vector3(5.4f, SlabTop, -2.6f);
             for (int i = 0; i < 600; i++)
             {
-                int layer = i / 100;
-                int index = i % 100;
-                float a = i * 2.399963f;
-                float r = (1.9f - layer * 0.12f)
-                    * Mathf.Sqrt((index + 0.5f) / 100f);
-                Vector3 pos = heap2 + new Vector3(
-                    Mathf.Cos(a) * r, 0.02f + layer * 0.028f, Mathf.Sin(a) * r);
+                float u = Mathf.Repeat(Mathf.Sin(i * 21.17f + 3.3f) * 27518.31f, 1f);
+                float r = 1.5f * Mathf.Sqrt(u);
+                float a = i * 2.399963f + (u - 0.5f) * 0.30f;
+                float h = Mathf.Repeat(Mathf.Sin(i * 45.31f + 1.7f) * 9876.54f, 1f);
+                float y = 0.032f + (1f - r / 1.5f) * 0.40f + h * 0.04f;
+                Vector3 pos = heap2 + new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
                 AddCoin(parent, gold, pos, (i * 43f) % 360f);
             }
             AddIngot(parent, ingot, gold, new Vector3(5.6f, SlabTop, 3.6f), -30f, 2.0f);
@@ -452,10 +549,10 @@ namespace PirateCrew.EditorTools
                     float r = 2.0f * Mathf.Sqrt(((i % 60) + 0.5f) / 60f);
                     Vector3 pos = heap + new Vector3(
                         Mathf.Cos(a) * r, 0.12f + 0.015f * (i % 5), Mathf.Sin(a) * r);
-                    AddTinyGem(parent, gem, pos, 0.12f + 0.02f * (i % 4), i * 31f);
+                    AddTinyGem(parent, gem, pos, 0.28f + 0.04f * (i % 4), i * 31f);
                 }
             }
-            Debug.Log(LogTag + " 宝藏：巨锭 6、金币 2,100、小宝石 60");
+            Debug.Log(LogTag + " 宝藏：金/铁锭 9、金币 3,000、小宝石 60");
         }
 
         static void CreateTreasureLights(Transform parent)
@@ -551,6 +648,86 @@ namespace PirateCrew.EditorTools
             Debug.Log(LogTag + " 物理表层金币 " + json.coinPhysics.Length + " 枚。");
         }
 
+        /// <summary>
+        /// 岛面碎宝石：从物理金币点里隔点取位，把巨宝石网格等比缩到 0.30–0.45 m，
+        /// 混在金币里。每个都带 Rigidbody + 凸 MeshCollider，和金币一样受重力。
+        /// </summary>
+        static void SpawnGroundGems(Transform parent, List<GemTemplate> gems)
+        {
+            if (gems.Count == 0 || !File.Exists(SpotsPath))
+                return;
+            var json = JsonUtility.FromJson<SpotFile>(File.ReadAllText(SpotsPath));
+            if (json == null || json.coinPhysics == null)
+                return;
+
+            int spawned = 0;
+            for (int i = 0; i < json.coinPhysics.Length && spawned < 120; i += 9)
+            {
+                CoinSpot spot = json.coinPhysics[i];
+                var pos = new Vector3(spot.x, spot.z + 0.10f, spot.y);
+                float height = 0.30f + 0.05f * (i % 4);
+                AddTinyGem(parent, gems[i % gems.Count], pos, height, i * 47f);
+                spawned++;
+            }
+            Debug.Log(LogTag + " 岛面碎宝石 " + spawned + " 颗（Rigidbody + 凸 MeshCollider）。");
+        }
+
+        /// <summary>
+        /// 空中金币平台：一层金币铺成的圆盘 + 外圈散币。圆盘有碰撞面可站，
+        /// 金币本身只做视觉；落上单位时由 CoinPlatformFloat 起波并托着单位上下浮。
+        /// </summary>
+        static void CreateAirCoinPlatform(Transform parent, Material gold, Vector3 top)
+        {
+            var platform = new GameObject("AirCoinPlatform");
+            platform.transform.SetParent(parent, false);
+            platform.transform.position = top;
+            var body = platform.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            var collider = platform.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, -0.17f, 0f);
+            collider.size = new Vector3(3.8f, 0.4f, 3.8f);
+            platform.AddComponent<CoinPlatformFloat>();
+
+            const int count = 90;
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * 2.399963f;
+                float r = 1.75f * Mathf.Sqrt((i + 0.5f) / count);
+                var local = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                GameObject coin = CreateCoinVisual(platform.transform, gold, local, i * 47f);
+                coin.AddComponent<SpinningCoin>().Configure(10f + (i % 3) * 2f, 0f);
+            }
+
+            const int decor = 24;
+            for (int i = 0; i < decor; i++)
+            {
+                float a = i * 2.399963f + 0.4f;
+                float r = 2.4f + 1.8f * Mathf.Sqrt((i + 0.5f) / decor);
+                float h = Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
+                var p = top + new Vector3(Mathf.Cos(a) * r, -0.6f + 1.6f * h, Mathf.Sin(a) * r);
+                GameObject coin = CreateCoinVisual(parent, gold, p, i * 53f);
+                coin.AddComponent<SpinningCoin>().Configure(14f + (i % 4) * 2f, 0.035f);
+            }
+
+            Debug.Log(LogTag + " 空中金币平台：90 枚成盘 + 24 枚散币。");
+        }
+
+        static GameObject CreateCoinVisual(Transform parent, Material gold, Vector3 localPosition, float yaw)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "AirCoin";
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = new Vector3(0.42f, 0.03f, 0.42f);
+            var collider = go.GetComponent<Collider>();
+            if (collider != null)
+                Object.DestroyImmediate(collider);
+            go.GetComponent<MeshRenderer>().sharedMaterial = gold;
+            return go;
+        }
+
         // ------------------------------------------------------------------
         // 出图
         // ------------------------------------------------------------------
@@ -577,8 +754,26 @@ namespace PirateCrew.EditorTools
                     PixelartPilotScene.PitchDegrees, PixelartPilotScene.AzimuthDegrees)
                 * CameraDistance;
             camera.transform.LookAt(OverviewTarget);
-            camera.orthographicSize = 14f;
+            camera.orthographicSize = 24f;
             RenderAndSave(camera, "gem-map-overview");
+        }
+
+        /// <summary>空中金币平台特写：验证 90 枚成盘 + 24 枚散币的可见性。</summary>
+        public static void CaptureAirPlatformFromCommandLine()
+        {
+            Camera camera = OpenSceneCamera();
+            if (camera == null)
+                return;
+            ApplyPostLineRenderer(camera);
+
+            var target = new Vector3(-8f, 14.5f, 5f);
+            camera.transform.position = target
+                + PixelartPilotScene.CameraDirection(
+                    PixelartPilotScene.PitchDegrees, PixelartPilotScene.AzimuthDegrees)
+                * 14f;
+            camera.transform.LookAt(target);
+            camera.orthographicSize = 5f;
+            RenderAndSave(camera, "gem-map-air");
         }
 
         static Camera OpenSceneCamera()

@@ -518,7 +518,9 @@ Shader "PirateCrew/PixelCrystal"
                 {
                     float3 Nw = normalize(TransformObjectToWorldNormal(N));
                     float3 Vw = normalize(TransformObjectToWorldDir(V));
-                    float3 pws = TransformObjectToWorld(input.positionOS);
+                    // 台面渐变/侧壁压暗用**物体局部坐标**：多块宝石平台共用同一材质时，
+                    // 每块板都以自己的台面中心为原点，不会因为世界位置不同而花掉。
+                    float3 pls = input.positionOS;
                     // 大板的主光/补光固定在**世界空间**：FBX 物体可能带轴转换旋转，
                     // 用物体空间光向量会把左右主光打反。
                     float3 Lw = normalize(float3(-0.55, 0.62, 0.56));
@@ -573,20 +575,21 @@ Shader "PirateCrew/PixelCrystal"
 
                     // 台面：一整块纯平抛光面，沿主光方向渐变 + 斜向柔光带。
                     float2 lxz = normalize(Lw.xz + 1e-4);
-                    float sweep = saturate(dot(pws.xz, lxz) * 0.055 + 0.50);
-                    half3 tableCol = lerp(_BrightColor.rgb, _CreamColor.rgb, sweep);
+                    float sweep = saturate(dot(pls.xz, lxz) * 0.055 + 0.50);
+                    // 台面是宝石本体色，不是白板：中蓝→亮蓝，只有柔光带才提到米白。
+                    half3 tableCol = lerp(_MidColor.rgb, _BrightColor.rgb, sweep);
 
                     // 台面只保留材质本身的柔光反射，不加任何边圈/分格/色散线。
                     float2 sheenDir = normalize(float2(-0.72, 0.70));
-                    float sheen = exp(-pow((dot(pws.xz, sheenDir) - 2.2) / 3.2, 2.0));
-                    float sheenCore = exp(-pow((dot(pws.xz, sheenDir) - 2.2) / 1.6, 2.0));
-                    tableCol = lerp(tableCol, _CreamColor.rgb, sheen * 0.30);
-                    tableCol = lerp(tableCol, _CreamColor.rgb, sheenCore * 0.18);
+                    float sheen = exp(-pow((dot(pls.xz, sheenDir) - 2.2) / 3.2, 2.0));
+                    float sheenCore = exp(-pow((dot(pls.xz, sheenDir) - 2.2) / 1.6, 2.0));
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheen * 0.20);
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheenCore * 0.10);
                     baseSlab = lerp(baseSlab, tableCol, table * 0.92);
 
                     // 侧壁向下压暗，厚度方向有渐变，不再是一整条平灰。
-                    float sideDepth = saturate((_SlabTopY - pws.y)
-                                               / max(_SlabThickness, 0.01));
+                    // 局部坐标：台面 y=0，底 y=-_SlabThickness。
+                    float sideDepth = saturate((-pls.y) / max(_SlabThickness, 0.01));
                     baseSlab = lerp(baseSlab, _DeepColor.rgb,
                                     (1.0 - table) * sideDepth * 0.30);
 
@@ -692,6 +695,63 @@ Shader "PirateCrew/PixelCrystal"
                     }
                 }
                 return half4(base, 1.0);
+            }
+            ENDHLSL
+        }
+
+        // ==================================================================
+        // Pass / DepthNormals：写 _CameraNormalsTexture 与物体编号。
+        // 宝石体在 Geometry 队列写深度；若只有深度没有编号，屏后描边会把宝石
+        // 后面的金币当成可见物体，把金币描边画到宝石表面上。这里补上编号后，
+        // 宝石材质 _NoOutline=1 同时压掉自己的棱线，金币描边也不会透到表面。
+        // ==================================================================
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            ZWrite On
+            ZTest LEqual
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+
+            float _OutlineId;
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionHCS : SV_POSITION;
+                float3 normalWS    : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.normalWS    = TransformObjectToWorldNormal(input.normalOS);
+                return output;
+            }
+
+            half4 frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return half4(normalize(input.normalWS), _OutlineId / 127.0);
             }
             ENDHLSL
         }

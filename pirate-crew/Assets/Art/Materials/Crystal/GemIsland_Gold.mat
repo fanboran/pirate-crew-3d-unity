@@ -108,7 +108,7 @@ Material:
     - _MainLightLevel: 4
     - _Metallic: 0.8
     - _NoOutline: 1
-    - _NormalEdgeThreshold: 0.9
+    - _NormalEdgeThreshold: 0.55
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
