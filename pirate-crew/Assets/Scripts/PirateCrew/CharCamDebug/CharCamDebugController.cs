@@ -31,7 +31,7 @@ namespace PirateCrew.CharCamDebug
     /// 【装配】编辑器侧 `PixelartCharCamDebugSetup` 建场景并接好全部引用后调一次
     /// <see cref="ApplyAll"/>（编辑态就能看到角色）；运行时 <see cref="LateUpdate"/> 按脏标记应用。
     /// </summary>
-    public sealed class CharCamDebugController : MonoBehaviour
+    public sealed class CharCamDebugController : MonoBehaviour, IEscapeHandler
     {
         /// <summary>场景名（装配器保存的资产名；按名 LoadScene 用）。</summary>
         public const string SceneName = "PixelartCharCamDebug";
@@ -456,8 +456,23 @@ namespace PirateCrew.CharCamDebug
         {
             if (Input.GetKeyDown(KeyCode.F1))
                 showPanel = !showPanel;
-            if (Input.GetKeyDown(KeyCode.Escape))
-                GoBackToMainMenu();
+        }
+
+        // ------------------------------------------------------------------
+        // Esc 出口（EscapeRouter 处理层）
+        // ------------------------------------------------------------------
+
+        /// <summary>场景自带出口的优先级：高于调试场兜底，低于战斗/菜单层。</summary>
+        public int EscapePriority => 50;
+
+        void OnEnable() => EscapeRouter.Register(this);
+
+        void OnDisable() => EscapeRouter.Unregister(this);
+
+        public bool HandleEscape()
+        {
+            GoBackToMainMenu();
+            return true;
         }
 
         /// <summary>

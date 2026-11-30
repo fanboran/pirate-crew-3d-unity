@@ -14,7 +14,7 @@ namespace PirateCrew.UI.DebugUi
     /// 菜单会话：一份 MenuBaseData（menu.cpp:84-105）+ 菜单条/弹层状态机。
     /// 挂在栏根上；因弹层挂画布层，Update 只跑计时器。
     /// </summary>
-    sealed partial class AseMenuSession : MonoBehaviour, IAsePopup
+    sealed partial class AseMenuSession : MonoBehaviour, IAsePopup, IEscapeHandler
     {
         // MenuBaseData
         bool _wasClicked;        // was_clicked：展开后为 true——「悬浮切换/悬停高亮」的总闸
@@ -139,8 +139,14 @@ namespace PirateCrew.UI.DebugUi
             }
         }
 
+        void OnEnable()
+        {
+            EscapeRouter.Register(this);
+        }
+
         void OnDisable()
         {
+            EscapeRouter.Unregister(this);
             CloseMenus();
         }
 

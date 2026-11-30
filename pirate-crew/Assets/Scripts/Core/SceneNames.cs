@@ -45,6 +45,21 @@ namespace PirateCrew.Core
         public const string UIShowcase = "UIShowcase";
 
         /// <summary>
+        /// 是否为应用外壳场景：入口 / 主菜单 / 战斗 / 单位管理 / 选关。
+        /// 它们是流程节点、各有自己的 ESC 语义，不是"进去看看再退出来"的调试场——
+        /// 调试场景清单不列它们（<c>DebugSceneCatalog</c> 复用本判定），
+        /// 调试场统一 ESC 出口也不在它们里面动作（<see cref="DebugSceneExit"/>）。
+        /// </summary>
+        public static bool IsShellScene(string sceneName)
+        {
+            return sceneName == Bootstrapper
+                || sceneName == MainMenu
+                || sceneName == Battle
+                || sceneName == CrewManagement
+                || sceneName == LevelSelect;
+        }
+
+        /// <summary>
         /// 场景名 → 场景资产路径（<c>Battle</c> → <c>Assets/Scenes/Game/Battle.unity</c>；
         /// <c>Pixelart*</c> 前缀 → <see cref="PixelartFolder"/>）。目录布局的唯一出处，
         /// 编辑器装配/构建链与契约测试共用本方法。

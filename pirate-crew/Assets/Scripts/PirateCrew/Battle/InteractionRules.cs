@@ -108,8 +108,8 @@ namespace PirateCrew.Battle
         /// <summary>取消选中回自由镜头。</summary>
         DeselectUnit = 3,
 
-        /// <summary>打开暂停菜单。</summary>
-        OpenPause = 4,
+        /// <summary>打开退出本局确认（确认后 GoBack 回上一页；暂停走 P / HUD 暂停钮）。</summary>
+        OpenBackConfirm = 4,
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ namespace PirateCrew.Battle
                 return EscAction.CancelOperation;
             if (state == InteractionState.SelectedIdle)
                 return EscAction.DeselectUnit;
-            return EscAction.OpenPause;
+            return EscAction.OpenBackConfirm;
         }
 
         /// <summary>该状态是否接受相机 orbit 输入（右键拖拽绕焦点转方位；相机行为契约 #1 的

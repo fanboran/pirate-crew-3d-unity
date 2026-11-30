@@ -151,12 +151,12 @@ namespace PirateCrew.Battle.Tests
         }
 
         [Test]
-        public void EscC5_FreeCamera_OpensPause()
+        public void EscC5_FreeCamera_OpensBackConfirm()
         {
-            Assert.AreEqual(EscAction.OpenPause,
+            Assert.AreEqual(EscAction.OpenBackConfirm,
                 InteractionRules.ResolveEsc(false, false, InteractionState.FreeCamera));
-            // 执行中不归 Esc 层管（落定由活动性判定驱动），兜底也是开暂停
-            Assert.AreEqual(EscAction.OpenPause,
+            // 执行中不归 Esc 层管（落定由活动性判定驱动），兜底也是退出确认
+            Assert.AreEqual(EscAction.OpenBackConfirm,
                 InteractionRules.ResolveEsc(false, false, InteractionState.Executing));
         }
 
