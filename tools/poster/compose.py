@@ -43,7 +43,7 @@ ORDER = ["header", "main", "small", "vertical", "library", "hero"]
 TITLE_LAYOUT = {
     "header":   {"anchor": "topleft",    "width_ratio": 0.326, "margin": (14, 10)},
     "main":     {"anchor": "topleft",    "width_ratio": 0.300, "margin": (18, 14)},
-    "small":    {"anchor": "topleft",    "width_ratio": 0.260, "margin": (8, 6)},
+    "small":    {"anchor": "topleft",    "width_ratio": 0.420, "margin": (8, 6)},
     "vertical": {"anchor": "topcenter",  "width_ratio": 0.720, "margin_y": 24},
     "library":  {"anchor": "topcenter",  "width_ratio": 0.720, "margin_y": 24},
 }

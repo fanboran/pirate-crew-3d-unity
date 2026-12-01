@@ -93,9 +93,9 @@ namespace PirateCrew.EditorTools
             // 游戏内同一套三色环境光；缺了它棋子背光面会被压成纯黑。
             BattleSceneLighting.ApplyThreePointAmbient();
             Light sun = BattleSceneLighting.CreateDirectionalLight();
-            // 海报需要投影：游戏内主光关阴影（平光），摄影场景开软阴影增加体积感。
+            // 海报需要投影，但游戏内主光强度下满阴影会把金锭压成深棕；取中间值。
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.75f;
+            sun.shadowStrength = 0.45f;
 
             Camera camera = CreateCamera(hasSkybox);
             PixelartCameraRig rig = camera.gameObject.AddComponent<PixelartCameraRig>();
@@ -149,8 +149,9 @@ namespace PirateCrew.EditorTools
             if (gem != null)
                 gem.name = "GemSlab";
 
-            // GoldIngot.fbx 不带可用材质（渲染成灰石板），统一赋游戏内金色材质。
-            Material goldMat = AssetDatabase.LoadAssetAtPath<Material>(GoldMaterialPath);
+            // GoldIngot.fbx 不带可用材质（渲染成灰石板）；用海报专用亮金材质，
+            // 不动游戏内的 GemIsland_Gold（那是宝石岛资产）。
+            Material goldMat = GetOrCreatePosterGold();
             var rng = new System.Random(ScatterSeed);
             for (int i = 0; i < 100; i++)
             {
@@ -239,6 +240,23 @@ namespace PirateCrew.EditorTools
                 new Vector3(0f, -3.2f, 9f), Vector3.zero, 0.02f);
             if (island != null)
                 island.name = "CrystalIsland";
+        }
+
+        /// <summary>海报专用亮金材质（不改游戏内 GemIsland_Gold 资产），首次生成后复用。</summary>
+        static Material GetOrCreatePosterGold()
+        {
+            const string path = "Assets/Art/Materials/Crystal/PosterGold.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null)
+                return mat;
+
+            mat = new Material(Shader.Find("PirateCrew/PostLineToonLit"));
+            mat.SetColor("_BaseColor", new Color(1f, 0.86f, 0.42f, 1f));
+            mat.SetColor("_Color2", new Color(1f, 0.80f, 0.30f, 1f));
+            mat.SetColor("_Color3", new Color(1f, 0.95f, 0.72f, 1f));
+            AssetDatabase.CreateAsset(mat, path);
+            AssetDatabase.SaveAssets();
+            return mat;
         }
 
         static GameObject SpawnModel(string path, Vector3 position, Vector3 euler, float scale)

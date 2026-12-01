@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using PirateCrew.Battle;
 using PirateCrew.Rendering.Pixelart;
 
 namespace PirateCrew.EditorTools
@@ -31,24 +32,39 @@ namespace PirateCrew.EditorTools
             public string Name;
             public int Width;
             public int Height;
-            /// <summary>该档的棋子缩放：可见高 = 画布高/36，小档必须缩棋子否则裁顶。</summary>
-            public float PieceScale;
+            /// <summary>相机焦点（画面中心对准的世界点）；正交下距离不影响大小。</summary>
+            public Vector3 Focus;
+            /// <summary>该档是否出红/蓝棋子——small 与 library 做单主体重排。</summary>
+            public bool ShowRed;
+            public bool ShowBlue;
         }
 
-        /// <summary>Steam 资产表（顺序即出图顺序）。PieceScale 按「棋子约占画面 1/3~3/4」配。</summary>
+        /// <summary>
+        /// 同一母题（金币堆 + 红蓝棋子）的六档机位：不是缩放裁切，每档独立取景。
+        /// 棋子尺寸固定为原始大小（像素游戏不缩放，否则颗粒变粗），
+        /// 各档只改焦点与棋子显隐；主体占比由该档可见高自然决定。
+        /// </summary>
         static readonly Shot[] Shots =
         {
-            new Shot { Name = "header",   Width = 920,  Height = 430,  PieceScale = 0.60f },
-            new Shot { Name = "main",     Width = 1232, Height = 706,  PieceScale = 0.80f },
-            new Shot { Name = "small",    Width = 462,  Height = 174,  PieceScale = 0.45f },
-            new Shot { Name = "vertical", Width = 748,  Height = 896,  PieceScale = 1.00f },
-            new Shot { Name = "library",  Width = 600,  Height = 900,  PieceScale = 1.00f },
-            new Shot { Name = "hero",     Width = 3840, Height = 1240, PieceScale = 1.40f },
+            new Shot { Name = "header",   Width = 920,  Height = 430,
+                       Focus = new Vector3(0f, 1.40f, 0f), ShowRed = true,  ShowBlue = true },
+            new Shot { Name = "main",     Width = 1232, Height = 706,
+                       Focus = new Vector3(0f, 1.70f, 0f), ShowRed = true,  ShowBlue = true },
+            new Shot { Name = "small",    Width = 462,  Height = 174,
+                       Focus = new Vector3(0f, 1.00f, 0.4f), ShowRed = true,  ShowBlue = false },
+            new Shot { Name = "vertical", Width = 748,  Height = 896,
+                       Focus = new Vector3(0f, 1.90f, 0f), ShowRed = true,  ShowBlue = true },
+            new Shot { Name = "library",  Width = 600,  Height = 900,
+                       Focus = new Vector3(0f, 1.60f, 0f), ShowRed = true,  ShowBlue = false },
+            new Shot { Name = "hero",     Width = 3840, Height = 1240,
+                       Focus = new Vector3(0f, 2.20f, 0f), ShowRed = true,  ShowBlue = true },
         };
 
         static Camera s_Camera;
         static PixelartCameraRig s_Rig;
         static RenderTexture s_Target;
+        static GameObject s_Red;
+        static GameObject s_Blue;
         static int s_Index = -1;
         static int s_Settle;
         static string s_ProjectRoot;
@@ -60,6 +76,12 @@ namespace PirateCrew.EditorTools
         {
             if (Armed)
                 EditorApplication.update += Tick;
+        }
+
+        [MenuItem("PirateCrew/海报/停止播放")]
+        public static void StopPlayFromMenu()
+        {
+            EditorApplication.isPlaying = false;
         }
 
         /// <summary>无头入口（带图形设备）。</summary>
@@ -157,7 +179,7 @@ namespace PirateCrew.EditorTools
                     s_Camera.targetTexture = null;
                     s_Target.Release();
                 }
-                ApplyPieceScale(shot.PieceScale);
+                ApplyShot(shot);
                 s_Target = new RenderTexture(shot.Width, shot.Height, 24, RenderTextureFormat.ARGB32);
                 s_Camera.targetTexture = s_Target;
                 s_Settle = SettleFrames;
@@ -187,20 +209,37 @@ namespace PirateCrew.EditorTools
             s_Settle = SettleFrames;
         }
 
-        /// <summary>按档位缩放棋子并保持脚底贴云台顶面（prefab 原点到底部 ≈ 0.51×scale）。</summary>
-        static void ApplyPieceScale(float scale)
+        /// <summary>按档位设置相机机位与棋子显隐，实现每档独立构图。</summary>
+        static void ApplyShot(Shot shot)
         {
-            ScalePiece("Piece_Red", -1.4f, 0.45f, scale);
-            ScalePiece("Piece_Blue", 1.4f, -0.45f, scale);
+            Vector3 offset = CameraFraming.OffsetDirectionForPitch(CameraFraming.BasePitchDegrees)
+                * CameraFraming.BaseDistance;
+            s_Camera.transform.position = shot.Focus + offset;
+            s_Camera.transform.rotation = Quaternion.LookRotation(-offset.normalized, Vector3.up);
+
+            // 缓存引用：SetActive(false) 后 GameObject.Find 找不到，下一档就恢复不了。
+            if (s_Red == null)
+                s_Red = GameObject.Find("Piece_Red");
+            if (s_Blue == null)
+                s_Blue = GameObject.Find("Piece_Blue");
+
+            ApplyPiece(s_Red, shot.ShowRed, -1.0f, 0.5f);
+            ApplyPiece(s_Blue, shot.ShowBlue, 1.25f, -0.4f);
         }
 
-        static void ScalePiece(string name, float x, float z, float scale)
+        /// <summary>棋子显隐/定位。尺寸固定为原始大小——像素游戏缩放会改变颗粒精度。</summary>
+        static void ApplyPiece(GameObject piece, bool show, float x, float z)
         {
-            GameObject piece = GameObject.Find(name);
             if (piece == null)
+            {
+                Debug.LogWarning("[PosterCapture] 找不到棋子对象");
                 return;
-            piece.transform.localScale = Vector3.one * scale;
-            piece.transform.position = new Vector3(x, 0.51f * scale, z);
+            }
+            piece.SetActive(show);
+            if (!show)
+                return;
+            piece.transform.localScale = Vector3.one;
+            piece.transform.position = new Vector3(x, 0.51f, z);
         }
 
         static void ApplyPieceTints()
