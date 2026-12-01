@@ -192,10 +192,11 @@ namespace PirateCrew.EditorTools
             }
 
             // 无重力姿势：一颗斜插进金锭堆，一颗倒悬半空——不对峙、不站军姿。
-            SpawnPiece(prefab, "Piece_Red", new Vector3(-0.55f, 0.62f, 0.5f),
-                new Vector3(18f, 12f, -10f), TeamRed, 0.8f);
-            SpawnPiece(prefab, "Piece_Blue", new Vector3(1.25f, 2.1f, -0.4f),
-                new Vector3(-22f, -18f, 8f), TeamBlue, 0.8f);
+            // 尺寸固定为游戏内原始大小（像素游戏：1 艺术像素 = 1/36 米，缩放单位会改颗粒精度）。
+            SpawnPiece(prefab, "Piece_Red", new Vector3(-0.55f, 0.51f, 0.5f),
+                new Vector3(18f, 12f, -10f), TeamRed);
+            SpawnPiece(prefab, "Piece_Blue", new Vector3(1.25f, 0.51f, -0.4f),
+                new Vector3(-22f, -18f, 8f), TeamBlue);
         }
 
         /// <summary>远景报菜名：船悬空、码头斜插、云田铺底、水晶岛压最远。</summary>
@@ -277,13 +278,14 @@ namespace PirateCrew.EditorTools
         }
 
         static void SpawnPiece(GameObject prefab, string name, Vector3 position, Vector3 euler,
-            Color tint, float scale)
+            Color tint)
         {
             var piece = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             piece.name = name;
             piece.transform.position = position;
             piece.transform.rotation = Quaternion.Euler(euler);
-            piece.transform.localScale = Vector3.one * scale;
+            // 单位世界尺寸固定 = 游戏内原始大小；构图只靠相机取景，不缩放单位。
+            piece.transform.localScale = Vector3.one;
 
             // 摄影场景是静态摆拍：运行时逻辑（会按队伍重写颜色、播动画）一律关掉。
             foreach (MonoBehaviour behaviour in piece.GetComponentsInChildren<MonoBehaviour>(true))
