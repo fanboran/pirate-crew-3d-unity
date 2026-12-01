@@ -51,8 +51,10 @@ namespace PirateCrew.Battle
         [SerializeField] BattleCameraDriver battleCamera;
 
         [Header("武器弹体（可选 Prefab；为空时程序化构建，无需重新装配既有场景）")]
-        [Tooltip("弹体 Prefab；需要含 Rigidbody/Collider/WeaponProjectile。为空时用图元 + 颜色兜底构建。")]
+        [Tooltip("标准小炸弹 Prefab（机械风格）；为空时用图元 + 颜色兜底构建。")]
         [SerializeField] GameObject projectilePrefab;
+        [Tooltip("八枚金币的大号金币 Prefab；为空时回落 projectilePrefab / 图元兜底。")]
+        [SerializeField] GameObject piecesOfEightPrefab;
 
         [Header("瓦片地形（可选；为空时竞技场保持平坦地面）")]
         [Tooltip("地形视图；由 BattleSceneSetup 装配。为空时地形系统仍会建网格（供 AI 查询），但不渲染碰撞块。")]
@@ -542,6 +544,7 @@ namespace PirateCrew.Battle
             Vector3 worldCenter, float size, float maxDamage, PirateBase caster, WeaponProjectile source)
         {
             float radiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
+            BattleExplosionFx.Spawn(worldCenter, radiusWorld);
             int overlapCount = OverlapSphereScratch(
                 ref _explosionOverlapScratch, worldCenter, radiusWorld, pirateLayerMask);
             Collider[] overlaps = _explosionOverlapScratch;
@@ -715,9 +718,10 @@ namespace PirateCrew.Battle
             BoxCollider box;
             Material fallbackMaterial = null;
 
-            if (projectilePrefab != null)
+            GameObject prefab = ResolveVisualPrefab(stats.Id);
+            if (prefab != null)
             {
-                go = Instantiate(projectilePrefab, spawn.WorldPosition, Quaternion.identity, transform);
+                go = Instantiate(prefab, spawn.WorldPosition, Quaternion.identity, transform);
                 body = go.GetComponent<Rigidbody>();
                 if (body == null)
                     body = go.AddComponent<Rigidbody>();
@@ -753,6 +757,17 @@ namespace PirateCrew.Battle
                 _projectiles.Add(projectile);
 
             return projectile;
+        }
+
+        /// <summary>
+        /// 按武器挑弹体外观 Prefab：八枚金币走大号金币，其余（现阶段只有普通炸弹）走标准小炸弹。
+        /// 未接线时回落 <c>projectilePrefab</c>，再空则程序化图元兜底。
+        /// </summary>
+        GameObject ResolveVisualPrefab(WeaponId id)
+        {
+            if (id == WeaponId.PiecesOfEight && piecesOfEightPrefab != null)
+                return piecesOfEightPrefab;
+            return projectilePrefab;
         }
 
         /// <summary>

@@ -154,7 +154,19 @@ namespace PirateCrew.Battle
                 * prefab.transform.localRotation;
             GameObject instance = Instantiate(prefab, placement.Position, rotation, Root);
             instance.name = placement.InstanceName;
+            SetLayerRecursively(instance, BattleLayers.MinimapWorld);
             _instances.Add(instance);
+        }
+
+        /// <summary>
+        /// 陈设整棵子树落到 <see cref="BattleLayers.MinimapWorld"/>：小地图顶视相机只渲这一层，
+        /// 单位/水面/UI 不会混进底图。主相机 cullingMask 含全部层，正常画面不受影响。
+        /// </summary>
+        static void SetLayerRecursively(GameObject root, int layer)
+        {
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+                all[i].gameObject.layer = layer;
         }
 
         static void DestroyInstanceObject(Object target)

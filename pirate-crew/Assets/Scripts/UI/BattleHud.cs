@@ -76,6 +76,11 @@ namespace PirateCrew.UI
         [SerializeField] SketchButton turnHintPlate;
         [SerializeField] MaskableGraphic turnHintText;
 
+        /// <summary>徽章/提示盘基准 Y（首次下移时捕获，之后只按基准偏移，不累加）。</summary>
+        float _badgeBaseY;
+        float _hintBaseY;
+        bool _topBandCaptured;
+
         [Header("操作菜单（贴底靠左，选中·浏览态）")]
         [SerializeField] GameObject weaponPanelRoot;
         [SerializeField] MaskableGraphic unitNameText;
@@ -620,6 +625,38 @@ namespace PirateCrew.UI
                 _motion.Pop(badgeRing);
         }
 
+        /// <summary>
+        /// 小地图面板比旧 102 高时，把回合徽章/提示盘整体下移，避免压在新底图上。
+        /// 由 <c>BattleMinimap</c> 在算出本关面板高后调用；<paramref name="delta"/> 只取正值，
+        /// 面板变矮时不向上顶（旧位置仍有安全间距）。
+        /// </summary>
+        public void ShiftTopBand(float delta)
+        {
+            if (delta <= 0f)
+                return;
+
+            if (!_topBandCaptured)
+            {
+                _topBandCaptured = true;
+                if (badgeRing != null)
+                    _badgeBaseY = badgeRing.rectTransform.anchoredPosition.y;
+                if (turnHintPlate != null)
+                    _hintBaseY = ((RectTransform)turnHintPlate.transform).anchoredPosition.y;
+            }
+
+            if (badgeRing != null)
+            {
+                RectTransform rect = badgeRing.rectTransform;
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, _badgeBaseY - delta);
+            }
+
+            if (turnHintPlate != null)
+            {
+                var rect = (RectTransform)turnHintPlate.transform;
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, _hintBaseY - delta);
+            }
+        }
+
         void RefreshTurnHint()
         {
             BattleTeam team = turnManager != null ? turnManager.CurrentTeam : null;
@@ -782,8 +819,9 @@ namespace PirateCrew.UI
 
                 var id = (WeaponId)i;
                 bool owned = inventory != null && inventory.Contains(id);
-                // 未拥有 → 按钮禁用（theme disabled 双层影子字压暗，不烘黑图也不乘色）。
-                weaponButtons[i].interactable = owned;
+                // 未拥有 / 未接通投掷链 → 按钮禁用（theme disabled 双层影子字压暗，不烘黑图也不乘色）。
+                // 现阶段只放行普通炸弹与八枚金币，其余武器即使库存里有也不可按。
+                weaponButtons[i].interactable = owned && WeaponAvailability.IsPlayable(id);
 
                 // 格底状态：已装备 = 金面 sticky；其余 = 常态灰面。
                 if (weaponFrames != null && i < weaponFrames.Length && weaponFrames[i] != null)

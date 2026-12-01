@@ -59,8 +59,9 @@ namespace PirateCrew.EditorTools
         public const float PipSize = 6f;
         public const float PipGap = 2f;
 
-        /// <summary>回合徽章中心**距屏顶**的像素：世界图（顶部正中）底缘 = Safe + MinimapHeight，
-        /// 徽章中心再让 10 格缝 → 110；回合提示盘接其下 2 格。</summary>
+        /// <summary>回合徽章中心**距屏顶**的像素：世界图初始高 102，徽章中心再让 10 格缝 → 110；
+        /// 小地图按关卡变高时由 <c>BattleHud.ShiftTopBand</c> 运行时整体下移。
+        /// 回合提示盘接其下 2 格。</summary>
         public const float TurnBadgeFromTop = 110f;
 
         /// <summary>回合徽章 = theme button_selected 金面钮（16×16 = 该件原生高 4+6+6，1:1 无拉伸；
@@ -89,13 +90,13 @@ namespace PirateCrew.EditorTools
         /// <summary>操作读数行高（12 号字一行的 Hud 档）。</summary>
         public const float OperationReadoutRowHeight = 12f;
 
-        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**正右方贴边**的无底悬浮字——
-        /// 静态三行常驻（「点击单位选中」「右键拖动旋转视角」「WASD/方向键平移 · 滚轮缩放」），
-        /// 新玩家基础操作引导，不随交互状态刷新。宽按最宽行（约 16 字 × Hud 字号）+ 余量，右对齐；
-        /// 高容三行。</summary>
+        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**右下角贴边**的无底悬浮字——
+        /// 静态两行常驻（「左键选中 / 投掷 · 右键旋转」「中键平移 · 滚轮缩放」），
+        /// 新玩家基础操作引导，不随交互状态刷新。宽按最宽行 + 余量，右对齐；
+        /// 高容两行（12 号字 × 2 + 余量）。</summary>
         public const float SideHintFromRight = Safe;
         public const float SideHintWidth = 168f;
-        public const float SideHintHeight = 48f;
+        public const float SideHintHeight = 26f;
 
         /// <summary>回合提示盘（「玩家 1，该你了 / 敌方行动中」）：徽章正下方墨底盘 + 白字——
         /// 裸白字压浅色岛面读作浅灰，半透明描边救不回对比度。
@@ -125,8 +126,8 @@ namespace PirateCrew.EditorTools
         /// theme 原生 16 装 12 号字只剩 2 格余量太挤）。</summary>
         public const float HudButtonHeight = 20f;
 
-        /// <summary>小地图窗尺寸（136×102 = 4:3，与场地长宽比 40×30 一致——顶视图信箱留白最小化。
-        /// 居画布顶部正中，标题带「海图」）。</summary>
+        /// <summary>小地图窗**初始**尺寸（136×102 = 4:3 占位；顶部正中）。
+        /// 运行时由 <c>MinimapFramingRules</c> 按本关竞技场与固定比例重设，面板会随内容伸缩。</summary>
         public const float MinimapWidth = 136f;
         public const float MinimapHeight = 102f;
     }

@@ -125,8 +125,6 @@ namespace PirateCrew.UI
             public SketchButton SettingsButton;
             /// <summary>「调试场景」清单窗入口（只在编辑器/开发构建创建；正式包恒 null，控制器判空照常）。</summary>
             public SketchButton DebugScenesButton;
-            /// <summary>「调试面板」启动器入口（U3 收口：同上，只在编辑器/开发构建创建）。</summary>
-            public SketchButton ShowcaseButton;
             public SketchButton QuitButton;
             public TextMeshProUGUI StatusText;
             public TextMeshProUGUI VersionText;
@@ -144,6 +142,8 @@ namespace PirateCrew.UI
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
             public Button ResolutionButton;
+            public Button AimPointButton;
+            public Button AimDragButton;
             public GameObject QuitConfirmPanel;
             public Button QuitConfirmOkButton;
             public Button QuitConfirmCancelButton;
@@ -179,10 +179,10 @@ namespace PirateCrew.UI
             UiKit.EnsureWindow(menuWindow, PixelTone.Frame, UiStrings.MainTitle,
                 hand, UiSkin.Font.Body, helpButton: false, closeButton: false);
             float contentTop = UiKit.WindowContentTopOf(menuWindow);
-            // 【U3 调试 UI 收口】调试场景 / 调试面板两钮只进编辑器/开发构建：正式包按钮列少两行，
+            // 【U3 调试 UI 收口】调试场景钮只进编辑器/开发构建：正式包按钮列少一行，
             // 窗高按编译符号取按钮数（行高 24 与缝 10 与下方 CreateMenuButton 序列同源）。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            const int MenuButtonCount = 6;
+            const int MenuButtonCount = 5;
 #else
             const int MenuButtonCount = 4;
 #endif
@@ -211,8 +211,6 @@ namespace PirateCrew.UI
             refs.SettingsButton = CreateMenuButton(menuWindow, "SettingsButton", UiStrings.MainSettings, hand);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             refs.DebugScenesButton = CreateMenuButton(menuWindow, "DebugScenesButton", UiStrings.MainDebugScenes, hand);
-            // GameObject 名保持 ShowcaseButton：截图工具的 dbg-* 走查按这个名字点启动器，改名即静默扑空。
-            refs.ShowcaseButton = CreateMenuButton(menuWindow, "ShowcaseButton", UiStrings.MainDebugPanels, hand);
 #endif
             refs.QuitButton = CreateMenuButton(menuWindow, "QuitButton", UiStrings.MainQuit, hand);
 
@@ -244,6 +242,8 @@ namespace PirateCrew.UI
             refs.FullscreenOnButton = settings.FullscreenOnButton;
             refs.FullscreenOffButton = settings.FullscreenOffButton;
             refs.ResolutionButton = settings.ResolutionButton;
+            refs.AimPointButton = settings.AimPointButton;
+            refs.AimDragButton = settings.AimDragButton;
 
             // 退出确认框（默认隐藏；theme window 直切件底板）。
             ConfirmDialogResult quitConfirm = BuildConfirmDialog(canvas, UiStrings.MainQuitConfirm);
@@ -420,6 +420,8 @@ namespace PirateCrew.UI
             public Button FullscreenOnButton;
             public Button FullscreenOffButton;
             public Button ResolutionButton;
+            public Button AimPointButton;
+            public Button AimDragButton;
         }
 
         /// <summary>
@@ -441,7 +443,7 @@ namespace PirateCrew.UI
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(426f, 356f);
+            panel.sizeDelta = new Vector2(426f, 403f);
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.SettingsTitle, hand, UiSkin.Font.Body,
                 helpButton: false, closeButton: false);
 
@@ -456,11 +458,11 @@ namespace PirateCrew.UI
                 CloseButton = settingsCloseButton,
             };
 
-            // 行容器：九行流式纵排（缝 3 设计格）。高 246 = 2 线×13 + 7 行×28 + 8 缝×3
+            // 行容器：流式纵排（缝 3 设计格）。高 293 = 3 组标签×13 + 8 行×28 + 9 缝×3
             // （行高取偶、线行取奇——奇偶相位注释见行高常量处）。
             RectTransform rows = UiKit.CreateRect("Rows", panel);
             rows.pivot = new Vector2(0.5f, 1f);
-            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 246f), new Vector2(0f, -40f));
+            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 293f), new Vector2(0f, -40f));
             UiLayout.VBox(rows, 3, default(UiPadding));
 
             BuildSettingsGroupLabel(rows, "GroupAudio", UiStrings.SettingsGroupAudio, hand);
@@ -477,6 +479,11 @@ namespace PirateCrew.UI
                 out result.FullscreenOnButton, out result.FullscreenOffButton,
                 UiStrings.SettingsOptionFullscreen, UiStrings.SettingsOptionWindowed);
             result.ResolutionButton = BuildResolutionRow(rows, 6, UiStrings.SettingsFieldResolution, hand);
+
+            BuildSettingsGroupLabel(rows, "GroupGameplay", UiStrings.SettingsGroupGameplay, hand);
+            BuildSettingsRow(rows, 7, UiStrings.SettingsFieldAimMode, hand,
+                out result.AimPointButton, out result.AimDragButton,
+                UiStrings.SettingsOptionAimPoint, UiStrings.SettingsOptionAimDrag);
 
             // 提示：角标档 + 三级提示字（HintText，压窗底 ≥4.5:1），放底部通带。
             TextMeshProUGUI note = CreateTextExact("SaveHint", panel, UiStrings.SettingsSaveHint,

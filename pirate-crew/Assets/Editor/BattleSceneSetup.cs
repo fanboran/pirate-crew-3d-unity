@@ -70,6 +70,8 @@ namespace PirateCrew.EditorTools
         static string ArtMaterialFolder => BattleSceneLighting.ArtMaterialFolder;
 
         const string PiratePrefabPath = PrefabFolder + "/PirateBase.prefab";
+        const string ProjectileBombPrefabPath = PrefabFolder + "/Battle/Projectile_StandardBomb.prefab";
+        const string ProjectileCoinPrefabPath = PrefabFolder + "/Battle/Projectile_BigCoin.prefab";
 
         /// <summary>单位视觉预制体目录（单一外观档）。</summary>
         const string CrewPrefabFolder = PrefabFolder + "/Crew";
@@ -583,6 +585,10 @@ namespace PirateCrew.EditorTools
             SetRef(so, "battleCamera", battleCamera);
             SetRef(so, "terrainView", terrainView);
             SetRef(so, "sceneArt", runtimeSceneArt);
+            SetRef(so, "projectilePrefab",
+                AssetDatabase.LoadAssetAtPath<GameObject>(ProjectileBombPrefabPath));
+            SetRef(so, "piecesOfEightPrefab",
+                AssetDatabase.LoadAssetAtPath<GameObject>(ProjectileCoinPrefabPath));
             SetBool(so, "team1IsAi", true);
 
             // 单位视觉预制体（单一外观档）：

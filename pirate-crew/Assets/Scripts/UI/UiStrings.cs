@@ -70,9 +70,6 @@
         /// <summary>主菜单：调试场景（场景清单窗：关卡表全部关卡 + Build Settings 登记的全部非外壳场景）。</summary>
         public const string MainDebugScenes = "调试场景";
 
-        /// <summary>主菜单：调试面板（弹出可拖动调试菜单启动器：组件实摆/新建精灵/菜单栏/陈列廊）。</summary>
-        public const string MainDebugPanels = "调试面板";
-
         /// <summary>主菜单：退出游戏（危险态）。</summary>
         public const string MainQuit = "退出游戏";
 
@@ -278,9 +275,9 @@
         /// <summary>状态指示钮文字：暂停态。</summary>
         public const string BattleStatePaused = "已暂停";
 
-        /// <summary>操作提示裸字（屏幕正右方贴边，无底盘，静态常驻三行）：
+        /// <summary>操作提示裸字（屏幕右下贴边，无底盘，静态常驻两行）：
         /// 新玩家的基础操作引导，不随交互状态刷新（交互操作契约 §G2）。</summary>
-        public const string BattleSideHint = "点击单位选中\n右键拖动旋转视角\nWASD/方向键平移 · 滚轮缩放";
+        public const string BattleSideHint = "左键选中 / 投掷 · 右键旋转\n中键平移 · 滚轮缩放";
 
         /// <summary>小地图面板标题。</summary>
         public const string BattleMinimapTitle = "地图";
@@ -395,6 +392,18 @@
 
         /// <summary>设置分组：视频（theme separator_label 蓝字分组线）。</summary>
         public const string SettingsGroupVideo = "视频";
+
+        /// <summary>设置分组：操作（theme separator_label 蓝字分组线）。</summary>
+        public const string SettingsGroupGameplay = "操作";
+
+        /// <summary>设置项：瞄准方式。</summary>
+        public const string SettingsFieldAimMode = "瞄准方式";
+
+        /// <summary>设置项：落点选择式（鼠标指哪落哪）。</summary>
+        public const string SettingsOptionAimPoint = "落点";
+
+        /// <summary>设置项：拖拽三参数式（方向/仰角/力度）。</summary>
+        public const string SettingsOptionAimDrag = "拖拽";
 
         /// <summary>设置动作：恢复默认。</summary>
         public const string SettingsRestore = "恢复默认";

@@ -20,13 +20,16 @@ namespace PirateCrew.EditorTools
     /// 【前置】先跑 <see cref="BattleSceneSetup.BuildAll"/> 生成 Battle.unity；
     ///         本脚本只做增量接线，若场景/装配根缺失会明确报错而不是静默造半个场景。
     ///
-    /// 【顶视缩略方案】世界图窗内容 = 顶视底图（RawImage，运行时按关卡号贴
-    /// <c>Resources/Minimaps/level-&lt;关卡号&gt;</c>，PNG 由播放器出图组件
-    /// <c>MinimapTopViewCapture</c> 产出）+ 单位动态点位层。本脚本：
+    /// 【顶视方案】世界图窗内容 = 顶视相机底图（RawImage）+ 单位动态点位层。
+    /// 运行时由 <see cref="BattleMinimap"/> 建一台正上方正交相机，只渲
+    /// <see cref="BattleLayers.MinimapWorld"/> 层的关卡陈设到 RenderTexture；
+    /// 世界→纹素按固定比例（<see cref="MinimapFramingRules.PixelsPerMeter"/>），
+    /// 窗体随本关竞技场大小自动伸缩。不再读 Resources 下的烘焙 PNG，也不再用高度场画格子。
+    /// 本脚本：
     ///   ① <see cref="BattleHudBuilder.EnsureMinimapContent"/> 重建内容子树（幂等）；
-    ///   ② 把 dotLayer / topViewImage 引用写进 <see cref="BattleMinimap"/>；
-    ///   ③ 顺带把 Minimaps 目录下已有 PNG 的纹理导入参数校到位（点采样/无 mipmap/不压缩），
-    ///     并登记顶视平色 shader 进 Always Included（<see cref="ArtGate"/>，幂等）。
+    ///   ② 把 dotLayer / topViewImage / hud / sceneArt 引用写进 <see cref="BattleMinimap"/>；
+    ///   ③ 顺带把 Minimaps 目录下已有 PNG 的纹理导入参数校到位（供顶视出图工具/海报使用，
+    ///      运行时已不消费），并登记顶视平色 shader 进 Always Included（<see cref="ArtGate"/>，幂等）。
     ///
     /// 【为什么单独一个脚本】复用 <c>BattleSceneSetup.cs</c> 的代码模式
     /// （SerializedObject 写私有 <c>[SerializeField]</c>、不手写 .unity YAML），
@@ -81,6 +84,9 @@ namespace PirateCrew.EditorTools
                 return;
             }
 
+            BattleHud hud = FindFirstComponent<BattleHud>();
+            RuntimeSceneArt sceneArt = FindFirstComponent<RuntimeSceneArt>();
+
             Transform team0 = FindTransformByName(Team0RootName);
             Transform team1 = FindTransformByName(Team1RootName);
             if (team0 == null && team1 == null)
@@ -105,7 +111,7 @@ namespace PirateCrew.EditorTools
                 minimap = panel.gameObject.AddComponent<BattleMinimap>();
 
             RectTransform content = BattleHudBuilder.EnsureMinimapContent(panel);
-            WriteReferences(minimap, content, team0, team1);
+            WriteReferences(minimap, content, team0, team1, hud, sceneArt);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, BattleScenePath))
@@ -120,7 +126,7 @@ namespace PirateCrew.EditorTools
             ApplyTextureImportSettings();
             ArtGate.EnsureRuntimeShadersIncluded();
 
-            Debug.Log("[HudMinimapSceneSetup] 小地图接线完成（顶视缩略：底图 RawImage + 点位层）。\n"
+            Debug.Log("[HudMinimapSceneSetup] 小地图接线完成（实时顶视相机：固定比例 + 面板随内容）。\n"
                 + "  场景: " + BattleScenePath + "\n"
                 + "  面板: " + MinimapPanelName + "（顶部正中 theme 窗体，标题带「海图」）\n"
                 + "  内容: " + BattleHudBuilder.MinimapContentName + "/"
@@ -159,7 +165,7 @@ namespace PirateCrew.EditorTools
             panel.anchorMax = PanelAnchor;
             panel.pivot = PanelAnchor;
             panel.anchoredPosition = PanelOffset;
-            panel.sizeDelta = new Vector2(64f, 44f);   // 与 BattleHudBuilder 同源足迹
+            panel.sizeDelta = new Vector2(136f, 102f);   // 运行时由 MinimapFramingRules 按关卡重设
 
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.BattleMinimapTitle,
                 font: null, UiSkin.Font.Body, helpButton: false, closeButton: false);
@@ -171,7 +177,7 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         static void WriteReferences(BattleMinimap minimap, RectTransform content,
-            Transform team0, Transform team1)
+            Transform team0, Transform team1, BattleHud hud, RuntimeSceneArt sceneArt)
         {
             var so = new SerializedObject(minimap);
 
@@ -202,6 +208,14 @@ namespace PirateCrew.EditorTools
                 return;
             }
             dotLayer.objectReferenceValue = content.Find(BattleHudBuilder.MinimapDotLayerName);
+
+            SerializedProperty hudProperty = so.FindProperty("hud");
+            if (hudProperty != null)
+                hudProperty.objectReferenceValue = hud;
+
+            SerializedProperty sceneArtProperty = so.FindProperty("sceneArt");
+            if (sceneArtProperty != null)
+                sceneArtProperty.objectReferenceValue = sceneArt;
 
             so.ApplyModifiedPropertiesWithoutUndo();
         }

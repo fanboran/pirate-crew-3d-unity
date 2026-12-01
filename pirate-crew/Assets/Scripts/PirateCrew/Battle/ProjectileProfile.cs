@@ -137,13 +137,24 @@ namespace PirateCrew.Battle
         public static ProjectileProfile FromStats(WeaponStats stats)
         {
             float half = LevelGeometry.PixelsToUnits(StandardBombRules.HalfSizePixels);
+            float halfHeight = half;
+            float halfDepth = half;
+
+            // 八枚金币 = 场景金币同款扁圆（可见模型再 0.5×）：碰撞体压扁到 0.09 m 高，否则 1 m 立方会让金币悬空半米。
+            if (stats.Id == WeaponId.PiecesOfEight)
+            {
+                half = CoinHalfWidth;
+                halfHeight = CoinHalfHeight;
+                halfDepth = CoinHalfWidth;
+            }
+
             float mass = StandardBombRules.Weight;
 
             return new ProjectileProfile(
                 stats.Id,
                 half,
-                half,
-                half,
+                halfHeight,
+                halfDepth,
                 mass,
                 usesGravity: true,
                 StandardBombRules.Weight,
@@ -158,5 +169,11 @@ namespace PirateCrew.Battle
                 StandardBombRules.ExplosionMaxDamage,
                 ProjectileShape.Sphere);
         }
+
+        /// <summary>大号金币碰撞半宽（米）：视觉模型 0.42 m 直径（0.5× 缩放），碰撞保留 0.84 m 宽以维持原命中手感。</summary>
+        public const float CoinHalfWidth = 0.42f;
+
+        /// <summary>大号金币碰撞半高（米）：视觉厚 0.03 m，碰撞留 0.09 m 防穿地。</summary>
+        public const float CoinHalfHeight = 0.045f;
     }
 }

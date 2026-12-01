@@ -167,15 +167,17 @@ namespace PirateCrew.Battle
         HeightfieldGrid _samplerTerrain;
         System.Func<float, float, float> _groundSampler;
 
-        static readonly Color32 kCoreNear = new Color32(0xB8, 0xFA, 0xFF, 0xF5);
-        static readonly Color32 kCoreMid = new Color32(0x6E, 0xE8, 0xF5, 0xEC);
-        static readonly Color32 kCoreFar = new Color32(0x2F, 0xB8, 0xD8, 0xE0);
-        static readonly Color32 kTick = new Color32(0x06, 0x5A, 0x70, 0xE6);
-        static readonly Color32 kCyan = new Color32(0x9C, 0xF6, 0xFF, 0xE6);
-        static readonly Color32 kCyanDim = new Color32(0x6E, 0xE8, 0xF5, 0x8C);
+        static readonly Color32 kCoreNear = new Color32(0xFF, 0xF6, 0xD8, 0xF5);
+        static readonly Color32 kCoreMid = new Color32(0xFF, 0xD7, 0x6A, 0xEC);
+        static readonly Color32 kCoreFar = new Color32(0xE0, 0x95, 0x2A, 0xE0);
+        static readonly Color32 kTick = new Color32(0x4A, 0x34, 0x10, 0xE6);
+        // 暗色晕边：暖金弧线压浅色岛面/甲板时靠它读轮廓，和 PostLine 的 1 px 描边同一语汇。
+        static readonly Color32 kHalo = new Color32(0x1A, 0x12, 0x08, 0x9A);
+        static readonly Color32 kAnchor = new Color32(0xFF, 0xF3, 0xC4, 0xE6);
+        static readonly Color32 kAnchorDim = new Color32(0xFF, 0xD3, 0x6A, 0x8C);
         static readonly Color32 kPulse = new Color32(0xFF, 0xFF, 0xFF, 0xF5);
-        static readonly Color32 kMagenta = new Color32(0xFF, 0x4F, 0xA3, 0xF2);
-        static readonly Color32 kMagentaBright = new Color32(0xFF, 0xD1, 0xE8, 0xFF);
+        static readonly Color32 kReticle = new Color32(0xFF, 0xC2, 0x4A, 0xF2);
+        static readonly Color32 kReticleBright = new Color32(0xFF, 0xF6, 0xD8, 0xFF);
 
         void Awake()
         {
@@ -573,7 +575,7 @@ namespace PirateCrew.Battle
             Color32 core = ArcColor(t);
             AddCell(x, y, z, core, PriorityCore);
 
-            Color32 halo = WithAlpha(core, 0.28f);
+            Color32 halo = kHalo;
             for (int h = 1; h <= railHaloPixels; h++)
             {
                 for (int ox = -h; ox <= h; ox++)
@@ -631,13 +633,6 @@ namespace PirateCrew.Battle
             if (t < 2f / 3f)
                 return kCoreMid;
             return kCoreFar;
-        }
-
-        static Color32 WithAlpha(Color32 color, float scale)
-        {
-            return new Color32(
-                color.r, color.g, color.b,
-                (byte)Mathf.Clamp(Mathf.RoundToInt(color.a * scale), 0, 255));
         }
 
         void BuildArcMesh()
@@ -727,7 +722,7 @@ namespace PirateCrew.Battle
                 for (int dy = -2; dy <= 2; dy++)
                 {
                     if (Mathf.Abs(dx) + Mathf.Abs(dy) == 2)
-                        AddPixelCellQuad(_originVerts, _originColors, _originTris, rootPx.X + dx, rootPx.Y + dy, rootPx.Z, kCyan);
+                        AddPixelCellQuad(_originVerts, _originColors, _originTris, rootPx.X + dx, rootPx.Y + dy, rootPx.Z, kAnchor);
                 }
             }
 
@@ -743,7 +738,7 @@ namespace PirateCrew.Battle
                     int x = Mathf.RoundToInt(Mathf.Lerp(rootPx.X, handPx.X, k));
                     int y = Mathf.RoundToInt(Mathf.Lerp(rootPx.Y, handPx.Y, k));
                     float z = Mathf.Lerp(rootPx.Z, handPx.Z, k);
-                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x, y, z, kCyanDim);
+                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x, y, z, kAnchorDim);
                 }
             }
 
@@ -970,16 +965,16 @@ namespace PirateCrew.Battle
                 {
                     for (int a = 0; a <= 2; a++)
                     {
-                        AddPixelQuad(vertices, colors, triangles, (sx * (r - a)) * u, (sy * r) * u, u * 0.5f, kMagenta);
-                        AddPixelQuad(vertices, colors, triangles, (sx * r) * u, (sy * (r - a)) * u, u * 0.5f, kMagenta);
+                        AddPixelQuad(vertices, colors, triangles, (sx * (r - a)) * u, (sy * r) * u, u * 0.5f, kReticle);
+                        AddPixelQuad(vertices, colors, triangles, (sx * r) * u, (sy * (r - a)) * u, u * 0.5f, kReticle);
                     }
                 }
             }
 
             for (int dx = -1; dx <= 1; dx++)
-                AddPixelQuad(vertices, colors, triangles, dx * u, 0f, u * 0.5f, kMagentaBright);
+                AddPixelQuad(vertices, colors, triangles, dx * u, 0f, u * 0.5f, kReticleBright);
             for (int dy = -1; dy <= 1; dy++)
-                AddPixelQuad(vertices, colors, triangles, 0f, dy * u, u * 0.5f, kMagentaBright);
+                AddPixelQuad(vertices, colors, triangles, 0f, dy * u, u * 0.5f, kReticleBright);
 
             return Finish(vertices, colors, triangles, "TrajectoryReticleBrackets");
         }
@@ -1001,7 +996,7 @@ namespace PirateCrew.Battle
                         continue;
                     if ((x & 1) != parity)
                         continue;
-                    AddPixelQuad(vertices, colors, triangles, x * u, y * u, u * 0.5f, kMagenta);
+                    AddPixelQuad(vertices, colors, triangles, x * u, y * u, u * 0.5f, kReticle);
                 }
             }
 

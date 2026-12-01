@@ -562,15 +562,15 @@ namespace PirateCrew.EditorTools
 
         static void BuildStatusHints(RectTransform hudRoot, TMP_FontAsset secondary, Result result)
         {
-            // 操作提示裸字（交互操作契约 §G2）——屏幕正右方贴边的无底悬浮字，静态两行
-            // 常驻（「点击单位选中」「右键拖动旋转视角」）：新玩家基础操作引导，不随
-            // 交互状态刷新（右下角不放随状态刷新的墨底状态条）。
+            // 操作提示裸字（交互操作契约 §G2）——屏幕**右下角**贴边的无底悬浮字，静态两行
+            // 常驻（「左键选中 / 投掷 · 右键旋转」「中键平移 · 滚轮缩放」）：新玩家基础操作引导，
+            // 不随交互状态刷新。贴底放，避开顶部队血条/小地图与左下武器面板。
             result.sideHintText = UiKit.CreateText("SideHintText", hudRoot, UiStrings.BattleSideHint,
-                UiSkin.Font.Hud, TextAlignmentOptions.MidlineRight, PixelSkin.PaperWhite, secondary);
+                UiSkin.Font.Hud, TextAlignmentOptions.BottomRight, PixelSkin.PaperWhite, secondary);
             result.sideHintText.enableWordWrapping = false;
-            UiKit.SetAnchored(result.sideHintText.rectTransform, new Vector2(1f, 0.5f),
+            UiKit.SetAnchored(result.sideHintText.rectTransform, new Vector2(1f, 0f),
                 new Vector2(BattleHudZones.SideHintWidth, BattleHudZones.SideHintHeight),
-                new Vector2(-BattleHudZones.SideHintFromRight, 0f));
+                new Vector2(-BattleHudZones.SideHintFromRight, BattleHudZones.Safe));
 
             // 顶部带右翼：状态指示钮（交互操作契约 §G1，"我到底是哪个状态"）——
             // 按钮皮指示件：自由镜头 = 常态灰面，选中/操作中/执行中 = 金面 sticky（BattleHud 刷）。
@@ -765,9 +765,14 @@ namespace PirateCrew.EditorTools
 
             result.confirmMessage = UiKit.CreateText("Message", flow, UiStrings.BackConfirm,
                 UiSkin.Font.Section, TextAlignmentOptions.Center, PixelSkin.Theme.Text, body);
-            UiLayout.Element(result.confirmMessage.gameObject, 134f, 20f);   // 宽取偶：内容区居中整格
+            // VBox 只接管高度（childControlWidth=false），宽度必须显式落到 RectTransform；
+            // 只写 LayoutElement.preferredWidth 会保留 CreateRect 的 100px 默认宽——
+            // 正文被压成三行、20px 高只够一行，字就压在按钮行上。
+            result.confirmMessage.rectTransform.sizeDelta = new Vector2(134f, 32f);
+            UiLayout.Element(result.confirmMessage.gameObject, 134f, 32f);
 
             RectTransform actionRow = UiKit.CreateRect("Actions", flow);
+            actionRow.sizeDelta = new Vector2(134f, BattleHudZones.HudButtonHeight);
             UiLayout.HStack(actionRow, 4, default(UiPadding), alignment: TextAnchor.MiddleCenter);
             result.confirmOkButton = UiKit.ActionButton("OkButton", actionRow,
                 UiStrings.Confirm,
@@ -784,14 +789,13 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 世界图窗内容子树：顶视底图（RawImage，运行时由 <c>BattleMinimap</c> 按
-        /// <c>Resources/Minimaps/level-&lt;关卡号&gt;</c> 贴图；PNG 由播放器出图组件
-        /// <c>MinimapTopViewCapture</c> 产出）+ 点位层（单位动态点）。
+        /// 世界图窗内容子树：底图（RawImage，运行时由 <c>BattleMinimap</c> 贴顶视相机渲出的
+        /// RenderTexture）+ 点位层（单位动态点 + 相机取景框）。
         ///
         /// 【内容区内缩】= window_with_title border（左/右 6、顶 17，<c>AseLayout</c> 同源）；
-        /// 底 7 = border 6 + 1 px 取偶——顶视纹理 1 纹素 = 1 艺术像素 = 2 画布像素
-        /// （pixelScale 2），内容区两轴必须偶数否则点采样显示错半块
-        /// （尺寸口径与 <c>PirateCrew.Battle.Levels.TopViewFraming.TopViewContentWidth</c> 同源）。
+        /// 底 7 = border 6 + 1 px 取偶——底图 1 纹素 = 1 画布单位 = 1 艺术像素，
+        /// 内容区两轴取偶避免点采样错半块。
+        /// 面板尺寸在运行时由 <c>MinimapFramingRules</c> 按本关竞技场重设（初始 136×102 只是占位）。
         ///
         /// 【幂等】按名复用；<see cref="BuildMinimap"/>（HUD 重建）与
         /// <c>HudMinimapSceneSetup</c>（增量接线）共用本方法，两处不重复造子树。
@@ -805,7 +809,7 @@ namespace PirateCrew.EditorTools
             content.anchorMax = Vector2.one;
             content.pivot = new Vector2(0.5f, 0.5f);
             content.offsetMin = new Vector2(6f, 7f);
-            content.offsetMax = new Vector2(-6f, -17f);
+            content.offsetMax = new Vector2(-6f, -23f);
 
             RectTransform topView = content.Find(MinimapTopViewName) as RectTransform;
             if (topView == null)

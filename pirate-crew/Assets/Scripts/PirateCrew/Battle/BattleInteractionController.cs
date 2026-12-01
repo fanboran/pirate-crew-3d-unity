@@ -53,6 +53,12 @@ namespace PirateCrew.Battle
         PlaceParams _placeParams;
         LineLaunchParams _lineParams;
 
+        // 落点选择式瞄准的当前解（Point 模式逐帧刷新；Drag 模式不消费）。
+        Vector3 _aimVelocity;
+        Vector3 _aimPoint;
+        bool _aimClamped;
+        bool _hasAim;
+
         /// <summary>当前交互状态（相机驱动据此分派模式）。</summary>
         public InteractionState State => _state;
 
@@ -67,6 +73,12 @@ namespace PirateCrew.Battle
 
         /// <summary>标准投掷模组当前参数（HUD 读数用；非操作中为上次残留，消费方自查状态）。</summary>
         public ThrowParams CurrentParams => _params;
+
+        /// <summary>落点模式当前目标是否被射程夹取（准星/读数提示用）。</summary>
+        public bool AimTargetClamped => _aimClamped;
+
+        /// <summary>落点模式当前目标世界点（调试/出图用；Drag 模式为上次残留）。</summary>
+        public Vector3 AimTarget => _aimPoint;
 
         /// <summary>当前操作模组（参数面板/状态钮按它分派读数形态；骨架槽占位可用）。</summary>
         public OperationModuleKind CurrentModule => _opModule;
@@ -292,6 +304,10 @@ namespace PirateCrew.Battle
             _params = StandardThrowRules.Initial(yaw);
             _placeParams = PlaceModuleRules.Initial(_selected.transform.position, yaw);
             _lineParams = LineLaunchModuleRules.Initial(yaw);
+            _aimVelocity = Vector3.zero;
+            _aimPoint = Vector3.zero;
+            _aimClamped = false;
+            _hasAim = false;
             _state = InteractionRules.Advance(_state, InteractionTrigger.StartOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
                 _selected.PirateId, _opIsWeapon, _opWeapon, active: true, _opModule));
@@ -333,20 +349,147 @@ namespace PirateCrew.Battle
             }
         }
 
-        /// <summary>标准投掷模组：推进三参数、刷新预览、确认执行（现役唯一实装路径）。</summary>
+        /// <summary>标准投掷模组：按设置分派落点选择 / 拖拽三参数（现役两条路径共用执行与预览）。</summary>
         void HandleStandardThrowOperation()
         {
+            if (AimModeRules.IsPoint(AimSettings.Mode))
+            {
+                HandlePointAimOperation();
+                return;
+            }
+
             _params = StandardThrowRules.Advance(
                 _params, _intent.ThrowYawInput, _intent.ThrowElevationInput, _intent.ThrowPowerInput,
                 Time.deltaTime);
 
             Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
-            Vector3 velocity = StandardThrowRules.LaunchVelocity(_params);
+            // 跳跃走独立的 12 m 包络（逐环推同一套初速合成，不再吃武器 30 m 的旧口径）。
+            Vector3 velocity = _opIsWeapon
+                ? StandardThrowRules.LaunchVelocity(_params)
+                : JumpRules.DragLaunchVelocity(
+                    _params.YawDegrees, _params.ElevationDegrees, _params.Power);
             if (trajectory != null)
                 trajectory.Show(origin, velocity, battle != null ? battle.Terrain : null);
 
             if (_intent.ConfirmPressed)
                 ExecuteModule((pirate, used) => SpawnWeapon(pirate, used, origin, velocity), velocity);
+        }
+
+        /// <summary>
+        /// 落点选择式：指针投到地面/高度场取目标点，按固定初速反解弧线；
+        /// 左键落点即投出（Enter / 屏幕确认钮同一条执行路径）。
+        /// </summary>
+        void HandlePointAimOperation()
+        {
+            Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
+            if (!TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 target))
+                target = FallbackAimPoint(origin);
+
+            ComputePointAim(origin, target, out Vector3 velocity);
+
+            if (trajectory != null)
+                trajectory.Show(origin, velocity, battle != null ? battle.Terrain : null);
+
+            bool confirm = _intent.ConfirmPressed
+                || (_intent.PrimaryPressed && !IsPointerOverUi());
+            if (confirm)
+                ExecuteModule((pirate, used) => SpawnWeapon(pirate, used, origin, velocity), velocity);
+        }
+
+        /// <summary>
+        /// 把目标点解成初速：武器用固定 30 m/s 反解仰角（超距沿线段夹到最远可达点）；
+        /// 跳跃用 <see cref="JumpRules"/> 的 12 m / 0.45–0.8 s 包络。解完回填 HUD 三参数。
+        /// </summary>
+        void ComputePointAim(Vector3 origin, Vector3 target, out Vector3 velocity)
+        {
+            if (_opIsWeapon)
+            {
+                target = BallisticAimRules.ClampToReachable(
+                    origin, target, StandardThrowRules.MaxLaunchSpeed,
+                    StandardThrowRules.LaunchGravityY, out bool clamped);
+                _aimClamped = clamped;
+                if (!BallisticAimRules.TrySolveVelocity(
+                        origin, target, StandardThrowRules.MaxLaunchSpeed,
+                        StandardThrowRules.LaunchGravityY, out velocity))
+                {
+                    // 防御：夹取后仍解不出（极端地形）时按当前朝向全力抛，至少不产生零向量。
+                    velocity = StandardThrowRules.LaunchDirection(
+                                   _params.YawDegrees, _params.ElevationDegrees)
+                               * StandardThrowRules.MaxLaunchSpeed;
+                }
+            }
+            else
+            {
+                target = JumpRules.ClampTarget(origin, target, out bool clamped);
+                _aimClamped = clamped;
+                velocity = JumpRules.LaunchVelocity(origin, target);
+            }
+
+            _aimPoint = target;
+            _aimVelocity = velocity;
+            _hasAim = true;
+            _params = BallisticAimRules.ToThrowParams(velocity);
+        }
+
+        /// <summary>
+        /// 屏幕指针 → 世界落点：先投 y=0 平面拿 XZ，再按高度场取该点地表高度、
+        /// 用同一射线投到该高度面；最后夹进竞技场矩形。
+        /// 指针坐标先经 <see cref="PixelScaleContract.ZoomToView"/> 反变换，滚轮放大后仍对准鼠标下的格子。
+        /// </summary>
+        bool TryResolveAimTarget(Vector2 screenPosition, out Vector3 point)
+        {
+            point = default;
+            if (battleCamera == null)
+                return false;
+
+            int width = battleCamera.pixelWidth > 0 ? battleCamera.pixelWidth : Screen.width;
+            int height = battleCamera.pixelHeight > 0 ? battleCamera.pixelHeight : Screen.height;
+            var screenCenter = new Vector2(width * 0.5f, height * 0.5f);
+            float zoom = Mathf.Max(1f, PixelartZoom.Current);
+            Vector2 view = PixelScaleContract.ZoomToView(screenPosition, screenCenter, zoom);
+            var viewport = new Vector3(view.x / width, view.y / height, 0f);
+            Ray ray = battleCamera.ViewportPointToRay(viewport);
+
+            var flat = new Plane(Vector3.up, Vector3.zero);
+            if (!flat.Raycast(ray, out float enter))
+                return false;
+
+            Vector3 hit = ray.GetPoint(enter);
+            float surfaceY = TerrainHeightAt(hit.x, hit.z);
+            var surface = new Plane(Vector3.up, new Vector3(0f, surfaceY, 0f));
+            if (surface.Raycast(ray, out enter))
+                hit = ray.GetPoint(enter);
+            hit.y = surfaceY;
+
+            ClampToArena(ref hit);
+            point = hit;
+            return true;
+        }
+
+        /// <summary>指针解析失败（相机平行地面等）时的兜底落点：正前方 8 m，按当前相机方位。</summary>
+        Vector3 FallbackAimPoint(Vector3 origin)
+        {
+            float yaw = cameraDriver != null ? cameraDriver.FocusYawDegrees : 0f;
+            Vector3 direction = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            Vector3 point = origin + direction * 8f;
+            point.y = TerrainHeightAt(point.x, point.z);
+            ClampToArena(ref point);
+            return point;
+        }
+
+        float TerrainHeightAt(float x, float z)
+        {
+            return battle != null && battle.Terrain != null
+                ? battle.Terrain.SurfaceWorldYAtWorld(x, z)
+                : 0f;
+        }
+
+        void ClampToArena(ref Vector3 point)
+        {
+            if (battle == null || battle.Plan == null)
+                return;
+            point.x = Mathf.Clamp(point.x, 0f, battle.Plan.WorldWidth);
+            point.z = Mathf.Clamp(point.z, 0f, battle.Plan.WorldDepth);
         }
 
         /// <summary>
@@ -426,7 +569,24 @@ namespace PirateCrew.Battle
                     break;
                 default:
                     Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
-                    Vector3 velocity = StandardThrowRules.LaunchVelocity(_params);
+                    Vector3 velocity;
+                    if (AimModeRules.IsPoint(AimSettings.Mode))
+                    {
+                        if (!_hasAim)
+                            ComputePointAim(origin, FallbackAimPoint(origin), out velocity);
+                        else
+                            velocity = _aimVelocity;
+                    }
+                    else if (!_opIsWeapon)
+                    {
+                        velocity = JumpRules.DragLaunchVelocity(
+                            _params.YawDegrees, _params.ElevationDegrees, _params.Power);
+                    }
+                    else
+                    {
+                        velocity = StandardThrowRules.LaunchVelocity(_params);
+                    }
+
                     ExecuteModule((pirate, used) => SpawnWeapon(pirate, used, origin, velocity), velocity);
                     break;
             }

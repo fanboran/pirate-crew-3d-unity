@@ -37,8 +37,11 @@ namespace PirateCrew.Battle.Tests
             foreach (WeaponId id in AllWeaponIds)
             {
                 ProjectileProfile p = ProjectileProfile.FromStats(Stats(id));
-                Assert.AreEqual(reference.HalfWidth, p.HalfWidth, 1e-6f, id.ToString());
-                Assert.AreEqual(reference.HalfHeight, p.HalfHeight, 1e-6f, id.ToString());
+                if (id != WeaponId.PiecesOfEight)
+                {
+                    Assert.AreEqual(reference.HalfWidth, p.HalfWidth, 1e-6f, id.ToString());
+                    Assert.AreEqual(reference.HalfHeight, p.HalfHeight, 1e-6f, id.ToString());
+                }
                 Assert.AreEqual(reference.Mass, p.Mass, 1e-6f, id.ToString());
                 Assert.AreEqual(reference.UsesGravity, p.UsesGravity, id.ToString());
                 Assert.AreEqual(reference.GravityScale, p.GravityScale, 1e-6f, id.ToString());
@@ -48,6 +51,18 @@ namespace PirateCrew.Battle.Tests
                 Assert.AreEqual(reference.ExplosionMaxDamage, p.ExplosionMaxDamage, 1e-6f, id.ToString());
                 Assert.AreEqual(ProjectileShape.Sphere, p.Shape, id.ToString());
             }
+        }
+
+        [Test]
+        public void PiecesOfEight_UsesThinCoinCollider()
+        {
+            ProjectileProfile p = ProjectileProfile.FromStats(Stats(WeaponId.PiecesOfEight));
+
+            Assert.AreEqual(ProjectileProfile.CoinHalfWidth, p.HalfWidth, 1e-6f);
+            Assert.AreEqual(ProjectileProfile.CoinHalfHeight, p.HalfHeight, 1e-6f);
+            Assert.AreEqual(ProjectileProfile.CoinHalfWidth, p.HalfDepth, 1e-6f);
+            Assert.AreEqual(0.84f, p.ColliderWidth, 1e-6f, "大金币直径 0.84 m");
+            Assert.AreEqual(0.09f, p.ColliderHeight, 1e-6f, "薄金币碰撞高 0.09 m，不悬空");
         }
 
         [Test]

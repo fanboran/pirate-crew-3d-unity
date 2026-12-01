@@ -35,7 +35,7 @@ TagManager:
   - 
   - 
   - 
-  - 
+  - MinimapWorld
   - SelectionOverlay
   m_SortingLayers:
   - name: Default

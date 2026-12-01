@@ -141,8 +141,8 @@ silver roofs, sharp white cel-shaded specular bands, cool blue hue-shifted shado
   胖圆拱顶、厚倒角钢板、粗圆管、铆钉/格栅/警示条、工业灯具与发光屏；
   机械要“玩具化”，不要脏旧军工。
 - 角色/场景共用同一套赛璐璐分色：3D 角色、道具、地形都在同一条色阶/描边规则下。
-- 跳跃参数按工程实测：`MaxLaunchSpeed = 30 m/s`、`LaunchGravityY = -30 m/s²`，
-  全力 35° 射程约 28 m，世界图连通判据 `MaxJumpGap = 13 m`；平台间距按 8～13 m 组织，
-  不用 2～4 m 的短跳假设。
+- 跳跃参数按工程实测：`JumpRules.MaxHorizontalDistance = 12 m`，滞空 0.45～0.8 s、
+  满距弧顶约 2.4 m；重力取 `LaunchGravityY = -30 m/s²`。世界图连通判据 `MaxJumpGap = 12 m`；
+  平台间距按 8～12 m 组织，不用 2～4 m 的短跳假设。
 - 下一步做**垂直切片**：1 个胖墩墩机械件 + 1 个圆拱顶烤漆建筑 + 4 块 2:1 等距地砖，
   放进真像素管线（640×360）调到“一眼像这套画风”，再扩量。

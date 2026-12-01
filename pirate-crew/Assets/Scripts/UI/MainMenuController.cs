@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using PirateCrew.Battle;
 using PirateCrew.Battle.Levels;
 using PirateCrew.Campaign;
 using PirateCrew.Core;
@@ -32,7 +33,6 @@ namespace PirateCrew.UI
         [SerializeField] Button battleButton;
         [SerializeField] Button crewButton;
         [SerializeField] Button settingsButton;
-        [SerializeField] Button showcaseButton;
         [SerializeField] Button quitButton;
         [SerializeField] TextMeshProUGUI statusText;
         [SerializeField] TextMeshProUGUI versionText;
@@ -51,6 +51,11 @@ namespace PirateCrew.UI
         [SerializeField] Button qualitySmoothButton;
         [SerializeField] Button fullscreenOnButton;
         [SerializeField] Button fullscreenOffButton;
+        [SerializeField] Button aimPointButton;
+        [SerializeField] Button aimDragButton;
+
+        /// <summary>设置页的待保存瞄准方式（关面板时统一落盘）。</summary>
+        AimMode _pendingAimMode = AimSettingsStore.DefaultMode;
 
         [Header("分辨率（真接线）")]
         [Tooltip("分辨率循环钮：点击在 跟随系统 → 各可选分辨率 间循环；真源 VideoSettingsService。")]
@@ -98,7 +103,6 @@ namespace PirateCrew.UI
             battleButton = refs.BattleButton;
             crewButton = refs.CrewButton;
             settingsButton = refs.SettingsButton;
-            showcaseButton = refs.ShowcaseButton;
             debugScenesButton = refs.DebugScenesButton;
             debugScenesPanel = refs.DebugScenesPanel;
             debugScenesCloseButton = refs.DebugScenesCloseButton;
@@ -120,6 +124,8 @@ namespace PirateCrew.UI
             fullscreenOnButton = refs.FullscreenOnButton;
             fullscreenOffButton = refs.FullscreenOffButton;
             resolutionButton = refs.ResolutionButton;
+            aimPointButton = refs.AimPointButton;
+            aimDragButton = refs.AimDragButton;
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
             quitConfirmCancelButton = refs.QuitConfirmCancelButton;
@@ -153,12 +159,8 @@ namespace PirateCrew.UI
                 debugScenesCloseButton.onClick.AddListener(CloseDebugScenes);
             if (debugScenesBackButton != null)
                 debugScenesBackButton.onClick.AddListener(CloseDebugScenes);
-            if (showcaseButton != null)
-                showcaseButton.onClick.AddListener(OnShowcaseClicked);
 #else
             // 烘焙产物固化了编辑器分支的调试入口——发行版整体隐藏（监听器也无从挂）。
-            if (showcaseButton != null)
-                showcaseButton.gameObject.SetActive(false);
             if (debugScenesButton != null)
                 debugScenesButton.gameObject.SetActive(false);
 #endif
@@ -208,6 +210,18 @@ namespace PirateCrew.UI
                     RuntimeUiBuilder.ButtonFeedback(resolutionButton, true, _motion);
                     CycleResolution();
                 });
+            if (aimPointButton != null)
+                aimPointButton.onClick.AddListener(() =>
+                {
+                    RuntimeUiBuilder.ButtonFeedback(aimPointButton, true, _motion);
+                    SetAimMode(AimMode.Point);
+                });
+            if (aimDragButton != null)
+                aimDragButton.onClick.AddListener(() =>
+                {
+                    RuntimeUiBuilder.ButtonFeedback(aimDragButton, true, _motion);
+                    SetAimMode(AimMode.Drag);
+                });
             if (resolutionKeepButton != null)
                 resolutionKeepButton.onClick.AddListener(ConfirmResolution);
             if (resolutionRevertButton != null)
@@ -244,8 +258,6 @@ namespace PirateCrew.UI
             if (settingsButton != null)
                 settingsButton.onClick.RemoveListener(OpenSettings);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (showcaseButton != null)
-                showcaseButton.onClick.RemoveListener(OnShowcaseClicked);
             if (debugScenesButton != null)
                 debugScenesButton.onClick.RemoveListener(OpenDebugScenes);
             if (debugScenesCloseButton != null)
@@ -417,15 +429,6 @@ namespace PirateCrew.UI
 
             return paths;
         }
-
-        /// 调试面板（创始人 2026-09-25）：弹出**可拖动调试菜单启动器**——里面的按钮再开
-        /// 具体调试面板（组件实摆 / New Sprite 对话框复刻 / Aseprite 菜单栏 / 部件陈列廊）。
-        void OnShowcaseClicked()
-        {
-            RuntimeUiBuilder.ButtonFeedback(showcaseButton, true, _motion);
-            if (transform.parent != null)
-                DebugUi.DebugMenuHost.Toggle(transform.parent);
-        }
 #endif
 
         // ------------------------------------------------------------------
@@ -465,6 +468,8 @@ namespace PirateCrew.UI
             AudioService.SaveVolumes();
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SaveSettings();
+            AimSettingsStore.TrySave(_pendingAimMode);
+            AimSettings.Invalidate();
 
             if (statusText != null)
                 statusText.text = UiStrings.MainStatusSettingsSaved;
@@ -485,6 +490,9 @@ namespace PirateCrew.UI
                 VideoSettingsService.Instance.SetResolution(0, 0);   // 解除分辨率锁定
             }
             RefreshSettingsControls();
+            // Refresh 会从旧存档重读瞄准方式；恢复默认要把它覆盖回出厂值（关面板时统一落盘）。
+            _pendingAimMode = AimSettingsStore.DefaultMode;
+            RefreshAimChips();
         }
 
         /// <summary>接线一条音量滑条：源口径整数 0..100，
@@ -510,6 +518,18 @@ namespace PirateCrew.UI
             if (VideoSettingsService.Instance != null)
                 VideoSettingsService.Instance.SetFullscreen(fullscreen);
             RefreshVideoChips();
+        }
+
+        void SetAimMode(AimMode mode)
+        {
+            _pendingAimMode = mode;
+            RefreshAimChips();
+        }
+
+        void RefreshAimChips()
+        {
+            SetChipSelected(aimPointButton, _pendingAimMode == AimMode.Point);
+            SetChipSelected(aimDragButton, _pendingAimMode == AimMode.Drag);
         }
 
         /// <summary>当前分辨率候选（跟随系统 + 按宽高去重的可用清单，编辑器下通常只有当前档）。</summary>
@@ -635,6 +655,11 @@ namespace PirateCrew.UI
             SetSliderNoNotify(ambientVolumeSlider, GetVolumeOr(AudioCategory.Ambient));
 
             RefreshVideoChips();
+
+            _pendingAimMode = AimSettingsStore.TryLoad(out AimMode loaded)
+                ? loaded
+                : AimSettingsStore.DefaultMode;
+            RefreshAimChips();
         }
 
         static float GetVolumeOr(AudioCategory category)
