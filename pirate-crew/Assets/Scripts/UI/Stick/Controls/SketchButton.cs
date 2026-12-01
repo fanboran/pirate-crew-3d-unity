@@ -126,8 +126,11 @@ namespace PirateCrew.UI.Stick
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             base.DoStateTransition(state, instant);
+            // 预制体加载时 _applied 不随序列化恢复（ApplySkin 只在构建期 Create 调一次），
+            // 运行期首次切禁用/悬停会因早退丢掉字色层。此处自愈一次：ApplySkin 先置
+            // _applied=true 再重刷，不会递归。
             if (!_applied)
-                return;
+                ApplySkin();
 
             List<AseThemeLayer> layers = AseThemeLayers.ResolveTextLayers("button", FlagsOf(state));
 
