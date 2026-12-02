@@ -29,7 +29,7 @@ namespace PirateCrew.UI
         {
             switch (id)
             {
-                case WeaponId.Cannonball: return "炮弹";        // 【AI 提案】名
+                case WeaponId.Cannonball: return "炸弹";        // 【AI 提案】名
                 case WeaponId.CherryBomb: return "樱桃炸弹";
                 case WeaponId.Dynamite: return "炸药";
                 case WeaponId.Boulder: return "巨石";
@@ -46,7 +46,7 @@ namespace PirateCrew.UI
                 case WeaponId.Seagull: return "海鸥";            // 【AI 提案】名
                 case WeaponId.TidalWave: return "潮汐巨浪";      // 【AI 提案】名
                 case WeaponId.VoodooDoll: return "巫毒娃娃";
-                case WeaponId.Cannon: return "大炮";
+                case WeaponId.Cannon: return "加农炮";
                 case WeaponId.SweepingFlame: return "扫射火焰";
                 default: return "未知武器";
             }

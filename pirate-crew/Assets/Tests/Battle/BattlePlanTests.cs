@@ -108,9 +108,9 @@ namespace PirateCrew.Battle.Tests
         }
 
         [Test]
-        public void Showcase1_TeachingLoadout_CherryBombOnly()
+        public void Showcase1_TeachingLoadout_BombOnly()
         {
-            // 教学关武器收敛（设计文档 L01 §5）：全员只有 cherryBomb×10（无限）一种初始武器；
+            // 教学关武器收敛（设计文档 L01 §5）：全员只有 炸弹（第一格）×10（无限）一种初始武器；
             // 空投池 = {Dynamite}——不提前引入引爆时机/操控类机制。
             BattlePlan plan = LevelGeometry.BuildBattlePlan(Showcase1());
 
@@ -118,8 +118,8 @@ namespace PirateCrew.Battle.Tests
             {
                 SpawnPlanEntry e = plan.Entries[i];
                 Assert.AreEqual(1, e.InitialWeapons.Count, e.TypeName + " 教学关应只有一种初始武器");
-                Assert.AreEqual(WeaponId.CherryBomb, e.InitialWeapons[0].id, e.TypeName + " 初始武器应为 cherryBomb");
-                Assert.IsTrue(e.InitialWeapons[0].IsInfinite, "cherryBomb×10 应为无限");
+                Assert.AreEqual(WeaponId.Cannonball, e.InitialWeapons[0].id, e.TypeName + " 初始武器应为炸弹（第一格）");
+                Assert.IsTrue(e.InitialWeapons[0].IsInfinite, "炸弹×10 应为无限");
             }
 
             Assert.AreEqual(1, Showcase1().PotentialWeapons.Count, "空投池应恰 1 种");

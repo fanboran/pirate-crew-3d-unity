@@ -7,14 +7,14 @@ namespace PirateCrew.Tests.Data
     public sealed class WeaponAvailabilityTests
     {
         [Test]
-        public void OnlyCherryBombAndPiecesOfEightArePlayable()
+        public void OnlyBombAndPiecesOfEightArePlayable()
         {
-            Assert.IsTrue(WeaponAvailability.IsPlayable(WeaponId.CherryBomb));
+            Assert.IsTrue(WeaponAvailability.IsPlayable(WeaponId.Cannonball));
             Assert.IsTrue(WeaponAvailability.IsPlayable(WeaponId.PiecesOfEight));
 
             foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
             {
-                if (id == WeaponId.CherryBomb || id == WeaponId.PiecesOfEight)
+                if (id == WeaponId.Cannonball || id == WeaponId.PiecesOfEight)
                     continue;
                 Assert.IsFalse(WeaponAvailability.IsPlayable(id), id + " 现阶段不应可按");
             }

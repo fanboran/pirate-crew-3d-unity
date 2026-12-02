@@ -30,7 +30,7 @@ MonoBehaviour:
       z: 23.5
       luck: 5
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -40,7 +40,7 @@ MonoBehaviour:
       z: 23.5
       luck: 5
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -50,7 +50,7 @@ MonoBehaviour:
       z: 26.5
       luck: 5
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -60,7 +60,7 @@ MonoBehaviour:
       z: 26.5
       luck: 5
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -70,7 +70,7 @@ MonoBehaviour:
       z: 6.5
       luck: 1
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -80,7 +80,7 @@ MonoBehaviour:
       z: 6.5
       luck: 1
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
@@ -90,7 +90,7 @@ MonoBehaviour:
       z: 3
       luck: 1
       initialWeapons:
-      - id: 1
+      - id: 0
         count: 10
       - id: 8
         count: 1
