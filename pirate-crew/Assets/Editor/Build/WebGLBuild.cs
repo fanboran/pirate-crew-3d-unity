@@ -123,7 +123,6 @@ namespace PirateCrew.EditorTools.BuildSystem
             "battle-cloudsea-wide.gif",
             "battle-gem-map-1.png",
             "battle-mech-demo.png",
-            "level-cloud.png",
         };
 
         static readonly string[] ShowcaseCaptions =
@@ -131,7 +130,6 @@ namespace PirateCrew.EditorTools.BuildSystem
             "云端漫步 · 浮空岛投掷对战",
             "巨宝石金币岛 · 实时小地图与落点瞄准",
             "机械标准件示范 · Y2K 生产甲板",
-            "云端漫步 · 白色云台与海天",
         };
 
         /// <summary>
