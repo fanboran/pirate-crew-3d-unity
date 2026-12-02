@@ -66,6 +66,13 @@ namespace PirateCrew.Rendering
         public const string GemOutlineShaderName = "PirateCrew/PixelGemOutline";
 
         /// <summary>
+        /// 金属 shader（参考库 Gold/Silver 的 Sloane 金属画法：金属高光 + 棱边 + 抖动）。
+        /// 四 pass 齐全（含 DepthNormals 的编号通道）；现役金属材质 `_NoOutline=1` 不画线，
+        /// 需要描边的材质（海报变体）把它设 0 即可。
+        /// </summary>
+        public const string MetalShaderName = "PirateCrew/PixelMetal";
+
+        /// <summary>
         /// 半透明覆盖件 shader（弹道预览 / 选中框这类按艺术像素画线画框的件）：
         /// 标准前向透明、乘顶点色、可关深度测试（<c>_ZTest = 8</c> 表示纯覆盖）。
         /// 只带一个 Forward 通道，没有 DepthOnly / DepthNormals / ShadowCaster——覆盖层语义。

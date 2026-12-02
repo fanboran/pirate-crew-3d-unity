@@ -120,7 +120,7 @@ Material:
     - _GlossyReflections: 0
     - _MainLightLevel: 4
     - _Metallic: 0.8
-    - _NoOutline: 1
+    - _NoOutline: 0
     - _NormalEdgeThreshold: 0.8
     - _OcclusionStrength: 1
     - _Parallax: 0.005

@@ -35,7 +35,8 @@ Material:
     - _InternalContrast: 0.63
     - _Ior: 2.42
     - _LightGain: 1
-    - _NoOutline: 1
+    - _NoOutline: 0
+    - _CreaseMode: 1
     - _PavilionDetail: 0.6
     - _PlaneCount: 58
     - _PolishContrast: 1.03
