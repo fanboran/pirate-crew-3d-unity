@@ -35,6 +35,9 @@ namespace PirateCrew.Debugging
         [Tooltip("机位到焦点的距离（正交下只影响裁剪，不影响观感大小）。")]
         [SerializeField] float distance = CameraFraming.BaseDistance;
 
+        [Tooltip("是否把轨道位姿写回相机。关掉 = 只采样输入，供全屏 shader 展示场的外部驱动器消费。")]
+        [SerializeField] bool driveCameraTransform = true;
+
         [Header("手感（与战斗自由镜头同源）")]
         [Tooltip("拖拽转方位的灵敏度（度/鼠标像素）。")]
         [SerializeField] float lookDegreesPerPixel = CameraOrbitFeel.LookDegreesPerPixel;
@@ -72,6 +75,13 @@ namespace PirateCrew.Debugging
 
         /// <summary>平滑后的当前焦点（世界坐标）。</summary>
         public Vector3 FocusPoint { get { return _focus; } }
+
+        /// <summary>是否把轨道位姿写回相机（见 <c>driveCameraTransform</c> 字段注释）。</summary>
+        public bool DriveCameraTransform
+        {
+            get { return driveCameraTransform; }
+            set { driveCameraTransform = value; }
+        }
 
         void Awake()
         {
@@ -113,7 +123,8 @@ namespace PirateCrew.Debugging
             _pitch = pitchDegrees = pitch;
             distance = Mathf.Max(1f, distanceMeters);
             _initialized = true;
-            ApplyPose();
+            if (driveCameraTransform)
+                ApplyPose();
         }
 
         void LateUpdate()
@@ -125,7 +136,8 @@ namespace PirateCrew.Debugging
             float deltaTime = Time.deltaTime;
             SampleInput(deltaTime);
             Smooth(deltaTime);
-            ApplyPose();
+            if (driveCameraTransform)
+                ApplyPose();
         }
 
         void SampleInput(float deltaTime)

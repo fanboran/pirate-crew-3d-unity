@@ -8,7 +8,7 @@ namespace PirateCrew.Core
     ///
     /// 【例外登记】除本入口外只允许两类静态注册，且必须在此登记——新增一处就是改契约：
     ///   · <c>SubsystemRegistration</c> 静态资源复位（引擎域重载纪律：不读命令行、不碰场景对象）：
-    ///     <c>Battle/SelectionCube.ResetStaticResources</c>、
+    ///     <c>Battle/SelectionHealthBar.ResetStaticResources</c>、
     ///     <c>UI/Skin/TeamGlyphs.ResetStaticResources</c>、<c>UI/Skin/UiGlyphs.ResetCache</c>；
     ///   · <c>AfterSceneLoad</c> 展示/工具静态发布（无场景对象、失败不阻塞启动）：
     ///     <c>WaterLab/WaterLabReplicaGlobals.Bootstrap</c>（水域 shader 全局）、

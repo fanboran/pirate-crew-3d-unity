@@ -217,6 +217,17 @@ namespace PirateCrew.Battle
             return PanDirection(pan.x, pan.y, yawDegrees) * (speedMetersPerSecond * deltaTime);
         }
 
+        /// <summary>
+        /// 中键拖动一帧的世界位移（米）：屏幕像素差 × 每像素世界米。
+        /// 方向取反 = “抓着地图拖”——鼠标往右拖，焦点往左移，地面内容跟着手走。
+        /// </summary>
+        public static Vector3 PanDragDelta(Vector2 screenDeltaPixels, float yawDegrees, float worldPerPixel)
+        {
+            if (worldPerPixel <= 0f)
+                return Vector3.zero;
+            return PanDirection(-screenDeltaPixels.x, -screenDeltaPixels.y, yawDegrees) * worldPerPixel;
+        }
+
         /// <summary>焦点 + 机位偏移 = 相机位置（震屏/下压由调用方按 <see cref="PlaneOffsetToWorld"/> 叠加）。</summary>
         public static Vector3 ComputePosition(
             Vector3 focusPoint, float yawDegrees, float pitchDegrees, float distance)

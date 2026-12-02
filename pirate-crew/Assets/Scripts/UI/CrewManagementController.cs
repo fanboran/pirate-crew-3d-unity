@@ -19,7 +19,7 @@ namespace PirateCrew.UI
     /// 行字号走 <see cref="UiSkin.Font"/> 正文档（<see cref="UiSkin.Font.Body"/>），
     /// RuntimeUiBuilder 直传渲染，字号真值 = <see cref="UiSkin.Font"/>。
     /// </summary>
-    public sealed class CrewManagementController : MonoBehaviour
+    public sealed class CrewManagementController : MonoBehaviour, IEscapeHandler
     {
 
         const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（与选关行密度一致）
@@ -69,6 +69,23 @@ namespace PirateCrew.UI
             EventBus.Subscribe(CrewManagementEvents.RosterUpdated, OnRosterChanged);
             EventBus.Subscribe(CrewManagementEvents.CrewUnlocked, OnCrewUnlocked);
             EventBus.Subscribe(CampaignEvents.MapCompleted, OnMapCompleted);
+        }
+
+        // ------------------------------------------------------------------
+        // Esc（返回主菜单）
+        // ------------------------------------------------------------------
+
+        /// <summary>菜单返回层：低于模态栈（200），高于战斗矩阵（100）。</summary>
+        public int EscapePriority => 150;
+
+        void OnEnable() => EscapeRouter.Register(this);
+
+        void OnDisable() => EscapeRouter.Unregister(this);
+
+        public bool HandleEscape()
+        {
+            OnBackClicked();
+            return true;
         }
 
         void Start()

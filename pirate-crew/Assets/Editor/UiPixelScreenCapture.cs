@@ -38,6 +38,9 @@ namespace PirateCrew.EditorTools
         /// <summary>战斗 HUD。</summary>
         public static void CaptureBattle() => Start(SceneNames.Battle);
 
+        /// <summary>战斗「退出到主菜单」确认弹窗（视觉走查；直接激活隐藏弹窗，不进战斗流程）。</summary>
+        public static void CaptureBattleBackConfirm() => Start(SceneNames.Battle + "+backconfirm");
+
         /// <summary>按场景名单采（遥控桥 capture:&lt;场景名&gt; 用；需要编辑器 GUI）。
         /// 场景名带 <c>+settings</c> / <c>+confirm</c> 后缀：进 Play 第 60 帧激活
         /// SettingsPanel / BackConfirmDialog 再截——标题带窗体/单选钮/滑条/窗控钮的走查入口。</summary>
@@ -142,6 +145,7 @@ namespace PirateCrew.EditorTools
                 case "settings": return "SettingsPanel";
                 case "debugscenes": return "DebugScenesPanel";   // 主菜单「调试场景」清单窗
                 case "confirm": return "ConfirmDialog";   // MainMenu 确认框根名（旧值 BackConfirmDialog 不存在）
+                case "backconfirm": return "BackConfirmDialog";   // 战斗「退出到主菜单」确认框
                 case "pause": return "PausePanel";   // 战斗暂停菜单（直接激活——视觉走查不需要 timeScale/暂停态）
                 default: return null;
             }

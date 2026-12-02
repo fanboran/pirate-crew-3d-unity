@@ -165,9 +165,9 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "PirateCrew/Battle/SelectionCube.cs",
+                Path = "PirateCrew/Battle/SelectionHealthBar.cs",
                 Token = "Camera.main",
-                LineAtRegistration = 96,
+                LineAtRegistration = 61,
                 Kind = Kind.Runtime,
                 Reason = "**缓存解析**（Awake 一次；Update 里仅缓存被销毁时重取，同 Token 两处由本登记放行）："
                          + "全队每帧都进 Update，帧帧打 Camera.main 不值当——已按一次性解析 + 失效重取收敛。",
@@ -197,7 +197,7 @@ namespace PirateCrew.EditorTools
                 LineAtRegistration = 72,
                 Kind = Kind.Runtime,
                 Reason = "**待缓存优化（审计 A1）**：LateUpdate 逐帧裸打 Camera.main（本类逐帧要判近裁剪遮挡），"
-                         + "应照 SelectionCube/TrajectoryPreview 的缓存解析形态改（Awake 一次 + 失效重取）；"
+                         + "应照 SelectionHealthBar/TrajectoryPreview 的缓存解析形态改（Awake 一次 + 失效重取）；"
                          + "先登记保闸门可用，清账归手感/渲染轨道。",
             },
             new WhitelistEntry

@@ -251,6 +251,25 @@ namespace PirateCrew.Battle.Tests
         }
 
         [Test]
+        public void PanDragDelta_IsInverseOfMouseDelta()
+        {
+            const float worldPerPixel = 0.02f;
+            Vector3 right = CameraFraming.PanDirection(1f, 0f, 0f);
+            Vector3 forward = CameraFraming.PanDirection(0f, 1f, 0f);
+
+            Vector3 dragRight = CameraFraming.PanDragDelta(new Vector2(10f, 0f), 0f, worldPerPixel);
+            Assert.AreEqual(-10f * worldPerPixel, Vector3.Dot(dragRight, right), 1e-4f,
+                "鼠标向右拖 → 焦点向左，地图跟手");
+
+            Vector3 dragUp = CameraFraming.PanDragDelta(new Vector2(0f, 10f), 0f, worldPerPixel);
+            Assert.AreEqual(-10f * worldPerPixel, Vector3.Dot(dragUp, forward), 1e-4f,
+                "鼠标向上拖 → 焦点向后");
+
+            Assert.AreEqual(Vector3.zero,
+                CameraFraming.PanDragDelta(new Vector2(10f, 10f), 0f, 0f), "每像素世界米为 0 不位移");
+        }
+
+        [Test]
         public void MinFarClipForOrthoSize_WithinOrthoBaseline_AndMonotonic()
         {
             // 正交基线 200 覆盖现役最松档位（60）。

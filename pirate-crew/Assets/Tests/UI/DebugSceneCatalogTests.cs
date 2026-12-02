@@ -23,7 +23,7 @@ namespace PirateCrew.Tests
             "Assets/Scenes/Game/Battle.unity",
             "Assets/Scenes/Game/CrewManagement.unity",
             "Assets/Scenes/Game/LevelSelect.unity",
-            "Assets/Scenes/Pixelart/PixelartMechAnim.unity",
+            "Assets/Scenes/Pixelart/PixelartCloud.unity",
             "Assets/Scenes/Lab/WaterLab.unity",
         };
 
@@ -46,7 +46,7 @@ namespace PirateCrew.Tests
         {
             var entries = DebugSceneCatalog.Build(null, RegisteredPaths);
 
-            CollectionAssert.AreEqual(new[] { "PixelartMechAnim", "WaterLab" },
+            CollectionAssert.AreEqual(new[] { "PixelartCloud", "WaterLab" },
                 entries.ConvertAll(e => e.SceneName).ToArray());
             Assert.AreEqual(DebugSceneCatalog.Kind.Scene, entries[0].Kind);
         }
@@ -65,18 +65,48 @@ namespace PirateCrew.Tests
         }
 
         [Test]
+        public void Build_NumbersSceneRows_WithSPrefix()
+        {
+            var entries = DebugSceneCatalog.Build(null, new[]
+            {
+                "Assets/Scenes/Pixelart/PixelartCloud.unity",
+                "Assets/Scenes/Lab/WaterLab.unity",
+            });
+
+            Assert.AreEqual(2, entries.Count);
+            StringAssert.StartsWith("S01. ", entries[0].Label);
+            StringAssert.StartsWith("S02. ", entries[1].Label);
+            StringAssert.Contains("PixelartCloud", entries[0].Label);
+        }
+
+        [Test]
         public void Build_SkipsEmptyPaths_AndDeduplicates()
         {
             var entries = DebugSceneCatalog.Build(null, new[]
             {
                 null,
                 string.Empty,
-                "Assets/Scenes/Pixelart/PixelartMechAnim.unity",
-                "Assets/Scenes/Pixelart/PixelartMechAnim.unity",
+                "Assets/Scenes/Pixelart/PixelartCloud.unity",
+                "Assets/Scenes/Pixelart/PixelartCloud.unity",
             });
 
             Assert.AreEqual(1, entries.Count);
-            Assert.AreEqual("PixelartMechAnim", entries[0].SceneName);
+            Assert.AreEqual("PixelartCloud", entries[0].SceneName);
+        }
+
+        [Test]
+        public void Build_SkipsScenesThatAreNowPlayableLevels()
+        {
+            var entries = DebugSceneCatalog.Build(null, new[]
+            {
+                "Assets/Scenes/Pixelart/PixelartGemMap.unity",
+                "Assets/Scenes/Pixelart/PixelartMechDemo.unity",
+                "Assets/Scenes/Pixelart/PixelartMechAnim.unity",
+                "Assets/Scenes/Pixelart/PixelartCloud.unity",
+            });
+
+            Assert.AreEqual(1, entries.Count);
+            Assert.AreEqual("PixelartCloud", entries[0].SceneName);
         }
 
         [Test]

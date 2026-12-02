@@ -11,16 +11,14 @@ using PirateCrew.UI.Controls;
 namespace PirateCrew.UI.DebugUi
 {
     /// <summary>
-    /// 调试菜单宿主：主菜单「调试面板」按钮点开的那枚**可拖动启动器窗**（创始人 2026-09-25
-    /// 流程：主菜单按钮 → 弹出可拖动菜单 → 菜单里一堆按钮 → 各自打开具体调试面板）。
+    /// 调试菜单宿主：一枚**可拖动启动器窗**（面板 → 菜单里一堆按钮 → 各自打开具体调试面板）。
+    /// 主菜单已不再提供入口；本类保留给编辑器工具按需调用 <see cref="Toggle"/>。
     ///
     /// 面板四枚，全部可拖动、独立 × 关闭：①组件实摆（全交互）②New Sprite 对话框复刻
     /// ③Aseprite 菜单栏复刻（File/Edit/Sprite 真下拉）④部件陈列廊（theme 345 件全量，
-    /// 数据驱动）。启动器本体 = 一列 SketchButton，再点「调试面板」收起。
+    /// 数据驱动）。启动器本体 = 一列 SketchButton，再点「调试菜单」收起。
     ///
-    /// 唯一入口 <see cref="Toggle"/> 由 MainMenuController 以编译符号隔离
-    /// （UNITY_EDITOR / DEVELOPMENT_BUILD），本类入口自身再带同款守卫双保险：
-    /// 正式包里调用链与自举两路都物理断供。
+    /// 入口 <see cref="Toggle"/> 自身带编译符号守卫：正式包里调用链与自举两路都物理断供。
     /// </summary>
     public static class DebugMenuHost
     {

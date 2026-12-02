@@ -359,9 +359,12 @@ namespace PirateCrew.Battle
             // Executing：跟随态，不接受任何相机输入。操作中：焦点锁定选中单位附近，
             // 右键拖拽可转方位（瞄准观察；取景档保持冻结）。
 
-            // ---- 自由镜头输入：键盘平移 + 滚轮缩放（状态纯函数在 InteractionRules）----
+            // ---- 自由镜头输入：键盘平移 + 中键拖动 + 滚轮缩放（状态纯函数在 InteractionRules）----
             if (cameraInputAllowed && InteractionRules.CameraPanAllowed(state))
+            {
                 ApplyPanInput(intent, Time.deltaTime);
+                ApplyMiddlePanInput(intent);
+            }
             if (cameraInputAllowed && InteractionRules.CameraZoomAllowed(state))
                 ApplyZoomInput(intent);
 
@@ -476,6 +479,25 @@ namespace PirateCrew.Battle
                 new Vector2(intent.PanHorizontal, intent.PanVertical),
                 _yaw, panMetersPerSecond * PixelartZoom.Current, deltaTime);
             _goalPosition = ClampToArena(_goalPosition + delta);
+        }
+
+        /// <summary>
+        /// 中键拖动平移：鼠标拖动多少屏像素，焦点就在地面反向移动多少世界米
+        /// （正交相机下 1 屏像素 = 2×orthoSize/屏高 米；再除以管线缩放倍数，
+        /// 保证放大后画面仍跟手）。方向 = 反鼠标位移，符合“抓着地图拖”的行业惯例。
+        /// </summary>
+        void ApplyMiddlePanInput(in BattleIntentFrame intent)
+        {
+            if (!intent.MiddleDragHeld || intent.MiddlePanDelta.sqrMagnitude < 0.01f)
+                return;
+
+            float worldPerPixel = 0.02f;
+            if (mainCamera != null && mainCamera.orthographic && Screen.height > 0)
+                worldPerPixel = mainCamera.orthographicSize * 2f / Screen.height;
+            worldPerPixel /= Mathf.Max(1f, PixelartZoom.Current);
+
+            _goalPosition = ClampToArena(_goalPosition
+                + CameraFraming.PanDragDelta(intent.MiddlePanDelta, _yaw, worldPerPixel));
         }
 
         /// <summary>滚轮缩放：目标值乘 <see cref="PixelScaleContract.ZoomStep"/> 的格数次方，钳 [1, 4]。</summary>

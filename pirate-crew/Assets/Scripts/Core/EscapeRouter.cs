@@ -14,6 +14,7 @@ namespace PirateCrew.Core
     /// 【handler 优先级】数值大的先问；同值按注册先后。现役：
     ///   · Aseprite 菜单演示 300（最上层弹层）
     ///   · <c>UiModalStack</c> 200（菜单场景模态浮层）
+    ///   · 菜单返回层 150（选关 / 单位管理的返回）
     ///   · <c>BattleInteractionController</c> 100（战斗 Esc 矩阵）
     ///   · 场景自带出口 50（CharCamDebug / AssetInspect）
     ///   · <see cref="DebugSceneExit"/> 0（开发构建的调试场兜底：非外壳场景回主菜单）

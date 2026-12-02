@@ -56,10 +56,11 @@ namespace PirateCrew.UI.DebugUi
                 return new Entry(Kind.Level, levelNumber, null, levelNumber + ". " + displayName);
             }
 
-            /// <summary>场景行。</summary>
-            public static Entry ForScene(string sceneName)
+            /// <summary>场景行：标签带场景组序号（S01、S02…，与关卡号区分）。</summary>
+            public static Entry ForScene(string sceneName, int sceneNumber)
             {
-                return new Entry(Kind.Scene, 0, sceneName, SceneLabel(sceneName));
+                return new Entry(Kind.Scene, 0, sceneName,
+                    "S" + sceneNumber.ToString("00") + ". " + SceneLabel(sceneName));
             }
         }
 
@@ -70,14 +71,26 @@ namespace PirateCrew.UI.DebugUi
             { "PixelartCharCamDebug", "角色镜头调试场" },
             { "PixelartAssetInspect", "资产特写观察" },
             { "PixelartCloud", "云端漫步（像素）" },
-            { "PixelartSkyIsland", "天空之岛（像素）" },
-            { "PixelartChemPlant", "废弃化工厂（美术件试点）" },
-            { "PixelartChemPlantTeam", "废弃化工厂·六件并行" },
-            { "PixelartChemPlantMerged", "废弃化工厂·两关合并" },
+            { "GeometryProbe", "几何基元探针" },
+            { "PixelartCrewProbe", "角色像素探针" },
+            { "GemAtelierShowcase", "宝石切工出图" },
+            { "PixelartGemSlab", "宝石板宝藏" },
+            { "PixelartGemMap", "巨宝石金币岛" },
             { "PixelartMechDemo", "机械标准件示范" },
             { "PixelartMechAnim", "机械机关展示场" },
             { "UIShowcase", "UI 组件展示" },
             { "WaterLab", "水体实验场" },
+        };
+
+        /// <summary>
+        /// 已补成可玩关卡的展示场：它们由关卡资产库出「关卡」行，不再在「场景」组重复列。
+        /// 场景资产仍留在 Build Settings（编辑器里可直接打开做美术）。
+        /// </summary>
+        static readonly HashSet<string> PlayableLevelScenes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "PixelartGemMap",
+            "PixelartMechDemo",
+            "PixelartMechAnim",
         };
 
         /// <summary>
@@ -118,6 +131,7 @@ namespace PirateCrew.UI.DebugUi
             if (registeredScenePaths != null)
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
+                int sceneNumber = 1;
                 foreach (string path in registeredScenePaths)
                 {
                     string sceneName = string.IsNullOrEmpty(path)
@@ -125,8 +139,10 @@ namespace PirateCrew.UI.DebugUi
                         : Path.GetFileNameWithoutExtension(path);
                     if (string.IsNullOrEmpty(sceneName) || IsShellScene(sceneName) || !seen.Add(sceneName))
                         continue;
+                    if (PlayableLevelScenes.Contains(sceneName))
+                        continue;
 
-                    entries.Add(Entry.ForScene(sceneName));
+                    entries.Add(Entry.ForScene(sceneName, sceneNumber++));
                 }
             }
 

@@ -20,7 +20,7 @@ namespace PirateCrew.UI
     /// 【结算弹窗】战役结算链**占位冻结休眠**（无数据来源；星级/跨关卡玩法尚未设计，
     /// 见 docs/项目/待办/地图重做.md），弹窗管线保留；解冻时需一并修弹窗几何错位。
     /// </summary>
-    public sealed class LevelSelectController : MonoBehaviour
+    public sealed class LevelSelectController : MonoBehaviour, IEscapeHandler
     {
         const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（10 行 × 54 = 534 ≤ 列表面板 561）
 
@@ -101,6 +101,26 @@ namespace PirateCrew.UI
                 settlementBackButton.onClick.AddListener(OnSettlementBackClicked);
 
             EventBus.Subscribe(CrewManagementEvents.CrewUnlocked, OnCrewUnlocked);
+        }
+
+        // ------------------------------------------------------------------
+        // Esc（返回主菜单）
+        // ------------------------------------------------------------------
+
+        /// <summary>菜单返回层：低于模态栈（200，结算弹窗先关），高于战斗矩阵（100）。</summary>
+        public int EscapePriority => 150;
+
+        void OnEnable() => EscapeRouter.Register(this);
+
+        void OnDisable() => EscapeRouter.Unregister(this);
+
+        public bool HandleEscape()
+        {
+            if (_modalStack != null && _modalStack.IsOpen)
+                return false;   // 结算弹窗由浮层栈先处理
+
+            OnBackClicked();
+            return true;
         }
 
         void Start()

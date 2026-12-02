@@ -33,6 +33,13 @@ namespace PirateCrew.Battle
         /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraZoomAllowed"/> 解释。</summary>
         public float ZoomDelta;
 
+        /// <summary>中键拖动的本帧鼠标像素差（px）。只采样原始意图；相机驱动按
+        /// <see cref="InteractionRules.CameraPanAllowed"/> 把它换成地面平移。</summary>
+        public Vector2 MiddlePanDelta;
+
+        /// <summary>中键是否按住（持续态）。</summary>
+        public bool MiddleDragHeld;
+
         // ---- 交互意图 ----
 
         /// <summary>左键按下（边沿）。UI 悬停判定在消费方（控制器）做。</summary>
@@ -86,6 +93,8 @@ namespace PirateCrew.Battle
         bool _haveRightPress;
         Vector2 _lastMousePosition;
         bool _haveLastMousePosition;
+        Vector2 _lastMiddleMousePosition;
+        bool _haveLastMiddleMousePosition;
 
         /// <summary>采样一次输入，产出意图帧。</summary>
         public BattleIntentFrame Sample()
@@ -119,6 +128,22 @@ namespace PirateCrew.Battle
             {
                 _haveRightPress = false;
                 _haveLastMousePosition = false;
+            }
+
+            // 中键拖动平移：与右键环绕独立采样，可以同时按住（先转方位再拖也不算冲突）。
+            if (Input.GetMouseButton(2))
+            {
+                if (Input.GetMouseButtonDown(2) || !_haveLastMiddleMousePosition)
+                    _lastMiddleMousePosition = mousePosition;
+
+                frame.MiddlePanDelta = mousePosition - _lastMiddleMousePosition;
+                frame.MiddleDragHeld = true;
+                _lastMiddleMousePosition = mousePosition;
+                _haveLastMiddleMousePosition = true;
+            }
+            else
+            {
+                _haveLastMiddleMousePosition = false;
             }
 
             frame.PrimaryPressed = Input.GetMouseButtonDown(0);
