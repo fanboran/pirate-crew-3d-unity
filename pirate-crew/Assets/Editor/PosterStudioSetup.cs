@@ -381,107 +381,62 @@ namespace PirateCrew.EditorTools
         {
             public GameObject go;
             public Bounds bounds;
-            /// <summary>本体材质类型（Ruby/Emerald/Sapphire/Amethyst），海报小宝石按它换亮色。</summary>
-            public string gemKind;
         }
 
-        /// <summary>宝石原型表（收集一次，宝堆与标题装置共用）。</summary>
-        static List<GemPrototype> s_GemPrototypes;
-
         /// <summary>
-        /// 收集岛生宝石的整棵子树当模板：12 颗宝石（6 色 × 2 种切工/尺寸档）各复制一份。
-        /// 只取 renderer 单层会丢棱线/外轮廓——缩出来的是"没有切工"的色块。
+        /// 直接复制第二关（gem_map）平台上的 TinyGem 原件：pivot + 带本体材质的宝石网格，
+        /// 尺寸/材质/层级保持关卡里的样子，不在副本上重算缩放或换材质。
         /// </summary>
         static List<GemPrototype> CollectGemTemplates()
         {
             var prototypes = new List<GemPrototype>();
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CrystalIslandPath);
-            if (prefab == null)
+            const string scenePath = "Assets/Scenes/Pixelart/PixelartGemMap.unity";
+            Scene level;
+            try
             {
-                Debug.LogWarning("[PosterStudioSetup] 找不到晶体岛预制体，跳过小宝石: " + CrystalIslandPath);
+                level = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogWarning("[PosterStudioSetup] 打不开第二关场景，跳过小宝石: " + error.Message);
                 return prototypes;
             }
 
-            var island = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             var holder = new GameObject("GemPrototypes");
-            foreach (Transform node in island.GetComponentsInChildren<Transform>(true))
+            Scene active = SceneManager.GetActiveScene();
+            var seen = new HashSet<string>();
+            foreach (GameObject root in level.GetRootGameObjects())
             {
-                if (!node.name.StartsWith("Crystal_Gem_"))
-                    continue;
-                // 只取最外层（层内的 body/棱线/轮廓挂在它下面）。
-                if (node.parent != null && node.parent.name.StartsWith("Crystal_Gem_"))
-                    continue;
-
-                var copy = Object.Instantiate(node.gameObject, holder.transform);
-                copy.name = node.name;
-                Bounds bounds = ComputeBounds(copy);
-                if (bounds.size.y < 0.01f)
+                foreach (Transform node in root.GetComponentsInChildren<Transform>(true))
                 {
-                    Object.DestroyImmediate(copy);
-                    continue;
+                    if (node.name != "TinyGem")
+                        continue;
+                    MeshFilter mesh = node.GetComponentInChildren<MeshFilter>(true);
+                    string key = mesh != null && mesh.sharedMesh != null ? mesh.sharedMesh.name : node.name;
+                    if (!seen.Add(key))
+                        continue;
+                    var copy = Object.Instantiate(node.gameObject);
+                    copy.name = "TinyGemSrc_" + key;
+                    SceneManager.MoveGameObjectToScene(copy, active);
+                    copy.transform.SetParent(holder.transform, true);
+                    MeshRenderer body = copy.GetComponentInChildren<MeshRenderer>(true);
+                    Bounds bounds = ComputeBounds(copy);
+                    Debug.Log("[PosterStudioSetup] 小宝石原件 " + key + " 材质="
+                        + (body != null && body.sharedMaterial != null ? body.sharedMaterial.name : "?")
+                        + " 尺寸 " + bounds.size.ToString("F2"));
+                    prototypes.Add(new GemPrototype { go = copy, bounds = bounds });
+                    if (prototypes.Count >= 10)
+                        break;
                 }
-                // 复制会丢逐颗宝石的本体材质（只剩白色缝材质）：按宝石编号找回烘焙的
-                // Crystal_Gem_XX_Crystal_*.mat，装到体积最大的那颗网格上，颜色才回得来。
-                string bodyPath = FindGemBodyMaterial(node.name);
-                if (!string.IsNullOrEmpty(bodyPath))
-                {
-                    MeshRenderer body = null;
-                    float best = -1f;
-                    foreach (MeshRenderer renderer in copy.GetComponentsInChildren<MeshRenderer>(true))
-                    {
-                        Vector3 size = renderer.bounds.size;
-                        float volume = size.x * size.y * size.z;
-                        if (volume > best)
-                        {
-                            best = volume;
-                            body = renderer;
-                        }
-                    }
-                    if (body != null)
-                        body.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(bodyPath);
-                }
-
-                string gemKind = "Sapphire";
-                if (!string.IsNullOrEmpty(bodyPath))
-                {
-                    int mark = bodyPath.LastIndexOf("_Crystal_", System.StringComparison.Ordinal);
-                    if (mark >= 0)
-                        gemKind = bodyPath.Substring(mark + 9).Replace(".mat", string.Empty);
-                }
-                prototypes.Add(new GemPrototype { go = copy, bounds = bounds, gemKind = gemKind });
-                var names = new List<string>();
-                foreach (MeshRenderer renderer in copy.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    string materialName = renderer.sharedMaterial != null ? renderer.sharedMaterial.name : "?";
-                    if (!names.Contains(materialName))
-                        names.Add(materialName);
-                }
-                Debug.Log("[PosterStudioSetup] 宝石原型 " + copy.name + " 材质="
-                    + string.Join("/", names) + " 尺寸 " + bounds.size.ToString("F1"));
+                if (prototypes.Count >= 10)
+                    break;
             }
-            Object.DestroyImmediate(island);
 
-            // 模板副本放在场景里会按岛的原始坐标渲染到画面外/画面里：整组隐藏。
+            EditorSceneManager.CloseScene(level, true);
             holder.SetActive(false);
             holder.hideFlags = HideFlags.HideInHierarchy;
-            s_GemPrototypes = prototypes;
-            Debug.Log("[PosterStudioSetup] 小宝石原型 " + prototypes.Count + " 颗（整棵子树）");
+            Debug.Log("[PosterStudioSetup] 小宝石原件 " + prototypes.Count + " 颗（第二关场景复制）");
             return prototypes;
-        }
-
-        /// <summary>按宝石节点名找烘焙出来的本体材质（Crystal_Gem_00 → Crystal_Gem_00_Crystal_Sapphire）。</summary>
-        static string FindGemBodyMaterial(string gemName)
-        {
-            string[] guids = AssetDatabase.FindAssets("t:Material " + gemName,
-                new[] { "Assets/Art/Materials/Crystal" });
-            foreach (string guid in guids)
-            {
-                string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-                string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-                if (file.StartsWith(gemName + "_Crystal_", System.StringComparison.Ordinal))
-                    return assetPath;
-            }
-            return null;
         }
 
         /// <summary>合并包围盒（世界坐标）。</summary>
@@ -497,10 +452,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 小宝石 = 整颗宝石子树等比缩到 0.22–0.31m，沿台面外圈椭圆等距摆一圈：
-        /// 台面 5.4×3.6m，椭圆半轴 2.35×1.55m，离边沿留 0.25m，整颗坐在台面上不悬空。
-        /// 网格顶点在岛的原始世界坐标，不能直接缩放 GameObject（会绕原点甩走），
-        /// 用父节点做轴心（同宝石板试点的口径）。
+        /// 小宝石 = 第二关 TinyGem 原件直接摆位：外圈台面随手撒，空中散几颗。
+        /// 尺寸与材质都保持关卡里的样子，只设位置/朝向。
         /// </summary>
         static void AddTinyGems(Transform parent, List<GemPrototype> prototypes, int count)
         {
@@ -510,21 +463,19 @@ namespace PirateCrew.EditorTools
             var root = new GameObject("TinyGems").transform;
             root.SetParent(parent, false);
             var rng = new System.Random(ScatterSeed + 13);
-            // 最后几颗不落台面，悬在台外的空中做"宝藏炸开"的空隙点缀。
             int airCount = Mathf.Min(5, Mathf.Max(0, count / 4));
             int ringCount = Mathf.Max(1, count - airCount);
             for (int i = 0; i < count; i++)
             {
                 GemPrototype prototype = prototypes[i % prototypes.Count];
-                // 第二关小宝石要读得出来：0.22–0.31m（约 32–45 海报像素）。
-                float height = 0.22f + (float)rng.NextDouble() * 0.09f;
-                float scale = height / Mathf.Max(prototype.bounds.size.y, 1e-4f);
-                var pivot = new GameObject(i < ringCount ? "TinyGem_" + i : "FloatingGem_" + i);
-                pivot.transform.SetParent(root, false);
+                var go = Object.Instantiate(prototype.go, root, false);
+                go.name = i < ringCount ? "TinyGem_" + i : "FloatingGem_" + i;
+                go.SetActive(true);
+
                 if (i < ringCount)
                 {
-                    // 台面外圈随手撒：前四颗钉在镜头能读到的空台面前缘（金币堆与站棋之外），
-                    // 其余矩形里拒绝采样，不按等分弧走，看着才随意。
+                    // 台面外圈随手撒：前四颗钉在镜头能读到的空台面前缘，其余拒绝采样，
+                    // 避开金币堆（半径 1.5m 内）和两枚站棋（0.5m 内）。
                     Vector2[] spots =
                     {
                         new Vector2(0.80f, 1.45f), new Vector2(1.75f, 0.85f),
@@ -547,14 +498,14 @@ namespace PirateCrew.EditorTools
                             || (new Vector2(x + 1.0f, z - 0.5f)).sqrMagnitude < 0.25f
                             || (new Vector2(x - 1.25f, z + 0.4f)).sqrMagnitude < 0.25f);
                     }
-                    pivot.transform.position = new Vector3(
-                        x, StageY + 0.001f + prototype.bounds.extents.y * scale, z);
-                    pivot.transform.rotation = Quaternion.Euler(
-                        0f, (float)rng.NextDouble() * 360f, 0f);
+                    go.transform.position = new Vector3(x, StageY, z);
+                    // 按实测世界包围盒把底边贴到台面。
+                    Bounds placed = ComputeBounds(go);
+                    go.transform.position += Vector3.up * (StageY + 0.001f - placed.min.y);
                 }
                 else
                 {
-                    // 空中：钉几颗在台前上空（镜头读得到），其余按方位散开，高度错落。
+                    // 空中：钉几颗在台前上空（镜头读得到），其余按方位散开、高度错落。
                     Vector3[] airSpots =
                     {
                         new Vector3(1.35f, StageY + 1.20f, 1.55f),
@@ -564,71 +515,22 @@ namespace PirateCrew.EditorTools
                     int airIndex = i - ringCount;
                     if (airIndex < airSpots.Length)
                     {
-                        pivot.transform.position = airSpots[airIndex];
+                        go.transform.position = airSpots[airIndex];
                     }
                     else
                     {
                         float angle = (float)(rng.NextDouble() * Mathf.PI * 2.0);
                         float radius = 1.9f + (float)rng.NextDouble() * 0.9f;
-                        pivot.transform.position = new Vector3(
+                        go.transform.position = new Vector3(
                             Mathf.Cos(angle) * radius,
                             StageY + 0.8f + (float)rng.NextDouble() * 1.0f,
                             Mathf.Sin(angle) * radius);
                     }
-                    pivot.transform.rotation = Quaternion.Euler(
+                    go.transform.rotation = Quaternion.Euler(
                         (float)rng.NextDouble() * 360f,
                         (float)rng.NextDouble() * 360f,
                         (float)rng.NextDouble() * 360f);
                 }
-
-                var go = Object.Instantiate(prototype.go, pivot.transform);
-                go.SetActive(true);
-                // 网格中心相对节点原点的偏移（不是含节点自身位置的包围盒中心），乘完缩放再回补。
-                Vector3 centerOffset = prototype.bounds.center - prototype.go.transform.position;
-                go.transform.localPosition = -centerOffset * scale;
-                go.transform.localRotation = Quaternion.identity;
-                // 宝石节点自带缩放（岛的层级缩放进节点里）：在它上面乘系数，不能直接覆盖，
-                // 否则 3m 的宝石会被压成 3mm。
-                go.transform.localScale = prototype.go.transform.localScale * scale;
-
-                // 烘焙晶体材质在海报光下会发灰，小宝石本体换海报版亮色三档材质（只换最大网格）。
-                Material tint = PosterTinyGemMaterial(prototype.gemKind);
-                if (tint != null)
-                {
-                    MeshRenderer bodyRenderer = null;
-                    float bestVolume = -1f;
-                    foreach (MeshRenderer renderer in go.GetComponentsInChildren<MeshRenderer>(true))
-                    {
-                        Vector3 size = renderer.bounds.size;
-                        float volume = size.x * size.y * size.z;
-                        if (volume > bestVolume)
-                        {
-                            bestVolume = volume;
-                            bodyRenderer = renderer;
-                        }
-                    }
-                    if (bodyRenderer != null)
-                    {
-                        var slots = new Material[Mathf.Max(1, bodyRenderer.sharedMaterials.Length)];
-                        for (int slot = 0; slot < slots.Length; slot++)
-                            slots[slot] = tint;
-                        bodyRenderer.sharedMaterials = slots;
-                    }
-                }
-
-                // 落台面的几颗直接按实测世界包围盒对齐底边——不依赖节点原点/缩放的口径。
-                if (i < ringCount)
-                {
-                    Bounds placed = ComputeBounds(go);
-                    pivot.position += Vector3.up * (StageY + 0.001f - placed.min.y);
-                }
-
-                var box = pivot.AddComponent<BoxCollider>();
-                box.center = Vector3.zero;
-                box.size = prototype.bounds.size * scale;
-                var body = pivot.AddComponent<Rigidbody>();
-                body.mass = 0.15f;
-                body.angularDrag = 0.5f;
 
                 if (i == 0)
                 {
@@ -701,40 +603,6 @@ namespace PirateCrew.EditorTools
                 new Color(0.06f, 0.16f, 0.95f, 1f),
                 new Color(0.48f, 0.66f, 1f, 1f),
                 new Color(0.02f, 0.03f, 0.32f, 1f));
-        }
-
-        /// <summary>第二关小宝石的海报版亮色材质：按宝石类型（Ruby/Emerald/Sapphire/Amethyst）
-        /// 生成三档 ToonLit 副本，保证 0.2–0.3m 的颗粒在金币堆旁一眼能读成宝石。</summary>
-        static Material PosterTinyGemMaterial(string kind)
-        {
-            Color baseColor, bright, dark;
-            switch (kind)
-            {
-                case "Ruby":
-                    baseColor = new Color(0.86f, 0.10f, 0.18f, 1f);
-                    bright = new Color(1f, 0.45f, 0.45f, 1f);
-                    dark = new Color(0.30f, 0.02f, 0.05f, 1f);
-                    break;
-                case "Emerald":
-                    baseColor = new Color(0.05f, 0.60f, 0.26f, 1f);
-                    bright = new Color(0.45f, 1f, 0.62f, 1f);
-                    dark = new Color(0.01f, 0.18f, 0.08f, 1f);
-                    break;
-                case "Amethyst":
-                    baseColor = new Color(0.42f, 0.12f, 0.85f, 1f);
-                    bright = new Color(0.82f, 0.55f, 1f, 1f);
-                    dark = new Color(0.12f, 0.03f, 0.32f, 1f);
-                    break;
-                default:
-                    kind = "Sapphire";
-                    baseColor = new Color(0.06f, 0.16f, 0.95f, 1f);
-                    bright = new Color(0.48f, 0.66f, 1f, 1f);
-                    dark = new Color(0.02f, 0.03f, 0.32f, 1f);
-                    break;
-            }
-            return GetOrCreatePosterToonMetal(
-                "Assets/Art/Materials/Crystal/PosterTinyGem_" + kind + ".mat",
-                baseColor, bright, dark);
         }
 
         /// <summary>
