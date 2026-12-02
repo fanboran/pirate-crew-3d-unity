@@ -21,6 +21,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using PirateCrew.Debugging;
 using PirateCrew.Rendering;
 
 namespace PirateCrew.EditorTools
@@ -144,7 +145,17 @@ namespace PirateCrew.EditorTools
             quad.transform.SetParent(root.transform, false);
             quad.transform.position = new Vector3(0f, 0f, 0.5f);
             quad.transform.localScale = new Vector3(20f, 20f, 1f);
-            quad.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var quadRenderer = quad.GetComponent<MeshRenderer>();
+            quadRenderer.sharedMaterial = material;
+
+            // 画面是全屏 quad + shader 内建视角：相机只负责拍 quad，不能跟着轨道转
+            // （一转就看见 quad 侧面）。自由镜头只采样输入，由驱动器把 yaw / 焦点 / 滚轮
+            // 写进材质参数——右键旋转、WASD 平移、滚轮缩放都直接改画面。
+            var orbit = camGo.AddComponent<DebugOrbitCamera>();
+            orbit.DriveCameraTransform = false;
+            orbit.Configure(Vector3.zero, 0f, 29f, 1f);
+            var view = camGo.AddComponent<GemAtelierOrbitView>();
+            view.Configure(orbit, quadRenderer, 0.95f);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);

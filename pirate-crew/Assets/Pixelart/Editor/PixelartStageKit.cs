@@ -471,6 +471,12 @@ namespace PirateCrew.EditorTools
         // 调试场自由镜头
         // ------------------------------------------------------------------
 
+        /// <summary>调试场显示相机的裁剪面（与战斗主相机同源，统一口径）。</summary>
+        public const float DebugCameraNearClip = PirateCrew.Battle.CameraFraming.OrthoNearClip;
+
+        /// <summary>调试场显示相机的远裁剪（与战斗主相机同源）。</summary>
+        public const float DebugCameraFarClip = PirateCrew.Battle.CameraFraming.OrthoFarClip;
+
         /// <summary>
         /// 给调试场显示相机挂**统一自由镜头**（<see cref="PirateCrew.Debugging.DebugOrbitCamera"/>）：
         /// 右键方位 / WASD 平移 / 滚轮裁剪缩放，手感与战斗自由镜头同源。

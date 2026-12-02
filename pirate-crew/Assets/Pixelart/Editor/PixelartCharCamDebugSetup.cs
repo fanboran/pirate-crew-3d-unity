@@ -95,8 +95,8 @@ namespace PirateCrew.EditorTools
             camera.orthographic = true;
             // 参考画布下的取景（运行时由 rig 按画布高 × 1/36 米重算 = 可见 15 米）。
             camera.orthographicSize = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 300f;
+            camera.nearClipPlane = PixelartStageKit.DebugCameraNearClip;
+            camera.farClipPlane = PixelartStageKit.DebugCameraFarClip;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();

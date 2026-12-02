@@ -326,8 +326,8 @@ namespace PirateCrew.EditorTools
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = VisibleMeters * 0.5f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 400f;
+            camera.nearClipPlane = PixelartStageKit.DebugCameraNearClip;
+            camera.farClipPlane = PixelartStageKit.DebugCameraFarClip;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();

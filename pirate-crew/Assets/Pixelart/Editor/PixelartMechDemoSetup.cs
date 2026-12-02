@@ -223,8 +223,8 @@ namespace PirateCrew.EditorTools
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = global::PirateCrew.Rendering.Pixelart.PixelScaleContract.ReferenceVisibleMeters * 0.5f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 300f;
+            camera.nearClipPlane = PixelartStageKit.DebugCameraNearClip;
+            camera.farClipPlane = PixelartStageKit.DebugCameraFarClip;
             camera.clearFlags = CameraClearFlags.SolidColor;
             // 水面透明 0.16：相机底色必须是深青水色，不能是浅天空色；
             // 否则透明水会跟浅底混成灰白（第一版参考图水底 #1E7381）。

@@ -1,14 +1,32 @@
 {
   "manifestVersion": 1,
   "note": "场景资产总清单（生成器 SceneAssetManifestBuilder.BuildAll；手工编辑会被覆盖）。格式为提案/待定。",
-  "assetCount": 7,
+  "assetCount": 25,
   "assets": [
     { "path": "SceneKit/Baked/Lowpoly_CloudPaleGold.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/Baked/Lowpoly_CloudWarmWhite.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/CloudField.prefab", "kind": "prefab", "origin": "programmatic", "source": "PixelartLevelPilotSetup 的像素试点云场样件（LowpolyStageBuilder.BuildCloudField, Seed=26091401）" },
     { "path": "SceneKit/CloudWalk.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/cloudsea/assemble_cloudsea.py（Blender 无头总装；件 prefab 由 CloudSeaAssetBaker 烘焙）" },
     { "path": "SceneKit/CloudWalk.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
+    { "path": "SceneKit/CrystalIsland.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/CrystalIsland.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
     { "path": "SceneKit/Dock.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
-    { "path": "SceneKit/Flagship.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/build_scene_kit.py（Blender 无头）" }
+    { "path": "SceneKit/Flagship.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
+    { "path": "SceneKit/GemMap.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemMap.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemMapLevel.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlab.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlab.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlabSideA.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlabSideA.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlabSideB.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GemSlabSideB.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/GoldIngot.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MechAnim.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MechAnimLevel.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MechDemo.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MechDemoLevel.prefab", "kind": "prefab", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/Prop_BigCoin.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/Prop_StandardBomb.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" }
   ]
 }

@@ -138,8 +138,8 @@ namespace PirateCrew.EditorTools
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = CrewProbeController.BattleVisibleMeters * 0.5f;
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 300f;
+            camera.nearClipPlane = PixelartStageKit.DebugCameraNearClip;
+            camera.farClipPlane = PixelartStageKit.DebugCameraFarClip;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = GreenScreen.linear;
             camera.allowHDR = false;

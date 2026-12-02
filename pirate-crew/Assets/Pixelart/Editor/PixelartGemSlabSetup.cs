@@ -7,12 +7,12 @@
 //     非等比拉伸——完整网格/棱线/外轮廓一起用，切工不变形。
 //   · 中央 = GemSlab.prefab（祖母绿式倒角宝石板）：整体等比 0.625 放到 10 × 6.25 m，
 //     底面落在岛顶 y=1.0，台面 y=2.25；单位与宝藏站在台面上。
-//   · 落在板底下的岛生宝石：沿径向挪到板外圈（完整对象整体平移），不删除、不缩放。
+//   · 岛生宝石全部隐藏（大宝石 6 颗 + 中等宝石 8 颗），只留板面 60 颗小宝石。
 //   · 宝藏：Sloane GoldIngot 网格 + Gold/Silver 材质 + 900 枚金币 + 小宝石。
 //
 // 【为什么不用 body 子网格】CrystalIsland 的每颗宝石是 body + 棱线 + 外轮廓三层；
 //   只抠 body 再非等比缩放会同时丢掉棱线/轮廓、破坏切工比例——这正是上一版“畸形
-//   宝石”的来源。本文件只允许**完整对象整体平移**，以及小宝石的**等比**缩小。
+//   宝石”的来源。本文件只允许**完整对象整体隐藏**，以及台面小宝石的**等比**缩小。
 // ============================================================================
 
 using System.Collections.Generic;
@@ -51,8 +51,6 @@ namespace PirateCrew.EditorTools
         const float SlabScale = 0.625f;
         const float SlabNativeThickness = 2.0f;
         const float SlabTop = IslandTop + SlabNativeThickness * SlabScale;
-        const float SlabHalfX = 8.0f * SlabScale;
-        const float SlabHalfZ = 5.0f * SlabScale;
 
         static readonly Vector3 CameraTarget = new Vector3(0f, 2.6f, IslandCenterZ);
 
@@ -74,7 +72,7 @@ namespace PirateCrew.EditorTools
             if (island == null)
                 return;
 
-            List<GemTemplate> gemTemplates = RelocateIslandGems(island.transform);
+            List<GemTemplate> gemTemplates = HideIslandGems(island.transform);
             GameObject slab = InstantiateSlab(root.transform);
             if (slab == null)
                 return;
@@ -101,7 +99,7 @@ namespace PirateCrew.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 晶体岛：整件实例 + 岛生宝石挪位
+        // 晶体岛：整件实例 + 岛生宝石隐藏
         // ------------------------------------------------------------------
 
         static GameObject InstantiateIsland(Transform parent)
@@ -130,11 +128,10 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 把压在宝石板底面下的岛生宝石沿径向移到板外圈：
-        /// 只平移完整对象，不缩放、不拆网格；切工与棱线/外轮廓保持原样。
-        /// 返回完整宝石的网格/材质模板，供台面上的小宝石等比缩小复用。
+        /// 隐藏全部岛生宝石（大宝石 6 颗 + 中等宝石 8 颗），只留板面小宝石。
+        /// 仍收集完整宝石的网格/材质模板，供台面上的小宝石等比缩小复用。
         /// </summary>
-        static List<GemTemplate> RelocateIslandGems(Transform island)
+        static List<GemTemplate> HideIslandGems(Transform island)
         {
             var templates = new List<GemTemplate>();
             var gems = new List<MeshRenderer>();
@@ -157,80 +154,21 @@ namespace PirateCrew.EditorTools
                     gems.Add(r);
             }
 
-            var occupied = new List<Vector4>();   // x, z, radius
-            int moved = 0;
-            int hidden = 0;
             for (int i = 0; i < gems.Count; i++)
             {
                 MeshRenderer r = gems[i];
                 MeshFilter mf = r.GetComponent<MeshFilter>();
-                Bounds b = r.bounds;
-                Vector3 c = b.center;
-                float radius = Mathf.Max(b.extents.x, b.extents.z);
                 templates.Add(new GemTemplate
                 {
                     mesh = mf != null ? mf.sharedMesh : null,
                     materials = r.sharedMaterials,
                 });
 
-                float slabReachX = SlabHalfX + b.extents.x + 0.55f;
-                float slabReachZ = SlabHalfZ + b.extents.z + 0.55f;
-                bool overSlab = Mathf.Abs(c.x) < slabReachX
-                    && Mathf.Abs(c.z - IslandCenterZ) < slabReachZ;
-                if (!overSlab)
-                {
-                    occupied.Add(new Vector4(c.x, c.z, radius, 0f));
-                    continue;
-                }
-
-                // 大宝石（Blender 原尺寸 3.6–4.8 m）当外圈主景；中等宝石压在板下
-                // 会挤成一圈，直接隐藏，岛外原有的中等宝石保留。
-                if (b.size.y < 3.3f)
-                {
-                    GemRoot(r.transform, island).gameObject.SetActive(false);
-                    hidden++;
-                    continue;
-                }
-
-                // 从板心向外射线，落到「板矩形 + 宝石半径 + 0.55 m」的边界上。
-                float angle = Mathf.Atan2(c.z - IslandCenterZ, c.x);
-                if (Mathf.Abs(c.x) < 1e-4f && Mathf.Abs(c.z - IslandCenterZ) < 1e-4f)
-                    angle = i * 2.399963f;
-
-                float nx = c.x;
-                float nz = c.z;
-                for (int attempt = 0; attempt < 24; attempt++)
-                {
-                    float sx = SlabHalfX + b.extents.x + 0.55f;
-                    float sz = SlabHalfZ + b.extents.z + 0.55f;
-                    float k = 1f / Mathf.Max(Mathf.Abs(Mathf.Cos(angle)) / sx,
-                        Mathf.Abs(Mathf.Sin(angle)) / sz);
-                    nx = Mathf.Cos(angle) * k;
-                    nz = IslandCenterZ + Mathf.Sin(angle) * k;
-
-                    bool clash = false;
-                    for (int o = 0; o < occupied.Count; o++)
-                    {
-                        Vector4 p = occupied[o];
-                        float minDist = (radius + p.z) * 0.82f;
-                        if ((nx - p.x) * (nx - p.x) + (nz - p.y) * (nz - p.y) < minDist * minDist)
-                        {
-                            clash = true;
-                            break;
-                        }
-                    }
-                    if (!clash)
-                        break;
-                    angle += 0.31f;
-                }
-
-                Transform gemRoot = GemRoot(r.transform, island);
-                gemRoot.position += new Vector3(nx - c.x, 0f, nz - c.z);
-                occupied.Add(new Vector4(nx, nz, radius, 0f));
-                moved++;
+                // 岛生宝石会抢宝石板的视觉中心；本场景只留板与宝藏，全部隐藏。
+                GemRoot(r.transform, island).gameObject.SetActive(false);
             }
 
-            Debug.Log(LogTag + " 岛生宝石 " + gems.Count + " 颗，外移 " + moved + " 颗，板下隐藏 " + hidden + " 颗。");
+            Debug.Log(LogTag + " 岛生宝石 " + gems.Count + " 颗全部隐藏（只留板面小宝石）。");
             return templates;
         }
 
@@ -306,8 +244,8 @@ namespace PirateCrew.EditorTools
             var camera = camGo.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = VisibleMeters * 0.5f;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 400f;
+            camera.nearClipPlane = PixelartStageKit.DebugCameraNearClip;
+            camera.farClipPlane = PixelartStageKit.DebugCameraFarClip;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = PixelartStageKit.Hex("0A0F1C");
             camGo.AddComponent<AudioListener>();
@@ -562,6 +500,17 @@ namespace PirateCrew.EditorTools
             RenderAndSave(camera, "gem-slab");
         }
 
+        /// <summary>编辑器内出图（不退出 Unity）：常驻编辑器/命令桥里做视觉验收用。</summary>
+        [MenuItem("PirateCrew/Pixelart/宝石板宝藏出图（编辑器内）")]
+        public static void CaptureInEditor()
+        {
+            Camera camera = OpenSceneCamera();
+            if (camera == null)
+                return;
+            ApplyPostLineRenderer(camera);
+            RenderAndSave(camera, "gem-slab", exitAfter: false);
+        }
+
         /// <summary>道具特写：同一台相机拉近到宝石板台面，只用于检查金属出图。</summary>
         public static void CapturePropsFromCommandLine()
         {
@@ -600,7 +549,7 @@ namespace PirateCrew.EditorTools
             return camera;
         }
 
-        static void RenderAndSave(Camera camera, string prefix)
+        static void RenderAndSave(Camera camera, string prefix, bool exitAfter = true)
         {
             RenderTexture rt = RenderTexture.GetTemporary(CaptureWidth, CaptureHeight, 24,
                 RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -632,7 +581,8 @@ namespace PirateCrew.EditorTools
             File.WriteAllBytes(path, snapshot.EncodeToPNG());
             Object.DestroyImmediate(snapshot);
             Debug.Log(LogTag + " 出图完成：" + path);
-            EditorApplication.Exit(0);
+            if (exitAfter)
+                EditorApplication.Exit(0);
         }
 
         static void ApplyPostLineRenderer(Camera camera)

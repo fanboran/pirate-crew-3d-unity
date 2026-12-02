@@ -15,8 +15,10 @@ namespace PirateCrew.EditorTools
     /// 给全部 Pixelart 调试场装**统一自由镜头**（<see cref="DebugOrbitCamera"/>），并把像素 rig
     /// 切到编辑态预览（<see cref="PixelartCameraRig.runInEditMode"/> = true）。
     ///
-    /// 【覆盖范围】11 个调试场；AssetInspect / CharCamDebug / CrewProbe 的镜头由各自控制器写
+    /// 【覆盖范围】10 个调试场；AssetInspect / CharCamDebug / CrewProbe 的镜头由各自控制器写
     /// （面板/滑杆是它们的用途），只统一 rig 的编辑态预览，不重复挂共用组件。
+    /// GemAtelierShowcase 是全屏 shader 场，自由镜头由它自己的装配器挂
+    /// <see cref="GemAtelierOrbitView"/> 驱动材质视角，不在本清单里。
     ///
     /// 【焦点怎么来】优先用各场装配脚本的构图中心（见 <c>ResolveFocus</c> 的表）；
     /// 表外的场用「相机视线到场景内容包围盒中心的最近点」兜底。
@@ -37,7 +39,6 @@ namespace PirateCrew.EditorTools
             "Assets/Scenes/Pixelart/PixelartCharCamDebug.unity",
             "Assets/Scenes/Pixelart/PixelartCloud.unity",
             "Assets/Scenes/Pixelart/PixelartCrewProbe.unity",
-            "Assets/Scenes/Pixelart/PixelartCrystal.unity",
             "Assets/Scenes/Pixelart/PixelartGemMap.unity",
             "Assets/Scenes/Pixelart/PixelartGemSlab.unity",
             "Assets/Scenes/Pixelart/PixelartMechAnim.unity",
@@ -64,7 +65,6 @@ namespace PirateCrew.EditorTools
         static readonly Dictionary<string, Vector3> FramingTargets = new Dictionary<string, Vector3>
         {
             { "GeometryProbe", new Vector3(1.85f, 1.0f, 0f) },
-            { "PixelartCrystal", new Vector3(0f, 1.6f, 1.0f) },
             { "PixelartGemMap", new Vector3(0f, 9.6f, 0f) },
             { "PixelartGemSlab", new Vector3(0f, 2.6f, 1.0f) },
             { "PixelartPilot", new Vector3(0f, 1.2f, 0f) },
@@ -110,6 +110,65 @@ namespace PirateCrew.EditorTools
                 installed++;
             else
                 skipped++;
+        }
+
+        /// <summary>
+        /// 清理旧管线残留：删除场景里名为 <c>Pixelart Cast Camera</c> 的透视相机（它和正交主相机
+        /// 同为 depth 0 / 直出屏幕，会按 URP 的同深度顺序抢屏），并把显示相机裁剪面统一到
+        /// <see cref="CameraFraming.OrthoNearClip"/> / <see cref="CameraFraming.OrthoFarClip"/>。
+        /// </summary>
+        [MenuItem("PirateCrew/Pixelart/清理调试场旧相机")]
+        public static void CleanupLegacyCameras()
+        {
+            var report = new StringBuilder();
+            foreach (string path in ScenePaths)
+            {
+                Scene scene = SceneManager.GetSceneByPath(path);
+                bool alreadyLoaded = scene.IsValid() && scene.isLoaded;
+                if (!alreadyLoaded)
+                    scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+
+                if (!scene.IsValid() || !scene.isLoaded)
+                {
+                    report.AppendLine("× 打不开：" + path);
+                    continue;
+                }
+
+                Camera display = FindDisplayCamera(scene);
+                var legacy = new List<GameObject>();
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Camera cam in root.GetComponentsInChildren<Camera>(true))
+                    {
+                        if (cam.name.IndexOf("Cast", StringComparison.OrdinalIgnoreCase) >= 0)
+                            legacy.Add(cam.gameObject);
+                    }
+                }
+
+                foreach (GameObject go in legacy)
+                    UnityEngine.Object.DestroyImmediate(go);
+
+                if (display != null)
+                {
+                    display.nearClipPlane = CameraFraming.OrthoNearClip;
+                    display.farClipPlane = CameraFraming.OrthoFarClip;
+                    EditorUtility.SetDirty(display);
+                }
+
+                if (legacy.Count > 0 || display != null)
+                    EditorSceneManager.MarkSceneDirty(scene);
+
+                report.AppendLine("· " + scene.name + "：删旧相机 " + legacy.Count + " 台，显示相机 near/far = "
+                    + CameraFraming.OrthoNearClip + "/" + CameraFraming.OrthoFarClip);
+
+                if (!alreadyLoaded && scene.isDirty)
+                    EditorSceneManager.SaveScene(scene);
+                if (!alreadyLoaded)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+
+            AssetDatabase.Refresh();
+            Debug.Log(LogTag + " 旧相机清理完成。\n" + report);
         }
 
         static string InstallOne(Scene scene)
