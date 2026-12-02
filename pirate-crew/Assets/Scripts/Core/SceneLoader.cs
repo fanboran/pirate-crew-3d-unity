@@ -40,6 +40,8 @@ namespace PirateCrew.Core
         bool _isLoading;
         Canvas _overlayCanvas;
         Image _overlayImage;
+        GameObject _loadingBarRoot;
+        RectTransform _loadingBarFill;
 
         /// <summary>全局访问入口。由 Bootstrapper 创建本组件后可用。</summary>
         public static SceneLoader Instance { get; private set; }
@@ -186,6 +188,14 @@ namespace PirateCrew.Core
             _overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _overlayCanvas.sortingOrder = OverlaySortingOrder;
 
+            // 大场景（尤其 WebGL 的 Battle）加载时黑屏会持续数秒，必须给进度反馈。
+            // 960×540 参考分辨率与游戏内像素画布同档，2× 显示时条体也保持整数像素观感。
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(960f, 540f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
             var imageGo = new GameObject("FadeImage", typeof(Image));
             imageGo.transform.SetParent(canvasGo.transform, false);
 
@@ -201,18 +211,79 @@ namespace PirateCrew.Core
             rect.offsetMax = Vector2.zero;
             rect.localPosition = Vector3.zero;
             rect.localScale = Vector3.one;
+
+            CreateLoadingBar(canvasGo.transform);
+        }
+
+        /// <summary>转场遮罩上的加载条：金色外框 + 深色槽 + 金色填充，按异步加载进度从左往右长。</summary>
+        void CreateLoadingBar(Transform parent)
+        {
+            var rootGo = new GameObject("LoadingBar", typeof(Image));
+            rootGo.transform.SetParent(parent, false);
+            var rootRect = rootGo.GetComponent<RectTransform>();
+            rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRect.anchorMax = new Vector2(0.5f, 0.5f);
+            rootRect.pivot = new Vector2(0.5f, 0.5f);
+            rootRect.sizeDelta = new Vector2(320f, 20f);
+            rootRect.anchoredPosition = Vector2.zero;
+            var frame = rootGo.GetComponent<Image>();
+            frame.color = new Color(0.91f, 0.76f, 0.35f, 0.85f);
+            frame.raycastTarget = false;
+            _loadingBarRoot = rootGo;
+
+            var backGo = new GameObject("Back", typeof(Image));
+            backGo.transform.SetParent(rootGo.transform, false);
+            var backRect = backGo.GetComponent<RectTransform>();
+            backRect.anchorMin = Vector2.zero;
+            backRect.anchorMax = Vector2.one;
+            backRect.offsetMin = new Vector2(4f, 4f);
+            backRect.offsetMax = new Vector2(-4f, -4f);
+            var back = backGo.GetComponent<Image>();
+            back.color = new Color(0.05f, 0.06f, 0.08f, 0.98f);
+            back.raycastTarget = false;
+
+            var fillGo = new GameObject("Fill", typeof(Image));
+            fillGo.transform.SetParent(backGo.transform, false);
+            var fillRect = fillGo.GetComponent<RectTransform>();
+            fillRect.anchorMin = new Vector2(0f, 0f);
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            var fill = fillGo.GetComponent<Image>();
+            fill.color = new Color(1f, 0.86f, 0.45f, 1f);
+            fill.raycastTarget = false;
+            _loadingBarFill = fillRect;
+
+            _loadingBarRoot.SetActive(false);
+        }
+
+        void ShowLoadingBar(bool visible)
+        {
+            if (_loadingBarRoot != null)
+                _loadingBarRoot.SetActive(visible);
+        }
+
+        void SetLoadingProgress(float progress)
+        {
+            if (_loadingBarFill != null)
+                _loadingBarFill.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
         }
 
         IEnumerator LoadRoutine(string sceneName, bool transition)
         {
-            // 1. 淡出至全黑
+            // 1. 淡出至全黑，随后显示加载条（黑屏本身不再是无反馈的等待）
             if (transition)
+            {
                 yield return FadeRoutine(0f, 1f);
+                SetLoadingProgress(0f);
+                ShowLoadingBar(true);
+            }
 
             // 2. 异步加载（allowSceneActivation 默认 true，不需要门控）
             AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
             if (operation == null)
             {
+                ShowLoadingBar(false);
                 global::PirateCrew.Core.Log.Error("[SceneLoader] 场景加载失败: " + sceneName);
                 if (transition)
                     yield return FadeRoutine(1f, 0f);
@@ -220,8 +291,15 @@ namespace PirateCrew.Core
                 yield break;
             }
 
+            // allowSceneActivation=true 时 progress 在 0.9 封顶，映射回 0–1 才不会永远差一截。
             while (!operation.isDone)
+            {
+                SetLoadingProgress(operation.progress / 0.9f);
                 yield return null;
+            }
+
+            SetLoadingProgress(1f);
+            ShowLoadingBar(false);
 
             RaiseSceneLoadCompleted(sceneName);
 
