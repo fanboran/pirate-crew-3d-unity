@@ -16,7 +16,7 @@ namespace PirateCrew.EditorTools
     ///      （这条保证"资产与文本锚点永不漂移"）；
     ///   ② 清单层：全部资产都已登记进 <see cref="LevelCatalog"/>、无空引用、无重复 id / 关卡号；
     ///   ③ 语义层：连通性 / 出生点落位 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
-    ///      站位是否在实心格 / 编成双方非空——规则体在 <see cref="LevelAssetRules"/>，
+    ///      站位是否在实心格 / 出战名单双方非空——规则体在 <see cref="LevelAssetRules"/>，
     ///      与内容门禁测试（<c>Assets/Tests/Battle/LevelAssetTests.cs</c>）**共用同一份实现**；
     ///   ④ 尺度：【告警】双方出生质心间距超 120 m（提案/待定的平衡口径，不阻断）；
     ///   ⑤ 套件层：<see cref="LevelSceneKitCatalog"/> 的结构自检、件 prefab 非空、

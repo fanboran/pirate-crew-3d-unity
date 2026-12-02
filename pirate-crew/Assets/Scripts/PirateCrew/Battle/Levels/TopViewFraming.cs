@@ -5,9 +5,10 @@ namespace PirateCrew.Battle.Levels
     /// <summary>
     /// 世界图窗顶视缩略的**取景/映射规则**（纯 C#，无头可测）：关卡 XZ → 顶视图归一化坐标。
     ///
-    /// 【是什么】战斗小地图的底图是编辑器出图的关卡顶视平色 PNG（播放器出图
-    /// <c>-minimapOut</c>，见 <c>MinimapTopViewCapture</c>）；运行时只贴图 + 单位点。
-    /// 出图取景（正交相机覆盖跨度）与运行时点位映射共用本类**同一份数学**，像素级对齐。
+    /// 【是什么】战斗小地图的底图优先用编辑器出图的关卡顶视平色 PNG（播放器出图
+    /// <c>-minimapOut</c>，见 <c>MinimapTopViewCapture</c>）；新关还没出图时由
+    /// <c>BattleMinimap</c> 按本局高度场现烘同尺寸纹理兜底。两条路径的出图取景与运行时
+    /// 点位映射共用本类**同一份数学**，像素级对齐。
     ///
     /// 【为什么住在 Battle.Levels】这是「关卡跨度 → 图」的域换算（与
     /// <see cref="LevelGeometry"/> 同域）；<c>PirateCrew.UI</c> 引用本程序集，

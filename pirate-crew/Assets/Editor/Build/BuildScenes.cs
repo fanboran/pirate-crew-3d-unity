@@ -41,8 +41,8 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string GameFolder = PirateCrew.Core.SceneNames.GameFolder;
 
         /// <summary>
-        /// 像素化试点/验收场景目录（目录内 10 个场景：8 个进开发场景集，
-        /// 另有 GeometryProbe / PixelartCrewProbe 两个探针场）。
+        /// 像素化试点/验收/探针场景目录（Pixelart 前缀 + GeometryProbe / GemAtelierShowcase
+        /// 两个历史遗留名；开发/测试专用，不进发行包）。
         /// </summary>
         public const string PixelartFolder = PirateCrew.Core.SceneNames.PixelartFolder;
 
@@ -108,14 +108,19 @@ namespace PirateCrew.EditorTools.BuildSystem
         };
 
         /// <summary>
-        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示窗口、水体实验场）。
-        /// 登记在 <see cref="SceneNames"/> 是为了共用场景名常量与路径推导；运行时没有任何入口会切过去，
-        /// 所以它们进开发集、不进发行包，<see cref="Validate"/> 也不要求它们出现在场景集里。
+        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示、水体实验、几何/角色探针、
+        /// 宝石出图与宝石板/金币岛展示场）。运行时没有任何入口会切过去，所以它们进开发集、
+        /// 不进发行包，<see cref="Validate"/> 也不要求它们出现在发行集里。
         /// </summary>
         static readonly string[] _editorOnlyDeclaredSceneNames =
         {
             SceneNames.UIShowcase,
             SceneNames.WaterLab,
+            SceneNames.GeometryProbe,
+            SceneNames.PixelartCrewProbe,
+            SceneNames.GemAtelierShowcase,
+            SceneNames.PixelartGemSlab,
+            SceneNames.PixelartGemMap,
         };
 
         /// <summary>仅开发/测试集：发行包不含，Build Settings 需要含（播放器出图入口依赖）。</summary>
