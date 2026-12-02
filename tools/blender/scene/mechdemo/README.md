@@ -198,5 +198,5 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 
 - Blender 标准件 v2 与海港样板：完成（2:1 正交预览已出）。
 - Unity 场景：已烘焙（全部材质槽走 `PostLineToonLit`，Build Settings 已注册）。
-- 实机像素图：已出图；`docs/images/mech-demo/pl290-wide.png`（1920 屏抓，艺术像素 960，2×，单方向）。
+- 实机像素图：旧图已清理（当前机关展示场见 `docs/images/mech-anim/pl291-wide.png`）。
 - 下一步：按 1920 屏抓校坦克/车间/塔的形体与密度，再决定哪些件进正式关卡。

@@ -1,7 +1,6 @@
 # Shadertoy「1 组」分级特征分析
 
 > 对象：external/shadertoy/ 下 57 个 Shadertoy 存档的创始人个人分级（存档与工具不入库：分级页 index.html、分级数据 ratings.json 均在该目录）。
-> 图像证据：[sheet_S.png](../../../images/shadertoy-sheets/sheet_S.png) / [sheet_A.png](../../../images/shadertoy-sheets/sheet_A.png) / [sheet_B.png](../../../images/shadertoy-sheets/sheet_B.png)（按档拼贴，档内按点赞排序）。
 
 ## 一、评判标准
 
