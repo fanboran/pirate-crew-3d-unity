@@ -30,7 +30,8 @@ namespace PirateCrew.UI
             switch (id)
             {
                 case WeaponId.Cannonball: return "炮弹";        // 【AI 提案】名
-                case WeaponId.CherryBomb: return "樱桃炸弹";
+                // 现役单一弹体路径以 CherryBomb 作数据锚，行为是标准小炸弹，显示名随之收敛。
+                case WeaponId.CherryBomb: return "普通炸弹";
                 case WeaponId.Dynamite: return "炸药";
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
@@ -60,7 +61,7 @@ namespace PirateCrew.UI
                 case WeaponId.Cannonball:
                     return "保底武器：每回合没武器时自动补发；撞到瓦片或敌人即爆。";
                 case WeaponId.CherryBomb:
-                    return "接触即爆，威力最小，最适合练手的入门武器。";
+                    return "标准投掷爆炸物：抛出后受重力，撞地或静止即爆。";
                 case WeaponId.Dynamite:
                     return "落地静止后引爆，标准投掷爆炸物。";
                 case WeaponId.Boulder:

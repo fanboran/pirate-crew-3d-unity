@@ -26,8 +26,10 @@ namespace PirateCrew.Battle
         /// <summary>血条底边离单位头顶的余量（米）。</summary>
         const float Headroom = 0.20f;
 
-        /// <summary>填充相对外框的朝向相机偏移（避免同深度闪烁）。</summary>
-        const float FillDepthOffset = 0.001f;
+        /// <summary>填充相对外框的朝向相机偏移（避免同深度闪烁）。
+        /// 根节点朝向与相机一致，局部 +Z 指向画面深处；填充必须取负值才朝相机，
+        /// 否则会被外框的深色半透明底压在后面，队色被压暗成低饱和。</summary>
+        const float FillDepthOffset = -0.001f;
 
         static Mesh _sharedQuad;
 
