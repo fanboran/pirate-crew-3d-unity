@@ -219,6 +219,8 @@ namespace PirateCrew.EditorTools.BuildSystem
                 settings[i] = new EditorBuildSettingsScene(BuildScenes.PathOf(scenes[i]), true);
 
             EditorBuildSettings.scenes = settings;
+            // API 只改内存里的设置对象；显式保存，让 ProjectSettings/EditorBuildSettings.asset 落盘。
+            AssetDatabase.SaveAssets();
             Debug.Log("[Build] Build Settings 已同步为" + label + "（" + scenes.Length + " 场景）："
                 + string.Join(" → ", scenes)
                 + "。注意：本机 batchmode 下该 API 写入可能不落盘，请用 git diff 复核 ProjectSettings/EditorBuildSettings.asset。");

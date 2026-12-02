@@ -50,7 +50,8 @@ def build_stage():
             if i == 1 and j == 1:
                 continue
             xa, xb, ya, yb = xs[i], xs[i + 1], ys[j], ys[j + 1]
-            bevel_box(m, (xb - xa, yb - ya, 1.0), ((xa + xb) / 2, (ya + yb) / 2, -1.0),
+            # 基座顶面 -0.06、顶板占 [-0.06, 0]：两层顶面不能同为 z=0（整块甲板会共面 z-fighting）。
+            bevel_box(m, (xb - xa, yb - ya, 1.0), ((xa + xb) / 2, (ya + yb) / 2, -1.06),
                       0.02, "ME_Gunmetal")
             ta = xa + (inset if i == 0 else 0.0)
             tb = xb - (inset if i == 2 else 0.0)

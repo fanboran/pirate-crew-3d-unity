@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5e279542bade5f41a7351daae4820c6, type: 3}
+  m_Name: gem_map
+  m_EditorClassIdentifier: 
+  data:
+    levelNumber: 2
+    suiteKey: gem_map
+    modelPath: Assets/Art/Models/SceneKit/GemMap.prefab
+    blenderSource: tools/blender/scene/crystal/gem_map.py
+    pieces:
+    - pieceId: 1
+      prefab: {fileID: 1316074443143563559, guid: 935677c83c4a0c9458520377221e2108, type: 3}

@@ -171,8 +171,8 @@ namespace PirateCrew.Data
     }
 
     /// <summary>
-    /// 单场战斗的数据快照资产载荷（样板关 / 任何"非世界图"战斗场）：编成、武器、luck、
-    /// 逻辑高度场、烘焙件摆位。字段与 <c>ShowcaseLevels</c> 的手写数据逐条对应。
+    /// 单场战斗的数据快照资产载荷（样板关 / 任何"非世界图"战斗场）：出战名单、武器、luck、
+    /// 逻辑高度场、场景外观件摆位。字段与运行时 <see cref="LevelData"/> 逐条对应。
     /// </summary>
     [Serializable]
     public class LevelAssetPayload

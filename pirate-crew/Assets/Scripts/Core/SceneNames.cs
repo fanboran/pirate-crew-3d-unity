@@ -17,7 +17,7 @@ namespace PirateCrew.Core
         /// <summary>游戏场景目录（Bootstrapper/MainMenu/Battle/CrewManagement/LevelSelect/UIShowcase）。</summary>
         public const string GameFolder = "Assets/Scenes/Game";
 
-        /// <summary>像素化试点/验收场景目录（Pixelart* 前缀的 10 个，开发/测试专用不进发行包）。</summary>
+        /// <summary>像素化试点/验收/探针场景目录（含名字不带 Pixelart 前缀的 GeometryProbe、GemAtelierShowcase）。</summary>
         public const string PixelartFolder = "Assets/Scenes/Pixelart";
 
         /// <summary>实验场景目录（WaterLab 等，技术验证专用不进发行包）。</summary>
@@ -43,6 +43,21 @@ namespace PirateCrew.Core
 
         /// <summary>组件展示场景（UI 部件的实机调试窗口；只在编辑器里打开，运行时没有入口）。</summary>
         public const string UIShowcase = "UIShowcase";
+
+        /// <summary>几何基元转台探针场（Pixelart 目录内，名字不带 Pixelart 前缀）。</summary>
+        public const string GeometryProbe = "GeometryProbe";
+
+        /// <summary>角色像素探针场（绿幕、漏缝、镜像、相位）。</summary>
+        public const string PixelartCrewProbe = "PixelartCrewProbe";
+
+        /// <summary>2D 宝石切工 shader 复刻出图场（Pixelart 目录内，名字不带 Pixelart 前缀）。</summary>
+        public const string GemAtelierShowcase = "GemAtelierShowcase";
+
+        /// <summary>宝石板宝藏展示场。</summary>
+        public const string PixelartGemSlab = "PixelartGemSlab";
+
+        /// <summary>巨宝石金币岛（第二关场景）。</summary>
+        public const string PixelartGemMap = "PixelartGemMap";
 
         /// <summary>
         /// 是否为应用外壳场景：入口 / 主菜单 / 战斗 / 单位管理 / 选关。
@@ -71,7 +86,12 @@ namespace PirateCrew.Core
             if (string.IsNullOrWhiteSpace(sceneName))
                 throw new ArgumentException("场景名不能为 null / 空白；可用值见 SceneNames 的常量登记表。", nameof(sceneName));
 
-            var folder = sceneName.StartsWith("Pixelart")
+            // 目录判定：Pixelart* 前缀 + 两个历史遗留（在 Pixelart 目录但名字不带前缀）的探针/出图场。
+            bool pixelartFolder = sceneName.StartsWith("Pixelart")
+                || sceneName == GeometryProbe
+                || sceneName == GemAtelierShowcase;
+
+            var folder = pixelartFolder
                 ? PixelartFolder
                 : sceneName.StartsWith("WaterLab")
                     ? LabFolder

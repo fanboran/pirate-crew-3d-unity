@@ -1151,9 +1151,10 @@ namespace PirateCrew.EditorTools
                 }
                 else
                 {
-                    // W 的两条左斜线（“\”）陡斜约 74°（离竖直 16°）：棋子转到 +16° 与笔画同向。
-                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.100f, 0.500f), TeamRed, data.cell, 16f, 1.00f);
-                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.6125f, 0.500f), TeamBlue, data.cell, 16f, 1.00f);
+                    // W 的两条左斜线（“\”）陡斜约 74°（离竖直 16°）：棋子与 W 同高（1.62m），
+                    // 转到 +16° 顺着笔画，整条盖住字网格上的斜线。
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.100f, 0.500f), TeamRed, data.cell, 16f, 1.62f);
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.6125f, 0.500f), TeamBlue, data.cell, 16f, 1.62f);
                 }
                 return;
             }

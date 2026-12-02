@@ -40,7 +40,7 @@ namespace PirateCrew.Battle.Levels
         // 关卡资产
         // ------------------------------------------------------------------
 
-        /// <summary>一张关卡资产的问题（空 = 通过）：尺寸 / 栅格 / 站位 / 编成 / 武器 / 摆件。</summary>
+        /// <summary>一张关卡资产的问题（空 = 通过）：尺寸 / 栅格 / 站位 / 出战名单 / 武器 / 摆件。</summary>
         public static List<string> Problems(LevelAssetPayload payload)
         {
             var problems = new List<string>();
