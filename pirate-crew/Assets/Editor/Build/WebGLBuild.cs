@@ -156,46 +156,20 @@ namespace PirateCrew.EditorTools.BuildSystem
             var sb = new StringBuilder();
             sb.AppendLine("<!DOCTYPE html>");
             sb.AppendLine("<html lang=\"zh-CN\">");
-            sb.AppendLine("<head>");
-            sb.AppendLine("<meta charset=\"utf-8\">");
-            sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">");
-            sb.AppendLine("<title>" + product + " · 试玩与截图</title>");
-            sb.AppendLine("<style>");
-            sb.AppendLine(":root{--ink:#101218;--gold:#e8c15a;--paper:#f2f0e6;--muted:#8f98a6;}");
-            sb.AppendLine("*{box-sizing:border-box;}");
-            sb.AppendLine("html,body{margin:0;background:var(--ink);color:var(--paper);font-family:\"Microsoft YaHei\",\"PingFang SC\",\"Noto Sans SC\",sans-serif;}");
-            sb.AppendLine(".page{width:min(1180px,100%);margin:0 auto;padding:34px 20px 56px;}");
-            sb.AppendLine("header{text-align:center;}");
-            sb.AppendLine("h1{margin:0;font-size:clamp(30px,4.4vw,46px);letter-spacing:.18em;text-indent:.18em;text-shadow:0 3px 0 #0b0c10;}");
-            sb.AppendLine(".subtitle{margin:10px 0 0;font-size:14px;letter-spacing:.14em;color:var(--muted);}");
-            sb.AppendLine(".game-shell{position:relative;width:min(900px,100%);aspect-ratio:16/9;margin:28px auto 0;background:#000;border:4px solid #4a5260;box-shadow:0 0 0 3px var(--ink),0 20px 55px rgba(0,0,0,.55);}");
-            sb.AppendLine(".game-shell iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}");
-            sb.AppendLine(".size{margin:16px 0 0;text-align:center;font-size:13px;color:var(--gold);letter-spacing:.06em;}");
-            sb.AppendLine(".shots{margin-top:52px;}");
-            sb.AppendLine(".shots h2{margin:0 0 18px;font-size:22px;letter-spacing:.14em;font-weight:600;}");
-            sb.AppendLine(".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;}");
-            sb.AppendLine("figure{margin:0;padding:8px;background:#1a1d24;border:3px solid #3a414d;}");
-            sb.AppendLine("figure img{display:block;width:100%;height:auto;background:#000;}");
-            sb.AppendLine("figcaption{padding:9px 2px 1px;font-size:12px;letter-spacing:.06em;color:#9aa3b1;}");
-            sb.AppendLine(".footer{margin-top:40px;text-align:center;font-size:11px;color:#5f6875;letter-spacing:.08em;}");
-            sb.AppendLine("</style>");
-            sb.AppendLine("</head>");
+            sb.AppendLine("<head><meta charset=\"utf-8\"><title>" + product + " · 试玩与截图</title></head>");
             sb.AppendLine("<body>");
-            sb.AppendLine("<div class=\"page\">");
-            sb.AppendLine("<header><h1>" + product + "</h1><p class=\"subtitle\">回合制投掷对战 · WebGL 试玩与截图</p></header>");
-            sb.AppendLine("<section class=\"game-shell\"><iframe src=\"index.html\" title=\"军团夺宝 WebGL 试玩\" allow=\"fullscreen\"></iframe></section>");
-            sb.AppendLine("<p class=\"size\">游戏大小：" + GameSizeText(outDir, 0)
-                + "（在窗口内点按钮开始下载）</p>");
-            sb.AppendLine("<section class=\"shots\"><h2>游戏内截图</h2><div class=\"grid\">");
+            sb.AppendLine("<h1>" + product + "</h1>");
+            sb.AppendLine("<p>回合制投掷对战 · WebGL 试玩</p>");
+            sb.AppendLine("<p>游戏大小：" + GameSizeText(outDir, 0) + "（在窗口内点按钮开始下载）</p>");
+            sb.AppendLine("<iframe src=\"index.html\" width=\"960\" height=\"540\" style=\"border:1px solid #000\"></iframe>");
+            sb.AppendLine("<h2>游戏内截图</h2>");
             for (int i = 0; i < ShowcaseShots.Length; i++)
             {
-                sb.AppendLine("<figure><img src=\"screenshots/" + ShowcaseShots[i]
-                    + "\" alt=\"" + ShowcaseCaptions[i] + "\"><figcaption>"
-                    + ShowcaseCaptions[i] + "</figcaption></figure>");
+                sb.AppendLine("<p><img src=\"screenshots/" + ShowcaseShots[i]
+                    + "\" alt=\"" + ShowcaseCaptions[i] + "\" width=\"480\"><br>"
+                    + ShowcaseCaptions[i] + "</p>");
             }
-            sb.AppendLine("</div></section>");
-            sb.AppendLine("<div class=\"footer\">版本 " + version + "</div>");
-            sb.AppendLine("</div>");
+            sb.AppendLine("<p>版本 " + version + "</p>");
             sb.AppendLine("</body>");
             sb.AppendLine("</html>");
 
