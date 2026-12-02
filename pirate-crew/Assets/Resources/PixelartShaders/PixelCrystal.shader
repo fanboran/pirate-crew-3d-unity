@@ -55,6 +55,11 @@ Shader "PirateCrew/PixelCrystal"
         _SlabTopY ("板台面世界 Y", Float) = 1.0
         _SlabBevel ("板切棱着色（1 = 倒棱面按角度分三档）", Range(0.0, 1.0)) = 0.0
         _NoOutline ("No Outline", Float) = 0
+        // 屏后棱线模式（0 关 / 1 压暗 / 2 提亮 / >2.5 自动按底色明暗）。
+        // 默认关：晶体岛宝石的棱线走独立的 Crystal_Seam 细带网格，不靠屏后棱线；
+        // 大宝石板没有 seam 网格，靠它在倒棱转角处出内部转角线。
+        _CreaseMode ("Crease Mode", Float) = 0
+        _OutlinePriority ("Outline Priority", Float) = 128
 
         [Header(Object Space Lights)]
         _ModelKey ("key（物体空间，指向光源）", Vector) = (-0.63, 0.68, 0.36, 0)

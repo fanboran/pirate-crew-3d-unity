@@ -101,6 +101,9 @@ clear_shots() {
 capture_bridge() {
   echo "== 1/3 出图（bridge：驱动常驻编辑器）=="
   clear_shots
+  # 常驻编辑器可能停在上一轮的 Play 态（出图完不一定退出）：先让它停下，
+  # 否则 BuildAndCaptureHeadless 里的 NewScene 会因 play mode 抛错。
+  bash "$ROOT/tools/headless/run.sh" bridge call PirateCrew.EditorTools.PosterCapture.StopPlayFromMenu || true
   export PC3D_BRIDGE_TIMEOUT="${PC3D_BRIDGE_TIMEOUT:-180}"
   bash "$ROOT/tools/headless/run.sh" bridge call PirateCrew.EditorTools.PosterCapture.BuildAndCaptureHeadless
   wait_for_shots
@@ -147,11 +150,11 @@ esac
 
 [ -s "$SHOTS/hero.png" ] || die "出图缺失: $SHOTS/hero.png"
 
-echo "== 2/3 标题渲染 + 合成 =="
-"$PYTHON" "$ROOT/tools/poster/title.py" --root "$ROOT" \
-  --text "$TEXT" --size "$TITLE_SIZE" --out "$TITLE"
+echo "== 2/3 合成（标题是场景内物体，成片不再叠 2D 标题）=="
+# library-logo：把品红底渲的标题单独抠成透明 PNG（Steam 库封面用）。
+"$PYTHON" "$ROOT/tools/poster/logo.py" --root "$ROOT" --shots "$SHOTS" --out "$FINAL"
 
-COMPOSE_ARGS=(--root "$ROOT" --shots "$SHOTS" --title "$TITLE" --out "$FINAL")
+COMPOSE_ARGS=(--root "$ROOT" --shots "$SHOTS" --out "$FINAL" --no-title)
 [ "$NO_FX" -eq 1 ] && COMPOSE_ARGS+=(--no-fx)
 "$PYTHON" "$ROOT/tools/poster/compose.py" "${COMPOSE_ARGS[@]}"
 
