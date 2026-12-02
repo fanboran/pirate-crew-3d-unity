@@ -24,7 +24,9 @@ namespace PirateCrew.EditorTools
     public static class PosterCapture
     {
         const string ArmedKey = "PirateCrew.PosterCapture.Armed";
-        const string OutputRelative = "temp/poster/shots";
+        /// <summary>出图目录：中英文标题分目录，互不覆盖。</summary>
+        static string OutputRelative
+            => PosterStudioSetup.EnglishTitle ? "temp/poster/shots-en" : "temp/poster/shots";
 
         /// <summary>等 rig 把画布/正交 size 推到新 RT 上所需的帧数。</summary>
         const int SettleFrames = 6;

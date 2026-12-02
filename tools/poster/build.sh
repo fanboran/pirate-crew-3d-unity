@@ -12,6 +12,7 @@ PYTHON="${PC3D_PYTHON:-python}"
 SHOTS="$ROOT/temp/poster/shots"
 TITLE="$ROOT/temp/poster/out/title.png"
 FINAL="$ROOT/temp/poster/final"
+LANG_ZH=1
 WAIT_SECS="${PC3D_POSTER_WAIT:-300}"
 TIERS=(header main small vertical library hero)
 
@@ -22,6 +23,8 @@ usage() {
   --batch              新起 batchmode Unity 出图（先清僵尸锁；带图形设备，不加 -nographics/-quit）
   --title 文案         标题文案（默认「跳棋乱斗」）
   --title-size N       字号倍率（12px × N，默认 8）
+  --title-lang zh|en   标题语言（默认 zh；en 出 CHECKERS BRAWL 版，产物落 *-en 目录）
+  --title-checkers w|b  英文版棋子位置（w = W 两条左斜线，默认；b = B 两个字怀）
   --no-fx              合成时不加暖色光晕 / 暗角 / 饱和对比
   -h, --help           显示本帮助
 
@@ -53,6 +56,18 @@ while [ $# -gt 0 ]; do
     --title-size)
       [ $# -ge 2 ] || die "--title-size 需要数字"
       TITLE_SIZE="$2"; shift 2 ;;
+    --title-lang)
+      [ $# -ge 2 ] || die "--title-lang 需要 zh 或 en"
+      case "$2" in
+        zh) LANG_ZH=1 ;;
+        en) LANG_ZH=0 ;;
+        *) die "--title-lang 只支持 zh / en，收到: $2" ;;
+      esac
+      shift 2 ;;
+    --title-checkers)
+      [ $# -ge 2 ] || die "--title-checkers 需要 w 或 b"
+      export PC3D_POSTER_EN_CHECKERS="$2"
+      shift 2 ;;
     --no-fx) NO_FX=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "未知参数: $1（--help 查看用法）" ;;
@@ -60,6 +75,14 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$TEXT" ] || die "标题文案不能为空"
+
+if [ "$LANG_ZH" -eq 1 ]; then
+  export PC3D_POSTER_LANG=zh
+else
+  export PC3D_POSTER_LANG=en
+  SHOTS="$ROOT/temp/poster/shots-en"
+  FINAL="$ROOT/temp/poster/final-en"
+fi
 case "$TITLE_SIZE" in
   ''|*[!0-9]*) die "--title-size 必须是正整数，收到: $TITLE_SIZE" ;;
 esac

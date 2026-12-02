@@ -928,6 +928,8 @@ namespace PirateCrew.EditorTools
         sealed class TitleGlyph
         {
             public string name;
+            /// <summary>字形字符（英文版节点名是 Glyph_00_C，按字符找 W/B/A 时用它）。</summary>
+            public string charName;
             public float minX;
             public float minY;
             public float maxX;
@@ -954,10 +956,21 @@ namespace PirateCrew.EditorTools
         /// 斗整字不建网格：两点=红蓝棋子、竖=金币塔、横=金/铁锭。
         /// 像素化只发生在游戏相机最后一道滤镜里，不在造字阶段。
         /// </summary>
+        /// <summary>标题语言：PC3D_POSTER_LANG=en 走英文版字骨（CHECKERS / BRAWL 两行）。</summary>
+        public static bool EnglishTitle
+            => System.Environment.GetEnvironmentVariable("PC3D_POSTER_LANG") == "en";
+
+        /// <summary>标题字格 JSON 路径（中文/英文两套字骨）。</summary>
+        public static string TitleJsonPath => EnglishTitle
+            ? "Assets/Art/Models/SceneKit/PosterTitleLettersEn.json"
+            : "Assets/Art/Models/SceneKit/PosterTitleLetters.json";
+
         static void BuildTitleWall()
         {
-            const string fbxPath = "Assets/Art/Models/SceneKit/PosterTitleLetters.fbx";
-            const string jsonPath = "Assets/Art/Models/SceneKit/PosterTitleLetters.json";
+            string fbxPath = EnglishTitle
+                ? "Assets/Art/Models/SceneKit/PosterTitleLettersEn.fbx"
+                : "Assets/Art/Models/SceneKit/PosterTitleLetters.fbx";
+            string jsonPath = TitleJsonPath;
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             TextAsset json = AssetDatabase.LoadAssetAtPath<TextAsset>(jsonPath);
             if (model == null || json == null)
@@ -1014,7 +1027,7 @@ namespace PirateCrew.EditorTools
                 Transform node = null;
                 foreach (Transform child in letters.GetComponentsInChildren<Transform>(true))
                 {
-                    if (child.name == "Glyph_" + g.name)
+                    if (child.name == "Glyph_" + g.name || child.name == g.name)
                     {
                         node = child;
                         break;
@@ -1075,7 +1088,7 @@ namespace PirateCrew.EditorTools
             AddTitleCheckers(root.transform, data);
 
             root.transform.position = new Vector3(0f, 20f, 0f);
-            TitleGlyph douBox = FindGlyph(data, "斗");
+            TitleGlyph douBox = FindGlyphByChar(data, EnglishTitle ? "W" : "斗");
             Debug.Log("[PosterStudioSetup] 3D 标题字 → " + TitleWidthMeters.ToString("F2") + "×"
                 + TitleHeightMeters.ToString("F2")
                 + "m（云材质字骨+倒角；棋其=机械烤漆 / 乱乚=宝石，斗=字形+两点棋子）"
@@ -1091,8 +1104,7 @@ namespace PirateCrew.EditorTools
         public static bool TryGetTitleExtents(out float minX, out float minY, out float maxX, out float maxY)
         {
             minX = minY = maxX = maxY = 0f;
-            TextAsset json = AssetDatabase.LoadAssetAtPath<TextAsset>(
-                "Assets/Art/Models/SceneKit/PosterTitleLetters.json");
+            TextAsset json = AssetDatabase.LoadAssetAtPath<TextAsset>(TitleJsonPath);
             if (json == null)
                 return false;
             TitleLetters data = JsonUtility.FromJson<TitleLetters>(json.text);
@@ -1105,11 +1117,11 @@ namespace PirateCrew.EditorTools
             return true;
         }
 
-        static TitleGlyph FindGlyph(TitleLetters data, string name)
+        static TitleGlyph FindGlyphByChar(TitleLetters data, string charName)
         {
             foreach (TitleGlyph glyph in data.glyphs)
             {
-                if (glyph.name == name)
+                if (glyph.charName == charName || glyph.name == charName)
                     return glyph;
             }
             return null;
@@ -1122,17 +1134,38 @@ namespace PirateCrew.EditorTools
                 Mathf.Lerp(glyph.minY, glyph.maxY, ny), 0f);
         }
 
-        /// <summary>斗的两点：SimHei 斗字两枚斜点的实际重心，上红下蓝。</summary>
+        /// <summary>斗的两点 / 英文版 W 的两条左斜线（或 B 的两个字怀）：上红下蓝。</summary>
         static void AddTitleCheckers(Transform root, TitleLetters data)
         {
-            TitleGlyph dou = FindGlyph(data, "斗");
+            if (EnglishTitle)
+            {
+                bool useBowls = System.Environment.GetEnvironmentVariable("PC3D_POSTER_EN_CHECKERS") == "b";
+                TitleGlyph glyph = FindGlyphByChar(data, useBowls ? "B" : "W");
+                if (glyph == null)
+                    return;
+                if (useBowls)
+                {
+                    // B 的两个字怀（PIL 量测的归一化中心），棋子平放填洞。
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.470f, 0.705f), TeamRed, data.cell, 0f, 0.50f);
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.489f, 0.318f), TeamBlue, data.cell, 0f, 0.50f);
+                }
+                else
+                {
+                    // W 的两条左斜线（“\”）陡斜约 74°（离竖直 16°）：棋子转到 +16° 与笔画同向。
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.100f, 0.500f), TeamRed, data.cell, 16f, 1.00f);
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.6125f, 0.500f), TeamBlue, data.cell, 16f, 1.00f);
+                }
+                return;
+            }
+            TitleGlyph dou = FindGlyphByChar(data, "斗");
             if (dou == null)
                 return;
-            SpawnTitleChecker(root, GlyphPoint(dou, 0.365f, 0.795f), TeamRed, data.cell);
-            SpawnTitleChecker(root, GlyphPoint(dou, 0.250f, 0.580f), TeamBlue, data.cell);
+            SpawnTitleChecker(root, GlyphPoint(dou, 0.365f, 0.795f), TeamRed, data.cell, 36f, 0.50f);
+            SpawnTitleChecker(root, GlyphPoint(dou, 0.250f, 0.580f), TeamBlue, data.cell, 36f, 0.50f);
         }
 
-        static void SpawnTitleChecker(Transform root, Vector3 localPosition, Color tint, float cell)
+        static void SpawnTitleChecker(Transform root, Vector3 localPosition, Color tint, float cell,
+            float angleDegrees, float targetHeight)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CrewPrefabPath);
             if (prefab == null)
@@ -1154,13 +1187,11 @@ namespace PirateCrew.EditorTools
             foreach (Collider collider in piece.GetComponentsInChildren<Collider>(true))
                 Object.DestroyImmediate(collider);
 
-            // 两枚棋子是斗的两点本身：尺寸对齐被删掉的点画长度（约 0.5m），
-            // 不再向游戏内单位身高看齐——它们属于标题，不属于台面上的棋子。
-            const float targetHeight = 0.50f;
+            // 棋子尺寸按它替代的笔画定（斗点画 ≈0.5m；英文 W 的斜线更长，取 1.0m）。
             piece.transform.SetParent(root, true);
             // 斗的两点笔画向右下斜（≈ +36° 逆时针），棋子按同一轴向斜躺，中心压在该点心；
             // 前移 0.11m 让棋子背面越过字面，不和字网格穿插。
-            piece.transform.localRotation = Quaternion.Euler(0f, -8f, 36f);
+            piece.transform.localRotation = Quaternion.Euler(0f, -8f, angleDegrees);
             // 先转再量：按转完后的投影高度（包围盒 Y 跨度）归一到同一高度，
             // 两枚棋子在画面上才会等高。
             Bounds bounds = ComputeBounds(piece);
