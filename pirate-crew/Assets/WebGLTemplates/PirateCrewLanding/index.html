@@ -9,7 +9,6 @@
       :root {
         --ink: #12141a;
         --panel: #232830;
-        --panel-2: #2c323c;
         --gold: #e8c15a;
         --gold-hi: #fff3c4;
         --gold-lo: #8a6d1f;
@@ -81,7 +80,6 @@
         border: 3px solid var(--gold-hi);
         box-shadow: 0 7px 0 var(--gold-lo);
         cursor: pointer;
-        image-rendering: pixelated;
       }
       #download:hover:not(:disabled) { transform: translateY(2px); box-shadow: 0 5px 0 var(--gold-lo); }
       #download:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 1px 0 var(--gold-lo); }
@@ -97,16 +95,14 @@
         font-size: 13px;
         color: var(--muted);
       }
-      #progress-wrap {
-        margin-top: 26px;
-      }
+      #progress-wrap { margin-top: 26px; }
       #progress-bar {
         width: min(84%, 460px);
         height: 20px;
         margin: 0 auto;
+        padding: 3px;
         background: #0d0f13;
         border: 3px solid #4a5260;
-        padding: 3px;
       }
       #progress-fill {
         width: 0%;
@@ -143,9 +139,9 @@
       <div class="panel">
         <h1 class="title">{{{ PRODUCT_NAME }}}</h1>
         <p class="subtitle">回合制投掷对战 · 浏览器试玩</p>
-        <button id="download" type="button">开始游戏</button>
+        <button id="download" type="button">下载并开始</button>
         <p class="size">游戏大小：__GAME_SIZE__</p>
-        <p class="hint">点击按钮后才会开始下载游戏资源</p>
+        <p class="hint">点击按钮后才会从服务器下载游戏资源</p>
         <div id="progress-wrap" hidden>
           <div id="progress-bar"><div id="progress-fill"></div></div>
           <p id="status">准备下载…</p>
