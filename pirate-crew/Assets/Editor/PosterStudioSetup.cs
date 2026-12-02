@@ -1151,9 +1151,11 @@ namespace PirateCrew.EditorTools
                 }
                 else
                 {
-                    // W 的两条左斜线（“\”）陡斜约 74°（离竖直 16°）：棋子与 W 同高（1.62m），
-                    // 转到 +16° 顺着笔画，整条盖住字网格上的斜线。
-                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.100f, 0.500f), TeamRed, data.cell, 16f, 1.62f);
+                    // W 的两条左斜线已从字网格上切掉（Blender 布尔差），两枚棋子与 W 同高（1.62m）
+                    // 嵌进槽位、转到 +16° 顺着笔画；红棋按创始人要求右移 2 个海报像素（main 档
+                    // 量：2 / 144 px/m ÷ 标题缩放 0.348 ≈ 0.04m 标题局部）。
+                    SpawnTitleChecker(root, GlyphPoint(glyph, 0.100f, 0.500f) + new Vector3(0.04f, 0f, 0f),
+                        TeamRed, data.cell, 16f, 1.62f);
                     SpawnTitleChecker(root, GlyphPoint(glyph, 0.6125f, 0.500f), TeamBlue, data.cell, 16f, 1.62f);
                 }
                 return;

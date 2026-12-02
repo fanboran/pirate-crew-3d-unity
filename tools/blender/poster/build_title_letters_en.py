@@ -14,6 +14,7 @@
 """
 
 import json
+import math
 import os
 
 import bmesh
@@ -92,6 +93,39 @@ def fit_thickness(ob, target_t):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 
+def cut_w_strokes(ob):
+    """把 W 的两条左斜线（“\”，第 1、3 笔）从字网格上切掉：用沿笔画方向的薄盒做布尔差，
+    槽位留给 Unity 侧的红蓝棋子。笔画端点按字形归一化实测（像素采样）：谷点 x≈0.20/0.75、峰顶 x≈0/0.5。"""
+    box = mesh_bounds(ob)
+    width = box[2] - box[0]
+    height = box[3] - box[1]
+    strokes = [
+        ((0.00, 1.00), (0.20, 0.00)),
+        ((0.50, 1.00), (0.75, 0.00)),
+    ]
+    for p0, p1 in strokes:
+        x0 = box[0] + p0[0] * width
+        z0 = box[1] + p0[1] * height
+        x1 = box[0] + p1[0] * width
+        z1 = box[1] + p1[1] * height
+        cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
+        length = math.hypot(x1 - x0, z1 - z0) + 0.12
+        angle = math.atan2(z1 - z0, x1 - x0)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(cx, 0.0, cz))
+        cutter = bpy.context.active_object
+        cutter.scale = (length, 0.60, 0.30)
+        cutter.rotation_euler = (0.0, -angle, 0.0)
+        bpy.context.view_layer.objects.active = cutter
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        modifier = ob.modifiers.new("cut_stroke", "BOOLEAN")
+        modifier.operation = "DIFFERENCE"
+        modifier.object = cutter
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+    print("W_STROKES_CUT", len(ob.data.polygons))
+
+
 def assign_regions(ob, mats):
     me = ob.data
     me.materials.clear()
@@ -131,6 +165,8 @@ def main():
             index += 1
             fit_height(ob, GLYPH_H)
             fit_thickness(ob, THICK)
+            if ch == "W":
+                cut_w_strokes(ob)
             objs.append(ob)
             keep.append(ob)
         rows.append(objs)
