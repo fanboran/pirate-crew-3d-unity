@@ -63,6 +63,7 @@ Material:
     - _Priority: 1
     - _Smoothness: 0
     - _SnapToPixelGrid: 1
+    - _SpecFacingFalloff: 0
     - _Steepness: 1
     - _ThresholdGradientSize: 0.2
     - _UseDither: 1

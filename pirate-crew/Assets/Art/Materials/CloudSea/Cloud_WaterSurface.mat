@@ -28,6 +28,7 @@ Material:
     - _CrestCoverage: 0.3
     - _CrestEnable: 1
     - _CrestFps: 6
+    - _CrestOpacity: 0.69
     - _CrestScale: 0.22
     - _CrestSpeed: 0.05
     - _RefractionPixels: 2.16
@@ -49,7 +50,6 @@ Material:
     - _WobbleFps: 8
     m_Colors:
     - _CrestColor: {r: 0.35999998, g: 0.78, b: 0.78999996, a: 1}
-    - _CrestOpacity: 0.69
     - _ShadowWaterColor: {r: 0.01, g: 0.12999997, b: 0.29999998, a: 1}
     - _SparkleColor: {r: 1, g: 0.9559999, b: 0.6039999, a: 1}
     - _SunWaterColor: {r: 0.19999996, g: 0.7, b: 0.72, a: 1}
