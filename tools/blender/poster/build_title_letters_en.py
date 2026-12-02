@@ -19,6 +19,7 @@ import os
 
 import bmesh
 import bpy
+from mathutils import Vector
 
 FONT_PATH = "C:/Windows/Fonts/ariblk.ttf"
 ROOT = r"F:/VSCode/pirate-crew-3d-unity"
@@ -93,31 +94,83 @@ def fit_thickness(ob, target_t):
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 
+def silhouette(ob, z, x_min, x_max, step=0.0015):
+    """沿 +Y 打射线取字形在高度 z 的横向墨迹区间（对象空间，字面在 XZ 平面）。"""
+    spans = []
+    x = x_min
+    inside = False
+    start = 0.0
+    while x <= x_max:
+        hit = ob.ray_cast(Vector((x, -2.0, z)), Vector((0.0, 1.0, 0.0)), distance=4.0)[0]
+        if hit and not inside:
+            inside = True
+            start = x
+        elif not hit and inside:
+            inside = False
+            spans.append((start, x - step))
+        x += step
+    if inside:
+        spans.append((start, x_max))
+    return spans
+
+
+def fit_line(pa, pb):
+    (xa, za), (xb, zb) = pa, pb
+    m = (xb - xa) / (zb - za)
+    return lambda z: xa + m * (z - za)
+
+
+def make_prism(name, poly_xz, y0=-0.5, y1=0.5):
+    verts = [(x, y0, z) for x, z in poly_xz] + [(x, y1, z) for x, z in poly_xz]
+    n = len(poly_xz)
+    faces = [tuple(range(n)), tuple(range(n, 2 * n))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.validate()
+    mesh.update()
+    cutter = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(cutter)
+    return cutter
+
+
 def cut_w_strokes(ob):
-    """把 W 的两条左斜线（“\”，第 1、3 笔）从字网格上切掉：用沿笔画方向的薄盒做布尔差，
-    槽位留给 Unity 侧的红蓝棋子。笔画端点按字形归一化实测（像素采样）：谷点 x≈0.20/0.75、峰顶 x≈0/0.5。"""
-    box = mesh_bounds(ob)
-    width = box[2] - box[0]
-    height = box[3] - box[1]
-    strokes = [
-        ((0.00, 1.00), (0.20, 0.00)),
-        ((0.50, 1.00), (0.75, 0.00)),
-    ]
-    for p0, p1 in strokes:
-        x0 = box[0] + p0[0] * width
-        z0 = box[1] + p0[1] * height
-        x1 = box[0] + p1[0] * width
-        z1 = box[1] + p1[1] * height
-        cx, cz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
-        length = math.hypot(x1 - x0, z1 - z0) + 0.12
-        angle = math.atan2(z1 - z0, x1 - x0)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(cx, 0.0, cz))
-        cutter = bpy.context.active_object
-        cutter.scale = (length, 0.60, 0.30)
-        cutter.rotation_euler = (0.0, -angle, 0.0)
-        bpy.context.view_layer.objects.active = cutter
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        modifier = ob.modifiers.new("cut_stroke", "BOOLEAN")
+    """把 W 的两条左斜线（“\\”，第 1、3 笔）整条切掉，槽位留给 Unity 侧的红蓝棋子。
+
+    不能沿笔画中线摆一窄条切刀：Arial Black 的字重使得 W 下半部两笔连成实心楔形，
+    窄切刀只能削掉笔画中段，两侧肩膀会从棋子圆头旁露出残条。这里按实测轮廓边界的
+    半平面/带状区域切：
+      - 切掉“笔画 2 左沿”左侧的一切（= 笔画 1 与左楔形）；
+      - 切掉“笔画 2 右沿”与“笔画 4 左沿”之间的带状区（= 笔画 3 与右楔形）。
+    结果恰好剩两条直的“/”笔画（2、4），边界即字体的原生笔画边。"""
+    x0, z0, x1, z1 = mesh_bounds(ob)
+    h = z1 - z0
+
+    def spans(frac):
+        return silhouette(ob, z0 + frac * h, x0 - 0.05, x1 + 0.05)
+
+    s30, s50, s70, s96 = spans(0.30), spans(0.50), spans(0.70), spans(0.96)
+    if (len(s30), len(s50), len(s70), len(s96)) != (2, 4, 3, 3):
+        raise RuntimeError("W 字形区间数异常: %d/%d/%d/%d"
+                           % (len(s30), len(s50), len(s70), len(s96)))
+    # 笔画 2 的左沿：左反白（V 形空隙）的右边界，在 0.70/0.96 高度都可见。
+    line2_l = fit_line((s70[1][0], z0 + 0.70 * h), (s96[1][0], z0 + 0.96 * h))
+    # 笔画 2 的右沿：中反白的左边界（0.30 处左楔形右沿、0.50 处笔画 2 右沿）。
+    line2_r = fit_line((s30[0][1], z0 + 0.30 * h), (s50[1][1], z0 + 0.50 * h))
+    # 笔画 4 的左沿：右反白的右边界。
+    line4_l = fit_line((s70[2][0], z0 + 0.70 * h), (s96[2][0], z0 + 0.96 * h))
+
+    z_bot, z_top = z0 - 0.3, z1 + 0.3
+    x_far = x0 - 0.6
+    cut_left = [(x_far, z_bot), (line2_l(z_bot), z_bot),
+                (line2_l(z_top), z_top), (x_far, z_top)]
+    cut_mid = [(line2_r(z_bot), z_bot), (line4_l(z_bot), z_bot),
+               (line4_l(z_top), z_top), (line2_r(z_top), z_top)]
+    for poly in (cut_left, cut_mid):
+        cutter = make_prism("cut_w", poly)
+        modifier = ob.modifiers.new("cut_w", "BOOLEAN")
         modifier.operation = "DIFFERENCE"
         modifier.object = cutter
         bpy.context.view_layer.objects.active = ob
