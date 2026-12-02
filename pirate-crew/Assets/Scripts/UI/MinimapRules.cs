@@ -6,11 +6,11 @@ namespace PirateCrew.UI
     /// <summary>
     /// 战斗小地图的换算与表现规则（纯 C# 静态类，不引用 MonoBehaviour，可在无头验证台断言）。
     ///
-    /// 【口径】世界图窗体 = **顶视图缩略**（编辑器出图的关卡顶视平色图打底 + 单位动态点位）；
-    /// 取景与点位映射的数学在 <c>PirateCrew.Battle.Levels.TopViewFraming</c>
-    /// （域换算归 Battle 层——出图组件在 Gameplay 程序集，放 UI 侧会成环），
-    /// 本类只保留队色/淡出等 UI 呈现口径。窗体挂在画布顶部正中
-    /// （theme 窗体 144×96，标题带「海图」）。
+    /// 【口径】世界图窗体 = **战术缩略图**（逐关顶视烘焙图优先，缺失时按高度场现烘兜底）
+    /// + 单位动态点位 + 相机取景框；取景与点位映射的数学在
+    /// <c>PirateCrew.Battle.Levels.TopViewFraming</c>（域换算归 Battle 层——出图组件在
+    /// Gameplay 程序集，放 UI 侧会成环），本类只保留队色/淡出/取景框等 UI 呈现口径。
+    /// 窗体挂在画布顶部正中（136×102，标题带「地图」）。
     ///
     /// 【坐标方向】世界 XZ → 图归一化：屏幕上方 = 远处（-Z）、右侧 = +X。
     ///
@@ -61,6 +61,20 @@ namespace PirateCrew.UI
             c.a = TileAlpha(solid);
             return c;
         }
+
+        /// <summary>动态地形缩略图的单像素颜色：水面取深海色，地面按高度从低地绿褐到高地沙金。</summary>
+        public static Color TerrainPixelColor(bool ground, float height, float maxHeight)
+        {
+            if (!ground)
+                return EmptyTileColor;
+
+            float t = maxHeight > 1e-4f ? Mathf.Clamp01(height / maxHeight) : 0f;
+            Color low = new Color(0.38f, 0.44f, 0.36f, 1f);
+            return Color.Lerp(low, SolidTileColor, 0.35f + 0.65f * t);
+        }
+
+        /// <summary>相机取景框颜色（比单位点弱，避免盖住点位）。</summary>
+        public static readonly Color ViewportColor = new Color(1f, 1f, 1f, 0.55f);
 
         /// <summary>
         /// 一颗瓦片点在小地图上的直径（px）。原版 <c>dotSize=3</c> 是「一颗瓦片 = 3px」，

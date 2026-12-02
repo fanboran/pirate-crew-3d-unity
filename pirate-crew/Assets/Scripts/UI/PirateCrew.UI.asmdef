@@ -4,6 +4,7 @@
     "references": [
         "PirateCrew.Core",
         "PirateCrew.Gameplay",
+        "PirateCrew.Rendering",
         "PirateCrew.Campaign",
         "PirateCrew.CrewManagement",
         "Unity.TextMeshPro"

@@ -50,6 +50,7 @@ namespace PirateCrew.EditorTools
             EnsureFolder(LevelsGolden);
             EnsureFolder(LevelsFolder + "/Resources");
 
+            var payloads = new List<LevelAssetPayload>();
             var levelAssets = new List<LevelDefinition>();
             var problems = new List<string>();
 
@@ -62,19 +63,33 @@ namespace PirateCrew.EditorTools
                     problems.Add("golden JSON 不是合法关卡载荷：" + levelJsons[i]);
                     continue;
                 }
-
-                string assetPath = LevelsFolder + "/" + payload.assetName + ".asset";
-                LevelDefinition asset = SceneBootstrap.EnsureAsset<LevelDefinition>(assetPath);
-                asset.Apply(payload);
-                WriteAssetText(assetPath, LevelAssetYaml.WriteLevel(
-                    payload, payload.assetName, LevelAssetYaml.GuidFor(LevelScriptPath)));
-                levelAssets.Add(asset);
+                payloads.Add(payload);
             }
 
-            SortByLevelNumber(levelAssets);
+            payloads.Sort((a, b) => a.levelNumber.CompareTo(b.levelNumber));
+
+            for (int i = 0; i < payloads.Count; i++)
+            {
+                LevelAssetPayload payload = payloads[i];
+                string assetPath = LevelsFolder + "/" + payload.assetName + ".asset";
+
+                // EnsureAsset 新建资产时 Unity 会分配随机 guid，而清单引用的是路径派生 guid。
+                // 先校准 meta，再写正文并重新取一次引用，清单才不会指向空引用。
+                SceneBootstrap.EnsureAsset<LevelDefinition>(assetPath);
+                EnsureDeterministicMetaGuid(assetPath);
+                WriteAssetText(assetPath, LevelAssetYaml.WriteLevel(
+                    payload, payload.assetName, LevelAssetYaml.GuidFor(LevelScriptPath)));
+
+                LevelDefinition asset = AssetDatabase.LoadAssetAtPath<LevelDefinition>(assetPath);
+                if (asset == null)
+                    problems.Add("资产导入后读不到：" + assetPath);
+                else
+                    levelAssets.Add(asset);
+            }
 
             LevelCatalog catalog = SceneBootstrap.EnsureAsset<LevelCatalog>(CatalogPath);
             catalog.Apply(levelAssets);
+            EnsureDeterministicMetaGuid(CatalogPath);
             WriteAssetText(CatalogPath, LevelAssetYaml.WriteCatalog(
                 "LevelCatalog", LevelAssetYaml.GuidFor(CatalogScriptPath),
                 AssetGuids(LevelsFolder, LevelAssetNames(levelAssets))));
@@ -141,6 +156,44 @@ namespace PirateCrew.EditorTools
             AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
         }
 
+        /// <summary>
+        /// 把资产 `.meta` 的 guid 校准成路径派生值。
+        ///
+        /// 【为什么】<see cref="LevelAssetYaml.WriteCatalog"/> 用 <see cref="LevelAssetYaml.GuidFor"/>
+        /// 写引用，但 <c>AssetDatabase.CreateAsset</c> 给新资产分配的是随机 guid；不对齐就会
+        /// 出现「清单有 4 条、其中 3 条是空引用」。已存在的存量资产（云海）meta 本来就是派生值，
+        /// 校准是幂等的。
+        /// </summary>
+        static void EnsureDeterministicMetaGuid(string assetPath)
+        {
+            string metaPath = assetPath + ".meta";
+            if (!File.Exists(metaPath))
+                return;
+
+            string text = File.ReadAllText(metaPath);
+            const string prefix = "guid: ";
+            int at = text.IndexOf(prefix, System.StringComparison.Ordinal);
+            if (at < 0)
+                return;
+
+            int start = at + prefix.Length;
+            int end = start;
+            while (end < text.Length && text[end] != '\n' && text[end] != '\r')
+                end++;
+
+            string desired = LevelAssetYaml.GuidFor(assetPath);
+            if (string.Equals(text.Substring(start, end - start).Trim(), desired,
+                System.StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            File.WriteAllText(metaPath,
+                text.Substring(0, start) + desired + text.Substring(end),
+                new System.Text.UTF8Encoding(false));
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+        }
+
         static void WriteText(string assetPath, string text)
         {
             string dir = Path.GetDirectoryName(assetPath);
@@ -172,11 +225,6 @@ namespace PirateCrew.EditorTools
             for (int i = 0; i < names.Count; i++)
                 guids.Add(LevelAssetYaml.GuidFor(folder + "/" + names[i] + ".asset"));
             return guids;
-        }
-
-        static void SortByLevelNumber(List<LevelDefinition> assets)
-        {
-            assets.Sort((a, b) => a.LevelNumber.CompareTo(b.LevelNumber));
         }
 
         static void EnsureFolder(string path)
