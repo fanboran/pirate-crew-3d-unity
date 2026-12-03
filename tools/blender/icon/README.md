@@ -1,5 +1,9 @@
 # Blender 应用图标无头渲染（`render_icon.py`）
 
+> 当前入库的 `Assets/Art/Textures/AppIcon.png` 来自海报流水线的红色单位头像档
+> （`PosterCapture.CaptureRedUnitHeadless` + `tools/poster/unit_icon.py`）；
+> 本 Blender 管线保留为备用/重绘路径。
+
 用本机 Blender **纯程序化**渲染《军团夺宝》应用图标：低模骷髅 + 交叉骨 + 黄铜圆环徽章，
 深海蓝竖直渐变背景。零外部素材、零贴图文件——全部 Blender 图元 + Principled/Emission 纯色节点材质。
 

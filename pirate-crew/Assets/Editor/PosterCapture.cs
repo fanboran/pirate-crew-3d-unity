@@ -24,6 +24,7 @@ namespace PirateCrew.EditorTools
     public static class PosterCapture
     {
         const string ArmedKey = "PirateCrew.PosterCapture.Armed";
+        const string UnitKey = "PirateCrew.PosterCapture.UnitMode";
         /// <summary>出图目录：中英文标题分目录，互不覆盖。</summary>
         static string OutputRelative
             => PosterStudioSetup.EnglishTitle ? "temp/poster/shots-en" : "temp/poster/shots";
@@ -107,6 +108,7 @@ namespace PirateCrew.EditorTools
         const float SettleSeconds = 4.5f;
 
         static bool Armed => SessionState.GetBool(ArmedKey, false);
+        static bool UnitMode => SessionState.GetBool(UnitKey, false);
 
         static PosterCapture()
         {
@@ -125,7 +127,7 @@ namespace PirateCrew.EditorTools
         {
             if (Armed)
                 return;
-            Start();
+            Start(false);
         }
 
         /// <summary>一次启动完成「重建摄影场景 → 进 Play 出全套图」，命令行调这个。</summary>
@@ -139,7 +141,7 @@ namespace PirateCrew.EditorTools
                 EditorApplication.Exit(1);
                 return;
             }
-            Start();
+            Start(false);
         }
 
         [MenuItem("PirateCrew/海报/出全套图（进 Play）")]
@@ -147,19 +149,38 @@ namespace PirateCrew.EditorTools
         {
             if (Armed)
                 return;
-            Start();
+            Start(false);
         }
 
-        static void Start()
+        [MenuItem("PirateCrew/海报/出红色单位头像")]
+        public static void CaptureRedUnitFromMenu()
+        {
+            if (Armed)
+                return;
+            Start(true);
+        }
+
+        /// <summary>无头入口（带图形设备）：只出红色单位头像档。</summary>
+        public static void CaptureRedUnitHeadless()
+        {
+            if (Armed)
+                return;
+            Start(true);
+        }
+
+        static void Start(bool unitMode)
         {
             s_ProjectRoot = Directory.GetParent(Application.dataPath).Parent.FullName;
             s_Index = -1;
             SessionState.SetBool(ArmedKey, true);
+            SessionState.SetBool(UnitKey, unitMode);
 
             EditorSceneManager.OpenScene(PosterStudioSetup.ScenePath, OpenSceneMode.Single);
             EditorApplication.isPlaying = true;
             EditorApplication.update += Tick;
-            Debug.Log("[PosterCapture] 已武装：进 Play 后逐档出图 → " + Path.Combine(s_ProjectRoot, OutputRelative));
+            Debug.Log("[PosterCapture] 已武装："
+                + (unitMode ? "只出红色单位头像" : "进 Play 后逐档出图")
+                + " → " + Path.Combine(s_ProjectRoot, OutputRelative));
         }
 
         static void Tick()
@@ -216,6 +237,12 @@ namespace PirateCrew.EditorTools
                     return;
                 SettleProps();
                 s_Settled = true;
+            }
+
+            if (UnitMode)
+            {
+                CaptureUnit();
+                return;
             }
 
             if (s_Index < 0)
@@ -280,6 +307,114 @@ namespace PirateCrew.EditorTools
 
             s_Index++;
             s_Settle = SettleFrames;
+        }
+
+        /// <summary>
+        /// 红色单位头像档：只留红棋，关掉蓝棋/标题/金堆/小宝石/宝石台/云海与近景云团，
+        /// 按模型包围盒把相机收到 2.67m 可见高（960² / k=10，画布 96²，
+        /// 仍锁 1 艺术像素 = 1/36m）。红棋根旋转重置为直立，避免沿用海报棋子的斜插姿势。
+        /// </summary>
+        static void CaptureUnit()
+        {
+            if (s_Red == null)
+                s_Red = GameObject.Find("Piece_Red");
+            if (s_Red == null)
+            {
+                Debug.LogError("[PosterCapture] 找不到 Piece_Red，无法出单位头像。");
+                Abort();
+                return;
+            }
+            if (s_Blue == null)
+                s_Blue = GameObject.Find("Piece_Blue");
+            if (s_Title == null)
+                s_Title = GameObject.Find("PosterTitle");
+
+            if (s_Blue != null)
+                s_Blue.SetActive(false);
+            if (s_Title != null)
+                s_Title.SetActive(false);
+            // 近景金锭/宝石/金币/台面/云海都会抢主体；头像只留单位与天空，后期再加海报底。
+            GameObject treasure = GameObject.Find("TreasureProps");
+            if (treasure != null)
+                treasure.SetActive(false);
+            GameObject tinyGems = GameObject.Find("TinyGems");
+            if (tinyGems != null)
+                tinyGems.SetActive(false);
+            GameObject gemSlab = GameObject.Find("GemSlab");
+            if (gemSlab != null)
+                gemSlab.SetActive(false);
+            GameObject cloudSea = GameObject.Find("CloudSea");
+            if (cloudSea != null)
+                cloudSea.SetActive(false);
+            foreach (GameObject root in UnityEngine.SceneManagement.SceneManager.GetActiveScene()
+                         .GetRootGameObjects())
+            {
+                if (root.name == "BackdropClouds")
+                    root.SetActive(false);
+            }
+            if (!s_Red.activeSelf)
+                s_Red.SetActive(true);
+            RestorePiece(s_Red, s_RedHome, s_RedHomeRot);
+            // 摄影场景里的棋子是 (18,12,-10) 的斜插姿势；单位头像要直立，
+            // 重置根旋转并同步 home 旋转，避免 ApplyShot 又把它摆回去。
+            s_RedHomeRot = Quaternion.identity;
+            s_Red.transform.rotation = Quaternion.identity;
+
+            Bounds bounds = MeasureBounds(s_Red);
+            var shot = new Shot
+            {
+                Name = "red-unit",
+                Width = 960,
+                Height = 960,
+                // 960 / 10 = 96 画布；96 / 36 = 2.6667m 可见高。
+                FrameHeight = 960f / 10f / 36f,
+                PixelScale = 10,
+                Focus = bounds.center,
+                ShowRed = true,
+                ShowBlue = false,
+            };
+
+            if (s_Target == null)
+            {
+                ApplyShot(shot);
+                // ApplyShot 里的 PlaceTitle 对未知档名不动作，这里显式关掉标题。
+                if (s_Title != null)
+                    s_Title.SetActive(false);
+                s_Target = new RenderTexture(shot.Width, shot.Height, 24, RenderTextureFormat.ARGB32);
+                s_Camera.targetTexture = s_Target;
+                s_Settle = SettleFrames;
+                return;
+            }
+
+            if (s_Settle-- > 0)
+                return;
+
+            var texture = new Texture2D(shot.Width, shot.Height, TextureFormat.RGB24, false);
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = s_Target;
+            texture.ReadPixels(new Rect(0, 0, shot.Width, shot.Height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+
+            string folder = Path.Combine(s_ProjectRoot, "temp/poster/unit-red");
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "red-unit-poster.png");
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+
+            Debug.Log("[PosterCapture] red-unit " + shot.Width + "x" + shot.Height
+                + "（画布 " + s_Rig.RenderWidth + "x" + s_Rig.RenderHeight + "）→ " + path
+                + " focus=" + shot.Focus.ToString("F2")
+                + " ortho=" + s_Camera.orthographicSize.ToString("F3"));
+            FinishUnit();
+        }
+
+        static void FinishUnit()
+        {
+            Debug.Log("[PosterCapture] 红色单位头像完成");
+            Cleanup();
+            if (Application.isBatchMode)
+                EditorApplication.Exit(0);
         }
 
         /// <summary>按档位设置相机机位与棋子显隐，实现每档独立构图。</summary>
@@ -865,6 +1000,7 @@ namespace PirateCrew.EditorTools
                 s_Target = null;
             }
             SessionState.SetBool(ArmedKey, false);
+            SessionState.SetBool(UnitKey, false);
             EditorApplication.update -= Tick;
             EditorApplication.isPlaying = false;
         }

@@ -10,8 +10,9 @@ namespace PirateCrew.EditorTools
     ///   菜单: PirateCrew/Release/应用图标与版本（幂等，可重复跑）
     ///   无头: -batchmode -quit -executeMethod PirateCrew.EditorTools.ReleaseGate.Apply
     ///
-    /// 【图标】只读取、不生成。<see cref="IconAssetPath"/> 由 Blender 管线渲染
-    /// （<c>tools/blender/icon/render_icon.py</c>，口径见同目录 README）；本类把同一张 1024 图赋给
+    /// 【图标】只读取、不生成。<see cref="IconAssetPath"/> 由海报单位头像档渲染
+    /// （<c>PosterCapture.CaptureRedUnitHeadless</c> + <c>tools/poster/unit_icon.py</c>）；
+    /// Blender 图标管线保留为备用。本类把同一张 1024 图赋给
     /// Standalone 全部尺寸槽（Unity 构建时自行缩放）。文件不在就报错，不拿任何别的图顶替。
     ///
     /// 【版本】真源 = <see cref="BuildSystem.BuildVersion.Current"/>（本类只是把它写进

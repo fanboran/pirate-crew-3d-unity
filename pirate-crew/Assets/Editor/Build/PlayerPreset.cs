@@ -33,7 +33,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string ProductName = "军团夺宝";
 
         /// <summary>
-        /// 应用图标 PNG（1024×1024，Blender 管线渲染版）。
+        /// 应用图标 PNG（1024×1024，海报单位头像档渲染版；Blender 图标管线保留为备用）。
         /// 与 <c>ReleaseGate.IconAssetPath</c> 同源——同一个文件路径两处持有常量是有意的：
         /// 构建脚本不该因为美术向脚本被并行改写而编译不过。
         /// </summary>
