@@ -12,7 +12,8 @@ namespace PirateCrew.Battle
     /// 【位姿全目标化（核心不变量，相机行为契约）】
     ///   相机位姿 = {焦点, 方位, 俯角, 取景档} 四元目标 + 指数平滑的现实值。
     ///   除**对局开局的首次落位**外，全工程不存在直写现实值的路径——任何状态切换
-    ///   （键盘平移 / 居中 / 显式聚焦）都是目标变更，跳变在结构上不可构造。
+    ///   （键盘平移 / 居中 / 显式聚焦）都是目标变更，跳变在结构上不可构造。玩家链路之外
+    ///   唯一的直写口是出图专用的 <see cref="ApplyCaptureYaw"/>。
     ///   · 取景恒定一档（禁多镜头距离裁决）：Tab 无相机职责；
     ///   · 俯角恒 30°——**无任何玩家偏离通道**（创始人裁决：拖动只转方位角，俯仰角不变）。
     ///
@@ -134,6 +135,10 @@ namespace PirateCrew.Battle
         Vector3 _cleanPosition;
         Vector3 _goalPosition;
         bool _cleanInitialized;
+        // 出图专用：ApplyCaptureYaw 给定的旋转圆心。锁定后 LateUpdate 不再按跟随态 / 落水定焦
+        // 解析焦点目标——360° 旋转出图的圆心不会被抢走。
+        Vector3 _captureFocus;
+        bool _captureFocusLocked;
 
         // ---- 震屏 ----
         float _shakeElapsed;
@@ -260,6 +265,40 @@ namespace PirateCrew.Battle
             _cleanInitialized = true;
         }
 
+        /// <summary>
+        /// 【出图专用】把方位角瞬切到指定值、把焦点瞬切到 <paramref name="focusWorldPoint"/>：
+        /// 绕场地中心转一圈的 GIF 用（每帧 yaw = i × 360 / N，焦点 = <see cref="ApplyCaptureFraming"/>
+        /// 给过的那个点）。俯角恒基准 30°。
+        /// <b>瞬切只服务出图</b>——相机行为契约 §6 的「除开局落位外不得瞬切」管的是玩家可感知链路，
+        /// 出图口径走 <see cref="ApplyCaptureFraming"/> 这条出图例外口。本方法同时立即写一次
+        /// 主相机（不等 LateUpdate），因为出图是在 Editor 的 update 回调里手动 <c>cam.Render()</c>。
+        /// 调用起即锁定圆心，直到退 Play 都不再变：跟随态、落水定焦都改不了它。
+        /// </summary>
+        public void ApplyCaptureYaw(float yawDegrees, Vector3 focusWorldPoint)
+        {
+            _captureFocus = focusWorldPoint;
+            _captureFocusLocked = true;
+            _targetYaw = yawDegrees;
+            _yaw = yawDegrees;
+            _targetPitch = CameraFraming.BasePitchDegrees;
+            _pitch = CameraFraming.BasePitchDegrees;
+            _cleanPosition = _captureFocus;
+            _cleanInitialized = true;
+
+            if (mainCamera == null)
+                return;
+            Vector3 position = CameraFraming.ComputePosition(
+                _cleanPosition, _yaw, _pitch, CameraFraming.BaseDistance);
+            Quaternion rotation = CameraFraming.ComputeRotationLooking(
+                (_cleanPosition - position).normalized, 0f);
+            ApplyFrame(new CameraFrame
+            {
+                Position = position,
+                Rotation = rotation,
+                OrthoSize = _orthoSize,
+            });
+        }
+
         void Awake()
         {
             ResolveInteractionOnce();
@@ -369,7 +408,9 @@ namespace PirateCrew.Battle
                 ApplyZoomInput(intent);
 
             // ---- 解析焦点目标（跟随态覆盖；其余用 _goalPosition）----
-            _goalPosition = ResolveGoalPosition();
+            // 出图圆心锁定期间不解析：LateUpdate 每帧仍会把 _goalPosition 解析成
+            //「跟随弹体 > 落水定焦窗口 > _goalPosition」，而 360° 旋转出图要的是始终盯着给定世界点。
+            _goalPosition = _captureFocusLocked ? _captureFocus : ResolveGoalPosition();
 
             // ---- 平滑 ----
             float focusScale = _followState == CameraFollowState.FollowProjectile

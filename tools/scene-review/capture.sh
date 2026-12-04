@@ -28,6 +28,10 @@
 #   连续放大缩小动画（只在序列模式有效；前半 1→峰值、后半峰值→1）:
 #       PC3D_CAPTURE_FRAMES=60 PC3D_CAPTURE_ZOOM_ANIM=4
 #       → frame_NNNN.png + <名字>.gif（20 fps；超过 15 MB 自动减帧）
+#   绕场地中心转一圈（只在序列模式有效；焦点自动取场地中心；每帧 yaw = i×360/N）:
+#       PC3D_CAPTURE_FRAMES=120 PC3D_CAPTURE_ORBIT=1
+#       → frame_NNNN.png（可见高度按场地半对角线放大，帧尺寸随视野变大，每艺术像素仍 1/36 米）
+#       GIF 另合成: python tools/scene-review/make_gif.py <产物目录> <输出.gif>
 #
 #   换关 / 隔离对象: PC3D_CAPTURE_LEVEL=<关卡号> / PC3D_CAPTURE_HIDE=<对象名>
 #   PC3D_PROJ / PC3D_UNITY 覆盖工程目录与 Unity 路径（同 run.sh）。
@@ -46,6 +50,7 @@ usage() {
   bash tools/scene-review/capture.sh <名字> [KEY=VALUE...] # 变体图（名字必给，目录带参数名标记）
 放大（管线内缩放，与游戏同一套）: PC3D_CAPTURE_ZOOM=<1..4> | PC3D_CAPTURE_VISIBLE=<米，3.75..15> | PC3D_CAPTURE_ORTHO=<半高，1.875..7.5>
 动画: PC3D_CAPTURE_FRAMES=60 PC3D_CAPTURE_ZOOM_ANIM=4   # 序列帧 + 同目录 <名字>.gif
+旋转: PC3D_CAPTURE_FRAMES=120 PC3D_CAPTURE_ORBIT=1     # 绕场地中心一圈的序列帧，GIF 另用 make_gif.py 合成
 其余: PC3D_CAPTURE_CENTER=1 PC3D_CAPTURE_CENTER_XZ=x,z PC3D_CAPTURE_FOCUS_Y=y
       PC3D_CAPTURE_LEVEL=<关卡号> PC3D_CAPTURE_HIDE=<对象名>
 EOF
@@ -66,8 +71,7 @@ if [ $# -eq 0 ]; then
   for v in PC3D_CAPTURE_ZOOM PC3D_CAPTURE_VISIBLE PC3D_CAPTURE_ORTHO \
            PC3D_CAPTURE_CENTER PC3D_CAPTURE_CENTER_XZ PC3D_CAPTURE_FOCUS_Y PC3D_CAPTURE_ZOOM_ANIM \
            PC3D_CAPTURE_FRAMES PC3D_CAPTURE_FPS PC3D_CAPTURE_HIDE PC3D_CAPTURE_PROBE \
-           PC3D_CAPTURE_MIN_SIM_TIME PC3D_PIXEL_SCALE PC3D_CAPTURE_SCENE \
-           PC3D_EDGE_T PC3D_EDGE_L PC3D_CUTS; do
+           PC3D_CAPTURE_MIN_SIM_TIME PC3D_PIXEL_SCALE PC3D_CAPTURE_SCENE PC3D_CAPTURE_ORBIT; do
     if [ -n "${!v:-}" ]; then err "基准模式不接受变体参数 $v（不要带参数：零参数 = 基准图）"; fi
   done
   if [ -n "${PC3D_CAPTURE_LEVEL:-}" ] && [ "${PC3D_CAPTURE_LEVEL}" != "1" ]; then

@@ -37,6 +37,11 @@ namespace PirateCrew.EditorTools
     /// 帧尺寸 960×540（1920×1080 放大结果最近邻缩 2 倍）；GIF 由 capture.sh 合成
     /// （20 fps，超过 15 MB 自动减帧）。
     ///
+    /// 【旋转】<c>PC3D_CAPTURE_ORBIT=1</c>（只在序列模式有效，自动把焦点取到场地中心）：绕场地中心
+    /// 转一圈，每帧 yaw = i×360/N（首尾不重复，循环无顿帧），用来做展示 GIF。可见高度按场地
+    /// 包围盒半对角线放大——做法是把出图 RT 连同艺术画布一起加宽（每艺术像素仍 1/36 米），
+    /// 所以旋转序列的帧尺寸随视野变大，不叠 HUD；GIF 用 make_gif.py 另合成。
+    ///
     /// 【其余参数】<c>PC3D_CAPTURE_LEVEL</c> 换关、<c>PC3D_CAPTURE_HIDE</c> 隐藏对象、
     /// <c>PC3D_CAPTURE_CENTER=1 + CENTER_XZ=x,z + FOCUS_Y</c> 只把焦点平移到画面中央
     /// （不改变可见范围）、<c>PC3D_CAPTURE_FPS</c> 序列采样率。
@@ -185,7 +190,6 @@ namespace PirateCrew.EditorTools
             _failed = false;
             _tagLogged = false;
             _zoomConflictLogged = false;
-            ApplyEnvMaterialTuning();
 
             CaptureLevel = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_LEVEL") is string lvRaw
                 && int.TryParse(lvRaw, out int lv) && lv > 0 ? lv : 0;
@@ -210,6 +214,7 @@ namespace PirateCrew.EditorTools
             _framedShot = 0;
             _frameAttempts = 0;
             _canonicalFramed = false;
+            _orbitVisibleMeters = 0f;
 
             // 【口径对齐】batchmode 的隐藏窗口只有几百像素高，不先撑到 1920×1080，
             // 抓出的图会比实机粗（实测块 9×6）。
@@ -254,7 +259,7 @@ namespace PirateCrew.EditorTools
                 "PC3D_CAPTURE_CENTER_XZ", "PC3D_CAPTURE_FOCUS_Y", "PC3D_CAPTURE_ZOOM",
                 "PC3D_CAPTURE_ZOOM_ANIM", "PC3D_CAPTURE_FRAMES", "PC3D_CAPTURE_FPS",
                 "PC3D_CAPTURE_HIDE", "PC3D_CAPTURE_PROBE", "PC3D_CAPTURE_MIN_SIM_TIME",
-                "PC3D_PIXEL_SCALE", "PC3D_CAPTURE_SCENE", "PC3D_EDGE_T", "PC3D_EDGE_L", "PC3D_CUTS",
+                "PC3D_PIXEL_SCALE", "PC3D_CAPTURE_SCENE", "PC3D_CAPTURE_ORBIT",
             };
             foreach (string name in forbidden)
             {
@@ -339,6 +344,12 @@ namespace PirateCrew.EditorTools
                     return false;
                 }
             }
+            if (OrbitCapture && SeqFrames <= 0)
+            {
+                Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_ORBIT 只在序列模式"
+                    + "（PC3D_CAPTURE_FRAMES>0）下有效。");
+                return false;
+            }
             return true;
         }
 
@@ -348,6 +359,54 @@ namespace PirateCrew.EditorTools
 
         static bool CaptureCenterFraming =>
             !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_CENTER"));
+
+        // ---- 绕场地中心 360° 旋转（PC3D_CAPTURE_ORBIT=1，配合 FRAMES）----
+        // 第 i 帧 yaw = i × 360 / N（不含 360，首尾不重复 = 循环无顿帧）；焦点锁在场地中心，
+        // 于是「地图中心点」恒在画面中心。视野按包围盒半对角线放大，转到 45° 也不裁角：
+        // 做法是把出图 RT 连同艺术画布一起加宽（每艺术像素仍 1/36 米，像素更多而不是像素变大）。
+        static bool OrbitCapture => EnvInt("PC3D_CAPTURE_ORBIT", 0) > 0;
+
+        /// <summary>旋转口径要的可见高度（米）；由场地跨度算，序列开拍前换算成加宽的出图 RT。</summary>
+        static float _orbitVisibleMeters;
+
+        /// <summary>旋转口径的圆心：出图取景时交给 ApplyCaptureFraming 的那个焦点（场地中心或 CENTER_XZ）。</summary>
+        static Vector3 _orbitFocus;
+
+        /// <summary>旋转口径可见高度的上限（米）：出图 RT 到 8K 为止；再大的场地封顶，四角可能裁切。</summary>
+        const float MaxOrbitVisibleMeters = 4f * PixelScaleContract.ReferenceVisibleMeters;
+
+        /// <summary>包围盒半对角线 → 横向（16:9 宽边）装下所需的 ortho，留 12% 边距。
+        /// 纵深方向在 30° 俯角下按 sin 压到一半，横向恒为瓶颈。</summary>
+        static float OrthoForOrbit(float spanX, float spanZ)
+        {
+            const float aspect = 16f / 9f;
+            float radius = 0.5f * Mathf.Sqrt(spanX * spanX + spanZ * spanZ);
+            return radius * 1.12f / aspect;
+        }
+
+        /// <summary>
+        /// 旋转口径的出图 RT：可见高度 → 艺术画布高（每 15 米 = 540 画布像素，向上取整到 9 的倍数，
+        /// 16:9 的宽才是整数），再 × 显示倍数。基准 RT 是下限（场地比基准视野还小时不加宽）。
+        /// rig 按 RT 尺寸反推画布与正交，所以这里只管把 RT 做大。
+        /// </summary>
+        static RenderTexture CreateOrbitRenderTarget()
+        {
+            const float canvasPixelsPerMeter =
+                PixelScaleContract.ReferenceCanvasHeight / PixelScaleContract.ReferenceVisibleMeters;
+            const int canvasHeightStep = 9;
+            int canvasHeight = Mathf.Max(ReferenceCanvasHeight,
+                Mathf.CeilToInt(_orbitVisibleMeters * canvasPixelsPerMeter / canvasHeightStep) * canvasHeightStep);
+            int canvasWidth = canvasHeight / canvasHeightStep * 16;
+            int scale = PixelScaleContract.PixelScaleDefault;
+            var rt = new RenderTexture(canvasWidth * scale, canvasHeight * scale, 24);
+            if (!rt.Create())
+            {
+                rt.Release();
+                throw new System.InvalidOperationException("旋转口径：出图 RT " + rt.width + "×" + rt.height
+                    + " 创建失败（显存不足？）。");
+            }
+            return rt;
+        }
 
         /// <summary>
         /// 基准图的构图锚：把焦点设为当前回合行动单位（第 1 回合 = 指挥官）——
@@ -375,6 +434,8 @@ namespace PirateCrew.EditorTools
         /// <summary>
         /// 焦点平移到本关场地中心（或 CENTER_XZ 指定点），只改画面朝向/平移；
         /// 可见范围仍是 rig 的 15 米，ortho 参数不再影响画面（<see cref="BattleCameraDriver.ApplyCaptureFraming"/>）。
+        /// 旋转口径（PC3D_CAPTURE_ORBIT）不需要另给 CENTER：开拍前也会走到这里，并按场地跨度
+        /// 定下序列帧的可见高度。
         /// </summary>
         static bool TryApplyArenaCenterFraming()
         {
@@ -396,6 +457,19 @@ namespace PirateCrew.EditorTools
                 return false;
             float spanX = (float)fx.GetValue(source);
             float spanZ = (float)fz.GetValue(source);
+            // 旋转口径：整张地图绕中心转一圈，序列帧的可见高度按包围盒半对角线放大（超过上限则封顶并告警）。
+            if (OrbitCapture)
+            {
+                float wanted = OrthoForOrbit(spanX, spanZ) * 2f;
+                _orbitVisibleMeters = Mathf.Min(wanted, MaxOrbitVisibleMeters);
+                Debug.Log("[BattleHudScreenshot] 旋转口径：场地 " + spanX.ToString("F0") + "×"
+                    + spanZ.ToString("F0") + " m，序列帧可见高 " + _orbitVisibleMeters.ToString("F1")
+                    + " m（静帧仍 15 m）");
+                if (wanted > MaxOrbitVisibleMeters)
+                    Debug.LogWarning("[BattleHudScreenshot] 旋转口径要可见 " + wanted.ToString("F1")
+                        + " 米，超过上限 " + MaxOrbitVisibleMeters.ToString("F0")
+                        + " 米，已封顶（场地四角可能裁切）。");
+            }
             float focusY = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_FOCUS_Y") is string fyRaw
                 && float.TryParse(fyRaw, out float fy) ? fy : 0f;
             var focus = new Vector3(spanX * 0.5f, focusY, spanZ * 0.5f);
@@ -408,6 +482,7 @@ namespace PirateCrew.EditorTools
                     focus = new Vector3(cx, focusY, cz);
             }
             driver.ApplyCaptureFraming(focus, PixelScaleContract.ReferenceVisibleMeters * 0.5f);
+            _orbitFocus = focus;
             Debug.Log("[BattleHudScreenshot] 出图取景：焦点 (" + focus.x.ToString("F1") + ", "
                 + focus.z.ToString("F1") + ") y=" + focusY.ToString("F1")
                 + "（只平移，可见范围仍 15 m）");
@@ -511,7 +586,9 @@ namespace PirateCrew.EditorTools
                 _frameAttempts = 0;
             }
 
-            if (CaptureCenterFraming && _framedShot != ShotIndex + 1)
+            // 出图取景覆写：PC3D_CAPTURE_CENTER = 每枪抓帧前把焦点指向本关场地中心（或 CENTER_XZ）。
+            // 旋转口径的圆心就是它，所以 ORBIT 不另给 CENTER 也会走到这里。
+            if ((CaptureCenterFraming || OrbitCapture) && _framedShot != ShotIndex + 1)
             {
                 if (TryApplyArenaCenterFraming())
                 {
@@ -657,6 +734,9 @@ namespace PirateCrew.EditorTools
         static int _seqLeft;
         static int _seqIndex;
         static float _seqNextTime;
+        static BattleCameraDriver _orbitDriver;
+        // 旋转口径专用的出图 RT（按视野加宽；不设 PC3D_CAPTURE_ORBIT 时恒为 null，序列帧读 _rt）。
+        static RenderTexture _rtOrbit;
         static Texture2D _seqTex;
         static Texture2D _seqFull;
         static readonly System.Text.StringBuilder _seqLog = new System.Text.StringBuilder();
@@ -678,6 +758,24 @@ namespace PirateCrew.EditorTools
             return 1f + (peak - 1f) * ease;
         }
 
+        /// <summary>旋转口径开拍：世界相机换到加宽的出图 RT；留几帧让 rig 按新尺寸重算画布与正交
+        /// （同 PrepareCanvasForCapture 换 RT 之后的留帧）。</summary>
+        static void BindOrbitRenderTarget()
+        {
+            if (_orbitVisibleMeters <= 0f)
+                throw new System.InvalidOperationException("旋转口径：没拿到场地跨度（出图取景没落到场地中心）。");
+            Camera cam = _worldCam != null ? _worldCam : Camera.main;
+            if (cam == null)
+                throw new System.InvalidOperationException("旋转口径：世界相机未就绪（PrepareCanvas 未跑？）。");
+            _rtOrbit = CreateOrbitRenderTarget();
+            cam.targetTexture = _rtOrbit;
+            Countdown = 3;
+            float visible = _rtOrbit.height / (float)PixelScaleContract.PixelScaleDefault
+                * PixelScaleContract.ArtPixelMeters;
+            Debug.Log("[BattleHudScreenshot] 旋转出图 RT：" + _rtOrbit.width + "×" + _rtOrbit.height
+                + "，可见高 " + visible.ToString("F2") + " m（每艺术像素仍 1/36 米）");
+        }
+
         static void TickSequence()
         {
             if (_seqLeft <= 0)
@@ -685,12 +783,29 @@ namespace PirateCrew.EditorTools
                 Finish();
                 return;
             }
+
+            // 旋转口径：静帧拍完后、序列开拍前，世界相机换到按视野加宽的出图 RT（幂等，只做一次）。
+            if (OrbitCapture && _rtOrbit == null)
+                BindOrbitRenderTarget();
+
             if (Time.time < _seqNextTime)
                 return;
 
             Camera cam = _worldCam != null ? _worldCam : Camera.main;
             if (cam == null || cam.targetTexture == null)
                 throw new System.InvalidOperationException("序列帧：相机/RT 未就绪（PrepareCanvas 未跑？）");
+
+            // 旋转口径：每帧把方位角瞬切到 i×360/N、圆心钉在出图取景给定的焦点，
+            // 相机在主相机上当场落位，随后手动 Render 就是这一帧的角度。
+            if (OrbitCapture)
+            {
+                if (_orbitDriver == null)
+                    _orbitDriver = Object.FindFirstObjectByType<BattleCameraDriver>();
+                if (_orbitDriver == null)
+                    throw new System.InvalidOperationException(
+                        "旋转口径：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
+                _orbitDriver.ApplyCaptureYaw(360f * _seqIndex / SeqFrames, _orbitFocus);
+            }
 
             Canvas.ForceUpdateCanvases();
 
@@ -701,31 +816,38 @@ namespace PirateCrew.EditorTools
 
             cam.Render();                       // 只抓世界层（2× 画布，shader 已完成缩放）
 
-            // 1920×1080 → 960×540：按最近邻取每 2×2 的左上像素（块内同色，无损）。
-            RenderTexture.active = _rt;
+            // 出图 RT → 艺术画布：按最近邻取每 2×2 的左上像素（块内同色，无损）。
+            // 画布 = RT ÷ 2；旋转口径的 RT 连同画布一起加宽，帧尺寸随之变大。
+            RenderTexture frameSource = _rtOrbit != null ? _rtOrbit : _rt;
+            const int step = PixelScaleContract.PixelScaleDefault;
+            int frameWidth = frameSource.width / step;
+            int frameHeight = frameSource.height / step;
+            RenderTexture.active = frameSource;
             if (_seqFull == null)
-                _seqFull = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGB24, false);
-            _seqFull.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
+                _seqFull = new Texture2D(frameSource.width, frameSource.height, TextureFormat.RGB24, false);
+            _seqFull.ReadPixels(new Rect(0, 0, frameSource.width, frameSource.height), 0, 0);
             _seqFull.Apply();
             RenderTexture.active = null;
 
             if (_seqTex == null)
-                _seqTex = new Texture2D(ReferenceCanvasWidth, ReferenceCanvasHeight, TextureFormat.RGB24, false);
+                _seqTex = new Texture2D(frameWidth, frameHeight, TextureFormat.RGB24, false);
             Color32[] src = _seqFull.GetPixels32();
-            var dst = new Color32[ReferenceCanvasWidth * ReferenceCanvasHeight];
-            for (int y = 0; y < ReferenceCanvasHeight; y++)
+            var dst = new Color32[frameWidth * frameHeight];
+            for (int y = 0; y < frameHeight; y++)
             {
-                int srcRow = y * 2 * ReferenceWidth;
-                int dstRow = y * ReferenceCanvasWidth;
-                for (int x = 0; x < ReferenceCanvasWidth; x++)
-                    dst[dstRow + x] = src[srcRow + x * 2];
+                int srcRow = y * step * frameSource.width;
+                int dstRow = y * frameWidth;
+                for (int x = 0; x < frameWidth; x++)
+                    dst[dstRow + x] = src[srcRow + x * step];
             }
             _seqTex.SetPixels32(dst);
             _seqTex.Apply();
             File.WriteAllBytes(Path.Combine(OutputDir, "frame_" + _seqIndex.ToString("D4") + ".png"),
                 _seqTex.EncodeToPNG());
 
-            if (ZoomRequested || ZoomAnimPeak > 0f)
+            // 帧间隔：缩放 / 旋转都是「帧序号的纯函数」，按序号 × 采样率排片，抓帧快慢不影响播放速度；
+            // 其余序列（模拟动态）记真实时刻。
+            if (ZoomRequested || ZoomAnimPeak > 0f || OrbitCapture)
                 _seqLog.Append(_seqIndex).Append(' ').Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
             else
                 _seqLog.Append(_seqIndex).Append(' ').Append(Time.time.ToString("F4")).Append('\n');
@@ -866,6 +988,11 @@ namespace PirateCrew.EditorTools
                 _rt.Release();
                 _rt = null;
             }
+            if (_rtOrbit != null)
+            {
+                _rtOrbit.Release();
+                _rtOrbit = null;
+            }
             if (_rtUi != null)
             {
                 _rtUi.Release();
@@ -884,9 +1011,6 @@ namespace PirateCrew.EditorTools
 
         static void Finish()
         {
-            foreach (var (mat, prop, value) in _EnvTuningBackup)
-                mat.SetFloat(prop, value);
-            _EnvTuningBackup.Clear();
             SessionState.SetBool(KeyArmed, false);
             SessionState.SetBool(KeyCanvasPrepared, false);
             EditorApplication.update -= Tick;
@@ -903,52 +1027,13 @@ namespace PirateCrew.EditorTools
             _seqLeft = 0;
             _seqIndex = 0;
             _seqLog.Clear();
+            _orbitVisibleMeters = 0f;
+            _orbitDriver = null;
             RestoreCanvas();
             EditorApplication.isPlaying = false;
             Debug.Log("[BattleHudScreenshot] " + (_failed ? "失败" : "完成") + "，输出目录 " + OutputDir);
             if (Headless)
                 EditorApplication.Exit(_failed ? 1 : 0);
-        }
-
-        // 环境变量材质调参（参数扫描出图用，只改内存值不落盘）：
-        // PC3D_EDGE_T = 法线边阈值；PC3D_EDGE_L = 法线边档位（负 = 压暗档数）；PC3D_CUTS = 色带档数。
-        static readonly List<(Material mat, string prop, float value)> _EnvTuningBackup
-            = new List<(Material, string, float)>();
-
-        static void ApplyEnvMaterialTuning()
-        {
-            string tRaw = System.Environment.GetEnvironmentVariable("PC3D_EDGE_T");
-            string lRaw = System.Environment.GetEnvironmentVariable("PC3D_EDGE_L");
-            string cRaw = System.Environment.GetEnvironmentVariable("PC3D_CUTS");
-            if (tRaw == null && lRaw == null && cRaw == null)
-                return;
-
-            foreach (string path in new[]
-            {
-                "Assets/Art/Materials/Lowpoly/Lowpoly_CloudWarmWhite.mat",
-                "Assets/Art/Materials/Lowpoly/Lowpoly_CloudPaleGold.mat",
-            })
-            {
-                Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (m == null)
-                    continue;
-                if (tRaw != null && float.TryParse(tRaw, out float tv))
-                {
-                    _EnvTuningBackup.Add((m, "_NormalEdgeThreshold", m.GetFloat("_NormalEdgeThreshold")));
-                    m.SetFloat("_NormalEdgeThreshold", tv);
-                }
-                if (lRaw != null && float.TryParse(lRaw, out float lv))
-                {
-                    _EnvTuningBackup.Add((m, "_NormalEdgeLevel", m.GetFloat("_NormalEdgeLevel")));
-                    m.SetFloat("_NormalEdgeLevel", lv);
-                }
-                if (cRaw != null && float.TryParse(cRaw, out float cv))
-                {
-                    _EnvTuningBackup.Add((m, "_MainLightLevel", m.GetFloat("_MainLightLevel")));
-                    m.SetFloat("_MainLightLevel", cv);
-                }
-            }
-            Debug.Log("[BattleHudScreenshot] 材质调参 EDGE_T=" + tRaw + " EDGE_L=" + lRaw + " CUTS=" + cRaw);
         }
 
         /// <summary>读回世界层 1920×1080（管线内缩放已由 shader 完成，不再事后裁切）。</summary>
