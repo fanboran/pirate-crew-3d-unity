@@ -67,6 +67,8 @@ namespace PirateCrew.UI
         [SerializeField] GameObject quitConfirmPanel;
         [SerializeField] Button quitConfirmOkButton;
         [SerializeField] Button quitConfirmCancelButton;
+        [Tooltip("标题带右上 ×：与「取消」同一套关闭。构建期挂在 × 上的监听不进序列化，必须在这里接。")]
+        [SerializeField] Button quitConfirmCloseButton;
 
         [Header("分辨率切换确认（倒计时还原）")]
         [SerializeField] GameObject resolutionConfirmPanel;
@@ -153,6 +155,7 @@ namespace PirateCrew.UI
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
             quitConfirmCancelButton = refs.QuitConfirmCancelButton;
+            quitConfirmCloseButton = refs.QuitConfirmCloseButton;
             resolutionConfirmPanel = refs.ResolutionConfirmPanel;
             resolutionKeepButton = refs.ResolutionKeepButton;
             resolutionRevertButton = refs.ResolutionRevertButton;
@@ -256,6 +259,8 @@ namespace PirateCrew.UI
                 quitConfirmOkButton.onClick.AddListener(ConfirmQuit);
             if (quitConfirmCancelButton != null)
                 quitConfirmCancelButton.onClick.AddListener(CancelQuit);
+            if (quitConfirmCloseButton != null)
+                quitConfirmCloseButton.onClick.AddListener(() => CancelQuit(quitConfirmCloseButton));
 
             if (settingsPanel != null)
                 settingsPanel.SetActive(false);
@@ -857,9 +862,12 @@ namespace PirateCrew.UI
             Application.Quit();
         }
 
-        void CancelQuit()
+        void CancelQuit() => CancelQuit(quitConfirmCancelButton);
+
+        /// <param name="source">被点的钮（「取消」或标题带 ×），按压回弹落在它身上。</param>
+        void CancelQuit(Button source)
         {
-            RuntimeUiBuilder.ButtonFeedback(quitConfirmCancelButton, true, _motion);
+            RuntimeUiBuilder.ButtonFeedback(source, true, _motion);
             if (_modalStack != null)
                 _modalStack.Pop(quitConfirmPanel);
             else

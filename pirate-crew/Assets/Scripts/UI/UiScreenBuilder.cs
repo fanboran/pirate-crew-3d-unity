@@ -162,6 +162,8 @@ namespace PirateCrew.UI
             public GameObject QuitConfirmPanel;
             public Button QuitConfirmOkButton;
             public Button QuitConfirmCancelButton;
+            /// <summary>标题带 ×：与「取消」同一套关闭（控制器接线——构建期的监听不进序列化）。</summary>
+            public Button QuitConfirmCloseButton;
 
             // 分辨率切换确认（倒计时还原；图标钮：▶ 保留 / ■ 还原）。
             public GameObject ResolutionConfirmPanel;
@@ -269,6 +271,7 @@ namespace PirateCrew.UI
             refs.QuitConfirmPanel = quitConfirm.Root;
             refs.QuitConfirmOkButton = quitConfirm.OkButton;
             refs.QuitConfirmCancelButton = quitConfirm.CancelButton;
+            refs.QuitConfirmCloseButton = quitConfirm.CloseButton;
 
             // 分辨率切换确认（默认隐藏；倒计时条 + ▶/■ 图标钮，不写字）。
             ResolutionConfirmResult resolutionConfirm = BuildResolutionConfirm(canvas);

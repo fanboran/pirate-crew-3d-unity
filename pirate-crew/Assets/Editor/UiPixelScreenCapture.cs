@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -28,6 +29,12 @@ namespace PirateCrew.EditorTools
         const string SelectedKey = "UiPixelScreenCapture.Selected";
         const string OverlayKey = "UiPixelScreenCapture.Overlay";
         const string AutoQuitKey = "UiPixelScreenCapture.AutoQuit";
+        // 像素比例走查（真用户路径）：点击脚本的两段进度、当前一枚的重试计数、脚本走完的帧 + 走查前设置槽里的档。
+        const string ForwardStepKey = "UiPixelScreenCapture.ForwardStep";
+        const string RestoreStepKey = "UiPixelScreenCapture.RestoreStep";
+        const string TapRetryKey = "UiPixelScreenCapture.TapRetry";
+        const string SettledFrameKey = "UiPixelScreenCapture.SettledFrame";
+        const string PixelPrevKey = "UiPixelScreenCapture.PixelPrev";
 
         /// <summary>主菜单。</summary>
         public static void CaptureMainMenu() => Start(SceneNames.MainMenu);
@@ -45,8 +52,30 @@ namespace PirateCrew.EditorTools
         /// 场景名带 <c>+settings</c> / <c>+confirm</c> 后缀：进 Play 第 60 帧激活
         /// SettingsPanel / BackConfirmDialog 再截——标题带窗体/单选钮/滑条/窗控钮的走查入口。
         /// 像素比例两张浮层同理直接激活：<c>+pixelwarning</c>（切 3×/4× 前的警告框）、
-        /// <c>+pixelconfirm</c>（应用后的倒计时还原卡）；要拍 3×/4× 档，设置槽 9 的像素比例先调到该档。</summary>
+        /// <c>+pixelconfirm</c>（应用后的倒计时还原卡）；要拍 3×/4× 档，设置槽 9 的像素比例先调到该档。
+        /// 走真按钮的整条流程见 <see cref="CapturePixelScaleSet"/>。</summary>
         public static void CaptureScene(string sceneName) => Start(sceneName);
+
+        /// <summary>像素比例走查连采（一次编辑器启动拿齐，采完自退）：2× 的主菜单 / 选关 / 单位管理 / 设置页，
+        /// 点 3× 后的警告框，以及 3× / 4× 两档各自的倒计时还原卡、按 ▶ 保留后的设置页、再「返回」后的主菜单。
+        /// 3× / 4× 走**真用户路径**——进 Play 后逐帧点真按钮（设置钮 → 档位块 → 警告「确定」→ ▶ / 返回），
+        /// 截完按原路还原档位与设置槽并核对。无头入口：
+        /// <c>-executeMethod PirateCrew.EditorTools.UiPixelScreenCapture.CapturePixelScaleSet</c>
+        /// （**非 batchmode**，同 <see cref="CaptureAllFour"/>）。</summary>
+        public static void CapturePixelScaleSet()
+        {
+            const string menu = SceneNames.MainMenu;
+            SessionState.SetString(QueueKey, string.Join("|", new[]
+            {
+                menu, SceneNames.LevelSelect, SceneNames.CrewManagement,
+                menu + "+settings", menu + "+pixelwarning",
+                menu + "+pixelconfirm3x", menu + "+settings3x", menu + "+menu3x",
+                menu + "+pixelconfirm4x", menu + "+settings4x", menu + "+menu4x",
+            }));
+            SessionState.SetInt(QueueIndexKey, 0);
+            SessionState.SetBool(AutoQuitKey, true);
+            Start(menu);
+        }
 
         /// <summary>四屏连采（一次编辑器启动全部拿到；Battle 放最后——需要选中角色入画）。
         /// 无头走查入口：<c>-executeMethod PirateCrew.EditorTools.UiPixelScreenCapture.CaptureAllFour</c>
@@ -100,8 +129,175 @@ namespace PirateCrew.EditorTools
             SessionState.SetInt(WaitKey, 0);
             SessionState.SetBool(SelectedKey, false);
             SessionState.SetBool(PendingKey, true);
+            SessionState.SetInt(ForwardStepKey, 0);
+            SessionState.SetInt(RestoreStepKey, 0);
+            SessionState.SetInt(TapRetryKey, 0);
+            SessionState.SetInt(SettledFrameKey, -1);
             EditorApplication.update += CaptureStep;
             Debug.Log("[UiPixelScreenCapture] 开始采集 " + sceneName + " → " + CaptureDir);
+        }
+
+        // ------------------------------------------------------------------
+        // 像素比例走查（真用户路径）
+        // ------------------------------------------------------------------
+
+        /// <summary>一次点击：根按名找**激活**对象，再按根下相对路径找按钮。</summary>
+        readonly struct Tap
+        {
+            public readonly string Root;
+            public readonly string Path;
+
+            Tap(string root, string path) { Root = root; Path = path; }
+
+            public static Tap OnMenu(string path) => new Tap("MenuWindow", path);
+            public static Tap OnSettingsCard(string path) => new Tap("SettingsCard", path);
+            public static Tap OnWarning(string path) => new Tap("PixelScaleWarning", path);
+            public static Tap OnConfirm(string path) => new Tap("PixelScaleConfirm", path);
+        }
+
+        /// <summary>设置卡「像素比例」行的三枚选项块（视频组第 6 行）。</summary>
+        const string PixelChip2 = "Rows/Row6/Option0";
+        const string PixelChip3 = "Rows/Row6/Option1";
+        const string PixelChip4 = "Rows/Row6/Option2";
+        const string SettingsEntry = "SettingsButton";
+        const string WarningOk = "Card/Flow/Actions/OkButton";
+        const string WarningClose = "Card/CloseButton";
+        const string ConfirmKeep = "Card/PixelScaleKeepButton";
+        const string ConfirmRevert = "Card/PixelScaleRevertButton";
+        const string SettingsBack = "SettingsBackButton";
+
+        /// <summary>
+        /// 像素比例走查的 overlay 档与点击脚本（非本组 overlay 两段都是空数组）。档名 = 画面 + 档位：
+        /// <c>pixelwarning</c>（点 3× 后的可读性警告框）、<c>pixelconfirm3x</c> / <c>pixelconfirm4x</c>
+        /// （该档应用后的倒计时还原卡）、<c>settings3x</c> / <c>settings4x</c>（按 ▶ 保留后的设置页）、
+        /// <c>menu3x</c> / <c>menu4x</c>（再按「返回」后的主菜单）。
+        /// 进 Play 后每帧点一枚；<paramref name="restore"/> 段在截图落盘后走，把档位与设置槽还原。
+        /// </summary>
+        static Tap[] PixelScaleScript(string overlay, bool restore)
+        {
+            string chip;
+            switch (overlay)
+            {
+                case "pixelwarning":
+                case "pixelconfirm3x":
+                case "settings3x":
+                case "menu3x":
+                    chip = PixelChip3;
+                    break;
+                case "pixelconfirm4x":
+                case "settings4x":
+                case "menu4x":
+                    chip = PixelChip4;
+                    break;
+                default:
+                    return new Tap[0];
+            }
+
+            bool isWarning = overlay == "pixelwarning";
+            bool isConfirm = overlay.StartsWith("pixelconfirm", StringComparison.Ordinal);
+            bool isMenu = overlay.StartsWith("menu", StringComparison.Ordinal);
+            if (restore)
+            {
+                if (isWarning)
+                    return new[] { Tap.OnWarning(WarningClose) };    // 警告框的 ×：真取消钮
+                if (isConfirm)
+                    return new[] { Tap.OnConfirm(ConfirmRevert) };   // 倒计时卡的 ■：真还原钮
+                if (isMenu)
+                    return new[] { Tap.OnMenu(SettingsEntry), Tap.OnSettingsCard(PixelChip2) };
+                return new[] { Tap.OnSettingsCard(PixelChip2) };     // 设置页开着：点回 2×
+            }
+
+            var taps = new List<Tap> { Tap.OnMenu(SettingsEntry), Tap.OnSettingsCard(chip) };
+            if (isWarning)
+                return taps.ToArray();
+
+            taps.Add(Tap.OnWarning(WarningOk));
+            if (!isConfirm)
+            {
+                taps.Add(Tap.OnConfirm(ConfirmKeep));
+                if (isMenu)
+                    taps.Add(Tap.OnSettingsCard(SettingsBack));
+            }
+            return taps.ToArray();
+        }
+
+        /// <summary>走一段脚本：每帧点一枚，走完返回 true。改档前记下设置槽里的档，供还原后核对。</summary>
+        static bool StepPixelScaleScript(string overlay, bool restore)
+        {
+            Tap[] script = PixelScaleScript(overlay, restore);
+            string stepKey = restore ? RestoreStepKey : ForwardStepKey;
+            int step = SessionState.GetInt(stepKey, 0);
+            if (step >= script.Length)
+                return true;
+
+            if (!restore && step == 0)
+            {
+                int saved = PirateCrew.Settings.PixelScaleStore.TryLoad(out int scale)
+                    ? scale
+                    : PirateCrew.Settings.PixelScaleStore.ScaleDefault;
+                SessionState.SetInt(PixelPrevKey, saved);
+            }
+
+            Tap tap = script[step];
+            if (!TapButton(tap))
+            {
+                // 上一枚刚点、面板要到下一帧才开：同一枚逐帧重试，连落空 30 帧才记错误跳过。
+                int retries = SessionState.GetInt(TapRetryKey, 0) + 1;
+                SessionState.SetInt(TapRetryKey, retries);
+                if (retries <= 30)
+                    return false;
+                Debug.LogError("[UiPixelScreenCapture] 路径点击落空，跳过：" + tap.Root + "/" + tap.Path);
+            }
+
+            SessionState.SetInt(TapRetryKey, 0);
+            SessionState.SetInt(stepKey, step + 1);
+            return step + 1 >= script.Length;
+        }
+
+        /// <summary>前段脚本没走完就不截（最多等到第 300 帧，防死等）。</summary>
+        static bool ForwardScriptSettled(string overlay)
+        {
+            return Time.frameCount > 300
+                || SessionState.GetInt(ForwardStepKey, 0) >= PixelScaleScript(overlay, false).Length;
+        }
+
+        /// <summary>点一枚：根按名找激活对象，再按相对路径找按钮。找不到或没激活返回 false。</summary>
+        static bool TapButton(Tap tap)
+        {
+            Transform root = FindActive(tap.Root);
+            Transform target = root != null ? root.Find(tap.Path) : null;
+            var button = target != null && target.gameObject.activeInHierarchy
+                ? target.GetComponent<UnityEngine.UI.Button>()
+                : null;
+            if (button == null)
+                return false;
+
+            button.onClick.Invoke();
+            return true;
+        }
+
+        /// <summary>还原后的核对：已应用的档回到走查前；落过盘的三档，设置槽也要回到原值。没回到就直接写回。</summary>
+        static void VerifyPixelScaleRestored(string overlay)
+        {
+            if (PixelScaleScript(overlay, restore: true).Length == 0)
+                return;
+
+            int previous = SessionState.GetInt(PixelPrevKey, PirateCrew.Settings.PixelScaleStore.ScaleDefault);
+            int applied = PirateCrew.UI.PixelScaleService.AppliedUnit;
+            // 警告框阶段只按了 ×：没改档、没落盘，只核已应用的档。
+            bool warningOnly = overlay == "pixelwarning";
+            bool slotRestored = warningOnly
+                || (PirateCrew.Settings.PixelScaleStore.TryLoad(out int saved) && saved == previous);
+            if (applied == previous && slotRestored)
+            {
+                Debug.Log("[UiPixelScreenCapture] 像素比例走查已还原：" + overlay + "（档 " + applied + "×）");
+                return;
+            }
+
+            if (!warningOnly)
+                PirateCrew.UI.PixelScaleService.ApplyAndSave(previous);
+            Debug.LogWarning("[UiPixelScreenCapture] 像素比例走查还原落空：" + overlay + " 已应用 " + applied
+                + "×，应为 " + previous + "×" + (warningOnly ? "" : "——已直接写回"));
         }
 
         static string OverlayName(string overlay) => overlay;
@@ -250,6 +446,11 @@ namespace PirateCrew.EditorTools
                     break;
                 case 2:
                     UiShowcaseSceneSetup.ForceGameViewSizePublic(1920, 1080);
+                    string overlayName = SessionState.GetString(OverlayKey, "");
+                    // 像素比例走查（真用户路径）：第 60 帧起每帧点一枚真按钮，走完才轮到下面的截图帧。
+                    bool pixelWalkthrough = PixelScaleScript(overlayName, false).Length > 0;
+                    if (pixelWalkthrough && EditorApplication.isPlaying && Time.frameCount >= 60)
+                        StepPixelScaleScript(overlayName, restore: false);
                     if (EditorApplication.isPlaying && Time.frameCount >= 80
                         && sceneName == SceneNames.Battle && !SessionState.GetBool(SelectedKey, false))
                     {
@@ -289,11 +490,10 @@ namespace PirateCrew.EditorTools
                             }
                         }
                     }
-                    if (EditorApplication.isPlaying && Time.frameCount >= 60)
+                    if (!pixelWalkthrough && EditorApplication.isPlaying && Time.frameCount >= 60)
                     {
                         // 隐藏弹窗走查：直接激活（视觉验证不依赖控制器接线）。
                         // GameObject.Find 找不到未激活对象——含未激活全量搜名。
-                        string overlayName = SessionState.GetString(OverlayKey, "");
                         string target = OverlayTargetName(overlayName);
                         if (!string.IsNullOrEmpty(target))
                         {
@@ -327,7 +527,6 @@ namespace PirateCrew.EditorTools
                     if (EditorApplication.isPlaying && Time.frameCount >= 60
                         && SessionState.GetString(OverlayKey, "").StartsWith("dbg-"))
                     {
-                        string overlayName = SessionState.GetString(OverlayKey, "");
                         // 调试面板走查（真用户路径）：点主菜单「调试场景」开启动器，
                         // 再点对应启动钮——面板全为运行时构建，这是唯一不用模拟指针的入口。
                         Transform showcase = FindActive("ShowcaseButton");
@@ -375,7 +574,16 @@ namespace PirateCrew.EditorTools
                     }
                     // dbg-probe 推迟到 >125 帧：悬停气泡是 0.5s 协程（~30 帧），95 帧截会漏拍
                     int captureFrame = SessionState.GetString(OverlayKey, "") == "dbg-probe" ? 125 : 95;
-                    if (EditorApplication.isPlaying && Time.frameCount > captureFrame)
+                    // 像素比例走查：脚本走完后记下帧，再等 25 帧（开合动效落定）就截——倒计时卡只有
+                    // 15 秒，低帧率下死等第 95 帧会错过它。
+                    if (pixelWalkthrough && SessionState.GetInt(SettledFrameKey, -1) < 0
+                        && ForwardScriptSettled(overlayName))
+                        SessionState.SetInt(SettledFrameKey, Time.frameCount);
+                    int settledAt = SessionState.GetInt(SettledFrameKey, -1);
+                    bool frameReached = pixelWalkthrough
+                        ? settledAt >= 0 && Time.frameCount - settledAt >= 25
+                        : Time.frameCount > captureFrame;
+                    if (EditorApplication.isPlaying && frameReached)
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(path));
                         // 调试面板树转储（dbg-* 时面板已建好——分帧构建是点击后下一帧才落）
@@ -395,17 +603,22 @@ namespace PirateCrew.EditorTools
                     }
                     break;
                 case 3:
-                    if (SessionState.GetInt(WaitKey, 0) > 20)
-                    {
-                        Debug.Log("[UiPixelScreenCapture] 截图完成：" + path);
-                        EditorApplication.isPlaying = false;
-                        SessionState.SetInt(StateKey, 4);
-                        SessionState.SetInt(WaitKey, 0);
-                    }
-                    else
+                    if (SessionState.GetInt(WaitKey, 0) <= 20)
                     {
                         SessionState.SetInt(WaitKey, SessionState.GetInt(WaitKey, 0) + 1);
+                        break;
                     }
+
+                    // 像素比例走查：截图落盘后按原路还原档位与设置槽，核对完才退 Play。
+                    string finished = SessionState.GetString(OverlayKey, "");
+                    if (!StepPixelScaleScript(finished, restore: true))
+                        break;
+                    VerifyPixelScaleRestored(finished);
+
+                    Debug.Log("[UiPixelScreenCapture] 截图完成：" + path);
+                    EditorApplication.isPlaying = false;
+                    SessionState.SetInt(StateKey, 4);
+                    SessionState.SetInt(WaitKey, 0);
                     break;
                 case 4:
                     if (!EditorApplication.isPlaying && SessionState.GetInt(WaitKey, 0) > 5)
