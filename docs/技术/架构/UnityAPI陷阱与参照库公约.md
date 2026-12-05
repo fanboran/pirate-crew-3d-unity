@@ -214,7 +214,7 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 | `aseprite-ref` | Aseprite 源码：UI 观感权威（dark 主题、widgets 声明、en.ini） | `EULA.txt`（终端用户许可，非开源许可） | <https://github.com/aseprite/aseprite>；入库的 `theme.xml` / `sheet.png` 另按 `Assets/Art/Sprites/UI/Aseprite/LICENSE.txt` 登记 |
 | `pixel-render-ref` | 3D 像素风渲染视频的下载件、转写、抽帧、字幕 | 无许可文件，许可未核 | 清单见该目录 `MANIFEST.md`；结论在 [3D像素渲染视频整合](../渲染/调研/3D像素渲染视频整合.md) |
 | `shadertoy` | Shadertoy 存档与分级页 | 无许可文件，许可未核 | 分级见 [Shadertoy分级特征](../渲染/调研/Shadertoy分级特征.md) |
-| `crystal-ref` | 宝石参考帧、转写与模型 | 无许可文件，许可未核 | `PixelCrystalCommon.hlsl` 与 `tools/blender/scene/crystal/` 的参照 |
+| `crystal-ref` | 宝石参考帧、转写与模型 | 无许可文件，许可未核 | `PixelCrystal.shader` / `CrystalIslandAssetBaker` 与 `tools/blender/scene/crystal/` 的参照 |
 | `terraria-ref` | Terraria 界面贴图参照 | 无许可文件，许可未核 | 见 [UI 像素参照](../../images/ui-pixel-ref/README.md) |
 | `font-ref` | 字体源（Fusion Pixel Font 等） | `OFL.txt` 只点名 Fusion Pixel Font；同目录 `zpix.ttf` 的许可未核 | 现无入库文件引用 |
 | `swf-decompile/` + `tools/` | game.swf、levels_all.json、ffdec 反编译器 | 无许可文件，许可未核 | Flash 原版逆向材料与工具链，逆向文档的原始依据 |
