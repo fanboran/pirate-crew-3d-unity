@@ -25,8 +25,7 @@ namespace PirateCrew.Rendering.PostLine
     /// （<c>_RingThreshold/_RingStrength</c>，幅度随光滑度）；
     /// 屏后描边趟吃边缘光三盏方向灯（<c>_RimLightDirs/_RimLightColors/_RimLightCount</c>，
     /// 方向按相机算——相机可以转，灯跟着相机；出光判据按参照库 RimLight.hlsl）。
-    /// 三段环境 / 掠射环 / 灯的方向与颜色没有参照库出处，是本仓自定常数（要调的做成
-    /// public static 字段）。
+    /// 三段环境 / 掠射环 / 灯的方向与颜色没有参照库出处，是本仓自定常数。
     /// <see cref="PushAmbient"/> 的 <c>_GlobalAmbientColor</c> 保留不动：shader 在三段全 0
     /// （没人下发）时才回退它，两条下发并存不冲突。
     /// </summary>
@@ -53,13 +52,13 @@ namespace PirateCrew.Rendering.PostLine
         /// <summary>投影方向（指向云层；参照 DayNightCycleManager 的 cloudShadowDirection 默认值）。</summary>
         static readonly Vector3 CloudLightDirection = new Vector3(0.2f, -1f, 0.2f).normalized;
 
-        // ---- ToonLit / 描边趟的扩展着色族（三段环境 / 掠射亮环 / 边缘光；本仓自定，要调的放 public static）----
+        // ---- ToonLit / 描边趟的扩展着色族（三段环境 / 掠射亮环 / 边缘光；本仓自定常数）----
 
         /// <summary>掠射亮环起点：1 - N·V 超过它才进最外圈亮环（幅度随光滑度，哑光面无环）。</summary>
-        public static float RingThreshold = 0.7f;
+        const float RingThreshold = 0.7f;
 
         /// <summary>掠射亮环幅度。</summary>
-        public static float RingStrength = 1.0f;
+        const float RingStrength = 1.0f;
 
         /// <summary>边缘光方向灯盏数（shader 循环上限取 min(本值, RenderGlobals.RimLightCapacity)）。</summary>
         const int RimLightCount = 3;
@@ -71,7 +70,7 @@ namespace PirateCrew.Rendering.PostLine
         /// 朝下的面 = 档位色 × 地色配比（更暗）。档位色恰好等于参照库中间色时，三段与参照库逐值相同。
         /// 配比作用在档位色的 sRGB 分量上（比在线性域乘更温和：暖色档位不会被强行拉成蓝的）。
         /// </summary>
-        public static bool TriAmbientSplit = false;
+        static readonly bool TriAmbientSplit = false;
 
         static readonly Vector3 TriSkyRatio = new Vector3(0.55f / 0.45f, 0.65f / 0.46f, 0.85f / 0.55f);
         static readonly Vector3 TriGroundRatio = new Vector3(0.22f / 0.45f, 0.20f / 0.46f, 0.18f / 0.55f);
@@ -95,13 +94,57 @@ namespace PirateCrew.Rendering.PostLine
         static bool s_LoadTried;
         static bool s_WarnedMissing;
 
+        /// <summary>纯常量全局是否已下发（云影十项 / 掠射环两项 / 边缘光灯色）。</summary>
+        static bool s_ConstantGlobalsPushed;
+
+        /// <summary>上次解析相机所依据的 rig（rig 不变就复用相机引用）。</summary>
+        static Pixelart.PixelartCameraRig s_CameraRig;
+        static Camera s_Camera;
+
         /// <summary>每帧下发（由 <see cref="PostLineRendererFeature"/> 在录制命令缓冲时调用）。</summary>
         public static void Push(CommandBuffer cmd)
         {
+            PushConstantGlobals();
             PushAmbient(cmd);
             PushTriAmbient(cmd);
             PushRingAndRimLights(cmd);
-            PushCloudShadows(cmd);
+        }
+
+        /// <summary>
+        /// 纯常量全局只在首次下发：云影十项（CloudSeaWeather 需要每帧重推时走
+        /// <see cref="PushCloudShadowGlobals"/>）、掠射环两项、边缘光灯色数组。
+        /// </summary>
+        static void PushConstantGlobals()
+        {
+            if (s_ConstantGlobalsPushed)
+                return;
+            s_ConstantGlobalsPushed = true;
+
+            for (int i = 0; i < RimLightCount; i++)
+            {
+                Color linear = RimLightColors[i].linear;
+                s_RimLightColorVectors[i] = new Vector4(linear.r, linear.g, linear.b, 1f);
+            }
+            Shader.SetGlobalVectorArray(RenderGlobals.RimLightColorsId, s_RimLightColorVectors);
+            Shader.SetGlobalFloat(RenderGlobals.RingThresholdId, RingThreshold);
+            Shader.SetGlobalFloat(RenderGlobals.RingStrengthId, RingStrength);
+
+            EnsureCloudNoise();
+            if (s_CloudNoise != null)
+                Shader.SetGlobalTexture(RenderGlobals.CloudNoiseId, s_CloudNoise);
+
+            Shader.SetGlobalFloat(RenderGlobals.CloudScaleId, CloudScale);
+            Shader.SetGlobalFloat(RenderGlobals.CloudWorldYId, CloudWorldY);
+            Shader.SetGlobalFloat(RenderGlobals.CloudSpeedId, CloudSpeed);
+            Shader.SetGlobalFloat(RenderGlobals.CloudContrastId, CloudContrast);
+            Shader.SetGlobalFloat(RenderGlobals.CloudThresholdId, CloudThreshold);
+            Shader.SetGlobalFloat(RenderGlobals.CloudShadowMinId, CloudShadowMin);
+            Shader.SetGlobalFloat(RenderGlobals.CloudDivergeAngleId, CloudDivergeAngle);
+            Shader.SetGlobalFloat(RenderGlobals.CloudPowerId, CloudPower);
+            Shader.SetGlobalVector(RenderGlobals.CloudDirectionId,
+                new Vector4(CloudDirection.x, CloudDirection.y, 0f, 0f));
+            Shader.SetGlobalVector(RenderGlobals.CloudLightDirectionId,
+                new Vector4(CloudLightDirection.x, CloudLightDirection.y, CloudLightDirection.z, 0f));
         }
 
         /// <summary>
@@ -163,12 +206,7 @@ namespace PirateCrew.Rendering.PostLine
         /// </summary>
         static void PushRingAndRimLights(CommandBuffer cmd)
         {
-            cmd.SetGlobalFloat(RenderGlobals.RingThresholdId, RingThreshold);
-            cmd.SetGlobalFloat(RenderGlobals.RingStrengthId, RingStrength);
-
-            Camera cam = RenderGlobals.ActiveRig != null
-                ? RenderGlobals.ActiveRig.GetComponent<Camera>()
-                : null;
+            Camera cam = ActiveCamera();
             if (cam == null)
             {
                 cmd.SetGlobalFloat(RenderGlobals.RimLightCountId, 0);
@@ -183,50 +221,40 @@ namespace PirateCrew.Rendering.PostLine
             Vector3 topDir = (0.94f * up + 0.34f * forward).normalized;
 
             for (int i = 0; i < s_RimLightDirs.Length; i++)
-            {
                 s_RimLightDirs[i] = Vector4.zero;
-                s_RimLightColorVectors[i] = Vector4.zero;
-            }
             s_RimLightDirs[0] = new Vector4(frontDir.x, frontDir.y, frontDir.z, 0f);
             s_RimLightDirs[1] = new Vector4(backDir.x, backDir.y, backDir.z, 0f);
             s_RimLightDirs[2] = new Vector4(topDir.x, topDir.y, topDir.z, 0f);
-            for (int i = 0; i < RimLightCount; i++)
-            {
-                Color linear = RimLightColors[i].linear;
-                s_RimLightColorVectors[i] = new Vector4(linear.r, linear.g, linear.b, 1f);
-            }
 
             cmd.SetGlobalVectorArray(RenderGlobals.RimLightDirsId, s_RimLightDirs);
-            cmd.SetGlobalVectorArray(RenderGlobals.RimLightColorsId, s_RimLightColorVectors);
             cmd.SetGlobalFloat(RenderGlobals.RimLightCountId, RimLightCount);
         }
 
-        static void PushCloudShadows(CommandBuffer cmd)
+        /// <summary>当前 rig 的相机；rig 不变就复用上次的 GetComponent 结果。</summary>
+        static Camera ActiveCamera()
         {
-            EnsureCloudNoise();
-            if (s_CloudNoise != null)
-                cmd.SetGlobalTexture(RenderGlobals.CloudNoiseId, s_CloudNoise);
+            Pixelart.PixelartCameraRig rig = RenderGlobals.ActiveRig;
+            if (rig == null)
+            {
+                s_CameraRig = null;
+                s_Camera = null;
+                return null;
+            }
 
-            cmd.SetGlobalFloat(RenderGlobals.CloudScaleId, CloudScale);
-            cmd.SetGlobalFloat(RenderGlobals.CloudWorldYId, CloudWorldY);
-            cmd.SetGlobalFloat(RenderGlobals.CloudSpeedId, CloudSpeed);
-            cmd.SetGlobalFloat(RenderGlobals.CloudContrastId, CloudContrast);
-            cmd.SetGlobalFloat(RenderGlobals.CloudThresholdId, CloudThreshold);
-            cmd.SetGlobalFloat(RenderGlobals.CloudShadowMinId, CloudShadowMin);
-            cmd.SetGlobalFloat(RenderGlobals.CloudDivergeAngleId, CloudDivergeAngle);
-            cmd.SetGlobalFloat(RenderGlobals.CloudPowerId, CloudPower);
-            cmd.SetGlobalVector(RenderGlobals.CloudDirectionId,
-                new Vector4(CloudDirection.x, CloudDirection.y, 0f, 0f));
-            cmd.SetGlobalVector(RenderGlobals.CloudLightDirectionId,
-                new Vector4(CloudLightDirection.x, CloudLightDirection.y, CloudLightDirection.z, 0f));
+            if (rig != s_CameraRig || s_Camera == null)
+            {
+                s_CameraRig = rig;
+                s_Camera = rig.GetComponent<Camera>();
+            }
+            return s_Camera;
         }
 
         /// <summary>
-        /// **CPU 侧立即下发同一组云影常量**（不经 CommandBuffer）。Cmd 版只在 PostLine 的
-        /// 渲染趟里录一次，而水面 ocean shader 也读这套全局（参照库同式云影）——
+        /// **CPU 侧立即下发同一组云影常量**（不经 CommandBuffer）。<see cref="Push"/> 只在首次
+        /// 下发常量，而水面 ocean shader 也读这套全局（参照库同式云影）——
         /// 由 <see cref="SceneArt.CloudSea.CloudSeaWeather"/> 每帧补推，保证水面与
         /// 地面云影同一张噪声图、同一组阈值/尺度。
-        /// 数值与 <see cref="PushCloudShadows"/> 共用上面的常量，不另立一套。
+        /// 数值与 <see cref="PushConstantGlobals"/> 共用上面的常量，不另立一套。
         /// </summary>
         public static void PushCloudShadowGlobals()
         {

@@ -75,7 +75,12 @@ namespace PirateCrew.Rendering.Pixelart
         int _residualX;
         int _residualY;
         bool _exactScale = true;
-        string _loggedMappingKey;
+
+        // 上次打日志时的映射（逐项比对，未变化就不拼日志字符串）。
+        int _loggedScreenWidth = -1;
+        int _loggedScreenHeight = -1;
+        int _loggedScale = -1;
+        int _loggedZoomBucket = int.MinValue;
 
         // 主相机被本组件改掉的设置（OnDisable 还原）。
         bool _savedPostProcessing;
@@ -317,10 +322,14 @@ namespace PirateCrew.Rendering.Pixelart
         {
             float zoom = PixelartZoom.Current;
             int zoomBucket = Mathf.RoundToInt(zoom * 20f);   // 0.05 一档：平滑缩放时不成串刷屏
-            string key = _screenWidth + "x" + _screenHeight + "@" + _chosenScale + "z" + zoomBucket;
-            if (key == _loggedMappingKey)
+            if (_screenWidth == _loggedScreenWidth && _screenHeight == _loggedScreenHeight
+                && _chosenScale == _loggedScale && zoomBucket == _loggedZoomBucket)
                 return;
-            _loggedMappingKey = key;
+
+            _loggedScreenWidth = _screenWidth;
+            _loggedScreenHeight = _screenHeight;
+            _loggedScale = _chosenScale;
+            _loggedZoomBucket = zoomBucket;
 
             string line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "[PixelartCameraRig] 像素网格：屏幕 {0}×{1} → 放大 {2}× → 艺术画布 {3}×{4}"
@@ -439,12 +448,18 @@ namespace PirateCrew.Rendering.Pixelart
             return value is int index ? index : -1;
         }
 
-        /// <summary>下发与尺寸相关的全局量（尺寸变化时调一次）。</summary>
+        /// <summary>下发画布尺寸相关的全局量（画布尺寸变化时调一次）。</summary>
         void PushSizeGlobals()
         {
             Shader.SetGlobalFloat(RenderGlobals.RTHeightId, RenderHeight);
             Shader.SetGlobalFloat(RenderGlobals.RTWidthId, RenderWidth);
             Shader.SetGlobalFloat(RenderGlobals.UnitSizeId, UnitSize);
+            PushPerFrameGlobals();
+        }
+
+        /// <summary>下发逐帧可能变化的量（档位与滚轮缩放；每帧调）。</summary>
+        void PushPerFrameGlobals()
+        {
             Shader.SetGlobalFloat(RenderGlobals.SamplingScaleId, _chosenScale);
             Shader.SetGlobalFloat(RenderGlobals.PixelartZoomId, PixelartZoom.Current);
         }
@@ -486,7 +501,7 @@ namespace PirateCrew.Rendering.Pixelart
             Shader.SetGlobalVector(RenderGlobals.LightDirId, new Vector4(lightDir.x, lightDir.y, lightDir.z, 0f));
             Shader.SetGlobalVector(RenderGlobals.LightColorId, ToLinear(lightColor));
 
-            PushSizeGlobals();
+            PushPerFrameGlobals();
             LogPushedValuesOnce(lightDir, lightColor, ambient);
         }
 
