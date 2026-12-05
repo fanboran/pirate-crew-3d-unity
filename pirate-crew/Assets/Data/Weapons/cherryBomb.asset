@@ -25,5 +25,5 @@ MonoBehaviour:
   explosionMaxDamage: 40
   limitedToTurn: 1
   dragRange: 130
-  remark: "\u9759\u6001\u9006\u5411 \xA75.2\uFF1A\u63A5\u89E6\u5373\u7206\uFF1B\xA75.1
+  remark: "\u672C\u5DE5\u7A0B\u8BBE\u8BA1\u503C\uFF1A\u63A5\u89E6\u5373\u7206\uFF1B\xA75.1
     \u901F\u5EA6\u4E0A\u9650 20\uFF1B\u6700\u5F31\u7684\u65B0\u624B\u6B66\u5668\u3002"

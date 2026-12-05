@@ -84,8 +84,8 @@ namespace PirateCrew.Battle.Tests
             Assert.IsTrue(p.UsesGravity);
             Assert.AreEqual(StandardBombRules.Weight, p.GravityScale, 1e-6f);
 
-            // 弹弓上限 = 角色自抛同限
-            Assert.AreEqual(StandardBombRules.TwangMax, p.TwangMax, 1e-6f);
+            // 初速上限 = 米制满力初速（StandardThrowRules 单一真源）
+            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed, p.TwangMax, 1e-6f);
         }
 
         // ------------------------------------------------------------------

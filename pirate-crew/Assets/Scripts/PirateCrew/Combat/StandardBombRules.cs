@@ -35,11 +35,6 @@ namespace PirateCrew.Combat
         public static float ExplosionMaxDamage => BalanceConfig.Defaults.StandardBombDamage;
 
         /// <summary>
-
-        /// <summary>弹弓最大初速：与角色自抛同限（<see cref="BalanceConfig.Defaults.DefaultTwangMax"/>）。</summary>
-        public static float TwangMax => BalanceConfig.Defaults.DefaultTwangMax;
-
-        /// <summary>
         /// 引爆方式：接触即爆 <b>或</b> 静止即爆（落地/静止爆炸，二 Trigger 并列、任一满足即引爆）。
         /// 判定走 <c>ProjectileTriggerRules.ShouldDetonateThisFrame</c> 既有桥，不另写判定。
         /// 全限定写法：本命名空间里有同名的旧 <c>Combat.WeaponTrigger</c> 枚举（非 Flags），
