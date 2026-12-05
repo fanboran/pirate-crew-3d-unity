@@ -17,15 +17,15 @@
 | 设计格（theme.xml 的数字） | 1 格 | Aseprite 主题的设计单位；`theme.xml` 根 `screenscaling="2" uiscaling="1"` |
 | 贴图像素 | 1 贴图像素 = 1 设计格 | `sheet.png` 是 1x 设计格图集，直切不缩放（`BeveledPixelSpriteBuilder.BakeAsePart`） |
 | 画布像素 | 1 画布像素 = 1 设计格 | ×1 终局：`AseLayout.Px()` 恒等；`UiSkin.Px.Unit = 1` |
-| 屏幕像素 | 1 画布像素 = `Unit` 屏幕像素（默认 2） | 画布 `ConstantPixelSize`、`scaleFactor = PixelSkin.Unit = 2`；画布尺寸 = 屏幕 ÷ 2 |
+| 屏幕像素 | 1 画布像素 = `Unit` 屏幕像素（默认 2） | 画布 `ConstantPixelSize`、`scaleFactor = PixelSkin.Unit = 2`；画布尺寸 = 屏幕 ÷ `Unit` |
 
 **换算链**：theme 数字 →（×1）→ 贴图像素 →（×1）→ 画布像素 →（×`Unit`，默认 2）→ 屏幕像素。
-1080p 下画布 = 960×540；高分屏由自动档按屏幕高解析（1620p→3、2160p→4），
-手动档只有 2×（`PixelScaleStore.IsSelectable`）——3×/4× 在 1080p 会把画布缩到面板装不下。
+1080p、2× 下画布 = 960×540；画布尺寸 = 屏幕尺寸 ÷ 显示倍数，显示倍数的档位规则以 `PixelScaleStore` 为准。
+在 1080p 这类屏高下把显示倍数调到 3× / 4×，画布会矮于 540，现有面板装不下。
 
-**档位真源**：`PixelScaleStore`（档语义与可选域）+ `PixelScaleService`（运行期应用，遍历全部
-`CanvasScaler` 写 `scaleFactor`）。`PixelSkin.Unit = 2` 只是**出厂值**（装配器写进场景画布），
-启动读档与设置页改档由服务覆盖；渲染侧读 `PixelScaleState.Unit`。
+**档位真源**：`PixelScaleStore` + `PixelScaleService`（运行期应用，遍历全部 `CanvasScaler` 写
+`scaleFactor`）。`PixelSkin.Unit = 2` 只是**出厂值**（装配器写进场景画布），运行期由服务覆写；
+渲染侧读 `PixelScaleState.Unit`。
 
 **与 3D 艺术像素的关系**：默认档下是**同一套像素尺寸**——像素化 rig 的艺术画布 = 屏幕 ÷ `pixelScale`
 （`PixelartCameraRig` 对齐 `PixelScaleState.Unit`），与 UI 画布同为 960×540；`TopViewFraming` 的

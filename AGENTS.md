@@ -8,7 +8,7 @@
 - 视觉改动的验收产物直接嵌在对话里（GIF / 对比图用 `![](file:///F:/...)`），不要只给路径；改完先出图给创始人看，再补验证；作废的抓帧、旧版 GIF 当场删。
 - 耗时的活先说一声、放后台：烘场景 / 出包 / 全套测试都是分钟级命令，跑之前跟用户说一句，并用后台执行，别让他对着卡住的终端等；能靠读文件或秒级指令回答的问题就别跑费事的命令；等无头任务用后台完成通知，避免 `sleep` 轮询。
 - 场景/环境建模走 Blender——场景资产由 Blender 无头管线建模后导入（`tools/blender/scene/`，FBX 入 `Assets/Art/Models/SceneKit/`）。
-- 应用图标也已走 Blender 管线（`tools/blender/icon/`）。
+- 应用图标走海报流水线的「红色单位头像」档：`PosterCapture.CaptureRedUnitHeadless` 出图 → `tools/poster/unit_icon.py` 写回 `pirate-crew/Assets/Art/Textures/AppIcon.png`（口径见 [docs/技术/渲染/海报流水线.md](docs/技术/渲染/海报流水线.md)）；`tools/blender/icon/` 是备用管线。
 - 被文档引用的图与档案包入库到 `docs/images/`。
 - 渲染管线：**等距像素卡通**，唯一渲染路径 = **PostLine**（屏后描边线；CellShade 线已退役并删除，口径见 [docs/技术/渲染/管线/渲染管线.md](docs/技术/渲染/管线/渲染管线.md)）；新写的物体 shader 一律自带标准前向通道（`UniversalForward`）；3D 物理用内置 PhysX，寻路用 AI Navigation 包（NavMesh）。
 - 任务描述不清或与架构原则冲突时主动提问，不做危险假设。
@@ -67,7 +67,7 @@
 - 一个任务 = 一个 worktree = 一个分支；多 subagent 并行时天然文件域隔离，比口头约定文件域更可靠。
 - 任务收官（已合并/已废弃）后 `git worktree remove temp/<目录名>` 清理，别让 temp/ 堆尸体。
 - worktree 是完整检出：Unity 首次打开会各自重新导入 Library（分钟级）；Library 锁按目录隔离，不同 worktree 可各跑一个 Unity，但同一 worktree 内仍一次只能一个 Unity 进程。
-- 在 worktree 里跑无头验证台必须显式指工程根：`external/harness/run.sh` 加`-p:ProjectRoot=<worktree绝对路径>/pirate-crew`。
+- 在 worktree 里跑无头验证台必须显式指工程根：`external/harness/run.sh` 加`-p:ProjectRoot=<worktree绝对路径>/pirate-crew`（经 `run.sh harness` 调用时会自动回退到主检出的验证台并补上这个参数）。
 
 ### 文档写作规范
 
@@ -108,7 +108,7 @@
 | **改 UI（组件/排版/列表/对话框）前查口径** | `pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`（**Aseprite 参考库 = UI 唯一权威**；量测与署名见 [docs/images/ui-pixel-ref/README.md](docs/images/ui-pixel-ref/README.md)）；复刻承载三层与调试面板见 [架构总览 §8.1](docs/技术/架构/架构总览.md)（对话框声明原封拷贝在 `pirate-crew/Assets/Resources/AseWidgets/`，`AseDialogLoader` 装载） |
 | 查玩法数值的历史记录（公式/武器表/回合规则/AI 伪代码） | [docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md](docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md)（2D 原版 Flash 逆向，**已归档**：只作玩法数值与关卡灵感，不再是设计依据） |
 | 加跨模块事件 / 查事件契约 | [docs/技术/架构/EventBus事件契约.md](docs/技术/架构/EventBus事件契约.md)（事件名与载荷登记表） |
-| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **七步装配链** / 改前必跑转储比对） |
+| **改 Battle 场景 / 装配链前必读** | [pirate-crew/Assets/Scenes/README.md](pirate-crew/Assets/Scenes/README.md)（**折叠态契约** / **六步装配链** / 改前必跑转储比对） |
 | **做 / 翻新一张关卡场景（质量样板 = 云端漫步）** | [docs/项目/关卡制作.md](docs/项目/关卡制作.md)（六阶段流程 / 契约速查 / 像素管线下的美术硬约束 / 质量标尺 / 已定裁决 / 按症状查坑 / 出图工具） |
 | **做 / 改 Steam 商店图（胶囊/标题/海报场景）** | [docs/技术/渲染/海报流水线.md](docs/技术/渲染/海报流水线.md)（摄影场景系统 / 3D 字骨标题铁律 / 六档口径 / 命令与避坑；成品在 `docs/images/poster/`） |
 | **开始把游戏做成完整版（下一阶段任务书）** | [docs/项目/交接/完整版迭代.md](docs/项目/交接/完整版迭代.md)（创始人的目标与约束 / 游戏设定的第一手速写 / 设计空缺 / 起手顺序） |

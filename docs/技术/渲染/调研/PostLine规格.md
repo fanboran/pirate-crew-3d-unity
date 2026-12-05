@@ -735,7 +735,7 @@ README 自述（`R/README.md:412-424`）：
 |---|---|
 | `pirate-crew/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PostLineInstaller` 是改该列表的入口） |
 | `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs` | 单相机 + PostLine 渲染器 index（相机装配器只装配 PostLine） |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`），HLSL 侧对应 `RenderGlobals.hlsl` |
+| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`）；HLSL 侧没有对应的契约头，由 `Assets/Tests/Rendering/RenderGlobalsContractTests.cs` 扫 `Resources/PixelartShaders/` 的 shader 源守护 |
 | 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；存量材质以 ToonLit 为本体、由烘焙器与配方同步工具直接落盘；运行时现做的材质（`AmbientLibrary` / `CloudSeaLife` / 弹道等）由工厂直接建 ToonLit 材质，**没有运行时换装环节** |
 | `pirate-crew/Assets/Tests/Rendering/` | 纯函数测试：色带量化（GLSLmod/梯度带）、z_thresh 公式、snap 换算、2:1 换算表（§8.3 数值可作断言） |
 | 文档 | `渲染管线.md` §4 增补 PostLine 分支一行索引；本档从「提案」转正时在文首去标注 |

@@ -11,7 +11,7 @@
   - **文件路径**（`F:/Unity/2022.3.62f1c1/…` 或 `F:\Unity\2022.3.62f1c1\…`，目录不存在）→ 全部改为
     `2022.3.62f1`，共 10 个活文件：CI `ci.yml`、[UnityAPI陷阱与参照库公约](../../../技术/架构/UnityAPI陷阱与参照库公约.md)、
     [重构迁移报告](../../重构迁移报告.md)、[构建与发布手册](../../构建与发布手册.md)、
-    [运行期查找清退报告](../../审计/运行期查找清退报告.md)、`Assets/Pixelart/README.md`、
+    [运行期查找清退报告](../../审计/归档/运行期查找清退报告.md)、`Assets/Pixelart/README.md`、
     Editor 脚本 `BuildScript` / `TextSampleBuilder` / `SceneLookupAudit`、[海面.md](../../../技术/渲染/管线/海面.md)。
   - **版本号语义**（Unity 官方版本字符串本身确实以 `c1` 结尾）→ **保留不改**：
     `ProjectSettings/ProjectVersion.txt`（Unity 真源）、CI `UNITY_VERSION`、Hub 安装指引文案等。

@@ -11,7 +11,7 @@
 
 | 子目录 | 装什么 | 谁产出 |
 | --- | --- | --- |
-| `Materials/` | 像素场景的物体材质（`.mat`）。全部以 `PirateCrew/PostLineToonLit` 为本体，色带/抖动/影调/边缘光/描边优先级由 `PixelartMaterialFactory` 的配方写入 | 编辑器装配器与配方同步工具 |
+| `Materials/` | 像素场景的物体材质（`.mat`）。以 `PirateCrew/PostLineToonLit` 为本体，色带/抖动/影调/边缘光/描边优先级由 `PixelartMaterialFactory` 的配方写入；例外是两张机械示范海面材质——`MechDemo_SeaSurface.mat`（`PirateCrew/CloudSea/CloudSeaClearWater`）与 `MechDemo_SeaDeepFlat.mat`（URP Unlit） | 编辑器装配器与配方同步工具 |
 | `Editor/` | **编辑器专用脚本**（`Assembly-CSharp-Editor`，不进播放器）：`PixelartStageKit`（材质、太阳、环境、相机的共用件）、各场景搭建器、`PostLineInstaller`（渲染器与管线材质安装）、`PixelartScenesRebuild`（角色与像素场景全量重烘） | 手写 |
 
 **渲染器与管线材质不在这里**：屏后描边渲染器资产是 `Assets/Settings/URP/PostLine_Renderer.asset`，
@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | 运行时 C#（相机装配 / 材质配方 / 取景表 / 换算） | `Assets/Scripts/PirateCrew/Rendering/Pixelart/` | 属于 `PirateCrew.Rendering` 程序集；挪出该目录会掉进 `Assembly-CSharp`，而 `PirateCrew.Gameplay` 是按程序集名引用它的 |
 | 屏后描边链（四趟后处理 / 环境下发 / 物体编号） | `Assets/Scripts/PirateCrew/Rendering/PostLine/` | 同上 |
-| 渲染名字契约（shader 名 / 全局名 / 材质属性名 / 渲染器名） | `Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` + `Assets/Resources/PixelartShaders/RenderGlobals.hlsl` | 字面量只允许出现一次；两文件逐名对应，由契约测试守护 |
+| 渲染名字契约（shader 名 / 全局名 / 材质属性名 / 渲染器名） | `Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 字面量只允许出现一次；`Assets/Tests/Rendering/RenderGlobalsContractTests.cs` 扫 `Assets/Resources/PixelartShaders/` 下全部 shader 源，C# 侧拼错或 shader 侧改名当场红 |
 | shader | `Assets/Resources/PixelartShaders/` | 由 Resources 持有、经 `PixelartShaders` 取用——只靠 `Shader.Find` 的 shader 在播放器里会被构建剥离 |
 | 像素场景 | `Assets/Scenes/Pixelart/` | Unity 场景必须在 `Assets/Scenes/` 的二级目录下；固定场景名在 `Core/SceneNames`，关卡试点场景名与进 Build Settings 的名单由取景表 `PixelartLevelScene` 派生（`Editor/Build/BuildScenes` 只是转手） |
 | 出图入口 | `Assets/Editor/BattleHudScreenshot.cs`（`CaptureHeadless`） | 与战斗 HUD 出图同一条链；必须带图形跑，`-nographics` 不编译 shader |
@@ -33,9 +33,9 @@
 
 | 想找什么 | 单一来源 |
 | --- | --- |
-| 像素档位（一个艺术像素占几个屏幕像素）、俯角/方位、可见米数梯子 | `PixelartPilotScene`（`PixelScale` / `PitchDegrees` / `AzimuthDegrees` / `Wide|Mid|CloseVisibleMeters`）。**俯角也是游戏内相机的来源**：`BattleCameraController.OrthoPitchDegrees` 直接引用 `PitchDegrees`（30°） |
-| 档位夹取、步进、可见米数 ↔ 每像素世界尺寸的换算 | `PixelScaleContract`（纯函数，无头验证台可直接跑） |
-| 关卡试点的场景名 / 构图中心 / 可见米数 | `PixelartLevelScene`（一行一个场景：可玩关 1–99 归 `Kind.Playable`、美术试点 201–299 归 `Kind.ArtPilot`；装配器与出图脚本共用，含 `ShotPrefix` 与 `CameraDistanceFor`） |
+| 像素档位（一个艺术像素占几个屏幕像素）、俯角/方位 | `PixelartPilotScene`（`PixelScale` / `PitchDegrees` / `AzimuthDegrees`）。**俯角也是游戏内相机的来源**：`CameraFraming.BasePitchDegrees` 直接引用 `PitchDegrees`，`BattleCameraDriver` 的基准俯角取自它 |
+| 基准可见米数、裁切放大档位（上下限 / 步进 / 平滑）、可见米数 ↔ 每像素世界尺寸的换算 | `PixelScaleContract`（纯函数，无头验证台可直接跑） |
+| 关卡试点的场景名 / 构图中心 / 方位角 | `PixelartLevelScene`（一行一个场景：可玩关 1–99 归 `Kind.Playable`、美术试点 201–299 归 `Kind.ArtPilot`；装配器与出图脚本共用，含 `ShotPrefix` 与 `CameraDistanceFor`） |
 | 画布尺寸、相机装配、缓冲分配 | `PixelartCameraRig` |
 | 全局名、材质属性名、shader 名、渲染器名 | `RenderGlobals`（**唯一登记处**，别在别处写字面量） |
 | 后处理四趟的顺序与产物 | `PostLineRendererFeature`（降采 → 描边 → 合成 → 锐利放大） |
