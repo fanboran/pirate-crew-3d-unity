@@ -37,7 +37,6 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AAScale: 1
     - _AlgaeCoverage: 0.25
     - _AlgaeEnable: 0
     - _AlgaeLowBias: 0.5
@@ -51,23 +50,18 @@ Material:
     - _CausticThreshold: 0.5
     - _CausticWidth: 0.08
     - _Cutoff: 0.5
-    - _DitherMode: 0
     - _DitherPatternSize: 4
     - _DitherStrength: 0.21
     - _HighY: -2.2
     - _LowY: -3
-    - _MainLightLevel: 4
     - _Metallic: 0
     - _NormalEdgeLevel: -1
-    - _NormalEdgeThreshold: 1
-    - _OutlinePixels: 1
     - _PatchCoverage: 0.45
     - _PatchEnable: 0
     - _PatchScale: 0.06
     - _PebbleCell: 0.14
     - _PebbleDensity: 0.1
     - _PebbleEnable: 0
-    - _Priority: 1
     - _RippleAngle: 25
     - _RippleEnable: 0
     - _RippleSpacing: 0.5
