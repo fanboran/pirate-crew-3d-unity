@@ -19,6 +19,13 @@ namespace PirateCrew.Battle.Levels
         /// <summary>逻辑高度场的最高允许顶面（米）。超过视为数据错误（高度填错一位就会命中）。</summary>
         public const float MaxTerrainTopWorldY = 40f;
 
+        /// <summary>双方出生质心间距的【告警】阈值（米）：超过只报数，不阻断内容门禁。</summary>
+        public const float SpawnCentroidWarningDistance = 120f;
+
+        /// <summary>出生点重叠判据：角色数据 AABB 的水平全宽（左右半宽之和，米）。</summary>
+        static readonly float UnitAabbWidth =
+            LevelGeometry.PixelsToUnits(CrewCatalog.LeftExtent + CrewCatalog.RightExtent);
+
         /// <summary>单位导出符号查表集（<see cref="CrewCatalog.ExportSymbols"/> 的 Ordinal 精确匹配形态）。</summary>
         static readonly HashSet<string> ExportSymbolSet =
             new HashSet<string>(CrewCatalog.ExportSymbols, System.StringComparer.Ordinal);
@@ -44,7 +51,7 @@ namespace PirateCrew.Battle.Levels
         // 关卡资产
         // ------------------------------------------------------------------
 
-        /// <summary>一张关卡资产的问题（空 = 通过）：尺寸 / 栅格 / 站位 / 出战名单 / 武器 / 摆件。</summary>
+        /// <summary>一张关卡资产的问题（空 = 通过）：尺寸 / 栅格 / 站位 / 出生点重叠 / 出战名单 / 武器 / 摆件。</summary>
         public static List<string> Problems(LevelAssetPayload payload)
         {
             var problems = new List<string>();
@@ -137,13 +144,22 @@ namespace PirateCrew.Battle.Levels
                 problems.Add(tag + "没有出战单位");
 
             int red = 0, blue = 0;
+            float redX = 0f, redZ = 0f, blueX = 0f, blueZ = 0f;
             for (int i = 0; i < payload.units.Count; i++)
             {
                 LevelUnit unit = payload.units[i];
                 if (unit.teamIndex == 0)
+                {
                     red++;
+                    redX += unit.x;
+                    redZ += unit.z;
+                }
                 else
+                {
                     blue++;
+                    blueX += unit.x;
+                    blueZ += unit.z;
+                }
 
                 if (string.IsNullOrEmpty(unit.typeName))
                     problems.Add(tag + "单位 #" + i + " 缺 typeName");
@@ -182,8 +198,39 @@ namespace PirateCrew.Battle.Levels
                     unit.initialWeapons));
             }
 
+            // 出生点重叠：两个单位的水平 AABB 相交时开局会互相挤压/弹飞。
+            for (int i = 0; i < payload.units.Count; i++)
+            {
+                for (int j = i + 1; j < payload.units.Count; j++)
+                {
+                    LevelUnit a = payload.units[i];
+                    LevelUnit b = payload.units[j];
+                    float dx = System.Math.Abs(a.x - b.x);
+                    float dz = System.Math.Abs(a.z - b.z);
+                    if (dx < UnitAabbWidth && dz < UnitAabbWidth)
+                    {
+                        problems.Add(tag + "单位 #" + i + " (" + a.typeName + ") 与 #" + j + " (" + b.typeName
+                            + ") 出生点重叠（水平间距 " + dx + "m × " + dz + "m，角色 AABB 全宽 "
+                            + UnitAabbWidth + "m）");
+                    }
+                }
+            }
+
             if (red == 0 || blue == 0)
                 problems.Add(tag + "红队 " + red + " 人 / 蓝队 " + blue + " 人（双方都必须有人）");
+
+            // 尺度【告警】：双方出生质心间距超过阈值只报数，不阻断内容门禁。
+            if (red > 0 && blue > 0)
+            {
+                float dx = redX / red - blueX / blue;
+                float dz = redZ / red - blueZ / blue;
+                float distance = (float)System.Math.Sqrt(dx * dx + dz * dz);
+                if (distance > SpawnCentroidWarningDistance)
+                {
+                    problems.Add("【告警】" + tag + "双方出生质心间距 " + distance
+                        + "m 超过 " + SpawnCentroidWarningDistance + "m（只报数，不阻断）");
+                }
+            }
 
             problems.AddRange(WeaponProblems(tag, "空投池", payload.airdropPool));
 
@@ -197,6 +244,11 @@ namespace PirateCrew.Battle.Levels
                     problems.Add(tag + "摆件 #" + i + " 的 pieceId " + piece.pieceId + " 非法（件 id 应为正整数）");
                 if (string.IsNullOrEmpty(piece.instanceName))
                     problems.Add(tag + "摆件 #" + i + " 缺 instanceName");
+                if (piece.x < 0f || piece.x >= payload.sizeX || piece.z < 0f || piece.z >= payload.sizeZ)
+                {
+                    problems.Add(tag + "摆件 #" + i + " (pieceId " + piece.pieceId + ") 落在场外 ("
+                        + piece.x + ", " + piece.z + " 米)，场地 " + payload.sizeX + "m × " + payload.sizeZ + "m");
+                }
             }
 
             return problems;

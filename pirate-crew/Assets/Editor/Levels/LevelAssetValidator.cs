@@ -14,11 +14,11 @@ namespace PirateCrew.EditorTools
     /// 【判什么】（失败的判据一律报错；标【告警】的只报数）
     ///   ① 文件层：golden JSON 是否存在、**资产正文是否等于 golden JSON 的确定性渲染**
     ///      （这条保证"资产与文本锚点永不漂移"）；
-    ///   ② 清单层：全部资产都已登记进 <see cref="LevelCatalog"/>、无空引用、无重复 id / 关卡号；
-    ///   ③ 语义层：连通性 / 出生点落位 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
-    ///      站位是否在实心格 / 出战名单双方非空——规则体在 <see cref="LevelAssetRules"/>，
+    ///   ② 清单层：全部资产都已登记进 <see cref="LevelCatalog"/>、无空引用、assetName 与关卡号不重复；
+    ///   ③ 语义层：出生点落位与重叠 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
+    ///      站位是否在实心格 / 出战名单双方非空 / 摆位件是否在场地内——规则体在 <see cref="LevelAssetRules"/>，
     ///      与内容门禁测试（<c>Assets/Tests/Battle/LevelAssetTests.cs</c>）**共用同一份实现**；
-    ///   ④ 尺度：【告警】双方出生质心间距超 120 m（提案/待定的平衡口径，不阻断）；
+    ///   ④ 尺度：【告警】双方出生质心间距超 120 m（不阻断）；
     ///   ⑤ 套件层：<see cref="LevelSceneKitCatalog"/> 的结构自检、件 prefab 非空、
     ///      每关每个摆位件都能按「关卡号 + 件 id」解析到 prefab（套件清单只读，不在校验里重建）。
     ///
@@ -59,7 +59,7 @@ namespace PirateCrew.EditorTools
             /// <summary>硬失败项（必须修，否则不允许进包）。</summary>
             public readonly List<string> Errors = new List<string>();
 
-            /// <summary>【告警】项（提案/待定的平衡口径，不阻断）。</summary>
+            /// <summary>【告警】项（尺度告警，不阻断）。</summary>
             public readonly List<string> Warnings = new List<string>();
 
             /// <summary>一句话摘要（关卡张数 / 登记张数 / 套件数）。</summary>
@@ -84,6 +84,7 @@ namespace PirateCrew.EditorTools
             // ---- 关卡 ----
             var registeredAssetNames = new HashSet<string>();
             var seenNames = new HashSet<string>();
+            var seenLevelNumbers = new HashSet<int>();
             var payloads = new List<LevelAssetPayload>();
             string[] levelGuids = AssetDatabase.FindAssets("t:LevelDefinition", new[] { LevelsFolder });
             for (int i = 0; i < levelGuids.Length; i++)
@@ -95,6 +96,9 @@ namespace PirateCrew.EditorTools
 
                 LevelAssetPayload payload = asset.Data;
                 payloads.Add(payload);
+                if (!seenLevelNumbers.Add(payload.levelNumber))
+                    errors.Add(path + " 的关卡号与另一张关卡重复：" + payload.levelNumber);
+
                 string name = payload.assetName;
                 if (string.IsNullOrEmpty(name))
                 {
