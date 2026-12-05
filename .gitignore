@@ -23,7 +23,7 @@ external/
 __pycache__/
 
 # export/ 出图暂存目录：整目录不入库，零例外（过程截图/原始 PNG/评审画廊全本地留存）
-# 被文档引用的图与判据档案入库在 docs/images/（见 AGENTS.md「export 产物入库策略」）
+# 被文档引用的图与判据档案入库在 docs/images/（口径见 AGENTS.md「注意事项」）
 #
 # ⚠ 逐条锚定，不用不带斜杠的 `export/`：那种写法会静默吞掉任意深度的同名目录，
 #   已实际吃掉过 `tools/blender/export/`（工具源码目录，被迫改名才救回来）。

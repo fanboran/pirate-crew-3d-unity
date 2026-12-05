@@ -4,7 +4,7 @@
 > （`PosterCapture.CaptureRedUnitHeadless` + `tools/poster/unit_icon.py`）；
 > 本 Blender 管线保留为备用/重绘路径。
 
-用本机 Blender **纯程序化**渲染《军团夺宝》应用图标：低模骷髅 + 交叉骨 + 黄铜圆环徽章，
+用本机 Blender **纯程序化**渲染《跳棋乱斗》应用图标：低模骷髅 + 交叉骨 + 黄铜圆环徽章，
 深海蓝竖直渐变背景。零外部素材、零贴图文件——全部 Blender 图元 + Principled/Emission 纯色节点材质。
 
 ## 复现（一行，仓库根执行）

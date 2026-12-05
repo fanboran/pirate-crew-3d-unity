@@ -10,15 +10,20 @@
 
 **三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**：页面（含设置面板/退出确认/结算模态）由
 `Scripts/UI/UiScreenBuilder.cs` 的构建代码在**烘焙期**建成，经 `Editor/MenuScreenPrefab.cs`
-烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个 Prefab 实例，
-打开场景即见 UI（Scene/Game 窗口直接预览）。构建代码仍是唯一真相源，prefab 是派生产物：
-改 UI 后重跑生成器（ArtGate ⑨⑩ / 场景菜单）即重烘；控制器 refs 由烘焙器序列化接线。
+烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个 Prefab 实例
+（`LevelSelect` 有一处例外，见表下），打开场景即见 UI（Scene/Game 窗口直接预览）。
+构建代码仍是唯一真相源，prefab 是派生产物；控制器 refs 由烘焙器序列化接线。
+
+改 UI 后按屏重烘：主菜单用菜单 `PirateCrew/Scenes/重烘主菜单`（`SceneSetup.RebakeMainMenu`，只重建
+MainMenu 场景 + prefab，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
+`PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写）。
+整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套。
 
 | 场景 | 来源 | 内容载体 | 形态 |
 | --- | --- | --- | --- |
 | `Bootstrapper.unity` | 手摆（组合根 + 视频设置） | 场景本体（**有意不折叠**） | 2 对象 |
 | `MainMenu.unity` | `Editor/SceneSetup.cs` | `Prefabs/UI/MainMenuScreen.prefab` 实例 | 相机+ES+1 实例 |
-| `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 | 相机+ES+1 实例 |
+| `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 + 内嵌星标贴图 | 相机+ES+1 实例+3 条覆盖 |
 | `CrewManagement.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/CrewManagementScreen.prefab` 实例 | 相机+ES+1 实例 |
 | **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 六步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
 | `UIShowcase.unity` | `Editor/UiShowcaseSceneSetup.cs` | 场景本体（相机 + `UiShowcaseBoot`，页面运行时自建） | 2 |
@@ -26,6 +31,10 @@
 > Battle 数字口径（可复现）：对象数 = Prefab YAML 的 `GameObject` 块数
 > （`grep -c '^--- !u!1 &' Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab`）；
 > 根数 = 载体根 `BattleRig` Transform 的 `m_Children` 条数。
+
+`LevelSelect` 是「纯实例」的例外：星级图标是烘焙期由代码画在内存里的贴图（`UiGlyphs` 的 Star），
+存场景时内嵌成场景内的 `GlyphTex_Star` / `Glyph_Star`，Prefab 实例上留三条 `m_Sprite` 覆盖指向它——
+单独打开 `LevelSelectScreen.prefab` 看不到星标。
 
 `UIShowcase` 是**组件展示实机调试窗口**：内容刻意不折叠——场景里只有相机和一个引导件，
 页面由 `UiShowcaseBoot` 引导、`PartsGalleryPage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
@@ -58,7 +67,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 "$U" -batchmode -nographics -quit -projectPath "$P" \
   -executeMethod PirateCrew.EditorTools.BattleScenePipeline.BuildFromCommandLine -logFile -
 
-# 整条资产管线（材质/字体/音频/角色全重建 + M1/M3 场景 + 四个场景折叠）
+# 整条资产管线（材质/字体/音频/角色全重建 + M1/M3 场景 + Battle 折叠）
 "$U" -batchmode -nographics -quit -projectPath "$P" \
   -executeMethod PirateCrew.EditorTools.ArtGate.BuildAll -logFile -
 ```
@@ -73,6 +82,9 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 「整条链到此为止」——不报错，后面的步骤静默不跑。
 
 ## 三、折叠态契约（场景必须保持「纯实例」）
+
+这条契约目前只管 `Battle`（`ScenePrefabCollapse.Targets` 只有它）；菜单三屏由生成器直接产出实例态，
+没有对应门禁。
 
 折叠不是一次性动作，而是一条**要一直成立**的不变量：
 
@@ -115,10 +127,11 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 ### (b) 按关卡参数定尺寸的几何（1 个根）
 
-`Water` 的平面尺寸由 `LevelCatalog` 推出（装配时烘兜底关的尺寸），相机位置同样由竞技场尺寸推出。
-`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是常驻 `WaterSimulationDriver`
-（水模拟）的宿主——看得见的海面在运行期建（见 (c)）。运行期 `BattleController.SetupBattleEnvironment`
-再按实际关卡重配水模拟域、铺全局海面、校正远裁剪面。
+`Water` 的位置与平面尺寸在装配时按兜底关（云端漫步）烘入，每侧再外扩一圈；`Main Camera` 的出厂机位
+同样由竞技场尺寸推出。`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是常驻
+`WaterSimulationDriver`（水模拟）的宿主——看得见的海面由场景件自带、运行期建（见 (c)）。运行期
+`BattleController` 只把 `Water` 的高度设回本局水位，并按实际关卡重配水模拟域、校正远裁剪面
+（`SetupBattleEnvironment`）。
 
 ### (c) 运行时生成（场景里只有根/容器，内容不落盘）
 
@@ -129,9 +142,21 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 | `Team0_Red` / `Team1_Blue` | `BattleController.SpawnTeams` 按关卡出生表实例化单位 |
 | `BattleController` 下 | 弹体在发射时实例化 |
 
-**切分原则**（改装配脚本前先对齐这条）：Prefab 持"结构 + 相对关系 + 资产引用"；
-装配期只写"关卡参数"；运行期只造"内容"。Prefab 里**不许出现关卡数据**
-（尺寸/位置/瓦片数/小地图 arena 尺寸都不许烘进 Prefab 的序列化值）。
+**切分原则**（改装配脚本前先对齐这条）：Prefab 持"结构 + 相对关系 + 资产引用"，外加一层**出厂兜底值**；
+装配期不造内容；运行期只造"内容"（地形碰撞块、场景件、队伍，见上表）。
+
+出厂兜底值是尺寸类的序列化值，**确实在 Prefab 里**，各管各的：
+
+| `BattleRig.prefab` 里的字段 | 出厂值来源 | 运行期谁重配 |
+| --- | --- | --- |
+| `Water` 的位置 / 缩放 | 兜底关图幅 + 外扩 | XZ 与尺寸不重配；`BattleController.Start` 只把高度设回本局水位 |
+| `Main Camera` 的机位 / 远裁剪 | 兜底关图幅推出的全场档 | `BattleCameraDriver` 接管位姿并切基准档；远裁剪面由 `SetupBattleEnvironment` 按本关校正 |
+| `WaterSimulationDriver` 的域心 / 域边长 | 组件默认值，与本局图幅无关 | `SetupBattleEnvironment` 按本局图心与跨度重配，障碍掩码按本局地形实时烘 |
+| `BattleMinimap` 的 `arenaWidth` / `arenaDepth` | 布局未生效时的回落值 | Start 时按本局图幅覆盖（`ApplyLevelContext`） |
+| `AmbientDirector` 的 `arenaWidthCells` / `arenaDepthCells` | 装配期写入的兜底关瓦片数 | **不重配**：`groundPlane` 未接线，运行期吃的就是这份烘入值 |
+
+所以要守的不是"Prefab 里没有关卡数据"，而是两条：内容不许烘进 Prefab；新增按关卡变化的字段时，
+要么接上运行期重配，要么写明它只对兜底关成立。
 
 ## 五、改这个目录前先跑什么
 
