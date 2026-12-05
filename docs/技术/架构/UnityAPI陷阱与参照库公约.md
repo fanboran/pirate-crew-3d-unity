@@ -148,7 +148,10 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 
 ## 2. 参照库借鉴与许可证公约
 
-本项目策略（AGENTS.md 要求）：**只借鉴模式，不搬运代码**。已落盘参照库均为 MIT（clone 后本地核对 LICENSE 文件）。
+本项目策略（AGENTS.md 要求）：**只借鉴模式，不搬运代码**。已落盘参照库的许可**不统一**，不能一概而论：
+多数是 MIT；`fluid-ref/HPWater` 是 MPL-2.0；`aseprite-ref` 根目录是 `EULA.txt`（Aseprite 终端用户许可，
+非开源许可）；另有几个目录读不到许可文件。逐目录的许可以 §3.2 登记表为准；新克隆参照库先读它自带的
+许可文件再登记，读不到就写「许可未核」，不按上游同类项目推断。
 
 ### 2.1 允许的「借鉴模式」（安全）
 
@@ -180,27 +183,45 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 
 ### 3.1 定位与边界
 
-`external/` 是 gitignore 的工作台目录，按定位只应存放四类内容：**参照库、无头验证台母本、Flash 逆向材料、Blender 建模源文件**。
-不许跑测产物（日志、test-results、构建输出）堆积——见 3.3。
+`external/` 是 gitignore 的工作台目录，按定位只应存放四类内容：**参照库与调研素材、无头验证台母本、
+逆向材料、Blender 建模源文件**。不许跑测产物（日志、test-results）堆积；出包产物是唯一登记在案的
+例外（`external/build/`）——见 3.3。
 
 ### 3.2 现存登记
 
-| 路径 | 内容 | 上游 / 说明 |
-| --- | --- | --- |
-| `core-reference/eventbus-adammyhre` | Unity-Event-Bus | <https://github.com/adammyhre/Unity-Event-Bus>（M1 EventBus 参照） |
-| `core-reference/savesystem-shapedbyrain` | save-load-system | <https://github.com/shapedbyrainstudios/save-load-system>（M1 存档参照） |
-| `core-reference/sceneloader-mygamedevtools` | scene-loader | <https://github.com/mygamedevtools/scene-loader>（M1 场景流转参照） |
-| `core-reference/scenetransition-lightgive` | TransitionManager | <https://github.com/LightGive/TransitionManager>（M1 场景切换参照） |
-| `m2-combat-reference/angry-birds-slingshot` | 弹弓状态机+预测线 | <https://github.com/dgkanatsios/AngryBirdsStyleGame> |
-| `m2-combat-reference/trajectory-dots` | 点阵抛物线轨迹 | <https://github.com/herbou/Tuto_DrawTrajectory> |
-| `m2-combat-reference/urp-outlines` | URP 屏幕空间描边 | <https://github.com/Robinseibold/Unity-URP-Outlines> |
-| `m2-combat-reference/rts-camera-cinemachine` | RTS 相机（Cinemachine） | <https://github.com/Nickk888SAMP/RTSCameraController-Cinemachine>（sparse checkout：Assets/Packages/ProjectSettings） |
-| `comm-reference/`（预留） | 模块间通信调研参照：MessagePipe / R3 / VContainer / Zenject（+官方 SO 通道 PaddleGameSO） | **URL 研读、未落盘**；对照结论与定案见 [架构总览 §5.6](架构总览.md)。代理恢复后 `--depth 1` 补克隆 |
-| `fluid-ref/FLIP` | Unity_FLIP_Fluid_Simulation | <https://github.com/lamp-cap/Unity_FLIP_Fluid_Simulation>（水体参照） |
-| `fluid-ref/HPWater` | HPWater | <https://github.com/AshenOneArt/HPWater>（水体参照） |
-| `swf-decompile/` + `tools/` | game.swf、levels_all.json、ffdec 反编译器 | Flash 原版逆向材料与工具链，逆向文档的原始依据 |
-| `harness/` | 无头验证台母本 | 用法见 `external/harness/README.md` |
-| `*-work/`（blender-pilot / icon / scene-kit） | sailor_pilot 等 .blend 源 | `tools/blender/` 管线的模型源文件；FBX 成品入 `Assets/Art/Models/SceneKit/` |
+「许可」一栏写的是本地实际读到的许可文件（规则见 §2）。
+
+| 路径 | 内容 | 许可 | 上游 / 说明 |
+| --- | --- | --- | --- |
+| `core-reference/eventbus-adammyhre` | Unity-Event-Bus | MIT（`LICENSE`） | <https://github.com/adammyhre/Unity-Event-Bus>（M1 EventBus 参照） |
+| `core-reference/savesystem-shapedbyrain` | save-load-system | MIT（`LICENSE.md`） | <https://github.com/shapedbyrainstudios/save-load-system>（M1 存档参照） |
+| `core-reference/sceneloader-mygamedevtools` | scene-loader | MIT（`LICENSE`） | <https://github.com/mygamedevtools/scene-loader>（M1 场景流转参照） |
+| `core-reference/scenetransition-lightgive` | TransitionManager | MIT（`LICENSE`） | <https://github.com/LightGive/TransitionManager>（M1 场景切换参照） |
+| `m2-combat-reference/angry-birds-slingshot` | 弹弓状态机+预测线 | MIT（`LICENSE.md`） | <https://github.com/dgkanatsios/AngryBirdsStyleGame> |
+| `m2-combat-reference/trajectory-dots` | 点阵抛物线轨迹 | 无许可文件，许可未核 | <https://github.com/herbou/Tuto_DrawTrajectory> |
+| `m2-combat-reference/urp-outlines` | URP 屏幕空间描边 | MIT（`LICENSE`） | <https://github.com/Robinseibold/Unity-URP-Outlines> |
+| `m2-combat-reference/rts-camera-cinemachine` | RTS 相机（Cinemachine） | MIT（`LICENSE`） | <https://github.com/Nickk888SAMP/RTSCameraController-Cinemachine>（sparse checkout：Assets/Packages/ProjectSettings） |
+| `comm-reference/`（预留） | 模块间通信调研参照：MessagePipe / R3 / VContainer / Zenject（+官方 SO 通道 PaddleGameSO） | — | **URL 研读、未落盘**（目录为空）；对照结论与定案见 [架构总览 §5.6](架构总览.md)；代理恢复后 `--depth 1` 补克隆 |
+| `fluid-ref/FLIP` | Unity_FLIP_Fluid_Simulation | MIT（`LICENSE`） | <https://github.com/lamp-cap/Unity_FLIP_Fluid_Simulation>（水体参照） |
+| `fluid-ref/HPWater` | HPWater | **MPL-2.0**（`LICENSE`） | <https://github.com/AshenOneArt/HPWater>（水体参照） |
+| `ref/HPWater` | HPWater 的另一份克隆 | **MPL-2.0**（`LICENSE`） | 现无入库文件引用 |
+| `ref/unity-isometric-pixel-pipeline` | Unity Isometric Pixel Art Pipeline（Unity 6 URP；PostLine 线的参照库） | MIT（`LICENSE`） | <https://github.com/bababuyyy/unity-isometric-pixel-pipeline>；[渲染管线](../渲染/管线/渲染管线.md)的蓝本 |
+| `bababuyyy-isometric-pixel` | 同一仓库的另一份克隆 | MIT（`LICENSE`） | 现无入库文件引用 |
+| `sloane-urp` | SloanePixelartRenderPipeline（URP 像素画渲染管线） | MIT（`LICENSE`） | <https://github.com/SL0ANE/SloanePixelartRenderPipeline>；`PixelMetal.shader` 的机制参照 |
+| `beach-sandbox` | BeachSandbox：浅水与侵蚀沙在 GPU 上双向耦合（Godot 4） | MIT（`LICENSE`） | <https://github.com/kanaworksai-hue/beach-sandbox>；现无入库文件引用 |
+| `reference/steam-capsules/` | Steam 商店胶囊图参照（从商店页面提取的官方胶囊图） | 无许可文件，许可未核 | [海报流水线](../渲染/海报流水线.md)的参照 |
+| `rarepaper-whpu` | 像素渲染参照工程存档（按文件夹分场景） | 无许可文件，许可未核 | [3D像素渲染视频整合](../渲染/调研/3D像素渲染视频整合.md) 的 v4 参照 |
+| `aseprite-ref` | Aseprite 源码：UI 观感权威（dark 主题、widgets 声明、en.ini） | `EULA.txt`（终端用户许可，非开源许可） | <https://github.com/aseprite/aseprite>；入库的 `theme.xml` / `sheet.png` 另按 `Assets/Art/Sprites/UI/Aseprite/LICENSE.txt` 登记 |
+| `pixel-render-ref` | 3D 像素风渲染视频的下载件、转写、抽帧、字幕 | 无许可文件，许可未核 | 清单见该目录 `MANIFEST.md`；结论在 [3D像素渲染视频整合](../渲染/调研/3D像素渲染视频整合.md) |
+| `shadertoy` | Shadertoy 存档与分级页 | 无许可文件，许可未核 | 分级见 [Shadertoy分级特征](../渲染/调研/Shadertoy分级特征.md) |
+| `crystal-ref` | 宝石参考帧、转写与模型 | 无许可文件，许可未核 | `PixelCrystalCommon.hlsl` 与 `tools/blender/scene/crystal/` 的参照 |
+| `terraria-ref` | Terraria 界面贴图参照 | 无许可文件，许可未核 | 见 [UI 像素参照](../../images/ui-pixel-ref/README.md) |
+| `font-ref` | 字体源（Fusion Pixel Font 等） | `OFL.txt` 只点名 Fusion Pixel Font；同目录 `zpix.ttf` 的许可未核 | 现无入库文件引用 |
+| `swf-decompile/` + `tools/` | game.swf、levels_all.json、ffdec 反编译器 | 无许可文件，许可未核 | Flash 原版逆向材料与工具链，逆向文档的原始依据 |
+| `sandcastle-ref` | 《Sandcastle》发行包逆向材料：解包、反编译产物、复现脚本、复测报告 | 无许可文件，许可未核 | 见 [Sandcastle水体逆向](../渲染/调研/Sandcastle水体逆向.md)、[实验水体](../渲染/管线/实验水体.md) |
+| `xnb-export` | XNB 导出工具与导出物 | 无许可文件，许可未核 | 现无入库文件引用 |
+| `harness/` | 无头验证台母本 | 自产 | 用法见 `external/harness/README.md` |
+| `*-work/`（blender-pilot / icon / scene-kit / islands / cloudsea / worldkit 等） | .blend 源 | 自产 | `tools/blender/` 管线的模型源文件；FBX 成品入 `Assets/Art/Models/SceneKit/` |
 
 新 clone 参照库的可复现命令模板（`--depth 1`；大文件仓库用 blobless + sparse）：
 
@@ -211,6 +232,9 @@ git clone --depth 1 https://github.com/<org>/<repo>.git "$BASE/<名字>"
 
 ### 3.3 使用公约
 
-1. `external/` 只收 3.2 所列四类；跑测产物（日志、test-results、构建输出、调试截图工作副本）不进本目录；
+1. `external/` 只收 3.2 所列类别；跑测产物（日志、test-results、调试截图工作副本）不进本目录。
+   **唯一例外是出包产物**：构建入口默认输出到 `<仓库根>/external/build/<版本>/win64`
+   （落点与 `-buildOutput` 见[构建与发布手册](../../项目/构建与发布手册.md)）；CI 的输出目录是仓库根的
+   `build/`，与它互不干扰；
 2. harness 副本与门禁日志一律写系统临时目录（如 `$TEMP/pc3d-harness-<域>/`），任务线收尾即删；AGENTS.md「无头验证台」的副本路径惯例已同步为临时目录；
 3. 判图/管线小脚本用完转移到对应 `tools/` 子目录或删除，不在 `external/` 根堆积。
