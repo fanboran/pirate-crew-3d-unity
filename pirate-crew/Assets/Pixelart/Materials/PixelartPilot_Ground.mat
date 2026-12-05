@@ -41,12 +41,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AAScale: 1
     - _BumpScale: 1
     - _CreaseMode: 2
     - _Cutoff: 0.5
     - _Cuts: 2
-    - _DitherMode: 0
     - _DitherPatternSize: 4
     - _DitherStrength: 0.21
     - _MainLightLevel: 2
@@ -58,9 +56,7 @@ Material:
     - _Noise3Threshold: 0.661
     - _NormalEdgeLevel: -1
     - _NormalEdgeThreshold: 1
-    - _OutlinePixels: 0
     - _OutlinePriority: 64
-    - _Priority: 1
     - _Smoothness: 0
     - _SnapToPixelGrid: 1
     - _Steepness: 1
