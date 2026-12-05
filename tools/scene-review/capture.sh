@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 场景出图（抓帧）—— 无头 Unity **带图形设备**跑 BattleHudScreenshot.CaptureHeadless。
 #
-# 口径：全项目只有一种像素画面（2× / 960×540 艺术画布 / 可见 15 米 / 每艺术像素 1/36 米）。
+# 口径：出图恒按默认显示倍数 2×（960×540 艺术画布 / 可见 15 米 / 每艺术像素 1/36 米），
+# 不读玩家在设置里选的像素比例。
 # 放大 = 管线内采样 2× 画面中央区域再放大（与游戏滚轮同一套），不重新渲染、不改相机。
 #
 # 用法:
@@ -99,7 +100,7 @@ else
     key="${kv%%=*}"; val="${kv#*=}"
     case "$key" in
       PC3D_PIXEL_SCALE)
-        err "PC3D_PIXEL_SCALE 已废除：全项目只有 2× 像素画面，放大请用 PC3D_CAPTURE_ZOOM";;
+        err "PC3D_PIXEL_SCALE 已废除：出图恒按默认 2×（像素比例是玩家在设置里选的，出图不读它），放大请用 PC3D_CAPTURE_ZOOM";;
       PC3D_CAPTURE_PROBE)
         err "PC3D_CAPTURE_PROBE 已废除：相机没有改可见范围的路径，特写请用 PC3D_CAPTURE_ZOOM";;
       PC3D_CAPTURE_ZOOM)

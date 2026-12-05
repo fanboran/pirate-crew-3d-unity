@@ -128,6 +128,8 @@ namespace PirateCrew.EditorTools
         static bool _canonicalFramed;
         static bool _tagLogged;
         static bool _zoomConflictLogged;
+        /// <summary>本次抓帧是否已把显示倍数钉回默认档（进 Play 后的第一拍做，只做一次）。</summary>
+        static bool _pixelScalePinned;
 
         static BattleHudScreenshot()
         {
@@ -214,6 +216,7 @@ namespace PirateCrew.EditorTools
             _framedShot = 0;
             _frameAttempts = 0;
             _canonicalFramed = false;
+            _pixelScalePinned = false;
             _orbitVisibleMeters = 0f;
 
             // 【口径对齐】batchmode 的隐藏窗口只有几百像素高，不先撑到 1920×1080，
@@ -493,6 +496,14 @@ namespace PirateCrew.EditorTools
         {
             if (!Armed || !EditorApplication.isPlaying)
                 return;
+
+            if (!_pixelScalePinned)
+            {
+                _pixelScalePinned = true;
+                // 出图恒按默认显示倍数：进 Play 后 PixelScaleService 会按设置槽里玩家选的档启动，
+                // 选了 3× / 4× 的机器上基准图会被带偏、基准校验报错。出图不读玩家设置。
+                PirateCrew.UI.PixelScaleService.SetScale(PixelScaleContract.PixelScaleDefault);
+            }
 
             Countdown--;
             if (Countdown > 0)
