@@ -45,6 +45,7 @@ namespace PirateCrew.Tests
             public string ScenePath;
             public string PrefabPath;
             public string RootName;
+            public bool ScreenInstance;
 
             public override string ToString()
             {
@@ -86,6 +87,7 @@ namespace PirateCrew.Tests
                     ScenePath = (string)et.GetField("ScenePath").GetValue(entry),
                     PrefabPath = (string)et.GetField("PrefabPath").GetValue(entry),
                     RootName = (string)et.GetField("RootName").GetValue(entry),
+                    ScreenInstance = (bool)et.GetField("ScreenInstance").GetValue(entry),
                 });
             }
 
@@ -126,7 +128,7 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // ① 折叠态：场景 = 恰好一个 Prefab 实例，零裸对象，零真覆盖
+        // ① 折叠态：Battle = 恰好一个 Prefab 实例；菜单屏 = 相机 + EventSystem + 1 个纯实例
         // ------------------------------------------------------------------
 
         [TestCaseSource(nameof(CollapseTargetCases))]
@@ -150,6 +152,12 @@ namespace PirateCrew.Tests
             try
             {
                 GameObject[] roots = scene.GetRootGameObjects();
+
+                if (target.ScreenInstance)
+                {
+                    CheckScreenSceneIsPureInstance(roots, target);
+                    return;
+                }
 
                 Assert.AreEqual(1, roots.Length,
                     target.ScenePath + " 的根对象数应为 1（载体根 " + target.RootName + "），实为 " + roots.Length
@@ -181,6 +189,46 @@ namespace PirateCrew.Tests
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        /// <summary>菜单屏形态：恰好一个零覆盖 Prefab 实例 + 相机 / EventSystem 两个场景级裸根。</summary>
+        static void CheckScreenSceneIsPureInstance(GameObject[] roots, CollapseTarget target)
+        {
+            GameObject instance = null;
+            var naked = new List<string>();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (PrefabUtility.IsPartOfPrefabInstance(roots[i]))
+                {
+                    Assert.IsNull(instance,
+                        target.ScenePath + " 有多于一个 Prefab 实例根（第二枚：" + roots[i].name + "）。");
+                    instance = roots[i];
+                }
+                else
+                {
+                    naked.Add(roots[i].name);
+                }
+            }
+
+            Assert.IsNotNull(instance, target.ScenePath + " 里没有 Prefab 实例——纯实例态被解包了。");
+            Assert.AreEqual(target.RootName, instance.name,
+                target.ScenePath + " 的实例根名应为 " + target.RootName + "。");
+
+            UnityEngine.Object source = PrefabUtility.GetCorrespondingObjectFromSource(instance);
+            Assert.IsNotNull(source, target.ScenePath + " 的实例取不到源 Prefab（源丢失？）。");
+            Assert.AreEqual(target.PrefabPath, AssetDatabase.GetAssetPath(source),
+                target.ScenePath + " 的实例源 Prefab 漂移。");
+
+            Assert.IsFalse(PrefabUtility.HasPrefabInstanceAnyOverrides(instance, false),
+                target.ScenePath + " 的实例带 Prefab 覆盖。菜单屏契约要求纯实例——覆盖会把接线/参数"
+                + "散回场景文件；改动的正确落点是把值写进 " + target.PrefabPath + " 或它的生成器。");
+
+            naked.Sort(StringComparer.Ordinal);
+            Assert.AreEqual(2, naked.Count,
+                target.ScenePath + " 除实例外应只有 EventSystem 与 Main Camera 两个根，实为 "
+                + string.Join("、", naked));
+            Assert.AreEqual("EventSystem", naked[0], target.ScenePath + " 缺 EventSystem 根。");
+            Assert.AreEqual("Main Camera", naked[1], target.ScenePath + " 缺 Main Camera 根。");
         }
 
         // ------------------------------------------------------------------
