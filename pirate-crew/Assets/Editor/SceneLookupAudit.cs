@@ -12,7 +12,7 @@ namespace PirateCrew.EditorTools
     /// 运行期查找防回归闸门：扫描 <c>Assets/Scripts/**</c>，把
     /// <c>GameObject.Find</c> / <c>FindObjectOfType</c> / <c>FindObjectsOfType</c> / <c>FindWithTag</c>
     /// （含新 API 逃逸写法 <c>FindAnyObjectByType</c> / <c>FindObjectsByType</c>）以及同属查找语义的
-    /// <c>Camera.main</c>（属性访问形态）与 <c>transform.Find</c>（层级内按名查找）逐条分类，写入
+    /// <c>Camera.main</c>（属性访问形态）与 <c>x.Find</c>（Transform 的层级内按名查找，接收者可以是别名）逐条分类，写入
     /// <c>docs/项目/审计/运行期查找清退报告.md</c>，**未登记白名单的命中一律以退出码 1 失败**。
     ///
     /// 【入口】
@@ -50,14 +50,17 @@ namespace PirateCrew.EditorTools
         /// - <c>Camera.main</c>：属性访问（不是方法调用），按 Tag 全场扫主相机，成本与 FindObjectOfType 同级。
         ///   左侧负向断言排除 <c>MyCamera.main</c> 这类自定义成员名，<c>UnityEngine.Camera.main</c>
         ///   全限定形态（前字符是 '.'）照常命中；
-        /// - <c>transform.Find</c> / <c>Transform.Find</c>：层级内按名查找，只查直接子节点。
-        ///   同样带左侧断言（排除 <c>myTransform.Find</c> 这类以同名结尾的局部变量），且与
-        ///   <c>GameObject.Find</c> 分支互不吞并（前缀不同）。
+        /// - <c>x.Find</c>：Transform 的层级内按名查找（按名或路径找自己层级下的节点）。接收者是任意标识符——
+        ///   <c>transform.Find</c> / <c>root.Find</c> / <c>parent.Find</c> 是同一种查找，只认 <c>transform</c>
+        ///   字面会让别名接收者成为盲区。与层级查找无关的同名方法按两种形态排除：按接收者名排除
+        ///   <c>Shader.Find</c> / <c>PixelartShaders.Find</c> / <c>List.Find</c>；按实参排除谓词调用
+        ///   <c>x.Find(item =&gt; …)</c>——Transform.Find 只收字符串路径，不可能带 lambda 实参。
+        ///   同样带左侧断言，且与 <c>GameObject.Find</c> 分支互不吞并（前缀不同）。
         /// </summary>
         static readonly Regex LookupPattern = new Regex(
             @"(GameObject\s*\.\s*Find|FindObjectOfType|FindObjectsOfType|FindFirstObjectByType|FindAnyObjectByType|FindObjectsByType|FindWithTag|FindGameObjectWithTag"
             + @"|(?<![A-Za-z0-9_])Camera\s*\.\s*main\b"
-            + @"|(?<![A-Za-z0-9_])[Tt]ransform\s*\.\s*Find\b)",
+            + @"|(?<![A-Za-z0-9_])(?!(?:List|Shader|PixelartShaders)\s*\.\s*Find\b)[A-Za-z_][A-Za-z0-9_]*\s*\.\s*Find\b(?!\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\s*=>))",
             RegexOptions.Compiled);
 
         /// <summary>命中分类。</summary>
@@ -202,6 +205,24 @@ namespace PirateCrew.EditorTools
             },
             new WhitelistEntry
             {
+                Path = "PirateCrew/Battle/BattleExplosionFx.cs",
+                Token = "Camera.main",
+                LineAtRegistration = 63,
+                Kind = Kind.Runtime,
+                Reason = "**一次性缓存**（Initialize 里解析一次存进字段，之后只用缓存）：爆炸表现是按次动态生成的"
+                         + "一次性物体，没有装配期可以注入的持有者；取不到主相机时朝向按世界轴回退，不挡表现。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/BattleMinimap.cs",
+                Token = "Camera.main",
+                LineAtRegistration = 481,
+                Kind = Kind.Runtime,
+                Reason = "**惰性缓存**（RefreshViewport：缓存为空才取，取到即存字段）：视口矩形逐帧重算，"
+                         + "但只有主相机缺失 / 被销毁时才会重取；取不到主相机就隐藏取景框。",
+            },
+            new WhitelistEntry
+            {
                 Path = "PirateCrew/WaterLab/WaterLabSimulation.cs",
                 Token = "FindObjectsByType<Camera>",
                 LineAtRegistration = 223,
@@ -281,6 +302,110 @@ namespace PirateCrew.EditorTools
                 Kind = Kind.Runtime,
                 Reason = "**按名兜底 + 惰性缓存**（Icon 属性）：同 AseButtonBase.Label——场景重载后按 "
                          + "Aseprite 固定名重取。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Controls/AseView.cs",
+                Token = "_rect.Find",
+                LineAtRegistration = 95,
+                Kind = Kind.Runtime,
+                Reason = "**反序列化自恢复**（Hydrate：Awake 一次，字段为空时 EnsureHydrated 补跑）：烘进 Prefab 后"
+                         + "私有字段全空，按子件固定名找回自己的 Client；找的是本件自己的子树，没有可注入的持有者。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Controls/AseView.cs",
+                Token = "_client.Find",
+                LineAtRegistration = 97,
+                Kind = Kind.Runtime,
+                Reason = "**反序列化自恢复**（同 _rect.Find，同 Token 三处由本登记放行）：找回自己子树里的 "
+                         + "Viewport 与两根滚动条。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Controls/AseEntry.cs",
+                Token = "t.Find",
+                LineAtRegistration = 314,
+                Kind = Kind.Runtime,
+                Reason = "**件缺失兜底重取**（Resolve：孩子件齐了就直接返回，缺才按 Ase 固定件路径找回自己的子件）："
+                         + "私有字段不序列化，场景重载后会落空；装配只许走 Build。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Controls/AseEntry.cs",
+                Token = "root.Find",
+                LineAtRegistration = 327,
+                Kind = Kind.Runtime,
+                Reason = "**件缺失兜底重取**（FindImage / FindText：Resolve 的递归路径辅助，同 Token 两处由本登记放行）。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Stick/Controls/SketchSlider.cs",
+                Token = "t.Find",
+                LineAtRegistration = 578,
+                Kind = Kind.Runtime,
+                Reason = "**件缺失兜底重取**（Resolve：孩子件齐了就直接返回，缺才按固定件路径找回自己的子件）："
+                         + "私有字段不序列化，场景重载后会落空；装配只许走 Create。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Stick/Controls/SketchSlider.cs",
+                Token = "root.Find",
+                LineAtRegistration = 603,
+                Kind = Kind.Runtime,
+                Reason = "**件缺失兜底重取**（FindPart / FindText：Resolve 的递归路径辅助，同 Token 两处由本登记放行）。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Skin/UiKit.cs",
+                Token = "parent.Find",
+                LineAtRegistration = 211,
+                Kind = Kind.Runtime,
+                Reason = "**装配期一次性**（FindImage / FindText，同 Token 两处由本登记放行）：在传入的面板 / 窗体"
+                         + "子树里按 Aseprite 固定件名取件，幂等重入时复用同名孩子。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Skin/UiKit.cs",
+                Token = "panel.Find",
+                LineAtRegistration = 231,
+                Kind = Kind.Runtime,
+                Reason = "**装配期一次性**（EnsurePanel）：见到旧结构遗留的 Shadow 孩子就地销毁，只查面板的直接子节点。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Skin/UiKit.cs",
+                Token = "window.Find",
+                LineAtRegistration = 376,
+                Kind = Kind.Runtime,
+                Reason = "**装配期一次性 + 幂等**（CreateWindowButton）：同名窗控钮已存在则复用，不存在才建。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/MainMenuController.cs",
+                Token = "parent.Find",
+                LineAtRegistration = 145,
+                Kind = Kind.Runtime,
+                Reason = "**一次性装配回落**（Awake 一次）：给主菜单窗体挂拖动器——窗体与本控制器同在菜单屏 Prefab 里、"
+                         + "是兄弟节点，按固定名 MenuWindow 取；取不到只是不可拖动。",
+            },
+            new WhitelistEntry
+            {
+                Path = "PirateCrew/Ambient/AmbientDirector.cs",
+                Token = "candidate.Find",
+                LineAtRegistration = 547,
+                Kind = Kind.Runtime,
+                Reason = "**层级内结构探测**（只查候选节点的直接子节点，非全局搜索；同 Token 四处由本登记放行）："
+                         + "按「有没有 SceneArtBuilder 生成的四个具名子渲染器组」判断候选节点是不是 SceneArt 根。"
+                         + "现状：唯一调用者 ResolveSceneArtRoot 没有调用点，本探测当前不参与运行。",
+            },
+            new WhitelistEntry
+            {
+                Path = "PirateCrew/SceneArtBake/Lowpoly/LowpolyStageBuilder.cs",
+                Token = "parent.Find",
+                LineAtRegistration = 246,
+                Kind = Kind.Runtime,
+                Reason = "**构建期一次性**（FreshChild：同 parent 下同名旧根先删后建，幂等重入时靠它找到旧根回收网格）。",
             },
             new WhitelistEntry
             {
@@ -403,6 +528,15 @@ namespace PirateCrew.EditorTools
                 Reason = "世界锚点的**投影相机回退**：SetCamera/序列化 worldCamera 缺省时回落主相机"
                          + "（2022.3 起 Camera.main 按 Tag 缓存，不是逐帧场景扫描）；战斗 HUD 锚点由"
                          + "装配方显式注入，回退只覆盖未接线的临时场景。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/Debug/WidgetGalleryPanel.cs",
+                Token = "window.Find",
+                LineAtRegistration = 253,
+                Kind = Kind.Tool,
+                Reason = "调试画廊的装配期一次性：MakeButton 建完按钮后按名取回，给它挂气泡提示；"
+                         + "找的是本方法刚建出来的孩子。",
             },
         };
 
@@ -743,7 +877,7 @@ namespace PirateCrew.EditorTools
             sb.AppendLine();
             sb.AppendLine("> **这是什么**：`Assets/Scripts/**` 下 `GameObject.Find` / `FindObjectOfType` / "
                           + "`FindObjectsOfType` / `FindWithTag`（含新 API 逃逸写法 `FindAnyObjectByType` / `FindObjectsByType`）"
-                          + "以及 `Camera.main` / `transform.Find`（属性访问 / 层级按名查找形态）存量的**逐条登记表**与防回归闸门说明。");
+                          + "以及 `Camera.main` / `x.Find`（属性访问 / 层级按名查找形态）存量的**逐条登记表**与防回归闸门说明。");
             sb.AppendLine("> 由 `Assets/Editor/SceneLookupAudit.cs` 扫描生成（唯一真源是脚本里的白名单表），"
                           + "每次改动后重跑即刷新。");
             sb.AppendLine("> 相关：场景装配债诊断见 [场景接线审计报告](场景接线审计报告.md)（F-3/F-4/F-5）。");
@@ -855,9 +989,11 @@ namespace PirateCrew.EditorTools
             sb.AppendLine("- **逃逸写法也在扫描范围**：`FindAnyObjectByType` / `FindObjectsByType`（新 API）同样命中——"
                           + "否则「把旧 API 换成新 API」就能绕过闸门。");
             sb.AppendLine("- **非方法调用的查找形态也在扫描范围**：`Camera.main` 是属性访问（按 Tag 全场扫主相机，"
-                          + "成本与 FindObjectOfType 同级），`transform.Find` 是层级内按名查找——正则带左侧断言，"
-                          + "不误吞 `MyCamera.main` / `myTransform.Find` 这类自定义成员名，"
-                          + "`UnityEngine.Camera.main` 全限定形态照常命中。");
+                          + "成本与 FindObjectOfType 同级），`x.Find` 是 Transform 的层级内按名查找——接收者是任意"
+                          + "标识符，`transform.Find` / `root.Find` 这类别名写法一视同仁；左侧断言不误吞 "
+                          + "`MyCamera.main` 这类自定义成员名，`UnityEngine.Camera.main` 全限定形态照常命中。");
+            sb.AppendLine("- **与层级查找无关的同名 Find 不进命中**：按接收者名排除 `Shader.Find` / `PixelartShaders.Find` / "
+                          + "`List.Find`，按实参形态排除谓词调用 `x.Find(item => …)`（Transform.Find 只收字符串路径）。");
             sb.AppendLine("- **扫描域是 `Assets/Scripts/`**：`Assets/Editor/` 下的装配/审计脚本（含本文件白名单表）不扫，"
                           + "它们按设计要按名字/按类型在编辑器里找对象。");
             sb.AppendLine();

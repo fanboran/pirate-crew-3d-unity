@@ -223,7 +223,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         {
             var sb = new System.Text.StringBuilder();
 
-            sb.AppendLine("# 构建报告 · 军团夺宝 v" + data.version);
+            sb.AppendLine("# 构建报告 · 跳棋乱斗 v" + data.version);
             sb.AppendLine();
             sb.Append("> 生成于 ").Append(data.generatedAtUtc).Append(" · schema ").Append(data.schema)
                 .Append(" · 由 `PirateCrew/Assets/Editor/Build/BuildScript.cs` 自动生成（不要手改）").AppendLine();

@@ -21,6 +21,10 @@ namespace PirateCrew.UI
         /// <summary>当前已应用的像素比例档 = 整数倍（UI / 测试读数用）。</summary>
         public static int AppliedUnit { get; private set; } = PixelScaleStore.ScaleDefault;
 
+        /// <summary>上次应用时的屏幕宽高：哨兵逐帧比对，变了才重跑 <see cref="ApplyAll"/>。</summary>
+        static int _appliedWidth;
+        static int _appliedHeight;
+
         /// <summary>运行期安装（播放器与 PlayMode 自动触发；重复安装安全）。</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         public static void Install()
@@ -28,6 +32,8 @@ namespace PirateCrew.UI
             SceneManager.sceneLoaded -= OnSceneLoaded;   // 域重载/PlayMode 重入防重复订阅
             SceneManager.sceneLoaded += OnSceneLoaded;
             LoadFromSave();
+            Application.onBeforeRender -= TrackScreenSize;
+            Application.onBeforeRender += TrackScreenSize;
             ApplyAll();
         }
 
@@ -64,11 +70,14 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 全量重应用：当前档 → 运行期真值 → 全部画布（与屏高无关）。
-        /// 切场景后新加载的画布靠 sceneLoaded 重放本方法。
+        /// 切场景后新加载的画布靠 sceneLoaded 重放本方法；分辨率变化靠 <see cref="TrackScreenSize"/>
+        /// 重放——只重放当前档，不重新取档。
         /// </summary>
         public static void ApplyAll()
         {
             PixelScaleState.Unit = AppliedUnit;
+            _appliedWidth = Screen.width;
+            _appliedHeight = Screen.height;
 
             foreach (CanvasScaler scaler in Object.FindObjectsByType<CanvasScaler>(FindObjectsSortMode.None))
                 scaler.scaleFactor = AppliedUnit;
@@ -77,6 +86,25 @@ namespace PirateCrew.UI
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             // 半路场景（Battle 等）的画布带着烘焙出厂档进来，按当前显示倍数重写。
+            ApplyAll();
+        }
+
+        /// <summary>
+        /// 屏幕尺寸哨兵（每帧渲染前）：分辨率切换（设置页 / 启动读档）时 <c>Screen.SetResolution</c>
+        /// 到帧末才生效、也不发事件，只能逐帧比对宽高——变了就重跑 <see cref="ApplyAll"/>。
+        /// 哨兵只管时机：这里只重放当前档，不另算倍数。
+        /// 纯静态订阅，本入口不建场景对象。
+        /// </summary>
+        static void TrackScreenSize()
+        {
+            if (Screen.width == _appliedWidth && Screen.height == _appliedHeight)
+                return;
+
+            // 编辑态不动场景：关闭 Domain Reload 时订阅会跨播放残留，而本回调并不保证只在播放期触发——
+            // 放行会改写正在编辑的场景里的画布。
+            if (!Application.isPlaying)
+                return;
+
             ApplyAll();
         }
     }

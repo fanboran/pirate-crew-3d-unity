@@ -87,7 +87,28 @@ namespace PirateCrew.UI
         /// <summary>倒计时条满宽（画布单位，与 UiScreenBuilder 的条宽同源）。</summary>
         const float ResolutionTrackWidth = 116f;
 
-        Vector2Int _resolutionPrevious;
+        /// <summary>
+        /// 倒计时确认的还原点：一次变更前的设置快照。显示三项（分辨率 / 全屏 / 画质）是倒计时
+        /// 要兜底的部分——切坏了会黑屏，用户够得着的只有自动还原；像素比例、音量与瞄准方式只为
+        /// 「恢复默认」的整体撤销而入镜：它一次重置全部设置，还原不能只退一半。
+        /// </summary>
+        struct SettingsSnapshot
+        {
+            public int Width;
+            public int Height;
+            public bool Fullscreen;
+            public int Quality;
+            public int PixelScale;
+            public float Master;
+            public float Sfx;
+            public float Music;
+            public float Ambient;
+            public AimMode Aim;
+        }
+
+        /// <summary>倒计时确认的还原点（变更前的设置快照）。</summary>
+        SettingsSnapshot _settingsPrevious;
+
         Coroutine _resolutionCountdown;
 
         /// <summary>面板开合动效驱动（菜单 juice 与战斗内同口径；数值/曲线全在 UiMotionRules）。</summary>
@@ -483,6 +504,9 @@ namespace PirateCrew.UI
         void RestoreDefaults()
         {
             RuntimeUiBuilder.ButtonFeedback(settingsRestoreButton, true, _motion);
+            VideoSettingsService video = VideoSettingsService.Instance;
+            SettingsSnapshot previous = CaptureSettings();
+
             AudioService.SetVolume(AudioCategory.Master, AudioSettingsStore.DefaultMasterVolume);
             AudioService.SetVolume(AudioCategory.Sfx, AudioSettingsStore.DefaultSfxVolume);
             AudioService.SetVolume(AudioCategory.Music, AudioSettingsStore.DefaultMusicVolume);
@@ -490,16 +514,25 @@ namespace PirateCrew.UI
 
             ApplyPixelScale(PixelScaleStore.ScaleDefault);   // 回默认 2×：立即生效并落盘
 
-            if (VideoSettingsService.Instance != null)
+            // 显示三项恢复默认同样可能黑屏：有变化时走与分辨率 / 全屏钮同一套倒计时确认。
+            bool displayChanges = video != null
+                && (video.Fullscreen != VideoSettingsStore.DefaultFullscreen
+                    || video.QualityIndex != VideoSettingsStore.DefaultQuality
+                    || video.ResolutionWidth > 0 || video.ResolutionHeight > 0);
+
+            if (video != null)
             {
-                VideoSettingsService.Instance.SetFullscreen(VideoSettingsStore.DefaultFullscreen);
-                VideoSettingsService.Instance.SetQuality(VideoSettingsStore.DefaultQuality);
-                VideoSettingsService.Instance.SetResolution(0, 0);   // 解除分辨率锁定
+                video.SetFullscreen(VideoSettingsStore.DefaultFullscreen);
+                video.SetQuality(VideoSettingsStore.DefaultQuality);
+                video.SetResolution(0, 0);   // 跟随系统
             }
             RefreshSettingsControls();
             // Refresh 会从旧存档重读瞄准方式；恢复默认要把它覆盖回出厂值（关面板时统一落盘）。
             _pendingAimMode = AimSettingsStore.DefaultMode;
             RefreshAimChips();
+
+            if (displayChanges)
+                ShowResolutionConfirm(previous);
         }
 
         /// <summary>接线一条音量滑条：源口径整数 0..100，
@@ -520,11 +553,19 @@ namespace PirateCrew.UI
             RefreshVideoChips();
         }
 
+        /// <summary>全屏钮：与分辨率切换同一套倒计时确认——全屏切换同样可能黑屏，真变了才弹。</summary>
         void SetFullscreen(bool fullscreen)
         {
-            if (VideoSettingsService.Instance != null)
-                VideoSettingsService.Instance.SetFullscreen(fullscreen);
+            VideoSettingsService video = VideoSettingsService.Instance;
+            bool changes = video != null && video.Fullscreen != fullscreen;
+            SettingsSnapshot previous = CaptureSettings();
+
+            if (video != null)
+                video.SetFullscreen(fullscreen);
             RefreshVideoChips();
+
+            if (changes)
+                ShowResolutionConfirm(previous);
         }
 
         void SetAimMode(AimMode mode)
@@ -560,6 +601,7 @@ namespace PirateCrew.UI
             var choices = ResolutionChoices();
             int index = choices.IndexOf(_currentResolutionChoice);
             (int Width, int Height) previous = _currentResolutionChoice;
+            SettingsSnapshot snapshot = CaptureSettings();
             _currentResolutionChoice = choices[(index + 1) % choices.Count];
 
             if (_currentResolutionChoice.Width == previous.Width
@@ -574,13 +616,33 @@ namespace PirateCrew.UI
                     _currentResolutionChoice.Width, _currentResolutionChoice.Height);
 
             RefreshVideoChips();
-            ShowResolutionConfirm(new Vector2Int(previous.Width, previous.Height));
+            ShowResolutionConfirm(snapshot);
         }
 
-        /// <summary>分辨率切换后弹倒计时确认：15 秒内不保留就自动还原（防黑屏/超采样锁死）。</summary>
-        void ShowResolutionConfirm(Vector2Int previous)
+        /// <summary>取当前设置快照：显示三项以服务真值为准（服务缺席时分辨率取本地记录、其余取出厂值）。</summary>
+        SettingsSnapshot CaptureSettings()
         {
-            _resolutionPrevious = previous;
+            VideoSettingsService video = VideoSettingsService.Instance;
+            return new SettingsSnapshot
+            {
+                Width = video != null ? video.ResolutionWidth : _currentResolutionChoice.Width,
+                Height = video != null ? video.ResolutionHeight : _currentResolutionChoice.Height,
+                Fullscreen = video != null ? video.Fullscreen : VideoSettingsStore.DefaultFullscreen,
+                Quality = video != null ? video.QualityIndex : VideoSettingsStore.DefaultQuality,
+                PixelScale = PixelScaleService.AppliedUnit,
+                Master = GetVolumeOr(AudioCategory.Master),
+                Sfx = GetVolumeOr(AudioCategory.Sfx),
+                Music = GetVolumeOr(AudioCategory.Music),
+                Ambient = GetVolumeOr(AudioCategory.Ambient),
+                Aim = _pendingAimMode,
+            };
+        }
+
+        /// <summary>显示设置变更后弹倒计时确认（分辨率 / 全屏 / 恢复默认共用）：
+        /// 15 秒内不保留就自动还原到 <paramref name="previous"/>（防黑屏/超采样锁死）。</summary>
+        void ShowResolutionConfirm(SettingsSnapshot previous)
+        {
+            _settingsPrevious = previous;
             if (resolutionCountdownFill != null)
                 resolutionCountdownFill.rectTransform.sizeDelta = new Vector2(ResolutionTrackWidth, 0f);
 
@@ -624,7 +686,7 @@ namespace PirateCrew.UI
             _resolutionCountdown = null;
         }
 
-        /// <summary>保留新分辨率（▶）：关确认框，落盘仍走设置面板关闭时的统一保存。</summary>
+        /// <summary>保留新设置（▶）：关确认框，落盘仍走设置面板关闭时的统一保存。</summary>
         void ConfirmResolution()
         {
             RuntimeUiBuilder.ButtonFeedback(resolutionKeepButton, true, _motion);
@@ -635,31 +697,45 @@ namespace PirateCrew.UI
                 resolutionConfirmPanel.SetActive(false);
         }
 
-        /// <summary>还原上一档分辨率（■ / Esc / 倒计时走完）：恢复并刷新选项。</summary>
+        /// <summary>还原到变更前（■ / Esc / 倒计时走完）：写回快照里的全部设置并刷新读数。</summary>
         void RevertResolution()
         {
             RuntimeUiBuilder.ButtonFeedback(resolutionRevertButton, true, _motion);
             StopResolutionCountdown();
 
-            if (VideoSettingsService.Instance != null)
-                VideoSettingsService.Instance.SetResolution(_resolutionPrevious.x, _resolutionPrevious.y);
-            _currentResolutionChoice = (_resolutionPrevious.x, _resolutionPrevious.y);
+            SettingsSnapshot previous = _settingsPrevious;
+            AudioService.SetVolume(AudioCategory.Master, previous.Master);
+            AudioService.SetVolume(AudioCategory.Sfx, previous.Sfx);
+            AudioService.SetVolume(AudioCategory.Music, previous.Music);
+            AudioService.SetVolume(AudioCategory.Ambient, previous.Ambient);
+            _pendingAimMode = previous.Aim;
+            ApplyPixelScale(previous.PixelScale);   // 像素比例立即生效并落盘，还原同理
+
+            VideoSettingsService video = VideoSettingsService.Instance;
+            if (video != null)
+            {
+                // 分辨率最后写：它带着最终的全屏态一并下发给引擎。
+                video.SetFullscreen(previous.Fullscreen);
+                video.SetQuality(previous.Quality);
+                video.SetResolution(previous.Width, previous.Height);
+            }
+            _currentResolutionChoice = (previous.Width, previous.Height);
 
             if (_modalStack != null)
                 _modalStack.Pop(resolutionConfirmPanel);
             else if (resolutionConfirmPanel != null)
                 resolutionConfirmPanel.SetActive(false);
 
+            RefreshVolumeSliders();
+            RefreshAimChips();
             RefreshVideoChips();
+            RefreshPixelScaleChips();
         }
 
         /// <summary>打开面板时把控件对齐到真实状态（音量 ← AudioService，画质/全屏 ← VideoSettingsService）。</summary>
         void RefreshSettingsControls()
         {
-            SetSliderNoNotify(masterVolumeSlider, GetVolumeOr(AudioCategory.Master));
-            SetSliderNoNotify(sfxVolumeSlider, GetVolumeOr(AudioCategory.Sfx));
-            SetSliderNoNotify(musicVolumeSlider, GetVolumeOr(AudioCategory.Music));
-            SetSliderNoNotify(ambientVolumeSlider, GetVolumeOr(AudioCategory.Ambient));
+            RefreshVolumeSliders();
 
             RefreshVideoChips();
 
@@ -668,6 +744,15 @@ namespace PirateCrew.UI
                 : AimSettingsStore.DefaultMode;
             RefreshAimChips();
             RefreshPixelScaleChips();
+        }
+
+        /// <summary>音量四条滑条对齐到 AudioService 的当前值（服务缺席时取出厂值）。</summary>
+        void RefreshVolumeSliders()
+        {
+            SetSliderNoNotify(masterVolumeSlider, GetVolumeOr(AudioCategory.Master));
+            SetSliderNoNotify(sfxVolumeSlider, GetVolumeOr(AudioCategory.Sfx));
+            SetSliderNoNotify(musicVolumeSlider, GetVolumeOr(AudioCategory.Music));
+            SetSliderNoNotify(ambientVolumeSlider, GetVolumeOr(AudioCategory.Ambient));
         }
 
         static float GetVolumeOr(AudioCategory category)

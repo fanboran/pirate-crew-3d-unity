@@ -56,7 +56,7 @@
         // ==================================================================
 
         /// <summary>主菜单标题（品牌名，不带技术后缀）。</summary>
-        public const string MainTitle = "军团夺宝";
+        public const string MainTitle = "跳棋乱斗";
 
         /// <summary>主菜单：进入战斗（非战役快捷入口）。</summary>
         public const string MainBattle = "进入战斗";

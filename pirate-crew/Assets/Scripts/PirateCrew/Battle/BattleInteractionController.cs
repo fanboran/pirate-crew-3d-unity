@@ -169,7 +169,9 @@ namespace PirateCrew.Battle
             _intent = _input.Sample();
 
             // P = 全局暂停键（唯一的开暂停入口；对局结束的守卫在 HUD 的 OpenPause 内）。
-            if (_intent.PausePressed)
+            // 退出确认弹窗开着时忽略 P：弹窗叠在暂停面板之上，此刻解除暂停会让确认框悬在
+            // 恢复运转的战局上；弹窗未叠在暂停上时开暂停则会让两个模态叠在一起。
+            if (_intent.PausePressed && !BattleUiBridge.ConfirmDialogOpen)
                 TogglePause();
 
             // 暂停中：P 之外冻结一切玩法输入（Esc 由 EscapeRouter 在暂停层解析为恢复）。

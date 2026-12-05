@@ -1,5 +1,5 @@
 // ============================================================================
-// PirateMinimapTopFlat.shader —— 军团夺宝 3D / 战斗小地图顶视平色
+// PirateMinimapTopFlat.shader —— 跳棋乱斗 / 战斗小地图顶视平色
 //
 // 【用途】世界图窗体（HUD 顶部正中）的顶视缩略底图：播放器出图组件
 //   MinimapTopViewCapture 把场景 renderer 临时换成本 shader 的平色材质、

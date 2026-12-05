@@ -24,6 +24,8 @@ namespace PirateCrew.EditorTools
     /// 【错误处理】每步独立 try/catch，**不中途静默吞异常**：先跑完全部步骤（能跑的都跑），
     /// 最后汇总全部失败步骤名 + 异常，统一 Debug.LogError 并抛出，
     /// 让 -executeMethod 以非零退出码收尾（CI / 协调者脚本据此判成败）。
+    /// 唯一例外是链尾的折叠步：前序任一步失败就跳过并记日志——带病的场景折进 Prefab
+    /// 会覆盖上一版好产物（与 <see cref="BattleScenePipeline"/> 的折叠步同口径）。
     ///
     /// 【步骤顺序与理由】
     ///   ⓪ 运行时 shader 入构建保障         把只被运行时 Shader.Find 取用的 shader 写进
@@ -73,14 +75,21 @@ namespace PirateCrew.EditorTools
             public string Name;
             public Action Action;
 
-            public Step(string name, Action action)
+            /// <summary>折叠步：把场景内容烘进 Prefab 资产，前序任一步失败就不跑（见 <see cref="BuildAll"/>）。</summary>
+            public bool IsCollapse;
+
+            public Step(string name, Action action, bool isCollapse = false)
             {
                 Name = name;
                 Action = action;
+                IsCollapse = isCollapse;
             }
         }
 
-        /// <summary>按依赖顺序构建全部资产与场景；任一步失败不影响后续步骤，最后统一报错。</summary>
+        /// <summary>
+        /// 按依赖顺序构建全部资产与场景。任一步失败不影响后续步骤，最后统一报错；
+        /// 例外是链尾的折叠步：前序有失败时跳过并记日志。
+        /// </summary>
         [MenuItem(MenuPath, false, 0)]
         public static void BuildAll()
         {
@@ -103,7 +112,7 @@ namespace PirateCrew.EditorTools
                 new Step("⑨ M1 菜单 / 引导场景", SceneSetup.BuildAll),
                 new Step("⑩ M3 管理场景（重写 Build Settings 场景列表）", ManagementSceneSetup.BuildAll),
                 new Step("⑪ 四个场景折叠为 Prefab 实例（**必须在所有场景装配之后**）",
-                    ScenePrefabCollapse.CollapseAll),
+                    ScenePrefabCollapse.CollapseAll, isCollapse: true),
             };
 
             var failures = new List<string>();
@@ -117,6 +126,16 @@ namespace PirateCrew.EditorTools
             {
                 Step step = steps[i];
                 double stepStart = sw.Elapsed.TotalSeconds;
+
+                if (step.IsCollapse && failures.Count > 0)
+                {
+                    // 折叠把场景内容烘进 Prefab 资产：前序有失败时场景可能是带病的，折进去只会覆盖上一版好产物。
+                    string skipped = "前序 " + failures.Count + " 步失败，折叠步跳过——带病的场景不折进 Prefab，"
+                                     + "上一版产物保留；修好前序步骤后重跑本管线";
+                    failures.Add(step.Name + " → 已跳过：" + skipped);
+                    Debug.LogError("[ArtGate] " + step.Name + "：" + skipped);
+                    continue;
+                }
 
                 try
                 {

@@ -111,7 +111,7 @@ namespace PirateCrew.Settings
         }
 
         /// <summary>
-        /// 锁定窗口分辨率（立即生效；播放器构建限定）。(0, 0) = 解除锁定、跟随当前/原生。
+        /// 锁定窗口分辨率（立即生效；播放器构建限定）。(0, 0) = 解除锁定、跟随系统（回到桌面原生分辨率）。
         /// 非法尺寸（非正数）忽略并返回 false。
         /// </summary>
         public bool SetResolution(int width, int height)
@@ -151,13 +151,30 @@ namespace PirateCrew.Settings
 
         void ApplyResolution()
         {
-            // 同全屏口径：只在播放器生效；未锁定（0,0）不动作。切全屏时 Unity 会按
-            // Screen.SetResolution 的宽高重建窗口，所以这里把全屏态一并传入。
-            if (Application.isEditor || ResolutionWidth <= 0 || ResolutionHeight <= 0)
+            // 同全屏口径：只在播放器生效。切全屏时 Unity 会按 Screen.SetResolution 的宽高重建窗口，
+            // 所以这里把全屏态一并传入。
+            if (Application.isEditor)
                 return;
 
-            Screen.SetResolution(ResolutionWidth, ResolutionHeight, Fullscreen);
+            // (0, 0) = 跟随系统。设置页「还原到跟随系统」与启动读档都经这里生效，
+            // 画面必须真的回到这一档，否则按钮写着跟随系统、画面停在上一档。
+            // 全屏取桌面当前显示模式（原生分辨率）；窗口态按桌面分辨率建窗会超出工作区，
+            // 改用默认窗口分辨率 1920×1080，且不超过桌面。
+            int width = ResolutionWidth;
+            int height = ResolutionHeight;
+            if (width <= 0 || height <= 0)
+            {
+                Resolution desktop = Screen.currentResolution;
+                width = Fullscreen ? desktop.width : Mathf.Min(DefaultWindowWidth, desktop.width);
+                height = Fullscreen ? desktop.height : Mathf.Min(DefaultWindowHeight, desktop.height);
+            }
+
+            Screen.SetResolution(width, height, Fullscreen);
         }
+
+        /// <summary>窗口态下「跟随系统」使用的默认窗口分辨率（与 PlayerSettings 的默认分辨率一致）。</summary>
+        const int DefaultWindowWidth = 1920;
+        const int DefaultWindowHeight = 1080;
 
         void ApplyQuality()
         {

@@ -71,28 +71,6 @@ namespace PirateCrew.Battle
         ActingUnit = 2,
     }
 
-    /// <summary>Esc 矩阵的输入情形（唯一裁决表，交互操作契约 §C）。</summary>
-    public enum EscContext
-    {
-        /// <summary>无任何可退的层（不应出现——编排层兜底按自由镜头处理）。</summary>
-        None = 0,
-
-        /// <summary>确认弹窗开着。</summary>
-        ConfirmDialog = 1,
-
-        /// <summary>暂停中。</summary>
-        Paused = 2,
-
-        /// <summary>操作中（模组激活）。</summary>
-        OperationActive = 3,
-
-        /// <summary>选中 · 浏览。</summary>
-        SelectedIdle = 4,
-
-        /// <summary>自由镜头。</summary>
-        FreeCamera = 5,
-    }
-
     /// <summary>Esc 矩阵的解析结果（对一层退栈动作）。</summary>
     public enum EscAction
     {

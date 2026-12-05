@@ -263,6 +263,8 @@ namespace PirateCrew.Tests
             Assert.That(loaded.GetData("gold"), Is.EqualTo("100"));
             Assert.That(loaded.DisplayName, Is.EqualTo("第一档"));
             Assert.That(loaded.Version, Is.Not.Empty);
+            Assert.That(loaded.SchemaVersion, Is.EqualTo(SaveManager.CurrentSchemaVersion),
+                "写槽时盖上当前的存档结构版本");
             Assert.That(loaded.Timestamp, Is.GreaterThan(0));
         }
 
@@ -407,40 +409,44 @@ namespace PirateCrew.Tests
         }
 
         // ------------------------------------------------------------------
-        // 版本校验与迁移钩子（读侧门卫）
+        // 结构版本校验与迁移表（读侧门卫）
         // ------------------------------------------------------------------
 
+        /// <summary>结构版本号之前的档：没有 SchemaVersion 字段，读回为 0（最老的结构版本）。</summary>
+        const string LegacySaveJson =
+            "{\"Version\":\"0.3.0\",\"Timestamp\":1,\"DisplayName\":\"旧档\",\"Data\":[]}";
+
         [Test]
-        public void SaveManager_LoadFromSlot_FutureVersion_ReturnsNullAndLogs()
+        public void SaveManager_LoadFromSlot_NewerSchema_ReturnsNullAndLogs()
         {
-            // 手写一个"来自未来版本"的档（Version 高于当前 GameVersion）——
-            // 模拟用新版游戏存的档被旧版程序读到，必须拒绝而不是当旧档静默错读
+            // 手写一个"来自更新结构版本"的档——模拟用新版游戏存的档被旧版程序读到，
+            // 必须拒绝而不是当旧档静默错读
             File.WriteAllText(_io.GetSlotPath(1),
-                "{\"Version\":\"999.0.0\",\"Timestamp\":1,\"DisplayName\":\"未来档\",\"Data\":[]}");
+                "{\"SchemaVersion\":999,\"Timestamp\":1,\"DisplayName\":\"未来档\",\"Data\":[]}");
 
             LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*版本不受支持"));
 
-            Assert.That(_manager.LoadFromSlot(1), Is.Null, "未来版本的档必须拒绝读取");
+            Assert.That(_manager.LoadFromSlot(1), Is.Null, "更新的存档结构版本必须拒绝读取");
             LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*版本不受支持"));
-            Assert.That(_manager.TryLoadSlotQuiet(1), Is.Null, "静默读档走同一套版本校验");
+            Assert.That(_manager.TryLoadSlotQuiet(1), Is.Null, "静默读档走同一套结构版本校验");
         }
 
         [Test]
-        public void SaveManager_LoadFromSlot_UnparsableVersion_ReturnsNull()
+        public void SaveManager_LoadFromSlot_NegativeSchema_ReturnsNull()
         {
-            // 段比较解析不动的版本号同样拒绝：解析不动就宁可拒绝，不做"大概差不多"的猜测
-            File.WriteAllText(_io.GetSlotPath(1),
-                "{\"Version\":\"beta-7\",\"Timestamp\":1,\"DisplayName\":\"怪档\",\"Data\":[]}");
-            LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*版本不受支持"));
+            // 负的结构版本只可能来自损坏/手改的档：没有这一级的迁移步骤，同样拒绝而不是硬读
+            File.WriteAllText(_io.GetSlotPath(1), "{\"SchemaVersion\":-1,\"Data\":[]}");
 
+            LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*缺少结构版本"));
             Assert.That(_manager.LoadFromSlot(1), Is.Null);
         }
 
         [Test]
-        public void SaveManager_LoadFromSlot_OlderVersion_PassesThroughMigrationPipeline()
+        public void SaveManager_LoadFromSlot_LegacySchema_PassesThroughMigrationSteps()
         {
+            // 档内的游戏版本号高于当前也不挡读：门卫只看存档结构版本（旧结构的档经迁移表升级）
             File.WriteAllText(_io.GetSlotPath(1),
-                "{\"Version\":\"0.0.1\",\"Timestamp\":1,\"DisplayName\":\"旧档\",\"Data\":[]}");
+                "{\"Version\":\"999.0.0\",\"Timestamp\":1,\"DisplayName\":\"旧档\",\"Data\":[]}");
             SaveManager.MigrationSteps.Add(data =>
             {
                 data.SetData("migrated", "yes");
@@ -449,14 +455,27 @@ namespace PirateCrew.Tests
 
             SaveData loaded = _manager.LoadFromSlot(1);
 
-            Assert.That(loaded, Is.Not.Null, "低于当前版本的旧档应放行");
-            Assert.That(loaded.GetData("migrated"), Is.EqualTo("yes"), "旧档应经过迁移管线");
+            Assert.That(loaded, Is.Not.Null, "结构版本不高于当前的档应放行，游戏版本号不参与门卫");
+            Assert.That(loaded.GetData("migrated"), Is.EqualTo("yes"), "旧结构版本的档应经迁移表升级");
+            Assert.That(loaded.SchemaVersion, Is.EqualTo(SaveManager.CurrentSchemaVersion),
+                "迁移后档的结构版本应升到当前");
         }
 
         [Test]
-        public void SaveManager_MigrationSteps_TransformLoadedData()
+        public void SaveManager_LoadFromSlot_MissingMigrationStep_RejectsLoad()
         {
-            // 管线连通性证明：当前版本档也过注册表，挂一个变换函数就能在读档结果里观测到
+            // 迁移表缺了途中某一级：不许只盖版本号硬读（SetUp 已清空迁移表，0 → 1 无函数）
+            File.WriteAllText(_io.GetSlotPath(1), LegacySaveJson);
+
+            LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*缺少结构版本"));
+
+            Assert.That(_manager.LoadFromSlot(1), Is.Null, "缺迁移步骤时应拒绝读取");
+        }
+
+        [Test]
+        public void SaveManager_MigrationSteps_NotAppliedToCurrentSchemaSave()
+        {
+            // 当前结构版本的档不需要迁移：迁移按档的结构版本逐级触发，表里挂了函数也不对它生效
             SaveManager.MigrationSteps.Add(data =>
             {
                 data.SetData("migrated", "yes");
@@ -468,19 +487,167 @@ namespace PirateCrew.Tests
             SaveData loaded = _manager.LoadFromSlot(1);
 
             Assert.That(loaded, Is.Not.Null);
-            Assert.That(loaded.GetData("migrated"), Is.EqualTo("yes"), "读档结果应经过迁移注册表");
-            Assert.That(loaded.GetData("k"), Is.EqualTo("v"), "迁移不丢既有键值");
+            Assert.That(loaded.HasData("migrated"), Is.False, "当前结构版本的档不过迁移表");
+            Assert.That(loaded.GetData("k"), Is.EqualTo("v"));
         }
 
         [Test]
         public void SaveManager_MigrationSteps_ReturnNull_RejectsLoad()
         {
+            File.WriteAllText(_io.GetSlotPath(1), LegacySaveJson);
             SaveManager.MigrationSteps.Add(_ => null);
-            Assert.That(_manager.SaveToSlot(1, MakeData("k", "v"), "档"), Is.True);
 
             LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*迁移失败"));
 
             Assert.That(_manager.LoadFromSlot(1), Is.Null, "迁移步骤返回 null 视为失败，不吐半截档");
+        }
+
+        // ------------------------------------------------------------------
+        // 写槽守卫
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void SaveManager_SaveToSlot_NewerSchemaOnDisk_RefusesOverwrite()
+        {
+            const string future = "{\"SchemaVersion\":999,\"Timestamp\":1,\"DisplayName\":\"未来档\","
+                                  + "\"Data\":[{\"Key\":\"k\",\"Value\":\"future\"}]}";
+            File.WriteAllText(_io.GetSlotPath(1), future);
+            int saveFired = 0;
+            _manager.SaveCompleted += _ => saveFired++;
+
+            LogAssert.Expect(LogType.Error, new Regex("\\[SaveManager\\].*拒绝覆盖"));
+
+            Assert.That(_manager.SaveToSlot(1, MakeData("k", "old-app"), "旧版"), Is.False,
+                "槽里是更新的档时不许覆盖");
+
+            Assert.That(File.ReadAllText(_io.GetSlotPath(1)), Is.EqualTo(future), "原档原样保留");
+            Assert.That(saveFired, Is.EqualTo(0), "被拒的写入不广播存档成功");
+            Assert.That(_manager.GetSlotMeta(1), Is.Null, "被拒的写入不登记元数据");
+        }
+
+        [Test]
+        public void SaveManager_SaveToSlot_OverwritesLegacySchemaSave_AndStampsCurrentSchema()
+        {
+            File.WriteAllText(_io.GetSlotPath(1), LegacySaveJson);
+
+            Assert.That(_manager.SaveToSlot(1, MakeData("k", "new"), "新档"), Is.True,
+                "旧结构版本的档不比当前新，照常可覆盖");
+
+            SaveData loaded = _manager.LoadFromSlot(1);
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded.GetData("k"), Is.EqualTo("new"));
+            Assert.That(loaded.SchemaVersion, Is.EqualTo(SaveManager.CurrentSchemaVersion));
+        }
+
+        [Test]
+        public void SaveManager_SaveToSlot_UnreadableFileOnDisk_DoesNotBlockSave()
+        {
+            // 守卫读不出结构版本（损坏档）时放行：损坏档的处置归读侧的 .bak 回滚，不算"更新的档"
+            File.WriteAllText(_io.GetSlotPath(1), "{ 这不是合法 JSON");
+            LogAssert.ignoreFailingMessages = true;   // 解析损坏档产生的日志不在本用例的断言内
+
+            Assert.That(_manager.SaveToSlot(1, MakeData("k", "v"), "档"), Is.True);
+            Assert.That(_manager.LoadFromSlot(1).GetData("k"), Is.EqualTo("v"));
+        }
+
+        // ------------------------------------------------------------------
+        // 旧产品名存档目录迁移
+        // ------------------------------------------------------------------
+
+        string MakeDir(string name)
+        {
+            string dir = Path.Combine(_tempDir, name);
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        static void WriteSlot(string dir, string fileName, string value)
+        {
+            File.WriteAllText(Path.Combine(dir, fileName),
+                "{\"Version\":\"0.3.0\",\"Timestamp\":1,\"Data\":[{\"Key\":\"k\",\"Value\":\"" + value + "\"}]}");
+        }
+
+        [Test]
+        public void MigrateLegacySaveRoots_EmptyCurrent_CopiesSlotsWithBackupAndMeta()
+        {
+            string current = Path.Combine(_tempDir, "current");
+            string legacy = MakeDir("legacy");
+            WriteSlot(legacy, "slot_1.json", "v2");
+            WriteSlot(legacy, "slot_1.json.bak", "v1");
+            WriteSlot(legacy, "slot_2.json", "solo");   // 有档无 meta
+            WriteSlot(legacy, "slot_x.json", "junk");   // 文件名不是合法槽位名
+            File.WriteAllText(Path.Combine(legacy, "slot_1.json.tmp"), "写入中转，不该迁");
+            File.WriteAllText(Path.Combine(legacy, "_meta.json"),
+                "{\"Slots\":[{\"Slot\":1,\"DisplayName\":\"旧版进度\",\"Timestamp\":123}]}");
+
+            int copied = SaveManager.MigrateLegacySaveRoots(current, new[] { legacy });
+
+            Assert.That(copied, Is.EqualTo(2));
+            Assert.That(File.Exists(Path.Combine(current, "slot_1.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(current, "slot_1.json.bak")), Is.True, ".bak 随档带过来");
+            Assert.That(File.Exists(Path.Combine(current, "slot_1.json.tmp")), Is.False, ".tmp 不迁");
+            Assert.That(File.Exists(Path.Combine(current, "slot_2.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(current, "slot_x.json")), Is.False, "非法槽位名不迁");
+
+            // 旧目录原样保留
+            Assert.That(File.Exists(Path.Combine(legacy, "slot_1.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(legacy, "_meta.json")), Is.True);
+
+            // 迁来的档走正式读档路径可用：结构版本缺省为 0，经迁移表升到当前；显示名随档迁入
+            _manager.SaveRootPath = current;
+            SaveManager.MigrationSteps.Add(data => data);
+            SaveData loaded = _manager.LoadFromSlot(1);
+
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded.GetData("k"), Is.EqualTo("v2"));
+            Assert.That(loaded.SchemaVersion, Is.EqualTo(SaveManager.CurrentSchemaVersion));
+            Assert.That(_manager.GetSlotMeta(1).DisplayName, Is.EqualTo("旧版进度"));
+            Assert.That(_manager.GetSlotMeta(1).Timestamp, Is.EqualTo(123));
+            Assert.That(_manager.ListSlots().Count, Is.EqualTo(2), "有档无 meta 的槽位靠兜底行可见");
+        }
+
+        [Test]
+        public void MigrateLegacySaveRoots_CurrentAlreadyHasSaves_DoesNothing()
+        {
+            // 玩家已在新目录下玩过：再搬旧档只会复活玩家亲手删掉的进度
+            string current = MakeDir("current");
+            string legacy = MakeDir("legacy");
+            WriteSlot(current, "slot_9.json", "settings");
+            WriteSlot(legacy, "slot_1.json", "progress");
+
+            Assert.That(SaveManager.MigrateLegacySaveRoots(current, new[] { legacy }), Is.EqualTo(0));
+            Assert.That(File.Exists(Path.Combine(current, "slot_1.json")), Is.False, "新目录已有档，不搬");
+        }
+
+        [Test]
+        public void MigrateLegacySaveRoots_NewestLegacyWins_NeverOverwrites()
+        {
+            // 两个旧目录按"新 → 旧"给出：同一槽位取较新目录的，较旧目录只补缺的槽位
+            string current = Path.Combine(_tempDir, "current");
+            string newer = MakeDir("legacy-new");
+            string older = MakeDir("legacy-old");
+            WriteSlot(newer, "slot_1.json", "newer");
+            WriteSlot(newer, "slot_9.json", "newer");
+            WriteSlot(older, "slot_1.json", "older");
+            WriteSlot(older, "slot_2.json", "older");
+
+            int copied = SaveManager.MigrateLegacySaveRoots(current, new[] { newer, older });
+
+            Assert.That(copied, Is.EqualTo(3));
+            Assert.That(File.ReadAllText(Path.Combine(current, "slot_1.json")),
+                Does.Contain("newer"), "同一槽位以较新的旧目录为准，已有的档不覆盖");
+            Assert.That(File.Exists(Path.Combine(current, "slot_9.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(current, "slot_2.json")), Is.True, "较旧目录补较新目录没有的槽位");
+        }
+
+        [Test]
+        public void MigrateLegacySaveRoots_MissingLegacyRoot_IsNoop()
+        {
+            string current = Path.Combine(_tempDir, "current");
+
+            Assert.That(SaveManager.MigrateLegacySaveRoots(
+                current, new[] { Path.Combine(_tempDir, "不存在的旧目录") }), Is.EqualTo(0));
+            Assert.That(Directory.Exists(current), Is.False, "没有档可迁时不建目录");
         }
 
         // ------------------------------------------------------------------
