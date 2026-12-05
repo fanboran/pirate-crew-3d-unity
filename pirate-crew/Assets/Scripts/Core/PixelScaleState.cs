@@ -10,7 +10,13 @@ namespace PirateCrew.Core
     /// </summary>
     public static class PixelScaleState
     {
+        /// <summary>
+        /// 出厂显示倍数（Core 层真源：本程序集不引用渲染程序集，
+        /// <c>PixelScaleContract.PixelScaleDefault</c> 反过来引本值）。
+        /// </summary>
+        public const int Default = 2;
+
         /// <summary>当前显示倍数（默认 2；设置页可选 3、4）。</summary>
-        public static int Unit = 2;
+        public static int Unit = Default;
     }
 }

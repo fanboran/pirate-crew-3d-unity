@@ -73,6 +73,25 @@ namespace PirateCrew.Tests
         }
 
         [Test]
+        public void TryParse32_IsByteExact_AndMatchesTryParse()
+        {
+            Assert.IsTrue(ColorHex.TryParse32("#3366FF80", out Color32 packed));
+            Assert.AreEqual((byte)0x33, packed.r);
+            Assert.AreEqual((byte)0x66, packed.g);
+            Assert.AreEqual((byte)0xFF, packed.b);
+            Assert.AreEqual((byte)0x80, packed.a);
+
+            Assert.IsTrue(ColorHex.TryParse("#3366FF80", out Color color));
+            Assert.AreEqual(packed.r / 255f, color.r, 1e-6f);
+            Assert.AreEqual(packed.g / 255f, color.g, 1e-6f);
+            Assert.AreEqual(packed.b / 255f, color.b, 1e-6f);
+            Assert.AreEqual(packed.a / 255f, color.a, 1e-6f);
+
+            Assert.IsFalse(ColorHex.TryParse32("no", out Color32 failed));
+            Assert.AreEqual(new Color32(255, 0, 255, 255), failed, "失败兜底应为品红");
+        }
+
+        [Test]
         public void Parse_MatchesTryParseOnValidInput()
         {
             Assert.AreEqual(ColorHex.Parse("#0A1400E6"), ColorHex.Parse("0a1400e6"));
