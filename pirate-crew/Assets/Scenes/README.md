@@ -16,8 +16,9 @@
 屏内静态文案在运行时从 `Scripts/UI/UiStrings.cs` 回写（Prefab 里的值是编辑期预览），改名只需改文案表。
 
 改 UI 后按屏重烘：主菜单用菜单 `PirateCrew/Scenes/重烘主菜单`（`SceneSetup.RebakeMainMenu`，只重建
-MainMenu 场景 + prefab，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
-`PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写）。
+MainMenu 场景 + prefab，末尾收口为零覆盖纯实例，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
+`PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写，
+两屏各自收口）。
 整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套。
 
 | 场景 | 来源 | 内容载体 | 形态 |

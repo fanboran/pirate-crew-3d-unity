@@ -116,6 +116,12 @@ namespace PirateCrew.EditorTools
             RunOrThrow(new[] { SceneNames.Battle }, true);
         }
 
+        /// <summary>只收口一个菜单屏场景（生成器单独重烘某屏后调用，避免整条折叠步重跑）。</summary>
+        public static void CollapseScreen(string key)
+        {
+            RunOrThrow(new[] { key }, true);
+        }
+
         [MenuItem("PirateCrew/Scenes/折叠为 Prefab/③ 折叠全部目标", false, 42)]
         public static void CollapseAllFromMenu()
         {

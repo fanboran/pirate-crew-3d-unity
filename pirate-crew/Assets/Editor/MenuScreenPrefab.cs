@@ -58,17 +58,12 @@ namespace PirateCrew.EditorTools
             return controller;
         }
 
-        /// <summary>画布整树存为 Prefab 并把场景对象连为实例（菜单屏的折叠终态）。
-        /// 存前把根名对齐 Prefab 名、存后回退一次实例覆盖：场景实例必须是**零覆盖纯实例**，
-        /// 否则根名/根 RectTransform 会以覆盖形式落回场景文件（<see cref="ScenePrefabCollapse"/>
-        /// 的校验按 <c>HasPrefabInstanceAnyOverrides</c> 判它）。</summary>
+        /// <summary>画布整树存为 Prefab 并把场景对象连为实例（菜单屏的折叠终态）。</summary>
         internal static void SaveAsScreenPrefab(GameObject canvasRoot, string prefabName)
         {
             EnsureFolder(PrefabFolder);
-            canvasRoot.name = prefabName;   // 实例名 = Prefab 根名，消除 m_Name 覆盖
             PrefabUtility.SaveAsPrefabAssetAndConnect(
                 canvasRoot, PrefabFolder + "/" + prefabName + ".prefab", InteractionMode.AutomatedAction);
-            PrefabUtility.RevertPrefabInstance(canvasRoot, InteractionMode.AutomatedAction);
         }
 
         static void EnsureFolder(string path)

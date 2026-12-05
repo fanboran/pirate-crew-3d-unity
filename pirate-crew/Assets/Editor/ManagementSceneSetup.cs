@@ -31,6 +31,8 @@ namespace PirateCrew.EditorTools
 
             BuildCrewManagementScene();
             BuildLevelSelectScene();
+            ScenePrefabCollapse.CollapseScreen(SceneNames.CrewManagement);
+            ScenePrefabCollapse.CollapseScreen(SceneNames.LevelSelect);
             RegisterBuildSettings();
 
             AssetDatabase.SaveAssets();
