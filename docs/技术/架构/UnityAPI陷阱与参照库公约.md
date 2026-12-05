@@ -217,6 +217,8 @@ grep -oE '<member name="M:UnityEngine\.Camera\.(ScreenToWorldPoint|ScreenPointTo
 | `crystal-ref` | 宝石参考帧、转写与模型 | 无许可文件，许可未核 | `PixelCrystalCommon.hlsl` 与 `tools/blender/scene/crystal/` 的参照 |
 | `terraria-ref` | Terraria 界面贴图参照 | 无许可文件，许可未核 | 见 [UI 像素参照](../../images/ui-pixel-ref/README.md) |
 | `font-ref` | 字体源（Fusion Pixel Font 等） | `OFL.txt` 只点名 Fusion Pixel Font；同目录 `zpix.ttf` 的许可未核 | 现无入库文件引用 |
+| `fonts/ark-pixel/` | Ark Pixel 字体压缩包（10px / 12px 比例版） | 无许可文件，许可未核 | 现无入库文件引用 |
+| `godot/` | Godot 4.7.2 可执行文件 | 无许可文件，许可未核 | 运行 Godot 参照工程用 |
 | `swf-decompile/` + `tools/` | game.swf、levels_all.json、ffdec 反编译器 | 无许可文件，许可未核 | Flash 原版逆向材料与工具链，逆向文档的原始依据 |
 | `sandcastle-ref` | 《Sandcastle》发行包逆向材料：解包、反编译产物、复现脚本、复测报告 | 无许可文件，许可未核 | 见 [Sandcastle水体逆向](../渲染/调研/Sandcastle水体逆向.md)、[实验水体](../渲染/管线/实验水体.md) |
 | `xnb-export` | XNB 导出工具与导出物 | 无许可文件，许可未核 | 现无入库文件引用 |
