@@ -22,8 +22,8 @@ namespace PirateCrew.SceneArt.CloudSea
         /// <summary>
         /// shader 的 Resources 路径。【注意】文件名是 CloudSeaWater.shader、内部名
         /// （WaterShaderName）末段是 "Water"——与 PixelartShaders.Load 的
-        /// "Resources 文件名 = 内部名末段"约定不同，组件自取不走该帮助类（走必落空
-        /// 并响无谓的回退警告）。
+        /// "Resources 文件名 = 内部名末段"约定不同，组件经 PixelartShaders.LoadAt
+        /// 按本路径显式取用。
         /// </summary>
         public const string ShaderResourcePath = "PixelartShaders/CloudSeaWater";
 

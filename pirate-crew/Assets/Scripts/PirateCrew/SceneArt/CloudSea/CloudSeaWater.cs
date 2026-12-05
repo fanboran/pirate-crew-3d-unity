@@ -46,7 +46,7 @@ namespace PirateCrew.SceneArt.CloudSea
 
         // 属性 ID 常驻缓存（禁每帧字符串查询）。
         static readonly int ColorId = Shader.PropertyToID("_Color");
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int BaseColorId = Shader.PropertyToID(RenderGlobals.MaterialProps.BaseColor);
         static readonly int WaveStrengthId = Shader.PropertyToID("_WaveStrength");
         static readonly int WaveSpeedId = Shader.PropertyToID("_WaveSpeed");
 
@@ -266,25 +266,14 @@ namespace PirateCrew.SceneArt.CloudSea
         }
 
         /// <summary>
-        /// 取 shader：主路径 Resources.Load（本 shader 落 Assets/Resources/PixelartShaders/），
-        /// 未命中按内部名 Shader.Find 回退（双保险同构 PixelartShaders.Load——但不走那个
-        /// 帮助类：它按"Resources 文件名 = 内部名末段"推路径，本 shader 文件名是
-        /// CloudSeaWater、内部名末段是 Water，推出来必然落空并响无谓警告）。
+        /// 取 shader：经 <see cref="PixelartShaders.LoadAt"/> 按显式 Resources 路径取用
+        /// （本 shader 文件名是 CloudSeaWater、内部名末段是 Water，不能用按末段推路径的 Load）。
+        /// 取不到时 <see cref="PixelartShaders"/> 已响亮报错，本组件停用、水洼保持原材质。
         /// </summary>
         static Shader LoadShader()
         {
-            Shader shader = Resources.Load<Shader>(CloudSeaWaterMaterial.ShaderResourcePath);
-            if (shader != null)
-                return shader;
-
-            shader = Shader.Find(CloudSeaPath.WaterShaderName);
-            if (shader == null)
-            {
-                Debug.LogError("[CloudSeaWater] 水洼 shader 摸不到：Resources/"
-                    + CloudSeaWaterMaterial.ShaderResourcePath + " 与 Shader.Find(\""
-                    + CloudSeaPath.WaterShaderName + "\") 都落空——水洼将保持原材质。");
-            }
-            return shader;
+            return PixelartShaders.LoadAt(
+                CloudSeaWaterMaterial.ShaderResourcePath, CloudSeaPath.WaterShaderName);
         }
     }
 }

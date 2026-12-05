@@ -17,8 +17,11 @@ namespace PirateCrew.Rendering.Pixelart
     ///     （双保险，尽力不让画面断），两条路都落空则 <see cref="global::PirateCrew.Core.Log.Error"/>
     ///     响亮报错，绝不让"shader 丢了"退化成无声的黑块/洋红。
     ///
-    /// 【两个入口怎么选】
-    ///   · <see cref="Load"/>：持有于 Resources 的本工程 shader（PostLine 四件套与云海家族等）。
+    /// 【三个入口怎么选】
+    ///   · <see cref="Load"/>：持有于 Resources、且文件名 = 内部名末段的本工程 shader
+    ///     （PostLine 四件套与云海家族等）。
+    ///   · <see cref="LoadAt"/>：持有于 Resources、但文件名 ≠ 内部名末段的 shader
+    ///     （显式给路径，如 CloudSeaWater.shader）。
     ///   · <see cref="Find"/>：**不**持有于 Resources 的 shader——引擎/URP 内置
     ///     （<c>Sprites/Default</c>、URP Unlit 等，
     ///     是包资产或引擎常驻，塞不进也塞不该进 Resources），以及由 ArtGate ⓪
@@ -45,7 +48,16 @@ namespace PirateCrew.Rendering.Pixelart
         {
             // 约定：Resources/PixelartShaders/ 下文件名 = shader 内部名末段
             //（"PirateCrew/PostLineToonLit" → "PixelartShaders/PostLineToonLit"）。
-            string resourcePath = ResourceFolder + "/" + FileNameOf(shaderName);
+            return LoadAt(ResourceFolder + "/" + FileNameOf(shaderName), shaderName);
+        }
+
+        /// <summary>
+        /// 按**显式 Resources 路径**取本工程 shader：主路径 <c>Resources.Load</c>，
+        /// 未命中时按内部名 <see cref="Find"/> 回退（双保险），两路都落空则响亮报错返回 null。
+        /// 用于文件名与内部名末段不一致、<see cref="Load"/> 推不出正确路径的 shader。
+        /// </summary>
+        public static Shader LoadAt(string resourcePath, string shaderName)
+        {
             Shader shader = Resources.Load<Shader>(resourcePath);
             if (shader != null)
                 return shader;
@@ -56,7 +68,7 @@ namespace PirateCrew.Rendering.Pixelart
                 ErrorOnce(shaderName,
                     "Resources/" + resourcePath + " 摸不到（资产摆放或打包异常？），"
                     + "已按内部名 Shader.Find 回退命中——请核查 shader 文件是否真的在"
-                    + " Assets/Resources/" + ResourceFolder + "/ 下。");
+                    + " Assets/Resources/" + resourcePath + " 下。");
             }
             return fallback;
         }
