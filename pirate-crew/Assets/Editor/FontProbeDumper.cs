@@ -13,6 +13,14 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class FontProbeDumper
     {
+        /// <summary>结果文件在仓库根的 <c>export/</c> 下；新检出里这个被忽略的目录还不存在，写之前先建。</summary>
+        internal static string ResultPath()
+        {
+            string path = Path.GetFullPath("../export/unity-command-result.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            return path;
+        }
+
         public static void DumpSceneTexts()
         {
             var lines = new System.Collections.Generic.List<string>();
@@ -51,7 +59,7 @@ namespace PirateCrew.EditorTools
                         + $" atlasFilter={filter} glyphs={glyphCount} shader={shader}");
                 }
             }
-            File.AppendAllLines(Path.GetFullPath("../export/unity-command-result.txt"), lines);
+            File.AppendAllLines(ResultPath(), lines);
         }
 
         /// <summary>
@@ -77,7 +85,7 @@ namespace PirateCrew.EditorTools
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
                 lines.Add($"check [{HierarchyPath(check.transform)}] isOn={check.IsOn}"
                     + $" icon={(check.Icon != null && check.Icon.sprite != null ? check.Icon.sprite.name : "无")}");
-            File.AppendAllLines(Path.GetFullPath("../export/unity-command-result.txt"), lines);
+            File.AppendAllLines(ResultPath(), lines);
         }
 
         static string HierarchyPath(Transform t)
@@ -115,7 +123,7 @@ namespace PirateCrew.EditorTools
                           + $" fillSprite={(fillImg != null && fillImg.sprite != null ? fillImg.sprite.name : "无")}"
                         : " fillRect=null"));
             }
-            File.AppendAllLines(Path.GetFullPath("../export/unity-command-result.txt"), lines);
+            File.AppendAllLines(ResultPath(), lines);
         }
     }
 }
@@ -137,7 +145,7 @@ namespace PirateCrew.EditorTools
             var font = Resources.Load<TMP_FontAsset>(resourcePath);
             if (font == null || font.atlasTextures == null || font.atlasTextures.Length == 0)
             {
-                File.AppendAllText(Path.GetFullPath("../export/unity-command-result.txt"),
+                File.AppendAllText(FontProbeDumper.ResultPath(),
                     "atlas dump: " + resourcePath + " font/atlas missing\n");
                 return;
             }
@@ -163,7 +171,7 @@ namespace PirateCrew.EditorTools
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, "atlas-" + font.name + "-" + i + ".png");
                 File.WriteAllBytes(path, png);
-                File.AppendAllText(Path.GetFullPath("../export/unity-command-result.txt"),
+                File.AppendAllText(FontProbeDumper.ResultPath(),
                     $"atlas {font.name}[{i}] {atlas.width}x{atlas.height} filter={atlas.filterMode}"
                     + $" pointSize={font.faceInfo.pointSize} -> {path}\n");
                 UnityEngine.Object.DestroyImmediate(readable);
@@ -229,7 +237,7 @@ namespace PirateCrew.EditorTools
 
             UnityEngine.Object.DestroyImmediate(textGo);
             UnityEngine.Object.DestroyImmediate(go);
-            File.AppendAllLines(Path.GetFullPath("../export/unity-command-result.txt"), lines);
+            File.AppendAllLines(FontProbeDumper.ResultPath(), lines);
         }
     }
 }
