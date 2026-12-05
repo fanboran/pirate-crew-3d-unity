@@ -1,3 +1,5 @@
+using PirateCrew.Data;
+
 namespace PirateCrew.Combat
 {
     /// <summary>
@@ -64,8 +66,8 @@ namespace PirateCrew.Combat
     /// </summary>
     public static class TurnRules
     {
-        /// <summary>空闲帧阈值：inactivity &gt; 10（严格大于）才推进回合（【提案/待定】）。</summary>
-        public const int DefaultInactivityThreshold = 10;
+        /// <summary>空闲帧阈值：inactivity &gt; 10（严格大于）才推进回合；单源 = <see cref="BalanceConfig.Defaults.InactivityFramesToAdvance"/>。</summary>
+        public const int DefaultInactivityThreshold = BalanceConfig.Defaults.InactivityFramesToAdvance;
 
         /// <summary>
         /// 回合是否已结束：

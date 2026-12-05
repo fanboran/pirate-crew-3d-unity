@@ -1,3 +1,4 @@
+using PirateCrew.Data;
 using UnityEngine;
 
 namespace PirateCrew.Combat
@@ -10,14 +11,14 @@ namespace PirateCrew.Combat
     /// </summary>
     public static class ScoreRules
     {
-        /// <summary>每点平均生命值折算的分数（【提案/待定】）。</summary>
-        public const float HealthScorePerPoint = 20f;
+        /// <summary>每点平均生命值折算的分数（单源 = <see cref="BalanceConfig.Defaults.ScoreHealthWeight"/>）。</summary>
+        public const float HealthScorePerPoint = BalanceConfig.Defaults.ScoreHealthWeight;
 
-        /// <summary>每消耗一个回合扣除的分数（【提案/待定】）。</summary>
-        public const int TurnScorePenalty = 25;
+        /// <summary>每消耗一个回合扣除的分数（单源 = <see cref="BalanceConfig.Defaults.ScoreTurnPenalty"/>）。</summary>
+        public const float TurnScorePenalty = BalanceConfig.Defaults.ScoreTurnPenalty;
 
-        /// <summary>每关索引对应的分数下限系数（【提案/待定】）。</summary>
-        public const int LevelFloorPerIndex = 10;
+        /// <summary>每关索引对应的分数下限系数（单源 = <see cref="BalanceConfig.Defaults.ScoreFloorPerLevel"/>）。</summary>
+        public const float LevelFloorPerIndex = BalanceConfig.Defaults.ScoreFloorPerLevel;
 
         /// <summary>
         /// 计算 1P 关卡得分。
@@ -32,7 +33,7 @@ namespace PirateCrew.Combat
         {
             float raw = avgHealth * HealthScorePerPoint - totalTurnsTaken * TurnScorePenalty;
             int floored = Mathf.FloorToInt(raw);
-            int floorLimit = levelIndex * LevelFloorPerIndex;
+            int floorLimit = Mathf.FloorToInt(levelIndex * LevelFloorPerIndex);
             return Mathf.Max(floored, floorLimit);
         }
     }

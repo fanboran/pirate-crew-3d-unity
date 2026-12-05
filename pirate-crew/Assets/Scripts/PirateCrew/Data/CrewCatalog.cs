@@ -102,17 +102,17 @@ namespace PirateCrew.Data
         /// <summary>初始/最大生命（§4.1：health / maxHealth / shownHealth = 100/100/100）。</summary>
         public const int MaxHealth = 100;
 
-        /// <summary>AABB 半宽（§4.1：leftExtent = 6）。</summary>
-        public const float LeftExtent = 6f;
+        /// <summary>AABB 半宽（§4.1：leftExtent = 6；单源 = <see cref="BalanceConfig.Defaults.CharHalfWidth"/>）。</summary>
+        public const float LeftExtent = BalanceConfig.Defaults.CharHalfWidth;
 
-        /// <summary>AABB 半宽（§4.1：rightExtent = 6）。</summary>
-        public const float RightExtent = 6f;
+        /// <summary>AABB 半宽（§4.1：rightExtent = 6；单源 = <see cref="BalanceConfig.Defaults.CharHalfWidth"/>）。</summary>
+        public const float RightExtent = BalanceConfig.Defaults.CharHalfWidth;
 
-        /// <summary>AABB 半高（§4.1：topExtent = 8）。</summary>
-        public const float TopExtent = 8f;
+        /// <summary>AABB 半高（§4.1：topExtent = 8；单源 = <see cref="BalanceConfig.Defaults.CharHalfHeight"/>）。</summary>
+        public const float TopExtent = BalanceConfig.Defaults.CharHalfHeight;
 
-        /// <summary>AABB 半高（§4.1：bottomExtent = 8；坐标换算 y 会用到）。</summary>
-        public const float BottomExtent = 8f;
+        /// <summary>AABB 半高（§4.1：bottomExtent = 8；单源 = <see cref="BalanceConfig.Defaults.CharHalfHeight"/>）。</summary>
+        public const float BottomExtent = BalanceConfig.Defaults.CharHalfHeight;
 
         /// <summary>重量（§4.1：weight = 1，继承自 Solid；击退不乘体重）。</summary>
         public const float Weight = 1f;

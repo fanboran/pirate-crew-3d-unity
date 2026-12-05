@@ -96,8 +96,8 @@ namespace PirateCrew.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            // 不要在这里重入 MigrateAll：`if (problems.Count == 0) MigrateAll();` 是无终止条件的自递归
-            // （BakeVoxelHeights 自己负责在落盘后重跑本方法，迁移本身不需要再调自己）。
+            // 不要在这里重入 MigrateAll：`if (problems.Count == 0) MigrateAll();` 是无终止条件的自递归，
+            // 迁移写完资产与清单即结束。
 
             Report("迁移关卡资产", "写 " + levelAssets.Count + " 张关卡 + 1 份清单",
                 problems);

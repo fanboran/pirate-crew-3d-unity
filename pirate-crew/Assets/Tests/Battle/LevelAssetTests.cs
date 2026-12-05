@@ -579,5 +579,50 @@ namespace PirateCrew.Battle.Tests
             LevelAssetPayload again = LevelAssetJson.ReadLevel(written);
             Assert.That(again.terrain.islands[0].holes.Count, Is.EqualTo(0), "空环读回仍是无洞");
         }
+
+        // ------------------------------------------------------------------
+        // ⑥ 语义校验规则：出生点重叠 / 摆位件越界 / 出生质心【告警】
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void SpawnRules_FlagOverlappingUnits()
+        {
+            var payload = HeightFixturePayload();
+            payload.units.Add(new LevelUnit("redPirate", 0, 2f, 2f, 5, new List<WeaponStack>()));
+            payload.units.Add(new LevelUnit("cabinBoy", 1, 2.5f, 2.5f, 1, new List<WeaponStack>()));
+
+            Assert.That(LevelAssetRules.Problems(payload), Has.Some.Contains("出生点重叠"),
+                "两个单位的水平 AABB 相交必须报红");
+        }
+
+        [Test]
+        public void BakedPieceRules_FlagOutOfBounds()
+        {
+            var payload = HeightFixturePayload();
+            payload.bakedPieces.Add(new BakedPieceEntry
+            {
+                pieceId = 1,
+                instanceName = "out_of_bounds",
+                x = 99f,
+                y = 0f,
+                z = 2f,
+            });
+
+            Assert.That(LevelAssetRules.Problems(payload), Has.Some.Contains("落在场外"),
+                "摆位件落在场地外必须报红");
+        }
+
+        [Test]
+        public void SpawnRules_FlagCentroidDistanceWarning()
+        {
+            var payload = HeightFixturePayload();
+            payload.sizeX = 200f;
+            payload.sizeZ = 200f;
+            payload.units.Add(new LevelUnit("redPirate", 0, 2f, 2f, 5, new List<WeaponStack>()));
+            payload.units.Add(new LevelUnit("cabinBoy", 1, 150f, 2f, 1, new List<WeaponStack>()));
+
+            Assert.That(LevelAssetRules.Problems(payload), Has.Some.StartsWith("【告警】"),
+                "双方出生质心间距超过 120 m 必须产生【告警】");
+        }
     }
 }

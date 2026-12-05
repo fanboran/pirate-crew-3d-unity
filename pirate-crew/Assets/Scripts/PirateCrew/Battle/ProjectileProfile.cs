@@ -64,7 +64,7 @@ namespace PirateCrew.Battle
         /// <summary>重力倍率（相对全局 Physics.gravity 的口径）。</summary>
         public readonly float GravityScale;
 
-        /// <summary>弹弓最大初速（标准口径 = 角色自抛同限）。</summary>
+        /// <summary>初速上限（m/s；单源 = <see cref="StandardThrowRules.MaxLaunchSpeed"/>）。</summary>
         public readonly float TwangMax;
 
         /// <summary>true = 跨回合常驻（寿命投影：目录 <c>LimitedToTurn=false</c> 的武器；标准炸弹路径不产常驻弹）。</summary>
@@ -158,7 +158,7 @@ namespace PirateCrew.Battle
                 mass,
                 usesGravity: true,
                 StandardBombRules.Weight,
-                StandardBombRules.TwangMax,
+                StandardThrowRules.MaxLaunchSpeed,
                 !stats.LimitedToTurn,
                 isPlaceable: false,
                 0,

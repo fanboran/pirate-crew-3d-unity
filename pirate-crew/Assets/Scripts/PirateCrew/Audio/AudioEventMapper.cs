@@ -54,8 +54,7 @@ namespace PirateCrew.Audio
         ///
         /// 映射依据：<see cref="MatchOutcome"/>（<c>Combat/TurnRules.cs</c>）与
         /// <c>MatchFinishedPayload.Team1IsAi</c>（1P 模式为 true）。
-        /// 【口径消费方】<c>AudioService.OnMatchFinished</c> 与
-        /// <c>BattleHud.SettlementJingleFor</c> 都走本方法，两侧测试锁同一致性。
+        /// 【口径消费方】<c>BattleHud.SettlementJingleFor</c> 走本方法；结算乐句由 HUD 播放。
         /// </summary>
         public static bool MusicForMatchOutcome(MatchOutcome outcome, bool team1IsAi, out SfxId jingle)
         {

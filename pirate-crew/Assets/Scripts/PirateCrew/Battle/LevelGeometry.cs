@@ -163,8 +163,8 @@ namespace PirateCrew.Battle
         /// </summary>
         public const float PixelsPerUnit = TilePixels / SampleCellSize;
 
-        /// <summary>原版帧率 25fps（§1）。</summary>
-        public const float FrameRate = 25f;
+        /// <summary>原版帧率 25fps（§1；单源 = <see cref="BalanceConfig.Defaults.OriginalFps"/>）。</summary>
+        public const float FrameRate = BalanceConfig.Defaults.OriginalFps;
 
         /// <summary>原版一帧的秒数（1/25 = 0.04s）。</summary>
         public const float FrameSeconds = 1f / FrameRate;
