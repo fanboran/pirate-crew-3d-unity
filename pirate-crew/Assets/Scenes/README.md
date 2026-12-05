@@ -19,7 +19,7 @@
 MainMenu 场景 + prefab，末尾收口为零覆盖纯实例，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
 `PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写，
 两屏各自收口）。
-整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套。
+整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套，⑪ 步把 Battle 折叠与三屏收口一起做。
 
 | 场景 | 来源 | 内容载体 | 形态 |
 | --- | --- | --- | --- |
