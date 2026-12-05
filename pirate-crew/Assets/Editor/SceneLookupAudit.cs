@@ -386,8 +386,8 @@ namespace PirateCrew.EditorTools
                 Token = "parent.Find",
                 LineAtRegistration = 145,
                 Kind = Kind.Runtime,
-                Reason = "**一次性装配回落**（Awake 一次）：给主菜单窗体挂拖动器——窗体与本控制器同在菜单屏 Prefab 里、"
-                         + "是兄弟节点，按固定名 MenuWindow 取；取不到只是不可拖动。",
+                Reason = "**一次性装配回落**（Awake 一次）：给主菜单窗体挂拖动器、追加调试入口——窗体与本控制器"
+                         + "同在菜单屏 Prefab 里、是兄弟节点，按固定名 MenuWindow 取；取不到只是不挂拖动/调试入口。",
             },
             new WhitelistEntry
             {

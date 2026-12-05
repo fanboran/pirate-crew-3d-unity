@@ -25,6 +25,8 @@ namespace PirateCrew.UI
         const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（与选关行密度一致）
 
         [Header("引用（场景内直连）")]
+        [SerializeField] TextMeshProUGUI titleText;
+        [SerializeField] TextMeshProUGUI rosterTitleText;
         [SerializeField] TextMeshProUGUI summaryText;
         [SerializeField] TextMeshProUGUI statusText;
         [SerializeField] Transform crewListContainer;
@@ -42,6 +44,8 @@ namespace PirateCrew.UI
         /// </summary>
         public void Bind(UiScreenBuilder.CrewRefs refs)
         {
+            titleText = refs.TitleText;
+            rosterTitleText = refs.RosterTitleText;
             summaryText = refs.SummaryText;
             statusText = refs.StatusText;
             crewListContainer = refs.CrewListContainer;
@@ -51,6 +55,28 @@ namespace PirateCrew.UI
             bodyFont = UiScreenBuilder.BodyFont;
         }
 
+        /// <summary>静态文案在运行时从 <see cref="UiStrings"/> 回写：Prefab 里的烘焙值只是编辑期预览，
+        /// 改文案表后无需重烘也不会出现两套文案。</summary>
+        void ApplyStaticTexts()
+        {
+            if (titleText != null)
+                titleText.text = UiStrings.CrewTitle;
+            if (rosterTitleText != null)
+                rosterTitleText.text = UiStrings.CrewRosterTitle;
+
+            SetButtonLabel(levelSelectButton, UiStrings.CrewLevelSelect);
+            SetButtonLabel(saveButton, UiStrings.CrewSave);
+            SetButtonLabel(backButton, UiStrings.BackToMainMenu);
+        }
+
+        /// <summary>把按钮可见标签写成指定文案（走 SketchButton 的可见层，避开影子层）。</summary>
+        static void SetButtonLabel(Button button, string text)
+        {
+            TextMeshProUGUI label = RuntimeUiBuilder.GetButtonLabel(button);
+            if (label != null)
+                label.text = text;
+        }
+
         /// <summary>按钮/列表动效驱动（菜单 juice 与战斗内同口径；数值/曲线全在 UiMotionRules）。</summary>
         UiMotion _motion;
 
@@ -58,6 +84,8 @@ namespace PirateCrew.UI
         {
             _motion = gameObject.AddComponent<UiMotion>();
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, null);
+
+            ApplyStaticTexts();
 
             if (levelSelectButton != null)
                 levelSelectButton.onClick.AddListener(OnLevelSelectClicked);

@@ -255,6 +255,12 @@ namespace PirateCrew.UI
         /// <summary>标题带内文字的孩子名（三处窗体共用，装配幂等按名复用）。</summary>
         const string TitleLabelName = "TitleLabel";
 
+        /// <summary>取带标题窗体已建的标题标签（运行时按 <see cref="UiStrings"/> 回写文案用）。</summary>
+        public static TextMeshProUGUI TitleLabelOf(RectTransform window)
+        {
+            return window != null ? FindText(window, TitleLabelName) : null;
+        }
+
         /// <summary>窗体实际内容顶（标题字大时 &gt; 17）。窗根无带组件时回落原生口径。
         /// 带组件本体见 <see cref="AseWindowTitleBand"/>（独立文件——MonoBehaviour
         /// 不许嵌套，嵌套件存不进 Prefab）。</summary>

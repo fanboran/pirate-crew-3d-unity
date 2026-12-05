@@ -120,11 +120,10 @@ namespace PirateCrew.UI
         /// <summary>主菜单构建产物（MainMenuController.Bind 的入参；字段名 = 原 SerializeField 名）。</summary>
         public sealed class MainMenuRefs
         {
+            public TextMeshProUGUI TitleText;
             public SketchButton BattleButton;
             public SketchButton CrewButton;
             public SketchButton SettingsButton;
-            /// <summary>「调试场景」清单窗入口（只在编辑器/开发构建创建；正式包恒 null，控制器判空照常）。</summary>
-            public SketchButton DebugScenesButton;
             public SketchButton QuitButton;
             public TextMeshProUGUI StatusText;
             public TextMeshProUGUI VersionText;
@@ -171,12 +170,15 @@ namespace PirateCrew.UI
             public Button ResolutionRevertButton;
             public Image ResolutionCountdownFill;
 
-            // 调试场景清单窗（默认隐藏；行由控制器每次打开时重建——清单来自运行时登记表）。
-            public GameObject DebugScenesPanel;
-            public Button DebugScenesCloseButton;
-            public Button DebugScenesBackButton;
-            public Transform DebugScenesList;
+            // 调试场景清单窗的引用不在这里：它不在烘焙产物里，由 MainMenuController 在
+            // 编辑器 / 开发构建下运行时用 BuildDebugEntry 建。
         }
+
+        /// <summary>主菜单发行版按钮数（烘焙产物只含这几枚；「调试场景」钮由运行时追加）。</summary>
+        public const int MainMenuReleaseButtonCount = 4;
+
+        /// <summary>主菜单按钮列按钮间距（theme button 下切片 6 + 按钮上切片 4）。</summary>
+        public const float MainMenuButtonGap = 10f;
 
         /// <summary>
         /// 建主菜单（窗体化：window_with_title 装标题带 + 按钮列）。几何口径见各段注释
@@ -195,40 +197,28 @@ namespace PirateCrew.UI
             RectTransform menuWindow = RuntimeUiBuilder.CreateRect("MenuWindow", canvas);
             UiKit.EnsureWindow(menuWindow, PixelTone.Frame, UiStrings.MainTitle,
                 hand, UiSkin.Font.Body, helpButton: false, closeButton: false);
-            float contentTop = UiKit.WindowContentTopOf(menuWindow);
-            // 【U3 调试 UI 收口】调试场景钮只进编辑器/开发构建：正式包按钮列少一行，
-            // 窗高按编译符号取按钮数（行高 24 与缝 10 与下方 CreateMenuButton 序列同源）。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            const int MenuButtonCount = 5;
-#else
-            const int MenuButtonCount = 4;
-#endif
-            Vector2 windowSize = new Vector2(132f,
-                contentTop + UiSkin.Px.Button * MenuButtonCount + 10f * (MenuButtonCount - 1) + 6f);
-            // 奇高 + 中心锚 → 缘落半格（横线变浅的元凶）：y 补 -0.5 回整数格
-            float yNudge = Mathf.Abs(windowSize.y % 2f) > 0.01f ? -0.5f : 0f;
-            RuntimeUiBuilder.SetAnchored(menuWindow, CenterAnchor, windowSize, new Vector2(0f, -6.5f + yNudge));
+            var refs = new MainMenuRefs
+            {
+                TitleText = UiKit.TitleLabelOf(menuWindow),
+            };
+            SizeMainMenuWindow(menuWindow, MainMenuReleaseButtonCount);
 
             var menuColumn = menuWindow.gameObject.GetComponent<VerticalLayoutGroup>();
             if (menuColumn == null)
                 menuColumn = menuWindow.gameObject.AddComponent<VerticalLayoutGroup>();
             menuColumn.padding = new RectOffset(
                 (int)AseLayout.Px(AseLayout.WindowBorder), (int)AseLayout.Px(AseLayout.WindowBorder),
-                (int)AseLayout.Px(contentTop), (int)AseLayout.Px(AseLayout.WindowBorder));
-            menuColumn.spacing = AseLayout.Px(10);   // 按钮下切片 6 + 按钮上切片 4
+                (int)AseLayout.Px(UiKit.WindowContentTopOf(menuWindow)), (int)AseLayout.Px(AseLayout.WindowBorder));
+            menuColumn.spacing = AseLayout.Px(MainMenuButtonGap);   // 按钮下切片 6 + 按钮上切片 4
             menuColumn.childControlWidth = false;
             menuColumn.childControlHeight = false;
             menuColumn.childForceExpandWidth = false;
             menuColumn.childForceExpandHeight = false;
             menuColumn.childAlignment = TextAnchor.UpperCenter;
 
-            var refs = new MainMenuRefs();
             refs.BattleButton = CreateMenuButton(menuWindow, "BattleButton", UiStrings.MainBattle, hand);
             refs.CrewButton = CreateMenuButton(menuWindow, "CrewButton", UiStrings.MainCrew, hand);
             refs.SettingsButton = CreateMenuButton(menuWindow, "SettingsButton", UiStrings.MainSettings, hand);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            refs.DebugScenesButton = CreateMenuButton(menuWindow, "DebugScenesButton", UiStrings.MainDebugScenes, hand);
-#endif
             refs.QuitButton = CreateMenuButton(menuWindow, "QuitButton", UiStrings.MainQuit, hand);
 
             // 左下：版本号 + 存档状态（安全边距 12；角标 Tiny 8 原生档 + 亮字 32%/55% 两档）。
@@ -295,14 +285,19 @@ namespace PirateCrew.UI
             refs.PixelScaleRevertButton = pixelScaleConfirm.RevertButton;
             refs.PixelScaleCountdownFill = pixelScaleConfirm.CountdownFill;
 
-            // 调试场景清单窗（默认隐藏；发行版按钮隐藏后不可达，面板本体留在 prefab 里不碍事）。
-            DebugScenesPanelResult debugScenes = BuildDebugScenesPanel(canvas);
-            refs.DebugScenesPanel = debugScenes.Root;
-            refs.DebugScenesCloseButton = debugScenes.CloseButton;
-            refs.DebugScenesBackButton = debugScenes.BackButton;
-            refs.DebugScenesList = debugScenes.List;
-
             return refs;
+        }
+
+        /// <summary>按按钮数定主菜单窗高（内容顶 + 行高 24 × 行数 + 缝 10 × 间隙 + 下 border 6），
+        /// 并把中心锚的奇高相位补回整数格（奇高 + 中心锚 → 缘落半格）。</summary>
+        static void SizeMainMenuWindow(RectTransform menuWindow, int buttonCount)
+        {
+            float contentTop = UiKit.WindowContentTopOf(menuWindow);
+            Vector2 windowSize = new Vector2(132f,
+                contentTop + UiSkin.Px.Button * buttonCount + MainMenuButtonGap * (buttonCount - 1)
+                + AseLayout.Px(AseLayout.WindowBorder));
+            float yNudge = Mathf.Abs(windowSize.y % 2f) > 0.01f ? -0.5f : 0f;
+            RuntimeUiBuilder.SetAnchored(menuWindow, CenterAnchor, windowSize, new Vector2(0f, -6.5f + yNudge));
         }
 
         /// <summary>分辨率切换确认的构建产物（像素比例切换的倒计时确认同用本产物）。</summary>
@@ -394,6 +389,34 @@ namespace PirateCrew.UI
         // ------------------------------------------------------------------
         // 调试场景清单（主菜单「调试场景」：关卡表 + Build Settings 登记的全部非外壳场景）
         // ------------------------------------------------------------------
+
+        /// <summary>运行时追加的调试入口构建产物。</summary>
+        public sealed class DebugEntryResult
+        {
+            public SketchButton Button;
+            public DebugScenesPanelResult Panel;
+        }
+
+        /// <summary>
+        /// 在已烘好的主菜单窗体上**运行时追加**调试入口（只在编辑器 / 开发构建调用）：
+        /// 在「设置」之后插一枚按钮、建清单窗、窗体按多一行加高。
+        /// 烘焙产物只含发行版按钮列——正式包不会带调试钮与清单窗。
+        /// </summary>
+        public static DebugEntryResult BuildDebugEntry(Transform canvas, RectTransform menuWindow,
+            Button settingsButton)
+        {
+            SketchButton button = CreateMenuButton(menuWindow, "DebugScenesButton",
+                UiStrings.MainDebugScenes, TitleFont);
+            if (settingsButton != null)
+                button.transform.SetSiblingIndex(settingsButton.transform.GetSiblingIndex() + 1);
+            SizeMainMenuWindow(menuWindow, MainMenuReleaseButtonCount + 1);
+
+            return new DebugEntryResult
+            {
+                Button = button,
+                Panel = BuildDebugScenesPanel(canvas),
+            };
+        }
 
         /// <summary>「调试场景」清单窗构建产物（控制器按字段接线）。</summary>
         public sealed class DebugScenesPanelResult
@@ -757,6 +780,8 @@ namespace PirateCrew.UI
         /// <summary>单位管理屏构建产物（CrewManagementController.Bind 的入参）。</summary>
         public sealed class CrewRefs
         {
+            public TextMeshProUGUI TitleText;
+            public TextMeshProUGUI RosterTitleText;
             public TextMeshProUGUI SummaryText;
             public TextMeshProUGUI StatusText;
             public Transform CrewListContainer;
@@ -804,6 +829,8 @@ namespace PirateCrew.UI
 
             return new CrewRefs
             {
+                TitleText = title,
+                RosterTitleText = UiKit.TitleLabelOf(list),
                 SummaryText = summary,
                 StatusText = status,
                 CrewListContainer = AddListContent(list),
@@ -816,6 +843,9 @@ namespace PirateCrew.UI
         /// <summary>关卡选择屏构建产物（LevelSelectController.Bind 的入参）。</summary>
         public sealed class LevelRefs
         {
+            public TextMeshProUGUI TitleText;
+            public TextMeshProUGUI ListTitleText;
+            public TextMeshProUGUI FixedArenaHintText;
             public TextMeshProUGUI HeaderText;
             public TextMeshProUGUI ChapterNameText;
             public TextMeshProUGUI StatusText;
@@ -891,6 +921,9 @@ namespace PirateCrew.UI
 
             return new LevelRefs
             {
+                TitleText = title,
+                ListTitleText = UiKit.TitleLabelOf(list),
+                FixedArenaHintText = hint,
                 HeaderText = header,
                 ChapterNameText = chapterName,
                 StatusText = status,
@@ -950,17 +983,15 @@ namespace PirateCrew.UI
             refs.Title = title;
 
             // 星级图标（3 枚，点亮 = theme selected 金；运行时由 LevelSelectController.ApplyStars 重写）。
+            // 走 UiKit.CreateGlyph：编辑器烘焙取 Assets/Art/Sprites/UI/Glyph_Star.png 的持久 Sprite，
+            // Prefab 引用资产而不是把内存贴图内嵌进场景；运行时（非烘焙路径）退回内存生成。
             var stars = new Image[StarRules.MaxStars];
             for (int i = 0; i < stars.Length; i++)
             {
-                RectTransform icon = RuntimeUiBuilder.CreateRect("Star" + i, card);
-                RuntimeUiBuilder.SetAnchored(icon, new Vector2(0.5f, 1f), new Vector2(72f, 72f),
+                Image image = UiKit.CreateGlyph("Star" + i, card, UiGlyphs.Glyph.Star,
+                    PixelSkin.Theme.Selected);
+                RuntimeUiBuilder.SetAnchored(image.rectTransform, new Vector2(0.5f, 1f), new Vector2(72f, 72f),
                     new Vector2((i - (stars.Length - 1) * 0.5f) * 84f, -136f));
-
-                var image = icon.gameObject.AddComponent<Image>();
-                image.sprite = RuntimeUiBuilder.StarIcon;
-                image.raycastTarget = false;
-                image.color = PixelSkin.Theme.Selected;
                 stars[i] = image;
             }
             refs.Stars = stars;

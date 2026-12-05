@@ -1,7 +1,6 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using PirateCrew.UI.DebugUi;
 
 using PirateCrew.UI.Controls;
 
