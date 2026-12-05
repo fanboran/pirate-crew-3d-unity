@@ -19,8 +19,10 @@ namespace PirateCrew.Core
     ///      （本工程定案：以元数据为唯一来源，不扫描/读取槽位文件。唯一例外见 ListSlots 的
     ///      「有档无 meta」兜底——只扫文件名、不读内容）
     ///   3. 事件通知：本地 event + 转发 EventBus 频道（SaveEvents.SaveCompleted / LoadCompleted）
-    ///   4. 版本门卫：读档时校验档内 Version，未来版本的档拒绝读取；旧档经
-    ///      <see cref="MigrationSteps"/> 迁移管线（当前为空表，见该成员注释）
+    ///   4. 结构版本门卫：读写都以档内 <see cref="SaveData.SchemaVersion"/> 为界——比当前新的档拒读、
+    ///      槽位里躺着比当前新的档时不覆盖；比当前旧的档经 <see cref="MigrationSteps"/> 逐级迁移
+    ///   5. 旧产品名目录迁移：默认存档根首次解析时，把旧产品名目录下的存档复制过来
+    ///      （<see cref="LegacyProductNames"/>），产品改名前的进度不丢
     ///
     /// 【存档写入路径】只有两条：手动存档（SaveToSlot）与战役结算落盘（CampaignApi 战后写进度，
     ///   内部同样走 SaveToSlot）；本类不含定时快照。
@@ -39,6 +41,9 @@ namespace PirateCrew.Core
         string _saveRootPath;
         SaveFileIO _io;
 
+        /// <summary>默认存档根的旧目录迁移是否已做过（每实例一次，见 <see cref="MigrateLegacySavesOnce"/>）。</summary>
+        bool _legacySavesMigrated;
+
         /// <summary>
         /// 全局访问入口（由 Bootstrapper 创建本组件后可用）。
         /// 【定位】与 <see cref="Services"/> 注册表双轨并存：本属性是**便捷过渡入口**，
@@ -54,27 +59,45 @@ namespace PirateCrew.Core
         public event Action<int> LoadCompleted;
 
         /// <summary>
-        /// 读档迁移注册表（版本迁移钩子）。
+        /// 当前存档结构版本。写槽时盖到 <see cref="SaveData.SchemaVersion"/> 上；读档以它为界：
+        /// 比它新的档拒读，比它旧的档经 <see cref="MigrationSteps"/> 逐级升上来。
+        /// 与游戏版本（Application.version）无关——游戏升了几版，只要存档结构没变就不必动它；
+        /// 结构发生不兼容变化时才 +1，并在迁移表登记"上一级 → 这一级"的函数。
+        /// </summary>
+        public const int CurrentSchemaVersion = 1;
+
+        /// <summary>
+        /// 结构版本迁移表：下标 i 的函数把结构版本 i 的档升到 i + 1。
         ///
-        /// 【用法】读档成功（含版本校验通过）后，数据会按注册顺序依次经过每个
-        /// <c>Func&lt;SaveData, SaveData&gt;</c>：函数对传入档做升级变换并返回同一（或新）实例；
-        /// 返回 null 视为迁移失败，读档整体拒绝（Log.Error + 返回 null，不吐半截档）。
+        /// 【读档时怎么走】档的结构版本低于当前时，从下标 = 档的版本起依次执行到当前版本的前一级；
+        /// 每步成功后由读档管线把档的 SchemaVersion 盖成 i + 1，函数只管变换数据。函数对传入档做
+        /// 升级变换并返回同一（或新）实例；返回 null 视为迁移失败，读档整体拒绝
+        /// （Log.Error + 返回 null，不吐半截档）。
         ///
-        /// 【定位——预演设施】当前**无野外旧档**（存档系统上线即无条件写 Version，且尚未发过
-        /// 任何带旧版本存档的正式版），本表恒为空、管线是 no-op。它先行立桩的理由：等真出现
-        /// 旧档时只需往表里挂函数，读侧结构不用再动。未来挂真实迁移函数时的约定：
-        /// ① 按版本从旧到新的顺序注册；② 函数自己读 <see cref="SaveData.Version"/> 判断
-        /// 本步迁移是否适用于该档（注册表只保证顺序执行，不做版本区间过滤）。
-        ///
-        /// 【为什么当前版本档也过管线】管线收口在版本判别之后、对所有成功读取统一生效——
-        /// 这样"管线是否通"用当前版本档即可测试，不必造旧档；no-op 函数对当前档零影响。
+        /// 【每一级都必须登记】档的版本到当前版本之间若有某一级没有函数，读档同样拒绝：
+        /// 少一步迁移就盖上新版本号，等于把不认识的档静默错读。结构没变、只前进版本号的一级
+        /// 登记恒等函数。
         /// </summary>
         public static readonly List<Func<SaveData, SaveData>> MigrationSteps =
-            new List<Func<SaveData, SaveData>>();
+            new List<Func<SaveData, SaveData>>
+            {
+                // 0 → 1：没有结构版本号的档 → 带版本号，数据布局不变。
+                data => data,
+            };
+
+        /// <summary>
+        /// 用过的旧产品名，按时间先后排列（旧 → 新）。<c>Application.persistentDataPath</c> 的末级
+        /// 目录是产品名，产品每改一次名存档就换一个目录，老档对玩家不可见；默认存档根首次解析时，
+        /// 从这些产品名的同级目录把存档复制过来（<see cref="MigrateLegacySaveRoots"/>）。
+        /// 现产品名不在此列：它就是当前存档目录。
+        /// </summary>
+        static readonly string[] LegacyProductNames = { "Pirate Crew 3D", "军团夺宝" };
 
         /// <summary>
         /// 存档根目录。默认 <c>Application.persistentDataPath/saves</c>；
         /// 设置后立即切换到新目录（测试注入临时目录的关键入口）；赋空则回退默认值。
+        /// 默认根每实例首次解析时先做一次旧产品名目录迁移（<see cref="MigrateLegacySavesOnce"/>）；
+        /// 注入的根不做——测试 / 特殊平台的目录背后没有"上一个产品名的目录"。
         /// </summary>
         public string SaveRootPath
         {
@@ -84,7 +107,9 @@ namespace PirateCrew.Core
                     return _saveRootPath;
 
                 string folder = string.IsNullOrEmpty(savesFolder) ? "saves" : savesFolder;
-                return Path.Combine(Application.persistentDataPath, folder);
+                string root = Path.Combine(Application.persistentDataPath, folder);
+                MigrateLegacySavesOnce(root, folder);
+                return root;
             }
             set
             {
@@ -94,6 +119,45 @@ namespace PirateCrew.Core
         }
 
         SaveFileIO Io => _io ?? (_io = new SaveFileIO(SaveRootPath));
+
+        /// <summary>
+        /// 默认存档根的旧目录迁移：每实例只做一次，先置位再干活——迁移途中抛异常也不会每次访问
+        /// 存档根都重来。只在运行态做：非运行态下解析默认根的只有 EditMode 用例（SaveRootPath 的
+        /// 回落断言），单元测试不该动玩家真实的存档目录。迁移失败只记错误，不挡游戏。
+        /// </summary>
+        void MigrateLegacySavesOnce(string currentRoot, string folder)
+        {
+            if (_legacySavesMigrated)
+                return;
+            _legacySavesMigrated = true;
+
+            if (!Application.isPlaying)
+                return;
+
+            try
+            {
+                // 旧产品名目录与现产品名目录同级：都在 persistentDataPath 的上一级之下。
+                // 按"新 → 旧"逐个迁，同一槽位以较新的旧目录为准。
+                string parent = Path.GetDirectoryName(Application.persistentDataPath);
+                var legacyRoots = new string[LegacyProductNames.Length];
+                for (int i = 0; i < LegacyProductNames.Length; i++)
+                {
+                    legacyRoots[i] = Path.Combine(
+                        parent, LegacyProductNames[LegacyProductNames.Length - 1 - i], folder);
+                }
+
+                int copied = MigrateLegacySaveRoots(currentRoot, legacyRoots);
+                if (copied > 0)
+                {
+                    global::PirateCrew.Core.Log.Info("[SaveManager] 已从旧产品名的存档目录迁入 "
+                        + copied + " 个存档: " + currentRoot);
+                }
+            }
+            catch (Exception e)
+            {
+                global::PirateCrew.Core.Log.Error("[SaveManager] 迁移旧产品名目录的存档失败: " + e);
+            }
+        }
 
         void Awake()
         {
@@ -129,7 +193,8 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// 保存数据到指定槽位（对应 <c>save_to_slot</c>）。
-        /// 会覆盖 data 的 Version / Timestamp / DisplayName，并更新 _meta.json。
+        /// 会覆盖 data 的 SchemaVersion / Version / Timestamp / DisplayName，并更新 _meta.json。
+        /// 槽位里已有更新结构版本的存档时拒绝覆盖：保留原档、Log.Error、返回 false。
         /// </summary>
         /// <param name="slot">槽位号（非负；当前占用：1 = 战役进度、9 = 设置档，0 无占用方）。</param>
         /// <param name="data">存档数据；为 null 直接失败。</param>
@@ -142,6 +207,10 @@ namespace PirateCrew.Core
                 return false;
             }
 
+            if (!ExistingSaveMayBeOverwritten(slot))
+                return false;
+
+            data.SchemaVersion = CurrentSchemaVersion;
             data.Version = GameVersion();
             data.Timestamp = NowUnixSeconds();
             data.DisplayName = string.IsNullOrEmpty(displayName) ? ("槽位 " + slot) : displayName;
@@ -149,7 +218,7 @@ namespace PirateCrew.Core
             if (!Io.SaveSlot(slot, data))
                 return false;
 
-            UpsertMetaSlot(slot, data.DisplayName, data.Timestamp);
+            UpsertMetaSlot(Io, slot, data.DisplayName, data.Timestamp);
 
             SaveCompleted?.Invoke(slot);
             EventBus.Publish(SaveEvents.SaveCompleted, slot);
@@ -184,9 +253,9 @@ namespace PirateCrew.Core
 
         /// <summary>
         /// LoadFromSlot / TryLoadSlotQuiet 共用的读取体（不含任何事件通知）：
-        /// 文件层读取（含 .bak 回滚）→ 版本校验 → <see cref="MigrationSteps"/> 迁移管线。
-        /// 版本不受支持或迁移失败一律 Log.Error 留痕并返回 null——绝不把不认识的档
-        /// 当旧档静默错读。
+        /// 文件层读取（含 .bak 回滚）→ 结构版本校验 → <see cref="MigrationSteps"/> 逐级迁移。
+        /// 结构版本比当前新、迁移缺步骤或迁移失败一律 Log.Error 留痕并返回 null——
+        /// 绝不把不认识的档当旧档静默错读。
         /// </summary>
         SaveData LoadSlotCore(int slot)
         {
@@ -197,84 +266,73 @@ namespace PirateCrew.Core
                 return null;
             }
 
-            string rejection = VersionIncompatibilityReason(data.Version);
-            if (rejection != null)
+            if (data.SchemaVersion > CurrentSchemaVersion)
             {
                 global::PirateCrew.Core.Log.Error(
-                    "[SaveManager] 槽位 " + slot + " 的存档版本不受支持，拒绝读取: " + rejection);
+                    "[SaveManager] 槽位 " + slot + " 的存档结构版本不受支持（档 " + data.SchemaVersion
+                    + " 高于当前 " + CurrentSchemaVersion + "，来自更新版本的游戏），拒绝读取");
                 return null;
             }
 
-            for (int i = 0; i < MigrationSteps.Count; i++)
+            // 档的结构版本低于当前：从档的版本起逐级升到当前。负数版本只可能来自损坏/手改的档，
+            // 同样落进"没有这一级迁移步骤"的分支被拒。
+            for (int from = data.SchemaVersion; from < CurrentSchemaVersion; from++)
             {
-                data = MigrationSteps[i](data);
-                if (data == null)
+                if (from < 0 || from >= MigrationSteps.Count)
                 {
-                    global::PirateCrew.Core.Log.Error(
-                        "[SaveManager] 槽位 " + slot + " 读档迁移失败（迁移步骤 " + i + " 返回 null），拒绝读取");
+                    global::PirateCrew.Core.Log.Error("[SaveManager] 槽位 " + slot + " 读档迁移缺少结构版本 "
+                        + from + " → " + (from + 1) + " 的迁移步骤，拒绝读取");
                     return null;
                 }
+
+                data = MigrationSteps[from](data);
+                if (data == null)
+                {
+                    global::PirateCrew.Core.Log.Error("[SaveManager] 槽位 " + slot + " 读档迁移失败（结构版本 "
+                        + from + " → " + (from + 1) + " 的迁移步骤返回 null），拒绝读取");
+                    return null;
+                }
+
+                data.SchemaVersion = from + 1;
             }
 
             return data;
         }
 
         /// <summary>
-        /// 版本兼容性判别：档内 Version 与当前版本比较。
-        /// 相同（字符串相等即短路，同一程序写的档必然命中，不依赖解析）或**更旧** → 兼容
-        /// （旧档交 <see cref="MigrationSteps"/> 迁移）；**更高**（未来版本的档）或无法比较
-        /// → 返回拒绝原因。空 Version 同样拒绝：写侧（SaveToSlot）无条件写 Version，
-        /// 空 Version 只能来自非本系统产出的文件。
+        /// 写槽守卫：槽位文件的存档结构版本不高于当前才允许覆盖。更新的档来自更新的游戏版本，
+        /// 本版本读不了它（读档已拒），放任写入等于用旧程序把玩家更新的进度冲掉。
+        /// 文件不存在 / 读不了 / 解析不动时放行——没有可读的版本信息就不算"更新的档"
+        /// （损坏档的处置归读侧的 .bak 回滚）。
         /// </summary>
-        static string VersionIncompatibilityReason(string fileVersion)
+        bool ExistingSaveMayBeOverwritten(int slot)
         {
-            string current = GameVersion();
+            SaveData existing = ReadJsonFileOnly<SaveData>(Io.GetSlotPath(slot));
+            if (existing != null && existing.SchemaVersion > CurrentSchemaVersion)
+            {
+                global::PirateCrew.Core.Log.Error(
+                    "[SaveManager] 槽位 " + slot + " 已有更新的存档（存档结构版本 " + existing.SchemaVersion
+                    + " 高于当前 " + CurrentSchemaVersion + "），拒绝覆盖以保留原档——请改用新版游戏存档。");
+                return false;
+            }
 
-            if (string.IsNullOrEmpty(fileVersion))
-                return "档内无版本号（Version 为空）——不是本存档系统产出的文件";
-
-            if (fileVersion == current)
-                return null;
-
-            int comparison = CompareVersions(fileVersion, current, out bool parsed);
-            if (!parsed)
-                return "档版本 \"" + fileVersion + "\" 无法与当前版本 \"" + current + "\" 比较版本号";
-
-            return comparison > 0
-                ? "档版本 " + fileVersion + " 高于当前版本 " + current + "（来自更新版本的存档）"
-                : null; // 旧档：认识，交迁移管线
+            return true;
         }
 
         /// <summary>
-        /// 版本号比较：按 '.' 分段取整数逐段比，段数不足补 0（"1.0" == "1.0.0"）。
-        /// 任一段不是纯数字即视为不可解析（parsed = false）——解析不动的版本宁可拒绝，
-        /// 不做"大概差不多"的猜测。
+        /// 只读读取一个存档 JSON（不存在 / 读不了 / 解析不动返回 null）。不走 <see cref="SaveFileIO"/>
+        /// 读路径的 .bak 回滚：只关心"文件里写了什么"的地方（写槽守卫、旧目录迁移）不该因此改动文件。
         /// </summary>
-        static int CompareVersions(string a, string b, out bool parsed)
+        static T ReadJsonFileOnly<T>(string path) where T : class
         {
-            parsed = true;
-            string[] partsA = a.Split('.');
-            string[] partsB = b.Split('.');
-            int count = Math.Max(partsA.Length, partsB.Length);
-
-            for (int i = 0; i < count; i++)
+            try
             {
-                int valueA = 0;
-                int valueB = 0;
-                if ((i < partsA.Length && !int.TryParse(partsA[i], NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out valueA))
-                    || (i < partsB.Length && !int.TryParse(partsB[i], NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out valueB)))
-                {
-                    parsed = false;
-                    return 0;
-                }
-
-                if (valueA != valueB)
-                    return valueA.CompareTo(valueB);
+                return File.Exists(path) ? JsonUtility.FromJson<T>(File.ReadAllText(path)) : null;
             }
-
-            return 0;
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>读取槽位元数据（只读 _meta.json，不碰槽位文件）；不存在返回 null。</summary>
@@ -397,11 +455,12 @@ namespace PirateCrew.Core
                 : -1;
         }
 
-        void UpsertMetaSlot(int slot, string displayName, long timestamp)
+        /// <summary>在 io 所指目录的 _meta.json 里登记（或刷新）一个槽位的元数据。</summary>
+        static void UpsertMetaSlot(SaveFileIO io, int slot, string displayName, long timestamp)
         {
             try
             {
-                SaveMetaData meta = Io.LoadMeta() ?? new SaveMetaData();
+                SaveMetaData meta = io.LoadMeta() ?? new SaveMetaData();
                 if (meta.Slots == null)
                     meta.Slots = new List<SlotMeta>();
 
@@ -421,7 +480,7 @@ namespace PirateCrew.Core
                     existing.Timestamp = timestamp;
                 }
 
-                Io.SaveMeta(meta);
+                io.SaveMeta(meta);
             }
             catch (Exception e)
             {
@@ -448,6 +507,88 @@ namespace PirateCrew.Core
             {
                 global::PirateCrew.Core.Log.Warn("[SaveManager] 删除存档元数据失败: " + e);
             }
+        }
+
+        // ------------------------------------------------------------------
+        // 旧产品名存档目录迁移
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// 把旧存档目录里的档复制到当前存档目录，返回复制过来的槽位数。
+        ///
+        /// 【只给一档都没有的当前目录开张】当前目录里已有任何 slot_*.json 就直接返回：那说明玩家
+        /// 已经在新目录下玩过，此时再搬旧档只会复活玩家亲手删掉的进度。
+        ///
+        /// 【只复制，不动旧目录】旧目录原样保留——复制中途失败、或玩家换回旧版本时，旧档还在。
+        /// 每个槽位连 .bak 与 _meta.json 里的条目一起带过来：档、损坏回滚的备份、列表页的
+        /// 显示名不分家。
+        ///
+        /// 【多个旧目录】<paramref name="legacyRoots"/> 按新 → 旧给出，逐个处理；同一槽位以较新的
+        /// 旧目录为准（已有的档一律不覆盖），较旧的目录只补较新目录没有的槽位。
+        /// </summary>
+        public static int MigrateLegacySaveRoots(string currentRoot, IList<string> legacyRoots)
+        {
+            if (Directory.Exists(currentRoot) && Directory.GetFiles(currentRoot, "slot_*.json").Length > 0)
+                return 0;
+
+            int copied = 0;
+            for (int i = 0; i < legacyRoots.Count; i++)
+            {
+                string legacyRoot = legacyRoots[i];
+                try
+                {
+                    if (!Directory.Exists(legacyRoot))
+                        continue;
+
+                    string[] slotFiles = Directory.GetFiles(legacyRoot, "slot_*.json");
+                    SaveMetaData legacyMeta = ReadJsonFileOnly<SaveMetaData>(
+                        Path.Combine(legacyRoot, SaveFileIO.MetaFileName));
+                    for (int f = 0; f < slotFiles.Length; f++)
+                    {
+                        if (CopyLegacySlot(currentRoot, slotFiles[f], legacyMeta))
+                            copied++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    // 一个旧目录出问题不挡其余旧目录；旧目录原样保留。
+                    global::PirateCrew.Core.Log.Error("[SaveManager] 迁移旧存档目录失败: " + legacyRoot + "\n" + e);
+                }
+            }
+
+            return copied;
+        }
+
+        /// <summary>
+        /// 把旧目录里的一个槽位复制到当前目录（slot 文件 + .bak + 元数据条目）。
+        /// 当前目录已有该档时不动、返回 false；文件名不是合法槽位名的跳过。
+        /// </summary>
+        static bool CopyLegacySlot(string currentRoot, string slotFile, SaveMetaData legacyMeta)
+        {
+            int slot = ParseSlotFileName(slotFile);
+            if (slot < 0)
+                return false;
+
+            string slotPath = Path.Combine(currentRoot, Path.GetFileName(slotFile));
+            if (File.Exists(slotPath))
+                return false;
+
+            Directory.CreateDirectory(currentRoot);
+            File.Copy(slotFile, slotPath, overwrite: false);
+
+            string backupPath = slotPath + SaveFileIO.BackupExtension;
+            string legacyBackup = slotFile + SaveFileIO.BackupExtension;
+            if (File.Exists(legacyBackup) && !File.Exists(backupPath))
+                File.Copy(legacyBackup, backupPath, overwrite: false);
+
+            if (legacyMeta != null && legacyMeta.Slots != null)
+            {
+                SlotMeta entry = legacyMeta.Slots.Find(m => m != null && m.Slot == slot);
+                if (entry != null)
+                    UpsertMetaSlot(new SaveFileIO(currentRoot), slot, entry.DisplayName, entry.Timestamp);
+            }
+
+            return true;
         }
 
         static long NowUnixSeconds()

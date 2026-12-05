@@ -30,7 +30,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         public const string CompanyName = "BoranFan";
 
         /// <summary>产品名（PlayerSettings.productName，显示在窗口标题与系统里）。</summary>
-        public const string ProductName = "军团夺宝";
+        public const string ProductName = "跳棋乱斗";
 
         /// <summary>
         /// 应用图标 PNG（1024×1024，海报单位头像档渲染版；Blender 图标管线保留为备用）。

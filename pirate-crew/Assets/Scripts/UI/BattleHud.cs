@@ -790,9 +790,10 @@ namespace PirateCrew.UI
                 endGoButton.interactable = true;
 
             // 已装备的武器名 / 说明（未装备时留空——格子本身已表意）。
+            // EquippedIndex 是库存槽位下标，不是武器 id：武器 id 一律经 TryGetEquipped 取。
             WeaponInventory inventory = selected.Inventory;
-            bool equipped = inventory != null && inventory.HasEquipped;
-            var equippedId = equipped ? (WeaponId)inventory.EquippedIndex : (WeaponId)(-1);
+            var equippedId = (WeaponId)(-1);
+            bool equipped = inventory != null && inventory.TryGetEquipped(out equippedId);
 
             if (weaponNameText != null)
             {

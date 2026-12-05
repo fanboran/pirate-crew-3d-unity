@@ -22,7 +22,7 @@ usage() {
                       同 HEAD + 工作区状态 30 分钟内且上次成功 → 直接回放缓存，不启 Unity。
   test [EditMode|PlayMode] [过滤器]
                       Unity Test Framework，默认 EditMode。第 2 参数直接透传给 -testFilter
-                     （Unity 口径：**测试名子串**，逗号分隔，例："BattleSceneWiringTests"），可只跑一块；
+                     （Unity 口径：**测试名子串**，分号分隔，例："BattleSceneWiringTests"），可只跑一块；
                      缓存按「档位+平台+过滤器」分别记，同状态 30 分钟内且上次真全绿 → 直接回放
                      （回放打印缓存时的 passed/total；0 用例命中 / 全 Ignore 的空绿不写缓存）。
                      纯 C# 域测试优先 harness 档（秒级、不占 Library 锁）。
@@ -281,7 +281,28 @@ case "$MODE" in
     if [ $# -lt 1 ]; then
       echo "harness 档需要域参数: All|Data|Combat|DataEditor|Battle|Runtime" >&2; exit 2
     fi
-    exec bash "$ROOT/external/harness/run.sh" "$@"
+    # external/ 不入库：本检出没有验证台时（worktree 必然如此）回退主检出的 external/harness。
+    # 主仓根 = 主检出的 .git（git rev-parse --git-common-dir 在 worktree 里也指向它）的上一级；
+    # 本检出就是主检出时两种取法指向同一处。
+    HARNESS="$ROOT/external/harness"
+    if [ ! -f "$HARNESS/run.sh" ]; then
+      GIT_COMMON="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+      [ -n "$GIT_COMMON" ] && HARNESS="$(cd "$GIT_COMMON/.." && pwd)/external/harness"
+    fi
+    if [ ! -f "$HARNESS/run.sh" ]; then
+      echo "❌ 找不到无头验证台 run.sh：$ROOT/external/harness 与主检出的 external/harness 都没有（external/ 不入库）。" >&2
+      exit 127
+    fi
+    # 验证台的副本目录不在本仓库根下时，它反查不到工程根，会拿主仓源码"0 错误"空转——
+    # 必须显式指工程根（Windows 路径，MSBuild 不认 Git Bash 的 /f/... 形式）。
+    # 调用方已自己传 -p:ProjectRoot= 时不重复。
+    case " $* " in
+      *" -p:ProjectRoot="*) ;;
+      *)
+        set -- "$@" "-p:ProjectRoot=$(cygpath -w "$PROJ" 2>/dev/null || (cd "$PROJ" && pwd -W))"
+        ;;
+    esac
+    exec bash "$HARNESS/run.sh" "$@"
     ;;
   unlock)
     LOCK="$PROJ/Temp/UnityLockfile"

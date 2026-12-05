@@ -19,6 +19,10 @@ namespace PirateCrew.Battle.Levels
         /// <summary>逻辑高度场的最高允许顶面（米）。超过视为数据错误（高度填错一位就会命中）。</summary>
         public const float MaxTerrainTopWorldY = 40f;
 
+        /// <summary>单位导出符号查表集（<see cref="CrewCatalog.ExportSymbols"/> 的 Ordinal 精确匹配形态）。</summary>
+        static readonly HashSet<string> ExportSymbolSet =
+            new HashSet<string>(CrewCatalog.ExportSymbols, System.StringComparer.Ordinal);
+
         static List<string> WeaponProblems(string tag, string slot, IReadOnlyList<WeaponStack> stacks)
         {
             var problems = new List<string>();
@@ -143,6 +147,13 @@ namespace PirateCrew.Battle.Levels
 
                 if (string.IsNullOrEmpty(unit.typeName))
                     problems.Add(tag + "单位 #" + i + " 缺 typeName");
+                else if (!ExportSymbolSet.Contains(unit.typeName))
+                {
+                    // 先卡符号表再比队伍：TeamIndexOf 对未知名字一律返回蓝队，
+                    // 拼错的 typeName 只要配了 teamIndex=1 就会被下面的归属比对放行。
+                    problems.Add(tag + "单位 #" + i + " " + unit.typeName
+                        + " 为未知导出符号（不在 CrewCatalog.ExportSymbols 里）");
+                }
                 else if (unit.teamIndex != CrewCatalog.TeamIndexOf(unit.typeName))
                 {
                     problems.Add(tag + "单位 #" + i + " " + unit.typeName + " 的队伍 " + unit.teamIndex

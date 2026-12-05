@@ -41,6 +41,19 @@ namespace PirateCrew.Data
             Empty = 3,
         }
 
+        /// <summary>golden JSON 目录的一次读取结果（诊断拼接用）。</summary>
+        sealed class GoldenRead
+        {
+            /// <summary>目录里的 *.json 文件数（目录不存在 = 0）。</summary>
+            public int Files;
+
+            /// <summary>解析并入库的关数。</summary>
+            public int Loaded;
+
+            /// <summary>读不出 / 解析失败的文件及原因（空 = 全部读入）。</summary>
+            public readonly List<string> Problems = new List<string>();
+        }
+
         static bool _loaded;
         static bool _skipUnityAssets;
         static Source _source = Source.None;
@@ -152,19 +165,33 @@ namespace PirateCrew.Data
                 return;
             }
 
-            int files = LoadFromGoldenJson();
-            if (files > 0)
+            GoldenRead golden = LoadFromGoldenJson();
+            if (golden.Loaded > 0)
             {
                 _source = Source.GoldenJson;
-                _diagnostic = string.Format("golden JSON：{0} 张关卡", _levels.Count);
+                _diagnostic = string.Format("golden JSON：{0} 张关卡", _levels.Count) + UnreadSuffix(golden);
                 return;
             }
 
             _source = Source.Empty;
-            _diagnostic = "未取到任何关卡数据（Unity 资产清单缺失，且 golden JSON 不可读）";
+            _diagnostic = "未取到任何关卡数据（Unity 资产清单缺失，且 golden JSON 不可读）" + UnreadSuffix(golden);
             // 静默落 Empty 会把"数据没装上"（构建配置错误）伪装成"0 关卡的合法空库"，
             // 故障一路推迟到选关页空白才现形——必须当场留痕（EnsureLoaded 每进程只走到这里一次，不刷日志）。
             global::PirateCrew.Core.Log.Error("[LevelAssetLibrary] " + _diagnostic);
+        }
+
+        /// <summary>
+        /// 未读入文件的诊断后缀（全部读入 = 空串）：读到的关数对不上目录里的文件数时，
+        /// 点名是哪些文件、为什么。失败项随读取结果带回、在这里拼进最终诊断——
+        /// 读取途中直接写 <see cref="_diagnostic"/> 会被成功分支的汇总覆写，丢掉的关就没了痕迹。
+        /// </summary>
+        static string UnreadSuffix(GoldenRead golden)
+        {
+            if (golden.Problems.Count == 0)
+                return string.Empty;
+
+            return string.Format("；目录里 {0} 个 *.json，{1} 个未读入：{2}",
+                golden.Files, golden.Problems.Count, string.Join("；", golden.Problems));
         }
 
         /// <summary>
@@ -197,27 +224,31 @@ namespace PirateCrew.Data
             SortByLevelNumber();
         }
 
-        static int LoadFromGoldenJson()
+        static GoldenRead LoadFromGoldenJson()
         {
+            var read = new GoldenRead();
+
             string dataRoot = FindDataRoot();
             if (dataRoot == null)
-                return 0;
+                return read;
 
-            int files = LoadGoldenDir(Path.Combine(dataRoot, "Levels", "_golden"));
-            if (files > 0)
+            read = LoadGoldenDir(Path.Combine(dataRoot, "Levels", "_golden"));
+            if (read.Loaded > 0)
                 SortByLevelNumber();
-            return files;
+            return read;
         }
 
-        static int LoadGoldenDir(string dir)
+        /// <summary>逐个读入目录下的 *.json；读不出 / 解析失败的文件记进 <see cref="GoldenRead.Problems"/>。</summary>
+        static GoldenRead LoadGoldenDir(string dir)
         {
+            var read = new GoldenRead();
             if (!Directory.Exists(dir))
-                return 0;
+                return read;
 
             string[] paths = Directory.GetFiles(dir, "*.json");
             Array.Sort(paths, StringComparer.Ordinal);
+            read.Files = paths.Length;
 
-            int loaded = 0;
             for (int i = 0; i < paths.Length; i++)
             {
                 string json;
@@ -225,21 +256,22 @@ namespace PirateCrew.Data
                 {
                     json = File.ReadAllText(paths[i]);
                 }
-                catch (IOException)
+                catch (IOException e)
                 {
+                    read.Problems.Add("读取失败：" + paths[i] + "（" + e.Message + "）");
                     continue;
                 }
 
                 LevelAssetPayload payload = LevelAssetJson.ReadLevel(json);
                 if (payload == null)
                 {
-                    _diagnostic = "golden JSON 解析失败：" + paths[i];
+                    read.Problems.Add("解析失败：" + paths[i]);
                     continue;
                 }
                 AddLevel(payload);
-                loaded++;
+                read.Loaded++;
             }
-            return loaded;
+            return read;
         }
 
         static void AddLevel(LevelAssetPayload payload)

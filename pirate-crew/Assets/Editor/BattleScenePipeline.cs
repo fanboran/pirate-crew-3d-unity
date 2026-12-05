@@ -22,6 +22,7 @@ namespace PirateCrew.EditorTools
     ///
     /// 【失败处理】与 <see cref="ArtGate"/> 同口径：每步独立 try/catch，能跑的都跑完，
     /// 最后汇总全部失败步骤名 + 异常再抛出（批处理据此拿到非零退出码）。
+    /// 唯一例外是折叠步：前序任一步失败就跳过——带病的场景折进 Prefab 会覆盖上一版好产物。
     /// </summary>
     public static class BattleScenePipeline
     {
@@ -32,10 +33,14 @@ namespace PirateCrew.EditorTools
 
             public Action Action;
 
-            public Step(string name, Action action)
+            /// <summary>折叠步：把场景内容烘进 Prefab 资产，前序任一步失败就不跑（见 <see cref="Build"/>）。</summary>
+            public bool IsCollapse;
+
+            public Step(string name, Action action, bool isCollapse = false)
             {
                 Name = name;
                 Action = action;
+                IsCollapse = isCollapse;
             }
         }
 
@@ -73,13 +78,15 @@ namespace PirateCrew.EditorTools
 
             // ⑥ 折叠：全部根收进载体根 → 存 BattleRig.prefab → 场景只留一个实例。
             //    **必须是最后一步**：折叠之后任何往场景写字段的动作都会产生 Prefab 实例覆盖。
+            //    前序任一步失败即跳过：带病的场景不折进 Prefab（见 IsCollapse）。
             new Step("⑥ 折叠为 BattleRig.prefab 实例（ScenePrefabCollapse.CollapseBattle）",
-                ScenePrefabCollapse.CollapseBattle),
+                ScenePrefabCollapse.CollapseBattle, isCollapse: true),
         };
 
         /// <summary>
         /// 第 ⑤ 步的包装：<see cref="BattleLookupWiring.WireScene"/> 用"返回问题清单"报告成败，
-        /// 这里把它转成"失败即抛"，管线才不会在接线缺失的情况下继续往下折场景。
+        /// 这里把它转成异常，交给管线的逐步 try/catch 记成本步失败——批处理据此拿到非零退出码，
+        /// 折叠步也据此跳过，接线缺失的场景不会被折进 Prefab。
         /// </summary>
         static void WireLookupsOrThrow()
         {
@@ -100,7 +107,11 @@ namespace PirateCrew.EditorTools
             return names;
         }
 
-        /// <summary>按 <see cref="Steps"/> 的顺序跑完整条子链；任一步失败不影响后续步骤，最后统一抛出。</summary>
+        /// <summary>
+        /// 按 <see cref="Steps"/> 的顺序跑完整条子链。任一步失败不影响其后步骤，最后统一抛出；
+        /// 例外是折叠步：前序有失败时跳过并记日志——带病的场景（缺烘焙 / 缺接线）折进 Prefab
+        /// 会覆盖上一版好产物。
+        /// </summary>
         [UnityEditor.MenuItem("PirateCrew/Scenes/重跑 Battle 装配链", false, 20)]
         public static void Build()
         {
@@ -113,6 +124,17 @@ namespace PirateCrew.EditorTools
             {
                 Step step = Steps[i];
                 double t0 = sw.Elapsed.TotalSeconds;
+
+                if (step.IsCollapse && failures.Count > 0)
+                {
+                    // 折叠把场景内容烘进 Prefab 资产：前序有失败时场景是带病的，折进去只会覆盖上一版好产物。
+                    string skipped = "前序 " + failures.Count + " 步失败，折叠步跳过——带病场景不折进 "
+                                     + "BattleRig.prefab，上一版产物保留，场景留在未折叠态；修好前序步骤后重跑本链";
+                    failures.Add(step.Name + " → 已跳过：" + skipped);
+                    Debug.LogError("[BattleScenePipeline] ✗ " + step.Name + "\n" + skipped);
+                    continue;
+                }
+
                 try
                 {
                     step.Action();
