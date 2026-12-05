@@ -43,8 +43,7 @@ namespace PirateCrew.Battle
         [SerializeField] PirateBase crewVisualPrefab;
         [SerializeField] Transform team0Root;
         [SerializeField] Transform team1Root;
-        [Tooltip("水面物体（水位锚点；其 MeshRenderer/WaterTessellator 已在装配期禁用，海面由场景件自带）。"
-                 + "运行时只把 y 设为水位（§5.5）。")]
+        [Tooltip("水位锚点（空物体，海面由场景件自带）。运行时只把 y 设为水位（§5.5）。")]
         [SerializeField] Transform waterPlane;
         [SerializeField] TurnManager turnManager;
         [SerializeField] BattleInteractionController interaction;
@@ -287,8 +286,7 @@ namespace PirateCrew.Battle
         /// 战斗环境接线（Start 调用，**统一走这一条路径**）：按本关可达的最松取景档校正远裁剪面。
         /// 落水死亡是纯 Y 阈值判定，不依赖水面碰撞。
         ///
-        /// 【表现层纪律】场景件在烘焙期定稿（水面物体的 MeshRenderer/WaterTessellator 在装配期
-        /// 即禁用），运行时不做任何"定向隐藏"。
+        /// 【表现层纪律】场景件在烘焙期定稿，运行时不做任何"定向隐藏"。
         /// </summary>
         void SetupBattleEnvironment()
         {

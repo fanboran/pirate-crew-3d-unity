@@ -7,9 +7,8 @@ namespace PirateCrew.WaterLab
     /// <summary>
     /// 实验水体（浅水方程海浪 + 湿沙 + 泡沫）的纯公式层（纯 C#，无头可测）。
     ///
-    /// 【定位】与 <see cref="PirateCrew.Water.WaterSimRules"/> 同一层级：所有"单点可判定"的
-    /// 数值规则与参数表在此单源，compute（<c>WaterLabSim.compute</c>）与 CPU 参考实现
-    /// （<see cref="ReferenceSim"/>）都按这里的名目与公式落笔，<c>external/harness</c> 钉住
+    /// 【定位】所有"单点可判定"的数值规则与参数表在此单源，compute（<c>WaterLabSim.compute</c>）
+    /// 与 CPU 参考实现（<see cref="ReferenceSim"/>）都按这里的名目与公式落笔，<c>external/harness</c> 钉住
     /// CPU 参考的行为契约（质量守恒 / 孤立波速 / 无负水深），GPU 侧靠观感对齐。
     ///
     /// 【参照思路来源，代码自写】Sandcastle Demo 逆向（kernel 名与常量名见
@@ -582,7 +581,8 @@ namespace PirateCrew.WaterLab
         /// <summary>海绵层最大速度阻尼（1/s）。</summary>
         public const float SpongeMaxDamping = 8f;
 
-        /// <summary>距边界格数 → 海绵阻尼（1/s），平方曲线沿 WaterSimRules.SpongeSigma 同式。</summary>
+        /// <summary>距边界格数 → 海绵阻尼（1/s）：σ = σ_max·t²，t = 1 − 距边界格数 / 海绵格数
+        /// （贴边最强、向内平滑趋 0，避免边界二次反射）。</summary>
         public static float SpongeDamping(int distanceToBorderCells)
         {
             if (distanceToBorderCells >= SpongeCells)

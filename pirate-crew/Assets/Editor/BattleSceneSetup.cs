@@ -29,7 +29,7 @@ namespace PirateCrew.EditorTools
     /// 【对应章节】
     ///   §3.2（回合开始/推进的落位规则）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
     ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台关由逐格平台提供，
-    ///   不铺整块 y=0 地面——渲染关闭在烘焙期落实，见 CreateWaterPlane）。
+    ///   不铺整块 y=0 地面）。
     ///
     /// 【幂等】
     ///   · 预制体用 <see cref="PrefabUtility.SaveAsPrefabAsset(GameObject,string,out bool)"/> 覆盖同名资产；
@@ -251,7 +251,7 @@ namespace PirateCrew.EditorTools
             // 若仍铺一块顶面 y=0 的整块 Ground，从平台间隙掉落的单位会被它接在 y=0（水面之上），
             // 永远触发不了"落水即死"（§4.4）——这是玩法 bug。故**任何关卡**都不建大地面。
             Transform ground = null;
-            Transform water = CreateWaterPlane(worldWidth, worldDepth, waterWorldY);
+            Transform water = CreateWaterAnchor(worldWidth, worldDepth, waterWorldY);
 
             // 瓦片地形（纯碰撞层）。地形由 BattleController 在运行时按逻辑高度场生成，
             // 这里只创建承载视图的根节点。
@@ -390,46 +390,17 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 水面：**XZ 水平面**（比地面外扩一大圈），无碰撞体——落水判定用世界 Y 阈值，不靠碰撞。
-        /// 材质：PirateWater（双层波法线 + 菲涅尔 + Scene Depth 浅深水/岸边泡沫）；
-        /// 它依赖 _CameraDepthTexture（URP Asset 已打开）。
-        ///
-        /// 【水面每侧外扩 100】水边要落到线性雾（<c>fogEndDistance=140</c>）之外/视锥之外，
-        /// 与天空自然衔接；外扩不足时水面矩形的直边会在画面里露出，边外接天空或海床色板。
+        /// 水位锚点：空物体，放在竞技场中心的本局水位上。落水判定用世界 Y 阈值，
+        /// 所以不带碰撞体；看得见的海面由场景件自带，所以不带网格与渲染器。
         /// </summary>
-        static Transform CreateWaterPlane(float worldWidth, float worldDepth, float waterWorldY)
+        static Transform CreateWaterAnchor(float worldWidth, float worldDepth, float waterWorldY)
         {
-            // margin 是**每侧**外扩量，取值保证"水边落在雾/视锥之外"。
-            const float margin = 200f;
-
-            var water = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var water = new GameObject("Water");
             Undo.RegisterCreatedObjectUndo(water, "创建水面");
-            water.name = "Water";
             // 注意：BattleController.Start 会把 waterPlane.position.y 设为 LevelGeometry.WaterSurfaceY，
             // 所以这里直接放在该高度上（不要再加偏移，否则运行时会跳一下）。
             water.transform.position = new Vector3(
                 worldWidth * 0.5f, waterWorldY, worldDepth * 0.5f);
-            water.transform.localScale = new Vector3(
-                worldWidth + margin * 2f, 0.1f, worldDepth + margin * 2f);
-
-            var collider = water.GetComponent<Collider>();
-            if (collider != null)
-                Object.DestroyImmediate(collider);
-
-            // 本物体是水位锚点（BattleController.waterPlane：运行期只把高度设回本局水位）：
-            // Renderer 与 WaterTessellator 在烘焙期就禁用，海面由场景件自带。
-            // 组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
-            MeshRenderer waterRenderer = water.GetComponent<MeshRenderer>();
-            waterRenderer.enabled = false;
-            waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            // Gerstner 顶点位移需要足够的网格密度——Cube 顶面只有 4 个顶点，
-            // 不细分则波峰几何画不出来（明暗法线仍正常，因为解析法线逐像素重算）。
-            // 细分粒度用组件默认（0.8 单位/格，上限 192 格/轴，见 WaterMeshRules）。
-            // 随 Renderer 一并禁用：逐帧细分服务于 PirateWater 平面，海面圆盘不需要它。
-            var tessellator = water.AddComponent<global::PirateCrew.Water.WaterTessellator>();
-            tessellator.enabled = false;
-
             return water.transform;
         }
 

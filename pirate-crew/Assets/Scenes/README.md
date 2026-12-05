@@ -129,12 +129,11 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 `Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
 
-### (b) 按关卡参数定尺寸的几何（1 个根）
+### (b) 按关卡参数摆放的几何（1 个根）
 
-`Water` 的位置与平面尺寸在装配时按兜底关（云端漫步）烘入，每侧再外扩一圈；`Main Camera` 的出厂机位
-同样由竞技场尺寸推出。`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是水位锚点
-——看得见的海面由场景件自带、运行期建（见 (c)）。运行期 `BattleController` 只把 `Water` 的高度设回
-本局水位，并按本关校正远裁剪面（`SetupBattleEnvironment`）。
+`Water` 是水位锚点（空物体），装配时按兜底关（云端漫步）烘在竞技场中心的水位上；`Main Camera` 的出厂
+机位同样由竞技场尺寸推出。看得见的海面由场景件自带、运行期建（见 (c)）。运行期 `BattleController` 只把
+`Water` 的高度设回本局水位，并按本关校正远裁剪面（`SetupBattleEnvironment`）。
 
 ### (c) 运行时生成（场景里只有根/容器，内容不落盘）
 
@@ -152,7 +151,7 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 | `BattleRig.prefab` 里的字段 | 出厂值来源 | 运行期谁重配 |
 | --- | --- | --- |
-| `Water` 的位置 / 缩放 | 兜底关图幅 + 外扩 | XZ 与尺寸不重配；`BattleController.Start` 只把高度设回本局水位 |
+| `Water` 的位置 | 兜底关图幅推出的竞技场中心 | XZ 不重配；`BattleController.Start` 只把高度设回本局水位 |
 | `Main Camera` 的机位 / 远裁剪 | 兜底关图幅推出的全场档 | `BattleCameraDriver` 接管位姿并切基准档；远裁剪面由 `SetupBattleEnvironment` 按本关校正 |
 | `BattleMinimap` 的 `arenaWidth` / `arenaDepth` | 布局未生效时的回落值 | Start 时按本局图幅覆盖（`ApplyLevelContext`） |
 | `AmbientDirector` 的 `arenaWidthCells` / `arenaDepthCells` | 装配期写入的兜底关瓦片数 | **不重配**：`groundPlane` 未接线，运行期吃的就是这份烘入值 |
