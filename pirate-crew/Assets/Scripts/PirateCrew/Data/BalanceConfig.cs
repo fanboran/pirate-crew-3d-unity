@@ -5,14 +5,15 @@ namespace PirateCrew.Data
     /// <summary>
     /// 全局平衡常数的 ScriptableObject 汇总。
     ///
-    /// 【口径】默认值为本工程设计值：投掷系数、爆炸常数与帧率有已裁决文档背书
-    ///         （投掷见 <c>docs/技术/投掷行为契约.md</c>、爆炸见 <c>docs/技术/3D空间模型对齐.md</c> §5、
-    ///          帧率见同文 §3）；摩擦/弹跳默认、inactivity 阈值、得分系数、角色 AABB
+    /// 【口径】默认值为本工程设计值：爆炸常数与帧率有已裁决文档背书
+    ///         （爆炸见 <c>docs/技术/3D空间模型对齐.md</c> §5、帧率见同文 §3）；
+    ///         摩擦/弹跳默认、inactivity 阈值、得分系数、角色 AABB
     ///         为 <b>【提案/待定】</b>——尚无已裁决文档为其取值背书。
     ///
     /// 【单一来源】默认值只写在嵌套的 <see cref="Defaults"/> 里；
-    /// SO 字段的初值引用它，生成器调用 <see cref="ApplyDefaults"/> 做幂等覆盖，
-    /// 从而避免在资产 / 生成器里再出现第二份硬编码副本。
+    /// SO 字段的初值引用它，生成器调用 <see cref="ApplyDefaults"/> 做幂等覆盖；
+    /// 运行时规则类（ScoreRules / TurnRules / LevelGeometry / CrewCatalog）的常量也引用它，
+    /// 全工程不出现第二份数值。
     /// </summary>
     [CreateAssetMenu(menuName = "PirateCrew/Data/平衡常数", fileName = "BalanceConfig")]
     public class BalanceConfig : ScriptableObject
@@ -20,15 +21,6 @@ namespace PirateCrew.Data
         /// <summary>平衡常数的真值来源（纯 C#，无头验证台可断言）。</summary>
         public static class Defaults
         {
-            /// <summary>§5.1：初速 = 0.25 × 拖拽距离；方向与光标偏移相反。</summary>
-            public const float TwangForceScale = 0.25f;
-
-            /// <summary>§5.1：默认 twangMaxForce = 20（满力拖拽距离 20/0.25 = 80px）。</summary>
-            public const float DefaultTwangMax = 20f;
-
-            /// <summary>§5.1：高弹弓上限 30（香蕉 / 跳伞炸弹 / 朗姆酒瓶；满力距离 120px）。</summary>
-            public const float HighTwangMax = 30f;
-
             /// <summary>§5.3：爆炸半径 <c>radius = size/2 + 20</c>。</summary>
             public const float ExplosionRadiusPadding = 20f;
 
@@ -80,16 +72,6 @@ namespace PirateCrew.Data
             public const float StandardBombDamage = 50f;
         }
 
-        [Header("投掷（§5.1）")]
-        [SerializeField, Tooltip("初速 = 系数 × 拖拽距离。§5.1：0.25。")]
-        float twangForceScale = Defaults.TwangForceScale;
-
-        [SerializeField, Tooltip("默认弹弓最大初速。§5.1：20（满力拖拽距离 80px）。")]
-        float defaultTwangMax = Defaults.DefaultTwangMax;
-
-        [SerializeField, Tooltip("高弹弓上限（香蕉/跳伞炸弹/朗姆酒瓶）。§5.1：30（满力距离 120px）。")]
-        float highTwangMax = Defaults.HighTwangMax;
-
         [Header("爆炸（§5.3）")]
         [SerializeField, Tooltip("爆炸半径附加量：radius = size/2 + 本值。§5.3：20。")]
         float explosionRadiusPadding = Defaults.ExplosionRadiusPadding;
@@ -135,9 +117,6 @@ namespace PirateCrew.Data
         float charHalfHeight = Defaults.CharHalfHeight;
 
         // 只读访问器
-        public float TwangForceScale => twangForceScale;
-        public float DefaultTwangMax => defaultTwangMax;
-        public float HighTwangMax => highTwangMax;
         public float ExplosionRadiusPadding => explosionRadiusPadding;
         public float KnockbackCoefficient => knockbackCoefficient;
         public float KnockbackHorizontal => knockbackHorizontal;
@@ -155,9 +134,6 @@ namespace PirateCrew.Data
         /// <summary>把全部字段重置为 <see cref="Defaults"/> 的真值（生成器幂等覆盖用）。</summary>
         public void ApplyDefaults()
         {
-            twangForceScale = Defaults.TwangForceScale;
-            defaultTwangMax = Defaults.DefaultTwangMax;
-            highTwangMax = Defaults.HighTwangMax;
             explosionRadiusPadding = Defaults.ExplosionRadiusPadding;
             knockbackCoefficient = Defaults.KnockbackCoefficient;
             knockbackHorizontal = Defaults.KnockbackHorizontal;
