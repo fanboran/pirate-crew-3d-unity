@@ -1,7 +1,7 @@
 ﻿# UI 维护
 
 > 一句话现状：**未收线，暂停中**。已落地的部分都在 main；「现状」一节按代码核实过，下面的待办是停工时的清单，
-> 复工时先逐条对现状再动（停工期间几乎没再改，重新开工时情况会有变化）。
+> 复工时先逐条对现状再动（停工后界面侧仍有改动，如菜单文案改名，重新开工时情况会有变化）。
 
 ## 详情
 
@@ -11,9 +11,9 @@
 - **控件库**在 `pirate-crew/Assets/Scripts/UI/Controls/`（命名空间 `PirateCrew.UI.Controls`）：Aseprite 风格的通用件
   （窗体、条目、列表、滚动条、组合框、勾选框、悬停提示）、文本出口 `AseText`、浮层登记 `AsePopupScope`、
   列表滚动 `UiScrollList`、世界锚点 `WorldUiAnchor`。调试窗体壳在 `UI/Debug/`（`PirateCrew.UI.DebugUi`）。
-- **并入时落地**：菜单浮层栈 `UiModalStack`（Esc 关闭栈顶）与焦点账本；键盘焦点 `UiKeyboardFocus`；
-  设置页手动档收敛为 2× / 自动；提示字对比度（`UiSkin.HintText`）；队伍色盲冗余的形状图标（`TeamMarkIcon`）；
-  分辨率切换倒计时确认。
+- **并入时落地**：菜单浮层栈 `UiModalStack`（Esc 关闭栈顶）与焦点账本；键盘焦点 `UiKeyboardFocus`
+  （只挂在菜单画布，Tab / Shift+Tab 循环）；设置页像素比例档（现行档位规则以 `PixelScaleStore` 为准）；
+  提示字对比度（`UiSkin.HintText`）；队伍色盲冗余的形状图标（`TeamMarkIcon`）；分辨率切换倒计时确认。
 - UI 目录里还有本档之前没记的件：摇杆（`UI/Stick/`）、`UiScreenBuilder`、`UiRowFocus`、`UiMotion`、`UiTextRules`、
   `UiStrings` 等，以 [架构总览.md](../../技术/架构/架构总览.md) §8.1 和代码为准。
 - 唯一权威仍是 Aseprite 参考库：`pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`。
@@ -27,8 +27,9 @@
   镜头策略见 [选中面板与镜头策略.md](../待办/选中面板与镜头策略.md)。
 - 屏幕宿主：按名字注册控件，取代各屏近 30 字段的 refs 结构（先主菜单试点）。
 - 图标管线：等绘图 AI 的样图；负责去背、调色板量化、12–16 px 下采样、对齐、注册表、预览工具。无图源前不开工。
-- 审计余项（[UI系统性审计-2026-11-22.md](../审计/UI系统性审计-2026-11-22.md)）：场上单位的色盲形状标记、武器格图标、
-  raycastTarget / 调试独立 Canvas / 列表行复用；选关星级受战役结算冻结阻塞。
+- 审计余项（原审计已归档：[UI系统性审计-2026-11-22.md](../审计/归档/UI系统性审计-2026-11-22.md)）：场上单位的色盲形状标记、
+  武器格图标、raycastTarget / 调试独立 Canvas / 列表行复用；选关星级受战役结算冻结阻塞。各项现状以
+  [全游戏系统性审计-2026-12-04.md](../审计/全游戏系统性审计-2026-12-04.md) §6.2 的逐条复核为准（raycastTarget 一项已收敛）。
 
 ### 恢复顺序
 
