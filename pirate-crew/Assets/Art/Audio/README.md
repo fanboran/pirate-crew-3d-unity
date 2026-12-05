@@ -80,6 +80,6 @@
 
 ## 剪辑解析（资产优先，回退兜底）
 
-`AudioService` 的剪辑解析优先级：`ClipProvider` 委托 → `Resources.Load("PirateCrewAudio/<文件名>")` → 运行时 `AudioClip.Create` 合成回退。本目录（`Assets/Resources/PirateCrewAudio/`）正落在 Resources 约定路径上，因此**无需任何场景接线、无需改 Bootstrapper，进入播放即走 wav 资产**；`ClipProvider` 只是留给特殊场合（如换素材源）的覆盖钩子，回退合成仅在资产缺失时兜底。
+`AudioService` 的剪辑解析优先级：`Resources.Load("PirateCrewAudio/<文件名>")` → 运行时 `AudioClip.Create` 合成回退。本目录（`Assets/Resources/PirateCrewAudio/`）正落在 Resources 约定路径上，因此**无需任何场景接线、无需改 Bootstrapper，进入播放即走 wav 资产**；回退合成仅在资产缺失时兜底。
 
 > 数值说明：全部合成参数（时长/音量/衰减距离/配方细节）为 **AI 提案/待定**，原版 Flash 逆向只给出机制（如 mine 的 beepTimes），没有音频素材与混音参数，需人耳验收。

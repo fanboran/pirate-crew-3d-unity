@@ -44,9 +44,9 @@ namespace PirateCrew.EditorTools
     ///      · 代价：首次播放某音效时要现场生成 PCM（海浪 6.5 s 约几十到上百毫秒，可能卡一帧）；
     ///        全部常驻内存。
     ///   ③ 本工程的落地策略：**资产为主、回退兜底**。AudioService 的剪辑解析优先级是
-    ///      ClipProvider 委托 → Resources 约定路径（"PirateCrewAudio/&lt;文件名&gt;"）→ 运行时合成。
+    ///      Resources 约定路径（"PirateCrewAudio/&lt;文件名&gt;"）→ 运行时合成。
     ///      本脚本已把 wav 落在 Resources 约定路径下，因此**无需任何场景接线、无需改
-    ///      Bootstrapper，进入播放即走资产**；ClipProvider 只是留给特殊场合的覆盖钩子。
+    ///      Bootstrapper，进入播放即走资产**。
     ///
     /// ====================================================================
     /// 【导入设置：每类的选择与理由】
@@ -538,11 +538,11 @@ namespace PirateCrew.EditorTools
             sb.AppendLine();
             sb.AppendLine("## 剪辑解析（资产优先，回退兜底）");
             sb.AppendLine();
-            sb.AppendLine("`AudioService` 的剪辑解析优先级：`ClipProvider` 委托 → "
+            sb.AppendLine("`AudioService` 的剪辑解析优先级："
                           + "`Resources.Load(\"PirateCrewAudio/<文件名>\")` → 运行时 `AudioClip.Create` 合成回退。"
                           + "本目录（`Assets/Resources/PirateCrewAudio/`）正落在 Resources 约定路径上，"
                           + "因此**无需任何场景接线、无需改 Bootstrapper，进入播放即走 wav 资产**；"
-                          + "`ClipProvider` 只是留给特殊场合（如换素材源）的覆盖钩子，回退合成仅在资产缺失时兜底。");
+                          + "回退合成仅在资产缺失时兜底。");
             sb.AppendLine();
             sb.AppendLine("> 数值说明：全部合成参数（时长/音量/衰减距离/配方细节）为 **AI 提案/待定**，"
                           + "原版 Flash 逆向只给出机制（如 mine 的 beepTimes），没有音频素材与混音参数，需人耳验收。");
