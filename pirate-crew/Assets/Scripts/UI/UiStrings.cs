@@ -81,6 +81,9 @@
         /// <summary>主菜单：退出确认弹窗正文。</summary>
         public const string MainQuitConfirm = "确定要退出游戏吗？";
 
+        /// <summary>主菜单：把像素比例调到 3× / 4× 之前的可读性警告弹窗正文（两行）。</summary>
+        public const string MainPixelScaleWarning = "像素变粗，可能看不清。\n确定要改吗？";
+
         /// <summary>主菜单状态：设置已保存。</summary>
         public const string MainStatusSettingsSaved = "设置已保存。";
 
@@ -377,6 +380,18 @@
 
         /// <summary>设置项：窗口。</summary>
         public const string SettingsOptionWindowed = "窗口";
+
+        /// <summary>设置项：像素比例（1 艺术像素占几个屏幕像素；档位真源 PixelScaleStore）。</summary>
+        public const string SettingsFieldPixelScale = "像素比例";
+
+        /// <summary>设置项：像素比例 2×（默认档，1080p → 960×540）。</summary>
+        public const string SettingsOptionPixelScale2 = "2×";
+
+        /// <summary>设置项：像素比例 3×（1080p → 640×360）。</summary>
+        public const string SettingsOptionPixelScale3 = "3×";
+
+        /// <summary>设置项：像素比例 4×（1080p → 480×270）。</summary>
+        public const string SettingsOptionPixelScale4 = "4×";
 
         /// <summary>设置项：分辨率锁定。</summary>
         public const string SettingsFieldResolution = "分辨率";

@@ -43,7 +43,9 @@ namespace PirateCrew.EditorTools
 
         /// <summary>按场景名单采（遥控桥 capture:&lt;场景名&gt; 用；需要编辑器 GUI）。
         /// 场景名带 <c>+settings</c> / <c>+confirm</c> 后缀：进 Play 第 60 帧激活
-        /// SettingsPanel / BackConfirmDialog 再截——标题带窗体/单选钮/滑条/窗控钮的走查入口。</summary>
+        /// SettingsPanel / BackConfirmDialog 再截——标题带窗体/单选钮/滑条/窗控钮的走查入口。
+        /// 像素比例两张浮层同理直接激活：<c>+pixelwarning</c>（切 3×/4× 前的警告框）、
+        /// <c>+pixelconfirm</c>（应用后的倒计时还原卡）；要拍 3×/4× 档，设置槽 9 的像素比例先调到该档。</summary>
         public static void CaptureScene(string sceneName) => Start(sceneName);
 
         /// <summary>四屏连采（一次编辑器启动全部拿到；Battle 放最后——需要选中角色入画）。
@@ -147,6 +149,8 @@ namespace PirateCrew.EditorTools
                 case "confirm": return "ConfirmDialog";   // MainMenu 确认框根名（旧值 BackConfirmDialog 不存在）
                 case "backconfirm": return "BackConfirmDialog";   // 战斗「退出到主菜单」确认框
                 case "pause": return "PausePanel";   // 战斗暂停菜单（直接激活——视觉走查不需要 timeScale/暂停态）
+                case "pixelwarning": return "PixelScaleWarning";   // 主菜单像素比例切 3×/4× 前的可读性警告框
+                case "pixelconfirm": return "PixelScaleConfirm";   // 主菜单像素比例应用后的倒计时还原卡
                 default: return null;
             }
         }

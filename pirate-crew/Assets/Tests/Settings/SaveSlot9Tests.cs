@@ -17,6 +17,7 @@ namespace PirateCrew.Tests.Settings
             Assert.AreEqual(9, SaveSlot9.Slot);
             Assert.AreEqual(SaveSlot9.Slot, AudioSettingsStore.SettingsSlot);
             Assert.AreEqual(SaveSlot9.Slot, VideoSettingsStore.SettingsSlot);
+            Assert.AreEqual(SaveSlot9.Slot, PixelScaleStore.SettingsSlot);
         }
 
         [Test]
@@ -45,6 +46,9 @@ namespace PirateCrew.Tests.Settings
             VideoSettingsStore.WriteTo(data, false, VideoSettingsStore.QualitySmooth);
             VideoSettingsStore.WriteDisplayTo(data, 1600, 900);
 
+            // 像素比例只写自己的键，不得清掉音频 / 视频键。
+            PixelScaleStore.WriteTo(data, 4);
+
             Assert.AreEqual("0.4", data.GetData(AudioSettingsStore.MasterKey));
             Assert.AreEqual("0.3", data.GetData(AudioSettingsStore.MusicKey));
 
@@ -53,6 +57,26 @@ namespace PirateCrew.Tests.Settings
             Assert.IsTrue(VideoSettingsStore.TryReadFrom(data, ref fullscreen, ref quality));
             Assert.IsFalse(fullscreen);
             Assert.AreEqual(VideoSettingsStore.QualitySmooth, quality);
+
+            int scale = PixelScaleStore.ScaleDefault;
+            Assert.IsTrue(PixelScaleStore.TryReadFrom(data, ref scale));
+            Assert.AreEqual(4, scale);
+        }
+
+        [Test]
+        public void OtherModuleWrites_PreservePixelScaleKey()
+        {
+            // 反向：音频 / 视频模块落盘（读旧档 → 改自己的键 → 写回）不得清掉像素比例键。
+            var data = new SaveData();
+            PixelScaleStore.WriteTo(data, 3);
+
+            data.SetData(AudioSettingsStore.MasterKey, "0.4");
+            VideoSettingsStore.WriteTo(data, true, VideoSettingsStore.QualityHigh);
+
+            Assert.AreEqual("0.4", data.GetData(AudioSettingsStore.MasterKey));
+            int scale = PixelScaleStore.ScaleDefault;
+            Assert.IsTrue(PixelScaleStore.TryReadFrom(data, ref scale));
+            Assert.AreEqual(3, scale, "音频 / 视频写入不得抹掉像素比例键");
         }
     }
 }

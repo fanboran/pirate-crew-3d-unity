@@ -23,10 +23,12 @@ namespace PirateCrew.UI
     ///   - 战斗入口 → <see cref="SceneNames.LevelSelect"/>（必经选关）；单位管理 → <see cref="SceneNames.CrewManagement"/>。
     ///   - 设置（**真接线**）：音量四路实时改 <see cref="AudioService"/>、画质档与全屏立即切
     ///     <see cref="VideoSettingsService"/>；全部改动在关面板时统一落盘（设置槽 9）。
+    ///     像素比例（2× / 3× / 4×）走 <see cref="PixelScaleService"/>：改了就立即落盘，
+    ///     3× / 4× 先警告、应用后套倒计时还原（见 MainMenuController.PixelScale.cs）。
     ///   - 退出游戏：先弹确认框（破坏性操作），确认后退出；编辑器下 Application.Quit 不生效属预期。
     ///   - 承担管理循环的**接线点**：订阅结算事件 + 读取存档进度。
     /// </summary>
-    public sealed class MainMenuController : MonoBehaviour
+    public sealed partial class MainMenuController : MonoBehaviour
     {
         /// <summary>EventBus 切场景频道（<see cref="SceneEvents.ChangeScene"/>；payload 为 string 场景名，与 SceneLoader 约定一致）。</summary>
 
@@ -126,6 +128,7 @@ namespace PirateCrew.UI
             resolutionButton = refs.ResolutionButton;
             aimPointButton = refs.AimPointButton;
             aimDragButton = refs.AimDragButton;
+            BindPixelScale(refs);
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
             quitConfirmCancelButton = refs.QuitConfirmCancelButton;
@@ -203,6 +206,8 @@ namespace PirateCrew.UI
                     RuntimeUiBuilder.ButtonFeedback(fullscreenOffButton, true, _motion);
                     SetFullscreen(false);
                 });
+
+            WirePixelScale();
 
             if (resolutionButton != null)
                 resolutionButton.onClick.AddListener(() =>
@@ -483,6 +488,8 @@ namespace PirateCrew.UI
             AudioService.SetVolume(AudioCategory.Music, AudioSettingsStore.DefaultMusicVolume);
             AudioService.SetVolume(AudioCategory.Ambient, AudioSettingsStore.DefaultAmbientVolume);
 
+            ApplyPixelScale(PixelScaleStore.ScaleDefault);   // 回默认 2×：立即生效并落盘
+
             if (VideoSettingsService.Instance != null)
             {
                 VideoSettingsService.Instance.SetFullscreen(VideoSettingsStore.DefaultFullscreen);
@@ -660,6 +667,7 @@ namespace PirateCrew.UI
                 ? loaded
                 : AimSettingsStore.DefaultMode;
             RefreshAimChips();
+            RefreshPixelScaleChips();
         }
 
         static float GetVolumeOr(AudioCategory category)

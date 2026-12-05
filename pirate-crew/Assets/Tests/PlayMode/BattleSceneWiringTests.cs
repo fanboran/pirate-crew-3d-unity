@@ -121,11 +121,13 @@ namespace PirateCrew.Tests
 
             Assert.IsTrue(rig.deriveOrthographicSize,
                 "BattleRig 装配应为 derive 取景模式（prefab 序列化 1）：ortho 由 rig 按画布高 × 1/36 米反推");
-            // 显示倍数唯一来路 = PixelScaleStore.AutoUnit(屏高)；rig 每帧对齐，不是玩家档。
-            int expectedUnit = PixelScaleStore.AutoUnit(Screen.height);
+            // 显示倍数 = 玩家所选像素比例档（PixelScaleService 是唯一写入方，不随屏高自动升档）；
+            // rig 每帧对齐。
+            int expectedUnit = PixelScaleService.AppliedUnit;
+            Assert.IsTrue(PixelScaleStore.IsSelectable(expectedUnit), "已应用的像素比例档应是三档 {2, 3, 4} 之一");
             yield return null;
             Assert.AreEqual(expectedUnit, PixelScaleState.Unit,
-                "PixelScaleState.Unit 应等于 AutoUnit(屏高)（唯一写入方 PixelScaleService）");
+                "PixelScaleState.Unit 应等于 PixelScaleService.AppliedUnit（唯一写入方 PixelScaleService）");
             Assert.AreEqual(expectedUnit, rig.pixelScale,
                 "rig 的显示倍数应跟 PixelScaleState.Unit 对齐");
 
@@ -150,7 +152,7 @@ namespace PirateCrew.Tests
                 "worldPerPixel 字段应已删除（相机不再有改可见范围的路径）");
             Assert.IsNull(typeof(PixelartCameraRig).GetMethod("TryStepPixelScale",
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
-                "TryStepPixelScale 应已删除（没有玩家像素档）");
+                "TryStepPixelScale 应已删除（rig 不提供换档入口，档位只由 PixelScaleService 写进 PixelScaleState）");
         }
 
         [UnityTest]

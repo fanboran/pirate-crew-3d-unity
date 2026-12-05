@@ -8,8 +8,9 @@ namespace PirateCrew.Tests
     /// <summary>
     /// <see cref="PixelScaleContract"/> 的纯函数面断言（无 GameObject——无头验证台 All 域真跑）。
     ///
-    /// 新口径：全项目只有 960×540 艺术画布、每艺术像素 1/36 米、可见 15 米；
-    /// 放大是在 2× 画面上裁中央区域，倍数 z 连续（1–8）。判据 = 独立手写的锚点值。
+    /// 口径：每艺术像素恒为 1/36 米；画布 = 屏幕 ÷ 显示倍数（默认 2×：1080p → 960×540、可见 15 米；
+    /// 3× / 4× 档画布更小、可见更少）；
+    /// 放大是在整张画面上裁中央区域，倍数 z 连续（1–8）。判据 = 独立手写的锚点值。
     /// </summary>
     public class PixelScaleContractTests
     {
