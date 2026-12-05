@@ -32,6 +32,7 @@ __pycache__/
 /pirate-crew/export/
 .trae/
 
-# 杂项：仓库根开 Obsidian 生成的 vault 配置、工具 crashpad 报错残留
+# 杂项：Obsidian vault 配置（仓库根或 docs/ 下）、工具 crashpad 报错残留
 /.obsidian/
+/docs/.obsidian/
 /debug.log
