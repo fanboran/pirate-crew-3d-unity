@@ -28,8 +28,18 @@ namespace PirateCrew.Core
     [Serializable]
     public class SaveData
     {
-        /// <summary>写入时的游戏版本（取 Application.version）。</summary>
+        /// <summary>
+        /// 写入时的游戏版本（取 Application.version）。只作出处记录，不参与读写门卫——
+        /// 门卫看 <see cref="SchemaVersion"/>。
+        /// </summary>
         public string Version;
+
+        /// <summary>
+        /// 存档结构版本（存档系统的 schema，与游戏版本无关）。写槽时盖
+        /// <see cref="SaveManager.CurrentSchemaVersion"/>；读档以它为界：比当前新的拒读，
+        /// 比当前旧的经迁移步骤逐级升级。字段缺失的旧档读回 0，即最老的结构版本。
+        /// </summary>
+        public int SchemaVersion;
 
         /// <summary>写入时的 Unix 时间戳（秒）。JsonUtility 不支持 DateTime，故存 long。</summary>
         public long Timestamp;
