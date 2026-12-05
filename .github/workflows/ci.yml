@@ -9,7 +9,7 @@
 #      若报「找不到构建方法」，改为让 unity-builder 走默认方法，或改用 unity-test-runner 同款
 #      「直接调 Unity.exe -executeMethod」的写法。
 #   2) Linux runner 构建 Windows 播放器需要镜像里带 Windows Build Support 模块。
-# 这两点都还没实际跑通过，文档把它们列为触发后的核对重点，不要当成已知可用。
+# 这两点按 GitHub Actions 的运行记录核对，不要当成已知可用。
 #
 # 【三个 job 的分工】
 #   repo-gates   —— 不需要 Unity、不需要 license、几十秒。版本号漂移 / 发行场景集漏场景 /
@@ -136,7 +136,6 @@ jobs:
   build-windows:
     name: 出包 Windows64
     needs: unity-tests
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

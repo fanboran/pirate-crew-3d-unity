@@ -153,7 +153,7 @@ namespace PirateCrew.EditorTools.BuildSystem
             Execute(BuildConfig.CreateDefault(BuildFlavor.Release), "菜单/Release");
         }
 
-        /// <summary>一键出 Development 包（含 6 场景开发集与调试符号）。</summary>
+        /// <summary>一键出 Development 包（开发集以 BuildScenes 的场景清单为准，带调试符号）。</summary>
         [MenuItem("PirateCrew/Build/一键出包 Windows64（Development）", priority = 101)]
         public static void MenuBuildDevelopment()
         {
