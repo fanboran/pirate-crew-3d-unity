@@ -428,7 +428,7 @@ namespace PirateCrew.AssetInspect
             {
                 rig.enabled = false;
 
-                Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+                Shader lit = PixelartShaders.Find("Universal Render Pipeline/Lit");
                 if (lit == null)
                 {
                     global::PirateCrew.Core.Log.Error("[AssetInspectController] 找不到 URP/Lit，对照档不可用，回退像素化。");
@@ -445,10 +445,11 @@ namespace PirateCrew.AssetInspect
                         continue;
 
                     var proxy = new Material(lit) { name = original.name + "_URPProxy" };
-                    proxy.SetColor("_BaseColor", original.HasProperty("_BaseColor")
-                        ? original.GetColor("_BaseColor") : Color.white);
-                    if (proxy.HasProperty("_Smoothness"))
-                        proxy.SetFloat("_Smoothness", 0f);
+                    proxy.SetColor(RenderGlobals.MaterialProps.BaseColor,
+                        original.HasProperty(RenderGlobals.MaterialProps.BaseColor)
+                            ? original.GetColor(RenderGlobals.MaterialProps.BaseColor) : Color.white);
+                    if (proxy.HasProperty(RenderGlobals.MaterialProps.Smoothness))
+                        proxy.SetFloat(RenderGlobals.MaterialProps.Smoothness, 0f);
 
                     _urpSwapped.Add(renderers[i]);
                     _urpOriginals.Add(original);
@@ -519,7 +520,7 @@ namespace PirateCrew.AssetInspect
                     continue;
 
                 Material material = sceneRenderer.material;   // 实例化副本，见方法注释
-                Color albedo = material.GetColor("_BaseColor");
+                Color albedo = material.GetColor(RenderGlobals.MaterialProps.BaseColor);
                 // 地面恒不描边：大平面描边 = 画面四边糊一圈墨（实现口径 §4.1 的既有裁决）。
                 float outline = sceneRenderer.name == "Ground" ? 0f : (outlineOn ? 1f : 0f);
                 PixelartMaterialFactory.Configure(material, albedo, bandCount, outline);
@@ -527,20 +528,21 @@ namespace PirateCrew.AssetInspect
                 switch (ditherMode)
                 {
                     case 1:   // Bayer 4×4 默认强度
-                        material.SetFloat("_UseDither", 1f);
-                        material.SetFloat("_DitherStrength", PixelartMaterialFactory.DefaultDitherStrength);
+                        material.SetFloat(RenderGlobals.MaterialProps.UseDither, 1f);
+                        material.SetFloat(RenderGlobals.MaterialProps.DitherStrength,
+                            PixelartMaterialFactory.DefaultDitherStrength);
                         break;
                     case 2:   // Bayer 强档（对照用）
-                        material.SetFloat("_UseDither", 1f);
-                        material.SetFloat("_DitherStrength", 1f);
+                        material.SetFloat(RenderGlobals.MaterialProps.UseDither, 1f);
+                        material.SetFloat(RenderGlobals.MaterialProps.DitherStrength, 1f);
                         break;
                     default:
-                        material.SetFloat("_UseDither", 0f);
-                        material.SetFloat("_DitherStrength", 0f);
+                        material.SetFloat(RenderGlobals.MaterialProps.UseDither, 0f);
+                        material.SetFloat(RenderGlobals.MaterialProps.DitherStrength, 0f);
                         break;
                 }
 
-                material.SetColor("_RimLightColor",
+                material.SetColor(RenderGlobals.MaterialProps.RimLightColor,
                     rimOn ? PixelartMaterialFactory.RimLightOn : PixelartMaterialFactory.RimLightOff);
             }
         }

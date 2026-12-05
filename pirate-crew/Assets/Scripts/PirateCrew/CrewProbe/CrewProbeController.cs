@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Battle;
 using PirateCrew.Core;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 
@@ -43,7 +44,7 @@ namespace PirateCrew.CrewProbe
         public const float BattleVisibleMeters = PixelScaleContract.ReferenceVisibleMeters;
 
         /// <summary>战斗 prefab 的像素档。</summary>
-        public const int BattlePixelScale = 2;
+        public const int BattlePixelScale = PixelScaleContract.PixelScaleDefault;
 
         /// <summary>俯角（与战斗/出图同一常量 30°）。</summary>
         public const float PitchDegrees = 30f;
@@ -405,7 +406,7 @@ namespace PirateCrew.CrewProbe
             }
         }
 
-        static readonly int NoOutlineId = Shader.PropertyToID("_NoOutline");
+        static readonly int NoOutlineId = Shader.PropertyToID(RenderGlobals.MaterialProps.NoOutline);
 
         /// <summary>逐 renderer 覆盖「不描边」（MPB，不克隆/不弄脏共享材质）。</summary>
         void ApplyOutlineFlag()

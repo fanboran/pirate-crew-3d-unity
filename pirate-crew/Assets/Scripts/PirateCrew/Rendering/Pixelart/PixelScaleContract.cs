@@ -1,4 +1,5 @@
 using System;
+using PirateCrew.Core;
 using UnityEngine;
 
 namespace PirateCrew.Rendering.Pixelart
@@ -40,8 +41,9 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>一个艺术像素的世界尺寸（米）：15 ÷ 540 = 1/36。全仓唯一常量。</summary>
         public const float ArtPixelMeters = ReferenceVisibleMeters / ReferenceCanvasHeight;
 
-        /// <summary>默认显示倍数：参考画布相对屏幕的比例（1920×1080 → 960×540）。可选档位在 PixelScaleStore。</summary>
-        public const int PixelScaleDefault = 2;
+        /// <summary>默认显示倍数：参考画布相对屏幕的比例（1920×1080 → 960×540）。出厂值真源在
+        /// <see cref="PixelScaleState.Default"/>（本程序集引 Core）；可选档位在 PixelScaleStore。</summary>
+        public const int PixelScaleDefault = PixelScaleState.Default;
 
         /// <summary>裁切放大倍数的下限。</summary>
         public const float CropZoomMin = 1f;

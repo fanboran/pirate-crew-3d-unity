@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Xml.Linq;
+using PirateCrew.Core;
 using UnityEngine;
 
 namespace PirateCrew.UI
@@ -394,34 +395,10 @@ namespace PirateCrew.UI
             {
                 string id = (string)c.Attribute("id");
                 string value = (string)c.Attribute("value");
-                if (!string.IsNullOrEmpty(id) && TryParseHex(value, out Color32 color))
+                if (!string.IsNullOrEmpty(id) && ColorHex.TryParse32(value, out Color32 color))
                     colors[id] = color;
             }
             return colors;
-        }
-
-        /// <summary><c>#rgb/#rrggbb/#rrggbbaa</c> 解析；失败返回 false。</summary>
-        static bool TryParseHex(string value, out Color32 color)
-        {
-            color = default;
-            if (string.IsNullOrEmpty(value) || value[0] != '#')
-                return false;
-            string hex = value.Substring(1);
-            if (hex.Length != 6 && hex.Length != 8)
-                return false;
-            try
-            {
-                byte r = Convert.ToByte(hex.Substring(0, 2), 16);
-                byte g = Convert.ToByte(hex.Substring(2, 2), 16);
-                byte b = Convert.ToByte(hex.Substring(4, 2), 16);
-                byte a = hex.Length == 8 ? Convert.ToByte(hex.Substring(6, 2), 16) : (byte)0xFF;
-                color = new Color32(r, g, b, a);
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
         }
 
         /// <summary>

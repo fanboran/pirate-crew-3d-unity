@@ -25,13 +25,11 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>
         /// **像素化档位 = 一个艺术像素占几个屏幕像素（锁死的整数放大倍数）**。
         ///
-        /// 当前值 **2**：1920×1080 → 960×540。常见分辨率下非整数倍（如 2560×1440）
+        /// 出厂值 **2**：1920×1080 → 960×540。常见分辨率下非整数倍（如 2560×1440）
         /// 会"像素不齐"（块边长混排），所以这个数一旦定下就不要按分辨率去改它。
-        ///
-        /// `PixelSkin.Unit` 与 `BeveledPixelSpriteBuilder` 的像素对齐判据与本值
-        /// 保持一致（三处现值均为 2）。
+        /// 运行时档位由 PixelScaleService 按玩家所选档覆写，本值只作出厂默认。
         /// </summary>
-        public const int PixelScale = 2;   // 与 PixelScaleStore.ScaleDefault 同源(2×+拉远超采样口径)
+        public const int PixelScale = PixelScaleContract.PixelScaleDefault;
 
         /// <summary>参考画布高（540 艺术像素）。真实画布尺寸由屏幕和 <see cref="PixelScale"/> 反推。</summary>
         public const int ReferenceRenderHeight = PixelScaleContract.ReferenceCanvasHeight;

@@ -6,6 +6,7 @@ using PirateCrew.Battle;
 using PirateCrew.Battle.Levels;
 using PirateCrew.Core;
 using PirateCrew.Data;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
 using UnityEngine;
@@ -190,11 +191,11 @@ namespace PirateCrew.ArtReview
         {
             HideUnitRoots();
 
-            Shader flatShader = Shader.Find(TopFlatShaderName);
+            Shader flatShader = PixelartShaders.Find(TopFlatShaderName);
             if (flatShader == null)
             {
-                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 找不到 shader " + TopFlatShaderName
-                    + "（未登记 Always Included？见 ArtGate.RuntimeFindShaderNames）——中止采集");
+                global::PirateCrew.Core.Log.Error("[MinimapTopViewCapture] 找不到 shader "
+                    + TopFlatShaderName + "——中止采集");
                 yield break;
             }
 
@@ -225,7 +226,7 @@ namespace PirateCrew.ArtReview
                     if (!flatBySource.TryGetValue(source, out Material flat))
                     {
                         flat = new Material(flatShader) { name = "MinimapFlat_" + source.name };
-                        flat.SetColor("_BaseColor", albedo);
+                        flat.SetColor(RenderGlobals.MaterialProps.BaseColor, albedo);
                         flatBySource.Add(source, flat);
                     }
 

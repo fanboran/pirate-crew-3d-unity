@@ -10,6 +10,7 @@ using PixelartPilotScene = PirateCrew.Rendering.Pixelart.PixelartPilotScene;
 // 俯角/方位仍与试点场景同源）。
 using PixelartLevelScene = PirateCrew.Rendering.Pixelart.PixelartLevelScene;
 using PixelartLevelView = PirateCrew.Rendering.Pixelart.PixelartLevelScene.View;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.ArtReview
 {
@@ -603,8 +604,8 @@ namespace PirateCrew.ArtReview
 
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetFloat("_UseDither", 1f);
-                block.SetFloat("_DitherStrength", strength);
+                block.SetFloat(MaterialProps.UseDither, 1f);
+                block.SetFloat(MaterialProps.DitherStrength, strength);
                 renderer.SetPropertyBlock(block);
             }
         }
@@ -628,7 +629,7 @@ namespace PirateCrew.ArtReview
 
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetColor("_RimLightColor", rim);
+                block.SetColor(MaterialProps.RimLightColor, rim);
                 renderer.SetPropertyBlock(block);
             }
         }
@@ -646,9 +647,9 @@ namespace PirateCrew.ArtReview
         {
             (string name, float value)[] overrides =
             {
-                ("_Smoothness", PixelartSmoothnessOverride),
-                ("_Cuts", PixelartMainLightLevelOverride),
-                ("_DitherStrength", PixelartDitherStrengthOverride),
+                (MaterialProps.Smoothness, PixelartSmoothnessOverride),
+                (MaterialProps.Cuts, PixelartMainLightLevelOverride),
+                (MaterialProps.DitherStrength, PixelartDitherStrengthOverride),
             };
 
             foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))

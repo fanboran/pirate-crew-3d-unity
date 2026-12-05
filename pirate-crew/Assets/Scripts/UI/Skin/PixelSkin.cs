@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using PirateCrew.Rendering.Pixelart;
 
 namespace PirateCrew.UI
 {
@@ -69,7 +70,7 @@ namespace PirateCrew.UI
         /// 画布密度（CanvasScaler scaleFactor）：画布 = 屏幕 ÷ Unit（1080p → 960×540，
         /// 显示端整数 ×2）。【不是烘焙倍率】贴图/布局链路禁用本值。
         /// </summary>
-        public const int Unit = 2;
+        public const int Unit = PixelScaleContract.PixelScaleDefault;
 
         /// <summary>Track 族九宫格切片 = 2（黑环 1 + 唇边 1，设计格）。按钮不走本值。</summary>
         public const int PlateBorder = 2;
