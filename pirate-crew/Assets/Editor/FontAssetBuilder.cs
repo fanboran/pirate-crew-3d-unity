@@ -20,7 +20,7 @@ namespace PirateCrew.EditorTools
     ///   Assets/Art/Fonts/FusionPixel10.asset    ← 10 原生档（辅助提示——缝合像素 zh_hans）
     ///   Assets/Art/Fonts/FusionPixel8.asset     ← 8 原生档（角标/快捷键——缝合像素 zh_hans）
     ///   同名副本同步到 Assets/Resources/Fonts/（运行时 UiKit 经 Resources 加载）。
-    ///   覆盖实测（cmap 对工程全部 UI 字符）：16 缺 0；12 缺 1（毂←10 兜）；10 缺 2（胫舭←12 兜）；
+    ///   覆盖实测（cmap 对工程全部 UI 字符）：16 缺 0；12 缺 1（毂←10 兜）；10 缺 2（胫舭←8 兜）；
     ///   8 全过。回退链按「本档 → 更小档」逐级兜底，单字缺字不落方块。
     ///   已淘汰：方舟 16px（缺 1413 字含巨火扫）、寒蝉 16px（简体约 40%）、
     ///   旧 px30/px36 放大档（翻倍被否决）。24px+ 开源全简体原生档现不存在，不硬凑。
