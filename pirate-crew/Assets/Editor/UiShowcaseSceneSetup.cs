@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System.IO;
+﻿using System.IO;
 using PirateCrew.Core;
 using PirateCrew.UI;
 using UnityEditor;
@@ -25,7 +24,7 @@ namespace PirateCrew.EditorTools
         const string CaptureDir = "export/ui-pixel-4a";
         const string CaptureFile = "showcase-live.png";
 
-        /// <summary>构建（或刷新）组件展示场景：最小内容 + 自足接线，登记进 Build Settings。</summary>
+        /// <summary>构建（或刷新）组件展示场景：最小内容 + 自足接线（演示场景不随构建发布，不登记 Build Settings）。</summary>
         [MenuItem("PirateCrew/UI/构建组件展示场景（实机调试窗口）")]
         public static void Build()
         {
@@ -180,19 +179,6 @@ namespace PirateCrew.EditorTools
                     }
                     break;
             }
-        }
-
-        /// <summary>登记进 Build Settings（插在 Bootstrapper 之后；重跑幂等）。
-        /// 标准装配链（SceneSetup/ManagementSceneSetup 的 RegisterBuildSettings）已把本场景
-        /// 列进固定清单——此方法仅服务本装配器单独跑时的兜底。</summary>
-        static void RegisterInBuildSettings()
-        {
-            List<EditorBuildSettingsScene> list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (list.Exists(s => s.path == ScenePath))
-                return;
-            int insert = list.FindIndex(s => s.path.EndsWith("Bootstrapper.unity"));
-            list.Insert(insert < 0 ? list.Count : insert + 1, new EditorBuildSettingsScene(ScenePath, true));
-            EditorBuildSettings.scenes = list.ToArray();
         }
 
         static string GetArg(string name)

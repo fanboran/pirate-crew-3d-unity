@@ -20,7 +20,7 @@ namespace PirateCrew.Water
     /// 只对竞技场成立）。
     ///
     /// 【分工，避免双重计高】
-    ///   · 宏观形状（浪的几何轮廓、菲涅尔/镜面的低频倾斜）：<c>PirateWater.shader</c> 的
+    ///   · 宏观形状（浪的几何轮廓、菲涅尔/镜面的低频倾斜）：水面 shader 的
     ///     Gerstner 顶点位移 + 解析法线，**不经过本模拟**；
     ///   · 局部扰动（反射、绕射、爆炸涟漪）与泡沫累积：本模拟的高度场，
     ///     shader 只把它当**法线扰动 + 泡沫源**用，**不做顶点位移**。
@@ -421,7 +421,7 @@ namespace PirateCrew.Water
         }
 
         /// <summary>
-        /// 把太阳方向发布成全局 uniform（供 <c>PirateWater.shader</c> 的太阳光路用）。
+        /// 把太阳方向发布成全局 uniform（供水面 shader 的太阳光路用）。
         /// 语义 = **从水面指向光源**的世界方向 L = <c>-sun.transform.forward</c>，
         /// 与 URP 主光 <c>GetMainLight().direction</c>（= <c>_MainLightPosition.xyz</c> = <c>-light.forward</c>）同向，
         /// shader 里直接用它的 dot 做镜面，不能再取负（取负会让画面完全没有光路）。
