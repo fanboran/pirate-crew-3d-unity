@@ -19,17 +19,20 @@
 | 画布像素 | 1 画布像素 = 1 设计格 | ×1 终局：`AseLayout.Px()` 恒等；`UiSkin.Px.Unit = 1` |
 | 屏幕像素 | 1 画布像素 = `Unit` 屏幕像素（默认 2） | 画布 `ConstantPixelSize`、`scaleFactor = PixelSkin.Unit = 2`；画布尺寸 = 屏幕 ÷ `Unit` |
 
-**换算链**：theme 数字 →（×1）→ 贴图像素 →（×1）→ 画布像素 →（×`Unit`，默认 2）→ 屏幕像素。
-1080p、2× 下画布 = 960×540；画布尺寸 = 屏幕尺寸 ÷ 显示倍数，显示倍数的档位规则以 `PixelScaleStore` 为准。
-在 1080p 这类屏高下把显示倍数调到 3× / 4×，画布会矮于 540，现有面板装不下。
+**换算链**：theme 数字 →（×1）→ 贴图像素 →（×1）→ 画布像素 →（×`Unit`）→ 屏幕像素。
+画布尺寸 = 屏幕尺寸 ÷ 显示倍数：1080p 下 2× → 960×540、3× → 640×360、4× → 480×270。
 
-**档位真源**：`PixelScaleStore` + `PixelScaleService`（运行期应用，遍历全部 `CanvasScaler` 写
-`scaleFactor`）。`PixelSkin.Unit = 2` 只是**出厂值**（装配器写进场景画布），运行期由服务覆写；
-渲染侧读 `PixelScaleState.Unit`。
+**档位**：显示倍数三档 {2, 3, 4}，默认 2，只由玩家在设置页选（不随屏高自动升档）——
+`PixelScaleStore` 是纯键值层（存设置槽 9），`PixelScaleService` 运行期应用（遍历全部 `CanvasScaler`
+写 `scaleFactor`）。`PixelSkin.Unit = 2` 只是**出厂值**（装配器写进场景画布），运行期由服务覆写；
+渲染侧读 `PixelScaleState.Unit`。切 3× / 4× 前先过可读性警告，应用后 15 秒倒计时还原
+（主菜单控制器）。屏高不够时（1080p 下的 3× / 4×，或小窗口）面板装不下是已警告的接受态：
+设置卡按 `SettingsCardRules` 整体上顶，底部的「恢复默认 / 返回」始终够得着。
 
-**与 3D 艺术像素的关系**：默认档下是**同一套像素尺寸**——像素化 rig 的艺术画布 = 屏幕 ÷ `pixelScale`
-（`PixelartCameraRig` 对齐 `PixelScaleState.Unit`），与 UI 画布同为 960×540；`TopViewFraming` 的
-「1 画布单位 = 1 艺术像素」即此。UI 仍是**全分辨率独立层**（不进像素化 pass，见
+**与 3D 艺术像素的关系**：任何档位下都是**同一套像素尺寸**（同读一个显示倍数）——像素化 rig 的
+艺术画布 = 屏幕 ÷ `pixelScale`（`PixelartCameraRig` 对齐 `PixelScaleState.Unit`），默认档 1080p 下
+与 UI 画布同为 960×540；`TopViewFraming` 的「1 画布单位 = 1 艺术像素」即此。UI 仍是
+**全分辨率独立层**（不进像素化 pass，见
 [渲染管线 §4](../渲染/管线/渲染管线.md)）——「同格」指**每格占同样的屏幕像素块**，
 不是同一趟后处理。3D 世界标尺另有 1 m = 36 艺术像素（`PixelScaleContract.ArtPixelMeters`），
 那是世界↔艺术画布的换算，不参与 UI 布局。
