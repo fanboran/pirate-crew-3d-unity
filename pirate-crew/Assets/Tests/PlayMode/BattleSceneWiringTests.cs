@@ -191,7 +191,7 @@ namespace PirateCrew.Tests
             Assert.IsNotNull(Field(camDriver, "mainCamera"), "BattleCameraDriver.mainCamera 未接线");
 
             // ---- 显式接线（[SerializeField] 注入）----
-            // 这三条走 [SerializeField] 显式注入 + Awake 一次性兜底。这里断言"确实来自装配接线"
+            // 这两条走 [SerializeField] 显式注入 + Awake 一次性兜底。这里断言"确实来自装配接线"
             // （WiredByAssembly），而不是"兜底也能跑"——兜底是场景缺引用时的降级通道，不是合格标准。
             // 修复命令：PirateCrew.EditorTools.BattleLookupWiring.Wire（会写 Battle.unity）。
             Assert.IsNotNull(Field(camDriver, "interaction"),
@@ -257,13 +257,6 @@ namespace PirateCrew.Tests
             Assert.IsTrue(hud.InteractionWiredByAssembly,
                 "BattleHud.interaction 未经装配接线，只在跑一次性兜底"
                 + "（跑 PirateCrew.EditorTools.BattleLookupWiring.Wire 写入 Battle.unity）");
-
-            // 水面太阳方向来源：RenderSettings.sun（AmbientDirector 运行时登记）
-            // → 装配注入的 sunLight → 静态正午方向。
-            var waterDriver = Object.FindObjectOfType<PirateCrew.Water.WaterSimulationDriver>();
-            Assert.IsNotNull(waterDriver, "Battle 场景应有 WaterSimulationDriver（水面波动模拟）");
-            Assert.IsNotNull(Field(waterDriver, "sunLight"),
-                "WaterSimulationDriver.sunLight 未接线（跑 BattleLookupWiring.Wire）");
 
             Assert.AreEqual(17, hud.WeaponSlotCount, "HUD 应有 17 个武器槽（§5.2）");
             Assert.IsTrue(hud.HasWeaponWiring, "HUD 武器图标格未全部接线");

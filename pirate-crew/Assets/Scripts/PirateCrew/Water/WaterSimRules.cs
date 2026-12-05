@@ -59,7 +59,7 @@ namespace PirateCrew.Water
         /// 世界地图模式下的模拟域边长：随地图跨度等比伸缩（×<see cref="WorldDomainSpanFactor"/>），
         /// clamp 到 [<see cref="MinWorldDomainSize"/>, <see cref="MaxWorldDomainSize"/>]。
         /// 【稳定性】域扩大只会让格距 dx 变大 → 库朗数 C = c·dt/dx 变小，不会破坏 CFL 稳定域
-        /// （驱动默认 c=18、dt=1/60 时 C ∈ [0.15, 0.30]，全部 ≤ <see cref="CflLimit"/>）。
+        /// （c=18、dt=1/60 时 C ∈ [0.15, 0.30]，全部 ≤ <see cref="CflLimit"/>）。
         /// </summary>
         public static float WorldDomainSizeForSpan(float spanUnits)
         {

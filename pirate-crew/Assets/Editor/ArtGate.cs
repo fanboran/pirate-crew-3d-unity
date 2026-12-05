@@ -38,7 +38,6 @@ namespace PirateCrew.EditorTools
     ///   ④ AudioAssetBuilder.BuildAll     wav 导入设置（落 Resources/PirateCrewAudio，运行时资产优先）
     ///   ⑤ AmbientAssetBuilder.BuildAll   活物网格 / 材质（AmbientDirector 运行时引用）
     ///   ⑥ CrewVisualPrefabBuilder.BuildAll 角色网格 / 材质 / 7 个职业预制体——战斗场景要按职业装载
-    ///   ⑥.5 WaterAssetBuilder.BakeObstacleMap 水面障碍图（⑦ 的 WaterSimulationDriver 要引用它）
     ///   ⑦ BattleScenePipeline.Build     **Battle 场景子链，六步一条命令**：重建骨架 →
     ///                                    样板场景件烘焙 → 场景资产清单 → 小地图接线 → 运行期查找接线 →
     ///                                    折叠为 BattleRig.prefab 实例。
@@ -99,7 +98,6 @@ namespace PirateCrew.EditorTools
                 new Step("④ 音频 wav 导入设置", AudioAssetBuilder.BuildAll),
                 new Step("⑤ 活物网格 / 材质", AmbientAssetBuilder.BuildAll),
                 new Step("⑥ 角色网格 / 材质 / 7 职业预制体", CrewVisualPrefabBuilder.BuildAll),
-                new Step("⑥.5 水面障碍图烘焙（⑦ 的 WaterSimulationDriver 要引用它）", WaterAssetBuilder.BakeObstacleMap),
                 new Step("⑦ Battle 场景子链（六步：骨架→烘焙→清单→接线→折叠为 Prefab）",
                     BattleScenePipeline.Build),
                 new Step("⑦.5 Beveled Pixel UI 九宫格（调色板派生，纯 CPU 像素）",

@@ -2,16 +2,15 @@ using System.Reflection;
 using NUnit.Framework;
 using PirateCrew.Battle;
 using PirateCrew.UI;
-using PirateCrew.Water;
 using UnityEngine;
 
 namespace PirateCrew.Tests
 {
     /// <summary>
-    /// 显式注入接线的**无头可跑**契约测试：断言三个新的显式注入字段**存在、类型对、且真的可序列化**
+    /// 显式注入接线的**无头可跑**契约测试：断言两个显式注入字段**存在、类型对、且真的可序列化**
     /// （带 <see cref="SerializeFieldAttribute"/> 且非 public）。
     ///
-    /// 【为什么必须是无头测试也跑这条】这四处依赖走 <c>[SerializeField]</c> 显式注入，
+    /// 【为什么必须是无头测试也跑这条】这两处依赖走 <c>[SerializeField]</c> 显式注入，
     /// 字段名与"可序列化"就成了一份**跨文件契约**：
     ///   · <c>Assets/Editor/BattleLookupWiring.cs</c> 按字段名写值（<c>SerializedObject.FindProperty</c>）；
     ///   · 被测类按同一个字段名读它。
@@ -89,31 +88,5 @@ namespace PirateCrew.Tests
             AssertAssemblyFlag<BattleHud>("InteractionWiredByAssembly",
                 "修复：PirateCrew.EditorTools.BattleLookupWiring.Wire。");
         }
-
-        // ------------------------------------------------------------------
-        // WaterSimulationDriver（平行光注入）
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void WaterSimulationDriver_SunLight_IsSerializedInjectionPoint()
-        {
-            AssertSerializedField<WaterSimulationDriver>("sunLight", "Light",
-                "修复：PirateCrew.EditorTools.BattleLookupWiring.Wire。");
-        }
-
-        [Test]
-        public void WaterSimulationDriver_DroppedFullSceneLightScan()
-        {
-            // 禁止回退的形态：私有字段 _sunLight + 负缓存 _sunSearchAllowedTime + 扫全场的方法。
-            // 留着就意味着"扫全场找平行光"随时可能被再启用。
-            Assert.IsNull(typeof(WaterSimulationDriver).GetField("_sunLight", PrivateInstance),
-                "WaterSimulationDriver._sunLight 应已随清退删除（改用 [SerializeField] sunLight）。");
-            Assert.IsNull(typeof(WaterSimulationDriver).GetField("_sunSearchAllowedTime", PrivateInstance),
-                "WaterSimulationDriver._sunSearchAllowedTime（负缓存）应已随清退删除。");
-            Assert.IsNull(typeof(WaterSimulationDriver).GetMethod("FindBrightestDirectionalLight",
-                    BindingFlags.Static | BindingFlags.NonPublic),
-                "WaterSimulationDriver.FindBrightestDirectionalLight（扫全场找最亮平行光）应已删除。");
-        }
-
     }
 }

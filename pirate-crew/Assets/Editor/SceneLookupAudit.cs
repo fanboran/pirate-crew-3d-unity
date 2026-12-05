@@ -1009,7 +1009,7 @@ namespace PirateCrew.EditorTools
             if (baseline.StartsWith("UI/BattleHud.cs", StringComparison.Ordinal))
                 return "清退：改为 `[SerializeField] cameraController`（装配注入）+ Awake 一次性兜底";
             if (baseline.StartsWith("PirateCrew/Water/WaterSimulationDriver.cs", StringComparison.Ordinal))
-                return "清退：改为 `[SerializeField] sunLight`（装配注入，来源 AmbientDirector.sunLight）";
+                return "清退：组件已删除（战斗关 CPU 水模拟无消费者，整链退役）";
             if (baseline.StartsWith("PirateCrew/Audio/AudioService.cs", StringComparison.Ordinal))
                 return "保留并登记：能力探测（非依赖注入），限频 + 负缓存，审计 F-5 建议保留";
             if (baseline.StartsWith("PirateCrew/ArtReview/PlayerArtCapture.cs", StringComparison.Ordinal))

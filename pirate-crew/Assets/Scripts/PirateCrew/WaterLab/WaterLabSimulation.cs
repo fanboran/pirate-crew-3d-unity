@@ -14,7 +14,7 @@ namespace PirateCrew.WaterLab
     /// Advection 带进 5 cm 结合水带的 h 直接上屏（岸线游离水膜）。
     /// 常量全部按 <see cref="WaterLabRules"/> 下发（compute 无字面量）。
     ///
-    /// 【全局发布】本类是这些全局的**唯一发布者**（沿 WaterSimulationDriver 先例）：
+    /// 【全局发布】本类是这些全局的**唯一发布者**：
     /// <c>_WaterLabHeightTex</c>（R=η G,B=法线xz A=泡沫）、<c>_WaterLabWetTex</c>（R=湿沙）、
     /// <c>_WaterLabCausticTex</c>（R=焦散拉普拉斯，OutputField 顺带烘焙，渲染侧乘
     /// _CausticGain——对标原作「焦散 RT 由引擎侧产出、材质只采 causticsMap」的外包分工）、
@@ -466,7 +466,7 @@ namespace PirateCrew.WaterLab
                 steps++;
             }
             if (steps == maxSteps)
-                _accumulator = 0f; // 追帧雪崩保护（沿 WaterSimulationDriver 先例）
+                _accumulator = 0f; // 追帧雪崩保护：追到步数上限就丢弃剩余累积
             if (FixedSimTime >= 0f && _simTime > FixedSimTime)
                 _simTime = FixedSimTime;
 
@@ -1085,8 +1085,7 @@ namespace PirateCrew.WaterLab
 
         /// <summary>
         /// 解析太阳方向发布 <c>_WaterLabSunDir</c>（世界空间**指向太阳**，L = -light.forward；
-        /// 解析顺序 RenderSettings.sun → 静态兜底【与装配器默认太阳同向】——沿
-        /// WaterSimulationDriver.PublishSunDir 同一口径。缺它时渲染 shader 里
+        /// 解析顺序 RenderSettings.sun → 静态兜底【与装配器默认太阳同向】。缺它时渲染 shader 里
         /// normalize(零向量) 出 NaN，全部太阳项（Lambert/GGX/glitter）一起灭。
         /// </summary>
         void PublishSunDir()

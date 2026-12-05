@@ -416,8 +416,9 @@ namespace PirateCrew.EditorTools
             if (collider != null)
                 Object.DestroyImmediate(collider);
 
-            // 本物体只作为常驻 WaterSimulationDriver 的宿主：Renderer 与 WaterTessellator 在烘焙期就禁用，
-            // 海面由场景件自带。组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
+            // 本物体是水位锚点（BattleController.waterPlane：运行期只把高度设回本局水位）：
+            // Renderer 与 WaterTessellator 在烘焙期就禁用，海面由场景件自带。
+            // 组件禁用后 shadowCastingMode 无所谓，仍显式关掉防误开。
             MeshRenderer waterRenderer = water.GetComponent<MeshRenderer>();
             waterRenderer.enabled = false;
             waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -429,26 +430,6 @@ namespace PirateCrew.EditorTools
             var tessellator = water.AddComponent<global::PirateCrew.Water.WaterTessellator>();
             tessellator.enabled = false;
 
-            // 波动方程水面模拟（只驱动观感：法线扰动 + 泡沫源，不参与任何玩法判定）。
-            // 障碍图由 WaterAssetBuilder.BakeObstacleMap 烘焙（ArtGate 在本步骤之前执行）。
-            var driver = water.AddComponent<global::PirateCrew.Water.WaterSimulationDriver>();
-            var obstacleMap = AssetDatabase.LoadAssetAtPath<Texture2D>(
-                "Assets/Art/Textures/Water/WaterObstacleMap.png");
-            if (obstacleMap != null)
-            {
-                var driverSo = new SerializedObject(driver);
-                var mapProp = driverSo.FindProperty("obstacleMap");
-                if (mapProp != null)
-                {
-                    mapProp.objectReferenceValue = obstacleMap;
-                    driverSo.ApplyModifiedPropertiesWithoutUndo();
-                }
-            }
-            else
-            {
-                Debug.LogWarning("[BattleSceneSetup] 未找到 WaterObstacleMap.png——" +
-                    "先跑 PirateCrew.EditorTools.WaterAssetBuilder.BakeObstacleMap，水面模拟将退化为无障碍模式");
-            }
             return water.transform;
         }
 

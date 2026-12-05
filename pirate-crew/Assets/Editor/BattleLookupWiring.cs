@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using PirateCrew.Battle;
 using PirateCrew.Core;
 using PirateCrew.UI;
-using PirateCrew.Water;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,7 +11,7 @@ using PirateCrew.EditorTools.BuildSystem;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// 运行期查找清退的**接线补齐器**：把运行时 <c>FindObjectOfType</c> 兜底的三条依赖
+    /// 运行期查找清退的**接线补齐器**：把运行时 <c>FindObjectOfType</c> 兜底的两条依赖
     /// 改成场景里的显式 <c>[SerializeField]</c> 连线。
     ///
     /// 【入口】
@@ -41,13 +40,11 @@ namespace PirateCrew.EditorTools
     /// 【幂等】只写字段：值相同就不改也不标脏；字段名漂移（<c>FindProperty</c> 为 null）会报错并
     /// 计入失败，而不是静默跳过——字段名是本脚本与被接线脚本之间的唯一契约。
     ///
-    /// 【接哪三条】三条都是"场景内对象 → 场景内对象"：
+    /// 【接哪两条】两条都是"场景内对象 → 场景内对象"：
     ///   · <c>BattleCameraDriver.interaction</c> ← 根对象 <c>BattleInteractionController</c>
     ///     （**热路径**：LateUpdate 每帧拉取交互状态/选中目标/意图帧分派相机模式）；
     ///   · <c>BattleHud.interaction</c> ← 根对象 <c>BattleInteractionController</c>
-    ///     （操作菜单/操作 HUD/提示条随交互状态开合；Esc 矩阵的弹窗层归属 HUD）；
-    ///   · <c>WaterSimulationDriver.sunLight</c> ← <c>AmbientDirector.sunLight</c>
-    ///     （水面太阳光路方向；解析顺序 <c>RenderSettings.sun</c> → 本字段 → 静态正午方向）。
+    ///     （操作菜单/操作 HUD/提示条随交互状态开合；Esc 矩阵的弹窗层归属 HUD）。
     /// </summary>
     public static class BattleLookupWiring
     {
@@ -68,7 +65,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// **装配链步骤 / 唯一实质入口**：写三条接线并返回问题清单（空 = 成功）。
+        /// **装配链步骤 / 唯一实质入口**：写两条接线并返回问题清单（空 = 成功）。
         /// 不终止进程（理由见类头「绝不终止进程」）。
         /// 调用方若要"失败即中断重建"，请自行检查返回值/抛出（<see cref="BattleScenePipeline"/> 就是这么做的）。
         /// </summary>
@@ -88,8 +85,6 @@ namespace PirateCrew.EditorTools
             var aim = FindInScene<BattleInteractionController>(scene);
             var battleCamera = FindInScene<BattleCameraDriver>(scene);
             var hud = FindInScene<BattleHud>(scene);
-            var water = FindInScene<WaterSimulationDriver>(scene);
-            var ambient = FindInScene<Ambient.AmbientDirector>(scene);
 
             if (battleCamera == null)
                 problems.Add("场景里没有 BattleCameraDriver——请先跑 BattleSceneSetup.BuildAll。");
@@ -107,19 +102,6 @@ namespace PirateCrew.EditorTools
                 {
                     new WireAssignment { TargetField = "interaction", Value = aim },
                 }, applied, problems);
-
-            if (water != null)
-            {
-                // 太阳优先从 AmbientDirector 抄（它才是场景主光的权威持有者）；它缺失时退到根对象
-                // 名字为 Directional Light 的那盏灯（BuildAll 建的那盏）。
-                Light sun = ambient != null ? ReadSunLight(ambient) : null;
-                if (sun == null)
-                    sun = FindLightByName(scene, "Directional Light");
-                ApplyWires(water, new[]
-                {
-                    new WireAssignment { TargetField = "sunLight", Value = sun },
-                }, applied, problems);
-            }
 
             bool changed = EditorSceneManager.MarkSceneDirty(scene);
             if (changed && !EditorSceneManager.SaveScene(scene, BattleScenePath))
@@ -147,7 +129,7 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 只读校验（不改场景、不保存）：三条接线是否都已写入。CI / 主控门禁用。
+        /// 只读校验（不改场景、不保存）：两条接线是否都已写入。CI / 主控门禁用。
         /// 有缺失时 <c>Debug.LogError</c> + 批处理退出码 1。
         /// </summary>
         [MenuItem("PirateCrew/接线/校验 Battle 运行期查找接线")]
@@ -167,14 +149,13 @@ namespace PirateCrew.EditorTools
 
             Check<BattleCameraDriver>(scene, "interaction", ok, problems);
             Check<BattleHud>(scene, "interaction", ok, problems);
-            Check<WaterSimulationDriver>(scene, "sunLight", ok, problems);
 
             for (int i = 0; i < ok.Count; i++)
                 Debug.Log("[BattleLookupWiring.Verify] 已接线 " + ok[i]);
 
             if (problems.Count == 0)
             {
-                Debug.Log("[BattleLookupWiring.Verify] 三条运行期查找接线全部就位。");
+                Debug.Log("[BattleLookupWiring.Verify] 两条运行期查找接线全部就位。");
                 Finish(0);
                 return;
             }
@@ -292,30 +273,6 @@ namespace PirateCrew.EditorTools
                 T found = roots[i].GetComponentInChildren<T>(true);
                 if (found != null)
                     return found;
-            }
-
-            return null;
-        }
-
-        /// <summary>读 AmbientDirector 的主光（私有 <c>[SerializeField]</c>，只能经 SerializedObject 读）。</summary>
-        static Light ReadSunLight(Component ambientDirector)
-        {
-            var so = new SerializedObject(ambientDirector);
-            SerializedProperty prop = so.FindProperty("sunLight");
-            return prop != null ? prop.objectReferenceValue as Light : null;
-        }
-
-        static Light FindLightByName(Scene scene, string objectName)
-        {
-            GameObject[] roots = scene.GetRootGameObjects();
-            for (int i = 0; i < roots.Length; i++)
-            {
-                if (roots[i].name != objectName)
-                    continue;
-
-                Light light = roots[i].GetComponent<Light>();
-                if (light != null)
-                    return light;
             }
 
             return null;

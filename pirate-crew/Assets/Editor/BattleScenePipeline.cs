@@ -69,9 +69,9 @@ namespace PirateCrew.EditorTools
             new Step("④ 小地图接线（HudMinimapSceneSetup.WireMinimap）",
                 HudMinimapSceneSetup.WireMinimap),
 
-            // ⑤ 运行期查找清退的三条显式接线（BattleCameraDriver.interaction /
-            //    BattleHud.interaction / WaterSimulationDriver.sunLight）。
-            //    同样必须在 ① 之后。**注意**：整条资产管线重跑后若不跑本步，场景会缺这三条线；
+            // ⑤ 运行期查找清退的两条显式接线（BattleCameraDriver.interaction /
+            //    BattleHud.interaction）。
+            //    同样必须在 ① 之后。**注意**：整条资产管线重跑后若不跑本步，场景会缺这两条线；
             //    运行时的一次性 Find 兜底会掩盖缺陷（表现为"安静地多跑几次全场景查找"而不是报错），
             //    所以本步必须在链内。
             new Step("⑤ 运行期查找接线（BattleLookupWiring.WireScene）", WireLookupsOrThrow),

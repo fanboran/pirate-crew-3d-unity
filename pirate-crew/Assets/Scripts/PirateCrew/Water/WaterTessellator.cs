@@ -63,8 +63,7 @@ namespace PirateCrew.Water
         /// <summary>
         /// 按当前 lossyScale 重建网格。幂等（重复调用覆盖同一 Mesh）。
         /// 【为什么在 OnEnable 里调而不是 Awake】场景装配把本组件**禁用**存放
-        /// （Editor/BattleSceneSetup.CreateWaterPlane：只禁组件、不禁物体——同物体的
-        /// <see cref="WaterSimulationDriver"/> 需要物体 active），而 Awake 在组件禁用时照跑，
+        /// （Editor/BattleSceneSetup.CreateWaterPlane：只禁组件、不禁物体），而 Awake 在组件禁用时照跑，
         /// 每次进场景都会白建一遍数万顶点的网格；OnEnable 只在组件真启用时才建。
         /// </summary>
         public void Rebuild()

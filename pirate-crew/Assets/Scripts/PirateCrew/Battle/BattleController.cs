@@ -43,8 +43,8 @@ namespace PirateCrew.Battle
         [SerializeField] PirateBase crewVisualPrefab;
         [SerializeField] Transform team0Root;
         [SerializeField] Transform team1Root;
-        [Tooltip("水面物体（承载常驻的 WaterSimulationDriver 水模拟；其 MeshRenderer/WaterTessellator "
-                 + "已在装配期禁用，海面由场景件自带）。运行时只把 y 设为水位（§5.5）。")]
+        [Tooltip("水面物体（水位锚点；其 MeshRenderer/WaterTessellator 已在装配期禁用，海面由场景件自带）。"
+                 + "运行时只把 y 设为水位（§5.5）。")]
         [SerializeField] Transform waterPlane;
         [SerializeField] TurnManager turnManager;
         [SerializeField] BattleInteractionController interaction;
@@ -284,41 +284,14 @@ namespace PirateCrew.Battle
         }
 
         /// <summary>
-        /// 战斗环境接线（Start 调用，**统一走这一条路径**）：
-        /// 水模拟域重配（障碍掩码按本局地形实时烘）。落水死亡仍是纯 Y 阈值判定，不依赖水面碰撞。
+        /// 战斗环境接线（Start 调用，**统一走这一条路径**）：按本关可达的最松取景档校正远裁剪面。
+        /// 落水死亡是纯 Y 阈值判定，不依赖水面碰撞。
         ///
         /// 【表现层纪律】场景件在烘焙期定稿（水面物体的 MeshRenderer/WaterTessellator 在装配期
         /// 即禁用），运行时不做任何"定向隐藏"。
-        ///
-        /// 【水模拟契约】<c>Water.WaterSimulationDriver</c> 常驻（其物体失活会触发 OnDisable 清
-        /// <c>_WaterSimEnabled</c>，高度场路径整体静默失效，所以驱动必须活跃），模拟域按本局重配：
-        /// 域心 = 图心、域边长随最大跨度（<see cref="Water.WaterSimRules.WorldDomainSizeForSpan"/>，
-        /// clamp [128, 256]）；地形栅格传入后障碍掩码按站面实时烘，涟漪在岛缘反射、不穿岛。
-        /// 直接组件调用沿用 <c>Water.WaterSimulationDriver.InjectSplash</c>
-        /// 的先例，不做 GameObject.Find。
         /// </summary>
         void SetupBattleEnvironment()
         {
-            // 域尺寸与环境半径：取竞技场世界尺寸（已在 LevelSource 里算完）。
-            float spanX = _source.SpanX;
-            float spanZ = _source.SpanZ;
-            var arenaCenter = new Vector2(spanX * 0.5f, spanZ * 0.5f);
-
-            // 水模拟域重配（装配期一次）：驱动常驻后其 Awake 推出的默认域与本局图幅无关，
-            // 需要显式搬到本局图心；Instance 为空（未接线）时静默跳过，不阻塞装配。
-            // 地形栅格（Awake → BuildLevelSource 已建）一并传入：障碍掩码按站面实时烘，
-            // 涟漪在岛缘反射（视觉审计 §四.2）。
-            if (Water.WaterSimulationDriver.Instance != null)
-            {
-                Water.WaterSimulationDriver.Instance.ConfigureWorldDomain(
-                    arenaCenter,
-                    Mathf.Max(spanX, spanZ),
-                    Terrain,
-                    LevelGeometry.WaterSurfaceY,
-                    _source.SpanX,
-                    _source.SpanZ);
-            }
-
             // 远裁剪面经 BattleCameraDriver 的例外口抬高（唯一写入者契约，见 Driver 类头）；
             // 无 Driver 的兜底场景才直写相机。
             // 【按需求推导，不写死大数】需求量 = 本关可达的最松取景档下"可见地面范围"的视线深度上界

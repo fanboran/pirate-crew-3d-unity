@@ -12,9 +12,8 @@ namespace PirateCrew.Water
     ///   · 竞技场范围外：没有地形（只有水面之下的海床台阶）→ 开阔水。
     ///   本工程地面顶面 y=0、水面 y=-0.4 → 整个沙岛都是障碍，海浪在岛缘反射——这正是要的"浪拍岸"。
     ///
-    /// 【为什么单独成类】<c>Assets/Editor/WaterAssetBuilder.cs</c> 只负责把这里的输出编码成 PNG；
-    /// 判据留在纯 C# 里，就能在无头验证台用 <see cref="HeightfieldGrid"/>（也是纯 C#）抽格断言
-    /// "烘焙障碍图与地形高度一致"。
+    /// 【为什么单独成类】判据留在纯 C# 里，就能在无头验证台用 <see cref="HeightfieldGrid"/>
+    /// （也是纯 C#）抽格断言"烘焙障碍图与地形高度一致"。
     /// </summary>
     public static class ObstacleMapRules
     {
@@ -38,7 +37,7 @@ namespace PirateCrew.Water
 
         /// <summary>
         /// 烘焙整张障碍掩码（行主序，长度 = cells×cells）。域是以 <paramref name="domainCenterXZ"/> 为中心、
-        /// 边长 <paramref name="domainSize"/> 的正方形，与 <see cref="WaterSimulationDriver"/> 的域参数一致。
+        /// 边长 <paramref name="domainSize"/> 的正方形；格心 uv 经 <see cref="WaterSimRules.DomainUvToWorld"/> 落到世界点。
         /// </summary>
         public static bool[] Bake(HeightfieldGrid grid, Vector2 domainCenterXZ, float domainSize, int cells,
             float waterWorldY, float arenaWidth, float arenaDepth)
