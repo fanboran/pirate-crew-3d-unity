@@ -2,16 +2,14 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-using PirateCrew.UI.Controls;
-
-namespace PirateCrew.UI.DebugUi
+namespace PirateCrew.UI.Controls
 {
     /// <summary>
     /// 窗体拖动带 + 焦点置顶（Aseprite 窗口感：按住标题带拖动整个窗体；**任意点按下即把
     /// 窗体提到最上**——最后点击的窗永远浮顶，桌面窗口管理器语义）。
     ///
     /// 挂法走 <see cref="Attach"/>：在窗体顶部铺一块透明命中板（标题带高 =
-    /// <see cref="DebugWindowKit.TitleBand"/> = 件 "window" 顶切片 h1 = 15，右侧避开窗控钮区），
+    /// <see cref="PixelSkin.WindowTitleBand"/> = 件 "window" 顶切片 h1 = 15，右侧避开窗控钮区），
     /// 板上收 OnDrag → 平移窗体 anchoredPosition。拖动**只保标题带可抓**（窗口可推到只剩一条带
     /// 在屏内，其余随你摆——不做「至少留 3/4 在屏内」这种自造限制）。
     /// 命中板不与窗控钮/标题文字抢事件：文字件 raycastTarget 本就为 false，
@@ -30,8 +28,8 @@ namespace PirateCrew.UI.DebugUi
 
         /// <summary>标题带至少留在屏内的可抓高度 = 源的 <c>titlebarH</c>
         /// （window.cpp:793 <c>childrenBounds().y - bounds().y</c>）= 窗体实际内容顶
-        /// （标题带自适应加高后 > 17，逐窗问 <see cref="DebugWindowKit.ContentTopOf"/>）。</summary>
-        float GrabStrip => DebugWindowKit.ContentTopOf(_window);
+        /// （标题带自适应加高后 > 17，逐窗问 <see cref="UiKit.WindowContentTopOf"/>）。</summary>
+        float GrabStrip => UiKit.WindowContentTopOf(_window);
 
         RectTransform _window;
         RectTransform _canvas;
@@ -114,7 +112,7 @@ namespace PirateCrew.UI.DebugUi
             // （拉伸锚只此一处：点锚件不得写 inset 式 offset，否则宽度成 −24、命中板不存在。）
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
-            rect.offsetMin = new Vector2(0f, -DebugWindowKit.TitleBand);
+            rect.offsetMin = new Vector2(0f, -PixelSkin.WindowTitleBand);
             rect.offsetMax = new Vector2(-RightReserve, 0f);
             // 主菜单 MenuWindow 挂着 VerticalLayoutGroup——命中板若参与内容流会被排到
             // 按钮列末尾（窗外），主菜单拖动整条失效；必须豁免布局（同标题字/窗控钮口径）。

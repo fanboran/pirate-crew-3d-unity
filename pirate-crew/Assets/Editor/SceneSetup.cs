@@ -38,6 +38,7 @@ namespace PirateCrew.EditorTools
 
             BuildBootstrapperScene();
             BuildMainMenuScene();
+            ScenePrefabCollapse.CollapseScreen(SceneNames.MainMenu);
             RegisterBuildSettings();
 
             AssetDatabase.SaveAssets();
@@ -78,7 +79,7 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 只重烘主菜单（场景 + prefab），不碰 Bootstrapper 与 Build Settings——改了
-        /// <see cref="UiScreenBuilder"/> 的菜单部分后跑它即可。
+        /// <see cref="UiScreenBuilder"/> 的菜单部分后跑它即可；末尾收口为零覆盖纯实例。
         /// 菜单: PirateCrew/Scenes/重烘主菜单；
         /// 无头: -batchmode -quit -executeMethod PirateCrew.EditorTools.SceneSetup.RebakeMainMenu
         /// </summary>
@@ -89,6 +90,7 @@ namespace PirateCrew.EditorTools
                 return;
 
             BuildMainMenuScene();
+            ScenePrefabCollapse.CollapseScreen(SceneNames.MainMenu);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

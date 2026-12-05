@@ -36,6 +36,7 @@ namespace PirateCrew.UI
         [SerializeField] Button crewButton;
         [SerializeField] Button settingsButton;
         [SerializeField] Button quitButton;
+        [SerializeField] TextMeshProUGUI titleText;
         [SerializeField] TextMeshProUGUI statusText;
         [SerializeField] TextMeshProUGUI versionText;
 
@@ -76,13 +77,15 @@ namespace PirateCrew.UI
         [SerializeField] Button resolutionRevertButton;
         [SerializeField] Image resolutionCountdownFill;
 
-        [Header("调试场景清单（开发构建；按钮发行版隐藏）")]
-        [Tooltip("「调试场景」清单窗：关卡表全部关卡 + Build Settings 登记的全部非外壳场景。")]
-        [SerializeField] Button debugScenesButton;
-        [SerializeField] GameObject debugScenesPanel;
-        [SerializeField] Button debugScenesCloseButton;
-        [SerializeField] Button debugScenesBackButton;
-        [SerializeField] Transform debugScenesList;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // 调试入口只在编辑器 / 开发构建存在：按钮与清单窗都由 Awake 运行时创建，
+        // 不进 Prefab（发行包不带调试钮与清单窗）。
+        Button debugScenesButton;
+        GameObject debugScenesPanel;
+        Button debugScenesCloseButton;
+        Button debugScenesBackButton;
+        Transform debugScenesList;
+#endif
 
         /// <summary>倒计时时长（秒）：走完自动还原。</summary>
         const float ResolutionConfirmSeconds = 15f;
@@ -128,11 +131,7 @@ namespace PirateCrew.UI
             battleButton = refs.BattleButton;
             crewButton = refs.CrewButton;
             settingsButton = refs.SettingsButton;
-            debugScenesButton = refs.DebugScenesButton;
-            debugScenesPanel = refs.DebugScenesPanel;
-            debugScenesCloseButton = refs.DebugScenesCloseButton;
-            debugScenesBackButton = refs.DebugScenesBackButton;
-            debugScenesList = refs.DebugScenesList;
+            titleText = refs.TitleText;
             quitButton = refs.QuitButton;
             statusText = refs.StatusText;
             versionText = refs.VersionText;
@@ -162,6 +161,28 @@ namespace PirateCrew.UI
             resolutionCountdownFill = refs.ResolutionCountdownFill;
         }
 
+        /// <summary>静态文案在运行时从 <see cref="UiStrings"/> 回写：Prefab 里的烘焙值只是编辑期预览，
+        /// 改文案表后无需重烘也不会出现两套文案。</summary>
+        void ApplyStaticTexts()
+        {
+            if (titleText != null)
+                titleText.text = UiStrings.MainTitle;
+
+            SetButtonLabel(battleButton, UiStrings.MainBattle);
+            SetButtonLabel(crewButton, UiStrings.MainCrew);
+            SetButtonLabel(settingsButton, UiStrings.MainSettings);
+            SetButtonLabel(quitButton, UiStrings.MainQuit);
+        }
+
+        /// <summary>把按钮可见标签写成指定文案（<see cref="RuntimeUiBuilder.GetButtonLabel"/>
+        /// 走 SketchButton 的可见层，避开影子层）。</summary>
+        static void SetButtonLabel(Button button, string text)
+        {
+            TextMeshProUGUI label = RuntimeUiBuilder.GetButtonLabel(button);
+            if (label != null)
+                label.text = text;
+        }
+
         void Awake()
         {
             _motion = gameObject.AddComponent<UiMotion>();
@@ -171,7 +192,20 @@ namespace PirateCrew.UI
             // 主菜单窗体可拖动（按住标题带拖——Aseprite 窗口感）。
             Transform menuWindow = transform.parent != null ? transform.parent.Find("MenuWindow") : null;
             if (menuWindow is RectTransform menuRect)
-                DebugUi.WindowDragger.Attach(menuRect);
+            {
+                Controls.WindowDragger.Attach(menuRect);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                UiScreenBuilder.DebugEntryResult debug =
+                    UiScreenBuilder.BuildDebugEntry(menuRect.parent, menuRect, settingsButton);
+                debugScenesButton = debug.Button;
+                debugScenesPanel = debug.Panel.Root;
+                debugScenesCloseButton = debug.Panel.CloseButton;
+                debugScenesBackButton = debug.Panel.BackButton;
+                debugScenesList = debug.Panel.List;
+#endif
+            }
+
+            ApplyStaticTexts();
 
             if (battleButton != null)
                 battleButton.onClick.AddListener(OnBattleClicked);
@@ -186,10 +220,6 @@ namespace PirateCrew.UI
                 debugScenesCloseButton.onClick.AddListener(CloseDebugScenes);
             if (debugScenesBackButton != null)
                 debugScenesBackButton.onClick.AddListener(CloseDebugScenes);
-#else
-            // 烘焙产物固化了编辑器分支的调试入口——发行版整体隐藏（监听器也无从挂）。
-            if (debugScenesButton != null)
-                debugScenesButton.gameObject.SetActive(false);
 #endif
             if (quitButton != null)
                 quitButton.onClick.AddListener(OnQuitClicked);
@@ -335,8 +365,7 @@ namespace PirateCrew.UI
         }
 
         // 调试入口走编译符号而非运行时开关：发布构建里这段代码物理不存在，不给
-        // 「配置误开 / 被调起」留任何可达路径；开发构建保留符号供 QA 进调试场景 / 调试面板。
-        // 发布包下两个按钮仍在 prefab 里但被隐藏、未绑监听（判空照常），点击无效果、无空引用。
+        // 「配置误开 / 被调起」留任何可达路径；开发构建在 Awake 里运行时建按钮与清单窗。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>清单行高：与选关列表同档紧凑行（正文档 12 + 上下各 2）。</summary>
         const float DebugSceneRowHeight = 16f;

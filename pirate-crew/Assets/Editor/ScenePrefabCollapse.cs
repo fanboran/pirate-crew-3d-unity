@@ -10,16 +10,17 @@ using PirateCrew.EditorTools.BuildSystem;
 namespace PirateCrew.EditorTools
 {
     /// <summary>
-    /// **场景 → Prefab 折叠器**：把场景里的全部根对象收进一个载体根，存成 Prefab 资产，
-    /// 场景只留该 Prefab 的一个实例。
+    /// **场景 → Prefab 折叠器**：Battle 把场景里的全部根对象收进一个载体根，存成 Prefab 资产，
+    /// 场景只留该 Prefab 的一个实例；三个菜单/管理屏由生成器直接产出「相机 + EventSystem +
+    /// 1 个纯 Prefab 实例」形态，本器对它们只做零覆盖校验/收口（<see cref="Entry.ScreenInstance"/>）。
     ///
     /// 【为什么需要它】Battle / MainMenu / LevelSelect / CrewManagement 四个场景都是装配脚本的产物，
     /// 内容全以"裸对象"烤在 .unity 文件里（Battle 折叠前 199 对象 / 18,772 行）：
     ///   · 改一处改不了全部——同一个结构在场景里只有一份，无复用单元；
     ///   · 场景 diff 无法复核——一次改动等于看天书，等价性只能靠转储比对；
     ///   · PlayMode 测试要加载整份场景才能拿到战场结构。
-    /// 折叠后场景文件退化成"一个实例"（几十行），内容落在可按模块定位、可在 Prefab 模式里
-    /// 单独打开、可被别的场景复用的 Prefab 资产里。
+    /// 折叠后场景文件退化成"一个实例 / 实例 + 两个场景级裸根"（几十行），内容落在可按模块定位、
+    /// 可在 Prefab 模式里单独打开、可被别的场景复用的 Prefab 资产里。
     ///
     /// 【定位：Prefab 仍是**生成产物**】装配脚本（<see cref="ArtGate.BuildAll"/> 链）才是真源，
     /// 本步骤是链尾的收口变换，每次重跑链都会重新生成 Prefab。
@@ -53,15 +54,19 @@ namespace PirateCrew.EditorTools
 
             public string PrefabPath;
 
-            /// <summary>载体根名：Prefab 资产的根对象名，也是折叠后场景里唯一的根对象名。</summary>
+            /// <summary>载体根名：Prefab 资产的根对象名，也是折叠后场景里唯一的根对象名；
+            /// 菜单屏形态下 = Prefab 根名（场景里另有两个裸根：相机 / EventSystem）。</summary>
             public string RootName;
+
+            /// <summary>菜单屏形态：场景 = 相机 + EventSystem + 1 个纯 Prefab 实例。
+            /// 折叠/校验都只动那个实例（不把相机与 EventSystem 收进载体根）。</summary>
+            public bool ScreenInstance;
         }
 
         /// <summary>
-        /// 折叠目标。**只剩 Battle**：三个菜单/管理屏由生成器直接产出"实例态"
-        /// （<see cref="MenuScreenPrefab"/> 建树后 SaveAsPrefabAssetAndConnect，场景生来就是
-        /// 相机 + EventSystem + 1 实例），不经本折叠器；Bootstrapper 只有 2 个对象且是入口场景，
-        /// **有意不折**。
+        /// 折叠目标：Battle 折叠成载体根实例；三个菜单/管理屏由生成器直接产出「相机 + EventSystem
+        /// + 1 个纯实例」形态，折叠/校验只负责把实例拉回零覆盖（<see cref="Entry.ScreenInstance"/>）。
+        /// Bootstrapper 只有 2 个对象且是入口场景，**有意不折**。
         /// </summary>
         public static readonly Entry[] Targets =
         {
@@ -71,6 +76,30 @@ namespace PirateCrew.EditorTools
                 ScenePath = BuildScenes.PathOf(SceneNames.Battle),
                 PrefabPath = "Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab",
                 RootName = "BattleRig",
+            },
+            new Entry
+            {
+                Key = "MainMenu",
+                ScenePath = BuildScenes.PathOf(SceneNames.MainMenu),
+                PrefabPath = "Assets/Prefabs/UI/MainMenuScreen.prefab",
+                RootName = "MainMenuScreen",
+                ScreenInstance = true,
+            },
+            new Entry
+            {
+                Key = "LevelSelect",
+                ScenePath = BuildScenes.PathOf(SceneNames.LevelSelect),
+                PrefabPath = "Assets/Prefabs/UI/LevelSelectScreen.prefab",
+                RootName = "LevelSelectScreen",
+                ScreenInstance = true,
+            },
+            new Entry
+            {
+                Key = "CrewManagement",
+                ScenePath = BuildScenes.PathOf(SceneNames.CrewManagement),
+                PrefabPath = "Assets/Prefabs/UI/CrewManagementScreen.prefab",
+                RootName = "CrewManagementScreen",
+                ScreenInstance = true,
             },
         };
 
@@ -85,6 +114,12 @@ namespace PirateCrew.EditorTools
         public static void CollapseBattle()
         {
             RunOrThrow(new[] { SceneNames.Battle }, true);
+        }
+
+        /// <summary>只收口一个菜单屏场景（生成器单独重烘某屏后调用，避免整条折叠步重跑）。</summary>
+        public static void CollapseScreen(string key)
+        {
+            RunOrThrow(new[] { key }, true);
         }
 
         [MenuItem("PirateCrew/Scenes/折叠为 Prefab/③ 折叠全部目标", false, 42)]
@@ -205,6 +240,9 @@ namespace PirateCrew.EditorTools
         /// </summary>
         public static List<string> Collapse(Entry entry)
         {
+            if (entry.ScreenInstance)
+                return NormalizeScreenInstance(entry);
+
             var problems = new List<string>();
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(entry.ScenePath) == null)
@@ -278,6 +316,67 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
+        /// 菜单屏的折叠态收口：只把场景里的 Prefab 实例回退到零覆盖（相机 / EventSystem 是场景级
+        /// 裸根，保持不变）。回退同时把实例根名与根 RectTransform 拉回 Prefab 值。
+        /// </summary>
+        static List<string> NormalizeScreenInstance(Entry entry)
+        {
+            var problems = new List<string>();
+
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(entry.ScenePath) == null)
+            {
+                problems.Add("场景不存在: " + entry.ScenePath);
+                return problems;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(entry.ScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid())
+            {
+                problems.Add("打开场景失败: " + entry.ScenePath);
+                return problems;
+            }
+
+            GameObject instance = FindScreenInstance(scene, entry.PrefabPath);
+            if (instance == null)
+            {
+                problems.Add("场景里找不到 " + entry.PrefabPath + " 的 Prefab 实例（" + entry.ScenePath + "）");
+                return problems;
+            }
+
+            PrefabUtility.RevertPrefabInstance(instance, InteractionMode.AutomatedAction);
+
+            if (!EditorSceneManager.MarkSceneDirty(scene) && scene.isDirty == false)
+                EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene, entry.ScenePath))
+            {
+                problems.Add("保存场景失败: " + entry.ScenePath);
+                return problems;
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ScenePrefabCollapse] " + entry.Key + " 收口完成：Prefab 实例已回到零覆盖"
+                      + "（" + entry.ScenePath + "）。");
+            return problems;
+        }
+
+        /// <summary>找场景中源 Prefab 为 <paramref name="prefabPath"/> 的根实例；找不到返回 null。</summary>
+        static GameObject FindScreenInstance(Scene scene, string prefabPath)
+        {
+            GameObject[] roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (!PrefabUtility.IsPartOfPrefabInstance(roots[i]))
+                    continue;
+
+                Object source = PrefabUtility.GetCorrespondingObjectFromSource(roots[i]);
+                if (source != null && AssetDatabase.GetAssetPath(source) == prefabPath)
+                    return roots[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// 把所有 TMP 文本的 <c>m_sharedMaterial</c> 显式钉到其字体资产的材质上，再存 Prefab。
         ///
         /// 【为什么】TMP 在实例化/序列化时会**懒解析**字体材质：若源 Prefab 里存的是 null 或
@@ -343,6 +442,9 @@ namespace PirateCrew.EditorTools
         /// </summary>
         public static List<string> Verify(Entry entry)
         {
+            if (entry.ScreenInstance)
+                return VerifyScreenInstance(entry);
+
             var problems = new List<string>();
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(entry.ScenePath) == null)
@@ -391,6 +493,83 @@ namespace PirateCrew.EditorTools
                 problems.Add("场景实例带有 Prefab 覆盖——折叠态应是纯实例（覆盖会散落接线知识，"
                              + "是本工程明确要避免的状态）。请把改动落到生成器 "
                              + "或 Prefab 资产上，再重跑装配链。");
+            }
+
+            return problems;
+        }
+
+        /// <summary>
+        /// 校验菜单屏处于「相机 + EventSystem + 1 个零覆盖 Prefab 实例」态：
+        /// 恰好一个 Prefab 实例根（源指向目标 Prefab、根名对、无覆盖），其余根只允许
+        /// <c>Main Camera</c> 与 <c>EventSystem</c> 两个场景级裸对象。返回问题清单（空 = 通过）。
+        /// </summary>
+        static List<string> VerifyScreenInstance(Entry entry)
+        {
+            var problems = new List<string>();
+
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(entry.ScenePath) == null)
+            {
+                problems.Add("场景不存在: " + entry.ScenePath);
+                return problems;
+            }
+
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(entry.PrefabPath);
+            if (prefab == null)
+            {
+                problems.Add("Prefab 不存在: " + entry.PrefabPath);
+                return problems;
+            }
+            if (prefab.name != entry.RootName)
+                problems.Add("Prefab 根名应为 " + entry.RootName + "，实为 " + prefab.name);
+
+            Scene scene = EditorSceneManager.OpenScene(entry.ScenePath, OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+
+            GameObject instance = null;
+            var naked = new List<string>();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (PrefabUtility.IsPartOfPrefabInstance(roots[i]))
+                {
+                    if (instance != null)
+                    {
+                        problems.Add("场景里有多于一个 Prefab 实例根（第二枚：" + roots[i].name + "）。");
+                        continue;
+                    }
+
+                    instance = roots[i];
+                }
+                else
+                {
+                    naked.Add(roots[i].name);
+                }
+            }
+
+            if (instance == null)
+            {
+                problems.Add("场景里没有 Prefab 实例——" + entry.RootName + " 被解包了。");
+                return problems;
+            }
+
+            if (instance.name != entry.RootName)
+                problems.Add("实例根名应为 " + entry.RootName + "，实为 " + instance.name);
+
+            Object source = PrefabUtility.GetCorrespondingObjectFromSource(instance);
+            string sourcePath = source == null ? null : AssetDatabase.GetAssetPath(source);
+            if (sourcePath != entry.PrefabPath)
+                problems.Add("实例的源 Prefab 应为 " + entry.PrefabPath + "，实为 " + (sourcePath ?? "<null>"));
+
+            if (PrefabUtility.HasPrefabInstanceAnyOverrides(instance, false))
+            {
+                problems.Add("实例带有 Prefab 覆盖——菜单屏契约是纯实例（相机 + EventSystem + 1 实例）。"
+                             + "请把改动落到 Prefab 或生成器，再重跑装配链。");
+            }
+
+            naked.Sort(System.StringComparer.Ordinal);
+            if (naked.Count != 2 || naked[0] != "EventSystem" || naked[1] != "Main Camera")
+            {
+                problems.Add("除实例外的场景根应恰好是 EventSystem 与 Main Camera，实为 "
+                             + (naked.Count == 0 ? "<无>" : string.Join("、", naked)));
             }
 
             return problems;

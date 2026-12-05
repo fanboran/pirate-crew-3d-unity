@@ -31,18 +31,14 @@ namespace PirateCrew.EditorTools
     ///   ⓪ 运行时 shader 入构建保障         把只被运行时 Shader.Find 取用的 shader 写进
     ///                                    Always Included Shaders——**必须最先**，后续构建播放器才会带它们
     ///                                    （否则按名查找落空 → 洋红，见 EnsureRuntimeShadersIncluded）
-    ///   ⓪.5 程序化材质噪声贴图            沙/草/岩三族 albedo+法线共 6 张 256²（MaterialNoiseBuilder）。
-    ///                                    **必须在 ① 之前**：① 的 10 个环境材质要引用它们；
-    ///                                    材质生成时贴图若不存在，会把细节强度置 0（画面退回纯色，
-    ///                                    P-9/P-10 不达标）——所以这一步失败必须让管线整体失败。
     ///   ① BattleSceneLighting.BuildAll   环境材质 / 后处理 Volume / URP 设置——场景与材质引用的前置资产
-    ///                                    （内部也会幂等地再调一次 MaterialNoiseBuilder，两者不冲突）
     ///   ①.5 SkyAssetBuilder.BuildAll     三档天空盒材质（只出资产，
     ///                                    **不写 RenderSettings**——接线要等实拍转正，理由见该脚本头）
-///   ② FontAssetBuilder.BuildAll      TMP 中文字体——HUD/菜单文本的字形前置
-///   ④ AudioAssetBuilder.BuildAll     wav 导入设置（落 Resources/PirateCrewAudio，运行时资产优先）
+    ///   ② FontAssetBuilder.BuildAll      TMP 中文字体——HUD/菜单文本的字形前置
+    ///   ④ AudioAssetBuilder.BuildAll     wav 导入设置（落 Resources/PirateCrewAudio，运行时资产优先）
     ///   ⑤ AmbientAssetBuilder.BuildAll   活物网格 / 材质（AmbientDirector 运行时引用）
     ///   ⑥ CrewVisualPrefabBuilder.BuildAll 角色网格 / 材质 / 7 个职业预制体——战斗场景要按职业装载
+    ///   ⑥.5 WaterAssetBuilder.BakeObstacleMap 水面障碍图（⑦ 的 WaterSimulationDriver 要引用它）
     ///   ⑦ BattleScenePipeline.Build     **Battle 场景子链，六步一条命令**：重建骨架 →
     ///                                    样板场景件烘焙 → 场景资产清单 → 小地图接线 → 运行期查找接线 →
     ///                                    折叠为 BattleRig.prefab 实例。
@@ -52,11 +48,11 @@ namespace PirateCrew.EditorTools
     ///                                    + 美术稿 + 运行时图集（Resources/UI/PixelSkin.asset）。
     ///                                    无顺序依赖（只读调色板真源、只写自己的图集目录），
     ///                                    放这里是因为它属"资产产出"而不是"场景装配"。
-    ///   ⑨ SceneSetup.BuildAll            菜单 / 引导场景批量重建
-    ///   ⑩ ManagementSceneSetup.BuildAll         管理场景（它会重写 Build Settings 场景列表）
-    ///   ⑪ ScenePrefabCollapse.CollapseAll **必须最后**：四个场景（Battle/MainMenu/LevelSelect/
-    ///                                    CrewManagement）各自折叠成一个 Prefab 实例。
-    ///                                    折叠之后任何往这四个场景写字段的动作都会变成"Prefab 实例覆盖"，
+    ///   ⑨ SceneSetup.BuildAll            引导 / 主菜单场景重建
+    ///   ⑩ ManagementSceneSetup.BuildAll  管理场景（单位管理 / 选关；它会重写 Build Settings 场景列表）
+    ///   ⑪ ScenePrefabCollapse.CollapseAll **必须最后**：Battle 折叠为 BattleRig.prefab 实例，
+    ///                                    菜单三屏收口为零覆盖纯实例（相机 + EventSystem + 1 实例）。
+    ///                                    收口之后任何往这四个场景写字段的动作都会变成"Prefab 实例覆盖"，
     ///                                    所以它只能排在所有场景装配的末尾。Bootstrapper 有意不折（只 2 个对象）。
     ///
     /// 【复核提示】`PirateSurface` / `PirateTerrain` 的 `_DebugMode` 档 5 = 湿掩码、档 6 = 沙纹、
@@ -97,7 +93,6 @@ namespace PirateCrew.EditorTools
             var steps = new List<Step>
             {
                 new Step("⓪ 运行时 shader 入构建保障", EnsureRuntimeShadersIncluded),
-                new Step("⓪.5 程序化材质噪声贴图（沙/草/岩 albedo+法线）", BuildMaterialNoiseTextures),
                 new Step("① 渲染基础（环境材质 / Volume / URP）", BattleSceneLighting.BuildAll),
                 new Step("①.5 天空盒三档材质（遗留 #6 资产层，不接线）", SkyAssetBuilder.BuildAll),
                 new Step("② TMP 中文字体", FontAssetBuilder.BuildAll),
@@ -111,7 +106,7 @@ namespace PirateCrew.EditorTools
                     BeveledPixelSpriteBuilder.BuildAll),
                 new Step("⑨ M1 菜单 / 引导场景", SceneSetup.BuildAll),
                 new Step("⑩ M3 管理场景（重写 Build Settings 场景列表）", ManagementSceneSetup.BuildAll),
-                new Step("⑪ 四个场景折叠为 Prefab 实例（**必须在所有场景装配之后**）",
+                new Step("⑪ 场景收口：Battle 折叠 + 菜单三屏零覆盖纯实例（**必须在所有场景装配之后**）",
                     ScenePrefabCollapse.CollapseAll, isCollapse: true),
             };
 
@@ -278,44 +273,6 @@ namespace PirateCrew.EditorTools
                     return true;
             }
             return false;
-        }
-
-        // ------------------------------------------------------------------
-        // ⓪.5 程序化材质噪声贴图
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// 生成沙/草/岩三族程序化细节贴图（6 张 256²，幂等）。
-        ///
-        /// 【为什么是管线里的独立一步，而不是只塞进 ①】<see cref="BattleSceneLighting.BuildAll"/>
-        /// 内部也会调一次（保证它作为独立无头入口时自给自足；那里对生成失败只记 Error 继续出材质），
-        /// 但管线必须**显式**有这一步，才能把贴图生成的失败记成 ArtGate 的失败步骤 → 非零退出码。
-        /// 否则贴图没生成时画面会静默退回"纯色 + 噪声"（P-9/P-10 悄悄不达标，只剩一条 Warning 容易被漏看）。
-        ///
-        /// 【自检】<see cref="MaterialNoiseBuilder.Build"/> 对单张失败只记 Warning（不中断 batchmode），
-        /// 而这里承担门禁职责：跑完确认 6 张都能加载，缺一即抛（由 BuildAll 的步骤 try/catch 汇总）。
-        ///
-        /// 【顺序】必须早于 ①：① 生成的 10 个环境材质要引用这 6 张贴图。
-        /// </summary>
-        static void BuildMaterialNoiseTextures()
-        {
-            MaterialNoiseBuilder.Build(false);
-
-            var missing = new List<string>();
-            for (int i = 0; i < MaterialNoiseBuilder.AllKinds.Length; i++)
-            {
-                MaterialNoiseBuilder.NoiseKind kind = MaterialNoiseBuilder.AllKinds[i];
-                if (MaterialNoiseBuilder.Load(kind) == null)
-                    missing.Add(MaterialNoiseBuilder.PathOf(kind));
-            }
-
-            if (missing.Count > 0)
-            {
-                throw new InvalidOperationException("程序化材质噪声贴图缺失 " + missing.Count + "/"
-                    + MaterialNoiseBuilder.AllKinds.Length + " 张：\n  - "
-                    + string.Join("\n  - ", missing.ToArray())
-                    + "\n先在有渲染路径的编辑器里跑菜单 PirateCrew/渲染/生成程序化材质噪声贴图 并看 Console。");
-            }
         }
     }
 }

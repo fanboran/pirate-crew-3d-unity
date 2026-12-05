@@ -10,20 +10,22 @@
 
 **三个菜单/管理屏（MainMenu / LevelSelect / CrewManagement）UI 烘焙**：页面（含设置面板/退出确认/结算模态）由
 `Scripts/UI/UiScreenBuilder.cs` 的构建代码在**烘焙期**建成，经 `Editor/MenuScreenPrefab.cs`
-烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个 Prefab 实例
-（`LevelSelect` 有一处例外，见表下），打开场景即见 UI（Scene/Game 窗口直接预览）。
+烘成 `Assets/Prefabs/UI/*Screen.prefab`——场景 = 相机 + EventSystem + 1 个零覆盖 Prefab 实例，
+打开场景即见 UI（Scene/Game 窗口直接预览）。
 构建代码仍是唯一真相源，prefab 是派生产物；控制器 refs 由烘焙器序列化接线。
+屏内静态文案在运行时从 `Scripts/UI/UiStrings.cs` 回写（Prefab 里的值是编辑期预览），改名只需改文案表。
 
 改 UI 后按屏重烘：主菜单用菜单 `PirateCrew/Scenes/重烘主菜单`（`SceneSetup.RebakeMainMenu`，只重建
-MainMenu 场景 + prefab，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
-`PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写）。
-整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套。
+MainMenu 场景 + prefab，末尾收口为零覆盖纯实例，不碰 Bootstrapper 与 Build Settings）；船员管理 / 选关用
+`PirateCrew/Scenes/重建管理场景`（`ManagementSceneSetup.BuildAll`，连同 Build Settings 登记一起重写，
+两屏各自收口）。
+整条资产管线的 ArtGate ⑨⑩ 步调的也是这两套，⑪ 步把 Battle 折叠与三屏收口一起做。
 
 | 场景 | 来源 | 内容载体 | 形态 |
 | --- | --- | --- | --- |
 | `Bootstrapper.unity` | 手摆（组合根 + 视频设置） | 场景本体（**有意不折叠**） | 2 对象 |
 | `MainMenu.unity` | `Editor/SceneSetup.cs` | `Prefabs/UI/MainMenuScreen.prefab` 实例 | 相机+ES+1 实例 |
-| `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 + 内嵌星标贴图 | 相机+ES+1 实例+3 条覆盖 |
+| `LevelSelect.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/LevelSelectScreen.prefab` 实例 | 相机+ES+1 实例 |
 | `CrewManagement.unity` | `Editor/ManagementSceneSetup.cs` | `Prefabs/UI/CrewManagementScreen.prefab` 实例 | 相机+ES+1 实例 |
 | **`Battle.unity`** | `Editor/BattleScenePipeline.cs` 六步子链 | `Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab` | 折叠实例（对象/根数以 `ScenePrefabCollapse` 校验实测为准） |
 | `UIShowcase.unity` | `Editor/UiShowcaseSceneSetup.cs` | 场景本体（相机 + `UiShowcaseBoot`，页面运行时自建） | 2 |
@@ -32,9 +34,8 @@ MainMenu 场景 + prefab，不碰 Bootstrapper 与 Build Settings）；船员管
 > （`grep -c '^--- !u!1 &' Assets/Prefabs/PirateCrew/Battle/BattleRig.prefab`）；
 > 根数 = 载体根 `BattleRig` Transform 的 `m_Children` 条数。
 
-`LevelSelect` 是「纯实例」的例外：星级图标是烘焙期由代码画在内存里的贴图（`UiGlyphs` 的 Star），
-存场景时内嵌成场景内的 `GlyphTex_Star` / `Glyph_Star`，Prefab 实例上留三条 `m_Sprite` 覆盖指向它——
-单独打开 `LevelSelectScreen.prefab` 看不到星标。
+星级图标在烘焙期取 `Assets/Art/Sprites/UI/Glyph_Star.png` 的持久 Sprite（`UiKit.CreateGlyph` 的
+编辑器路径），Prefab 直接引用资产；单独打开 `LevelSelectScreen.prefab` 也能看到星标。
 
 `UIShowcase` 是**组件展示实机调试窗口**：内容刻意不折叠——场景里只有相机和一个引导件，
 页面由 `UiShowcaseBoot` 引导、`PartsGalleryPage` 运行时自建（组件总表的真件版，全页落在 3:1 艺术像素栅格 +
@@ -83,12 +84,15 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 
 ## 三、折叠态契约（场景必须保持「纯实例」）
 
-这条契约目前只管 `Battle`（`ScenePrefabCollapse.Targets` 只有它）；菜单三屏由生成器直接产出实例态，
-没有对应门禁。
+这条契约覆盖 `Battle` 与三个菜单屏（清单在 `ScenePrefabCollapse.Targets`）。两种形态共用同一条
+「零覆盖」判据，根的构成不同：
+
+- **Battle**：场景只有载体根 `BattleRig` 的一个 Prefab 实例，0 个裸对象；
+- **菜单屏**：场景 = `Main Camera` + `EventSystem` 两个场景级裸根 + 该屏 Prefab 的一个实例。
 
 折叠不是一次性动作，而是一条**要一直成立**的不变量：
 
-1. 场景里 **0 个裸对象**——没有 GameObject 块，内容全部来自 Prefab 实例；
+1. 场景里**没有内容裸对象**——Battle 是 0 个，菜单屏只允许相机与 EventSystem 两个场景级根；
 2. **恰好 1 个 Prefab 实例块**，源指向该场景对应的 Prefab；
 3. 实例 **不带任何"非默认"覆盖**——覆盖会把接线/参数散回场景文件，正是折叠要消灭的状态。
 4. **实例有没有覆盖，问引擎**：判定用 `PrefabUtility.HasPrefabInstanceAnyOverrides(实例, false)`，
@@ -197,8 +201,9 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
   新场景登记进 `Editor/Build/BuildScenes.cs` 就出现在清单里，不用改 UI。
 - 五个外壳场景（Bootstrapper / MainMenu / Battle / CrewManagement / LevelSelect）不进清单：
   它们是流程节点不是可跳目的地（Battle 要带待战关卡）。
-- 「调试场景」「调试面板」两钮只在编辑器 / 开发构建创建并接线，发行包里隐藏；「调试面板」是
-  原来的调试菜单启动器（组件实摆 / 新建精灵 / 菜单栏 / 陈列廊）。
+- 「调试场景」「调试面板」两钮只在编辑器 / 开发构建存在：「调试场景」钮与清单窗由
+  `MainMenuController.Awake` 运行时追加，**不进 Prefab**（发行包既无按钮也无清单窗）；
+  「调试面板」是原来的调试菜单启动器（组件实摆 / 新建精灵 / 菜单栏 / 陈列廊）。
 - 重烘主菜单：菜单 `PirateCrew/Scenes/重烘主菜单`，或无头
   `-executeMethod PirateCrew.EditorTools.SceneSetup.RebakeMainMenu`（只重建 MainMenu 场景 + prefab，
   不碰 Bootstrapper 与 Build Settings）。

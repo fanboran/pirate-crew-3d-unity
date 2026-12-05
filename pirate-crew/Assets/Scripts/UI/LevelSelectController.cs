@@ -25,6 +25,9 @@ namespace PirateCrew.UI
         const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（10 行 × 54 = 534 ≤ 列表面板 561）
 
         [Header("引用（场景内直连）")]
+        [SerializeField] TextMeshProUGUI titleText;
+        [SerializeField] TextMeshProUGUI listTitleText;
+        [SerializeField] TextMeshProUGUI fixedArenaHintText;
         [SerializeField] TextMeshProUGUI headerText;
         [SerializeField] TextMeshProUGUI chapterNameText;
         [SerializeField] TextMeshProUGUI statusText;
@@ -64,6 +67,9 @@ namespace PirateCrew.UI
         /// </summary>
         public void Bind(UiScreenBuilder.LevelRefs refs)
         {
+            titleText = refs.TitleText;
+            listTitleText = refs.ListTitleText;
+            fixedArenaHintText = refs.FixedArenaHintText;
             headerText = refs.HeaderText;
             chapterNameText = refs.ChapterNameText;
             statusText = refs.StatusText;
@@ -85,11 +91,36 @@ namespace PirateCrew.UI
             settlementBackButton = refs.SettlementBackButton;
         }
 
+        /// <summary>静态文案在运行时从 <see cref="UiStrings"/> 回写：Prefab 里的烘焙值只是编辑期预览，
+        /// 改文案表后无需重烘也不会出现两套文案。</summary>
+        void ApplyStaticTexts()
+        {
+            if (titleText != null)
+                titleText.text = UiStrings.LevelTitle;
+            if (listTitleText != null)
+                listTitleText.text = UiStrings.LevelListTitle;
+            if (fixedArenaHintText != null)
+                fixedArenaHintText.text = UiStrings.LevelStatusFixedArena;
+
+            SetButtonLabel(crewButton, UiStrings.MainCrew);
+            SetButtonLabel(backButton, UiStrings.Back);
+        }
+
+        /// <summary>把按钮可见标签写成指定文案（走 SketchButton 的可见层，避开影子层）。</summary>
+        static void SetButtonLabel(Button button, string text)
+        {
+            TextMeshProUGUI label = RuntimeUiBuilder.GetButtonLabel(button);
+            if (label != null)
+                label.text = text;
+        }
+
         void Awake()
         {
             _motion = gameObject.AddComponent<UiMotion>();
             _modalStack = UiModalStack.Ensure(transform.parent != null ? transform.parent : transform, _motion);
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, _modalStack);
+
+            ApplyStaticTexts();
 
             if (crewButton != null)
                 crewButton.onClick.AddListener(OnCrewClicked);
