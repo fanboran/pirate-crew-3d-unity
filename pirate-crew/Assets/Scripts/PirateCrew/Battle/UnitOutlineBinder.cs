@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PirateCrew.Visual;
+using PirateCrew.Rendering;
 using UnityEngine;
 
 namespace PirateCrew.Battle
@@ -42,7 +43,7 @@ namespace PirateCrew.Battle
     [RequireComponent(typeof(PirateBase))]
     public sealed class UnitOutlineBinder : MonoBehaviour
     {
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int BaseColorId = Shader.PropertyToID(RenderGlobals.MaterialProps.BaseColor);
 
         /// <summary>MPB 抽检间隔（帧）。抽检只读 1 个 renderer 的 PropertyBlock，成本可忽略。</summary>
         const int VerifyIntervalFrames = 30;

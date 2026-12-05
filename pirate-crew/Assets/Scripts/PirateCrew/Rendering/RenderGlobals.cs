@@ -47,11 +47,12 @@ namespace PirateCrew.Rendering
         /// <summary>锐利放大 shader（Pass4：fwidth + smoothstep 的"数学上平滑的锐利边"）。</summary>
         public const string SharpUpscaleShaderName = "Hidden/PirateCrew/PostLineSharpUpscale";
 
-        /// <summary>
-        /// 物体全分辨率着色 shader（本路径的物体材质都用它；材质配方见
-        /// <see cref="PixelartMaterialFactory"/>）。
-        /// </summary>
+        /// <summary>物体全分辨率着色 shader（本路径的物体材质都用它；材质配方见
+        /// <see cref="PixelartMaterialFactory"/>）。</summary>
         public const string ToonLitShaderName = "PirateCrew/PostLineToonLit";
+
+        /// <summary>Pass1 降采样 shader（优先级像素块归属开关 + 与 Outline 共用的代表纹素判据）。</summary>
+        public const string DownsampleShaderName = "Hidden/PirateCrew/PostLineDownsample";
 
         /// <summary>
         /// 晶体 shader（晶体岛原型的晶体件）：云海家族定色画法 + 面片色带/内透光/反光，
@@ -161,6 +162,48 @@ namespace PirateCrew.Rendering
         /// <summary>棱线方向对比度 smoothstep 上限。</summary>
         public const string NormalSmoothHighName = "_NormalSmoothHigh";
         public static readonly int NormalSmoothHighId = Shader.PropertyToID(NormalSmoothHighName);
+
+        // ==================== PostLine 链内部全局 ====================
+
+        /// <summary>像素块优先级归属开关（降采样与描边两趟共用同一全局，才会选中同一枚纹素）。</summary>
+        public const string PriorityDownsampleName = "_PriorityDownsample";
+        public static readonly int PriorityDownsampleId = Shader.PropertyToID(PriorityDownsampleName);
+
+        /// <summary>物体感知开关（接触线 / 边缘光 / 棱线同物体判据；只有描边趟消费）。</summary>
+        public const string ObjectAwareName = "_PostLineObjectAware";
+        public static readonly int ObjectAwareId = Shader.PropertyToID(ObjectAwareName);
+
+        /// <summary>边缘光开关（独立于物体感知；只有描边趟消费）。</summary>
+        public const string RimLightSwitchName = "_PostLineRimLight";
+        public static readonly int RimLightSwitchId = Shader.PropertyToID(RimLightSwitchName);
+
+        /// <summary>棱线压暗量（遮罩材质属性；棱线模式 1 的线色 = 中心色 × (1 − 本值)）。</summary>
+        public const string CreaseDarkenName = "_CreaseDarken";
+        public static readonly int CreaseDarkenId = Shader.PropertyToID(CreaseDarkenName);
+
+        /// <summary>全分辨率源宽（源色、深度、法线、编号四张纹理同一尺寸；代表纹素→uv 用）。</summary>
+        public const string SourceWidthName = "_PostLineSourceWidth";
+        public static readonly int SourceWidthId = Shader.PropertyToID(SourceWidthName);
+
+        /// <summary>全分辨率源高（同上）。</summary>
+        public const string SourceHeightName = "_PostLineSourceHeight";
+        public static readonly int SourceHeightId = Shader.PropertyToID(SourceHeightName);
+
+        // ==================== 描边编号全局 ====================
+        // 读取端是 PostLineOutlineCommon.hlsl 与 ToonLit 的 DepthNormals 通道；下发方是
+        // OutlineIdRegistry。
+
+        /// <summary>逐渲染器的编号码点（编号 − 127；shader 只做 <c>/ 127</c> 写进法线 alpha）。</summary>
+        public const string OutlineIdName = "_OutlineId";
+        public static readonly int OutlineIdId = Shader.PropertyToID(OutlineIdName);
+
+        /// <summary>逐编号的像素块归属优先级 / 棱线模式 / 不描边标记（全局 Vector4 数组）。</summary>
+        public const string OutlinePropsName = "_OutlineProps";
+        public static readonly int OutlinePropsId = Shader.PropertyToID(OutlinePropsName);
+
+        /// <summary>逐编号的边缘光色与强度（全局 Vector4 数组）。</summary>
+        public const string OutlineRimName = "_OutlineRim";
+        public static readonly int OutlineRimId = Shader.PropertyToID(OutlineRimName);
 
         // ==================== 纹理全局 ====================
 
@@ -370,6 +413,9 @@ namespace PirateCrew.Rendering
 
             /// <summary>金属度（漫反射压低、高光取固有色）。</summary>
             public const string Metallic = "_Metallic";
+
+            /// <summary>向光面高光衰减（0 = 不衰减，1 = 正面全灭）。</summary>
+            public const string SpecFacingFalloff = "_SpecFacingFalloff";
 
             /// <summary>边缘光色（A = 强度，0 = 关；屏后描边趟画在轮廓线内侧）。</summary>
             public const string RimLightColor = "_RimLightColor";

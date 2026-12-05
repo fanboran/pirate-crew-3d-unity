@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
 using UnityEngine;
@@ -286,7 +287,7 @@ namespace PirateCrew.Ambient
             }
 
             var m = new Material(shader) { name = name };
-            SetColor(m, "_BaseColor", color);
+            SetColor(m, RenderGlobals.MaterialProps.BaseColor, color);
             SetColor(m, "_Color", color);
             m.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
             SetFloat(m, "_Surface", 0f);

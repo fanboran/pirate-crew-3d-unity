@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 using UnityEngine.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.Battle
 {
@@ -423,7 +424,7 @@ namespace PirateCrew.Battle
                 if (_pulseMaterial != null)
                 {
                     float a = 0.80f + 0.20f * Mathf.Sin(time * 8f);
-                    _pulseMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, a));
+                    _pulseMaterial.SetColor(MaterialProps.BaseColor, new Color(1f, 1f, 1f, a));
                 }
             }
 
@@ -900,8 +901,8 @@ namespace PirateCrew.Battle
         Material EffectMaterial(Material source, string name, bool depthTest)
         {
             var material = new Material(source) { name = name };
-            if (material.HasProperty("_BaseColor"))
-                material.SetColor("_BaseColor", Color.white);
+            if (material.HasProperty(MaterialProps.BaseColor))
+                material.SetColor(MaterialProps.BaseColor, Color.white);
             if (material.HasProperty("_ZTest"))
                 material.SetFloat("_ZTest", depthTest ? 4f : 8f);
             return material;

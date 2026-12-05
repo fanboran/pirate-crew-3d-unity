@@ -35,9 +35,9 @@ namespace PirateCrew.Rendering.PostLine
     /// </summary>
     public static class OutlineIdRegistry
     {
-        public static readonly int IdProp = Shader.PropertyToID("_OutlineId");
-        public static readonly int PropsId = Shader.PropertyToID("_OutlineProps");
-        public static readonly int RimId = Shader.PropertyToID("_OutlineRim");
+        public static readonly int IdProp = RenderGlobals.OutlineIdId;
+        public static readonly int PropsId = RenderGlobals.OutlinePropsId;
+        public static readonly int RimId = RenderGlobals.OutlineRimId;
 
         /// <summary>「背景」的固定编号（清屏后解出来的值；不占空闲栈）。</summary>
         public const int BackgroundId = 127;
@@ -65,13 +65,9 @@ namespace PirateCrew.Rendering.PostLine
             Pixelart.CloudSeaPath.SeabedShaderName,
         };
 
-        // 逐材质参数名（写端 = PostLineToonLit 的 Properties 块；云海海床没有这些属性，
-        // HasProperty 落空走默认值：优先级 128、棱线模式 2、照常描边；边缘光色没有 = 不出边缘光）。
-        const string PriorityName = "_OutlinePriority";
-        const string CreaseModeName = "_CreaseMode";
-        const string NoOutlineName = "_NoOutline";
-        const string RimLightName = "_RimLightColor";
-        const string BaseColorName = "_BaseColor";
+        // 逐材质参数名在 RenderGlobals.MaterialProps（写端 = PostLineToonLit 的 Properties 块；
+        // 云海海床没有这些属性，HasProperty 落空走默认值：优先级 128、棱线模式 2、照常描边；
+        // 边缘光色没有 = 不出边缘光）。
 
         /// <summary>归组键（渲染器或其 OutlineGroup 的 InstanceID）→ 编号（某次扫描缺席即回收）。</summary>
         static readonly Dictionary<int, int> s_Ids = new Dictionary<int, int>();
@@ -97,6 +93,12 @@ namespace PirateCrew.Rendering.PostLine
 
         /// <summary>复用的属性块（先 GetPropertyBlock 再 SetFloat，保留别人的属性）。</summary>
         static readonly MaterialPropertyBlock s_Block = new MaterialPropertyBlock();
+
+        /// <summary>扫描复用的材质列表（Renderer.GetSharedMaterials 的 List 重载不新建数组）。</summary>
+        static readonly List<Material> s_Materials = new List<Material>(4);
+
+        /// <summary>shader → 是否在参与名单里（同 shader 只比一次名字）。</summary>
+        static readonly Dictionary<Shader, bool> s_Participation = new Dictionary<Shader, bool>();
 
         /// <summary>空闲栈是否已初始化（全部可用编号压栈一次）。</summary>
         static bool s_StackReady;
@@ -147,22 +149,21 @@ namespace PirateCrew.Rendering.PostLine
             string overflowSample = "";
 
             Renderer[] renderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
-            foreach (Renderer renderer in renderers)
+            for (int r = 0; r < renderers.Length; r++)
             {
+                Renderer renderer = renderers[r];
                 if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
                     continue;
 
-                Material[] materials = renderer.sharedMaterials;
-                if (materials == null)
-                    continue;
+                renderer.GetSharedMaterials(s_Materials);
 
                 // 主材质 = sharedMaterials 里第一个参与名单上的（一个渲染器只占一个编号；归组的
                 // 物体以组里**第一个被扫到**的部件为准）。
                 Material primary = null;
-                for (int i = 0; i < materials.Length; i++)
+                for (int i = 0; i < s_Materials.Count; i++)
                 {
-                    Material material = materials[i];
-                    if (material != null && material.shader != null && Participates(material.shader.name))
+                    Material material = s_Materials[i];
+                    if (material != null && material.shader != null && Participates(material.shader))
                     {
                         primary = material;
                         break;
@@ -193,23 +194,27 @@ namespace PirateCrew.Rendering.PostLine
                     }
                 }
 
-                bool noOutline = primary.HasProperty(NoOutlineName) && primary.GetFloat(NoOutlineName) > 0.5f;
+                bool noOutline = primary.HasProperty(RenderGlobals.MaterialProps.NoOutline)
+                    && primary.GetFloat(RenderGlobals.MaterialProps.NoOutline) > 0.5f;
 
                 // 编号表：优先级 / 棱线模式 / 不描边标记从主材质读。棱线模式的"自动"档在这里
                 // 落成实档（亮色材质提亮、暗色材质压暗）——描边趟只认 0 / 1 / 2。
-                float priority = primary.HasProperty(PriorityName) ? primary.GetFloat(PriorityName) : 128f;
+                float priority = primary.HasProperty(RenderGlobals.MaterialProps.OutlinePriority)
+                    ? primary.GetFloat(RenderGlobals.MaterialProps.OutlinePriority)
+                    : 128f;
                 float creaseMode = 0f;
-                if (!noOutline && primary.HasProperty(CreaseModeName))
+                if (!noOutline && primary.HasProperty(RenderGlobals.MaterialProps.CreaseMode))
                 {
-                    creaseMode = primary.GetFloat(CreaseModeName);
+                    creaseMode = primary.GetFloat(RenderGlobals.MaterialProps.CreaseMode);
                     if (creaseMode > 2.5f)
-                        creaseMode = Pixelart.PixelartMaterialFactory.CreaseModeFor(primary.GetColor(BaseColorName));
+                        creaseMode = Pixelart.PixelartMaterialFactory.CreaseModeFor(
+                            primary.GetColor(RenderGlobals.MaterialProps.BaseColor));
                 }
                 s_Props[id] = new Vector4(priority, creaseMode, noOutline ? 1f : 0f, 0f);
 
                 // 边缘光色表：材质色是 sRGB 语义（shader 里 Unity 会转线性），全局数组不自动转，这里显式转。
-                if (!noOutline && primary.HasProperty(RimLightName))
-                    s_Rim[id] = primary.GetColor(RimLightName).linear;
+                if (!noOutline && primary.HasProperty(RenderGlobals.MaterialProps.RimLightColor))
+                    s_Rim[id] = primary.GetColor(RenderGlobals.MaterialProps.RimLightColor).linear;
 
                 // 下发编号：沿用渲染器已有 property block，编号没变不重发。
                 // 下发的是码点（编号 − 127），shader 的 DepthNormals 通道做 / 127 写进 alpha。
@@ -260,14 +265,25 @@ namespace PirateCrew.Rendering.PostLine
             }
         }
 
-        static bool Participates(string shaderName)
+        /// <summary>该 shader 是否在参与名单里（按 shader 对象缓存判定结果）。</summary>
+        static bool Participates(Shader shader)
         {
+            if (s_Participation.TryGetValue(shader, out bool participates))
+                return participates;
+
+            participates = false;
+            string shaderName = shader.name;
             for (int i = 0; i < ParticipatingShaders.Length; i++)
             {
                 if (ParticipatingShaders[i] == shaderName)
-                    return true;
+                {
+                    participates = true;
+                    break;
+                }
             }
-            return false;
+
+            s_Participation.Add(shader, participates);
+            return participates;
         }
 
         /// <summary>

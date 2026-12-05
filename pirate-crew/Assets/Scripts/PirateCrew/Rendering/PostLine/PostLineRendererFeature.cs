@@ -7,14 +7,14 @@ using UnityEngine.Rendering.Universal;
 namespace PirateCrew.Rendering.PostLine
 {
     /// <summary>
-    /// **屏后描边线（PostLine）**的五趟后处理链（规格 docs/技术/渲染/调研/PostLine规格.md §2，
+    /// **屏后描边线（PostLine）**的四趟后处理链（规格 docs/技术/渲染/调研/PostLine规格.md §2，
     /// 参照 external/ref/unity-isometric-pixel-pipeline 的 PixelRendererFeature——URP17 Render Graph 版
     /// 移植到本仓 **URP14 旧 API**：<c>Execute(ScriptableRenderContext, ref RenderingData)</c> +
     /// <c>CommandBuffer</c> + <c>Blitter.BlitCameraTexture</c> / <c>cmd.SetRenderTarget</c>，
     /// 无任何 Render Graph 类型）。挂在 PostLine 专用渲染器上，只对 Game/SceneView 的
     /// 非 Overlay 相机生效（<see cref="AddRenderPasses"/>）。
     ///
-    /// 【五趟形状】（Pass0 可省，理由见 <see cref="PostLinePass.Execute"/> 注释）
+    /// 【四趟形状】（参照库的 Pass0 CopyColor 本链不需要，理由见 <see cref="PostLinePass.Execute"/> 注释）
     /// <list type="number">
     ///   <item>Point 降采：全分辨率色 → 画布（点采样；默认与直接 blit 的逐像素同一枚纹素，
     ///       只让「不描边的嵌入细节」占住它所在的块；可选按物体编号优先级给每个 k×k 块选代表纹素，§2.1）；</item>
@@ -84,28 +84,6 @@ namespace PirateCrew.Rendering.PostLine
 
         public Settings settings = new Settings();
 
-        // ---- 名字契约（本类新增的字面量）----
-        // 【为何暂不进 RenderGlobals】shader/属性名字面量的单一登记处是 RenderGlobals.cs；本类的新增
-        // 项属于后处理链私域（降采样 shader 与两个开关全局），先登记在此，统一迁移时一并搬。
-        /// <summary>Pass1 降采样 shader（优先级像素块归属开关 + 与 Outline 共用的代表纹素判据）。</summary>
-        const string DownsampleShaderName = "Hidden/PirateCrew/PostLineDownsample";
-
-        /// <summary>像素块优先级归属开关（降采样与 Outline 两趟共用同一全局，才会选中同一枚纹素）。</summary>
-        static readonly int PriorityDownsampleId = Shader.PropertyToID("_PriorityDownsample");
-
-        /// <summary>物体感知开关（接触线 / 边缘光 / 棱线同物体判据；只有 Outline 趟消费）。</summary>
-        static readonly int ObjectAwareId = Shader.PropertyToID("_PostLineObjectAware");
-
-        /// <summary>边缘光开关（独立于物体感知；只有 Outline 趟消费）。</summary>
-        static readonly int RimLightSwitchId = Shader.PropertyToID("_PostLineRimLight");
-
-        /// <summary>棱线压暗量（遮罩材质属性；棱线模式 1 的线色 = 中心色 × (1 − 本值)）。</summary>
-        static readonly int CreaseDarkenId = Shader.PropertyToID("_CreaseDarken");
-
-        /// <summary>全分辨率源宽/高（源色、深度、法线、编号四张纹理同一尺寸；代表纹素→uv 用）。</summary>
-        static readonly int SourceWidthId = Shader.PropertyToID("_PostLineSourceWidth");
-        static readonly int SourceHeightId = Shader.PropertyToID("_PostLineSourceHeight");
-
         PostLinePass m_Pass;
 
         /// <summary>本 feature 自建的材质（Dispose 时销毁；外部赋值的资产材质不动）。</summary>
@@ -138,7 +116,7 @@ namespace PirateCrew.Rendering.PostLine
 
             m_Pass = new PostLinePass(
                 settings,
-                MaterialFor(settings.downsampleMaterial, DownsampleShaderName),
+                MaterialFor(settings.downsampleMaterial, RenderGlobals.DownsampleShaderName),
                 MaterialFor(settings.outlineMaterial, RenderGlobals.OutlineShaderName),
                 MaterialFor(settings.compositeMaterial, RenderGlobals.CompositeShaderName),
                 MaterialFor(settings.upscaleMaterial, RenderGlobals.SharpUpscaleShaderName));
@@ -175,7 +153,7 @@ namespace PirateCrew.Rendering.PostLine
             m_Pass = null;
         }
 
-        // ==================== 五趟 pass ====================
+        // ==================== 四趟 pass ====================
 
         sealed class PostLinePass : ScriptableRenderPass
         {
@@ -195,6 +173,10 @@ namespace PirateCrew.Rendering.PostLine
 
             /// <summary>"色目标是后台缓冲"只响一次（逐帧都会命中，不刷屏）。</summary>
             bool m_WarnedBackbuffer;
+
+            /// <summary>上次写进遮罩材质的描边参数（值没变不重复 SetFloat）。</summary>
+            readonly float[] m_OutlineValues = new float[10];
+            bool m_OutlineValuesPushed;
 
             public PostLinePass(Settings settings, Material downsample, Material outline, Material composite, Material upscale)
             {
@@ -302,14 +284,14 @@ namespace PirateCrew.Rendering.PostLine
                 // 全分辨率源尺寸：源色/深度/法线/编号四张纹理同一张尺寸（URP14 的 DepthNormal
                 // 预通道与相机色目标共用同一描述符），降采样与描边按纹素中心读它们时换 uv 用。
                 // 这是本链私有量，不属于 rig/feature 两侧重复推导的那组，任何相机都按自己的目标写。
-                cmd.SetGlobalFloat(SourceWidthId, sourceDescriptor.width);
-                cmd.SetGlobalFloat(SourceHeightId, sourceDescriptor.height);
+                cmd.SetGlobalFloat(RenderGlobals.SourceWidthId, sourceDescriptor.width);
+                cmd.SetGlobalFloat(RenderGlobals.SourceHeightId, sourceDescriptor.height);
 
                 // 像素块优先级归属开关：一份全局喂两趟（PostLineOutlineCommon.hlsl 的判据），
                 // 降采样写出画布色的那枚纹素与描边读邻域的纹素永远一致。
-                cmd.SetGlobalFloat(PriorityDownsampleId, m_Settings.priorityDownsample ? 1f : 0f);
-                cmd.SetGlobalFloat(ObjectAwareId, m_Settings.objectAware ? 1f : 0f);
-                cmd.SetGlobalFloat(RimLightSwitchId, m_Settings.rimLight ? 1f : 0f);
+                cmd.SetGlobalFloat(RenderGlobals.PriorityDownsampleId, m_Settings.priorityDownsample ? 1f : 0f);
+                cmd.SetGlobalFloat(RenderGlobals.ObjectAwareId, m_Settings.objectAware ? 1f : 0f);
+                cmd.SetGlobalFloat(RenderGlobals.RimLightSwitchId, m_Settings.rimLight ? 1f : 0f);
 
                 if (!rigOwnsCamera)
                 {
@@ -347,23 +329,41 @@ namespace PirateCrew.Rendering.PostLine
                 // （见 PostLineEnvironment 头注）。
                 PostLineEnvironment.Push(cmd);
 
-                // 描边参数族：Settings 是普通序列化字段、没有变更检测，对齐参照 PRF 每帧 SetFloat。
+                // 描边参数族：Settings 是普通序列化字段、没有变更通知，值变化时才写。
                 // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——它由相机 snap 侧
                 // （规格 §10 的 PostLineCameraSnap，尚未实现）写；未写时全局为 0 = 不补偿。
-                if (m_Outline != null)
-                {
-                    m_Outline.SetFloat(RenderGlobals.LineDarkenId, m_Settings.lineDarken);
-                    m_Outline.SetFloat(RenderGlobals.LineAlphaId, m_Settings.lineAlpha);
-                    m_Outline.SetFloat(RenderGlobals.ZDeltaCutoffId, m_Settings.zDeltaCutoff);
-                    m_Outline.SetFloat(RenderGlobals.AngleZCutoffId, m_Settings.angleZCutoff);
-                    m_Outline.SetFloat(RenderGlobals.AngleZScaleId, m_Settings.angleZScale);
-                    m_Outline.SetFloat(RenderGlobals.CreaseBrightenId, m_Settings.creaseBrighten);
-                    m_Outline.SetFloat(RenderGlobals.CreaseAlphaId, m_Settings.creaseAlpha);
-                    m_Outline.SetFloat(RenderGlobals.NormalSmoothLowId, m_Settings.normalSmoothLow);
-                    m_Outline.SetFloat(RenderGlobals.NormalSmoothHighId, m_Settings.normalSmoothHigh);
-                    // 棱线压暗（模式 1 专用；名字契约在本类，见文件头新增字面量一节）。
-                    m_Outline.SetFloat(CreaseDarkenId, m_Settings.creaseDarken);
-                }
+                PushOutlineSettings();
+            }
+
+            /// <summary>描边参数只在 Settings 的值变化时写进遮罩材质（序列化字段没有变更通知）。</summary>
+            void PushOutlineSettings()
+            {
+                if (m_Outline == null)
+                    return;
+
+                int slot = 0;
+                PushOutlineSetting(slot++, RenderGlobals.LineDarkenId, m_Settings.lineDarken);
+                PushOutlineSetting(slot++, RenderGlobals.LineAlphaId, m_Settings.lineAlpha);
+                PushOutlineSetting(slot++, RenderGlobals.ZDeltaCutoffId, m_Settings.zDeltaCutoff);
+                PushOutlineSetting(slot++, RenderGlobals.AngleZCutoffId, m_Settings.angleZCutoff);
+                PushOutlineSetting(slot++, RenderGlobals.AngleZScaleId, m_Settings.angleZScale);
+                PushOutlineSetting(slot++, RenderGlobals.CreaseBrightenId, m_Settings.creaseBrighten);
+                PushOutlineSetting(slot++, RenderGlobals.CreaseAlphaId, m_Settings.creaseAlpha);
+                PushOutlineSetting(slot++, RenderGlobals.NormalSmoothLowId, m_Settings.normalSmoothLow);
+                PushOutlineSetting(slot++, RenderGlobals.NormalSmoothHighId, m_Settings.normalSmoothHigh);
+                // 棱线压暗（模式 1 专用）。
+                PushOutlineSetting(slot, RenderGlobals.CreaseDarkenId, m_Settings.creaseDarken);
+
+                m_OutlineValuesPushed = true;
+            }
+
+            void PushOutlineSetting(int slot, int id, float value)
+            {
+                if (m_OutlineValuesPushed && m_OutlineValues[slot] == value)
+                    return;
+
+                m_OutlineValues[slot] = value;
+                m_Outline.SetFloat(id, value);
             }
 
             /// <summary>
