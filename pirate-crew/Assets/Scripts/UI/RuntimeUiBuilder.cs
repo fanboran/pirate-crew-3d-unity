@@ -1,4 +1,4 @@
-﻿using PirateCrew.Audio;
+using PirateCrew.Audio;
 using PirateCrew.UI.Stick;
 using TMPro;
 using UnityEngine;

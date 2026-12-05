@@ -1,4 +1,4 @@
-﻿using PirateCrew.Core;
+using PirateCrew.Core;
 using PirateCrew.UI.DebugUi;
 using PirateCrew.UI.Stick;
 using UnityEngine;

@@ -1,4 +1,4 @@
-﻿namespace PirateCrew.UI
+namespace PirateCrew.UI
 {
     /// <summary>
     /// 全界面中文文案表（**唯一来源**）。

@@ -1,4 +1,4 @@
-﻿using PirateCrew.Data;
+using PirateCrew.Data;
 using PirateCrew.UI;
 using PirateCrew.UI.Stick;
 using TMPro;

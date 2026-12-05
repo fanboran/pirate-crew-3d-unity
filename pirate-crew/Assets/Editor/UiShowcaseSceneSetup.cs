@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using PirateCrew.Core;
 using PirateCrew.UI;
 using UnityEditor;

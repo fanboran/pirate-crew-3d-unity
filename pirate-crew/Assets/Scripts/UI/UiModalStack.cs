@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using PirateCrew.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;

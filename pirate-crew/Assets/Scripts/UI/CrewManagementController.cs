@@ -1,4 +1,4 @@
-﻿using PirateCrew.Campaign;
+using PirateCrew.Campaign;
 using PirateCrew.Core;
 using PirateCrew.CrewManagement;
 using TMPro;

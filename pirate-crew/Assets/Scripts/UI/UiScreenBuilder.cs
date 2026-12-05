@@ -1,4 +1,4 @@
-﻿using PirateCrew.Campaign;
+using PirateCrew.Campaign;
 using PirateCrew.Settings;
 using PirateCrew.UI.Controls;
 using PirateCrew.UI.Stick;
