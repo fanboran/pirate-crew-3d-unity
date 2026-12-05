@@ -225,27 +225,29 @@ namespace PirateCrew.Tests.Audio
         }
 
         [Test]
-        public void Spatial_PitchForDrag_IsMonotonicAndBounded()
+        public void Spatial_PitchForLaunchSpeed_IsMonotonicAndBounded()
         {
-            Assert.That(SpatialAudioRules.PitchForDrag(0f, 130f), Is.EqualTo(0.86f).Within(1e-4f));
-            Assert.That(SpatialAudioRules.PitchForDrag(130f, 130f), Is.EqualTo(1.18f).Within(1e-4f));
-            Assert.That(SpatialAudioRules.PitchForDrag(999f, 130f), Is.EqualTo(1.18f).Within(1e-4f), "超出行程应被钳制");
-            Assert.That(SpatialAudioRules.PitchForDrag(50f, 0f), Is.EqualTo(1f), "无参考行程时不应改音高");
+            Assert.That(SpatialAudioRules.PitchForLaunchSpeed(0f, 30f), Is.EqualTo(0.86f).Within(1e-4f));
+            Assert.That(SpatialAudioRules.PitchForLaunchSpeed(30f, 30f), Is.EqualTo(1.18f).Within(1e-4f));
+            Assert.That(SpatialAudioRules.PitchForLaunchSpeed(999f, 30f), Is.EqualTo(1.18f).Within(1e-4f), "超出满力应被钳制");
+            Assert.That(SpatialAudioRules.PitchForLaunchSpeed(15f, 0f), Is.EqualTo(1f), "无参考初速时不应改音高");
 
             float previous = 0f;
-            for (float d = 0f; d <= 130f; d += 5f)
+            for (float v = 0f; v <= 30f; v += 5f)
             {
-                float pitch = SpatialAudioRules.PitchForDrag(d, 130f);
+                float pitch = SpatialAudioRules.PitchForLaunchSpeed(v, 30f);
                 Assert.That(pitch, Is.GreaterThan(previous));
                 previous = pitch;
             }
         }
 
         [Test]
-        public void Spatial_VolumeForDrag_IsMonotonic()
+        public void Spatial_VolumeForLaunchSpeed_IsMonotonic()
         {
-            Assert.That(SpatialAudioRules.VolumeForDrag(0f, 130f), Is.EqualTo(0.6f).Within(1e-4f));
-            Assert.That(SpatialAudioRules.VolumeForDrag(130f, 130f), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(SpatialAudioRules.VolumeForLaunchSpeed(0f, 30f), Is.EqualTo(0.6f).Within(1e-4f));
+            Assert.That(SpatialAudioRules.VolumeForLaunchSpeed(30f, 30f), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(SpatialAudioRules.VolumeForLaunchSpeed(3f, 30f), Is.EqualTo(0.64f).Within(1e-4f),
+                "最小力度 0.10 × 30 = 3 m/s 落在低端");
         }
 
         [Test]

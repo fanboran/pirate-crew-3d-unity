@@ -5,7 +5,6 @@ using PirateCrew.Core;
 using Event = PirateCrew.Core.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
 using PirateCrew.Audio.Synth;
 using PirateCrew.Battle;
-using PirateCrew.Combat;
 using UnityEngine;
 
 namespace PirateCrew.Audio
@@ -42,8 +41,7 @@ namespace PirateCrew.Audio
     ///
     /// 【播放闸门】同音效 50 ms 去抖 + 每分类并发上限，见 <see cref="PlaybackGate"/>。
     ///
-    /// 【剪辑来源优先级】ClipProvider 委托（只覆盖主变奏）→ Resources 约定路径
-    /// （主变奏 + 变奏）→ **运行时合成回退**（<c>AudioClip.Create</c>）。
+    /// 【剪辑来源优先级】Resources 约定路径（主变奏 + 变奏）→ **运行时合成回退**（<c>AudioClip.Create</c>）。
     /// 纯外部素材（如底床垫底）没有合成实现，缺失时静默。
     /// </summary>
     [DisallowMultipleComponent]
@@ -59,10 +57,9 @@ namespace PirateCrew.Audio
         /// <summary>循环源（海浪/风声/音乐）数量。</summary>
         public const int LoopSourceCount = 4;
 
-        /// <summary>投掷 whoosh 的「满力拖拽」参考值（Flash px）。
-        /// 出处：<c>CrewCatalog.cs:127 DragRange = 130</c>（拖拽面板行程）。
-        /// 用于把 <c>BattleEvents.ShotReleased</c> 的拖拽距离映射到音高/音量（提案/待定）。</summary>
-        public const float WhooshFullDragPixels = 130f;
+        /// <summary>投掷 whoosh 的满力参考初速（m/s）：<c>BattleEvents.ShotReleased</c> 的载荷按
+        /// 满力 = <see cref="StandardThrowRules.MaxLaunchSpeed"/> 归一，映射到音高/音量。</summary>
+        public const float WhooshFullLaunchSpeed = StandardThrowRules.MaxLaunchSpeed;
 
         // ---- 事件入口的调用侧音量缩放（乘在配方 DefaultVolume 之上，提案/待定）----
         // 待并入 SfxRecipe 配平：配平后改配方 DefaultVolume 并删除本组常量——
@@ -120,12 +117,6 @@ namespace PirateCrew.Audio
         /// <summary>服务是否可用（已创建且找到 AudioListener）。</summary>
         public static bool IsAvailable => _instance != null;
 
-        /// <summary>
-        /// 剪辑提供者（可选外部接线）：返回 null 则继续尝试 Resources 与运行时合成。
-        /// 场景组装层可以用它把导出的 wav 资产直接塞进来，无需走 Resources。
-        /// </summary>
-        public static Func<SfxId, AudioClip> ClipProvider;
-
         readonly VolumeMixer _mixer = new VolumeMixer();
         readonly PlaybackGate _gate = new PlaybackGate();
 
@@ -133,7 +124,7 @@ namespace PirateCrew.Audio
         readonly Dictionary<SfxId, AudioClip[]> _clips = new Dictionary<SfxId, AudioClip[]>();
 
         /// <summary>运行时合成的剪辑（<c>AudioClip.Create</c> 产物，非资产）：OnDestroy 时显式销毁；
-        /// Resources / ClipProvider 来的剪辑归 Unity 资产系统或提供方所有，不在此列。</summary>
+        /// Resources 来的剪辑归 Unity 资产系统所有，不在此列。</summary>
         readonly List<AudioClip> _synthClips = new List<AudioClip>();
 
         /// <summary>正在循环播放的源（环境底床 3 层 + 音乐之外的循环音）；值含层权重。</summary>
@@ -379,9 +370,9 @@ namespace PirateCrew.Audio
 
         void OnShotReleased(object payload)
         {
-            float drag = payload is float value ? value : 0f;
-            float pitch = SpatialAudioRules.PitchForDrag(drag, WhooshFullDragPixels);
-            float volume = SpatialAudioRules.VolumeForDrag(drag, WhooshFullDragPixels);
+            float launchSpeed = payload is float value ? value : 0f;
+            float pitch = SpatialAudioRules.PitchForLaunchSpeed(launchSpeed, WhooshFullLaunchSpeed);
+            float volume = SpatialAudioRules.VolumeForLaunchSpeed(launchSpeed, WhooshFullLaunchSpeed);
             PlayInternal(SfxId.ThrowWhoosh, Vector3.zero, volume, pitch);
         }
 
@@ -411,16 +402,6 @@ namespace PirateCrew.Audio
         {
             StopBirdRoutine();
             StopAmbientBedInternal();
-
-            if (!(payload is MatchFinishedPayload finished))
-                return;
-
-            // 乐句裁决 = mapper 唯一真值（false = 这一局不放任何乐句，2P 热座蓝队胜）。
-            if (!AudioEventMapper.MusicForMatchOutcome(
-                (MatchOutcome)finished.Outcome, finished.Team1IsAi, out SfxId cue))
-                return;
-
-            PlayMusic(cue);
         }
 
         void OnSceneLoadStarted(object payload)
@@ -911,7 +892,7 @@ namespace PirateCrew.Audio
         }
 
         /// <summary>
-        /// 剪辑组解析优先级：ClipProvider（只覆盖主变奏）→ Resources 约定路径
+        /// 剪辑组解析优先级：Resources 约定路径
         /// （主变奏 + <c>_2</c>/<c>_3</c>… 变奏，见 <see cref="Game2AudioAssets.TargetFileNames"/>）
         /// → 运行时合成回退。结果（含空数组）会缓存，避免每次播放都查找。
         /// </summary>
@@ -925,24 +906,7 @@ namespace PirateCrew.Audio
 
             for (int i = 0; i < names.Length; i++)
             {
-                AudioClip clip = null;
-
-                // ClipProvider 是「换素材源」的覆盖钩子，只作用于主变奏，不承担变奏编排
-                if (i == 0 && ClipProvider != null)
-                {
-                    try
-                    {
-                        clip = ClipProvider(id);
-                    }
-                    catch (Exception e)
-                    {
-                        global::PirateCrew.Core.Log.Warn("[AudioService] ClipProvider 异常（改用资产/回退合成）: " + e.Message);
-                    }
-                }
-
-                if (clip == null)
-                    clip = Resources.Load<AudioClip>(ResourcesPrefix + names[i]);
-
+                AudioClip clip = Resources.Load<AudioClip>(ResourcesPrefix + names[i]);
                 if (clip != null)
                     resolved.Add(clip);
             }

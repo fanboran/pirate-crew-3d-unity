@@ -44,28 +44,30 @@ namespace PirateCrew.Audio
         }
 
         /// <summary>
-        /// 投掷 whoosh 的音高映射：拖拽距离越大 → 出手越快 → 音高越高。
+        /// 投掷 whoosh 的音高映射：出手初速越大 → 音高越高。
         /// 映射到 [<paramref name="minPitch"/>, <paramref name="maxPitch"/>]，
-        /// 并对 <paramref name="maxDrag"/> ≤ 0 做兜底（返回 1.0，不改变音高）。
+        /// 并对 <paramref name="maxLaunchSpeed"/> ≤ 0 做兜底（返回 1.0，不改变音高）。
         /// </summary>
-        public static float PitchForDrag(float drag, float maxDrag, float minPitch = 0.86f, float maxPitch = 1.18f)
+        public static float PitchForLaunchSpeed(float launchSpeed, float maxLaunchSpeed,
+            float minPitch = 0.86f, float maxPitch = 1.18f)
         {
-            if (maxDrag <= 0f)
+            if (maxLaunchSpeed <= 0f)
                 return 1f;
 
-            double k = drag / (double)maxDrag;
+            double k = launchSpeed / (double)maxLaunchSpeed;
             if (k < 0d) k = 0d;
             if (k > 1d) k = 1d;
             return (float)(minPitch + (maxPitch - minPitch) * k);
         }
 
-        /// <summary>投掷 whoosh 的音量映射：远抛更响（0.6–1.0）。</summary>
-        public static float VolumeForDrag(float drag, float maxDrag, float minVolume = 0.60f, float maxVolume = 1f)
+        /// <summary>投掷 whoosh 的音量映射：初速越大越响（0.6–1.0）。</summary>
+        public static float VolumeForLaunchSpeed(float launchSpeed, float maxLaunchSpeed,
+            float minVolume = 0.60f, float maxVolume = 1f)
         {
-            if (maxDrag <= 0f)
+            if (maxLaunchSpeed <= 0f)
                 return maxVolume;
 
-            double k = drag / (double)maxDrag;
+            double k = launchSpeed / (double)maxLaunchSpeed;
             if (k < 0d) k = 0d;
             if (k > 1d) k = 1d;
             return (float)(minVolume + (maxVolume - minVolume) * k);
