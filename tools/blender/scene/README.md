@@ -14,11 +14,10 @@
 | `crystal/` | 宝石件三套：`gem_map.py` → `GemMap.fbx`（巨宝石金币岛）；`gem_slab.py` → `GemSlab*.fbx`（宝石平台）；`assemble_crystal.py` → `CrystalIsland.fbx`（晶体岛原型）。`ref/` 是参考金锭网格与许可（MIT），供 `crystal_kit.py` 读取 | `GemMap.fbx` 经 `GemMapAssetBaker` 烘成 `gem_map` 套件；`GemSlab*.fbx` 经 `GemSlabAssetBaker`、`CrystalIsland.fbx` 经 `CrystalIslandAssetBaker` 烘成 prefab——前者供像素试点场、展示场内容与海报摄影场景（`PosterStudioSetup`）取用，后者只被海报摄影场景取用 |
 | `mechdemo/` | 机械标准件两套：`build_demo.py` → `MechDemo.fbx`；`build_anim.py` → `MechAnim.fbx`（并重写 `MechDemoRig.cs` 与姿态快照）。附自动审计 `scene_qa.py` 与连拍出图脚本，口径见其 README | 现役；`ShowcasePlayableLevelKits` 登记为 `mech_demo` / `mech_anim` 套件 |
 | `props/` | 弹体模型 `Prop_StandardBomb.fbx` / `Prop_BigCoin.fbx` | `Editor/Projectiles/ProjectilePrefabBuilder` 的弹体预制体 |
-| `kit_common.py` | 套件脚本公共库：Mesher 图元、材质、相机、预览 | 被 `cloudsea/`、`crystal/`、`props/` 的脚本直接 import；`mechdemo/`、`coralbay/` 自带同名库（曲面版，基类取自 `chemplant/kit_common.py`） |
+| `kit_common.py` | 套件脚本公共库：Mesher 图元、材质、相机、预览 | 被 `cloudsea/`、`crystal/`、`props/` 的脚本直接 import；`mechdemo/` 自带同名库（曲面版，基类取自 `chemplant/kit_common.py`） |
 | `build_scene_kit.py` | 早期样板套件：`SceneKit/Flagship.fbx`（战垒）与 `Dock.fbx`（木栈桥） | **保留、现役关卡不消费**；海报摄影场景（`PosterStudioSetup`）取用 |
 | `style_tokens.py` | 槽位色表 `SLOTS`、导出参数、站面 manifest 校验、预算守卫 | 被上述各 kit 脚本 import，单一风格源 |
-| `chemplant/` | 「废弃化工厂」公共几何库（只剩 `kit_common.py`） | 对应关卡已下架，留档；但 `Mesher` 基类仍被 `mechdemo/` 与 `coralbay/` 的同名库 import，不能删 |
-| `coralbay/` | 「珊瑚湾·渔火集」全套建模脚本（`CoralBay.fbx` 未入库，口径见其 README） | 未进过正式关，留档 |
+| `chemplant/` | 「废弃化工厂」公共几何库（只剩 `kit_common.py`） | 对应关卡已下架，留档；但 `Mesher` 基类仍被 `mechdemo/` 的同名库 import，不能删 |
 
 ## 复现
 
@@ -34,7 +33,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 "$B" -b --factory-startup -P tools/blender/scene/build_scene_kit.py
 ```
 
-有 README 的子目录（`mechdemo/`、`coralbay/`）给出自己的参数与产物；其余（`cloudsea/`、`crystal/`、
+有 README 的子目录（`mechdemo/`）给出自己的参数与产物；其余（`cloudsea/`、`crystal/`、
 `props/`）的参数与契约在脚本头注释（`cloudsea_common.py` 的 `PLATFORMS` 是布局唯一真源）。
 
 ## 坐标与导入
