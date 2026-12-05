@@ -54,7 +54,7 @@ namespace PirateCrew.EditorTools
             SceneBootstrap.CreateCamera(PixelSkin.Theme.Face);   // theme 桌面 = window_face #2C2C30
             SceneBootstrap.CreateEventSystem();
 
-            Canvas canvas = MenuScreenPrefab.CreateCanvas("CrewManagementCanvas");
+            Canvas canvas = MenuScreenPrefab.CreateCanvas("CrewManagementScreen");
             UiScreenBuilder.CrewRefs refs = UiScreenBuilder.BuildCrewManagement(canvas.transform);
             MenuScreenPrefab.AttachController<CrewManagementController>(
                 canvas.transform, "CrewManagementController", c => c.Bind(refs));
@@ -70,7 +70,7 @@ namespace PirateCrew.EditorTools
             SceneBootstrap.CreateCamera(PixelSkin.Theme.Face);
             SceneBootstrap.CreateEventSystem();
 
-            Canvas canvas = MenuScreenPrefab.CreateCanvas("LevelSelectCanvas");
+            Canvas canvas = MenuScreenPrefab.CreateCanvas("LevelSelectScreen");
             UiScreenBuilder.LevelRefs refs = UiScreenBuilder.BuildLevelSelect(canvas.transform);
             MenuScreenPrefab.AttachController<LevelSelectController>(
                 canvas.transform, "LevelSelectController", c => c.Bind(refs));

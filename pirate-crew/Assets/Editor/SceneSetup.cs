@@ -108,7 +108,7 @@ namespace PirateCrew.EditorTools
             SceneBootstrap.CreateEventSystem();
 
             // 烘焙整树（UiScreenBuilder 与运行期同一份构建代码）→ 控制器序列化接线 → 存 prefab。
-            Canvas canvas = MenuScreenPrefab.CreateCanvas("MainMenuCanvas");
+            Canvas canvas = MenuScreenPrefab.CreateCanvas("MainMenuScreen");
             UiScreenBuilder.MainMenuRefs refs = UiScreenBuilder.BuildMainMenu(canvas.transform);
             MenuScreenPrefab.AttachController<MainMenuController>(
                 canvas.transform, "MainMenuController", c => c.Bind(refs));

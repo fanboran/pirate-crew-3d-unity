@@ -354,6 +354,13 @@ namespace PirateCrew.EditorTools
             }
 
             AssetDatabase.SaveAssets();
+
+            // 从磁盘重新打开再校验：收口是否成立以落盘的为准（根名覆盖整实例回退不会动，
+            // 所以生成器给画布起的名字必须与 Prefab 根名一致，否则这里会红）。
+            problems.AddRange(VerifyScreenInstance(entry));
+            if (problems.Count > 0)
+                return problems;
+
             Debug.Log("[ScenePrefabCollapse] " + entry.Key + " 收口完成：Prefab 实例已回到零覆盖"
                       + "（" + entry.ScenePath + "）。");
             return problems;
