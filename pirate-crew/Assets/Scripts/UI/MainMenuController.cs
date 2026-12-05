@@ -23,10 +23,12 @@ namespace PirateCrew.UI
     ///   - 战斗入口 → <see cref="SceneNames.LevelSelect"/>（必经选关）；单位管理 → <see cref="SceneNames.CrewManagement"/>。
     ///   - 设置（**真接线**）：音量四路实时改 <see cref="AudioService"/>、画质档与全屏立即切
     ///     <see cref="VideoSettingsService"/>；全部改动在关面板时统一落盘（设置槽 9）。
+    ///     像素比例（2× / 3× / 4×）走 <see cref="PixelScaleService"/>：改了就立即落盘，
+    ///     3× / 4× 先警告、应用后套倒计时还原（见 MainMenuController.PixelScale.cs）。
     ///   - 退出游戏：先弹确认框（破坏性操作），确认后退出；编辑器下 Application.Quit 不生效属预期。
     ///   - 承担管理循环的**接线点**：订阅结算事件 + 读取存档进度。
     /// </summary>
-    public sealed class MainMenuController : MonoBehaviour
+    public sealed partial class MainMenuController : MonoBehaviour
     {
         /// <summary>EventBus 切场景频道（<see cref="SceneEvents.ChangeScene"/>；payload 为 string 场景名，与 SceneLoader 约定一致）。</summary>
 
@@ -65,6 +67,8 @@ namespace PirateCrew.UI
         [SerializeField] GameObject quitConfirmPanel;
         [SerializeField] Button quitConfirmOkButton;
         [SerializeField] Button quitConfirmCancelButton;
+        [Tooltip("标题带右上 ×：与「取消」同一套关闭。构建期挂在 × 上的监听不进序列化，必须在这里接。")]
+        [SerializeField] Button quitConfirmCloseButton;
 
         [Header("分辨率切换确认（倒计时还原）")]
         [SerializeField] GameObject resolutionConfirmPanel;
@@ -87,7 +91,7 @@ namespace PirateCrew.UI
 
         /// <summary>
         /// 倒计时确认的还原点：一次变更前的设置快照。显示三项（分辨率 / 全屏 / 画质）是倒计时
-        /// 要兜底的部分——切坏了会黑屏，用户够得着的只有自动还原；音量与瞄准方式只为
+        /// 要兜底的部分——切坏了会黑屏，用户够得着的只有自动还原；像素比例、音量与瞄准方式只为
         /// 「恢复默认」的整体撤销而入镜：它一次重置全部设置，还原不能只退一半。
         /// </summary>
         struct SettingsSnapshot
@@ -96,6 +100,7 @@ namespace PirateCrew.UI
             public int Height;
             public bool Fullscreen;
             public int Quality;
+            public int PixelScale;
             public float Master;
             public float Sfx;
             public float Music;
@@ -146,9 +151,11 @@ namespace PirateCrew.UI
             resolutionButton = refs.ResolutionButton;
             aimPointButton = refs.AimPointButton;
             aimDragButton = refs.AimDragButton;
+            BindPixelScale(refs);
             quitConfirmPanel = refs.QuitConfirmPanel;
             quitConfirmOkButton = refs.QuitConfirmOkButton;
             quitConfirmCancelButton = refs.QuitConfirmCancelButton;
+            quitConfirmCloseButton = refs.QuitConfirmCloseButton;
             resolutionConfirmPanel = refs.ResolutionConfirmPanel;
             resolutionKeepButton = refs.ResolutionKeepButton;
             resolutionRevertButton = refs.ResolutionRevertButton;
@@ -224,6 +231,8 @@ namespace PirateCrew.UI
                     SetFullscreen(false);
                 });
 
+            WirePixelScale();
+
             if (resolutionButton != null)
                 resolutionButton.onClick.AddListener(() =>
                 {
@@ -250,6 +259,8 @@ namespace PirateCrew.UI
                 quitConfirmOkButton.onClick.AddListener(ConfirmQuit);
             if (quitConfirmCancelButton != null)
                 quitConfirmCancelButton.onClick.AddListener(CancelQuit);
+            if (quitConfirmCloseButton != null)
+                quitConfirmCloseButton.onClick.AddListener(() => CancelQuit(quitConfirmCloseButton));
 
             if (settingsPanel != null)
                 settingsPanel.SetActive(false);
@@ -506,6 +517,8 @@ namespace PirateCrew.UI
             AudioService.SetVolume(AudioCategory.Music, AudioSettingsStore.DefaultMusicVolume);
             AudioService.SetVolume(AudioCategory.Ambient, AudioSettingsStore.DefaultAmbientVolume);
 
+            ApplyPixelScale(PixelScaleStore.ScaleDefault);   // 回默认 2×：立即生效并落盘
+
             // 显示三项恢复默认同样可能黑屏：有变化时走与分辨率 / 全屏钮同一套倒计时确认。
             bool displayChanges = video != null
                 && (video.Fullscreen != VideoSettingsStore.DefaultFullscreen
@@ -621,6 +634,7 @@ namespace PirateCrew.UI
                 Height = video != null ? video.ResolutionHeight : _currentResolutionChoice.Height,
                 Fullscreen = video != null ? video.Fullscreen : VideoSettingsStore.DefaultFullscreen,
                 Quality = video != null ? video.QualityIndex : VideoSettingsStore.DefaultQuality,
+                PixelScale = PixelScaleService.AppliedUnit,
                 Master = GetVolumeOr(AudioCategory.Master),
                 Sfx = GetVolumeOr(AudioCategory.Sfx),
                 Music = GetVolumeOr(AudioCategory.Music),
@@ -700,6 +714,7 @@ namespace PirateCrew.UI
             AudioService.SetVolume(AudioCategory.Music, previous.Music);
             AudioService.SetVolume(AudioCategory.Ambient, previous.Ambient);
             _pendingAimMode = previous.Aim;
+            ApplyPixelScale(previous.PixelScale);   // 像素比例立即生效并落盘，还原同理
 
             VideoSettingsService video = VideoSettingsService.Instance;
             if (video != null)
@@ -719,6 +734,7 @@ namespace PirateCrew.UI
             RefreshVolumeSliders();
             RefreshAimChips();
             RefreshVideoChips();
+            RefreshPixelScaleChips();
         }
 
         /// <summary>打开面板时把控件对齐到真实状态（音量 ← AudioService，画质/全屏 ← VideoSettingsService）。</summary>
@@ -732,6 +748,7 @@ namespace PirateCrew.UI
                 ? loaded
                 : AimSettingsStore.DefaultMode;
             RefreshAimChips();
+            RefreshPixelScaleChips();
         }
 
         /// <summary>音量四条滑条对齐到 AudioService 的当前值（服务缺席时取出厂值）。</summary>
@@ -845,9 +862,12 @@ namespace PirateCrew.UI
             Application.Quit();
         }
 
-        void CancelQuit()
+        void CancelQuit() => CancelQuit(quitConfirmCancelButton);
+
+        /// <param name="source">被点的钮（「取消」或标题带 ×），按压回弹落在它身上。</param>
+        void CancelQuit(Button source)
         {
-            RuntimeUiBuilder.ButtonFeedback(quitConfirmCancelButton, true, _motion);
+            RuntimeUiBuilder.ButtonFeedback(source, true, _motion);
             if (_modalStack != null)
                 _modalStack.Pop(quitConfirmPanel);
             else

@@ -7,12 +7,12 @@ namespace PirateCrew.Rendering.Pixelart
     /// **像素画面与裁切放大**的纯函数契约（只依赖 <see cref="System.Math"/>，不碰
     /// <c>GameObject</c> / <c>Camera</c> / 任何 UnityEngine 原生 API——无头验证台可直接跑）。
     ///
-    /// 【唯一像素画面】全项目只有一种艺术画面：参考 1920×1080 输出 → 艺术画布 960×540、
-    /// 可见 15 米高、每艺术像素 <see cref="ArtPixelMeters"/> = 15÷540 = 1/36 米。
-    /// 屏幕更高时只把同一张 960×540 画布整数倍铺满屏幕（<see cref="TargetCanvas"/>），
-    /// 不产生第二种美术颗粒。
+    /// 【唯一像素画面】全项目只有一种像素颗粒：每艺术像素恒为 <see cref="ArtPixelMeters"/> = 1/36 米。
+    /// 艺术画布 = 屏幕尺寸 ÷ 显示倍数（<see cref="TargetCanvas"/>）：默认 2× 下参考输出 1920×1080
+    /// → 画布 960×540、可见 15 米高；玩家可在设置里选 3× / 4×（1080p → 640×360 / 480×270，
+    /// 可见 10 / 7.5 米）。档位不随屏幕高度自动升档——颗粒不变，变的只是同屏看多少。
     ///
-    /// 【放大 = 管线内裁切放大，不重新渲染】<see cref="CropZoomRect"/> 给 2× 画面正中央
+    /// 【放大 = 管线内裁切放大，不重新渲染】<see cref="CropZoomRect"/> 给整张画面正中央
     /// 的 1/z 子矩形（出图口径戳与纯函数测试用）；实际缩放由 PostLineSharpUpscale 按同一个 z
     /// 在管线内采样。裁切倍数 z 是连续浮点数，运行时与出图实际都钳在 [1, <see cref="MaxZoom"/>]。
     ///
@@ -40,7 +40,7 @@ namespace PirateCrew.Rendering.Pixelart
         /// <summary>一个艺术像素的世界尺寸（米）：15 ÷ 540 = 1/36。全仓唯一常量。</summary>
         public const float ArtPixelMeters = ReferenceVisibleMeters / ReferenceCanvasHeight;
 
-        /// <summary>参考画布相对屏幕的显示倍数（1920×1080 → 960×540）。</summary>
+        /// <summary>默认显示倍数：参考画布相对屏幕的比例（1920×1080 → 960×540）。可选档位在 PixelScaleStore。</summary>
         public const int PixelScaleDefault = 2;
 
         /// <summary>裁切放大倍数的下限。</summary>
@@ -61,7 +61,7 @@ namespace PirateCrew.Rendering.Pixelart
 
         /// <summary>
         /// 「艺术画布高 → 可见米数」：<c>画布高 × ArtPixelMeters</c>。
-        /// 1080p·2×（画布 540）→ 15 米。
+        /// 1080p：2×（画布 540）→ 15 米，3×（360）→ 10 米，4×（270）→ 7.5 米。
         /// </summary>
         public static float VisibleMetersForCanvas(int canvasHeight)
         {
@@ -70,8 +70,9 @@ namespace PirateCrew.Rendering.Pixelart
 
         /// <summary>
         /// 「想要看多少米高 → 裁切放大倍数 z」：<c>z = 15 ÷ 米数</c>，钳在
-        /// [<see cref="CropZoomMin"/>, <see cref="CropZoomMax"/>]。
-        /// 米数 ≥ 15（或非正）→ 1（整张 2× 画面，已经是最广）。
+        /// [<see cref="CropZoomMin"/>, <see cref="CropZoomMax"/>]。基准 15 米是默认 2× 档的整张画面——
+        /// 3× / 4× 档整张画面本来就只有 10 / 7.5 米，本函数不替它们换算。
+        /// 米数 ≥ 15（或非正）→ 1（整张画面，已经是最广）。
         /// </summary>
         public static float ZoomForVisibleMeters(float visibleMeters)
         {

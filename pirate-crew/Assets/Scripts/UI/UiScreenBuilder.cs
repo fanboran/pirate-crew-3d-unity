@@ -144,9 +144,26 @@ namespace PirateCrew.UI
             public Button ResolutionButton;
             public Button AimPointButton;
             public Button AimDragButton;
+
+            // 像素比例：三档选项块 + 切 3× / 4× 前的可读性警告（确定 / 取消）
+            // + 应用后的倒计时还原（图标钮：▶ 保留 / ■ 还原）。设置卡引用给控制器做「比画布高时上顶」。
+            public Button PixelScale2Button;
+            public Button PixelScale3Button;
+            public Button PixelScale4Button;
+            public RectTransform SettingsCard;
+            public GameObject PixelScaleWarningPanel;
+            public Button PixelScaleWarningOkButton;
+            public Button PixelScaleWarningCancelButton;
+            public Button PixelScaleWarningCloseButton;
+            public GameObject PixelScaleConfirmPanel;
+            public Button PixelScaleKeepButton;
+            public Button PixelScaleRevertButton;
+            public Image PixelScaleCountdownFill;
             public GameObject QuitConfirmPanel;
             public Button QuitConfirmOkButton;
             public Button QuitConfirmCancelButton;
+            /// <summary>标题带 ×：与「取消」同一套关闭（控制器接线——构建期的监听不进序列化）。</summary>
+            public Button QuitConfirmCloseButton;
 
             // 分辨率切换确认（倒计时还原；图标钮：▶ 保留 / ■ 还原）。
             public GameObject ResolutionConfirmPanel;
@@ -227,7 +244,7 @@ namespace PirateCrew.UI
             RuntimeUiBuilder.SetAnchored(refs.StatusText.rectTransform,
                 new Vector2(0f, 0f), new Vector2(167f, 12f), new Vector2(12f, 12f + 13f));
 
-            // 设置界面（真接线：音量滑条 ×4 / 画质档 / 窗口模式 / 比例 / 分辨率；默认隐藏）。
+            // 设置界面（真接线：音量滑条 ×4 / 画质档 / 窗口模式 / 像素比例 / 分辨率 / 瞄准方式；默认隐藏）。
             SettingsPanelResult settings = BuildSettingsPanel(canvas);
             refs.SettingsPanel = settings.Root;
             refs.SettingsBackButton = settings.BackButton;
@@ -244,12 +261,17 @@ namespace PirateCrew.UI
             refs.ResolutionButton = settings.ResolutionButton;
             refs.AimPointButton = settings.AimPointButton;
             refs.AimDragButton = settings.AimDragButton;
+            refs.PixelScale2Button = settings.PixelScale2Button;
+            refs.PixelScale3Button = settings.PixelScale3Button;
+            refs.PixelScale4Button = settings.PixelScale4Button;
+            refs.SettingsCard = settings.SettingsCard;
 
             // 退出确认框（默认隐藏；theme window 直切件底板）。
             ConfirmDialogResult quitConfirm = BuildConfirmDialog(canvas, UiStrings.MainQuitConfirm);
             refs.QuitConfirmPanel = quitConfirm.Root;
             refs.QuitConfirmOkButton = quitConfirm.OkButton;
             refs.QuitConfirmCancelButton = quitConfirm.CancelButton;
+            refs.QuitConfirmCloseButton = quitConfirm.CloseButton;
 
             // 分辨率切换确认（默认隐藏；倒计时条 + ▶/■ 图标钮，不写字）。
             ResolutionConfirmResult resolutionConfirm = BuildResolutionConfirm(canvas);
@@ -257,6 +279,21 @@ namespace PirateCrew.UI
             refs.ResolutionKeepButton = resolutionConfirm.KeepButton;
             refs.ResolutionRevertButton = resolutionConfirm.RevertButton;
             refs.ResolutionCountdownFill = resolutionConfirm.CountdownFill;
+
+            // 像素比例：切 3× / 4× 前的可读性警告（默认隐藏；确认框与退出确认同款，正文两行）
+            // + 应用后的倒计时还原（默认隐藏；与分辨率确认同款卡）。
+            ConfirmDialogResult pixelScaleWarning = BuildConfirmDialog(canvas, UiStrings.MainPixelScaleWarning,
+                name: "PixelScaleWarning", messageLines: 2);
+            refs.PixelScaleWarningPanel = pixelScaleWarning.Root;
+            refs.PixelScaleWarningOkButton = pixelScaleWarning.OkButton;
+            refs.PixelScaleWarningCancelButton = pixelScaleWarning.CancelButton;
+            refs.PixelScaleWarningCloseButton = pixelScaleWarning.CloseButton;
+            ResolutionConfirmResult pixelScaleConfirm = BuildResolutionConfirm(canvas,
+                "PixelScaleConfirm", "PixelScale");
+            refs.PixelScaleConfirmPanel = pixelScaleConfirm.Root;
+            refs.PixelScaleKeepButton = pixelScaleConfirm.KeepButton;
+            refs.PixelScaleRevertButton = pixelScaleConfirm.RevertButton;
+            refs.PixelScaleCountdownFill = pixelScaleConfirm.CountdownFill;
 
             // 调试场景清单窗（默认隐藏；发行版按钮隐藏后不可达，面板本体留在 prefab 里不碍事）。
             DebugScenesPanelResult debugScenes = BuildDebugScenesPanel(canvas);
@@ -268,7 +305,7 @@ namespace PirateCrew.UI
             return refs;
         }
 
-        /// <summary>分辨率切换确认的构建产物。</summary>
+        /// <summary>分辨率切换确认的构建产物（像素比例切换的倒计时确认同用本产物）。</summary>
         sealed class ResolutionConfirmResult
         {
             public GameObject Root;
@@ -277,11 +314,13 @@ namespace PirateCrew.UI
             public Image CountdownFill;
         }
 
-        /// <summary>分辨率切换确认（图标化，不写字）：倒计时条 15 秒走完自动还原；
-        /// ▶ = 保留新分辨率，■ = 立即还原。卡 140×56（取偶），条 116×4。</summary>
-        static ResolutionConfirmResult BuildResolutionConfirm(Transform canvas)
+        /// <summary>倒计时确认（图标化，不写字）：倒计时条 15 秒走完自动还原；▶ = 保留新设置，
+        /// ■ = 立即还原。卡 140×56（取偶），条 116×4。分辨率切换与像素比例切换各建一张：
+        /// <paramref name="name"/> = 根名，<paramref name="buttonPrefix"/> + KeepButton / RevertButton = 两个图标钮名。</summary>
+        static ResolutionConfirmResult BuildResolutionConfirm(Transform canvas,
+            string name = "ResolutionConfirm", string buttonPrefix = "Resolution")
         {
-            RectTransform root = UiKit.CreateRect("ResolutionConfirm", canvas);
+            RectTransform root = UiKit.CreateRect(name, canvas);
             UiKit.Stretch(root);
             CreateDimOverlay(root);
 
@@ -309,9 +348,9 @@ namespace PirateCrew.UI
             fillImage.color = PixelSkin.Theme.Selected;
             fillImage.raycastTarget = false;
 
-            Button keep = CreateIconButton("ResolutionKeepButton", card,
+            Button keep = CreateIconButton(buttonPrefix + "KeepButton", card,
                 PixelSkin.WindowIconSprite(PixelSkin.WindowIcon.Play), new Vector2(-28f, -8f));
-            Button revert = CreateIconButton("ResolutionRevertButton", card,
+            Button revert = CreateIconButton(buttonPrefix + "RevertButton", card,
                 PixelSkin.WindowIconSprite(PixelSkin.WindowIcon.Stop), new Vector2(28f, -8f));
 
             root.gameObject.SetActive(false);
@@ -408,6 +447,8 @@ namespace PirateCrew.UI
         public sealed class SettingsPanelResult
         {
             public GameObject Root;
+            /// <summary>带标题窗体的设置卡本体（居中锚；比画布高时由控制器上顶）。</summary>
+            public RectTransform SettingsCard;
             public Button BackButton;
             public Button CloseButton;
             public Button RestoreButton;
@@ -422,11 +463,15 @@ namespace PirateCrew.UI
             public Button ResolutionButton;
             public Button AimPointButton;
             public Button AimDragButton;
+            /// <summary>像素比例三档选项块（2× / 3× / 4×）。</summary>
+            public Button PixelScale2Button;
+            public Button PixelScale3Button;
+            public Button PixelScale4Button;
         }
 
         /// <summary>
-        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 分辨率 +
-        /// 恢复默认/返回。【接线纪律】本方法只建控件，不改任何真实设置；应用与持久化都在控制器里做。
+        /// 搭「设置」界面（默认隐藏）：四条音量滑条 + 画质档 + 窗口模式 + 像素比例 + 分辨率 +
+        /// 瞄准方式 + 恢复默认/返回。【接线纪律】本方法只建控件，不改任何真实设置；应用与持久化都在控制器里做。
         /// </summary>
         public static SettingsPanelResult BuildSettingsPanel(Transform canvas)
         {
@@ -443,7 +488,7 @@ namespace PirateCrew.UI
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
             panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(426f, 403f);
+            panel.sizeDelta = new Vector2(426f, 434f);
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.SettingsTitle, hand, UiSkin.Font.Body,
                 helpButton: false, closeButton: false);
 
@@ -455,14 +500,15 @@ namespace PirateCrew.UI
             var result = new SettingsPanelResult
             {
                 Root = root.gameObject,   // 【必赋】漏赋 → 控制器 OpenSettings 首行判空早退，面板开不出来
+                SettingsCard = panel,
                 CloseButton = settingsCloseButton,
             };
 
-            // 行容器：流式纵排（缝 3 设计格）。高 293 = 3 组标签×13 + 8 行×28 + 9 缝×3
+            // 行容器：流式纵排（缝 3 设计格）。高 324 = 3 组标签×13 + 9 行×28 + 11 缝×3
             // （行高取偶、线行取奇——奇偶相位注释见行高常量处）。
             RectTransform rows = UiKit.CreateRect("Rows", panel);
             rows.pivot = new Vector2(0.5f, 1f);
-            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 293f), new Vector2(0f, -40f));
+            UiKit.SetAnchored(rows, new Vector2(0.5f, 1f), new Vector2(384f, 324f), new Vector2(0f, -40f));
             UiLayout.VBox(rows, 3, default(UiPadding));
 
             BuildSettingsGroupLabel(rows, "GroupAudio", UiStrings.SettingsGroupAudio, hand);
@@ -478,10 +524,17 @@ namespace PirateCrew.UI
             BuildSettingsRow(rows, 5, UiStrings.SettingsFieldWindowMode, hand,
                 out result.FullscreenOnButton, out result.FullscreenOffButton,
                 UiStrings.SettingsOptionFullscreen, UiStrings.SettingsOptionWindowed);
-            result.ResolutionButton = BuildResolutionRow(rows, 6, UiStrings.SettingsFieldResolution, hand);
+            // 像素比例：三档选项块（第四格空标签 = 不建）。选中态由控制器按已应用的档刷新；
+            // 切 3× / 4× 的警告与倒计时还原也在控制器。本行刻意排在视频组中段——高倍档把设置卡
+            // 上下裁出画布时，它仍落在可见带里，玩家找得回调回 2× 的入口。
+            BuildSettingsRowN(rows, 6, UiStrings.SettingsFieldPixelScale, hand,
+                out result.PixelScale2Button, out result.PixelScale3Button, out result.PixelScale4Button, out _,
+                UiStrings.SettingsOptionPixelScale2, UiStrings.SettingsOptionPixelScale3,
+                UiStrings.SettingsOptionPixelScale4, string.Empty);
+            result.ResolutionButton = BuildResolutionRow(rows, 7, UiStrings.SettingsFieldResolution, hand);
 
             BuildSettingsGroupLabel(rows, "GroupGameplay", UiStrings.SettingsGroupGameplay, hand);
-            BuildSettingsRow(rows, 7, UiStrings.SettingsFieldAimMode, hand,
+            BuildSettingsRow(rows, 8, UiStrings.SettingsFieldAimMode, hand,
                 out result.AimPointButton, out result.AimDragButton,
                 UiStrings.SettingsOptionAimPoint, UiStrings.SettingsOptionAimDrag);
 
@@ -652,16 +705,21 @@ namespace PirateCrew.UI
             public TextMeshProUGUI Message;
             public Button OkButton;
             public Button CancelButton;
+            /// <summary>标题带右上 ×。它不自带点击行为——「× = 取消」之类的语义由控制器自己接。</summary>
+            public Button CloseButton;
         }
 
         /// <summary>
         /// 搭通用确认弹窗（默认隐藏）：走 <see cref="UiKit.CreateModal"/> 标准模态路径——
         /// Dim 遮罩 + theme window 直切窗体皮 + 标题带 + 右上 × + 卡片高随内容。
         /// 与战斗侧返回确认同形同数（卡宽 160 / 正文 134×20 / 缝 3 设计格）。语义由调用方定义。
+        /// <paramref name="name"/> = 根名；<paramref name="messageLines"/> &gt; 1 时正文盒按两行给
+        /// （134×32，同战斗侧两行正文）并允许换行，单行正文禁换行。
         /// </summary>
-        public static ConfirmDialogResult BuildConfirmDialog(Transform canvas, string defaultMessage)
+        public static ConfirmDialogResult BuildConfirmDialog(Transform canvas, string defaultMessage,
+            string name = "ConfirmDialog", int messageLines = 1)
         {
-            UiKit.ModalView modal = UiKit.CreateModal("ConfirmDialog", canvas, new Vector2(160f, 68f),
+            UiKit.ModalView modal = UiKit.CreateModal(name, canvas, new Vector2(160f, 68f),
                 title: UiStrings.ConfirmTitle, titleFont: BodyFont, titleFontSize: UiSkin.Font.Body);
 
             RectTransform flow = RuntimeUiBuilder.CreateRect("Flow", modal.Card);
@@ -669,12 +727,13 @@ namespace PirateCrew.UI
             UiLayout.VBox(flow, 3, UiPadding.Uniform(2), alignment: TextAnchor.MiddleCenter, controlHeights: true);
 
             // 正文：窗体面上的正文档暖白字。【宽度纪律】VBox 只接管高度——rect 宽必须自己给，
-            // 否则回落默认 100 宽把短文案挤成两行；短文案禁换行。
+            // 否则回落默认 100 宽把短文案挤成两行。
             TextMeshProUGUI message = UiKit.CreateText("Message", flow, defaultMessage,
                 UiSkin.Font.Body, TextAlignmentOptions.Center, PixelSkin.TextColorOn(PixelTone.Frame), BodyFont);
-            message.enableWordWrapping = false;
-            message.rectTransform.sizeDelta = new Vector2(134f, 20f);
-            UiLayout.Element(message.gameObject, 134f, 20f);
+            float messageHeight = messageLines > 1 ? 32f : 20f;
+            message.enableWordWrapping = messageLines > 1;
+            message.rectTransform.sizeDelta = new Vector2(134f, messageHeight);
+            UiLayout.Element(message.gameObject, 134f, messageHeight);
 
             RectTransform actionRow = RuntimeUiBuilder.CreateRect("Actions", flow);
             UiLayout.HStack(actionRow, 4, default(UiPadding), alignment: TextAnchor.MiddleCenter);
@@ -687,6 +746,7 @@ namespace PirateCrew.UI
                     new Vector2(0.5f, 0.5f), Vector2.zero, ButtonSize(UiStrings.Confirm), BodyFont),
                 CancelButton = CreateSketchButton("CancelButton", actionRow, UiStrings.Cancel,
                     new Vector2(0.5f, 0.5f), Vector2.zero, ButtonSize(UiStrings.Cancel), BodyFont),
+                CloseButton = modal.Card.Find("CloseButton")?.GetComponent<Button>(),
             };
         }
 

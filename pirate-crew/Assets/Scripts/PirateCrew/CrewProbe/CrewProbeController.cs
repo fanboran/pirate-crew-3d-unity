@@ -270,7 +270,7 @@ namespace PirateCrew.CrewProbe
             if (rig == null)
                 return;
 
-            // 显示倍数由 PixelScaleService 按屏高写 PixelScaleState.Unit；探针只对齐，不改口径。
+            // 显示倍数由 PixelScaleService 按玩家所选像素比例档写 PixelScaleState.Unit；探针只对齐，不改档。
             rig.pixelScale = Mathf.Max(1, PixelScaleState.Unit);
 
             ApplyBackground();

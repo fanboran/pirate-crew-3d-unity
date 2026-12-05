@@ -18,10 +18,11 @@ namespace PirateCrew.Rendering.Pixelart
     ///   <item><b>渲染器</b>：运行时按名在当前 URP 资产的渲染器列表里找 PostLine 渲染器并设给相机。</item>
     /// </list>
     ///
-    /// 【像素密度口径】全项目只有一种像素画面：960×540 艺术画布、每艺术像素恒定
-    /// <see cref="PixelScaleContract.ArtPixelMeters"/>（1/36 米）。1080p·2× 下可见高度 15 米；
-    /// 屏幕更高只是把同一张画布整数倍铺满屏幕（<see cref="PixelScaleContract.TargetCanvas"/>），
-    /// 美术颗粒不变。
+    /// 【像素密度口径】全项目只有一种像素颗粒：每艺术像素恒为
+    /// <see cref="PixelScaleContract.ArtPixelMeters"/>（1/36 米）。画布 = 屏幕尺寸 ÷ 显示倍数
+    /// （<see cref="PixelScaleContract.TargetCanvas"/>）：默认 2× 下 1080p → 960×540、可见高度 15 米；
+    /// 玩家可在设置里选 3× / 4×（1080p → 640×360 / 480×270，可见 10 / 7.5 米）。
+    /// 档位不随屏幕高度变，美术颗粒不变。
     ///
     /// 【为什么不在这里建缓冲/子相机】PostLine 是单相机全分辨率前向 + 后处理链：
     /// 场景由主相机直接画，像素化与描边全部发生在后处理（<see cref="PostLine.PostLineRendererFeature"/>），
@@ -34,7 +35,7 @@ namespace PirateCrew.Rendering.Pixelart
     {
         [Header("低分辨率域")]
         [Tooltip("显示倍数 = 一个艺术像素占几个**屏幕**像素（由 PixelScaleState.Unit 每帧对齐）。"
-            + "2 = 1920×1080 下 960×540；高屏只是同一张 960×540 画布铺得更大。")]
+            + "2 = 1920×1080 下 960×540；档位是玩家在设置里选的像素比例（2 / 3 / 4），不随屏幕高度自动升档。")]
         [Min(1)] public int pixelScale = PixelScaleDefault;
 
         [Tooltip("编辑态也初始化并下发全局（默认关）。只给专用观察场用："
@@ -112,7 +113,7 @@ namespace PirateCrew.Rendering.Pixelart
         }
 
         /// <summary>当前画布对应的可见高度（米）= 画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/>。
-        /// 2× 基准下 = 15 米；屏幕更高时同一张 960×540 画布铺满，仍是 15 米。</summary>
+        /// 默认 2× 下 = 15 米；3× / 4× 档为 10 / 7.5 米（每艺术像素仍是 1/36 米）。</summary>
         public float VisibleMeters
         {
             get { return PixelScaleContract.VisibleMetersForCanvas(RenderHeight); }
@@ -233,13 +234,13 @@ namespace PirateCrew.Rendering.Pixelart
             if (_screenCamera == null)
                 return;
 
-            // 滚轮缩放只改"在 2× 画面上裁多大一块"，不改相机 / 画布 / 每像素米数。
+            // 滚轮缩放只改"在整张画面上裁多大一块"，不改相机 / 画布 / 每像素米数。
             PixelartZoom.Update(Time.unscaledDeltaTime);
 
             // 设置页改档 → 运行期真值（PixelScaleState）→ 本 rig 自适应对齐
             // （真值被钳在本 rig 契约域内；显示倍数没有玩家滚轮档，滚轮走 PixelartZoom）。
-            // 唯一写入方 PixelScaleService 把显示倍数写进 PixelScaleState.Unit
-            // （= 屏高 ÷ 540，2× 参考画布铺满屏幕）。rig 只对齐、不改取景范围。
+            // 唯一写入方 PixelScaleService 把玩家选的像素比例档（2 / 3 / 4）写进 PixelScaleState.Unit。
+            // rig 只对齐、不改档；取景范围仍由画布高反推。
             int contractScale = Mathf.Max(1, Core.PixelScaleState.Unit);
             if (pixelScale != contractScale)
                 pixelScale = contractScale;
