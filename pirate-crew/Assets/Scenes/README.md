@@ -57,7 +57,7 @@ PirateCrew/UI/打开组件展示（构建并播放）。
 | ② | `SceneArtBaker.BuildAll` | 场景套件烘焙：遍历套件注册表（`SceneKitBakeRegistry`，条目 = 挂 `SceneKitBaker` 特性的烘焙器）逐套烘件、写 kit、重建套件清单；任一套件失败则清单保持上一版 |
 | ③ | `SceneAssetManifestBuilder.BuildAll` | 场景资产总清单 |
 | ④ | `HudMinimapSceneSetup.WireMinimap` | 小地图窗体/内容子树（顶视底图 RawImage + 点位层）/引用增量接线，顺带校正顶视 PNG 导入参数并登记顶视平色 shader；必须在 ① 之后，否则被重建洗掉 |
-| ⑤ | `BattleLookupWiring.WireScene` | 运行期查找清退的三条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction` / `WaterSimulationDriver.sunLight`） |
+| ⑤ | `BattleLookupWiring.WireScene` | 运行期查找清退的两条显式接线（`BattleCameraDriver.interaction` / `BattleHud.interaction`） |
 | ⑥ | `ScenePrefabCollapse.CollapseBattle` | **折叠**：全部根收进载体根 → 存 `BattleRig.prefab` → 场景只留实例 |
 
 ```bash
@@ -132,10 +132,9 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 ### (b) 按关卡参数定尺寸的几何（1 个根）
 
 `Water` 的位置与平面尺寸在装配时按兜底关（云端漫步）烘入，每侧再外扩一圈；`Main Camera` 的出厂机位
-同样由竞技场尺寸推出。`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是常驻
-`WaterSimulationDriver`（水模拟）的宿主——看得见的海面由场景件自带、运行期建（见 (c)）。运行期
-`BattleController` 只把 `Water` 的高度设回本局水位，并按实际关卡重配水模拟域、校正远裁剪面
-（`SetupBattleEnvironment`）。
+同样由竞技场尺寸推出。`Water` 的 Renderer 与 `WaterTessellator` 在烘焙期就禁用，这个物体只是水位锚点
+——看得见的海面由场景件自带、运行期建（见 (c)）。运行期 `BattleController` 只把 `Water` 的高度设回
+本局水位，并按本关校正远裁剪面（`SetupBattleEnvironment`）。
 
 ### (c) 运行时生成（场景里只有根/容器，内容不落盘）
 
@@ -155,7 +154,6 @@ P="F:/VSCode/pirate-crew-3d-unity/pirate-crew"
 | --- | --- | --- |
 | `Water` 的位置 / 缩放 | 兜底关图幅 + 外扩 | XZ 与尺寸不重配；`BattleController.Start` 只把高度设回本局水位 |
 | `Main Camera` 的机位 / 远裁剪 | 兜底关图幅推出的全场档 | `BattleCameraDriver` 接管位姿并切基准档；远裁剪面由 `SetupBattleEnvironment` 按本关校正 |
-| `WaterSimulationDriver` 的域心 / 域边长 | 组件默认值，与本局图幅无关 | `SetupBattleEnvironment` 按本局图心与跨度重配，障碍掩码按本局地形实时烘 |
 | `BattleMinimap` 的 `arenaWidth` / `arenaDepth` | 布局未生效时的回落值 | Start 时按本局图幅覆盖（`ApplyLevelContext`） |
 | `AmbientDirector` 的 `arenaWidthCells` / `arenaDepthCells` | 装配期写入的兜底关瓦片数 | **不重配**：`groundPlane` 未接线，运行期吃的就是这份烘入值 |
 

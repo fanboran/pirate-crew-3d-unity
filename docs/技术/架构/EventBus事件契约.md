@@ -132,7 +132,7 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | `BattleEvents.CrewDamaged` | `CrewDamagedPayload` | `PirateBase` | HUD（血条）/ 相机（震屏）/ `AudioService`（受击音） |
 | `BattleEvents.CrewDied` | `CrewDiedPayload` | `PirateBase` | HUD / 相机 / `AudioService` / `CampaignApi`（累计阵亡数供星级评价）。**胜负检查不走本事件**（`BattleController` 只订阅 `BattleEvents.TurnEnded`） |
 | `BattleEvents.MatchFinished` | `MatchFinishedPayload` | `BattleController` | HUD / 相机 / `AudioService` / `CampaignApi`（结算） |
-| `BattleEvents.ProjectileDetonated` | `ProjectileDetonatedPayload` | `WeaponProjectile` | 表现层（`WaterSimulationDriver` 涟漪、相机震屏、音频、环境层 `AmbientDirector`） |
+| `BattleEvents.ProjectileDetonated` | `ProjectileDetonatedPayload` | `WeaponProjectile` | 表现层（相机震屏、音频、环境层 `AmbientDirector`） |
 | `BattleEvents.ShotReleased` | `float` 初速（m/s，米制口径；旧载荷为拖拽像素距离，随弹弓退役） | `BattleInteractionController` | 音频层（发射音，音高按初速映射） |
 | `BattleEvents.CameraFocusRequested` | `Transform` 目标 | `UI/BattleHud.TeamBars`（点击血条方块跳对应单位，唯一发布方） | 相机（`BattleCameraDriver`，自由/选中态平滑移焦） |
 | `BattleEvents.CameraCenterRequested` | 无载荷 | `UI/BattleHud`（「居中」按钮） | 相机（`BattleCameraDriver`：选中单位 > 当前回合行动单位，平滑不瞬跳） |
