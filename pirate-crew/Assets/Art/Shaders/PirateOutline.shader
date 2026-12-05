@@ -454,12 +454,12 @@ Shader "PirateCrew/PirateOutline"
             };
 
             // 描边取材质上的兜底色 / 宽；hover/selected 两套属性仍保留在材质上，不参与取色。
-            float4 OutlineColor()
+            float4 GetOutlineColor()
             {
                 return _OutlineColor;
             }
 
-            float OutlineWidth()
+            float GetOutlineWidth()
             {
                 return _OutlineWidth;
             }
@@ -469,7 +469,7 @@ Shader "PirateCrew/PirateOutline"
                 VaryingsOutline OUT;
 
                 float4 positionOS = IN.positionOS;
-                float  width = OutlineWidth();
+                float  width = GetOutlineWidth();
 
                 // ---- 外扩模式 1：世界/物体空间法线外扩（经典 inverted hull）----
                 // 该模式下 width 的单位是"米"（因为直接加在 positionOS 上），
@@ -505,7 +505,7 @@ Shader "PirateCrew/PirateOutline"
                 float w = max(positionCS.w, 1e-3);
                 OUT.screenNDC = positionCS.xy / w;
 
-                float4 color = OutlineColor();
+                float4 color = GetOutlineColor();
                 color.a *= _OutlineAlpha;
                 OUT.color  = color;
                 OUT.dashed = 0.0;   // 描边恒实线。
