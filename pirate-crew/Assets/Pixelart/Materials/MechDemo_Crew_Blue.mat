@@ -78,7 +78,6 @@ Material:
     - _OutlineDistanceAttenuation: 0.4
     - _OutlineExpandMode: 0
     - _OutlinePriority: 192
-    - _OutlineState: 0
     - _OutlineWidth: 0.01
     - _OutlineWidthHover: 0.0042
     - _OutlineWidthSelected: 0.01

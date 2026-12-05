@@ -7,13 +7,13 @@
 //   - 选中：inverted hull + 屏幕空间流动虚线
 //   - 基础描边：近处增粗
 //   实测选中的 inverted hull 版**未启用**，选中实际走全屏后处理。
-//   本 shader 把 hover/selected 两种状态合并进同一个材质，用 _OutlineState 切换，
-//   免去"为每个骨骼复制一圈网格、再换 material_override"的做法。
+//   描边取材质上的 _OutlineColor / _OutlineWidth；hover/selected 两套色宽保存在存量材质上，
+//   不参与取色。
 //
 // 【实现路径】inverted hull（法线外扩 + 只画背面）：
 //   第 1 个 Pass（Base）  ：正常画本体。**URP PBR**（BRDF + 主光阴影 + SH 环境光 + 雾）。
 //                          保留此 Pass 结构（而非把单位换成 URP/Lit）是为了不打断
-//                          「_OutlineState MPB 通道 + inverted hull + 选中虚线」这条选中反馈链路。
+//                          单位阵营色的 MPB 通道与 inverted hull 描边链路。
 //   第 2 个 Pass（Outline）：Cull Front 只画背面，顶点沿法线外扩，得到一圈描边。
 //   第 3 个 Pass（DepthOnly）：写入 URP 深度（_CameraDepthTexture / 深度预通道）。
 //   第 4 个 Pass（ShadowCaster）：写入主光阴影图 —— 单位投影的来源。
@@ -52,7 +52,7 @@
 //     + _DetailNoiseStrength（强度，默认 0）＋ _DetailBumpMap/_DetailBumpScale（细节法线，默认 0）。
 //   贴图是**程序化资产**（算法唯一来源 Assets/Editor/MaterialNoiseBuilder.cs，512² 域名扭曲 fBm），
 //   不是外部贴图 —— 与本工程 0 外部贴图的纪律一致。
-//   【默认 0 的硬要求】单位材质（PirateOutlineUnit.mat，走 MPB 写 _OutlineState）与其他未赋值的
+//   【默认 0 的硬要求】单位材质（PirateOutlineUnit.mat，走 MPB 写 _BaseColor）与其他未赋值的
 //   材质必须保持原样；且 2D 属性未赋值时 Unity 会回落内置贴图（"gray" 在 Linear
 //   下不是 0.5），所以强度默认 0 是唯一安全的关闭口径。
 //   【与地表材质的口径关系】同样的"世界 XZ UV + 均值保持乘性图 + 法线重定向到世界 XZ 基"；
@@ -129,8 +129,8 @@ Shader "PirateCrew/PirateOutline"
         _DetailBumpScale    ("本体细节法线强度（0=关闭）", Range(0.0, 2.0)) = 0.0
 
         // ---- 描边：三套色 + 三套宽 ----
-        // _OutlineColor 是"无状态"兜底色；实际运行时由 _OutlineState 选中 hover/selected 两套。
-        _OutlineColor           ("描边兜底色（state=0）", Color) = (0.286, 0.851, 0.839, 0.949)
+        // _OutlineColor 是描边实际取用的颜色；hover/selected 两套色为存量材质保留。
+        _OutlineColor           ("描边色", Color) = (0.286, 0.851, 0.839, 0.949)
         _OutlineColorHover      ("悬停描边色", Color) = (1.0, 1.0, 1.0, 0.22)
         _OutlineColorSelected   ("选中描边色 #49d9d6", Color) = (0.286, 0.851, 0.839, 0.949)
 
@@ -138,8 +138,6 @@ Shader "PirateCrew/PirateOutline"
         _OutlineWidthHover      ("悬停描边宽度", Range(0.0, 0.05)) = 0.0025
         _OutlineWidthSelected   ("选中描边宽度", Range(0.0, 0.05)) = 0.006
 
-        // 0 = 无描边（透明），1 = 悬停，2 = 选中。由选中/悬停系统每帧写。
-        _OutlineState           ("描边状态 0=无 1=悬停 2=选中", Range(0.0, 2.0)) = 0.0
         _OutlineAlpha           ("描边整体透明度（叠加乘算）", Range(0.0, 1.0)) = 1.0
 
         // ---- 外扩方式 ----
@@ -236,7 +234,6 @@ Shader "PirateCrew/PirateOutline"
                 float  _OutlineWidth;
                 float  _OutlineWidthHover;
                 float  _OutlineWidthSelected;
-                float  _OutlineState;
                 float  _OutlineAlpha;
                 float  _OutlineExpandMode;
                 float  _OutlineDistanceAttenuation;
@@ -306,9 +303,9 @@ Shader "PirateCrew/PirateOutline"
 
                 // 正常档 0/1：URP PBR。
                 // 【为什么本体 Pass 自己算 PBR，而不是让单位改用 URP/Lit】
-                //   单位材质必须同时满足三件事：① 逐单位写 _OutlineState 的 MPB 通道；
-                //   ② inverted hull 描边 Pass；③ 选中虚线。URP/Lit 没有 _OutlineState —— 换 shader
-                //   会把"选中反馈"整条链路打断（UnitOutlineBinder.WarnIfNotOutlineMaterial 会直接告警）。
+                //   单位材质需要 inverted hull 描边 Pass，阵营色由 UnitOutlineBinder 的 MPB 写 _BaseColor；
+                //   URP/Lit 没有这圈反壳 Pass —— 换 shader 会把描边链路打断
+                //   （UnitOutlineBinder.WarnIfNotOutlineMaterial 会直接告警）。
                 //   故代价最小的路径 = 保留 PirateOutline 的四个 Pass 结构，Base Pass 用
                 //   URP 官方 BRDF。
                 //   代价：本体 Pass 多了阴影/雾关键字（变体增加），但这是"写实"的必要成本。
@@ -434,7 +431,6 @@ Shader "PirateCrew/PirateOutline"
                 float  _OutlineWidth;
                 float  _OutlineWidthHover;
                 float  _OutlineWidthSelected;
-                float  _OutlineState;
                 float  _OutlineAlpha;
                 float  _OutlineExpandMode;
                 float  _OutlineDistanceAttenuation;
@@ -457,19 +453,14 @@ Shader "PirateCrew/PirateOutline"
                 float  dashed     : TEXCOORD2; // 1 = 走虚线（选中），0 = 实线
             };
 
-            // 按 _OutlineState 取色（不用多份材质切换，本 shader 用 uniform 选）。
-            float4 OutlineColorForState()
+            // 描边取材质上的兜底色 / 宽；hover/selected 两套属性仍保留在材质上，不参与取色。
+            float4 OutlineColor()
             {
-                if (_OutlineState > 1.5) return _OutlineColorSelected;
-                if (_OutlineState > 0.5) return _OutlineColorHover;
                 return _OutlineColor;
             }
 
-            // 按 _OutlineState 取宽。
-            float OutlineWidthForState()
+            float OutlineWidth()
             {
-                if (_OutlineState > 1.5) return _OutlineWidthSelected;
-                if (_OutlineState > 0.5) return _OutlineWidthHover;
                 return _OutlineWidth;
             }
 
@@ -478,7 +469,7 @@ Shader "PirateCrew/PirateOutline"
                 VaryingsOutline OUT;
 
                 float4 positionOS = IN.positionOS;
-                float  width = OutlineWidthForState();
+                float  width = OutlineWidth();
 
                 // ---- 外扩模式 1：世界/物体空间法线外扩（经典 inverted hull）----
                 // 该模式下 width 的单位是"米"（因为直接加在 positionOS 上），
@@ -514,10 +505,10 @@ Shader "PirateCrew/PirateOutline"
                 float w = max(positionCS.w, 1e-3);
                 OUT.screenNDC = positionCS.xy / w;
 
-                float4 color = OutlineColorForState();
+                float4 color = OutlineColor();
                 color.a *= _OutlineAlpha;
                 OUT.color  = color;
-                OUT.dashed = (_OutlineState > 1.5) ? 1.0 : 0.0;
+                OUT.dashed = 0.0;   // 描边恒实线。
                 return OUT;
             }
 
