@@ -97,6 +97,16 @@ Shader "PirateCrew/PixelMetal"
             // 1 画布像素 = 几个屏幕像素（rig 经 RenderGlobals.SamplingScaleId 下发）。
             float _PixelartSamplingScale;
 
+            // ---------------- 环境全局（与 PostLineToonLit 同一组，回退链也一致）----------------
+            // 三段环境由 PostLineEnvironment 每帧下发；全 0（没人接管环境光 / 材质预览）时
+            // 回退 _GlobalAmbientColor（主光全局在场 = 后处理链在跑），再回退 URP 球谐。
+            // 金属不再单独读 SampleSH：否则同一画面里金属件的暗面亮度会跟场景环境光档位脱节。
+            float4 _PixelartLightDirWS;
+            float4 _GlobalAmbientColor;
+            float4 _PixelartAmbientSky;
+            float4 _PixelartAmbientEquator;
+            float4 _PixelartAmbientGround;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -261,7 +271,19 @@ Shader "PirateCrew/PixelMetal"
                 brdfData.normalizationTerm = brdfData.roughness * 4.0h + 2.0h;
                 brdfData.roughness2MinusOne = brdfData.roughness2 - 1.0h;
 
-                half3 bakedGI = SampleSH(normalWS);
+                // 环境间接光：与 PostLineToonLit 同一条回退链——三段环境（按法线朝向取天/中/地色）
+                // → _GlobalAmbientColor（主光全局在场 = PostLine 链在跑）→ URP 球谐（材质预览兜底）。
+                float upness = normalWS.y;
+                half3 triAmbient = upness >= 0.0
+                    ? lerp(_PixelartAmbientEquator.rgb, _PixelartAmbientSky.rgb, upness)
+                    : lerp(_PixelartAmbientEquator.rgb, _PixelartAmbientGround.rgb, -upness);
+                bool hasTriAmbient = dot(_PixelartAmbientSky.rgb, _PixelartAmbientSky.rgb)
+                                   + dot(_PixelartAmbientEquator.rgb, _PixelartAmbientEquator.rgb)
+                                   + dot(_PixelartAmbientGround.rgb, _PixelartAmbientGround.rgb) > 0.0;
+                bool useGlobals = dot(_PixelartLightDirWS.xyz, _PixelartLightDirWS.xyz) > 1e-8;
+                half3 bakedGI = hasTriAmbient
+                    ? triAmbient
+                    : (useGlobals ? _GlobalAmbientColor.rgb : SampleSH(normalWS));
                 float3 giColor = GlobalIlluminationShading(brdfData, bakedGI, 1.0,
                     normalWS, viewDir, 0.0);
 

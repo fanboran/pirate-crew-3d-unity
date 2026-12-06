@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PirateCrew.WaterLab;
 using UnityEditor;
 using UnityEngine;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -302,7 +303,7 @@ namespace PirateCrew.EditorTools
                 {
                     mat = new Material(shader) { name = payloads[i].Name };
                     // 顶点色均值 → 均色口径（§10.6 色板）；Vector 下发（Linear 材质色 gamma 陷阱）
-                    mat.SetVector("_BaseColor", payloads[i].ColorMean);
+                    mat.SetVector(MaterialProps.BaseColor, payloads[i].ColorMean);
                     AssetDatabase.CreateAsset(mat, path);
                 }
                 result[i] = mat;

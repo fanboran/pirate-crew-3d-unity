@@ -23,12 +23,6 @@ namespace PirateCrew.UI
         /// <summary>通用：取消。</summary>
         public const string Cancel = "取消";
 
-        /// <summary>通用：否。</summary>
-        public const string No = "否";
-
-        /// <summary>通用：关闭。</summary>
-        public const string Close = "关闭";
-
         /// <summary>通用：确认弹窗标题（theme window 标题带用）。</summary>
         public const string ConfirmTitle = "确认";
 
@@ -40,16 +34,6 @@ namespace PirateCrew.UI
 
         /// <summary>通用：退出本局确认弹窗正文（返回目标按来源不同，不写死页面名）。</summary>
         public const string BackConfirm = "确定要退出本局吗？本局进度不会保留。";
-
-        // ==================================================================
-        // 队伍与术语（§6.1 术语统一）
-        // ==================================================================
-
-        /// <summary>红队。</summary>
-        public const string TeamRed = "红队";
-
-        /// <summary>蓝队。</summary>
-        public const string TeamBlue = "蓝队";
 
         // ==================================================================
         // 主菜单（§6.2）
@@ -151,28 +135,6 @@ namespace PirateCrew.UI
         public const string CrewStatusFailedFormat = "{0} 挑战失败，编成保留，可再战。";
 
         // ==================================================================
-        // 六职业描述（§6.3；描述取自 GDD §5.2）
-        // ==================================================================
-
-        /// <summary>职业描述：列兵。</summary>
-        public const string CrewSailorDesc = "均衡基准，没有特技，什么都能干。";
-
-        /// <summary>职业描述：炮手。</summary>
-        public const string CrewGunnerDesc = "双重爆破：同时扔出 2 个炸弹，第二颗偏移 ±15%。";
-
-        /// <summary>职业描述：狙击手。</summary>
-        public const string CrewSniperDesc = "精准射击：消耗 2 行动点，换一次无弹道下坠的直线射击。";
-
-        /// <summary>职业描述：钩子手。</summary>
-        public const string CrewHookerDesc = "抓钩位移：沿直线快速移动到目标点（无弧线）。";
-
-        /// <summary>职业描述：纵火狂。</summary>
-        public const string CrewArsonistDesc = "火焰路径：移动后原地留下持续 2 回合的火焰区域。";
-
-        /// <summary>职业描述：骷髅兵。</summary>
-        public const string CrewSkeletonDesc = "不死之身：被击杀后 1 回合原地复活一次（50% 生命）。";
-
-        // ==================================================================
         // 选关（§6.4）
         // ==================================================================
 
@@ -181,12 +143,6 @@ namespace PirateCrew.UI
 
         /// <summary>选关：关卡列表窗体的标题带文字。</summary>
         public const string LevelListTitle = "关卡列表";
-
-        /// <summary>选关顶部信息模板。</summary>
-        public const string LevelHeaderFormat = "{0}　第 {1}/{2} 章　总星数 {3}/{4}";
-
-        /// <summary>选关章节页签模板。</summary>
-        public const string LevelChapterFormat = "第 {0} 章";
 
         /// <summary>选关动作：再战。</summary>
         public const string LevelReplay = "再战";
@@ -204,21 +160,6 @@ namespace PirateCrew.UI
 
         /// <summary>选关页页头（列表按关卡号升序；{0} = 关数）。</summary>
         public const string LevelSelectHeaderFormat = "共 {0} 关";
-
-        /// <summary>选关状态：样板关号取不到关卡资产（数据异常兜底，正常流程不可达）。</summary>
-        public const string LevelStatusShowcaseMissing = "样板关卡数据缺失，请重启游戏。";
-
-        /// <summary>关卡名模板（15 关统一用「第 N 关」，花名待定）。</summary>
-        public const string LevelNameFormat = "第 {0} 关";
-
-        /// <summary>章节名 1（GDD §关卡章节）。</summary>
-        public const string Chapter1 = "第一章 · 加勒比新手海域";
-
-        /// <summary>章节名 2。</summary>
-        public const string Chapter2 = "第二章 · 黄金航线";
-
-        /// <summary>章节名 3。</summary>
-        public const string Chapter3 = "第三章 · 传奇宝藏";
 
         // ==================================================================
         // 战斗 HUD（§6.5）
@@ -284,9 +225,6 @@ namespace PirateCrew.UI
 
         /// <summary>小地图面板标题。</summary>
         public const string BattleMinimapTitle = "地图";
-
-        /// <summary>HUD 左下暂停钮的短文案（紧凑文字钮；快捷键提示交给工具提示与按键位记忆）。</summary>
-        public const string BattlePause = "暂停";
 
         /// <summary>暂停面板标题。</summary>
         public const string BattlePauseTitle = "已暂停";

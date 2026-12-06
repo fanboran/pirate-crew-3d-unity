@@ -9,11 +9,13 @@ namespace PirateCrew.Tests
 {
     /// <summary>
     /// 材质底座换底（<c>ToonMaterialRebaser.RebaseAll</c>）的**资产级契约**：全库材质不得以
-    /// 旧渲染线物体 shader 为本体；PostLineToonLit 材质带着烘焙好的配方（档数 / 抖动 /
-    /// 影调乘色开关 / 影调暗面色）。用 <c>AssetDatabase.FindAssets</c> 遍历真实材质资产，
-    /// 只有 Unity 里能跑——无头验证台按 fixture 名排除本类，由 Unity batchmode 收口。
-    /// 识别"换底材质"的标志位是留档的旧档数属性 `_MainLightLevel` >= 1（换底时原样写回的
-    /// 附加属性；运行时材质工厂派生的 PostLine 材质没有它，不进断言面）。
+    /// 旧渲染线物体 shader 为本体；换底到 PostLineToonLit 的材质必须带着烘焙好的配方
+    /// （档数 / 抖动 / 影调乘色开关 / 影调暗面色）。用 <c>AssetDatabase.FindAssets</c>
+    /// 遍历真实材质资产，只有 Unity 里能跑——无头验证台按 fixture 名排除本类，由 Unity batchmode 收口。
+    ///
+    /// 【候选面为什么是冻结路径表】旧版本拿留档属性 `_MainLightLevel` 当"换底材质"标志位；
+    /// 该属性已按 C5 从 ToonLit 材质清掉，重烘后不会回来，不能再作判据。换底材质是固定的一批资产，
+    /// 路径与烘焙档数一起冻结在 <see cref="RebasedMaterials"/>：资产被删/改名/重烘丢配方都会红。
     /// </summary>
     public class ToonMaterialRebaseAssetTests
     {
@@ -25,6 +27,65 @@ namespace PirateCrew.Tests
             "PirateCrew/Pixelart/PixelartShading",
             "PirateCrew/Pixelart/PixelartOutline",
             "PirateCrew/Pixelart/PixelartRimLight",
+        };
+
+        /// <summary>
+        /// 从旧渲染线换到底座的材质：资产路径 → 烘焙档数（换底时旧档数四舍五入后钳到 1..8）。
+        /// 路径不随重烘变化，是识别"换底材质"的稳定依据；档数冻结在表内，配方漂移即红。
+        /// </summary>
+        static readonly (string AssetPath, int ExpectedCuts)[] RebasedMaterials =
+        {
+            ("Assets/Art/Materials/CloudSea/Cloud_Black.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Blue.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Bone.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Bubble.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Coral.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Deep.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Fin_Pale.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Ink.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Mist.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Paper.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Rope.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Shade.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Silver.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Tang.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Warm.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_White.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_WoodDark.mat", 4),
+            ("Assets/Art/Materials/CloudSea/Cloud_Yellow.mat", 4),
+            ("Assets/Art/Materials/Crew/CrewTeamCloth.mat", 4),
+            ("Assets/Art/Materials/Crew/CrewWood.mat", 4),
+            ("Assets/Art/Materials/Crystal/PosterTitleGem.mat", 4),
+            ("Assets/Art/Materials/Lowpoly/Lowpoly_CloudPaleGold.mat", 4),
+            ("Assets/Art/Materials/Lowpoly/Lowpoly_CloudWarmWhite.mat", 4),
+            ("Assets/Pixelart/Materials/MechDemo_Crew_Blue.mat", 4),
+            ("Assets/Pixelart/Materials/MechDemo_Crew_Red.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartAssetInspect_Ground.mat", 2),
+            ("Assets/Pixelart/Materials/PixelartAssetInspect_Prop.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartCharCamDebug_Ground.mat", 2),
+            ("Assets/Pixelart/Materials/PixelartCharCamDebug_Prop.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartCrewProbe_BodyRed.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartCrewProbe_Ground.mat", 1),
+            ("Assets/Pixelart/Materials/PixelartCrewProbe_Head.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartCrew_Blue.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartCrew_Head.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartCrew_Red.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Blue.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_BodyRed.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Ground.mat", 1),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Head.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Magenta.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Orange.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Red.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_White.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartGeoProbe_Yellow.mat", 4),
+            ("Assets/Pixelart/Materials/PixelartLevel_CloudPaleGold.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartLevel_CloudWarmWhite.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartLevel_Sea.mat", 2),
+            ("Assets/Pixelart/Materials/PixelartPilot_Crate.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartPilot_Ground.mat", 2),
+            ("Assets/Pixelart/Materials/PixelartPilot_Pillar.mat", 3),
+            ("Assets/Pixelart/Materials/PixelartPilot_Rock.mat", 3),
         };
 
         [Test]
@@ -43,23 +104,29 @@ namespace PirateCrew.Tests
         }
 
         [Test]
-        public void ToonLitMaterials_CarryBakedToonRecipe()
+        public void RebasedToonLitMaterials_CarryBakedToonRecipe()
         {
-            foreach (Material material in LoadAllMaterials())
+            Assert.That(RebasedMaterials.Length, Is.GreaterThan(0), "换底材质路径表为空");
+
+            foreach ((string assetPath, int expectedCuts) in RebasedMaterials)
             {
-                if (material.shader == null || material.shader.name != RenderGlobals.ToonLitShaderName)
-                    continue;
-                // 只对"从旧链换底来的材质"验配方（换底材质必留档旧档数且 >= 1）。
-                if (!material.HasProperty("_MainLightLevel") || material.GetFloat("_MainLightLevel") < 1f)
-                    continue;
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                Assert.That(material, Is.Not.Null, "换底材质资产缺失：" + assetPath);
+                Assert.That(material.shader, Is.Not.Null, assetPath + " 没有 shader");
+                Assert.That(material.shader.name, Is.EqualTo(RenderGlobals.ToonLitShaderName),
+                    assetPath + " 应已换到底座 PostLineToonLit");
 
-                string assetPath = AssetDatabase.GetAssetPath(material);
+                // C5：死属性已从 ToonLit 材质清掉，重烘也不得再写回（本轮清理的回归门禁）。
+                Assert.That(material.HasProperty("_MainLightLevel"), Is.False,
+                    assetPath + " 仍带死属性 _MainLightLevel");
+                Assert.That(material.HasProperty("_NormalEdgeLevel"), Is.False,
+                    assetPath + " 仍带死属性 _NormalEdgeLevel");
+                Assert.That(material.HasProperty("_NormalEdgeThreshold"), Is.False,
+                    assetPath + " 仍带死属性 _NormalEdgeThreshold");
 
-                // 档数 = 旧档数四舍五入后钳到 1..8（PixelartMaterialFactory.ToonRecipeFor 的换算）。
-                float legacyLevel = material.GetFloat("_MainLightLevel");
-                int expectedCuts = Mathf.Clamp(Mathf.RoundToInt(legacyLevel), 1, 8);
+                // 档数 = 换底时旧档数四舍五入后钳到 1..8；数值冻结在上表。
                 Assert.That(material.GetFloat("_Cuts"), Is.EqualTo(expectedCuts),
-                    assetPath + " 的色带档数应按旧档数换算烘焙");
+                    assetPath + " 的色带档数与换底冻结值不一致");
 
                 ToonTone tone = PixelartMaterialFactory.ToneFor(material.name);
 

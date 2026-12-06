@@ -402,8 +402,8 @@ namespace PirateCrew.UI
             RuntimeUiBuilder.ButtonFeedback(action, true, _motion);
             if (PendingLevel.SetPending(levelNumber))
                 EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
-            else if (statusText != null)
-                statusText.text = UiStrings.LevelStatusShowcaseMissing;
+            else
+                Log.Warn("[LevelSelect] 关卡 " + levelNumber + " 取不到关卡资产，出战请求已忽略");
         }
 
         void OnCrewClicked()

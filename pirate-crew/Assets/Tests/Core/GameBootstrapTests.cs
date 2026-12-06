@@ -73,25 +73,40 @@ namespace PirateCrew.Tests
             Assert.That(second, Is.EqualTo(first), "两次发现的顺序必须一致（顺序敏感 = 不可复现）");
         }
 
+        /// <summary>
+        /// 排序契约必须能吃**未排序输入**：把乱序的 Entry 交给生产比较器，断言结果按
+        /// 阶段 → Order → 描述（ordinal）排好。只回读 <c>DescribeAll()</c> 是自证——
+        /// 那串结果在 <c>Scan</c> 里已经被同一个比较器排过。
+        /// </summary>
         [Test]
-        public void DescribeAll_IsOrderedByPhaseThenOrder()
+        public void CompareEntries_SortsUnsortedInputByPhaseThenOrderThenDescription()
         {
-            IReadOnlyList<GameBootstrap.Entry> entries = GameBootstrap.DescribeAll();
-
-            for (int i = 1; i < entries.Count; i++)
+            var entries = new List<GameBootstrap.Entry>
             {
-                GameBootstrap.Entry previous = entries[i - 1];
-                GameBootstrap.Entry current = entries[i];
+                new GameBootstrap.Entry(GameBootstrapPhase.Initialize, 5, "PirateCrew.Zeta.Install"),
+                new GameBootstrap.Entry(GameBootstrapPhase.ResetStatics, 0, "PirateCrew.Beta.ResetStatics"),
+                new GameBootstrap.Entry(GameBootstrapPhase.Initialize, 2, "PirateCrew.Mike.Install"),
+                new GameBootstrap.Entry(GameBootstrapPhase.ResetStatics, 9, "PirateCrew.Alpha.ResetStatics"),
+                new GameBootstrap.Entry(GameBootstrapPhase.Initialize, 2, "PirateCrew.Alpha.Install"),
+            };
 
-                Assert.That((int)current.Phase, Is.GreaterThanOrEqualTo((int)previous.Phase),
-                    "阶段顺序被打破：" + previous.Description + " 之后是 " + current.Description);
+            entries.Sort(GameBootstrap.CompareEntries);
 
-                if (current.Phase == previous.Phase)
-                {
-                    Assert.That(current.Order, Is.GreaterThanOrEqualTo(previous.Order),
-                        "同阶段内 Order 顺序被打破：" + previous.Description + " → " + current.Description);
-                }
-            }
+            string[] expected =
+            {
+                "PirateCrew.Beta.ResetStatics",     // ResetStatics / 0
+                "PirateCrew.Alpha.ResetStatics",    // ResetStatics / 9
+                "PirateCrew.Alpha.Install",         // Initialize / 2 / 描述序
+                "PirateCrew.Mike.Install",          // Initialize / 2 / 描述序
+                "PirateCrew.Zeta.Install",          // Initialize / 5
+            };
+
+            var actual = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+                actual[i] = entries[i].Description;
+
+            Assert.That(actual, Is.EqualTo(expected),
+                "未排序输入没有排成「阶段 → Order → 描述」");
         }
 
         [Test]

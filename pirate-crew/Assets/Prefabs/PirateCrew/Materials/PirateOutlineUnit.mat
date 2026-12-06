@@ -25,18 +25,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _DashFrequency: 50
-    - _DashSpeed: 5
     - _DebugMode: 0
     - _OutlineAlpha: 1
     - _OutlineDistanceAttenuation: 0.4
     - _OutlineExpandMode: 0
     - _OutlineWidth: 0.006
-    - _OutlineWidthHover: 0.0025
-    - _OutlineWidthSelected: 0.006
     m_Colors:
     - _BaseColor: {r: 0.85, g: 0.82, b: 0.7, a: 1}
     - _OutlineColor: {r: 0.286, g: 0.851, b: 0.839, a: 0}
-    - _OutlineColorHover: {r: 1, g: 1, b: 1, a: 0.22}
-    - _OutlineColorSelected: {r: 0.286, g: 0.851, b: 0.839, a: 0.949}
   m_BuildTextureStacks: []

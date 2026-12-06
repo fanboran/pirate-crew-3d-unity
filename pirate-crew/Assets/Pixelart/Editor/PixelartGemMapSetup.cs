@@ -21,6 +21,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.Rendering.Universal;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -447,7 +448,7 @@ namespace PirateCrew.EditorTools
                 AssetDatabase.CreateAsset(mat, ShadowMaterialPath);
             }
             mat.shader = shader;
-            mat.SetColor("_BaseColor", new Color(0f, 0f, 0f, 0.45f));
+            mat.SetColor(MaterialProps.BaseColor, new Color(0f, 0f, 0f, 0.45f));
             mat.SetFloat("_ZTest", 4f);
             mat.renderQueue = 3000;
             EditorUtility.SetDirty(mat);
@@ -470,15 +471,15 @@ namespace PirateCrew.EditorTools
                 AssetDatabase.CreateAsset(mat, path);
             }
             mat.shader = shader;
-            mat.SetColor("_BaseColor", baseColor);
+            mat.SetColor(MaterialProps.BaseColor, baseColor);
             mat.SetFloat("_DiffuseDitherStrength", 0.038f);
             mat.SetFloat("_MainLightLevel", 4f);
-            mat.SetFloat("_Smoothness", 1f);
-            mat.SetFloat("_Metallic", 0.8f);
+            mat.SetFloat(MaterialProps.Smoothness, 1f);
+            mat.SetFloat(MaterialProps.Metallic, 0.8f);
             mat.SetFloat("_NormalEdgeThreshold", normalEdgeThreshold);
             mat.SetFloat("_EdgeLevel", 1f);
-            mat.SetFloat("_NoOutline", 1f);
-            mat.SetColor("_RimLightColor", new Color(0.58431375f, 0.57727283f, 0.41176468f, 1f));
+            mat.SetFloat(MaterialProps.NoOutline, 1f);
+            mat.SetColor(MaterialProps.RimLightColor, new Color(0.58431375f, 0.57727283f, 0.41176468f, 1f));
 
             Texture2D dither = AssetDatabase.LoadAssetAtPath<Texture2D>(DitherPath);
             if (dither != null)

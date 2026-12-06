@@ -417,7 +417,7 @@ namespace PirateCrew.EditorTools
                     {
                         var block = new MaterialPropertyBlock();
                         renderer.GetPropertyBlock(block);
-                        block.SetColor("_BaseColor", bodyTint.Value);
+                        block.SetColor(MaterialProps.BaseColor, bodyTint.Value);
                         renderer.SetPropertyBlock(block);
                     }
                 }

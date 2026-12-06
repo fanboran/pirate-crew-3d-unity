@@ -1,4 +1,6 @@
+using System.IO;
 using NUnit.Framework;
+using PirateCrew.Data;
 using PirateCrew.UI;
 using UnityEngine;
 
@@ -7,12 +9,11 @@ namespace PirateCrew.Ambient.Tests
     /// <summary>
     /// 昼夜/天气档位的纯 C# 用例。
     ///
-    /// 【最关键的一条】<c>Noon_MatchesBattleSceneLightingCurrentValues</c>：
-    /// 默认正午，不改变默认可玩状态。正午档必须与
-    /// <c>Assets/Editor/BattleSceneLighting.cs</c> 的写值及 Battle.unity RenderSettings 烘焙值
-    /// **三方逐值一致**（主光 1.55 / Euler(48,140,0)，出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 2 /
-    /// 雾 #B0D4F1 · 150→1200，口径为审计契约「可见海域预算」docs/项目/审计/归档/视觉审计报告.md §三
-    /// 【提案/待定】/ 环境光 0.85），否则"默认档"一应用就把画面改了。
+    /// 【契约范围】本文件钉的是 <see cref="AmbientTimeOfDayCatalog"/> 的档位值——它是
+    /// <c>AmbientDirector</c> 的运行时真源。Battle 场景**不消费**目录正午档：
+    /// 装配侧固定 PixelartCloud 观感（主光 1.1 / 关雾 / <c>applyPresetOnStart=false</c>），
+    /// 这一侧由 <c>BattleScene_UsesPixelartCloudLook_NotCatalogPreset</c> 独立钉住。
+    /// 两边是两份各自成立的契约，不再声称"目录 / BattleSceneLighting / 场景烘焙值三方逐值一致"。
     /// </summary>
     [TestFixture]
     public class AmbientTimeOfDayTests
@@ -25,18 +26,15 @@ namespace PirateCrew.Ambient.Tests
         }
 
         [Test]
-        public void Noon_MatchesBattleSceneLightingCurrentValues()
+        public void Noon_PresetPinsContractValues()
         {
             AmbientLightingPreset noon = AmbientTimeOfDayCatalog.For(AmbientTimeOfDay.Noon);
 
-            // 出处：Assets/Editor/BattleSceneLighting.cs CreateDirectionalLight / ApplySceneAtmosphere
-            //（主光 1.55 / 环境光 0.85 = 直射:天光 ≈4:1，docs/技术/渲染/调研/阳光感打光.md §4 调法 2；
-            // 姿态 Euler(48,140,0)（场景设计 §6.5）。
-            // 雾距离 150→1200：审计契约「可见海域预算」（docs/项目/审计/归档/视觉审计报告.md §三【提案/待定】）。
-            // 【改一处必须改另一处】BattleSceneLighting 的雾写值是方法内私有字面量、无 public 常量可引，
-            // 因此本测试把"目录正午档值"与"BattleSceneLighting 写值"两组数都钉在这里；
-            // Battle.unity RenderSettings 的烘焙值（m_LinearFogStart/m_LinearFogEnd）也是同一组数
-            // ——三方任何一方改动都必须同步另两方，并更新本测试。
+            // 出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 2（主光 1.55 / 环境光 0.85 = 直射:天光 ≈4:1）
+            // 与场景设计 §6.5（姿态 Euler(48,140,0)）；雾距 150→1200 为审计契约「可见海域预算」
+            // （docs/项目/审计/归档/视觉审计报告.md §三【提案/待定】）。
+            // 本用例是目录侧的封版快照：改档位值必须同步本表。Battle 场景的最终观感不走这份预设，
+            // 见下一条用例。
             Assert.AreEqual(1.55f, noon.SunIntensity, 1e-4f);
             Assert.AreEqual(48f, noon.SunEuler.x, 1e-4f);
             Assert.AreEqual(140f, noon.SunEuler.y, 1e-4f);
@@ -48,6 +46,43 @@ namespace PirateCrew.Ambient.Tests
             Assert.AreEqual(fog.r, noon.FogColor.r, 1e-4f);
             Assert.AreEqual(fog.g, noon.FogColor.g, 1e-4f);
             Assert.AreEqual(fog.b, noon.FogColor.b, 1e-4f);
+        }
+
+        /// <summary>
+        /// Battle 场景的最终光照是**自己的** PixelartCloud 观感，不套用目录预设：
+        /// 场景关雾、主光 1.1、<c>applyPresetOnStart=false</c>。这三项任一被改回目录正午档
+        /// （150→1200 线性雾 / 1.55 主光 / 开局写预设），默认可玩画面就会被悄悄换掉。
+        /// 数据从工程文件直读（EditMode 与无头验证台都能定位到 Assets 根）。
+        /// </summary>
+        [Test]
+        public void BattleScene_UsesPixelartCloudLook_NotCatalogPreset()
+        {
+            string assets = AssetsRoot();
+
+            string scene = ReadProjectText(Path.Combine(assets, "Scenes", "Game", "Battle.unity"));
+            StringAssert.Contains("m_Fog: 0", scene,
+                "Battle 场景必须关雾：线性雾会把云与远景整体洗白发蓝（PixelartCloud 观感）");
+
+            string prefab = ReadProjectText(
+                Path.Combine(assets, "Prefabs", "PirateCrew", "Battle", "BattleRig.prefab"));
+            StringAssert.Contains("m_Intensity: 1.1", prefab,
+                "战斗关主光必须是 PixelartCloud 的 1.1，不是目录正午档的 1.55");
+            StringAssert.Contains("applyPresetOnStart: 0", prefab,
+                "战斗装配必须关掉 AmbientDirector 的档位覆写，否则开局就把目录正午值写回画面");
+        }
+
+        /// <summary>Assets 根（从关卡数据根反推；数据根缺失时测试直接判红，不静默跳过）。</summary>
+        static string AssetsRoot()
+        {
+            string dataRoot = LevelAssetLibrary.DataRootPath;
+            Assert.That(dataRoot, Is.Not.Null, "找不到 Assets/Data，无法定位 Battle 场景与预制体");
+            return Path.GetDirectoryName(dataRoot.Replace('\\', '/'));
+        }
+
+        static string ReadProjectText(string path)
+        {
+            Assert.That(File.Exists(path), Is.True, "缺工程文件：" + path);
+            return File.ReadAllText(path);
         }
 
         [Test]

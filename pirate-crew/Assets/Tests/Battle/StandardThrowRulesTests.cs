@@ -106,15 +106,25 @@ namespace PirateCrew.Battle.Tests
             }
         }
 
+        /// <summary>
+        /// 口径契约的字面量锁：初速上限 30 m/s、重力 −30 m/s²。
+        /// 期望值不取自生产常量——常量被改成别的数时本用例要红（改口径必须同步改这里）。
+        /// </summary>
+        [Test]
+        public void LaunchContract_MaxSpeedIs30_GravityIsMinus30()
+        {
+            Assert.AreEqual(30f, StandardThrowRules.MaxLaunchSpeed, Eps, "初速上限应为 30 m/s");
+            Assert.AreEqual(-30f, StandardThrowRules.LaunchGravityY, Eps, "投掷重力应为 −30 m/s²");
+        }
+
         [Test]
         public void LaunchSpeed_IsPowerTimesMax_IndependentOfDirection()
         {
             var p = new ThrowParams(37f, 62f, 0.5f);
-            Assert.AreEqual(0.5f * StandardThrowRules.MaxLaunchSpeed,
-                StandardThrowRules.LaunchSpeed(p), Eps);
+            Assert.AreEqual(0.5f * 30f, StandardThrowRules.LaunchSpeed(p), Eps);
 
             var q = new ThrowParams(200f, 12f, 1f);
-            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed, StandardThrowRules.LaunchSpeed(q), Eps);
+            Assert.AreEqual(30f, StandardThrowRules.LaunchSpeed(q), Eps);
         }
 
         [Test]
@@ -122,10 +132,10 @@ namespace PirateCrew.Battle.Tests
         {
             var p = new ThrowParams(0f, 30f, 1f);
             Vector3 v = StandardThrowRules.LaunchVelocity(p);
-            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed, v.magnitude, 1e-3f);
+            Assert.AreEqual(30f, v.magnitude, 1e-3f);
             // 仰角 30°：竖直分量 = v·sin30，水平分量 = v·cos30 沿 +Z
-            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed * 0.5f, v.y, 1e-3f);
-            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed * Mathf.Cos(30f * Mathf.Deg2Rad), v.z, 1e-3f);
+            Assert.AreEqual(15f, v.y, 1e-3f);
+            Assert.AreEqual(30f * Mathf.Cos(30f * Mathf.Deg2Rad), v.z, 1e-3f);
             Assert.AreEqual(0f, v.x, Eps);
         }
 

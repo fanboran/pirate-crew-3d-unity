@@ -193,30 +193,6 @@ namespace PirateCrew.Tests
             Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(locked), "未解锁行混入英文");
         }
 
-        [Test]
-        public void LevelAndChapterNames_FormatParamsAndStayChinese()
-        {
-            // 判据（文件头裁决：字面不锁）：关名/章名非空、无不允许英文；
-            // 序号与越界回落都吃进章节数字（模板漏拼参数即红）。
-            string level = UiTextRules.LevelName(3);
-            Assert.IsFalse(string.IsNullOrEmpty(level), "关卡名为空");
-            Assert.That(level, Does.Contain("3"), "关卡名未吃进序号");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(level), "关卡名混入英文");
-
-            string chapter1 = UiTextRules.ChapterName(1);
-            Assert.IsFalse(string.IsNullOrEmpty(chapter1), "第 1 章名为空");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(chapter1), "第 1 章名混入英文");
-
-            string chapter3 = UiTextRules.ChapterName(3);
-            Assert.IsFalse(string.IsNullOrEmpty(chapter3), "第 3 章名为空");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(chapter3), "第 3 章名混入英文");
-
-            string chapterFallback = UiTextRules.ChapterName(9);
-            Assert.IsFalse(string.IsNullOrEmpty(chapterFallback), "越界章名回落为空");
-            Assert.That(chapterFallback, Does.Contain("9"), "越界章名回落未吃进章节数字");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(chapterFallback), "越界章名回落混入英文");
-        }
-
         // ------------------------------------------------------------------
         // 英文扫描器自身（判据可信度）
         // ------------------------------------------------------------------

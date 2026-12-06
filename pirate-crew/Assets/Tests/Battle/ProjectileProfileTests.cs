@@ -84,8 +84,8 @@ namespace PirateCrew.Battle.Tests
             Assert.IsTrue(p.UsesGravity);
             Assert.AreEqual(StandardBombRules.Weight, p.GravityScale, 1e-6f);
 
-            // 初速上限 = 米制满力初速（StandardThrowRules 单一真源）
-            Assert.AreEqual(StandardThrowRules.MaxLaunchSpeed, p.TwangMax, 1e-6f);
+            // 初速上限 = 米制满力初速 30 m/s（字面量锁：StandardThrowRules 常量改了这里要红）
+            Assert.AreEqual(30f, p.TwangMax, 1e-6f);
         }
 
         // ------------------------------------------------------------------
@@ -97,11 +97,17 @@ namespace PirateCrew.Battle.Tests
         {
             ProjectileProfile p = ProjectileProfile.FromStats(Stats(WeaponId.CherryBomb));
 
+            // 口径契约的字面量锁：标准炸弹爆炸直径 100、爆心伤害 50。
+            // 期望值不取自生产常量——常量被改成别的数时本用例要红（改口径必须同步改这里）。
             Assert.IsTrue(p.HasExplosion);
-            Assert.AreEqual(BalanceConfig.Defaults.StandardBombExplosionSize, p.ExplosionSize, 1e-6f);
-            Assert.AreEqual(BalanceConfig.Defaults.StandardBombDamage, p.ExplosionMaxDamage, 1e-6f);
-            Assert.AreEqual(StandardBombRules.ExplosionSize, p.ExplosionSize, 1e-6f);
-            Assert.AreEqual(StandardBombRules.ExplosionMaxDamage, p.ExplosionMaxDamage, 1e-6f);
+            Assert.AreEqual(100f, p.ExplosionSize, 1e-6f, "标准炸弹爆炸直径应为 100");
+            Assert.AreEqual(50f, p.ExplosionMaxDamage, 1e-6f, "标准炸弹爆心伤害应为 50");
+
+            // 单源一致性：生产常量与 profile 也必须停在同两个字面量上。
+            Assert.AreEqual(100f, BalanceConfig.Defaults.StandardBombExplosionSize, 1e-6f);
+            Assert.AreEqual(50f, BalanceConfig.Defaults.StandardBombDamage, 1e-6f);
+            Assert.AreEqual(100f, StandardBombRules.ExplosionSize, 1e-6f);
+            Assert.AreEqual(50f, StandardBombRules.ExplosionMaxDamage, 1e-6f);
         }
 
         // ------------------------------------------------------------------
