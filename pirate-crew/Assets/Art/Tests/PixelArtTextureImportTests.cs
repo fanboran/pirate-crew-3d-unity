@@ -99,13 +99,14 @@ namespace PirateCrew.ArtPipeline.Tests
         public void Convention_AllTexturesUnderRootAreClassifiedPixel()
         {
             string root = PixelRoot();
-            if (!AssetDatabase.IsValidFolder(root))
-                Assert.Pass("约定目录尚不存在，无可误收编的资产");
+            Assert.That(AssetDatabase.IsValidFolder(root), Is.True,
+                "约定目录不存在：" + root + "——像素纹理门禁没有靶子，不能静默跳过");
 
-            // 约定目录里出现的每张图都应是**新产出**的像素纹理；本仓的存量 55 张全在
-            // Textures/{Crew,Fx,UI,Water} 之下，因此这里断言"约定域内没有任何一张是旧目录搬过来的"
+            // 约定目录里出现的每张图都应是**新产出**的像素纹理；本仓的存量贴图全在
+            // Textures/{Pixel 以外} 之下，因此这里断言"约定域内没有任何一张是旧目录搬过来的"
             // 只能靠人眼/文档保证，机器能保证的是范围判定的确定性（上一条用例）。
             string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { root });
+            Assert.That(guids.Length, Is.GreaterThan(0), "约定目录内一张纹理都没有，遍历用例空转");
             for (int i = 0; i < guids.Length; i++)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guids[i]);
@@ -153,12 +154,26 @@ namespace PirateCrew.ArtPipeline.Tests
             // 这条是**反向对照**：证明规则的判定确实有边界（判据三律第 1 条"自证"）。
             // 存量贴图若恰好也满足 Point/mip off，也不算违规；本用例只断言
             // 「规则不会把它们判成像素纹理」——即上一条用例的失败清单里不应出现它们。
-            var legacy = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/Fx/Droplet.png");
-            if (legacy == null)
-                Assert.Pass("Canvas 存量贴图不在本工程，跳过反向对照");
+            // 靶子从目录实时枚举（不再点名已不存在的 Droplet.png）：约定域外的存量贴图必须存在，
+            // 否则反向对照没有样本、失去意义。
+            string root = PixelRoot();
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art/Textures" });
+            var outside = new List<string>();
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (!path.Equals(root, System.StringComparison.Ordinal)
+                    && !path.StartsWith(root + "/", System.StringComparison.Ordinal))
+                {
+                    outside.Add(path);
+                }
+            }
 
-            Assert.That(IsPixelAsset(AssetDatabase.GetAssetPath(legacy)), Is.False,
-                "存量贴图 " + AssetDatabase.GetAssetPath(legacy) + " 被误判进像素纹理约定域");
+            Assert.That(outside, Is.Not.Empty,
+                "约定域外的存量贴图一张都没有，反向对照没有样本（判定边界无从验证）");
+            for (int i = 0; i < outside.Count; i++)
+                Assert.That(IsPixelAsset(outside[i]), Is.False,
+                    "存量贴图 " + outside[i] + " 被误判进像素纹理约定域");
         }
     }
 }

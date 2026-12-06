@@ -170,16 +170,7 @@ namespace PirateCrew.Core
             for (int i = 0; i < _discovered.Count; i++)
                 paired.Add(new KeyValuePair<Entry, MethodInfo>(_discovered[i], _methods[i]));
 
-            paired.Sort((x, y) =>
-            {
-                int byPhase = x.Key.Phase.CompareTo(y.Key.Phase);
-                if (byPhase != 0)
-                    return byPhase;
-                int byOrder = x.Key.Order.CompareTo(y.Key.Order);
-                return byOrder != 0
-                    ? byOrder
-                    : string.CompareOrdinal(x.Key.Description, y.Key.Description);
-            });
+            paired.Sort((x, y) => CompareEntries(x.Key, y.Key));
 
             _discovered.Clear();
             _methods.Clear();
@@ -188,6 +179,23 @@ namespace PirateCrew.Core
                 _discovered.Add(paired[i].Key);
                 _methods.Add(paired[i].Value);
             }
+        }
+
+        /// <summary>
+        /// 接线入口的确定性排序契约：阶段 → Order → 描述（ordinal）。
+        /// <see cref="Scan"/> 用它排序；诊断与测试也用它验证"给未排序输入能排成什么"，
+        /// 避免只回读已排好的结果形成自证。
+        /// </summary>
+        public static int CompareEntries(Entry left, Entry right)
+        {
+            int byPhase = left.Phase.CompareTo(right.Phase);
+            if (byPhase != 0)
+                return byPhase;
+
+            int byOrder = left.Order.CompareTo(right.Order);
+            return byOrder != 0
+                ? byOrder
+                : string.CompareOrdinal(left.Description, right.Description);
         }
 
         static void CollectFromType(Type type)

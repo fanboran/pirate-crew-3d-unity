@@ -140,28 +140,45 @@ namespace PirateCrew.Battle.Tests
 
         /// <summary>
         /// golden JSON 兜底通道**单独**钉一遍，两条环境都跑：强制跳过 Unity 资产清单后，
-        /// 数据必须仍能凑齐同一批关卡（按资产名比对；空集合直接判红）。
+        /// 数据必须仍能凑齐同一批关卡，且每关的**实质内容**（关卡号 / 名称 / 尺幅 / 水位 /
+        /// 单位布阵 / 军火 / 高度场摘要 / 烘焙件）与资产清单通道逐字一致——只比 assetName
+        /// 会放过"名字对、内容漂了"的兜底通道。
         /// 没有这条，兜底通道就只在无头环境被间接覆盖，Unity 侧坏了没人知道。
         /// </summary>
         [Test]
         public void Library_ForcedGoldenJson_YieldsSameContentAsCatalog()
         {
-            var catalogNames = new HashSet<string>();
+            var catalogSignatures = new Dictionary<int, string>();
             for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
-                catalogNames.Add(LevelAssetLibrary.Levels[i].assetName);
-            Assert.That(catalogNames, Is.Not.Empty, "资产清单通道读到的关卡集合为空——门禁拒绝空跑");
+            {
+                LevelAssetPayload payload = LevelAssetLibrary.Levels[i];
+                catalogSignatures.Add(payload.levelNumber, LevelSignature(payload));
+            }
+            Assert.That(catalogSignatures, Is.Not.Empty, "资产清单通道读到的关卡集合为空——门禁拒绝空跑");
 
             LevelAssetLibrary.ForceGoldenJsonOnly(true);
             try
             {
                 // 先读一次关卡列表触发懒加载，来源才有意义（刚重置、未加载时来源是 None）。
-                var goldenNames = new HashSet<string>();
+                var goldenSignatures = new Dictionary<int, string>();
                 for (int i = 0; i < LevelAssetLibrary.Levels.Count; i++)
-                    goldenNames.Add(LevelAssetLibrary.Levels[i].assetName);
+                {
+                    LevelAssetPayload payload = LevelAssetLibrary.Levels[i];
+                    goldenSignatures.Add(payload.levelNumber, LevelSignature(payload));
+                }
                 Assert.That(LevelAssetLibrary.LoadedFrom, Is.EqualTo(LevelAssetLibrary.Source.GoldenJson),
                     "强制 golden 通道后来源应变成 golden JSON：" + LevelAssetLibrary.Diagnostic);
-                Assert.That(goldenNames, Is.EquivalentTo(catalogNames),
-                    "golden JSON 的关卡集合应与资产清单一致");
+                Assert.That(goldenSignatures.Keys, Is.EquivalentTo(catalogSignatures.Keys),
+                    "golden JSON 的关卡号集合应与资产清单一致");
+
+                foreach (var pair in catalogSignatures)
+                {
+                    Assert.That(goldenSignatures.TryGetValue(pair.Key, out string golden), Is.True,
+                        "golden JSON 缺关卡 " + pair.Key);
+                    Assert.That(golden, Is.EqualTo(pair.Value),
+                        "关卡 " + pair.Key + " 的 golden 通道内容与资产清单不一致：\n"
+                        + "golden " + golden + "\n资产   " + pair.Value);
+                }
             }
             finally
             {
@@ -198,7 +215,8 @@ namespace PirateCrew.Battle.Tests
         /// 关卡（现存样板关）骨架：关卡号|资产名|显示名|尺幅（米）|waterWorldY
         /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖高度场（实心格数/块高总和/加权摘要）‖烘焙件。
         /// 数值出处：各关设计文档 docs/设计/关卡/NN-*.md。
-        /// 现役关卡的关卡号按升序排列；库里有而冻结表没收录的关卡不要求冻结。
+        /// 现役关卡的关卡号按升序排列；**库里每一关都必须在表内**——新增关卡不登记签名即判红，
+        /// 否则"冻结快照"会随新关加入而悄悄失去覆盖。
         ///
         /// 【为什么高度场仍报"格/块"】资产的岛形地形按采样粒度栅格化后折回**米高度**，
         /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——摘要以块数表达，
@@ -209,16 +227,44 @@ namespace PirateCrew.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redPirate/0/23/23.5/5;redPirate/0/25/23.5/5;redPirate/0/23/26.5/5;redPirateCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
+            // L2 巨宝石金币岛：66×58 大岛，红蓝各 2 人交替布阵；地形为整块宝石台地。
+            "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redPirate/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redPirate/0/28.98172/31.53579/5|air=Dynamite:10|raster=solid957/total11089/digest5261860|pieces=1/gem_mapLevel",
+            // L3 机械标准件示范：52×26 平甲板展示场，红蓝各 2 人对角布阵。
+            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redPirate/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redPirate/0/43.5/15.89/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|raster=solid338/total338/digest57291|pieces=1/mech_demoLevel",
+            // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
+            "4|mech_anim|机械机关展示场|36x28|-0.4||units=redPirate/0/19/15/5;cabinBoy/1/3/3/5;redPirateCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redPirate/0/33/25/5;cabinBoy/1/17/3/5;redPirate/0/7/13/5|air=Dynamite:10|raster=solid252/total252/digest31878|pieces=1/mech_animLevel",
         };
 
         /// <summary>
-        /// 冻结表逐行对账：每一行都必须能在库里找到**同号**关卡，且签名逐字一致。
-        /// 库里有而冻结表没收录的新关不要求冻结——冻结表是封版快照，不是关卡名单。
+        /// 冻结表逐行对账：每一行都必须能在库里找到**同号**关卡，且签名逐字一致；
+        /// 反向要求库里每一关都在表内（覆盖完整，新增关卡必须登记冻结签名）。
         /// </summary>
         [Test]
         public void Levels_MatchFrozenLegacySignature()
         {
             Assert.That(FrozenLevelSignatures.Length, Is.GreaterThan(0), "冻结表为空");
+
+            var frozenNumbers = new HashSet<int>();
+            for (int i = 0; i < FrozenLevelSignatures.Length; i++)
+            {
+                string row = FrozenLevelSignatures[i];
+                int bar = row.IndexOf('|');
+                Assert.That(bar, Is.GreaterThan(0), "冻结表第 " + i + " 行缺关卡号前缀");
+                Assert.That(int.TryParse(row.Substring(0, bar), out int frozenNumber), Is.True,
+                    "冻结表第 " + i + " 行的关卡号不是整数");
+                frozenNumbers.Add(frozenNumber);
+            }
+
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            var uncovered = new List<int>();
+            for (int i = 0; i < levels.Count; i++)
+            {
+                if (!frozenNumbers.Contains(levels[i].levelNumber))
+                    uncovered.Add(levels[i].levelNumber);
+            }
+            Assert.That(uncovered, Is.Empty,
+                "现役关卡未登记冻结签名（新增关卡必须补表）：关卡 " + string.Join("、", uncovered));
+
             for (int i = 0; i < FrozenLevelSignatures.Length; i++)
             {
                 string expected = FrozenLevelSignatures[i];
