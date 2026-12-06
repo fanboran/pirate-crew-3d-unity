@@ -3,8 +3,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 using CheckersBrawl.UI.Controls;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// Stick 按钮族公共基类——把 <see cref="SketchButton"/> / <see cref="SketchButtonSet"/> /

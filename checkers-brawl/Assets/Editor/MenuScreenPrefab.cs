@@ -4,6 +4,7 @@ using CheckersBrawl.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {

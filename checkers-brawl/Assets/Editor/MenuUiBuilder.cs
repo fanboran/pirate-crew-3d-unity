@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using CheckersBrawl.UI;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEditor;
 using UnityEngine;

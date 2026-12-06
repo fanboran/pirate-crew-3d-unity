@@ -1,4 +1,6 @@
 using CheckersBrawl.Data;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Levels
 {

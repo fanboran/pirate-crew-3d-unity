@@ -12,6 +12,7 @@ using PixelartPilotScene = CheckersBrawl.Rendering.Pixelart.PixelartPilotScene;
 using PixelartLevelScene = CheckersBrawl.Rendering.Pixelart.PixelartLevelScene;
 using PixelartLevelView = CheckersBrawl.Rendering.Pixelart.PixelartLevelScene.View;
 using MaterialProps = CheckersBrawl.Rendering.RenderGlobals.MaterialProps;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.ArtReview
 {
@@ -165,7 +166,7 @@ namespace CheckersBrawl.ArtReview
             outDir = Path.GetFullPath(outDir);
 
             if (CommandLineOptions.TryGetInt(ToolFlags.ArtReviewLevel, out int levelArg)
-                && global::CheckersBrawl.Data.LevelAssetLibrary.TryGetLevel(levelArg, out _))
+                && global::CheckersBrawl.Data.Levels.LevelAssetLibrary.TryGetLevel(levelArg, out _))
             {
                 ArtReviewCaptureOverride.LevelNumber = levelArg;
             }
@@ -445,7 +446,7 @@ namespace CheckersBrawl.ArtReview
             if (levelMode && PixelartLevelViewCache.Kind != PixelartLevelScene.Kind.ArtPilot)
             {
                 expectedCrews = 0;
-                if (global::CheckersBrawl.Data.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))
+                if (global::CheckersBrawl.Data.Levels.LevelAssetLibrary.TryGetLevel(PixelartLevel, out var payload))
                     expectedCrews = payload.units.Count;
                 if (expectedCrews == 0)
                     expectedCrews = -1;   // 两边都读不到时用 -1：日志会写"期望 -1 个"，一眼看出是读取问题

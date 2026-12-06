@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 单场战斗（非世界图）的关卡资产：出战名单 / luck / 武器池 / 逻辑高度场 / 场景外观件摆位。

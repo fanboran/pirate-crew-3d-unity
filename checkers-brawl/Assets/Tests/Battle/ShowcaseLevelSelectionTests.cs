@@ -4,6 +4,7 @@ using NUnit.Framework;
 using CheckersBrawl.ArtReview;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Data;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Tests
 {

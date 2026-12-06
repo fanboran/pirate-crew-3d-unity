@@ -1,8 +1,9 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// Aseprite theme <c>&lt;style id="buttonset_item"&gt;</c> 复刻：**对话框内的选项块**。

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {
@@ -531,7 +532,7 @@ namespace CheckersBrawl.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "UI/Debug/WidgetGalleryPanel.cs",
+                Path = "UI/DebugUi/WidgetGalleryPanel.cs",
                 Token = "window.Find",
                 LineAtRegistration = 253,
                 Kind = Kind.Tool,

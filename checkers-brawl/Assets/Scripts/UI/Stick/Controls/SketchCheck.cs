@@ -1,8 +1,9 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// 复选/单选控件（theme.xml check_box / radio_button 复刻）。

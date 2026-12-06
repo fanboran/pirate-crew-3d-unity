@@ -3,6 +3,7 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {
@@ -60,7 +61,7 @@ namespace CheckersBrawl.EditorTools
         /// <summary>TMP Settings 资产（TMP Essential Resources 的落点）。</summary>
         const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
-        /// <summary>TMP 默认字体取的档：正文档（<see cref="CheckersBrawl.UI.UiSkin.Font.Body"/> 的原生档）。</summary>
+        /// <summary>TMP 默认字体取的档：正文档（<see cref="CheckersBrawl.UI.Skin.UiSkin.Font.Body"/> 的原生档）。</summary>
         const string TmpDefaultTierFileName = "FusionPixel12";
 
         /// <summary>一个待生成字体的参数集合。</summary>
@@ -306,7 +307,7 @@ namespace CheckersBrawl.EditorTools
 
         /// <summary>
         /// 把四份字体资产各复制一份进 <c>Assets/Resources/Fonts/</c>：播放器运行时
-        /// （<see cref="CheckersBrawl.UI.UiKit.ResolvePixelFont"/>，运行时文本的选档出口）
+        /// （<see cref="CheckersBrawl.UI.Skin.UiKit.ResolvePixelFont"/>，运行时文本的选档出口）
         /// 只能经 Resources 加载，Art 路径在包内不可寻址。子资产（图集/材质）随
         /// CopyAsset 一并复制；源 ttf 引用保留，Dynamic 模式在包内仍可按需光栅化新字形。
         /// 幂等：副本存在则先删再拷，保证与 Art 版同步。

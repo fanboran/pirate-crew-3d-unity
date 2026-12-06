@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 关卡资产的 **golden JSON** 读写器（纯 C#，无 Unity API；编辑器与无头验证台同一份实现）。

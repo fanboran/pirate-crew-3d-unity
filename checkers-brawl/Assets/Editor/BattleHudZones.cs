@@ -1,4 +1,5 @@
 using CheckersBrawl.UI;   // 仅 XML 注释：<see cref="UiSkin.Px.ButtonWidth"/>
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {

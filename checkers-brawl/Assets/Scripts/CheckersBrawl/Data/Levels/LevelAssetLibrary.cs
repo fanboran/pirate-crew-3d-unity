@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 关卡资产库——运行时/工具读取关卡数据的**唯一入口**。两条来源，一个视图：

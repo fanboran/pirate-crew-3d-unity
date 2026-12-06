@@ -3,6 +3,7 @@ using CheckersBrawl.Rendering.Pixelart;
 using UnityEngine;
 using UnityEngine.Rendering;
 using MaterialProps = CheckersBrawl.Rendering.RenderGlobals.MaterialProps;
+using CheckersBrawl.Battle.Terrain;
 
 namespace CheckersBrawl.Battle
 {

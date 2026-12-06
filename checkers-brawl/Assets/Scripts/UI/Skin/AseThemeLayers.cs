@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using CheckersBrawl.Core;
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// Aseprite 控件状态位（<c>ui::Style::Layer</c> flags，<c>src/ui/style.h:46</c>）。

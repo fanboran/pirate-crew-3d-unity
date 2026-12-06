@@ -2,8 +2,9 @@ using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// Aseprite dark 按钮皮——theme &lt;style id="button"&gt;（theme.xml:608-620）

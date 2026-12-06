@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Xml.Linq;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

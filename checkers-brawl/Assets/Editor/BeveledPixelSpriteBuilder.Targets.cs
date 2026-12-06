@@ -5,9 +5,10 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
-using Tone = CheckersBrawl.UI.PixelTone;
-using Piece = CheckersBrawl.UI.PixelPiece;
-using State = CheckersBrawl.UI.PixelState;
+using Tone = CheckersBrawl.UI.Skin.PixelTone;
+using Piece = CheckersBrawl.UI.Skin.PixelPiece;
+using State = CheckersBrawl.UI.Skin.PixelState;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {

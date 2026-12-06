@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using CheckersBrawl.Battle.Terrain;
 
 namespace CheckersBrawl.Battle.Tests
 {

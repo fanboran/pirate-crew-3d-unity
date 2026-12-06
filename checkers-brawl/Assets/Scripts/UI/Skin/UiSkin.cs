@@ -1,7 +1,7 @@
 using CheckersBrawl.Data;
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// UI 设计 Token 真值源（字号 / 几何 / 内容语义色 / 队色）。

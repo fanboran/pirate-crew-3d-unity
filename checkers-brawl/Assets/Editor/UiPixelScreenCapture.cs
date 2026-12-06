@@ -341,7 +341,7 @@ namespace CheckersBrawl.EditorTools
         static int CountActiveOptionSets()
         {
             int n = 0;
-            foreach (var s in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.SketchButtonSet>(
+            foreach (var s in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.Controls.SketchButtonSet>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (s.Active)
                     n++;
@@ -570,7 +570,7 @@ namespace CheckersBrawl.EditorTools
                         TryHover(FindActive("Item0"));             // 负样本：list_item 无 mouse 层，不应亮
                         TryHover(FindActive("Btn_悬停看气泡 →"));  // 气泡样本：0.5s 后蓝底 tooltip 应弹出
                         Transform sliderT = FindActive("Slider");
-                        var slider = sliderT != null ? sliderT.GetComponent<global::CheckersBrawl.UI.Stick.SketchSlider>() : null;
+                        var slider = sliderT != null ? sliderT.GetComponent<global::CheckersBrawl.UI.Stick.Controls.SketchSlider>() : null;
                         if (slider != null)
                             slider.Value = 35;                     // SketchSlider 整数取值
                         Transform menuLaunch = FindActive("Open_Aseprite 菜单栏");

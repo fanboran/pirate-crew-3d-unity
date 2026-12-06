@@ -1,4 +1,4 @@
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// Aseprite dark 主题的**布局令牌**（theme.xml <c>&lt;dimensions&gt;</c> + <c>&lt;styles&gt;</c> 段的

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 关卡数据资产的**唯一形状**（纯 C# 可序列化载荷）。三种渲染共用同一份字段名：

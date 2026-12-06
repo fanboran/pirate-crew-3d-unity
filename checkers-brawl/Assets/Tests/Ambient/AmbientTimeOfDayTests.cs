@@ -3,6 +3,7 @@ using NUnit.Framework;
 using CheckersBrawl.Data;
 using CheckersBrawl.UI;
 using UnityEngine;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Ambient.Tests
 {

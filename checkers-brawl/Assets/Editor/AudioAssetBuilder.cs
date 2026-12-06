@@ -6,7 +6,7 @@ using System.Text;
 using CheckersBrawl.Audio;
 using CheckersBrawl.Audio.Synth;
 using CheckersBrawl.Core;
-using Event = CheckersBrawl.Core.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
+using Event = CheckersBrawl.Events.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
 using UnityEditor;
 using UnityEngine;
 

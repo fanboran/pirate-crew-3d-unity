@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI.Controls
 {

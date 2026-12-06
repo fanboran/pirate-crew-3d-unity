@@ -7,7 +7,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using CheckersBrawl.EditorTools.Art;
-using Tone = CheckersBrawl.UI.PixelTone;
+using Tone = CheckersBrawl.UI.Skin.PixelTone;
 
 namespace CheckersBrawl.EditorTools
 {

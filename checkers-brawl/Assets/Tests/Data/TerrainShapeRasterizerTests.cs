@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using CheckersBrawl.Data;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Tests
 {

@@ -1,10 +1,11 @@
 using CheckersBrawl.Campaign;
 using CheckersBrawl.Settings;
 using CheckersBrawl.UI.Controls;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI
 {
@@ -602,9 +603,9 @@ namespace CheckersBrawl.UI
             return result;
         }
 
-        /// <summary>建一行「字段名 + 音量滑条」：走 <see cref="Stick.SketchSlider"/>
+        /// <summary>建一行「字段名 + 音量滑条」：走 <see cref="Stick.Controls.SketchSlider"/>
         /// （Aseprite slider.cpp 逐函数移植——槽件/双色分区文本/命中盒由
-        /// <see cref="Stick.SketchSlider.Create"/> 内置）。音量按 0..100 整数
+        /// <see cref="Stick.Controls.SketchSlider.Create"/> 内置）。音量按 0..100 整数
         /// 取值（源口径），文案经 valueToText 带百分号；几何：右缘内缩 8、槽 186×16。</summary>
         static SketchSlider BuildVolumeRow(Transform rows, int index, string field, TMP_FontAsset hand)
         {

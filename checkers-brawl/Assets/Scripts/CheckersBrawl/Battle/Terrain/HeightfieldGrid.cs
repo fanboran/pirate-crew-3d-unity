@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CheckersBrawl.Battle
+namespace CheckersBrawl.Battle.Terrain
 {
     /// <summary>
     /// 静态高度场网格（纯 C#，不引用 MonoBehaviour / GameObject，可在无头验证台断言）。

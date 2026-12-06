@@ -1,8 +1,9 @@
 using CheckersBrawl.Audio;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI
 {

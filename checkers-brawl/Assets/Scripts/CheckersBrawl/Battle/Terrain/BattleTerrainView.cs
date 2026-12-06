@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace CheckersBrawl.Battle
+namespace CheckersBrawl.Battle.Terrain
 {
     /// <summary>
     /// 地形碰撞层的场景视图（MonoBehaviour 薄壳）：把纯 C# 的 <see cref="HeightfieldGrid"/>

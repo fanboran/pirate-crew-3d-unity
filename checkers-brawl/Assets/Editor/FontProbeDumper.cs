@@ -75,13 +75,13 @@ namespace CheckersBrawl.EditorTools
                 + $" defaultQuality={CheckersBrawl.Settings.VideoSettingsStore.DefaultQuality}"
                 + $" defaultFullscreen={CheckersBrawl.Settings.VideoSettingsStore.DefaultFullscreen}"
                 + $" audioAvailable={CheckersBrawl.Audio.AudioService.IsAvailable}");
-            foreach (var set in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.SketchButtonSet>(
+            foreach (var set in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.Controls.SketchButtonSet>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
                 lines.Add($"buttonset [{HierarchyPath(set.transform)}] active={set.Active}"
                     + $" sprite={(set.targetGraphic is UnityEngine.UI.Image im && im.sprite != null ? im.sprite.name : "无")}"
                     + $" interactable={set.interactable} enabled={set.enabled}"
                     + $" activeInHierarchy={set.gameObject.activeInHierarchy}");
-            foreach (var check in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.SketchCheck>(
+            foreach (var check in UnityEngine.Object.FindObjectsByType<CheckersBrawl.UI.Stick.Controls.SketchCheck>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
                 lines.Add($"check [{HierarchyPath(check.transform)}] isOn={check.IsOn}"
                     + $" icon={(check.Icon != null && check.Icon.sprite != null ? check.Icon.sprite.name : "无")}");

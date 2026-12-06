@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using CheckersBrawl.Data;
 using UnityEngine;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Levels
 {

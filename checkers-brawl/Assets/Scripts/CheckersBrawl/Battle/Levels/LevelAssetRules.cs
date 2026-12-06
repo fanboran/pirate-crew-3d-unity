@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CheckersBrawl.Data;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Levels
 {

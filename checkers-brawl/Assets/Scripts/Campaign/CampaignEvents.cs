@@ -1,4 +1,5 @@
 using CheckersBrawl.Core;
+using CheckersBrawl.Events;
 
 namespace CheckersBrawl.Campaign
 {

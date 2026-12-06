@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 关卡资产 → **Unity `.asset` YAML** 的确定性写出器（纯字符串拼装，不用 Unity API）。

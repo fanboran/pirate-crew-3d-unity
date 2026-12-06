@@ -6,7 +6,8 @@ using CheckersBrawl.Core;
 using UnityEngine;
 using UnityEngine.TestTools;
 // 被测类型 Event 与 UnityEngine.Event 同名：本文件的裸 Event 一律指被测类型（LogAssert 需要上面的 using）。
-using Event = CheckersBrawl.Core.Event;
+using Event = CheckersBrawl.Events.Event;
+using CheckersBrawl.Events;
 
 namespace CheckersBrawl.Tests
 {

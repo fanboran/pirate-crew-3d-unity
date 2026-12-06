@@ -3,6 +3,7 @@ using System.IO;
 using CheckersBrawl.Data;
 using UnityEditor;
 using UnityEngine;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.EditorTools
 {

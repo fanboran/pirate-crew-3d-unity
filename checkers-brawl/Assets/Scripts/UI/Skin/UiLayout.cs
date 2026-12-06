@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>流式容器的内边距（四边独立，单位 = 设计格）。</summary>
     public struct UiPadding

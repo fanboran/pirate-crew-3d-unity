@@ -2,6 +2,7 @@ using System.IO;
 using CheckersBrawl.UI;
 using UnityEditor;
 using UnityEngine;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {

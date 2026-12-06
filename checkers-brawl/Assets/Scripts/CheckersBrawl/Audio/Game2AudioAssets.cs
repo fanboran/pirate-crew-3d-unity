@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
+using CheckersBrawl.Events;
 
 namespace CheckersBrawl.Audio
 {
