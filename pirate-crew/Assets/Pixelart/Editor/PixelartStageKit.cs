@@ -311,7 +311,7 @@ namespace PirateCrew.EditorTools
             // 投影模式由调用方定，强度沿用默认 0.65；偏置是本路径的大平面口径（0.06/0.65）。
             SceneSunProfile.ApplyShadows(sun, castShadows ? LightShadows.Hard : LightShadows.None,
                 SceneSunProfile.ShadowStrength, 0.06f, 0.65f);
-            RenderSettings.sun = sun;
+            SceneSunProfile.RegisterSun(sun);
 
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = PixelartSceneContract.AmbientColor;
