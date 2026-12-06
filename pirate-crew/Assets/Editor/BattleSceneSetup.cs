@@ -900,22 +900,14 @@ namespace PirateCrew.EditorTools
             // 本体色：默认中性米白；运行时由 UnitOutlineBinder 按队伍用 MPB 覆盖。
             material.SetColor(MaterialProps.BaseColor, new Color(0.85f, 0.82f, 0.70f, 1f));
 
-            // 描边：兜底色（state 0）alpha = 0 → 不可见；hover 淡白细线；selected 青色粗虚线。
+            // 描边：基础色（alpha = 0 → 本材质画不出线；单位轮廓由 PostLine 屏后描边负责）。
             material.SetColor("_OutlineColor", new Color(0.286f, 0.851f, 0.839f, 0f));
-            material.SetColor("_OutlineColorHover", new Color(1f, 1f, 1f, 0.22f));
-            material.SetColor("_OutlineColorSelected", new Color(0.286f, 0.851f, 0.839f, 0.949f));
 
             material.SetFloat("_OutlineWidth", 0.006f);
-            material.SetFloat("_OutlineWidthHover", 0.0042f);
-            material.SetFloat("_OutlineWidthSelected", 0.010f);
 
             material.SetFloat("_OutlineAlpha", 1f);
             material.SetFloat("_OutlineExpandMode", 0f);              // 0 = 屏幕空间恒定粗细
             material.SetFloat("_OutlineDistanceAttenuation", 0.4f);   // 默认 0.4
-            material.SetFloat("_DashSpeed", 5f);
-            // 与 CrewVisualPrefabBuilder.DashFrequencySelected 同步（150：
-            // OFF 带短于最小部件，防"整件落在 OFF 带"的描边假阴性；推导见该常量注释）。
-            material.SetFloat("_DashFrequency", 150f);
             material.SetFloat("_DebugMode", 0f);
 
             AssetDatabase.CreateAsset(material, OutlineMaterialPath);

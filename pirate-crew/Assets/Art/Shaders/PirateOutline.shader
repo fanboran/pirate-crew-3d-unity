@@ -2,13 +2,9 @@
 // PirateOutline.shader —— 跳棋乱斗 / 反壳描边（现在只给 PirateBase 的备用立方体壳用；
 // 单位走 PostLine 屏后描边，不读本 shader）
 //
-// 【设计参照】三条并行描边路径，按状态选用：
-//   - 悬停：inverted hull（复制一圈网格 + 法线外扩 + 只画背面）
-//   - 选中：inverted hull + 屏幕空间流动虚线
-//   - 基础描边：近处增粗
-//   实测选中的 inverted hull 版**未启用**，选中实际走全屏后处理。
-//   描边取材质上的 _OutlineColor / _OutlineWidth；hover/selected 两套色宽保存在存量材质上，
-//   不参与取色。
+// 【设计参照】inverted hull（复制一圈网格 + 法线外扩 + 只画背面）：描边取材质上的
+//   _OutlineColor / _OutlineWidth，距离衰减由 _OutlineDistanceAttenuation 控制。
+//   单位选中反馈不在这里——选中走 PostLine 屏后描边，本 shader 只保留基础描边。
 //
 // 【实现路径】inverted hull（法线外扩 + 只画背面）：
 //   第 1 个 Pass（Base）  ：正常画本体。**URP PBR**（BRDF + 主光阴影 + SH 环境光 + 雾）。
@@ -27,21 +23,14 @@
 //   取 SRPDefaultUnlit / UniversalForward / UniversalForwardOnly；阴影通道取 ShadowCaster；
 //   深度通道取 DepthOnly）。任何"再加一个与既有 Pass 同 LightMode 的 Pass"都会被静默丢弃，
 //   详见第 2 个 Pass 上方的注释。
-//   hover 与 selected 的差异（逐条对应）：
-//     | 维度     | hover                              | selected                          |
-//     | 颜色     | 淡白 a≈0.22                        | 青色 #49d9d6 a≈0.949              |
-//     | 粗细     | 细（_OutlineWidthHover=0.0025）     | 粗（_OutlineWidthSelected=0.006） |
-//     | 线型     | 实线                               | 屏幕空间流动虚线（sin 相位）        |
-//     | 语义     | "可选中"提示                        | "已选中"                          |
-//   hover/selected 都做了"距离衰减"（pow(clip.w, 1-attenuation)），
-//   使远处线条变细、近处不变，避免远处单位糊成一片；本 shader 保留该参数。
+//   距离衰减（pow(clip.w, 1-attenuation)）使远处线条变细、近处不变，避免远处单位糊成一片。
 //
 // 【_DebugMode 分档】图形学调试截图规范要求 shader 内含 debug_mode 拆分管线步骤。
 //   // [DEBUG] 档位语义（每一档的预期画面写在各 Pass 对应分支处）：
 //     0  关闭调试 = 正常合成（本体 + 描边）
 //     1  只显示本体不描边
 //     2  只显示法线外扩结果（品红实色壳）
-//     3  只显示描边掩码（单色剪影，无虚线）
+//     3  只显示描边掩码（单色剪影）
 //     4  显示深度/法线原始数据（本体换成法线 RGB + 视空间深度）
 //     5  显示本体细节色斑系数（灰 0.5 = 无起伏；判据"200×200 窗 std > 0.02"）
 //
@@ -50,8 +39,7 @@
 //   每个材质组是一整片单色平面。本 shader 加一组**默认关闭**的可选细节贴图：
 //     _DetailNoiseMap（albedo 乘性微色斑，线性均值 0.5）+ _DetailNoiseScale（世界 XZ UV 尺度）
 //     + _DetailNoiseStrength（强度，默认 0）＋ _DetailBumpMap/_DetailBumpScale（细节法线，默认 0）。
-//   贴图是**程序化资产**（算法唯一来源 Assets/Editor/MaterialNoiseBuilder.cs，512² 域名扭曲 fBm），
-//   不是外部贴图 —— 与本工程 0 外部贴图的纪律一致。
+//   贴图由使用方按材质族自备（本仓库未入库）；不给贴图时强度保持 0，画面与没有这组属性时一致。
 //   【默认 0 的硬要求】单位材质（PirateOutlineUnit.mat，走 MPB 写 _BaseColor）与其他未赋值的
 //   材质必须保持原样；且 2D 属性未赋值时 Unity 会回落内置贴图（"gray" 在 Linear
 //   下不是 0.5），所以强度默认 0 是唯一安全的关闭口径。
@@ -61,9 +49,8 @@
 //
 // 【为什么用 uniform 分支而不是 multi_compile 关键字】
 //   _DebugMode 只在人工调试时改，且 5 档分支都是极短片段着色器分支，现代 GPU 上
-//   动态分支代价可忽略；用关键字会为每个 Pass 生成 5 个变体（加上 hover/selected
-//   若也用关键字则变体再翻倍），并且采集脚本每次切档都要 SetKeyword 管理全局关键字
-//   状态，容易残留。故调试档与状态**全部走 uniform**。
+//   动态分支代价可忽略；用关键字会为每个 Pass 生成 5 个变体，并且采集脚本每次切档都要
+//   SetKeyword 管理全局关键字状态，容易残留。故调试档**全部走 uniform**。
 //   （唯一代价：无法在 build 里彻底剔除调试分支；调试分支只有几行，可接受。）
 //   【写实化后的例外】Base Pass 为了接收主光阴影/雾，拥有 3 组 multi_compile
 //   （_MAIN_LIGHT_SHADOWS / _SHADOWS_SOFT / _FOG），这是光照本身需要的变体；
@@ -109,10 +96,10 @@ Shader "PirateCrew/PirateOutline"
         _Metallic               ("本体金属度", Range(0.0, 1.0)) = 0.0
         _Smoothness             ("本体光滑度", Range(0.0, 1.0)) = 0.35
 
-        // ---- 本体细节噪声（Scene_* 道具族用；程序化资产，算法唯一来源 = Assets/Editor/MaterialNoiseBuilder.cs）----
+        // ---- 本体细节噪声（Scene_* 道具族用；贴图可选，未赋值时强度 0 = 关闭）----
         // 【为什么 Scene_* 族需要它】道具按材质组合并成**大网格**（1 组 = 1 DrawCall），
         //   这些网格只有 position+normal、**没有 UV**，本体又只有一个 _BaseColor → 每个材质组是一整片
-        //   单色平面（观感"廉价"的主因）。这里给本体加一层**世界空间 XZ 采样**的程序化噪声：
+        //   单色平面（观感"廉价"的主因）。这里给本体加一层**世界空间 XZ 采样**的可选噪声：
         //   色斑（乘性、均值保持）+ 细节法线，把"大色块"变成"有介质感的表面"。
         // 【默认 0 = 未赋值材质保持原样（硬要求）】单位材质（PirateOutlineUnit.mat）与任何
         //   未显式赋值的材质必须保持原样；且 2D 属性未赋值时 Unity 会回落到内置贴图，其线性值不可预期
@@ -128,15 +115,10 @@ Shader "PirateCrew/PirateOutline"
         [NoScaleOffset] _DetailBumpMap ("本体细节法线图（切空间；重定向到世界 XZ 基）", 2D) = "bump" {}
         _DetailBumpScale    ("本体细节法线强度（0=关闭）", Range(0.0, 2.0)) = 0.0
 
-        // ---- 描边：三套色 + 三套宽 ----
-        // _OutlineColor 是描边实际取用的颜色；hover/selected 两套色为存量材质保留。
+        // ---- 描边：色 + 宽 ----
         _OutlineColor           ("描边色", Color) = (0.286, 0.851, 0.839, 0.949)
-        _OutlineColorHover      ("悬停描边色", Color) = (1.0, 1.0, 1.0, 0.22)
-        _OutlineColorSelected   ("选中描边色 #49d9d6", Color) = (0.286, 0.851, 0.839, 0.949)
 
-        _OutlineWidth           ("描边宽度[状态兜底]", Range(0.0, 0.05)) = 0.006
-        _OutlineWidthHover      ("悬停描边宽度", Range(0.0, 0.05)) = 0.0025
-        _OutlineWidthSelected   ("选中描边宽度", Range(0.0, 0.05)) = 0.006
+        _OutlineWidth           ("描边宽度", Range(0.0, 0.05)) = 0.006
 
         _OutlineAlpha           ("描边整体透明度（叠加乘算）", Range(0.0, 1.0)) = 1.0
 
@@ -147,10 +129,6 @@ Shader "PirateCrew/PirateOutline"
         _OutlineExpandMode      ("外扩模式 0=屏幕空间恒定 1=世界空间法线", Range(0.0, 1.0)) = 0.0
         // 距离衰减：0=恒定粗细，1=远处显著变细（默认 0.4）
         _OutlineDistanceAttenuation ("距离衰减 0=恒定 1=远处显著变细", Range(0.0, 1.0)) = 0.4
-
-        // ---- 选中虚线 ----
-        _DashSpeed              ("虚线流动速度", Range(0.0, 20.0)) = 5.0
-        _DashFrequency          ("虚线密度", Range(1.0, 200.0)) = 50.0
 
         // ---- 调试（AGENTS.md 图形学调试截图规范）----
         // 0 正常 / 1 只本体 / 2 只外扩壳 / 3 只描边掩码 / 4 深度法线原始数据 / 5 本体细节贴图系数
@@ -229,16 +207,10 @@ Shader "PirateCrew/PirateOutline"
                 float  _DetailNoiseStrength;
                 float  _DetailBumpScale;
                 float4 _OutlineColor;
-                float4 _OutlineColorHover;
-                float4 _OutlineColorSelected;
                 float  _OutlineWidth;
-                float  _OutlineWidthHover;
-                float  _OutlineWidthSelected;
                 float  _OutlineAlpha;
                 float  _OutlineExpandMode;
                 float  _OutlineDistanceAttenuation;
-                float  _DashSpeed;
-                float  _DashFrequency;
                 float  _DebugMode;
             CBUFFER_END
 
@@ -337,8 +309,7 @@ Shader "PirateCrew/PirateOutline"
                 //         远影族（Silhouette/Cloud/SailFar，走 URP/Unlit）与 Flag/Metal 为纯 0.5 死平
                 //         —— 它们刻意不给细节噪声（雾里/金属不需要）。
                 //   判据：道具表面 200×200 窗灰度 std > 0.02（8bit 约 5）。
-                //   若死平 → _DetailNoiseStrength=0，或贴图未生成（先跑
-                //   PirateCrew/渲染/生成程序化材质噪声贴图）。
+                //   若死平 → _DetailNoiseStrength=0，或材质没有给 _DetailNoiseMap。
                 if (_DebugMode > 4.5)
                 {
                     half detGray = saturate(dot(detailAlb * 2.0h, half3(0.2126h, 0.7152h, 0.0722h)) * 0.5h);
@@ -405,7 +376,7 @@ Shader "PirateCrew/PirateOutline"
             Tags { "LightMode" = "SRPDefaultUnlit" }
 
             Cull Front          // 只画背面：外扩后背面绕到轮廓外侧，形成一圈描边
-            ZWrite Off          // 描边是叠加层，不写深度（hover 半透明时必须）
+            ZWrite Off          // 描边是叠加层，不写深度
             ZTest LEqual        // 被本体/其他物体挡住的部分自动剔除
 
             Blend SrcAlpha OneMinusSrcAlpha
@@ -426,16 +397,10 @@ Shader "PirateCrew/PirateOutline"
                 float  _DetailNoiseStrength;
                 float  _DetailBumpScale;
                 float4 _OutlineColor;
-                float4 _OutlineColorHover;
-                float4 _OutlineColorSelected;
                 float  _OutlineWidth;
-                float  _OutlineWidthHover;
-                float  _OutlineWidthSelected;
                 float  _OutlineAlpha;
                 float  _OutlineExpandMode;
                 float  _OutlineDistanceAttenuation;
-                float  _DashSpeed;
-                float  _DashFrequency;
                 float  _DebugMode;
             CBUFFER_END
 
@@ -448,12 +413,10 @@ Shader "PirateCrew/PirateOutline"
             struct VaryingsOutline
             {
                 float4 positionCS : SV_POSITION;
-                float4 color      : TEXCOORD0; // rgb = 描边色, a = 该状态基础透明度
-                float2 screenNDC  : TEXCOORD1; // 用于选中虚线的屏幕空间相位
-                float  dashed     : TEXCOORD2; // 1 = 走虚线（选中），0 = 实线
+                float4 color      : TEXCOORD0; // rgb = 描边色, a = 基础透明度
             };
 
-            // 描边取材质上的兜底色 / 宽；hover/selected 两套属性仍保留在材质上，不参与取色。
+            // 描边取材质上的色 / 宽。
             float4 GetOutlineColor()
             {
                 return _OutlineColor;
@@ -501,14 +464,9 @@ Shader "PirateCrew/PirateOutline"
 
                 OUT.positionCS = positionCS;
 
-                // 屏幕空间虚线相位用 NDC（不随 3D 形体变形，screen_pos = clip.xy / clip.w）。
-                float w = max(positionCS.w, 1e-3);
-                OUT.screenNDC = positionCS.xy / w;
-
                 float4 color = GetOutlineColor();
                 color.a *= _OutlineAlpha;
                 OUT.color  = color;
-                OUT.dashed = 0.0;   // 描边恒实线。
                 return OUT;
             }
 
@@ -525,32 +483,24 @@ Shader "PirateCrew/PirateOutline"
                     discard;
 
                 // [DEBUG] 档 2：只显示法线外扩结果 —— 品红实色壳。
-                //   预期画面：本体消失，物体轮廓发胖一圈、纯品红、无描边颜色/无虚线。
+                //   预期画面：本体消失，物体轮廓发胖一圈、纯品红、无描边颜色。
                 //   常见异常：发胖过量 -> _OutlineWidth 太大；
                 //             壳上有破洞/裂缝 -> 模型法线被压平或顶点色硬边。
                 if (_DebugMode > 1.5 && _DebugMode < 2.5)
                     return half4(1.0, 0.0, 1.0, 1.0);
 
-                // [DEBUG] 档 3：只显示描边掩码 —— 单色剪影，忽略虚线、忽略 hover 半透明。
-                //   预期画面：一圈不透明、无流动的纯青色轮廓（像给物体描了实线）。
+                // [DEBUG] 档 3：只显示描边掩码 —— 单色剪影。
+                //   预期画面：一圈不透明、纯青色的轮廓（像给物体描了实线）。
                 //   常见异常：轮廓断断续续 -> 模型是硬边/法线不连续；
                 //             完全没有轮廓 -> Cull Front 写反了（改成 Cull Back 试试）或
                 //             材质渲染队列被物体自身深度覆盖。
                 if (_DebugMode > 2.5 && _DebugMode < 3.5)
-                    return half4(_OutlineColorSelected.rgb, 1.0);
+                    return half4(_OutlineColor.rgb, 1.0);
 
-                // 正常档 0：实线 / 虚线（选中）。
+                // 正常档 0：实线。
                 float alpha = IN.color.a;
-                if (IN.dashed > 0.5)
-                {
-                    // 屏幕空间流动虚线：
-                    // phase = screen_pos.y * dash_frequency + TIME * dash_speed。
-                    float phase = IN.screenNDC.y * _DashFrequency + _Time.y * _DashSpeed;
-                    float dash  = smoothstep(-0.15, 0.15, sin(phase));
-                    alpha *= dash;
-                }
 
-                // 虚线被 sin 压到 0 的片段直接丢弃，避免叠加层上的极淡残影。
+                // 极淡碎片直接丢弃，避免叠加层上的残影。
                 if (alpha < 0.002)
                     discard;
 
