@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Core;
+using PirateCrew.EditorTools;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 // 类型别名：本文件多处要用试点场景的取景常量（俯角/可见米数/机位方向），
@@ -25,13 +27,14 @@ namespace PirateCrew.ArtReview
     /// 【零侵入】不带参数启动（正常游玩/测试）时本组件在 Awake 即自毁，无任何开销。
     /// 查找场景节点用的是根对象逐层按名匹配（仅本调试组件允许，运行时代码仍禁 GameObject.Find）。
     ///
-    /// 【机位镜像铁律】<see cref="BuildShots"/> 是编辑器侧 <c>PlayerArtCapture</c> 的机位清单
-    /// （Editor 程序集不能被运行时引用），**逐机位手抄**自 <c>Assets/Editor/ArtReviewShots.cs</c>。
-    /// 改任一侧的 Offset / Fov / 瞄准点 / 顺序，都必须同步另一侧，否则出厂机位与编辑器评审图会对不上。
+    /// 【机位单一真源】<see cref="BuildShots"/> 的经典评审机位全部取自
+    /// <c>PirateCrew.EditorTools.ArtReviewShots</c>（运行时程序集；编辑器侧 ArtReviewCapture 读同一份表）。
+    /// 播放器只追加 HUD 演示与特写等本地机位，Offset / Fov / 顺序以共享表为唯一来源。
     /// </summary>
     public sealed class PlayerArtCapture : MonoBehaviour
     {
-        struct Shot
+        /// <summary>单张出图的相机参数（纯值；<see cref="BuildSharedShots"/> 的返回类型供契约测试读取）。</summary>
+        public struct Shot
         {
             public string Name;
             public bool HudVisible;
@@ -70,7 +73,7 @@ namespace PirateCrew.ArtReview
 
         /// <summary>
         /// battle-45/hud-fullscreen 瞄准点的高度（世界 Y）。地面顶面 y=0，单位身高约 1.5–2，
-        /// 瞄 1.2 落在胸口高度；必须与 `ArtReviewShots.cs` 的 LookAtOffset.y 一致。
+        /// 瞄 1.2 落在胸口高度；必须与共享表 `ArtReviewShots` 的 LookAtOffset.y 一致。
         /// </summary>
         const float TeamMidAimHeight = 1.2f;
 
@@ -762,6 +765,43 @@ namespace PirateCrew.ArtReview
             _focusTeam = null;
         }
 
+        /// <summary>共享机位解析结果：位置、瞄准点与视场角（不含朝向计算，便于无头契约测试）。</summary>
+        public struct SharedShot
+        {
+            public string Name;
+            public bool HudVisible;
+            public Vector3 Position;
+            public Vector3 LookTarget;
+            public float Fov;
+        }
+
+        /// <summary>
+        /// 共享机位表 → 播放器机位（纯 C#，不读场景；<see cref="BuildShots"/> 与契约测试同一入口）。
+        /// 只返回不依赖运行时选中单位的机位；<c>unit-closeup</c> 由 <see cref="BuildShots"/> 在选中后追加。
+        /// </summary>
+        public static SharedShot[] BuildSharedShots(Vector3 arenaCenter, Vector3 teamSpawnMidpoint)
+        {
+            var shots = new List<SharedShot>();
+            foreach (ArtReviewShot preset in ArtReviewShots.Enabled())
+            {
+                if (preset.Pivot == ArtReviewPivot.SelectedUnit)
+                    continue; // 特写依赖运行时单位，由调用方在选中后追加
+
+                Vector3 pivot = preset.Pivot == ArtReviewPivot.WorldOrigin ? Vector3.zero : arenaCenter;
+                shots.Add(new SharedShot
+                {
+                    Name = preset.Slug,
+                    HudVisible = preset.ShowHud,
+                    Position = pivot + preset.Offset,
+                    LookTarget = preset.AimAtTeamSpawnMidpoint
+                        ? teamSpawnMidpoint
+                        : pivot + preset.LookAtOffset,
+                    Fov = preset.Fov,
+                });
+            }
+            return shots.ToArray();
+        }
+
         Shot[] BuildShots()
         {
             Vector3 c = _arenaCenter;
@@ -770,24 +810,18 @@ namespace PirateCrew.ArtReview
             // （纯中心会让远端一队贴边/被陈设遮挡；见 TeamSpawnMidpoint）。
             Vector3 aim = TeamSpawnMidpoint();
 
-            var shots = new System.Collections.Generic.List<Shot>
-            {
-                // 【必须与 ArtReviewShots.cs 的 battle-45 同步】Offset (0,11.5,10.61)、瞄准两队中点。
-                NewShot("battle-45", true, c + new Vector3(0f, 11.5f, 10.61f), 60f, aim),
-                NewShot("arena-overview", false, c + new Vector3(0f, 34f, 22f), 55f, c),
-                NewShot("side-profile", false, c + new Vector3(-30f, 8f, 10f), 55f, c),
-                NewShot("sea-shore", false, new Vector3(6f, 2.2f, 20f), 60f, new Vector3(2f, -0.2f, 8f)),
-                NewShot("terrain-high", false, c + new Vector3(-14f, 10f, 16f), 55f, new Vector3(30f, 1.5f, 4f)),
-                // 【必须与 ArtReviewShots.cs 的 hud-fullscreen 同步】与 battle-45 同参数，仅多 HUD。
-                NewShot("hud-fullscreen", true, c + new Vector3(0f, 11.5f, 10.61f), 60f, aim),
-            };
+            var shots = new List<Shot>();
+            foreach (SharedShot shared in BuildSharedShots(c, aim))
+                shots.Add(NewShot(shared.Name, shared.HudVisible, shared.Position, shared.Fov, shared.LookTarget));
 
             if (_focusUnit != null)
             {
                 // 武器面板机位（带 HUD、同 battle-45 参数）：选中单位 → 面板滑入 → 截图。
                 // 拍完不清选中，紧随其后的纯 HUD 武装演示与特写直接复用。
-                shots.Add(NewShot(WeaponPanelShotName, true,
-                    c + new Vector3(0f, 11.5f, 10.61f), 60f, aim));
+                ArtReviewShot battle45 = ArtReviewShots.Get("battle-45");
+                if (battle45 != null)
+                    shots.Add(NewShot(WeaponPanelShotName, true, c + battle45.Offset, battle45.Fov, aim));
+
                 // 纯 HUD 武装演示（空白背景 + 武器面板开）。
                 // 【瞄准点偏 +forward】这两个 showcase 机位 position==构图中心，若 lookTarget
                 // 也取同点，Quaternion.LookRotation 收到零向量会每帧打
@@ -795,9 +829,9 @@ namespace PirateCrew.ArtReview
                 // 只取 +forward 让机位有确定的合法朝向。
                 shots.Add(NewShot(ShowcaseArmedShotName, true, c, 60f, c + Vector3.forward));
 
-                Vector3 u = _focusUnit.position;
-                shots.Add(NewShot(UnitCloseupShotName, false,
-                    u + new Vector3(1.1f, 0.9f, 1.4f), 45f, u + new Vector3(0f, 1.2f, 0f)));
+                ArtReviewShot closeup = ArtReviewShots.Get(UnitCloseupShotName);
+                if (closeup != null && closeup.Enabled)
+                    shots.Add(NewShot(closeup, _focusUnit.position, aim));
             }
 
             // 纯 HUD 常态演示（空白背景）放最末：不依赖选中，3D 全被裁掉。
@@ -849,7 +883,7 @@ namespace PirateCrew.ArtReview
         }
 
         /// <summary>
-        /// 两队出生区的中点：每队各取出生中心，再取两队中点（口径与 `ArtReviewShots.cs`
+        /// 两队出生区的中点：每队各取出生中心，再取两队中点（口径与共享表 `ArtReviewShots`
         /// battle-45/hud-fullscreen 的 LookAtOffset 一致，那边因静态清单只能写死 level_1 的等价偏移）。
         ///
         /// 用**实际已生成单位**的站位近似出生区中心：采集在战斗就绪后 3s 进行，回合制下
@@ -891,6 +925,26 @@ namespace PirateCrew.ArtReview
             Vector3 mid = teamCenters / teamsWithUnits;
             mid.y = TeamMidAimHeight;
             return mid;
+        }
+
+        /// <summary>把共享表里的一条机位预设解析成相机参数（对焦点 + 偏移，可选瞄准两队中点）。</summary>
+        static Shot NewShot(ArtReviewShot preset, Vector3 pivot, Vector3 teamSpawnMidpoint)
+        {
+            Vector3 position = pivot + preset.Offset;
+            Vector3 lookTarget = preset.AimAtTeamSpawnMidpoint
+                ? teamSpawnMidpoint
+                : pivot + preset.LookAtOffset;
+            Quaternion rotation = preset.LookAtPivot
+                ? Quaternion.LookRotation(lookTarget - position, Vector3.up)
+                : Quaternion.Euler(preset.Euler);
+            return new Shot
+            {
+                Name = preset.Slug,
+                HudVisible = preset.ShowHud,
+                Position = position,
+                Rotation = rotation,
+                Fov = preset.Fov,
+            };
         }
 
         static Shot NewShot(string name, bool hud, Vector3 pos, float fov, Vector3 lookTarget)
