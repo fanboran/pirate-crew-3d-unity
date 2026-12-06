@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using PirateCrew.EditorTools.BuildSystem;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -262,8 +263,8 @@ namespace PirateCrew.EditorTools
 
             var mat = NewUrpLitMaterial(KitSlotNames[index]);
             mat.color = Hex(KitSlotHex[index]);
-            mat.SetFloat("_Metallic", KitSlotMetallic[index]);
-            mat.SetFloat("_Smoothness", KitSlotSmoothness[index]);
+            mat.SetFloat(MaterialProps.Metallic, KitSlotMetallic[index]);
+            mat.SetFloat(MaterialProps.Smoothness, KitSlotSmoothness[index]);
             if (KitSlotNames[index] == "Kit_Sail")
                 mat.SetFloat("_Cull", 0f);          // Render Face=Both：帆布双面可见
             AssetDatabase.CreateAsset(mat, path);
@@ -274,8 +275,8 @@ namespace PirateCrew.EditorTools
         {
             var mat = NewUrpLitMaterial(name);
             mat.color = Hex(hex);
-            mat.SetFloat("_Metallic", metallic);
-            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat(MaterialProps.Metallic, metallic);
+            mat.SetFloat(MaterialProps.Smoothness, smoothness);
             return mat;     // 场景内嵌材质（水/沙/兜底），随场景保存
         }
 

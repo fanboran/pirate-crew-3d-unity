@@ -29,7 +29,7 @@ namespace PirateCrew.EditorTools
         static readonly string[] LegacyFloatProps =
         {
             "_DitherMode", "_DitherPatternSize", "_NormalEdgeLevel", "_NormalEdgeThreshold",
-            "_AAScale", "_Smoothness", "_Metallic", "_OutlinePixels", "_Priority",
+            "_AAScale", MaterialProps.Smoothness, MaterialProps.Metallic, "_OutlinePixels", "_Priority",
         };
 
         /// <summary>同上，贴图属性（旧链的抖动图案槽；贴图资产已随单链合并删除，只留法线图留档）。</summary>
