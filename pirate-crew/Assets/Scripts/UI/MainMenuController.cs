@@ -466,8 +466,7 @@ namespace PirateCrew.UI
             {
                 if (!PendingLevel.SetPending(entry.LevelNumber))
                 {
-                    if (statusText != null)
-                        statusText.text = UiStrings.LevelStatusShowcaseMissing;
+                    Log.Warn("[MainMenu] 调试清单关卡 " + entry.LevelNumber + " 取不到关卡资产，切场景请求已忽略");
                     return;
                 }
 

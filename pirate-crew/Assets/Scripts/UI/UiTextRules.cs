@@ -125,21 +125,6 @@ namespace PirateCrew.UI
             return CrewRosterCatalog.TryGet(crewId, out CrewRosterEntry entry) ? entry.DisplayName : crewId;
         }
 
-        /// <summary>职业 id → 职业描述（GDD §5.2）。未知返回空串。</summary>
-        public static string CrewDescriptionById(string crewId)
-        {
-            switch (crewId)
-            {
-                case "sailor": return UiStrings.CrewSailorDesc;
-                case "gunner": return UiStrings.CrewGunnerDesc;
-                case "sniper": return UiStrings.CrewSniperDesc;
-                case "hooker": return UiStrings.CrewHookerDesc;
-                case "arsonist": return UiStrings.CrewArsonistDesc;
-                case "skeleton": return UiStrings.CrewSkeletonDesc;
-                default: return string.Empty;
-            }
-        }
-
         // ------------------------------------------------------------------
         // 世界图名 / 单位显示名（单一真源：结算行 / 选关 / 单位管理共用）
         // ------------------------------------------------------------------
@@ -265,37 +250,13 @@ namespace PirateCrew.UI
         }
 
         // ------------------------------------------------------------------
-        // 单位管理 / 选关文案
+        // 单位管理文案
         // ------------------------------------------------------------------
 
         /// <summary>单位管理行文本（未解锁）。</summary>
         public static string CrewRowLocked(string displayName, int unlockLevelNumber)
         {
             return string.Format(UiStrings.CrewRowLockedFormat, displayName, unlockLevelNumber);
-        }
-
-        /// <summary>选关顶部信息。</summary>
-        public static string LevelHeader(string title, int chapter, int chapterCount, int stars, int maxStars)
-        {
-            return string.Format(UiStrings.LevelHeaderFormat, title, chapter, chapterCount, stars, maxStars);
-        }
-
-        /// <summary>关卡显示名（「第 N 关」）。</summary>
-        public static string LevelName(int levelNumber)
-        {
-            return string.Format(UiStrings.LevelNameFormat, levelNumber);
-        }
-
-        /// <summary>章节显示名（1–3；越界回落「第 N 章」）。</summary>
-        public static string ChapterName(int chapter)
-        {
-            switch (chapter)
-            {
-                case 1: return UiStrings.Chapter1;
-                case 2: return UiStrings.Chapter2;
-                case 3: return UiStrings.Chapter3;
-                default: return string.Format(UiStrings.LevelChapterFormat, chapter);
-            }
         }
 
         // ------------------------------------------------------------------
