@@ -53,7 +53,7 @@ Material:
     - _SlopeThreshold: 0.35
     m_Colors:
     - _AlgaeColor: {r: 0.262, g: 0.478, b: 0.214, a: 1}
-    - _BaseColor: {r: 0.8783407, g: 0.7975825, b: 0.32002845, a: 1}
+    - _BaseColor: {r: 0.87834066, g: 0.7975825, b: 0.32002836, a: 1}
     - _CausticColor: {r: 1, g: 0.976, b: 0.672, a: 1}
     - _LowColor: {r: 0.34, g: 0.6, b: 0.56, a: 1}
     - _PatchColor: {r: 0.78, g: 0.7, b: 0.3, a: 1}

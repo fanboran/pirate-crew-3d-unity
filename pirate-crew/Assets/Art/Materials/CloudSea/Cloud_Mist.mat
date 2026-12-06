@@ -66,7 +66,7 @@ Material:
     - _UseToneColors: 1
     - _Wrap: 0
     m_Colors:
-    - _BaseColor: {r: 0.91309863, g: 0.9559733, b: 0.99110204, a: 1}
+    - _BaseColor: {r: 0.9130986, g: 0.95597327, b: 0.991102, a: 1}
     - _Color2: {r: 0.955, g: 0.975, b: 1, a: 1}
     - _Color3: {r: 0.9, g: 0.94, b: 0.985, a: 1}
     - _HighlightColor: {r: 1, g: 0.98, b: 0.94, a: 1}

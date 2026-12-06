@@ -71,9 +71,9 @@ Material:
     - _SnapToPixelGrid: 1
     m_Colors:
     - _AlgaeColor: {r: 0.35999998, g: 0.56, b: 0.41999996, a: 1}
-    - _BaseColor: {r: 0.031552903, g: 0.11976768, b: 0.06612904, a: 1}
+    - _BaseColor: {r: 0.031552903, g: 0.11976769, b: 0.066129036, a: 1}
     - _CausticColor: {r: 1, g: 0.98999995, b: 0.8399999, a: 1}
-    - _LowColor: {r: 0.022087032, g: 0.083837375, b: 0.04629033, a: 1}
+    - _LowColor: {r: 0.022087032, g: 0.08383738, b: 0.046290323, a: 1}
     - _PatchColor: {r: 0.8, g: 0.82, b: 0.68, a: 1}
     - _PebbleColor: {r: 0.5, g: 0.53999996, b: 0.56, a: 1}
     - _RimLightColor: {r: 0, g: 0, b: 0, a: 0}

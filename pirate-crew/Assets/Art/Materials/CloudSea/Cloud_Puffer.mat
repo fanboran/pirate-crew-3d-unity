@@ -33,7 +33,7 @@ Material:
     - _TwoSidedLight: 0
     - _Wrap: 0.25
     m_Colors:
-    - _BaseColor: {r: 0.8879231, g: 0.59720176, b: 0.1022417, a: 1}
+    - _BaseColor: {r: 0.88792306, g: 0.5972017, b: 0.1022417, a: 1}
     - _HighlightColor: {r: 1.04, g: 1.02, b: 0.96, a: 1}
     - _IslandShadowTint: {r: 0.7, g: 0.78, b: 0.95, a: 1}
     - _ShadowColor: {r: 0.68, g: 0.74, b: 0.92, a: 1}

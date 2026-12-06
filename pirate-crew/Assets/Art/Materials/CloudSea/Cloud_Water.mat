@@ -34,5 +34,5 @@ Material:
     - _WaveSpeed: 0.6
     - _WaveStrength: 0.05
     m_Colors:
-    - _Color: {r: 0.07818737, g: 0.6514056, b: 0.6866853, a: 0.6}
+    - _Color: {r: 0.07818736, g: 0.6514055, b: 0.6866852, a: 0.6}
   m_BuildTextureStacks: []
