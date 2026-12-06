@@ -4,7 +4,7 @@
 > 设计意图与界面纪律见 [UI设计语言](../../设计/UI设计语言.md)；风格定位见 [美术 §5](../../设计/美术.md)。
 >
 > **一句话口径**：UI 是 **2:1 像素**——1 设计格 = 1 画布像素 = 2 屏幕像素（默认 2× 档，1080p 下画布 960×540）。
-> **唯一权威** = Aseprite dark 主题（`pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`，
+> **唯一权威** = Aseprite dark 主题（`checkers-brawl/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`，
 > CC-BY-4.0；授权与署名见 [ui-pixel-ref](../../images/ui-pixel-ref/README.md)）。控件件一律从
 > `theme.xml <parts>` 原值直切；程序化生成只剩零调用方的存件，见 §六。
 
@@ -129,12 +129,12 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
 ```bash
 # 重烘焙（Aseprite 全量直切 + 程序化存件 + 判据 + 图集）
 "<Unity>" -batchmode -nographics -quit -projectPath "<工程>" \
-  -executeMethod PirateCrew.EditorTools.BeveledPixelSpriteBuilder.BuildFromCommandLine -logFile -
+  -executeMethod CheckersBrawl.EditorTools.BeveledPixelSpriteBuilder.BuildFromCommandLine -logFile -
 # 只判据（不写盘）
-… -executeMethod PirateCrew.EditorTools.BeveledPixelSpriteBuilder.VerifyFromCommandLine
+… -executeMethod CheckersBrawl.EditorTools.BeveledPixelSpriteBuilder.VerifyFromCommandLine
 ```
 
-菜单：`PirateCrew/UI/重烘焙 Beveled Pixel 九宫格`；管线：`ArtGate` 第 ⑦.5 步。
+菜单：`CheckersBrawl/UI/重烘焙 Beveled Pixel 九宫格`；管线：`ArtGate` 第 ⑦.5 步。
 判据以生成器 `Verify()` 自检为准；纹理导入契约 `PixelArtTextureImportTests` 继续生效。
 
 ## 六、已退役（不作设计依据）

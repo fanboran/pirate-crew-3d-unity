@@ -25,7 +25,7 @@
 ## 战场：手作关卡
 
 关卡由 Blender 模型与程序化几何装配，平台/地形按关卡设计摆位，不做方格拼接。
-关卡清单登记四关：云端漫步一张正式关，加三张展示场（巨宝石金币岛 / 机械标准件示范 / 机械机关展示场），选关页全部列出；清单以 `pirate-crew/Assets/Data/Levels/Resources/LevelCatalog.asset` 为准。
+关卡清单登记四关：云端漫步一张正式关，加三张展示场（巨宝石金币岛 / 机械标准件示范 / 机械机关展示场），选关页全部列出；清单以 `checkers-brawl/Assets/Data/Levels/Resources/LevelCatalog.asset` 为准。
 
 ### ☁️ 云端漫步（关卡 1）
 
@@ -106,19 +106,19 @@
 
 ## 运行
 
-**玩（推荐）**：从 [Releases](https://github.com/fanboran/pirate-crew-3d-unity/releases) 下载 zip，解压双击 `PirateCrew.exe`。
+**玩（推荐）**：从 [Releases](https://github.com/fanboran/pirate-crew-3d-unity/releases) 下载 zip，解压双击 `CheckersBrawl.exe`。
 
-**从源码跑**：Unity Hub 打开 `pirate-crew/` 子目录（**不是仓库根**），Unity 2022.3.62f1，Play `Bootstrapper` 场景。
+**从源码跑**：Unity Hub 打开 `checkers-brawl/` 子目录（**不是仓库根**），Unity 2022.3.62f1，Play `Bootstrapper` 场景。
 
 **从源码构建播放器**：走本工程的出包链——先校验场景集、版本号与 PlayerSettings，再出包并落构建报告；命令见 [构建与发布手册](docs/项目/构建与发布手册.md) §1.2。
 
 ## 目录速览
 
 ```
-pirate-crew/Assets/
+checkers-brawl/Assets/
 ├── Scripts/
 │   ├── Core/              # 引导器、EventBus、场景流转、存档
-│   ├── PirateCrew/
+│   ├── CheckersBrawl/
 │   │   ├── Data/          # 纯 C# 数值目录（武器/单位真值）+ 关卡与数值 SO 资产
 │   │   ├── Combat/        # 战斗纯逻辑：弹道/爆炸/回合规则
 │   │   ├── Battle/        # 组装层：MonoBehaviour 薄壳 + 相机/交互/场景装配

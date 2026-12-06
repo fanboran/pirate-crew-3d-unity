@@ -8,7 +8,7 @@ style_tokens —— 场景件套件的统一风格参数，单一事实源。
     import style_tokens as ST
 然后只用 ST 里的常量/工具，**禁止在脚本内散写色值、粗糙度、导出参数**。
 
-调色板真源：pirate-crew/Assets/Data/Palette/（共享核心板 pirate_palette.json + 域板 palette_<域>.json，
+调色板真源：checkers-brawl/Assets/Data/Palette/（共享核心板 crew_palette.json + 域板 palette_<域>.json，
 分域两层体系见 docs/技术/资产管线/调色板.md）——本文件不散写板内色值，槽位表按（域, 槽 id）引用。
 预览渲染与 FBX 参数出处：tools/blender/scene/build_scene_kit.py（样板）。
 """
@@ -64,8 +64,8 @@ POLY_BUDGETS = {
 _PALETTE_DIR = os.path.join(
     # 本文件在 <仓库根>/tools/blender/scene/ 下：文件目录向上三级 = 仓库根
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-    "pirate-crew", "Assets", "Data", "Palette")
-_CORE_FILE = "pirate_palette.json"
+    "checkers-brawl", "Assets", "Data", "Palette")
+_CORE_FILE = "crew_palette.json"
 _DOMAIN_FILE = "palette_%s.json"
 _HEX_CACHE = {}
 

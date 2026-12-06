@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GOLDEN = os.path.join(ROOT, "pirate-crew", "Assets", "Data", "Levels", "_golden",
+GOLDEN = os.path.join(ROOT, "checkers-brawl", "Assets", "Data", "Levels", "_golden",
                       "cloud_walk.json")
 
 CX, CZ = 20.0, 15.0          # 云场中心（世界）

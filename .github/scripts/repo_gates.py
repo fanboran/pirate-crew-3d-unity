@@ -22,13 +22,13 @@ import subprocess
 import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-PROJECT = os.path.join(REPO_ROOT, "pirate-crew")
+PROJECT = os.path.join(REPO_ROOT, "checkers-brawl")
 
-BUILD_VERSION_CS = "pirate-crew/Assets/Editor/Build/BuildVersion.cs"
-BUILD_SCENES_CS = "pirate-crew/Assets/Editor/Build/BuildScenes.cs"
-SCENE_NAMES_CS = "pirate-crew/Assets/Scripts/Core/SceneNames.cs"
-UI_STRINGS_CS = "pirate-crew/Assets/Scripts/UI/UiStrings.cs"
-PROJECT_SETTINGS = "pirate-crew/ProjectSettings/ProjectSettings.asset"
+BUILD_VERSION_CS = "checkers-brawl/Assets/Editor/Build/BuildVersion.cs"
+BUILD_SCENES_CS = "checkers-brawl/Assets/Editor/Build/BuildScenes.cs"
+SCENE_NAMES_CS = "checkers-brawl/Assets/Scripts/Core/SceneNames.cs"
+UI_STRINGS_CS = "checkers-brawl/Assets/Scripts/UI/UiStrings.cs"
+PROJECT_SETTINGS = "checkers-brawl/ProjectSettings/ProjectSettings.asset"
 
 FAILURES = []
 WARNINGS = []
@@ -94,7 +94,7 @@ def check_version():
         fail(
             "bundleVersion 漂移：ProjectSettings.asset 是 %s，真源是 %s。"
             "手改 YAML 对齐（bundleVersion 是唯一允许手改的 PlayerSettings 字段），"
-            "或跑 PirateCrew/Build/写入 PlayerSettings。"
+            "或跑 CheckersBrawl/Build/写入 PlayerSettings。"
             % (bundle.group(1), version)
         )
     else:
@@ -104,7 +104,7 @@ def check_version():
     #     必须是真源或它的派生值。零容忍——写了字面量就是第二处真源。
     literal = re.compile(r'bundleVersion\s*=\s*"(\d+\.\d+\.\d+)"')
     literals = 0
-    for path in git_paths("ls-files", "pirate-crew/Assets"):
+    for path in git_paths("ls-files", "checkers-brawl/Assets"):
         if not path.endswith(".cs"):
             continue
         for value in literal.findall(read(path)):
@@ -238,7 +238,7 @@ def check_scenes():
 
     # (e) 与 Build Settings 对账：发行集必须是 Build Settings 的子集
     #     （Build Settings 是超集才正常：它还要含 Pixelart 试点场景供播放器出图）
-    build_settings = read("pirate-crew/ProjectSettings/EditorBuildSettings.asset")
+    build_settings = read("checkers-brawl/ProjectSettings/EditorBuildSettings.asset")
     # 场景分布在 Assets/Scenes/ 及其子目录（Game/、Pixelart/），允许任意一层子目录
     registered = set(re.findall(r"path:\s*Assets/Scenes/(?:\w+/)*(\w+)\.unity", build_settings))
     not_registered = sorted(set(release) - registered)
@@ -278,7 +278,7 @@ def check_hygiene():
         print("  OK  索引里 0 个 CRLF 文件")
 
     # (c) Unity 资产必须有 .meta；.meta 必须有对应目标
-    tracked = git_paths("ls-files", "pirate-crew/Assets")
+    tracked = git_paths("ls-files", "checkers-brawl/Assets")
     tracked_set = set(tracked)
 
     missing_meta = []
@@ -313,13 +313,13 @@ def check_hygiene():
     else:
         print("  OK  无孤儿 .meta")
 
-    # (d) IDE 生成文件不许入库（pirate-crew/.gitignore 已忽略，这里是兜底）。
+    # (d) IDE 生成文件不许入库（checkers-brawl/.gitignore 已忽略，这里是兜底）。
     #     只查 Unity 工程目录：tools/ 下的 .csproj 是 dotnet 工具的工程文件，要入库。
-    junk = [p for p in git_paths("ls-files", "pirate-crew") if p.endswith((".csproj", ".sln", ".user"))]
+    junk = [p for p in git_paths("ls-files", "checkers-brawl") if p.endswith((".csproj", ".sln", ".user"))]
     if junk:
-        fail("IDE 生成文件被入库了（首例 %s）。它们应由 pirate-crew/.gitignore 排除。" % junk[0])
+        fail("IDE 生成文件被入库了（首例 %s）。它们应由 checkers-brawl/.gitignore 排除。" % junk[0])
     else:
-        print("  OK  pirate-crew/ 下没有入库的 *.csproj / *.sln / *.user")
+        print("  OK  checkers-brawl/ 下没有入库的 *.csproj / *.sln / *.user")
 
 
 GATES = {"version": check_version, "scenes": check_scenes, "hygiene": check_hygiene}

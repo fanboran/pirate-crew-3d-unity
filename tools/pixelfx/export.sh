@@ -11,7 +11,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-DEST="$ROOT/pirate-crew/Assets/Art/Textures/Pixel/Fx/Resources/PixelFx"
+DEST="$ROOT/checkers-brawl/Assets/Art/Textures/Pixel/Fx/Resources/PixelFx"
 
 if [ ! -f "$REPO/tools/render.mjs" ]; then
   echo "找不到 $REPO/tools/render.mjs —— 先 git clone --depth 1 https://github.com/patch-gg/pixelfx.git external/pixelfx" >&2

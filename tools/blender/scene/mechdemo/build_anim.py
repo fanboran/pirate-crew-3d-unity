@@ -235,7 +235,7 @@ def _apply_static_transforms():
 
 def export(objs):
     _apply_static_transforms()
-    path = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models",
+    path = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models",
                         "SceneKit", "MechAnim.fbx")
     export_objs = [o for o in objs if o.type == "MESH" and o.name != "Demo_Sea"]
     ST.export_fbx(export_objs, path)
@@ -263,7 +263,7 @@ def main():
     objs = build()
     K.stats(objs, "MechAnim")
     # 单一数据源：Unity 驱动用的机构常量 + 整条循环的姿态快照（契约测试比对用），每次构建重写
-    rig_path = os.path.join(ROOT, "pirate-crew", "Assets", "Scripts", "PirateCrew", "Rendering",
+    rig_path = os.path.join(ROOT, "checkers-brawl", "Assets", "Scripts", "CheckersBrawl", "Rendering",
                             "Pixelart", "MechDemoRig.cs")
     with io.open(rig_path, "w", encoding="utf-8", newline=chr(10)) as handle:
         handle.write(QA.csharp_rig_text())

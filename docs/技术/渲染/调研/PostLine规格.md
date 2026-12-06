@@ -14,7 +14,7 @@
 > | Unity / URP | Unity 6000.3.5f2（`ProjectSettings/ProjectVersion.txt:1`）+ URP/core 17.3.0（`Packages/manifest.json`、PackageCache `package.json`） |
 > | 许可 | MIT（Copyright (c) 2026 bababuyyy，`LICENSE`）——移植须在文件头保留其版权与许可声明 |
 >
-> **引用缩写**：`R/` = 参照库仓库根；`URP17/` = 参照库 `Library/PackageCache/com.unity.render-pipelines.universal@1e87cf1dccb8/`；`CORE17/` = 同目录 `com.unity.render-pipelines.core@ce614113b3ba/`；`URP14/` = 本仓 `pirate-crew/Library/PackageCache/com.unity.render-pipelines.universal@14.0.12/`。
+> **引用缩写**：`R/` = 参照库仓库根；`URP17/` = 参照库 `Library/PackageCache/com.unity.render-pipelines.universal@1e87cf1dccb8/`；`CORE17/` = 同目录 `com.unity.render-pipelines.core@ce614113b3ba/`；`URP14/` = 本仓 `checkers-brawl/Library/PackageCache/com.unity.render-pipelines.universal@14.0.12/`。
 > **标注**：【实测】= 参照库源码/资产读出的既成事实（可复核）；【换算】= 本文按公式推演的数值；【提案】= AI 生成的移植建议，未经创始人确认。
 
 ---
@@ -713,17 +713,17 @@ README 自述（`R/README.md:412-424`）：
 
 | 文件 | 内容 | 对应参照 |
 |---|---|---|
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/PostLineRendererFeature.cs` | 四趟后处理（Pass0 省略——URP14 中间纹理模式下相机色目标已可读）：像素块归属降采 / Outline / Composite / SharpUpscale；`RenderPassEvent.AfterRenderingPostProcessing`；RT 手管；各趟材质序列化字段 | PRF 全文件 |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineDownsample.shader`（Hidden） | Pass1 优先级像素块归属降采（参照库无此趟，本仓新增；关闭档 = 角采样） | — |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineOutline.shader`（Hidden） | 四类线：剪影 / 接触 / 边缘光 / 棱线（§12）；**直写归一化法线的配套**（采样端不变）；死参数不搬；step 固定画布纹素 | OutlineShader.shader + 本仓扩展 |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineOutlineCommon.hlsl` | 代表纹素判据（优先级 / 并列规则），Pass1 与 Pass2 共用一份 | — |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineComposite.shader`（Hidden） | `lerp(color, outline.rgb, outline.a)` | CompositeShader.shader |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineSharpUpscale.shader`（Custom） | fwidth+smoothstep + 平移补偿（补偿量未接线，见渲染管线 §10） | SharpUpscaleShader.shader |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/OutlineIdRegistry.cs` | 物体编号：每 15 帧扫场景发号、码点写进法线纹理 alpha、`_OutlineProps` / `_OutlineRim` 两张编号表、经 `MaterialPropertyBlock` 逐渲染器下发 | — |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/OutlineGroup.cs` / `OutlineSeparate.cs` | 描边物体归组组件：挂归组的节点整棵子树是一个描边物体，挂分离的节点及其后代另成一体 | — |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/PostLine/PostLineEnvironment.cs` | 氛围 / 云影 / 三段环境（默认关）/ 掠射亮环 / 边缘光三盏方向灯每帧下发 | CloudShadowManager 常量版 + 本仓扩展 |
-| `pirate-crew/Assets/Resources/PixelartShaders/PostLineToonLit.shader` | 4 pass（ForwardLit/ShadowCaster/DepthOnly/DepthNormals）；DepthNormals 直写归一化法线 + 编号码点进 alpha；Bayer 按画布像素；三段环境 / 高光 / 金属度 / 掠射亮环；Patch 默认 `_Color2/3 = _BaseColor` | ToonLit.shader |
-| `pirate-crew/Assets/Settings/URP/PostLine_Renderer.asset` | 单相机渲染器：仅 PostLine feature；注册进 URP 资产的 `m_RendererDataList` | PC_Renderer.asset |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/PostLine/PostLineRendererFeature.cs` | 四趟后处理（Pass0 省略——URP14 中间纹理模式下相机色目标已可读）：像素块归属降采 / Outline / Composite / SharpUpscale；`RenderPassEvent.AfterRenderingPostProcessing`；RT 手管；各趟材质序列化字段 | PRF 全文件 |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineDownsample.shader`（Hidden） | Pass1 优先级像素块归属降采（参照库无此趟，本仓新增；关闭档 = 角采样） | — |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineOutline.shader`（Hidden） | 四类线：剪影 / 接触 / 边缘光 / 棱线（§12）；**直写归一化法线的配套**（采样端不变）；死参数不搬；step 固定画布纹素 | OutlineShader.shader + 本仓扩展 |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineOutlineCommon.hlsl` | 代表纹素判据（优先级 / 并列规则），Pass1 与 Pass2 共用一份 | — |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineComposite.shader`（Hidden） | `lerp(color, outline.rgb, outline.a)` | CompositeShader.shader |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineSharpUpscale.shader`（Custom） | fwidth+smoothstep + 平移补偿（补偿量未接线，见渲染管线 §10） | SharpUpscaleShader.shader |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/PostLine/OutlineIdRegistry.cs` | 物体编号：每 15 帧扫场景发号、码点写进法线纹理 alpha、`_OutlineProps` / `_OutlineRim` 两张编号表、经 `MaterialPropertyBlock` 逐渲染器下发 | — |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/PostLine/OutlineGroup.cs` / `OutlineSeparate.cs` | 描边物体归组组件：挂归组的节点整棵子树是一个描边物体，挂分离的节点及其后代另成一体 | — |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/PostLine/PostLineEnvironment.cs` | 氛围 / 云影 / 三段环境（默认关）/ 掠射亮环 / 边缘光三盏方向灯每帧下发 | CloudShadowManager 常量版 + 本仓扩展 |
+| `checkers-brawl/Assets/Resources/PixelartShaders/PostLineToonLit.shader` | 4 pass（ForwardLit/ShadowCaster/DepthOnly/DepthNormals）；DepthNormals 直写归一化法线 + 编号码点进 alpha；Bayer 按画布像素；三段环境 / 高光 / 金属度 / 掠射亮环；Patch 默认 `_Color2/3 = _BaseColor` | ToonLit.shader |
+| `checkers-brawl/Assets/Settings/URP/PostLine_Renderer.asset` | 单相机渲染器：仅 PostLine feature；注册进 URP 资产的 `m_RendererDataList` | PC_Renderer.asset |
 | （可选，单列评估）`.../PostLineGrass/`：PostLineGrassBlade.shader + PostLineGrassSpawner.cs | §4 全套 + §7.4；`_TerrainNormal` 实例法线、1023/批 DrawMeshInstanced | GrassBlade.shader、GrassSpawner.cs |
 | （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本方案范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
 
@@ -734,11 +734,11 @@ Transform 级 texel snap 已按 Sloane 口径落地：相机由 `BattleCameraDri
 
 | 文件 | 动作 |
 |---|---|
-| `pirate-crew/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PostLineInstaller` 是改该列表的入口） |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/PixelartCameraRig.cs` | 单相机 + PostLine 渲染器 index（相机装配器只装配 PostLine） |
-| `pirate-crew/Assets/Scripts/PirateCrew/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`）；HLSL 侧没有对应的契约头，由 `Assets/Tests/Rendering/RenderGlobalsContractTests.cs` 扫 `Resources/PixelartShaders/` 的 shader 源守护 |
+| `checkers-brawl/Assets/Settings/URP/PC_Balanced_URPAsset.asset` | `m_RendererDataList` 追加 PostLine_Renderer（`PostLineInstaller` 是改该列表的入口） |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/Pixelart/PixelartCameraRig.cs` | 单相机 + PostLine 渲染器 index（相机装配器只装配 PostLine） |
+| `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/RenderGlobals.cs` | 全仓唯一的渲染名字登记处（shader 全局名 / 材质属性名 / shader 名 / 渲染器名，成对 `XxxName` + `XxxId`）；HLSL 侧没有对应的契约头，由 `Assets/Tests/Rendering/RenderGlobalsContractTests.cs` 扫 `Resources/PixelartShaders/` 的 shader 源守护 |
 | 材质工厂（`PixelartMaterialFactory` 及战斗装配侧） | Toon 参数面（`_Cuts/_Steepness/_Wrap/_ThresholdGradientSize/_BaseColor/_Color2/3`…）进材质配置；存量材质以 ToonLit 为本体、由烘焙器与配方同步工具直接落盘；运行时现做的材质（`AmbientLibrary` / `CloudSeaLife` / 弹道等）由工厂直接建 ToonLit 材质，**没有运行时换装环节** |
-| `pirate-crew/Assets/Tests/Rendering/` | 纯函数测试：色带量化（GLSLmod/梯度带）、z_thresh 公式、snap 换算、2:1 换算表（§8.3 数值可作断言） |
+| `checkers-brawl/Assets/Tests/Rendering/` | 纯函数测试：色带量化（GLSLmod/梯度带）、z_thresh 公式、snap 换算、2:1 换算表（§8.3 数值可作断言） |
 | 文档 | `渲染管线.md` §4 增补 PostLine 分支一行索引；本档从「提案」转正时在文首去标注 |
 
 ### 不搬清单（明确排除）

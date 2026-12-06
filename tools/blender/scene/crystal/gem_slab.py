@@ -6,10 +6,10 @@
     "$B" -b --factory-startup -P tools/blender/scene/crystal/gem_slab.py
 
 产物：
-    pirate-crew/Assets/Art/Models/SceneKit/GemSlab.fbx          （中央 16 × 10 台面）
-    pirate-crew/Assets/Art/Models/SceneKit/GemSlabSideA.fbx     （侧台 8 × 6 台面）
-    pirate-crew/Assets/Art/Models/SceneKit/GemSlabSideB.fbx     （侧台 6 × 4 台面）
-    pirate-crew/Assets/Art/Models/SceneKit/GemSlab.spots.json
+    checkers-brawl/Assets/Art/Models/SceneKit/GemSlab.fbx          （中央 16 × 10 台面）
+    checkers-brawl/Assets/Art/Models/SceneKit/GemSlabSideA.fbx     （侧台 8 × 6 台面）
+    checkers-brawl/Assets/Art/Models/SceneKit/GemSlabSideB.fbx     （侧台 6 × 4 台面）
+    checkers-brawl/Assets/Art/Models/SceneKit/GemSlab.spots.json
 
 口径（对照现实中的 emerald cut）：
   · 轮廓是矩形切四角（八角形），每角沿边切固定 1.2 m；
@@ -112,7 +112,7 @@ def build_slab(name, table_rx, table_ry):
 
 def main():
     K.reset_scene()
-    fbx_dir = os.path.join("pirate-crew", "Assets", "Art", "Models", "SceneKit")
+    fbx_dir = os.path.join("checkers-brawl", "Assets", "Art", "Models", "SceneKit")
     os.makedirs(fbx_dir, exist_ok=True)
 
     exported = []

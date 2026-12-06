@@ -2,8 +2,8 @@
 """props/build_props.py —— 标准小炸弹 / 大金币（Blender 无头）。
 
 产物：
-  pirate-crew/Assets/Art/Models/SceneKit/Prop_StandardBomb.fbx
-  pirate-crew/Assets/Art/Models/SceneKit/Prop_BigCoin.fbx
+  checkers-brawl/Assets/Art/Models/SceneKit/Prop_StandardBomb.fbx
+  checkers-brawl/Assets/Art/Models/SceneKit/Prop_BigCoin.fbx
 
 口径：
   · 炸弹 = 海盗黑铁圆炸弹，不是机械件。0.6 m 球身、总高约 0.9 m，几何中心在原点；
@@ -46,7 +46,7 @@ _spec = importlib.util.spec_from_file_location(
 SK = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(SK)
 
-OUT_DIR = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
+OUT_DIR = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models", "SceneKit")
 PREVIEW_DIR = os.path.join(ROOT, "export", "props")
 
 

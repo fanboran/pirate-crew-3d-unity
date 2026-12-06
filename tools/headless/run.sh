@@ -41,7 +41,7 @@ usage() {
                         ping / state / refresh / recompile
                         call <类全名.方法名>       反射执行 public static 无参方法
                         chain <链名|步骤列表>      与 chain 档同一张注册表（如 chain full）
-                        menu <菜单路径>            执行编辑器菜单项（如 "PirateCrew/Scenes/重跑 Battle 装配链"）
+                        menu <菜单路径>            执行编辑器菜单项（如 "CheckersBrawl/Scenes/重跑 Battle 装配链"）
                       编辑器没开本工程 / 桥未装载 → 明确报错退出 4（绝不静默）；命令执行失败 → 退出 5。
   menu <菜单路径>     bridge "menu <路径>" 的糖（整段路径当一个参数传，含中文/空格）。
   unlock              清 Temp/UnityLockfile 僵尸锁兜底：无锁 → 退出 0；有锁且无 Unity.exe 进程
@@ -60,7 +60,7 @@ case "${1:-}" in
 esac
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PROJ="${PC3D_PROJ:-$ROOT/pirate-crew}"
+PROJ="${PC3D_PROJ:-$ROOT/checkers-brawl}"
 UNITY="${PC3D_UNITY:-F:/Unity/2022.3.62f1/Editor/Unity.exe}"
 TS="$(date +%Y%m%d-%H%M%S)"
 LOG="$TEMP/pc3d-headless-$MODE-$TS.log"
@@ -132,7 +132,7 @@ cache_replay() {
 }
 cache_store() { { echo "$2"; date +%s; echo "$3"; echo "${4:-}"; } > "$1"; }
 
-# ---- 命令桥（常驻编辑器执行通道；编辑器侧 = pirate-crew/Assets/Editor/CommandBridge.cs）----
+# ---- 命令桥（常驻编辑器执行通道；编辑器侧 = checkers-brawl/Assets/Editor/CommandBridge.cs）----
 # 协议：写一行命令到 <仓库根>/export/unity-command.txt，编辑器每 0.4s 轮询，读到即执行并清空
 # 命令文件；结果追加到 export/unity-command-result.txt——">> 命令" 开场、"<<" OK/FAILED 命令 收尾。
 # 本档不启动 Unity、不碰 Library 锁（前提恰恰是编辑器开着）。桥文件相对本仓库根——
@@ -272,7 +272,7 @@ case "$MODE" in
     guard_unity
     echo "（chain 串跑: $STEPS）"
     "$UNITY" -batchmode -nographics -projectPath "$PROJ" \
-      -executeMethod PirateCrew.EditorTools.HeadlessChain.Run \
+      -executeMethod CheckersBrawl.EditorTools.HeadlessChain.Run \
       -chainSteps "$STEPS" "$@" -logFile "$LOG"
     RC=$?
     summarize "$RC"; exit $RC
@@ -338,7 +338,7 @@ case "$MODE" in
     ;;
   menu)
     if [ $# -lt 1 ]; then
-      echo "menu 档需要菜单路径（一个参数，含空格/中文整体加引号），例: 'PirateCrew/Scenes/重跑 Battle 装配链'" >&2
+      echo "menu 档需要菜单路径（一个参数，含空格/中文整体加引号），例: 'CheckersBrawl/Scenes/重跑 Battle 装配链'" >&2
       exit 2
     fi
     bridge_run "menu $*"

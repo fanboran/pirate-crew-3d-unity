@@ -4,7 +4,7 @@
 > 三张图分别量条状件的像素带、格子化状态件的三态、控件对话框的明度分级与焦点态词法——
 > 它们解释「为什么是这些带、这些明度」，不直接进生产。
 >
-> **现行唯一权威 = Aseprite dark 主题**：`pirate-crew/Assets/Art/Sprites/UI/Aseprite/theme.xml`
+> **现行唯一权威 = Aseprite dark 主题**：`checkers-brawl/Assets/Art/Sprites/UI/Aseprite/theme.xml`
 > + `sheet.png`（源自 aseprite 仓库 `data/extensions/aseprite-theme/`，本地参照库
 > `external/aseprite-ref/`，稀疏克隆不入库）。**授权 CC-BY-4.0**（作者 David Capello /
 > Ilija Melentijevic / Nicolas Desilets）——允许复用与改编、**须署名**（本 README 即署名处）。
@@ -119,7 +119,7 @@
 | # | 待裁 | 现状 |
 | --- | --- | --- |
 | 1 | UI 字体：像素字体还是手写体混搭 | **已裁**：像素字体原生档 16/12/10/8，不放大、不伪粗，见 [UI设计语言 §七](../../设计/UI设计语言.md) |
-| 2 | 具体色值：不抄 Terraria 的色相，用 `pirate_palette.json` 的 `UI_*` 槽 | **已定**：槽位状态以 `pirate_palette.json` 为准；取值真源是 Aseprite theme.xml（见 [调色板.md](../../技术/资产管线/调色板.md)） |
+| 2 | 具体色值：不抄 Terraria 的色相，用 `crew_palette.json` 的 `UI_*` 槽 | **已定**：槽位状态以 `crew_palette.json` 为准；取值真源是 Aseprite theme.xml（见 [调色板.md](../../技术/资产管线/调色板.md)） |
 | 3 | UI 是否进像素化 pass | **已裁：不进**（全分辨率独立层），见 [渲染管线](../../技术/渲染/管线/渲染管线.md) §4 |
 | 4 | 小件档（按钮/输入框/列表行）用几 px 斜面 | **已裁**：全链 2:1（1 设计格 = 1 画布像素 = 2 屏幕像素）；控件几何以 theme.xml 声明为准，小件不另设档 |
 | 5 | 分组标题/分区色 | **已解**：用 theme `separator_label` 蓝（#6E9ADB），见 `PixelSkin.Theme.SeparatorLabel` |

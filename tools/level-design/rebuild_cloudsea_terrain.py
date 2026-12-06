@@ -35,12 +35,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COMMON = os.path.join(ROOT, "tools", "blender", "scene", "cloudsea", "cloudsea_common.py")
-GOLDEN = os.path.join(ROOT, "pirate-crew", "Assets", "Data", "Levels", "_golden",
+GOLDEN = os.path.join(ROOT, "checkers-brawl", "Assets", "Data", "Levels", "_golden",
                       "cloud_walk.json")
 WORK_DIR = os.path.join(ROOT, "external", "cloudsea-work")
 BACKUP_FIRST = os.path.join(WORK_DIR, "cloud_walk.before.json")
 BACKUP_LATER = os.path.join(WORK_DIR, "cloud_walk.prev.json")
-MIGRATOR = "PirateCrew.EditorTools.LevelDataMigrator"
+MIGRATOR = "CheckersBrawl.EditorTools.LevelDataMigrator"
 
 EXPECTED_PLATFORMS = 7
 CX, CZ = 20.0, 15.0          # Blender 本地原点在 Unity 世界的 XZ（竞技场中心）

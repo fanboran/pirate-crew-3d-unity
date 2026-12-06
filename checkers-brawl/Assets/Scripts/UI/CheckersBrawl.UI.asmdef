@@ -1,0 +1,21 @@
+{
+    "name": "CheckersBrawl.UI",
+    "rootNamespace": "CheckersBrawl",
+    "references": [
+        "CheckersBrawl.Core",
+        "CheckersBrawl.Gameplay",
+        "CheckersBrawl.Rendering",
+        "CheckersBrawl.Campaign",
+        "CheckersBrawl.CrewManagement",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

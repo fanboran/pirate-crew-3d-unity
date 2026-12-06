@@ -41,7 +41,7 @@ if SCENE_DIR not in sys.path:
 import style_tokens as ST                                     # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(SCENE_DIR, "..", "..", ".."))
-FBX_DIR = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
+FBX_DIR = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models", "SceneKit")
 
 TAU = math.pi * 2.0
 

@@ -3,8 +3,8 @@
 """palette_tool —— 全局调色板的校验 / 预览 / 量化工具（确定性，纯 Python + numpy + Pillow）。
 
 【它解决什么问题】
-    调色板真源是 `pirate-crew/Assets/Data/Palette/` 下的**分域两层板**（分域色板体系）：
-      · `pirate_palette.json`   共享核心板（跨关共用槽 + `mergeOrder` 合并序声明）；
+    调色板真源是 `checkers-brawl/Assets/Data/Palette/` 下的**分域两层板**（分域色板体系）：
+      · `crew_palette.json`   共享核心板（跨关共用槽 + `mergeOrder` 合并序声明）；
       · `palette_<域>.json`     域板（每关/每生物群系的地形四族与 SEA 风格变体）。
     资产实际可用的板 = **共享核心 + 当前域**的合并视图（默认域 caribbean，`--domain` 可换）。
     本工具把这张板变成可执行的约束：逐层与合并视图校验结构、出人眼验收条带图、
@@ -54,10 +54,10 @@ from PIL import Image
 # ---------------------------------------------------------------------------
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-DEFAULT_PALETTE = os.path.join(REPO_ROOT, "pirate-crew", "Assets", "Data", "Palette", "pirate_palette.json")
+DEFAULT_PALETTE = os.path.join(REPO_ROOT, "checkers-brawl", "Assets", "Data", "Palette", "crew_palette.json")
 
 #: 分域板文件命名（与 DEFAULT_PALETTE 同目录）：palette_<域>.json；核心板文件名固定。
-CORE_FILENAME = "pirate_palette.json"
+CORE_FILENAME = "crew_palette.json"
 DOMAIN_PREFIX = "palette_"
 DOMAIN_SUFFIX = ".json"
 #: 合并视图的默认当前域（生产现役 = 加勒比；加勒比合并视图与拆分前的单板逐位一致）
@@ -161,7 +161,7 @@ def xyz_to_oklab(xyz):
 
 
 # ---------------------------------------------------------------------------
-# Bayer 矩阵（中点归一化 (m+0.5)/n²；与 PirateToon.shader 的 4×4 同口径）
+# Bayer 矩阵（中点归一化 (m+0.5)/n²；与 CrewToon.shader 的 4×4 同口径）
 # ---------------------------------------------------------------------------
 
 BAYER4 = np.array([
@@ -823,7 +823,7 @@ def verify(board, verbose=True):
         emit("[ok] 幂等：板内色输入量化后逐像素不变（%d 色）" % len(palette))
 
     # 8) 真实资产抽查：把仓库里现成的一张 64px 贴图量化一遍（有则跑，无则跳过）
-    sample = os.path.join(REPO_ROOT, "pirate-crew", "Assets", "Art", "Textures", "Fx",
+    sample = os.path.join(REPO_ROOT, "checkers-brawl", "Assets", "Art", "Textures", "Fx",
                           "ToonPilot_GlowHalo.png")
     if os.path.isfile(sample):
         src_img = Image.open(sample)
@@ -971,7 +971,7 @@ def cmd_verify(args):
 
 def build_parser():
     p = argparse.ArgumentParser(description="全局调色板校验 / 预览 / 量化工具（确定性；分域两层板：共享核心 + 域板）")
-    p.add_argument("--palette", default=DEFAULT_PALETTE, help="共享核心板 JSON（默认 Assets/Data/Palette/pirate_palette.json；同目录 palette_<域>.json 一并参与）")
+    p.add_argument("--palette", default=DEFAULT_PALETTE, help="共享核心板 JSON（默认 Assets/Data/Palette/crew_palette.json；同目录 palette_<域>.json 一并参与）")
     p.add_argument("--domain", default=DEFAULT_DOMAIN, help="合并视图的当前域（默认 caribbean；单文件兼容模式下忽略）")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -980,7 +980,7 @@ def build_parser():
     sub.add_parser("fmt", help="把板文件归一化为规范文本").set_defaults(func=cmd_fmt)
 
     p_strip = sub.add_parser("strip", help="出参考条带图")
-    p_strip.add_argument("--out", default=os.path.join(REPO_ROOT, "docs", "images", "palette", "pirate_palette_strip.png"))
+    p_strip.add_argument("--out", default=os.path.join(REPO_ROOT, "docs", "images", "palette", "crew_palette_strip.png"))
     p_strip.set_defaults(func=cmd_strip)
 
     p_q = sub.add_parser("quantize", help="把 PNG 量化到板上")
@@ -991,7 +991,7 @@ def build_parser():
     p_q.set_defaults(func=cmd_quantize)
 
     p_s = sub.add_parser("sample", help="出样品像素贴图（口径样板 + 导入规则的门禁靶子）")
-    p_s.add_argument("--out", default=os.path.join(REPO_ROOT, "pirate-crew", "Assets", "Art",
+    p_s.add_argument("--out", default=os.path.join(REPO_ROOT, "checkers-brawl", "Assets", "Art",
                                                    "Textures", "Pixel", "Diagnostics",
                                                    "PixelSpecSample_64.png"))
     p_s.set_defaults(func=cmd_sample)

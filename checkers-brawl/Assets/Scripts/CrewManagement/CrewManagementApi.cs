@@ -1,0 +1,210 @@
+using System.Collections.Generic;
+using CheckersBrawl.Core;
+using UnityEngine;
+
+namespace CheckersBrawl.CrewManagement
+{
+    /// <summary>
+    /// 单位管理模块的跨模块公共出口（纯静态外观）。
+    ///
+    /// 【架构定位】
+    ///   模块状态（名册）是**纯 C# 静态持有**的，不需要 MonoBehaviour、不需要摆进场景：
+    ///   · 战斗场景会卸载管理场景，状态必须跨场景存活；
+    ///   · MonoBehaviour 实例化在无头验证台不可用，纯 C# 才能被 NUnit 直接断言。
+    ///   进入播放时由唯一入口 <c>Core/GameEntryPoint</c> 调用 <see cref="ResetStatics"/> 清空静态残留。
+    ///
+    /// 【跨模块用法】其他模块只调本类公开方法（架构原则：跨模块调用的出口放 XxxApi），
+    ///   状态变化通过 <see cref="CrewManagementEvents"/> 的事件广播给 UI。
+    ///
+    /// 【边界（重要，别高估）】编成阵容目前**不会注入战斗**——
+    ///   <c>CheckersBrawl.Battle.BattleController</c> 的出战名单来自关卡资产（§7.2），
+    ///   故名册/编成只影响「结算奖励归属谁」。
+    ///   真正把编成喂给战斗需要 BattleController 增一个读取入口。
+    /// </summary>
+    public static class CrewManagementApi
+    {
+        static Roster _roster;
+        static CrewProgression _progression;
+
+        /// <summary>名册状态（懒初始化）。</summary>
+        public static Roster Roster
+        {
+            get
+            {
+                EnsureState();
+                return _roster;
+            }
+        }
+
+        /// <summary>经验账本（**仅存档兼容**：旧档字段保留、原样搬运，运行时不发经验）。</summary>
+        public static CrewProgression Progression
+        {
+            get
+            {
+                EnsureState();
+                return _progression;
+            }
+        }
+
+        /// <summary>可招募单位名录（转发 <see cref="CrewRosterCatalog"/>，方便 UI 单点取用）。</summary>
+        public static IReadOnlyList<CrewRosterEntry> AllCrews => CrewRosterCatalog.All;
+
+        /// <summary>已拥有单位 id 列表。</summary>
+        public static IReadOnlyList<string> UnlockedCrewIds => Roster.Unlocked;
+
+        /// <summary>某单位是否已拥有。</summary>
+        public static bool IsUnlocked(string crewId) => Roster.IsUnlocked(crewId);
+
+        /// <summary>某单位是否在编成阵容里。</summary>
+        public static bool IsActive(string crewId) => Roster.IsActive(crewId);
+
+        /// <summary>招募一名单位并广播事件。</summary>
+        /// <returns>本次确实新招募返回 true。</returns>
+        public static bool Recruit(string crewId)
+        {
+            if (!Roster.Recruit(crewId))
+                return false;
+
+            PublishUnlocked(crewId);
+            PublishRosterUpdated();
+            return true;
+        }
+
+        /// <summary>设置编成阵容并广播事件（校验见 <see cref="Roster.SetActive"/>）。</summary>
+        public static bool SetActiveRoster(IReadOnlyList<string> crewIds)
+        {
+            if (!Roster.SetActive(crewIds))
+                return false;
+
+            PublishRosterUpdated();
+            return true;
+        }
+
+        /// <summary>编成阵容追加一人并广播事件。</summary>
+        public static bool AddToActive(string crewId)
+        {
+            if (!Roster.AddToActive(crewId))
+                return false;
+
+            PublishRosterUpdated();
+            return true;
+        }
+
+        /// <summary>编成阵容移除一人并广播事件。</summary>
+        public static bool RemoveFromActive(string crewId)
+        {
+            if (!Roster.RemoveFromActive(crewId))
+                return false;
+
+            PublishRosterUpdated();
+            return true;
+        }
+
+        /// <summary>
+        /// 世界图战结算：按「累计星数」过招募门槛招募新单位，并广播事件。
+        ///
+        /// 【调用方】<c>CampaignApi</c>（跨模块命令走本方法；通知走事件）。
+        /// 【门槛口径】招募门槛 = 累计星数
+        ///（<c>CrewRosterCatalog</c> 的 <c>UnlockStars</c>，数值 0/3/5/7/10/13）。
+        /// </summary>
+        /// <param name="mapId">关卡 id（占位冻结线）。</param>
+        /// <param name="stars">本局星级（0 = 未通关）。</param>
+        /// <param name="totalStars">结算后的累计星数（招募判定基准）。</param>
+        /// <returns>本次结算的奖励载荷（供调用方记录/展示）。</returns>
+        public static CrewRewardPayload GrantMapReward(string mapId, int stars, int totalStars)
+        {
+            string[] activeIds = Roster.ActiveCopy();
+
+            List<string> unlocked = UnlockCrewsForStars(totalStars);
+
+            var payload = new CrewRewardPayload(mapId, stars, activeIds, unlocked.ToArray());
+            EventBus.Publish(CrewManagementEvents.RewardGranted, payload);
+            PublishRosterUpdated();
+            return payload;
+        }
+
+        /// <summary>
+        /// 招募所有解锁星数 ≤ <paramref name="totalStars"/> 且尚未拥有的单位。
+        /// </summary>
+        /// <returns>本次新招募的单位 id 列表。</returns>
+        public static List<string> UnlockCrewsForStars(int totalStars)
+        {
+            var unlocked = new List<string>();
+            if (totalStars <= 0)
+                return unlocked;
+
+            IReadOnlyList<CrewRosterEntry> all = CrewRosterCatalog.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                CrewRosterEntry entry = all[i];
+                if (!entry.IsInitial && entry.UnlockStars <= totalStars
+                    && Roster.Recruit(entry.Id))
+                {
+                    unlocked.Add(entry.Id);
+                    PublishUnlocked(entry.Id);
+                }
+            }
+
+            return unlocked;
+        }
+
+        // ------------------------------------------------------------------
+        // 存档（走 Core.SaveData 的字符串键值 API，不改 Core）
+        // ------------------------------------------------------------------
+
+        /// <summary>把名册写进存档数据（经验键随账本原样搬运，兼容旧档）。</summary>
+        public static void WriteTo(SaveData data)
+        {
+            CrewManagementSaveCodec.Write(data, Roster, Progression);
+        }
+
+        /// <summary>从存档数据恢复名册（经验字段原样读回账本，不做升级换算）。</summary>
+        public static void ReadFrom(SaveData data)
+        {
+            CrewManagementSaveCodec.Read(data, Roster, Progression);
+        }
+
+        /// <summary>
+        /// 清空静态状态并回到初始名册（测试 / 重新开档用）。
+        /// </summary>
+        public static void Reset()
+        {
+            _roster = new Roster();
+            _progression = new CrewProgression();
+        }
+
+        /// <summary>
+        /// 关闭 Domain Reload 时静态字段不会自动清空，进入播放前强制重置
+        /// （由唯一入口 <c>Core/GameEntryPoint</c> 调用）。
+        /// </summary>
+        [GameBootstrap(GameBootstrapPhase.ResetStatics, order: 31)]
+        internal static void ResetStatics()
+        {
+            _roster = null;
+            _progression = null;
+        }
+
+        static void EnsureState()
+        {
+            if (_roster == null)
+                _roster = new Roster();
+            if (_progression == null)
+                _progression = new CrewProgression();
+        }
+
+        static void PublishRosterUpdated()
+        {
+            EventBus.Publish(CrewManagementEvents.RosterUpdated,
+                new RosterUpdatedPayload(Roster.UnlockedCount, Roster.ActiveCopy()));
+        }
+
+        static void PublishUnlocked(string crewId)
+        {
+            string displayName = crewId;
+            if (CrewRosterCatalog.TryGet(crewId, out CrewRosterEntry entry))
+                displayName = entry.DisplayName;
+
+            EventBus.Publish(CrewManagementEvents.CrewUnlocked, new CrewUnlockedPayload(crewId, displayName));
+        }
+    }
+}

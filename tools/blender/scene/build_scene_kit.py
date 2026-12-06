@@ -25,7 +25,7 @@
         -P tools/blender/scene/build_scene_kit.py -- [--only flagship|dock|all] [--samples N] [--no-render]
 
 产物：
-    pirate-crew/Assets/Art/Models/SceneKit/Flagship.fbx / Dock.fbx
+    checkers-brawl/Assets/Art/Models/SceneKit/Flagship.fbx / Dock.fbx
     export/scene-kit-pilot/flagship-{front34,side,back}.jpg / dock-{front34,side,back}.jpg （1024²）
     external/scene-kit-work/scene_kit_debug.blend （调参用 GUI 缓存，gitignored）
 
@@ -91,7 +91,7 @@ DOCK_GAP = 0.055        # 板缝宽（几何凹槽，不贴图）
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-FBX_DIR = os.path.join(ROOT, 'pirate-crew', 'Assets', 'Art', 'Models', 'SceneKit')
+FBX_DIR = os.path.join(ROOT, 'checkers-brawl', 'Assets', 'Art', 'Models', 'SceneKit')
 PREVIEW_DIR = os.path.join(ROOT, 'export', 'scene-kit-pilot')
 WORK_DIR = os.path.join(ROOT, 'external', 'scene-kit-work')
 
@@ -257,7 +257,7 @@ M_WOODMID, M_WOODDARK, M_SAIL, M_BRASS, M_ROPE = 0, 1, 2, 3, 4
 
 def hull_half_width(t):
     """半宽剖面（t: 0=艉 1=艏）：艉板 0.62 → 舯 1.0 → 艏柱 0.05（幂曲线收尖）。
-    同口径移植 Assets/Scripts/PirateCrew/SceneArt/ShipHullGeometry.cs 的 HalfWidthAt。"""
+    同口径移植 Assets/Scripts/CheckersBrawl/SceneArt/ShipHullGeometry.cs 的 HalfWidthAt。"""
     if t < 0.5:
         u = t / 0.5
         s = u * u * (3.0 - 2.0 * u)                      # smoothstep

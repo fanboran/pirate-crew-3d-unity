@@ -14,7 +14,7 @@
 - **UI 贴图管线（像素比 / 九宫格切片 / 直切件）与 tone 取色令牌** → [UI 九宫格与 Aseprite 直切件](../技术/资产管线/UI九宫格.md)
 - **参照几何（逐像素量测表）** → [../images/ui-pixel-ref/README.md](../images/ui-pixel-ref/README.md)
 - **风格定案（Beveled Pixel 是什么）** → [美术风格指南 §5](美术.md)
-- **中文文案（每条写什么）** → 本文 §六；**代码真源 = `pirate-crew/Assets/Scripts/UI/UiStrings.cs`**
+- **中文文案（每条写什么）** → 本文 §六；**代码真源 = `checkers-brawl/Assets/Scripts/UI/UiStrings.cs`**
 - **字体（档位/位图口径）** → 本文 §七（长期口径唯一入口见架构总览 §8.1）
 
 ## 二、设计意图与纪律
@@ -160,7 +160,7 @@
 
 ## 六、中文文案规范
 
-> **代码真源 = `pirate-crew/Assets/Scripts/UI/UiStrings.cs`**（全界面中文文案表，任何玩家可见文本
+> **代码真源 = `checkers-brawl/Assets/Scripts/UI/UiStrings.cs`**（全界面中文文案表，任何玩家可见文本
 > 必须从这里取，不在别处散落硬编码文案；含 `{0}` 的是带参模板，配套格式化规则同库）。
 > **文字量**：尽量没有文字——能靠图标、轨迹线和物理表现传达的不写字；出现的文字尽量简短，
 > 不读也不影响游玩。

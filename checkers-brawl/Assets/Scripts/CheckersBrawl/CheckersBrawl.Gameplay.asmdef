@@ -1,0 +1,18 @@
+{
+    "name": "CheckersBrawl.Gameplay",
+    "rootNamespace": "CheckersBrawl",
+    "references": [
+        "CheckersBrawl.Core",
+        "CheckersBrawl.Rendering",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

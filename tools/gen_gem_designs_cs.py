@@ -33,7 +33,7 @@ lines.append("// 由 tools/gen_gem_designs_cs.py 从 external/宝石小工匠_fi
 lines.append("// 20 种切工全量移植；数值 = 原作 designs 表的原值（未改）。")
 lines.append("using UnityEngine;")
 lines.append("")
-lines.append("namespace PirateCrew.EditorTools")
+lines.append("namespace CheckersBrawl.EditorTools")
 lines.append("{")
 lines.append("    /// <summary>原版切工平面表（只读，20 种）。</summary>")
 lines.append("    public static class GemAtelierDesigns")

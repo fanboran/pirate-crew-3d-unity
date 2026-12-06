@@ -1,0 +1,71 @@
+namespace CheckersBrawl.Campaign
+{
+    /// <summary>
+    /// 战役推进器（纯 C#）。本类不持有自己的关卡目录——
+    /// 【占位冻结】星级/结算没有设计（创始人裁决），本模块休眠待解冻；「选哪关」由 <c>PendingLevel</c> 待战通道决定，本类只负责
+    /// 「记下本局要结算哪张世界图」与「把一次战斗结果折算成 <see cref="CampaignSettlement"/>」。
+    /// 不含 UI 与事件（那是 <see cref="CampaignApi"/> 的事）。
+    /// </summary>
+    public sealed class CampaignManager
+    {
+        /// <summary>
+        /// 通关的 <c>BattleEvents.MatchFinished</c> 结果码
+        /// （= <c>CheckersBrawl.Combat.MatchOutcome</c> 的 <c>Team0Win = 0</c>，§3.3）。
+        /// </summary>
+        public const int PlayerWinOutcome = 0;
+
+        /// <summary>世界图星级与结算进度。</summary>
+        public CampaignProgress Progress { get; } = new CampaignProgress();
+
+        /// <summary>已选定、等待进战斗结算的世界图 id；无则 null。</summary>
+        public string PendingMapId { get; private set; }
+
+        /// <summary>是否有待结算世界图。</summary>
+        public bool HasPendingMap => !string.IsNullOrEmpty(PendingMapId);
+
+        /// <summary>
+        /// 记录本局要结算的关卡 id（占位冻结：现无写入方，见 CampaignApi 头注）。
+        /// </summary>
+        public void SelectMap(string mapId)
+        {
+            PendingMapId = string.IsNullOrEmpty(mapId) ? null : mapId;
+        }
+
+        /// <summary>
+        /// 结算当前待挑战世界图：评价星级、写入进度、清空待结算状态。
+        /// </summary>
+        /// <param name="result">战斗结果（胜负 / 阵亡 / 宝箱 / 得分）。</param>
+        /// <param name="settlement">结算结果（失败时 <c>default</c>）。</param>
+        /// <returns>有待结算世界图并完成结算返回 true；没有待结算世界图返回 false。</returns>
+        public bool TrySettle(CampaignResult result, out CampaignSettlement settlement)
+        {
+            settlement = default;
+            if (!HasPendingMap)
+                return false;
+
+            string mapId = PendingMapId;
+            int stars = result.Stars;
+            int previousStars = Progress.GetStars(mapId);
+
+            bool firstClear = result.Cleared && previousStars <= 0;
+            bool improved = Progress.CompleteLevel(mapId, stars);
+
+            settlement = new CampaignSettlement(
+                mapId: mapId,
+                cleared: result.Cleared,
+                stars: stars,
+                firstClear: firstClear,
+                improved: improved,
+                score: result.Score);
+
+            PendingMapId = null;
+            return true;
+        }
+
+        /// <summary>放弃当前待结算世界图（不计进度）。</summary>
+        public void AbortLevel()
+        {
+            PendingMapId = null;
+        }
+    }
+}

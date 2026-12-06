@@ -64,7 +64,7 @@ EOF
 err() { echo "❌ $*" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PROJ="${PC3D_PROJ:-$ROOT/pirate-crew}"
+PROJ="${PC3D_PROJ:-$ROOT/checkers-brawl}"
 UNITY="${PC3D_UNITY:-F:/Unity/2022.3.62f1/Editor/Unity.exe}"
 
 if [ $# -eq 0 ]; then
@@ -176,7 +176,7 @@ rm -rf "$ROOT/$OUT"
 
 cd "$ROOT"
 "$UNITY" -batchmode -projectPath "$PROJ" \
-  -executeMethod PirateCrew.EditorTools.BattleHudScreenshot.CaptureHeadless -logFile "$LOG"
+  -executeMethod CheckersBrawl.EditorTools.BattleHudScreenshot.CaptureHeadless -logFile "$LOG"
 RC=$?
 
 SHADER_ERRORS="$(grep -c 'Shader error' "$LOG" 2>/dev/null || true)"

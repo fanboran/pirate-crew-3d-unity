@@ -13,8 +13,8 @@
     B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
     "$B" -b --factory-startup -P tools/blender/scene/crystal/gem_map.py
 产物：
-    pirate-crew/Assets/Art/Models/SceneKit/GemMap.fbx
-    pirate-crew/Assets/Art/Models/SceneKit/GemMap.spots.json
+    checkers-brawl/Assets/Art/Models/SceneKit/GemMap.fbx
+    checkers-brawl/Assets/Art/Models/SceneKit/GemMap.spots.json
 """
 
 import itertools
@@ -479,7 +479,7 @@ def main():
     gems = build_giant_gems()
     settle_giant_gems(gems, core, random.Random(SEED + 7))
 
-    fbx_dir = os.path.join("pirate-crew", "Assets", "Art", "Models", "SceneKit")
+    fbx_dir = os.path.join("checkers-brawl", "Assets", "Art", "Models", "SceneKit")
     os.makedirs(fbx_dir, exist_ok=True)
     fbx = os.path.join(fbx_dir, "GemMap.fbx")
     ST.export_fbx([core, coins] + gems, fbx, bake_space_transform=True)

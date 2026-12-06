@@ -1,7 +1,7 @@
 # tools/blender/scene —— 场景资产无头建模管线
 
 > **这份目录是什么**：场景/环境件的 Blender 无头建模脚本。每个子目录产出一套件的 FBX（入
-> `pirate-crew/Assets/Art/Models/SceneKit/`），由 Unity 侧套件烘焙器换装、
+> `checkers-brawl/Assets/Art/Models/SceneKit/`），由 Unity 侧套件烘焙器换装、
 > 装配链第 ② 步写套件与清单（口径见 [关卡制作.md §1.2](../../../docs/项目/关卡制作.md)
 > 与 [关卡数据资产.md §2.1](../../../docs/技术/架构/关卡数据资产.md)）。
 > 零外部素材：全部 Blender 图元 + 纯色材质，色值/预算真源是 `style_tokens.py` 的 `SLOTS`。

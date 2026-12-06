@@ -1,0 +1,30 @@
+{
+    "name": "CheckersBrawl.Tests",
+    "rootNamespace": "CheckersBrawl.Tests",
+    "references": [
+        "CheckersBrawl.Gameplay",
+        "CheckersBrawl.SceneArtBake",
+        "CheckersBrawl.Core",
+        "CheckersBrawl.Campaign",
+        "CheckersBrawl.CrewManagement",
+        "CheckersBrawl.Rendering",
+        "CheckersBrawl.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -76,7 +76,7 @@ def _apply_static_transforms():
 
 def export(objs):
     _apply_static_transforms()
-    path = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit", "MechDemo.fbx")
+    path = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models", "SceneKit", "MechDemo.fbx")
     export_objs = [o for o in objs if o.type == "MESH" and o.name != "Demo_Sea"]
     ST.export_fbx(export_objs, path)
     K.stats(export_objs, "MechDemo")

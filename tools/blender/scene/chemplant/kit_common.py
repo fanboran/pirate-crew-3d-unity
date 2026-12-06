@@ -51,7 +51,7 @@ import style_tokens as ST                                     # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(SCENE_DIR, "..", "..", ".."))
 WORK_DIR = os.path.join(ROOT, "external", "chemplant-work")
-FBX_DIR = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
+FBX_DIR = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models", "SceneKit")
 SHOT_DIR = os.path.join(ROOT, "docs", "images", "chemplant-scene")
 TEX_DIR = os.path.join(WORK_DIR, "tex")
 

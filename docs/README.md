@@ -21,7 +21,7 @@
 ## 快速入口
 
 - **新会话恢复**：[项目/交接与恢复指南.md](项目/交接与恢复指南.md) → [项目/待办事项.md](项目/待办事项.md) → AGENTS.md
-- **改场景 / 装配脚本前必读**：[../pirate-crew/Assets/Scenes/README.md](../pirate-crew/Assets/Scenes/README.md)（装配链顺序铁律）
+- **改场景 / 装配脚本前必读**：[../checkers-brawl/Assets/Scenes/README.md](../checkers-brawl/Assets/Scenes/README.md)（装配链顺序铁律）
 - **做 / 翻新一张关卡场景**：[项目/关卡制作.md](项目/关卡制作.md)（质量样板 = 云端漫步）
 
 ## 设计（应该怎样）

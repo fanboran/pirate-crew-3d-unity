@@ -31,7 +31,7 @@ import kit_common as K          # noqa: E402
 import style_tokens as ST       # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(SCENE_DIR, "..", "..", ".."))
-FBX_DIR = os.path.join(ROOT, "pirate-crew", "Assets", "Art", "Models", "SceneKit")
+FBX_DIR = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Models", "SceneKit")
 SHOT_DIR = os.path.join(ROOT, "docs", "images", "cloudsea")
 WORK_DIR = os.path.join(ROOT, "external", "cloudsea-work")
 

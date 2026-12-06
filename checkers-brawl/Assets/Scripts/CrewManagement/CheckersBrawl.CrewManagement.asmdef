@@ -1,0 +1,16 @@
+{
+    "name": "CheckersBrawl.CrewManagement",
+    "rootNamespace": "CheckersBrawl",
+    "references": [
+        "CheckersBrawl.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

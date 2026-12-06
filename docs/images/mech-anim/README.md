@@ -42,7 +42,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 
 # Unity 场景 + 演示播放器（一次启动串跑）
 tools/headless/run.sh chain \
-  "PirateCrew.EditorTools.PixelartMechDemoSetup.BuildAnimShowcase;PirateCrew.EditorTools.MechDemoCaptureBuild.Build"
+  "CheckersBrawl.EditorTools.PixelartMechDemoSetup.BuildAnimShowcase;CheckersBrawl.EditorTools.MechDemoCaptureBuild.Build"
 
 # 出图 / 连拍（播放器）。-pixelartMotionTime 把机关时间轴直接钉到指定秒数（不是等游戏时间——
 # 场景加载本身就吃掉两秒多，早期相位只能这样抓）。日志用 -logFile 落到输出目录，拼 GIF / 分镜要读：
@@ -50,9 +50,9 @@ tools/headless/run.sh chain \
 #   0.5 s  = 连拍起点，帧 0 落在约 1 s、间隔约 0.4 s，32 帧覆盖工厂开门→出车→关门→沉入与
 #            碉堡开盖→升起→扫射→关盖各一个完整周期，精炼厂一整圈含装矿
 P=external/mech-demo-player
-"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 -pixelartMotionTime 31.8 \
+"$P/CheckersBrawl3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 -pixelartMotionTime 31.8 \
   -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
-"$P/PirateCrew3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 \
+"$P/CheckersBrawl3D_MechDemo.exe" -pixelartOut "<绝对目录>" -pixelartLevel 291 \
   -pixelartMotionTime 0.5 -pixelartMotionFrames 32 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
 
 # 连拍帧拼 GIF（帧长读 Player.log 里每帧的游戏时间）

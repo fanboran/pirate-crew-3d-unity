@@ -29,9 +29,9 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 ```
 
 产物：
-- `pirate-crew/Assets/Art/Models/SceneKit/MechDemo.fbx`（多节点一件；海面不进 FBX）
-- `pirate-crew/Assets/Art/Models/SceneKit/MechAnim.fbx`（机关展示场；`Anim_*` 可动件保留枢轴）
-- `pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/MechDemoRig.cs` + `tools/blender/scene/mechdemo/mech_anim_poses.txt`
+- `checkers-brawl/Assets/Art/Models/SceneKit/MechDemo.fbx`（多节点一件；海面不进 FBX）
+- `checkers-brawl/Assets/Art/Models/SceneKit/MechAnim.fbx`（机关展示场；`Anim_*` 可动件保留枢轴）
+- `checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/Pixelart/MechDemoRig.cs` + `tools/blender/scene/mechdemo/mech_anim_poses.txt`
   （**生成物**：Unity 侧机构常量 + 整圈姿态快照，每次构建重写，不要手改）
 - `external/coralbay-work/mech_demo_iso.png`（1280×720，30°/45° 正交，与游戏同向）
 - `external/coralbay-work/mech_anim_iso.png` / `mech_anim_posed.png`（机关展示场：1920×1080，
@@ -174,9 +174,9 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 
 ## Unity 侧
 
-- 装配器：`pirate-crew/Assets/Pixelart/Editor/PixelartMechDemoSetup.cs`
-  - 菜单 `PirateCrew/Pixelart/烘焙机械标准件示范场景`
-  - 无头 `-executeMethod PirateCrew.EditorTools.PixelartMechDemoSetup.BuildAll`
+- 装配器：`checkers-brawl/Assets/Pixelart/Editor/PixelartMechDemoSetup.cs`
+  - 菜单 `CheckersBrawl/Pixelart/烘焙机械标准件示范场景`
+  - 无头 `-executeMethod CheckersBrawl.EditorTools.PixelartMechDemoSetup.BuildAll`
   - 产物场景：`Assets/Scenes/Pixelart/PixelartMechDemo.unity`；美术试点 290 只出游戏默认视图
     （`PixelScaleContract`：可见 15 m / 机位 30 m / 俯角 30°），只保留第一版同向的 135° 单方向。
   - **光照/后处理与游戏战斗关同源**：`BattleSceneLighting` 的白光 1.1、第一版硬阴影
@@ -186,11 +186,11 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
     真实阵营色 `#FF3A29 / #3366FF`（`CrewVisualCatalog`），头用木色。静态示范场景里 MPB
     不随场景序列化，所以红/蓝各生成一份同源材质副本 `MechDemo_Crew_Red/Blue.mat`
     （只改 `_BaseColor`），显式赋给 Body；运行时战斗关仍走 `UnitOutlineBinder` 的 MPB。
-- 物体材质：`PirateCrew/PostLineToonLit`
+- 物体材质：`CheckersBrawl/PostLineToonLit`
   - 4 色带硬切（`_UseDither=0`、`_ThresholdGradientSize=0`）、1px 描边；`_UseToneColors=1` 用冷紫阴影乘色 + 暖白高光乘色；
   - 烤漆件 `Metallic 0.05 / Smoothness 0.40～0.45`；银件 `0.35～0.45 / 0.48～0.55`；
   - 逐槽参数见装配器 `Slots` 表；材质资产落 `Assets/Pixelart/Materials/MechDemo_ME_*.mat`。
-- 海面：`PirateCrew/CloudSea/CloudSeaClearWater` 开阔清澈水（波带/碎金/折射/岛影全开，
+- 海面：`CheckersBrawl/CloudSea/CloudSeaClearWater` 开阔清澈水（波带/碎金/折射/岛影全开，
   海面收硬影），下垫 URP Unlit 深青底板 `#14525E`；不是平坦纯色档。
 - 出图：开发包 + `-pixelartOut <绝对目录> -pixelartLevel 290`；机位/出图档由 `PlayerArtCapture` 统一。
 

@@ -6,7 +6,7 @@ set -euo pipefail
 
 : "${TEMP:=${TMP:-/tmp}}"   # Git Bash 下 $TEMP 可能未导出；批量出图日志落系统临时目录
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PROJ="${PC3D_PROJ:-$ROOT/pirate-crew}"
+PROJ="${PC3D_PROJ:-$ROOT/checkers-brawl}"
 UNITY="${PC3D_UNITY:-F:/Unity/2022.3.62f1/Editor/Unity.exe}"
 PYTHON="${PC3D_PYTHON:-python}"
 SHOTS="$ROOT/temp/poster/shots"
@@ -77,7 +77,7 @@ esac
 
 command -v "$PYTHON" >/dev/null 2>&1 || die "找不到 Python（可用 PC3D_PYTHON 指定）"
 [ -f "$ROOT/tools/headless/run.sh" ] || die "找不到 tools/headless/run.sh"
-[ -f "$ROOT/pirate-crew/Assets/Art/Fonts/FusionPixel12-zh_hans.ttf" ] || die "找不到游戏字体"
+[ -f "$ROOT/checkers-brawl/Assets/Art/Fonts/FusionPixel12-zh_hans.ttf" ] || die "找不到游戏字体"
 
 wait_for_shots() {
   local deadline=$((SECONDS + WAIT_SECS)) missing name
@@ -111,9 +111,9 @@ capture_bridge() {
   clear_shots
   # 常驻编辑器可能停在上一轮的 Play 态（出图完不一定退出）：先让它停下，
   # 否则 BuildAndCaptureHeadless 里的 NewScene 会因 play mode 抛错。
-  bash "$ROOT/tools/headless/run.sh" bridge call PirateCrew.EditorTools.PosterCapture.StopPlayFromMenu || true
+  bash "$ROOT/tools/headless/run.sh" bridge call CheckersBrawl.EditorTools.PosterCapture.StopPlayFromMenu || true
   export PC3D_BRIDGE_TIMEOUT="${PC3D_BRIDGE_TIMEOUT:-180}"
-  bash "$ROOT/tools/headless/run.sh" bridge call PirateCrew.EditorTools.PosterCapture.BuildAndCaptureHeadless
+  bash "$ROOT/tools/headless/run.sh" bridge call CheckersBrawl.EditorTools.PosterCapture.BuildAndCaptureHeadless
   wait_for_shots
 }
 
@@ -129,7 +129,7 @@ capture_batch() {
   # 不能加 -nographics（出图需要图形设备），也不能加 -quit
   # （PosterCapture 进 Play 后由 EditorApplication.Exit 自己收口，-quit 会在出图前就退出）。
   "$UNITY" -batchmode -projectPath "$PROJ" \
-    -executeMethod PirateCrew.EditorTools.PosterCapture.BuildAndCaptureHeadless \
+    -executeMethod CheckersBrawl.EditorTools.PosterCapture.BuildAndCaptureHeadless \
     -logFile "$log"
   rc=$?
   set -e

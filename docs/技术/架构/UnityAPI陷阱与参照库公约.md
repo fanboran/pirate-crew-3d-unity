@@ -5,7 +5,7 @@
 > ③ `external/` 工作台目录的**总登记与使用公约**。
 > 核对环境：Unity 2022.3.62f1c1 + URP 14.0.12（本地 PackageCache）。
 > 本地权威核对源：`F:\Unity\2022.3.62f1\Editor\Data\Managed\UnityEngine\*.xml`、
-> `pirate-crew\Library\PackageCache\com.unity.render-pipelines.universal@14.0.12\`。
+> `checkers-brawl\Library\PackageCache\com.unity.render-pipelines.universal@14.0.12\`。
 > 所有结论以本机 DLL/XML/包源码核对为准，不凭教程记忆。
 
 ---
@@ -65,14 +65,14 @@ grep -oE '<member name="M:UnityEngine\.Application\.LoadLevel[^"]*"' "$MG/UnityE
 grep -oE '<member name="M:UnityEngine\.SceneManagement\.SceneManager\.LoadScene\([^"]*"' "$MG/UnityEngine.CoreModule.xml" # 存在
 ```
 
-结论：**本工程禁止用 `Application.LoadLevel`，改用 `SceneManager.LoadScene` 或现有 `PirateCrew.Core.SceneLoader`（走 EventBus 场景频道），保持导航统一。**
+结论：**本工程禁止用 `Application.LoadLevel`，改用 `SceneManager.LoadScene` 或现有 `CheckersBrawl.Core.SceneLoader`（走 EventBus 场景频道），保持导航统一。**
 
 ### R5. URP 14 渲染特性 API：`cameraColorTargetHandle` / `Blitter.BlitCameraTexture` / `RTHandle`
 
 核对命令：
 
 ```bash
-PC="F:/VSCode/pirate-crew-3d-unity/pirate-crew/Library/PackageCache"
+PC="F:/VSCode/pirate-crew-3d-unity/checkers-brawl/Library/PackageCache"
 URP="$PC/com.unity.render-pipelines.universal@14.0.12"; CORE="$PC/com.unity.render-pipelines.core@14.0.12"
 grep -n "public RTHandle cameraColorTargetHandle" "$URP/Runtime/ScriptableRenderer.cs" # :417
 grep -n "public RenderTargetIdentifier cameraColorTarget$" "$URP/Runtime/ScriptableRenderer.cs" # :398（旧）
@@ -93,7 +93,7 @@ grep -n "public abstract partial class ScriptableRenderPass" "$URP/Runtime/Passe
 核对命令：
 
 ```bash
-grep -i "inputsystem" "F:/VSCode/pirate-crew-3d-unity/pirate-crew/Packages/manifest.json" # 无输出
+grep -i "inputsystem" "F:/VSCode/pirate-crew-3d-unity/checkers-brawl/Packages/manifest.json" # 无输出
 MG="F:/Unity/2022.3.62f1/Editor/Data/Managed/UnityEngine"
 grep -oE '<member name="[PM]:UnityEngine\.Input\.(GetMouseButton|GetAxisRaw|GetKey|mouseScrollDelta|mousePosition)[^"]*"' "$MG/UnityEngine.InputLegacyModule.xml" | sort -u
 ```

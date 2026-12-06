@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[2]
     font_path = resolve(root, args.font) if args.font else (
-        root / "pirate-crew/Assets/Art/Fonts/FusionPixel12-zh_hans.ttf")
+        root / "checkers-brawl/Assets/Art/Fonts/FusionPixel12-zh_hans.ttf")
     out_path = resolve(root, args.out)
 
     if args.size < 1:

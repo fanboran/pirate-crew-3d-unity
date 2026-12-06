@@ -104,7 +104,7 @@ PROP_RULES = {
 
 
 # ---------------------------------------------------------------------------
-# 时间线移植（源：pirate-crew/Assets/Scripts/PirateCrew/Rendering/Pixelart/MechDemoMotion.cs）
+# 时间线移植（源：checkers-brawl/Assets/Scripts/CheckersBrawl/Rendering/Pixelart/MechDemoMotion.cs）
 # 机构常量（站位 / 行程 / 枢轴 / 门段参数）直接取自 mech_anim，C# 那边用的是从 mech_anim 导出的
 # 同一组常量（MechDemoRig.cs）；这里只移植时间点与曲线。改任何一边的时间点，另一边必须同步——
 # 两边的整条循环有契约测试逐帧比对（MechDemoTimelineTests）。
@@ -761,7 +761,7 @@ def csharp_rig_text():
         "// </auto-generated>",
         "using UnityEngine;",
         "",
-        "namespace PirateCrew.Rendering.Pixelart",
+        "namespace CheckersBrawl.Rendering.Pixelart",
         "{",
         "    public static class MechDemoRig",
         "    {",

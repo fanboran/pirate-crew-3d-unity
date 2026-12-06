@@ -10,7 +10,7 @@
         -P tools/blender/icon/render_icon.py
 
 产物：
-    pirate-crew/Assets/Art/Textures/AppIcon.png   1024x1024 主图标（覆盖；.meta 不动）
+    checkers-brawl/Assets/Art/Textures/AppIcon.png   1024x1024 主图标（覆盖；.meta 不动）
     export/icon-blender/previous_procedural.png    原程序化图标备份（仅首次，存在即跳过）
     export/icon-blender/preview_512.jpg            512 宽预览
     export/icon-blender/icon_16.png / icon_32.png / icon_48.png   小尺寸可读性验收图
@@ -56,7 +56,7 @@ BONE_HALF = 2.05        # 交叉骨半长
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-APP_ICON = os.path.join(ROOT, 'pirate-crew', 'Assets', 'Art', 'Textures', 'AppIcon.png')
+APP_ICON = os.path.join(ROOT, 'checkers-brawl', 'Assets', 'Art', 'Textures', 'AppIcon.png')
 EXPORT = os.path.join(ROOT, 'export', 'icon-blender')
 WORK = os.path.join(ROOT, 'external', 'icon-blender-work')
 

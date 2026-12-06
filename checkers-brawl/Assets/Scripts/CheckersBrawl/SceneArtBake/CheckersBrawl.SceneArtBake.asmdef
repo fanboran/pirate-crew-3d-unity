@@ -1,0 +1,20 @@
+{
+    "name": "CheckersBrawl.SceneArtBake",
+    "rootNamespace": "CheckersBrawl.SceneArtBake",
+    "references": [
+        "CheckersBrawl.Core",
+        "CheckersBrawl.Gameplay",
+        "CheckersBrawl.Rendering"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

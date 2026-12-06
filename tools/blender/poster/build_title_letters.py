@@ -23,8 +23,8 @@ import bpy
 
 FONT_PATH = "C:/Windows/Fonts/simhei.ttf"
 ROOT = r"F:/VSCode/pirate-crew-3d-unity/temp/poster-ocean"
-FBX_PATH = os.path.join(ROOT, "pirate-crew/Assets/Art/Models/SceneKit/PosterTitleLetters.fbx")
-JSON_PATH = os.path.join(ROOT, "pirate-crew/Assets/Art/Models/SceneKit/PosterTitleLetters.json")
+FBX_PATH = os.path.join(ROOT, "checkers-brawl/Assets/Art/Models/SceneKit/PosterTitleLetters.fbx")
+JSON_PATH = os.path.join(ROOT, "checkers-brawl/Assets/Art/Models/SceneKit/PosterTitleLetters.json")
 
 CELL = 0.09
 GLYPH_H = 18 * CELL      # 1.62 m

@@ -1,0 +1,294 @@
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using CheckersBrawl.Core;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Data;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Settings;
+using CheckersBrawl.UI;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace CheckersBrawl.Tests
+{
+    /// <summary>
+    /// Battle 场景装配完整性 PlayMode 测试（可选交付物，只能由协调者在 Unity 里跑）。
+    ///
+    /// 【验证闭环】对应 <c>BattleSceneSetup</c> 的装配结果：
+    ///   · 关键 <c>[SerializeField]</c> 引用非空（BattleController / TurnManager /
+    ///     BattleInteractionController / TrajectoryPreview / BattleCameraDriver / BattleHud）；
+    ///   · 双方单位数量 = 样板第 1 关（云端漫步）数据（红 4 / 蓝 3）；
+    ///   · 单位站位落在 XZ 竞技场（<see cref="LevelGeometry.GridToArena"/>，脚底贴地、枢轴抬高）；
+    ///   · 水面世界 Y = <see cref="LevelGeometry.WaterSurfaceY"/>（全局水位常量）；
+    ///   · 相机是真 3D：正交、俯角锁 30°（与出图口径同一常量）——**取景（ortho）归
+    ///     <c>PixelartCameraRig</c> 的 derive 模式按「画布高 × 1/36 米」自反推（2× 下可见 15 米），
+    ///     <see cref="BattleCameraDriver"/> 只写位置/朝向（「禁多镜头距离」）；
+    ///   · TurnManager 已开始回合，且 end go 后能推进到另一队。
+    ///
+    /// 【说明】私有序列化字段用反射读取，避免为了测试扩大运行时 API；字段名与装配脚本
+    ///         <c>SerializedObject.FindProperty(...)</c> 使用的名字一一对应。
+    /// </summary>
+    public class BattleSceneWiringTests
+    {
+        static readonly BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            HeadlessFrustumNoise.Suppress();
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            yield return null;
+        }
+
+        static object Field(object target, string name)
+        {
+            Assert.IsNotNull(target, "读取字段 " + name + " 时目标对象为空");
+            FieldInfo field = target.GetType().GetField(name, PrivateInstance);
+            Assert.IsNotNull(field, target.GetType().Name + "." + name + " 字段不存在（装配脚本字段名漂移？）");
+            return field.GetValue(target);
+        }
+
+        /// <summary>
+        /// 复核相机是**等距像素卡通口径**（正交 + 斜 45° 方位 + 俯角 30°），
+        /// 且已**去 Cinemachine 化**：主相机无 Brain、场景无虚机/中转目标、
+        /// Driver 是位姿唯一写入者。
+        ///
+        /// 【单一写入者守卫】跑几帧后主相机的实况 transform 必须逐位等于
+        /// <see cref="BattleCameraDriver.LastFrame"/>——若有别的系统在 Driver 之后改写相机，
+        /// 两者会分叉，这条当场红。
+        /// 【ortho 不在比对面（禁多镜头距离）】LastFrame.OrthoSize 只是 Driver 的
+        /// 目标档读数；实况 orthographicSize 的写入者是 rig 的 derive 模式
+        /// （<c>可见米数 × 0.5</c>，见 PixelartCameraRig.Update），
+        /// 数学契约由 <see cref="BattleCamera_HasRenderPathWired"/> 钉。
+        /// </summary>
+        static IEnumerator AssertBattleCameraDriverWired(BattleCameraDriver driver)
+        {
+            Assert.IsNotNull(driver, "BattleCameraDriver 为空");
+            Camera mainCamera = (Camera)Field(driver, "mainCamera");
+            Assert.IsNotNull(mainCamera, "BattleCameraDriver.mainCamera 未接线");
+
+            // ---- 去 Cinemachine 化（按类型名查，不给 PlayModeTests 引入 Cinemachine 程序集依赖）----
+            Component brain = mainCamera.GetComponent("CinemachineBrain");
+            Assert.IsNull(brain, "主相机不应再挂 CinemachineBrain（2026-09-23 相机重构已退役它）");
+            Assert.IsNull(GameObject.Find("BattleVCam"), "场景不应再有 BattleVCam（虚机已退役）");
+            Assert.IsNull(GameObject.Find("CameraTarget"), "场景不应再有 CameraTarget（Cinemachine 中转件已退役）");
+
+            // ---- 正交口径 + 裁剪面（近/远裁剪来自 CameraFraming 契约；far 另有 SetFarClipForSpan 例外口）----
+            Assert.IsTrue(mainCamera.orthographic, "相机应为正交（等距像素卡通口径）");
+            Assert.AreEqual(CameraFraming.OrthoNearClip, mainCamera.nearClipPlane, 1e-3f,
+                "近裁剪面应等于 CameraFraming.OrthoNearClip（原虚机 Lens 的实机值）");
+            // far 断言**只断言契约、不写数**：需求量是 orthoSize 的纯函数（MinFarClipForOrthoSize），
+            // 写死常量会与实现的推导脱钩，两者不同步即假红。
+            float farNeeded = CameraFraming.MinFarClipForOrthoSize(CameraFraming.PanoramaMaxOrthoSize);
+            Assert.GreaterOrEqual(mainCamera.farClipPlane, CameraFraming.OrthoFarClip - 0.5f,
+                "远裁剪面不得低于正交基线 CameraFraming.OrthoFarClip（SetFarClipForSpan 内部保底）");
+            Assert.GreaterOrEqual(mainCamera.farClipPlane, farNeeded - 0.5f,
+                "远裁剪面须覆盖远景档可见的地面范围（两档取景制，CameraFraming.MinFarClipForOrthoSize）");
+
+            // ---- 运行时默认 = 近景基准档（取景恒定一档；滚轮 / Tab 无相机职责，见交互操作契约 B14/B15）----
+            Assert.AreEqual(Mathf.RoundToInt(CameraFraming.CloseUpOrthoSize), driver.RuntimeOrthoSize,
+                "开局取景应为近景基准档（远景档 = PanoramaOrthoSizeForSpan；档数按 OrthoSize 四舍五入）");
+
+            // ---- 单一写入者：让游戏跑几帧，再逐位比对（只比 transform，ortho 见方法注释）----
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.Greater(driver.LastFrame.OrthoSize, 0f, "Driver 应已落过至少一帧取景");
+            float positionError = Vector3.Distance(mainCamera.transform.position, driver.LastFrame.Position);
+            float rotationError = Quaternion.Angle(mainCamera.transform.rotation, driver.LastFrame.Rotation);
+            Assert.Less(positionError, 0.01f,
+                "主相机位置 ≠ Driver.LastFrame —— 除 Driver 外有人在写主相机（误差 " + positionError + "）");
+            Assert.Less(rotationError, 0.01f,
+                "主相机朝向 ≠ Driver.LastFrame —— 除 Driver 外有人在写主相机（误差 " + rotationError + "°）");
+        }
+
+        [UnityTest]
+        public IEnumerator BattleCamera_HasRenderPathWired()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            yield return null;
+            yield return null;
+
+            var rig = Object.FindObjectOfType<PixelartCameraRig>();
+            Assert.IsNotNull(rig, "Battle 场景的主相机应挂 PixelartCameraRig（否则游戏还在旧管线上）");
+
+            Assert.IsTrue(rig.deriveOrthographicSize,
+                "BattleRig 装配应为 derive 取景模式（prefab 序列化 1）：ortho 由 rig 按画布高 × 1/36 米反推");
+            // 显示倍数 = 玩家所选像素比例档（PixelScaleService 是唯一写入方，不随屏高自动升档）；
+            // rig 每帧对齐。
+            int expectedUnit = PixelScaleService.AppliedUnit;
+            Assert.IsTrue(PixelScaleStore.IsSelectable(expectedUnit), "已应用的像素比例档应是三档 {2, 3, 4} 之一");
+            yield return null;
+            Assert.AreEqual(expectedUnit, PixelScaleState.Unit,
+                "PixelScaleState.Unit 应等于 PixelScaleService.AppliedUnit（唯一写入方 PixelScaleService）");
+            Assert.AreEqual(expectedUnit, rig.pixelScale,
+                "rig 的显示倍数应跟 PixelScaleState.Unit 对齐");
+
+            // 每艺术像素恒定 1/36 米；可见高度 = 画布高 × 1/36。
+            Assert.That(rig.UnitSize, Is.EqualTo(PixelScaleContract.ArtPixelMeters).Within(1e-6f),
+                "每艺术像素世界尺寸应为常量 1/36 米");
+            Assert.That(rig.VisibleMeters,
+                Is.EqualTo(PixelScaleContract.VisibleMetersForCanvas(rig.RenderHeight)).Within(1e-5f),
+                "可见米数 = 画布高 × 1/36");
+
+            // 有渲染目标时，相机 ortho 必须等于可见高度的一半（derive 模式唯一写入者）。
+            if (rig.RenderHeight > 0)
+            {
+                Camera cam = rig.GetComponent<Camera>();
+                Assert.That(cam.orthographicSize, Is.EqualTo(rig.VisibleMeters * 0.5f).Within(1e-4f),
+                    "derive 模式下 ortho = 可见高度 ÷ 2");
+            }
+
+            // 相机没有任何改可见范围的入口：没有再序列化 worldPerPixel、没有换档方法。
+            Assert.IsNull(typeof(PixelartCameraRig).GetField("worldPerPixel",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
+                "worldPerPixel 字段应已删除（相机不再有改可见范围的路径）");
+            Assert.IsNull(typeof(PixelartCameraRig).GetMethod("TryStepPixelScale",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
+                "TryStepPixelScale 应已删除（rig 不提供换档入口，档位只由 PixelScaleService 写进 PixelScaleState）");
+        }
+
+        [UnityTest]
+        public IEnumerator BattleScene_IsFullyWired()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            yield return null;
+            yield return null;
+
+            BattleController controller = Object.FindObjectOfType<BattleController>();
+            Assert.IsNotNull(controller, "Battle 场景应有 BattleController");
+
+            // ---- 关键序列化引用非空 ----
+            Assert.IsNotNull(Field(controller, "crewPrefab"), "BattleController.crewPrefab 未接线");
+            Assert.IsNotNull(Field(controller, "team0Root"), "BattleController.team0Root 未接线");
+            Assert.IsNotNull(Field(controller, "team1Root"), "BattleController.team1Root 未接线");
+            Assert.IsNotNull(Field(controller, "waterPlane"), "BattleController.waterPlane 未接线");
+            Assert.IsNotNull(Field(controller, "turnManager"), "BattleController.turnManager 未接线");
+            Assert.IsNotNull(Field(controller, "interaction"), "BattleController.interaction 未接线");
+            Assert.IsNotNull(Field(controller, "battleCamera"), "BattleController.battleCamera 未接线");
+
+            var turnManager = Object.FindObjectOfType<TurnManager>();
+            Assert.IsNotNull(turnManager, "Battle 场景应有 TurnManager");
+            Assert.IsNotNull(Field(turnManager, "battle"), "TurnManager.battle 未接线");
+
+            var aim = Object.FindObjectOfType<BattleInteractionController>();
+            Assert.IsNotNull(aim, "Battle 场景应有 BattleInteractionController");
+            Assert.IsNotNull(Field(aim, "battleCamera"), "BattleInteractionController.battleCamera 未接线");
+            Assert.IsNotNull(Field(aim, "battle"), "BattleInteractionController.battle 未接线");
+            Assert.IsNotNull(Field(aim, "trajectory"), "BattleInteractionController.trajectory 未接线");
+            Assert.IsNotNull(Field(aim, "cameraDriver"), "BattleInteractionController.cameraDriver 未接线");
+            Assert.IsNotNull(aim.GetComponent<BattleInputReader>(), "交互控制器同物体应有 BattleInputReader");
+
+            var camDriver = Object.FindObjectOfType<BattleCameraDriver>();
+            Assert.IsNotNull(camDriver, "Battle 场景应有 BattleCameraDriver");
+            Assert.IsNotNull(Field(camDriver, "mainCamera"), "BattleCameraDriver.mainCamera 未接线");
+
+            // ---- 显式接线（[SerializeField] 注入）----
+            // 这两条走 [SerializeField] 显式注入 + Awake 一次性兜底。这里断言"确实来自装配接线"
+            // （WiredByAssembly），而不是"兜底也能跑"——兜底是场景缺引用时的降级通道，不是合格标准。
+            // 修复命令：CheckersBrawl.EditorTools.BattleLookupWiring.Wire（会写 Battle.unity）。
+            Assert.IsNotNull(Field(camDriver, "interaction"),
+                "BattleCameraDriver.interaction 未接线（跑 BattleLookupWiring.Wire）");
+            Assert.IsTrue(camDriver.InteractionWiredByAssembly,
+                "BattleCameraDriver.interaction 未经装配接线，只在跑一次性兜底"
+                + "（跑 CheckersBrawl.EditorTools.BattleLookupWiring.Wire 写入 Battle.unity）");
+
+            Assert.IsNotNull(Object.FindObjectOfType<TrajectoryPreview>(), "Battle 场景应有 TrajectoryPreview");
+
+            // ---- 相机：等距像素卡通 + 去 Cinemachine 化 + Driver 唯一写入者（含跑帧比对）----
+            // 【放在单位站位断言之前】相机守卫是本测试的相机域结论，不应被
+            // 单位出生物理滑移这类场景内容/物理的环境性失败挡在后面跑不到。
+            yield return AssertBattleCameraDriverWired(camDriver);
+
+            // ---- 关卡数据驱动的出征数量一致 ----
+            BattlePlan plan = controller.Plan;
+            Assert.IsNotNull(plan, "BattleController 应生成出战计划");
+            Assert.Greater(plan.Entries.Count, 0, "出战计划不应为空");
+            Assert.AreEqual(plan.Entries.Count, controller.AllCrews.Count, "实例化角色数应等于出战条目数");
+            Assert.AreEqual(plan.CountForTeam(0), controller.GetTeam(0).Characters.Count, "红队人数应与关卡数据一致");
+            Assert.AreEqual(plan.CountForTeam(1), controller.GetTeam(1).Characters.Count, "蓝队人数应与关卡数据一致");
+            Assert.Greater(plan.CountForTeam(0), 0, "红队应有成员");
+            Assert.Greater(plan.CountForTeam(1), 0, "蓝队应有成员");
+
+            // ---- 单位站位：XZ 竞技场（格索引与世界坐标是**包含关系**，不是格心等式）----
+            // 关卡数据是米制自由摆位（如 L1 指挥官 x=14 落在格边界而非格心），
+            // 正确不变量是 CellX = floor(世界X ÷ 采样格宽)；格心等式只对按格心摆放的数据成立。
+            var crews = controller.AllCrews;
+            for (int i = 0; i < plan.Entries.Count; i++)
+            {
+                SpawnPlanEntry entry = plan.Entries[i];
+                Vector3 expectedPos = LevelGeometry.GridToArena(entry.CellX, entry.CellY);
+                Assert.AreEqual(Mathf.FloorToInt(entry.WorldPosition.x / LevelGeometry.SampleCellSize), entry.CellX,
+                    "计划条目的 CellX 应 = floor(世界X ÷ 采样格宽)");
+                Assert.AreEqual(Mathf.FloorToInt(entry.WorldPosition.z / LevelGeometry.SampleCellSize), entry.CellY,
+                    "计划条目的 CellY 应 = floor(世界Z ÷ 采样格宽)");
+
+                Vector3 actual = crews[i].transform.position;
+                // 物理落点按**半格**界（格 2 m 宽）：出生体在斜坡/挤碰下的物理滑移是已知环境性
+                // 行为（断言窗口内未静止、可漂 0.2~0.3 m 且逐轮不同），断言意图是"落在自己的格子里"
+                // 而非毫米级钉死——计划坐标的毫米级精确
+                // 已由上面 entry.WorldPosition 两条数据域断言守住。
+                Assert.AreEqual(expectedPos.x, actual.x, 1.0f,
+                    "单位 " + i + " 应落在自己格位的 X 域内（物理滑移半格界）");
+                Assert.AreEqual(expectedPos.z, actual.z, 1.0f,
+                    "单位 " + i + " 应落在自己格位的 Z 域内（物理滑移半格界）");
+                // 高度只校验"在地面之上"：站位 y = UnitPivotHeight，重力/碰撞在 1~2 帧内可能微调。
+                Assert.Greater(actual.y, LevelGeometry.GroundTopY - 0.01f, "单位 " + i + " 不应沉到地面之下");
+            }
+
+            // ---- 水位：全局常量 WaterSurfaceY（不由关卡 waterTileY 推出）----
+            var waterPlane = (Transform)Field(controller, "waterPlane");
+            Assert.AreEqual(LevelGeometry.WaterSurfaceY, controller.WaterWorldY, 1e-4f, "计划水位应为 WaterSurfaceY");
+            Assert.AreEqual(controller.WaterWorldY, waterPlane.position.y, 1e-3f, "水面 y 应等于计划水位");
+
+            // ---- HUD 接线 ----
+            var hud = Object.FindObjectOfType<BattleHud>();
+            Assert.IsNotNull(hud, "Battle 场景应有 BattleHud");
+            Assert.IsTrue(hud.HasCoreReferences, "BattleHud 核心引用未接线");
+            Assert.IsNotNull(Field(hud, "interaction"),
+                "BattleHud.interaction 未接线（跑 BattleLookupWiring.Wire）");
+            Assert.IsTrue(hud.InteractionWiredByAssembly,
+                "BattleHud.interaction 未经装配接线，只在跑一次性兜底"
+                + "（跑 CheckersBrawl.EditorTools.BattleLookupWiring.Wire 写入 Battle.unity）");
+
+            Assert.AreEqual(17, hud.WeaponSlotCount, "HUD 应有 17 个武器槽（§5.2）");
+            Assert.IsTrue(hud.HasWeaponWiring, "HUD 武器图标格未全部接线");
+            Assert.IsTrue(hud.HasTeamBarWiring, "HUD 双队血条（段+pips）未全部接线");
+            Assert.IsTrue(hud.HasOperationWiring, "HUD 操作面板（三读数 + 发射/取消）未全部接线");
+
+            // ---- 小地图（组件必须在场即门禁；顶视缩略方案：底图 RawImage +
+            //      点位层双接线，见 MinimapRules.TopViewMapping）----
+            var minimap = Object.FindObjectOfType<BattleMinimap>();
+            Assert.IsNotNull(minimap, "Battle 场景应有 BattleMinimap 组件（WireMinimap 未跑？）");
+            Assert.IsTrue(minimap.HasMinimapWiring,
+                "世界图窗应完整接线（点位层 + 顶视底图 + 单位根）；跑 HudMinimapSceneSetup.WireMinimap");
+
+            // ---- 回合开始与推进 ----
+            Assert.IsTrue(turnManager.Started, "TurnManager 应已开始第一回合");
+            Assert.IsNotNull(turnManager.CurrentTeam, "当前队不应为空");
+
+            BattleTeam team = turnManager.CurrentTeam;
+            CrewBase actor = team.FirstAlive();
+            Assert.IsNotNull(actor, "当前队应有存活角色");
+            team.Select(actor);
+            actor.MarkEndGo();
+
+            int before = team.Number;
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (turnManager.CurrentTeam != null && turnManager.CurrentTeam.Number == before
+                   && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            Assert.AreNotEqual(before, turnManager.CurrentTeam.Number, "inactivity > 10 后回合应推进到另一队");
+        }
+    }
+}

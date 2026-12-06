@@ -23,8 +23,8 @@ from mathutils import Vector
 
 FONT_PATH = "C:/Windows/Fonts/ariblk.ttf"
 ROOT = r"F:/VSCode/pirate-crew-3d-unity"
-FBX_PATH = os.path.join(ROOT, "pirate-crew/Assets/Art/Models/SceneKit/PosterTitleLettersEn.fbx")
-JSON_PATH = os.path.join(ROOT, "pirate-crew/Assets/Art/Models/SceneKit/PosterTitleLettersEn.json")
+FBX_PATH = os.path.join(ROOT, "checkers-brawl/Assets/Art/Models/SceneKit/PosterTitleLettersEn.fbx")
+JSON_PATH = os.path.join(ROOT, "checkers-brawl/Assets/Art/Models/SceneKit/PosterTitleLettersEn.json")
 
 CELL = 0.09
 GLYPH_H = 18 * CELL      # 1.62 m

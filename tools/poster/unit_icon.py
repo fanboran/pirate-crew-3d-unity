@@ -3,7 +3,7 @@
 """红色单位头像后期：把 PosterCapture 的纯引擎图做成 1024 AppIcon。
 
 前置：Unity 带图形设备跑
-  PirateCrew.EditorTools.PosterCapture.CaptureRedUnitHeadless
+  CheckersBrawl.EditorTools.PosterCapture.CaptureRedUnitHeadless
 产物：temp/poster/unit-red/red-unit-poster.png（纯引擎、天空底）
 
 本脚本做的是**离线海报底**：按行取背景色抠出单位，换深色渐变 + 暖背光 +
@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SRC = ROOT / "temp/poster/unit-red/red-unit-poster.png"
-DEFAULT_OUT = ROOT / "pirate-crew/Assets/Art/Textures/AppIcon.png"
+DEFAULT_OUT = ROOT / "checkers-brawl/Assets/Art/Textures/AppIcon.png"
 DEFAULT_PREVIEW_DIR = ROOT / "temp/poster/unit-red/appicon-preview"
 
 
