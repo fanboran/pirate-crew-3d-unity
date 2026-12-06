@@ -75,6 +75,7 @@ namespace PirateCrew.EditorTools
             SetRef(so, "badgeText", result.badgeText);
             SetRef(so, "turnHintPlate", result.turnHintPlate);
             SetRef(so, "turnHintText", result.turnHintText);
+            SetRef(so, "sideHint", result.sideHintText);
 
             // 武器面板。
             SetRef(so, "weaponPanelRoot", result.weaponPanelRoot);

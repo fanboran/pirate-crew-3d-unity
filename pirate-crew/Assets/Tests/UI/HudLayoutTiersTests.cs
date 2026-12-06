@@ -45,7 +45,7 @@ namespace PirateCrew.Tests.UI
                 // 可点件在每一档都必须够得着（整只在画布内）。
                 foreach (RectTransform part in parts)
                 {
-                    if (part.GetComponentInChildren<Selectable>(true) == null)
+                    if (!IsClickable(part))
                         continue;
 
                     Assert.IsTrue(HudOverlapRules.Inside(HudOverlapRules.FromRectTransform(part, referenceSize), tier),
@@ -63,9 +63,27 @@ namespace PirateCrew.Tests.UI
             int cut = pair.IndexOf(" × ", System.StringComparison.Ordinal);
             RectTransform a = parts.Find(p => p.name == pair.Substring(0, cut));
             RectTransform b = parts.Find(p => p.name == pair.Substring(cut + 3));
-            return a != null && b != null
-                && a.GetComponentInChildren<Selectable>(true) != null
-                && b.GetComponentInChildren<Selectable>(true) != null;
+            return IsClickable(a) && IsClickable(b);
+        }
+
+        /// <summary>"可点" = 有可交互、且目标图开射线（真能接住点击）的 Selectable。
+        /// 提示盘 / 状态钮这类纯指示件虽然挂了按钮皮，但 Image 关了 raycast，不算可点件。</summary>
+        static bool IsClickable(RectTransform part)
+        {
+            if (part == null)
+                return false;
+
+            foreach (Selectable selectable in part.GetComponentsInChildren<Selectable>(true))
+            {
+                if (!selectable.IsInteractable())
+                    continue;
+
+                Graphic target = selectable.targetGraphic;
+                if (target != null && target.raycastTarget)
+                    return true;
+            }
+
+            return false;
         }
     }
 }

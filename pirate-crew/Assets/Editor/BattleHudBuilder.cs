@@ -518,6 +518,7 @@ namespace PirateCrew.EditorTools
             result.sideHintText = UiKit.CreateText("SideHintText", hudRoot, UiStrings.BattleSideHint,
                 UiSkin.Font.Hud, TextAlignmentOptions.BottomRight, PixelSkin.PaperWhite, secondary);
             result.sideHintText.enableWordWrapping = false;
+            result.sideHintText.raycastTarget = false;   // 纯指示：矮画布下会压在底部按钮上，不能截点击
             UiKit.SetAnchored(result.sideHintText.rectTransform, new Vector2(1f, 0f),
                 new Vector2(BattleHudZones.SideHintWidth, BattleHudZones.SideHintHeight),
                 new Vector2(-BattleHudZones.SideHintFromRight, BattleHudZones.Safe));

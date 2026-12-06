@@ -48,6 +48,15 @@ namespace PirateCrew.UI
         internal const float TurnPlateMaxWidth = 300f;
         internal const float TurnPlateHeight = 24f;
 
+        /// <summary>矮画布阈值（画布格）：低于此值 = 1080p 的 4× 降级档。4× 下武器面板顶边
+        /// 距屏顶只剩 142 格，提示盘放不回徽章正下方，改到徽章右侧同一行内。</summary>
+        internal const float ShortCanvasHeight = 300f;
+        /// <summary>矮画布下提示盘左缘与徽章右缘的缝。</summary>
+        internal const float ShortHintGapX = 4f;
+        /// <summary>矮画布下提示盘高：与徽章同心一行，20 高（10 号字上下各 5）才能塞进
+        /// 小地图下缘与武器面板顶边之间；小地图变高时随顶带一起下移。</summary>
+        internal const float ShortHintHeight = 20f;
+
         /// <summary>操作菜单头条的 HP 条（凹槽 + ghost + fill）。</summary>
         [Serializable]
         public sealed class HpBarView
@@ -76,10 +85,17 @@ namespace PirateCrew.UI
         [SerializeField] SketchButton turnHintPlate;
         [SerializeField] MaskableGraphic turnHintText;
 
-        /// <summary>徽章/提示盘基准 Y（首次下移时捕获，之后只按基准偏移，不累加）。</summary>
+        /// <summary>右下操作提示裸字（纯指示，不接点击）：矮画布下降级隐藏，给底部面板让位。</summary>
+        [SerializeField] MaskableGraphic sideHint;
+
+        /// <summary>徽章/提示盘的烘焙基准 Y 与顶带累计下移量（小地图变高时只按基准偏移，不累加）。</summary>
         float _badgeBaseY;
         float _hintBaseY;
-        bool _topBandCaptured;
+        float _topBandDelta;
+        Canvas _canvas;
+        RectTransform _canvasRect;
+        bool _tierApplied;
+        bool _shortCanvas;
 
         [Header("操作菜单（贴底靠左，选中·浏览态）")]
         [SerializeField] GameObject weaponPanelRoot;
@@ -202,6 +218,12 @@ namespace PirateCrew.UI
         void Awake()
         {
             _motion = gameObject.AddComponent<UiMotion>();
+            _canvas = GetComponentInParent<Canvas>();
+            _canvasRect = _canvas != null ? (RectTransform)_canvas.transform : null;
+            if (badgeRing != null)
+                _badgeBaseY = badgeRing.rectTransform.anchoredPosition.y;
+            if (turnHintPlate != null)
+                _hintBaseY = ((RectTransform)turnHintPlate.transform).anchoredPosition.y;
             InteractionWiredByAssembly = interaction != null;
             if (interaction == null)
             {
@@ -257,9 +279,59 @@ namespace PirateCrew.UI
 
         void Update()
         {
+            ApplyCanvasTier();
+
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (interaction != null && interaction.IsOperationActive)
                 RefreshOperationReadout();
+        }
+
+        /// <summary>矮画布降级摆位（4×）：画布高低于 <see cref="ShortCanvasHeight"/> 时，
+        /// 回合提示盘移到徽章右侧、右下操作提示隐藏——底部武器面板在 480×270 下会顶到提示盘。
+        /// 只动指示件；可点件（武器格 / 跳跃 / 结束回合）保持烘焙锚点不动。</summary>
+        void ApplyCanvasTier()
+        {
+            if (_canvas == null)
+                return;
+
+            // 画布矩形在首帧可能还没按 scaleFactor 定尺，等它算出来再判档（免得闪一帧降级摆位）。
+            float canvasHeight = _canvasRect != null ? _canvasRect.rect.height : 0f;
+            if (canvasHeight <= 0f)
+                return;
+
+            bool shortCanvas = canvasHeight < ShortCanvasHeight;
+            if (_tierApplied && shortCanvas == _shortCanvas)
+                return;
+            _tierApplied = true;
+            _shortCanvas = shortCanvas;
+
+            if (turnHintPlate != null)
+            {
+                var rect = (RectTransform)turnHintPlate.transform;
+                float width = rect.rect.width;
+                float y = _hintBaseY - _topBandDelta;
+                rect.sizeDelta = new Vector2(width, shortCanvas ? ShortHintHeight : TurnPlateHeight);
+
+                float x = 0f;
+                if (shortCanvas && badgeRing != null)
+                {
+                    x = badgeRing.rectTransform.rect.width * 0.5f + ShortHintGapX + width * 0.5f;
+                    y = HintBaseY() - _topBandDelta;   // 与徽章同心：小地图变高时一起下移
+                }
+
+                rect.anchoredPosition = new Vector2(x, y);
+            }
+
+            if (sideHint != null)
+                sideHint.gameObject.SetActive(!shortCanvas);
+        }
+
+        /// <summary>提示盘基准 Y（盘锚点在**上缘**）：矮画布下与徽章同心——盘顶 = 徽章中心 − 盘半高，
+        /// 高 20 的盘在徽章>小地图下缘 / 武器面板顶边之间恰好塞下（0–16 格顶带增量内只贴边不重叠）。
+        /// 其余档用烘焙值。</summary>
+        float HintBaseY()
+        {
+            return _shortCanvas ? _badgeBaseY + ShortHintHeight * 0.5f : _hintBaseY;
         }
 
         void WireWeaponButtons()
@@ -635,14 +707,7 @@ namespace PirateCrew.UI
             if (delta <= 0f)
                 return;
 
-            if (!_topBandCaptured)
-            {
-                _topBandCaptured = true;
-                if (badgeRing != null)
-                    _badgeBaseY = badgeRing.rectTransform.anchoredPosition.y;
-                if (turnHintPlate != null)
-                    _hintBaseY = ((RectTransform)turnHintPlate.transform).anchoredPosition.y;
-            }
+            _topBandDelta = delta;
 
             if (badgeRing != null)
             {
@@ -653,7 +718,7 @@ namespace PirateCrew.UI
             if (turnHintPlate != null)
             {
                 var rect = (RectTransform)turnHintPlate.transform;
-                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, _hintBaseY - delta);
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, HintBaseY() - delta);
             }
         }
 
@@ -671,14 +736,21 @@ namespace PirateCrew.UI
 
         /// <summary>回合盘宽随文案自适应（顶中锚,宽变化两翼对称伸缩）。
         /// 只写宽度不写位置——「运行时不写坐标」纪律的受控扩展:盘宽是内容自适应口径,
-        /// 上下限常量与 Editor 侧 BattleHudZones 同源。</summary>
+        /// 上下限常量与 Editor 侧 BattleHudZones 同源。矮画布下盘在徽章右侧，宽度变了
+        /// 要同步重算让位 x，免得盘变宽压回徽章。</summary>
         void FitTurnPlate()
         {
             if (turnHintPlate == null || turnHintText == null)
                 return;
-            ((RectTransform)turnHintPlate.transform).sizeDelta = new Vector2(
-                PlateWidthFor(UiTextUtil.GetText(turnHintText), TurnPlateMinWidth, TurnPlateMaxWidth),
-                TurnPlateHeight);
+
+            float width = PlateWidthFor(UiTextUtil.GetText(turnHintText), TurnPlateMinWidth, TurnPlateMaxWidth);
+            var rect = (RectTransform)turnHintPlate.transform;
+            rect.sizeDelta = new Vector2(width, _shortCanvas ? ShortHintHeight : TurnPlateHeight);
+
+            if (_shortCanvas && badgeRing != null)
+                rect.anchoredPosition = new Vector2(
+                    badgeRing.rectTransform.rect.width * 0.5f + ShortHintGapX + width * 0.5f,
+                    rect.anchoredPosition.y);
         }
 
         /// <summary>墨底盘宽 = 最宽行字符数 × HUD 字号 + 两侧 pad,夹在 [min, max]。
