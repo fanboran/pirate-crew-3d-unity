@@ -301,7 +301,7 @@ namespace PirateCrew.WaterLab
                 return;
             }
             _phytoSystem = gameObject.AddComponent<ReplicaPhytoplanktonSystem>();
-            var mat = new Material(global::PirateCrew.Rendering.Pixelart.PixelartShaders.Find("WaterLab/ReplicaPhytoplankton"))
+            var mat = new Material(global::PirateCrew.Rendering.Pixelart.PixelartShaders.Find("PirateCrew/WaterLab/ReplicaPhytoplankton"))
             {
                 name = "WaterLabPhytoplankton",
                 hideFlags = HideFlags.DontSave,

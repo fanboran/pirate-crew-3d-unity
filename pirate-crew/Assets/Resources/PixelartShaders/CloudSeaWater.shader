@@ -14,7 +14,7 @@
 //   相位吃 `_Time.y × _WaveSpeed`，运行时组件只做幅度呼吸。alpha 全程不参与水波、不挖洞。
 // ============================================================================
 
-Shader "PirateCrew/CloudSea/Water"
+Shader "PirateCrew/CloudSea/CloudSeaWater"
 {
     Properties
     {

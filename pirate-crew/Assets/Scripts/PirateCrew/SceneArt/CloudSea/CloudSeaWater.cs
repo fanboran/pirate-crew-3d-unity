@@ -266,14 +266,13 @@ namespace PirateCrew.SceneArt.CloudSea
         }
 
         /// <summary>
-        /// 取 shader：经 <see cref="PixelartShaders.LoadAt"/> 按显式 Resources 路径取用
-        /// （本 shader 文件名是 CloudSeaWater、内部名末段是 Water，不能用按末段推路径的 Load）。
-        /// 取不到时 <see cref="PixelartShaders"/> 已响亮报错，本组件停用、水洼保持原材质。
+        /// 取 shader：经 <see cref="PixelartShaders.Load"/> 按内部名末段推 Resources 路径
+        /// （本 shader 遵循「文件名 = 内部名末段」约定）。取不到时
+        /// <see cref="PixelartShaders"/> 已响亮报错，本组件停用、水洼保持原材质。
         /// </summary>
         static Shader LoadShader()
         {
-            return PixelartShaders.LoadAt(
-                CloudSeaWaterMaterial.ShaderResourcePath, CloudSeaPath.WaterShaderName);
+            return PixelartShaders.Load(CloudSeaPath.WaterShaderName);
         }
     }
 }

@@ -10,7 +10,7 @@
 //       kernel 同式，自然 exp）。
 //   PS：夜光色 × intensity（DayCycler 夜相强度，主菜单恒 0）× 径向淡出；距离淡出兜底。
 // 主菜单 Night=0 → intensity=0 → 全粒子 alpha 0（与原作「不绘制」等价的透明直出）。
-Shader "WaterLab/ReplicaPhytoplankton"
+Shader "PirateCrew/WaterLab/ReplicaPhytoplankton"
 {
     Properties
     {

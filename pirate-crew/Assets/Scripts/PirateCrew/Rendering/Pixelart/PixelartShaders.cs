@@ -21,7 +21,7 @@ namespace PirateCrew.Rendering.Pixelart
     ///   · <see cref="Load"/>：持有于 Resources、且文件名 = 内部名末段的本工程 shader
     ///     （PostLine 四件套与云海家族等）。
     ///   · <see cref="LoadAt"/>：持有于 Resources、但文件名 ≠ 内部名末段的 shader
-    ///     （显式给路径，如 CloudSeaWater.shader）。
+    ///     （显式给路径，按旧名/历史名持有的例外件）。
     ///   · <see cref="Find"/>：**不**持有于 Resources 的 shader——引擎/URP 内置
     ///     （<c>Sprites/Default</c>、URP Unlit 等，
     ///     是包资产或引擎常驻，塞不进也塞不该进 Resources），以及由 ArtGate ⓪

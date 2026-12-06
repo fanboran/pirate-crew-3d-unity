@@ -288,17 +288,14 @@ namespace PirateCrew.EditorTools
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 取齐五支 shader，缺哪支记一条问题。海面族三支（清澈水 / 海床 / 水下）走
-        /// <see cref="PixelartShaders.Load"/>（Resources 持有，文件名 = 内部名末段）；云台水洼的
-        /// <c>CloudSeaWater</c> 文件名与内部名末段不一致，显式 Resources 路径 + 按内部名兜底。
+        /// 取齐五支 shader，缺哪支记一条问题。全部走 <see cref="PixelartShaders.Load"/>
+        /// （Resources 持有，文件名 = 内部名末段）。
         /// </summary>
         static Shaders LoadShaders(List<string> problems)
         {
             var shaders = new Shaders();
             shaders.ToonLit = PixelartShaders.Load(RenderGlobals.ToonLitShaderName);
-            shaders.Transparent = Resources.Load<Shader>(CloudSeaWaterMaterial.ShaderResourcePath);
-            if (shaders.Transparent == null)
-                shaders.Transparent = PixelartShaders.Find(CloudSeaPath.WaterShaderName);
+            shaders.Transparent = PixelartShaders.Load(CloudSeaPath.WaterShaderName);
             shaders.ClearWater = PixelartShaders.Load(CloudSeaPath.ClearWaterShaderName);
             shaders.Seabed = PixelartShaders.Load(CloudSeaPath.SeabedShaderName);
             shaders.Underwater = PixelartShaders.Load(CloudSeaPath.UnderwaterShaderName);
@@ -306,9 +303,8 @@ namespace PirateCrew.EditorTools
             if (shaders.ToonLit == null)
                 problems.Add("物体 shader 摸不到：" + RenderGlobals.ToonLitShaderName + "，不透明件无法换装。");
             if (shaders.Transparent == null)
-                problems.Add("水/玻璃 shader 摸不到：Resources/"
-                    + CloudSeaWaterMaterial.ShaderResourcePath + " 与 "
-                    + CloudSeaPath.WaterShaderName + " 都落空。");
+                problems.Add("水/玻璃 shader 摸不到：" + CloudSeaPath.WaterShaderName
+                    + "（Resources/PixelartShaders/CloudSeaWater.shader 未编译或未导入？）。");
             if (shaders.ClearWater == null)
                 problems.Add("海面 shader 摸不到：" + CloudSeaPath.ClearWaterShaderName
                     + "（Resources/PixelartShaders/CloudSeaClearWater.shader 未编译或未导入？）。");

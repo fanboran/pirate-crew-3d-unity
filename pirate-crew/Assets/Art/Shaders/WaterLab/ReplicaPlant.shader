@@ -18,7 +18,7 @@
 // 回退 cb0[40]」，t2 正身 = giVoxels 全局纹理，Gi.cs:186）。Voxelizer pass 提供体素化
 // rgb/w（见该 pass 注释）。
 // ============================================================================
-Shader "WaterLab/PlantImposter"
+Shader "PirateCrew/WaterLab/ReplicaPlant"
 {
     Properties
     {

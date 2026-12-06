@@ -9,7 +9,7 @@ namespace PirateCrew.Rendering.Pixelart
     public static class CloudSeaPath
     {
         /// <summary>云台水洼 / 水壁 / 玻璃的透明 shader（海面不归它管，走 <see cref="ClearWaterShaderName"/>）。</summary>
-        public const string WaterShaderName = "PirateCrew/CloudSea/Water";
+        public const string WaterShaderName = "PirateCrew/CloudSea/CloudSeaWater";
 
         /// <summary>清澈海面透明 shader（只挂在 <see cref="SeaSurfaceObjectName"/> 上）。</summary>
         public const string ClearWaterShaderName = "PirateCrew/CloudSea/CloudSeaClearWater";

@@ -5,7 +5,7 @@ namespace PirateCrew.SceneArt.CloudSea
 {
     /// <summary>
     /// 云端漫步云台水洼 / 水壁 / 玻璃换装的**纯逻辑**（无 MonoBehaviour，无头可测）：
-    /// shader 资源路径、材质槽分流、换装判据、颜色与 alpha 解析、水波幅度呼吸公式。
+    /// shader 名、材质槽分流、换装判据、颜色与 alpha 解析、水波幅度呼吸公式。
     /// <see cref="CloudSeaWater"/> 只做换材质 / 每帧推属性的胶水，决策全在本类。
     ///
     /// 【海面不归这里】开阔海面（Cloud_Sea_Surface）由烘焙器直接落清澈水材质
@@ -19,14 +19,6 @@ namespace PirateCrew.SceneArt.CloudSea
     /// </summary>
     public static class CloudSeaWaterMaterial
     {
-        /// <summary>
-        /// shader 的 Resources 路径。【注意】文件名是 CloudSeaWater.shader、内部名
-        /// （WaterShaderName）末段是 "Water"——与 PixelartShaders.Load 的
-        /// "Resources 文件名 = 内部名末段"约定不同，组件经 PixelartShaders.LoadAt
-        /// 按本路径显式取用。
-        /// </summary>
-        public const string ShaderResourcePath = "PixelartShaders/CloudSeaWater";
-
         /// <summary>材质槽换装后落哪一档（决定兜底色与兜底 alpha）。</summary>
         public enum SlotKind
         {
