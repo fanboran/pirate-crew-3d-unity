@@ -357,13 +357,13 @@ namespace CheckersBrawl.Tests
 
         /// <summary>
         /// 工程根（含 checkers-brawl/Assets/Scenes/Game/Battle.unity 的目录）定位：
-        /// ① 环境变量 PIRATECREW_PROJECT_ROOT；
+        /// ① 环境变量 CHECKERSBRAWL_PROJECT_ROOT；
         /// ② 本测试源文件位置（CallerFilePath，worktree / Unity 编辑器编译时都是绝对路径）；
         /// ③ 测试程序集 BaseDirectory 逐级上溯（含仓库根下的 checkers-brawl/）。
         /// </summary>
         static string FindProjectRoot([CallerFilePath] string sourceFile = "")
         {
-            string env = Environment.GetEnvironmentVariable("PIRATECREW_PROJECT_ROOT");
+            string env = Environment.GetEnvironmentVariable("CHECKERSBRAWL_PROJECT_ROOT");
             if (IsProjectRoot(env))
                 return env;
 
@@ -388,7 +388,7 @@ namespace CheckersBrawl.Tests
             }
 
             Assert.Fail("定位不到 Unity 工程根（含 Assets/Scenes/Game/Battle.unity）："
-                + "可设 PIRATECREW_PROJECT_ROOT 指向 worktree 的 checkers-brawl/。");
+                + "可设 CHECKERSBRAWL_PROJECT_ROOT 指向 worktree 的 checkers-brawl/。");
             return null;
         }
 

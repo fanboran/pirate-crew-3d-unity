@@ -21,7 +21,7 @@ namespace CheckersBrawl.Tests.UI
     /// 【手抄值从源码常量读出】表里的期望值通过直读/反射取自被测常量本身，测试不二次手抄——
     /// 否则防线自身就成了又一份会漂的手抄。常量被移动/改名时表跟着改（读不到即红）。
     ///
-    /// 【双域可跑】工程根三级回退定位（环境变量 PIRATECREW_PROJECT_ROOT → 反射
+    /// 【双域可跑】工程根三级回退定位（环境变量 CHECKERSBRAWL_PROJECT_ROOT → 反射
     /// Application.dataPath → BaseDirectory 上溯，手法照抄 Tests/Audio/Game2AudioPortTests.cs:342-384；
     /// 反射包 icall：无头域直接调 icall 会在 JIT 编译期炸出 try/catch 拦不住的 SecurityException）+
     /// System.IO 读文件 + <see cref="AseThemeLayers.ParseColorsFromText"/> 解析——全程纯 C#，
@@ -238,8 +238,8 @@ namespace CheckersBrawl.Tests.UI
             string root = FindProjectRoot();
             if (string.IsNullOrEmpty(root))
                 throw new InvalidOperationException(
-                    "定位不到 Unity 工程根（checkers-brawl/）：PIRATECREW_PROJECT_ROOT / Application.dataPath"
-                    + " / BaseDirectory 上溯三级全落空。无头验证台快照跑法请设 PIRATECREW_PROJECT_ROOT"
+                    "定位不到 Unity 工程根（checkers-brawl/）：CHECKERSBRAWL_PROJECT_ROOT / Application.dataPath"
+                    + " / BaseDirectory 上溯三级全落空。无头验证台快照跑法请设 CHECKERSBRAWL_PROJECT_ROOT"
                     + " 指向快照内的工程根。");
             string path = Path.Combine(root, "Assets", "Art", "Sprites", "UI", "Aseprite", "theme.xml");
             if (!File.Exists(path))
@@ -253,7 +253,7 @@ namespace CheckersBrawl.Tests.UI
         /// <summary>
         /// 找 Unity 工程根（checkers-brawl/，其 Assets/Art/Sprites/UI/Aseprite/theme.xml 即权威配色）。
         /// 三级回退手法照抄 Tests/Audio/Game2AudioPortTests.cs:342-384（判据换成 theme.xml）：
-        /// ① 环境变量 PIRATECREW_PROJECT_ROOT（无头验证台快照跑法显式指定）；
+        /// ① 环境变量 CHECKERSBRAWL_PROJECT_ROOT（无头验证台快照跑法显式指定）；
         /// ② Unity 侧 Application.dataPath（EditMode 下 = &lt;工程&gt;/Assets，取其父目录）——
         ///    必须【反射】调用：无头域直接调 icall 会在 JIT 编译期炸出 SecurityException
         ///    （try/catch 拦不住），反射把同一错误包成可捕获的 TargetInvocationException；
@@ -261,7 +261,7 @@ namespace CheckersBrawl.Tests.UI
         /// </summary>
         static string FindProjectRoot()
         {
-            string env = Environment.GetEnvironmentVariable("PIRATECREW_PROJECT_ROOT");
+            string env = Environment.GetEnvironmentVariable("CHECKERSBRAWL_PROJECT_ROOT");
             if (!string.IsNullOrEmpty(env) && IsProjectRoot(env))
                 return env;
 

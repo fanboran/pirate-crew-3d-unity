@@ -240,7 +240,7 @@ namespace CheckersBrawl.Tests.Audio
             if (root == null)
             {
                 Assert.Ignore("找不到工程根（无 Assets/Resources/CheckersBrawlAudio）；"
-                              + "可用环境变量 PIRATECREW_PROJECT_ROOT 显式指定");
+                              + "可用环境变量 CHECKERSBRAWL_PROJECT_ROOT 显式指定");
             }
 
             foreach (Game2Port port in Game2AudioAssets.All)
@@ -303,7 +303,7 @@ namespace CheckersBrawl.Tests.Audio
         /// </summary>
         static string FindProjectRoot()
         {
-            string env = Environment.GetEnvironmentVariable("PIRATECREW_PROJECT_ROOT");
+            string env = Environment.GetEnvironmentVariable("CHECKERSBRAWL_PROJECT_ROOT");
             if (!string.IsNullOrEmpty(env) && IsProjectRoot(env))
                 return env;
 
