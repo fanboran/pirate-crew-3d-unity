@@ -196,7 +196,11 @@ namespace PirateCrew.SceneArt.CloudSea
                         + "\" 摸不到——雨 / 光柱 / 彩虹三件视觉全部跳过（涟漪与云影调制不受影响）。");
             }
 
-            if (rainEnabled && shader != null) BuildRain(shader);
+            // 无图形设备的批处理（-nographics）下 Unity 渲染粒子公告板会原生崩溃；
+            // 雨只对画面有意义，这时不建（涟漪与云影调制照常）。
+            bool canRenderParticles = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+
+            if (rainEnabled && shader != null && canRenderParticles) BuildRain(shader);
             if (beamEnabled && shader != null) BuildBeams(shader);
             if (rainbowEnabled && shader != null) BuildRainbow(shader);
             if (rippleEnabled) BuildRipples();
