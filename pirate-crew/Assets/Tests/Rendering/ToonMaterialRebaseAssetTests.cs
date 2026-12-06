@@ -30,6 +30,18 @@ namespace PirateCrew.Tests
         };
 
         /// <summary>
+        /// 影调乘色**有据的例外**：海报专用材质从 <c>Cloud_Bone</c>（SeabedNatural）复制，
+        /// 刻意继承 <c>_UseToneColors=1</c> 与冷灰 / 暖白影调对，配深蓝底色出
+        /// 「平色蓝宝石三档色带」（见 <c>PosterStudioSetup.PosterGemMaterial</c> 注释）。
+        /// <c>ToneFor</c> 按材质名判 Plain 只是游戏内材质的默认配方，不适用于这张离屏素材；
+        /// 改它会改变标题宝石段的观感，因此在这里显式登记为预期开启。
+        /// </summary>
+        static readonly HashSet<string> ToneColorOnByDesign = new HashSet<string>
+        {
+            "Assets/Art/Materials/Crystal/PosterTitleGem.mat",
+        };
+
+        /// <summary>
         /// 从旧渲染线换到底座的材质：资产路径 → 烘焙档数（换底时旧档数四舍五入后钳到 1..8）。
         /// 路径不随重烘变化，是识别"换底材质"的稳定依据；档数冻结在表内，配方漂移即红。
         /// </summary>
@@ -150,10 +162,12 @@ namespace PirateCrew.Tests
                         assetPath + " 的抖动强度应是全仓默认或 0（关）");
                 }
 
-                // 影调乘色开关与按名判定一致（Plain 关，云体/海底自然物开）。
+                // 影调乘色开关与按名判定一致（Plain 关，云体/海底自然物开）；
+                // 海报专用例外见 ToneColorOnByDesign。
+                bool expectToneColors = tone != ToonTone.Plain || ToneColorOnByDesign.Contains(assetPath);
                 Assert.That(material.GetFloat("_UseToneColors"),
-                    Is.EqualTo(tone == ToonTone.Plain ? 0f : 1f),
-                    assetPath + " 的影调乘色开关应与影调判定一致");
+                    Is.EqualTo(expectToneColors ? 1f : 0f),
+                    assetPath + " 的影调乘色开关应与影调判定/登记例外一致");
 
                 // 影调暗面色按类别对表（亮面色不在此验，走目检出图）。
                 if (tone == ToonTone.CloudBody)
