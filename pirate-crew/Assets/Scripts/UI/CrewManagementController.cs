@@ -22,7 +22,8 @@ namespace PirateCrew.UI
     public sealed class CrewManagementController : MonoBehaviour, IEscapeHandler
     {
 
-        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（与选关行密度一致）
+        /// <summary>列表行高（画布格），与选关行同密度；行缝由 UiScrollList 的行容器给。</summary>
+        const float RowHeight = ScreenStackRules.ListRowHeight;
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI titleText;
@@ -84,6 +85,9 @@ namespace PirateCrew.UI
         {
             _motion = gameObject.AddComponent<UiMotion>();
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, null);
+
+            // 整屏纵排栈：画布矮于设计高时按 ScreenStackRules 收紧间距、收缩名册，按钮行始终够得着。
+            ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.CrewManagement);
 
             ApplyStaticTexts();
 

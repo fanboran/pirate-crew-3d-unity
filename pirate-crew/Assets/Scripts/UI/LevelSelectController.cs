@@ -22,7 +22,8 @@ namespace PirateCrew.UI
     /// </summary>
     public sealed class LevelSelectController : MonoBehaviour, IEscapeHandler
     {
-        const float RowHeight = 16f;   // 令牌按钮 24 + 上下各 12（10 行 × 54 = 534 ≤ 列表面板 561）
+        /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
+        const float RowHeight = ScreenStackRules.ListRowHeight;
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI titleText;
@@ -119,6 +120,9 @@ namespace PirateCrew.UI
             _motion = gameObject.AddComponent<UiMotion>();
             _modalStack = UiModalStack.Ensure(transform.parent != null ? transform.parent : transform, _motion);
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, _modalStack);
+
+            // 整屏纵排栈：画布矮于设计高时按 ScreenStackRules 收紧间距、收缩列表，按钮行始终够得着。
+            ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.LevelSelect);
 
             ApplyStaticTexts();
 

@@ -19,6 +19,8 @@ namespace PirateCrew.UI
     ///
     /// 【纪律与出处】全部几何/皮/字号来自 theme 直切件链（UiKit/PixelSkin/AseLayout/UiSkin），
     /// 与 theme 声明逐值一致；注释里的像素纪律与实拍依据保留。
+    /// 整屏的纵向落位归纵排栈表（<see cref="ScreenStacks"/>）：块名、尺寸、间距只在表里写一遍，
+    /// 这里建节点，<see cref="ScreenStackLayout"/> 摆位——画布矮于设计高时同一张表管重排。
     ///
     /// 【接线契约】构建器只建控件不碰真实服务；返回 refs 结构由烘焙器经控制器
     /// <c>Bind</c> 序列化回写（原 [SerializeField] 字段名零改动）。
@@ -180,6 +182,22 @@ namespace PirateCrew.UI
         /// <summary>主菜单按钮列按钮间距（theme button 下切片 6 + 按钮上切片 4）。</summary>
         public const float MainMenuButtonGap = 10f;
 
+        /// <summary>确认弹窗卡宽（退出确认、像素比例警告共用）；卡高随内容走。</summary>
+        public const float ConfirmCardWidth = 160f;
+
+        /// <summary>确认弹窗卡高的上限：窗体内容顶 + 流（内边距 2×2 + 正文 + 缝 3 + 按钮行 24）+ 窗体下边。
+        /// 按钮行按全高 24 计是上限——「矮画布下装得下」按它验才稳妥。</summary>
+        public static float ConfirmCardHeightUpperBound(int messageLines)
+        {
+            return ScreenStackRules.TitledCardHeight(4f + (messageLines > 1 ? 32f : 20f) + 3f + UiSkin.Px.Button);
+        }
+
+        /// <summary>倒计时确认卡（分辨率 / 像素比例还原）尺寸，取偶。</summary>
+        public static readonly Vector2 CountdownCardSize = new Vector2(140f, 56f);
+
+        /// <summary>选关结算弹窗卡尺寸。</summary>
+        public static readonly Vector2 SettlementCardSize = new Vector2(300f, 245f);
+
         /// <summary>
         /// 建主菜单（窗体化：window_with_title 装标题带 + 按钮列）。几何口径见各段注释
         /// （移植自 SceneSetup.BuildMainMenuScene）。
@@ -288,14 +306,13 @@ namespace PirateCrew.UI
             return refs;
         }
 
-        /// <summary>按按钮数定主菜单窗高（内容顶 + 行高 24 × 行数 + 缝 10 × 间隙 + 下 border 6），
+        /// <summary>按按钮数定主菜单窗高（<see cref="ScreenStackRules.MainMenuWindowHeight"/>），
         /// 并把中心锚的奇高相位补回整数格（奇高 + 中心锚 → 缘落半格）。</summary>
         static void SizeMainMenuWindow(RectTransform menuWindow, int buttonCount)
         {
             float contentTop = UiKit.WindowContentTopOf(menuWindow);
             Vector2 windowSize = new Vector2(132f,
-                contentTop + UiSkin.Px.Button * buttonCount + MainMenuButtonGap * (buttonCount - 1)
-                + AseLayout.Px(AseLayout.WindowBorder));
+                ScreenStackRules.MainMenuWindowHeight(buttonCount, contentTop));
             float yNudge = Mathf.Abs(windowSize.y % 2f) > 0.01f ? -0.5f : 0f;
             RuntimeUiBuilder.SetAnchored(menuWindow, CenterAnchor, windowSize, new Vector2(0f, -6.5f + yNudge));
         }
@@ -323,7 +340,7 @@ namespace PirateCrew.UI
             card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
             card.pivot = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = Vector2.zero;
-            card.sizeDelta = new Vector2(140f, 56f);
+            card.sizeDelta = CountdownCardSize;
             UiKit.EnsurePanel(card, PixelTone.Frame);
 
             // 倒计时条：暗槽 + 金色余量（逐帧按剩余比例取整缩宽）。
@@ -440,16 +457,23 @@ namespace PirateCrew.UI
             RuntimeUiBuilder.Stretch(root);
             CreateDimOverlay(root);
 
-            // 列表窗体：宽与选关 / 名册列表同档 334（偶数——中心锚 + 奇数宽落半格）；
+            // 清单窗是一条纵排栈（清单窗弹性、返回钮在下）：块名与尺寸取自 ScreenStacks.DebugScenes，
+            // 这里按设计画布摆一次，运行期由 MainMenuController 挂 ScreenStackLayout 随画布重排。
+            // 清单窗宽与选关 / 名册列表同档 334（偶数——中心锚 + 奇数宽落半格）；
             // 高 380 让当前 3 关 + 14 场景一屏放下，再多由 UiScrollList 按需出条。
-            // 中心 y=16：底缘 86 给返回钮让位，顶缘 466 不出 540 画布。
-            RectTransform list = CreateTitledListPanel("DebugScenesListPanel", root, CenterAnchor,
-                new Vector2(0f, 16f), new Vector2(334f, 380f), UiStrings.DebugScenesTitle, hand);
+            ScreenStack stack = ScreenStacks.DebugScenes;
+            ScreenStack.Block listBlock = stack["DebugScenesListPanel"];
+            ScreenStack.Block backBlock = stack["DebugScenesBackButton"];
+            RectTransform list = CreateTitledListPanel(listBlock.Name, root, CenterAnchor,
+                Vector2.zero, new Vector2(listBlock.Width, listBlock.Height), UiStrings.DebugScenesTitle, hand);
             Button closeButton = UiKit.CreateWindowButton(list, "DebugScenesCloseButton",
                 PixelSkin.WindowIconSprite(PixelSkin.WindowIcon.Close),
                 AseLayout.Px(AseLayout.CloseButtonMarginRight));
-            Button backButton = CreateSketchButton("DebugScenesBackButton", root, UiStrings.Back,
-                BottomCenterAnchor, new Vector2(0f, 30f), ButtonSize(UiStrings.Back), BodyFont);
+            Button backButton = CreateSketchButton(backBlock.Name, root, UiStrings.Back,
+                BottomCenterAnchor, Vector2.zero, ButtonSize(UiStrings.Back), BodyFont);
+
+            ScreenStackLayout.Arrange(root, ScreenStackId.DebugScenes,
+                ScreenStackRules.DesignWidth, ScreenStackRules.DesignHeight, measureText: false);
 
             root.gameObject.SetActive(false);
 
@@ -742,7 +766,7 @@ namespace PirateCrew.UI
         public static ConfirmDialogResult BuildConfirmDialog(Transform canvas, string defaultMessage,
             string name = "ConfirmDialog", int messageLines = 1)
         {
-            UiKit.ModalView modal = UiKit.CreateModal(name, canvas, new Vector2(160f, 68f),
+            UiKit.ModalView modal = UiKit.CreateModal(name, canvas, new Vector2(ConfirmCardWidth, 68f),
                 title: UiStrings.ConfirmTitle, titleFont: BodyFont, titleFontSize: UiSkin.Font.Body);
 
             RectTransform flow = RuntimeUiBuilder.CreateRect("Flow", modal.Card);
@@ -799,33 +823,45 @@ namespace PirateCrew.UI
 
             CreateBackdrop(canvas);
 
+            // 整屏是一条纵排栈（标题 / 概况 / 名册 / 状态行 / 按钮行，自上而下）：块名与尺寸取自
+            // ScreenStacks.CrewManagement，这里按设计画布摆一次，
+            // 运行期由控制器挂 ScreenStackLayout 随画布重排。
+            ScreenStack stack = ScreenStacks.CrewManagement;
+            ScreenStack.Block titleBlock = stack["Title"];
+            ScreenStack.Block summaryBlock = stack["SummaryText"];
+            ScreenStack.Block listBlock = stack["CrewList"];
+            ScreenStack.Block statusBlock = stack["StatusText"];
+
             // 文字层级：标题 Title / 概况 Body / 状态 Hint（层级靠颜色，不靠字号）。
-            TextMeshProUGUI title = RuntimeUiBuilder.CreateText("Title", canvas, UiStrings.CrewTitle,
+            TextMeshProUGUI title = RuntimeUiBuilder.CreateText(titleBlock.Name, canvas, UiStrings.CrewTitle,
                 UiSkin.Font.Title, TextAlignmentOptions.Center, PixelSkin.Theme.Text, titleFont);
-            RuntimeUiBuilder.SetAnchored(title.rectTransform, TopCenterAnchor, new Vector2(300f, 15f),
-                new Vector2(0f, -44f));
+            RuntimeUiBuilder.SetAnchored(title.rectTransform, TopCenterAnchor,
+                new Vector2(titleBlock.Width, titleBlock.Height), Vector2.zero);
 
-            TextMeshProUGUI summary = RuntimeUiBuilder.CreateText("SummaryText", canvas, string.Empty,
+            TextMeshProUGUI summary = RuntimeUiBuilder.CreateText(summaryBlock.Name, canvas, string.Empty,
                 UiSkin.Font.Body, TextAlignmentOptions.Center, PixelSkin.Theme.Text, bodyFont);
-            RuntimeUiBuilder.SetAnchored(summary.rectTransform, TopCenterAnchor, new Vector2(567f, 15f),
-                new Vector2(0f, -104f));
+            RuntimeUiBuilder.SetAnchored(summary.rectTransform, TopCenterAnchor,
+                new Vector2(summaryBlock.Width, summaryBlock.Height), Vector2.zero);
 
-            // 名册容器：带标题窗体（166 = 6 行×16 + 行缝 5×2 + view 内缩 14 + 窗体边 46；
-            // 宽 334 取偶——中心锚 + 奇数宽会落半格相位）。
-            RectTransform list = CreateTitledListPanel("CrewList", canvas,
-                CenterAnchor, new Vector2(0f, 8f), new Vector2(334f, 166f),
+            // 名册容器：带标题窗体，是栈里的弹性块（画布不够高时变矮、名册滚动）；
+            // 宽 334 取偶——中心锚 + 奇数宽会落半格相位。
+            RectTransform list = CreateTitledListPanel(listBlock.Name, canvas,
+                CenterAnchor, Vector2.zero, new Vector2(listBlock.Width, listBlock.Height),
                 UiStrings.CrewRosterTitle, titleFont);
 
-            TextMeshProUGUI status = RuntimeUiBuilder.CreateText("StatusText", canvas, string.Empty,
+            TextMeshProUGUI status = RuntimeUiBuilder.CreateText(statusBlock.Name, canvas, string.Empty,
                 UiSkin.Font.Hint, TextAlignmentOptions.Center, UiSkin.HintText, secondaryFont);
-            RuntimeUiBuilder.SetAnchored(status.rectTransform, BottomCenterAnchor, new Vector2(567f, 12f),
-                new Vector2(0f, 152f));
+            RuntimeUiBuilder.SetAnchored(status.rectTransform, BottomCenterAnchor,
+                new Vector2(statusBlock.Width, statusBlock.Height), Vector2.zero);
 
             // 屏内按钮：选关 / 保存 / 返回 = 一行居中（缝 = theme 按钮左右切片相加 8）。
-            Button[] crewButtons = CreateCenteredButtonRow(canvas, "BottomActions", 72f, bodyFont,
+            Button[] crewButtons = CreateStackButtonRow(canvas, stack["BottomActions"].Name, bodyFont,
                 (UiStrings.CrewLevelSelect, ButtonSize(UiStrings.CrewLevelSelect)),
                 (UiStrings.CrewSave, ButtonSize(UiStrings.CrewSave)),
                 (UiStrings.BackToMainMenu, ButtonSize(UiStrings.BackToMainMenu)));
+
+            ScreenStackLayout.Arrange((RectTransform)canvas, ScreenStackId.CrewManagement,
+                ScreenStackRules.DesignWidth, ScreenStackRules.DesignHeight, measureText: false);
 
             return new CrewRefs
             {
@@ -875,47 +911,61 @@ namespace PirateCrew.UI
 
             CreateBackdrop(canvas);
 
-            TextMeshProUGUI title = RuntimeUiBuilder.CreateText("Title", canvas, UiStrings.LevelTitle,
+            // 整屏是一条纵排栈（标题 / 页头 / 章节名 / 关卡列表 / 出战提示 / 按钮行 / 状态行，自上而下）：
+            // 块名与尺寸取自 ScreenStacks.LevelSelect，这里按设计画布摆一次，
+            // 运行期由控制器挂 ScreenStackLayout 随画布重排。
+            ScreenStack stack = ScreenStacks.LevelSelect;
+            ScreenStack.Block titleBlock = stack["Title"];
+            ScreenStack.Block headerBlock = stack["HeaderText"];
+            ScreenStack.Block chapterBlock = stack["ChapterNameText"];
+            ScreenStack.Block listBlock = stack["LevelList"];
+            ScreenStack.Block hintBlock = stack["FixedArenaHint"];
+            ScreenStack.Block statusBlock = stack["StatusText"];
+
+            TextMeshProUGUI title = RuntimeUiBuilder.CreateText(titleBlock.Name, canvas, UiStrings.LevelTitle,
                 UiSkin.Font.Title, TextAlignmentOptions.Center, PixelSkin.Theme.Text, titleFont);
-            RuntimeUiBuilder.SetAnchored(title.rectTransform, TopCenterAnchor, new Vector2(300f, 15f),
-                new Vector2(0f, -44f));
+            RuntimeUiBuilder.SetAnchored(title.rectTransform, TopCenterAnchor,
+                new Vector2(titleBlock.Width, titleBlock.Height), Vector2.zero);
 
-            TextMeshProUGUI header = RuntimeUiBuilder.CreateText("HeaderText", canvas, string.Empty,
+            TextMeshProUGUI header = RuntimeUiBuilder.CreateText(headerBlock.Name, canvas, string.Empty,
                 UiSkin.Font.Hud, TextAlignmentOptions.Center, PixelSkin.Theme.Text, bodyFont);
-            RuntimeUiBuilder.SetAnchored(header.rectTransform, TopCenterAnchor, new Vector2(567f, 15f),
-                new Vector2(0f, -104f));
+            RuntimeUiBuilder.SetAnchored(header.rectTransform, TopCenterAnchor,
+                new Vector2(headerBlock.Width, headerBlock.Height), Vector2.zero);
 
-            TextMeshProUGUI chapterName = RuntimeUiBuilder.CreateText("ChapterNameText", canvas,
+            TextMeshProUGUI chapterName = RuntimeUiBuilder.CreateText(chapterBlock.Name, canvas,
                 string.Empty, UiSkin.Font.Section, TextAlignmentOptions.Center,
                 PixelSkin.Theme.Text, secondaryFont);
-            RuntimeUiBuilder.SetAnchored(chapterName.rectTransform, TopCenterAnchor, new Vector2(400f, 15f),
-                new Vector2(0f, -160f));
+            RuntimeUiBuilder.SetAnchored(chapterName.rectTransform, TopCenterAnchor,
+                new Vector2(chapterBlock.Width, chapterBlock.Height), Vector2.zero);
 
-            // 章节页签行（容器保留契约；当前只承载占位，页签按钮未建）。
+            // 章节页签行（容器保留契约；当前只承载占位，页签按钮未建——不在栈里）。
             RectTransform chapters = RuntimeUiBuilder.CreateRect("ChapterContainer", canvas);
             RuntimeUiBuilder.SetAnchored(chapters, TopCenterAnchor, new Vector2(173f, 15f), new Vector2(0f, -72f));
 
-            // 世界图列表容器：带标题窗体「关卡列表」（240 = 10 行×16 + 行缝 9×2 + view 内缩 14
-            // + 窗体边 46 + 余 2；中心 y=-35 与提示行互不叠印；宽 334 取偶）。
-            RectTransform list = CreateTitledListPanel("LevelList", canvas,
-                CenterAnchor, new Vector2(0f, -35f), new Vector2(334f, 240f),
+            // 关卡列表：带标题窗体「关卡列表」，是栈里的弹性块（画布不够高时变矮、列表滚动；
+            // 宽 334 取偶——中心锚 + 奇数宽落半格相位）。
+            RectTransform list = CreateTitledListPanel(listBlock.Name, canvas,
+                CenterAnchor, Vector2.zero, new Vector2(listBlock.Width, listBlock.Height),
                 UiStrings.LevelListTitle, titleFont);
 
-            // 出战加载说明 + 状态提示（y 让位加高后的列表窗体，三者互不叠印）。
-            TextMeshProUGUI hint = RuntimeUiBuilder.CreateText("FixedArenaHint", canvas,
+            // 出战加载说明 + 状态提示。
+            TextMeshProUGUI hint = RuntimeUiBuilder.CreateText(hintBlock.Name, canvas,
                 UiStrings.LevelStatusFixedArena, UiSkin.Font.Hint, TextAlignmentOptions.Center,
                 UiSkin.HintText, secondaryFont);
-            RuntimeUiBuilder.SetAnchored(hint.rectTransform, BottomCenterAnchor, new Vector2(567f, 12f),
-                new Vector2(0f, 90f));
+            RuntimeUiBuilder.SetAnchored(hint.rectTransform, BottomCenterAnchor,
+                new Vector2(hintBlock.Width, hintBlock.Height), Vector2.zero);
 
-            TextMeshProUGUI status = RuntimeUiBuilder.CreateText("StatusText", canvas, string.Empty,
+            TextMeshProUGUI status = RuntimeUiBuilder.CreateText(statusBlock.Name, canvas, string.Empty,
                 UiSkin.Font.Hint, TextAlignmentOptions.Center, UiSkin.HintText, secondaryFont);
-            RuntimeUiBuilder.SetAnchored(status.rectTransform, BottomCenterAnchor, new Vector2(567f, 12f),
-                new Vector2(0f, 40f));
+            RuntimeUiBuilder.SetAnchored(status.rectTransform, BottomCenterAnchor,
+                new Vector2(statusBlock.Width, statusBlock.Height), Vector2.zero);
 
-            Button[] levelButtons = CreateCenteredButtonRow(canvas, "BottomActions", 56f, bodyFont,
+            Button[] levelButtons = CreateStackButtonRow(canvas, stack["BottomActions"].Name, bodyFont,
                 (UiStrings.MainCrew, ButtonSize(UiStrings.MainCrew)),
                 (UiStrings.Back, ButtonSize(UiStrings.Back)));
+
+            ScreenStackLayout.Arrange((RectTransform)canvas, ScreenStackId.LevelSelect,
+                ScreenStackRules.DesignWidth, ScreenStackRules.DesignHeight, measureText: false);
 
             SettlementRefs settlement = BuildSettlementModal(canvas, titleFont, bodyFont, secondaryFont);
 
@@ -974,7 +1024,7 @@ namespace PirateCrew.UI
             CreateDimOverlay(root);
 
             RectTransform card = CreateStickPanel("SettlementCard", root,
-                CenterAnchor, CenterAnchor, Vector2.zero, new Vector2(300f, 245f));
+                CenterAnchor, CenterAnchor, Vector2.zero, SettlementCardSize);
 
             TextMeshProUGUI title = RuntimeUiBuilder.CreateText("Title", card, string.Empty,
                 UiSkin.Font.Display, TextAlignmentOptions.Center, PixelSkin.Theme.Text, titleFont);
@@ -1096,7 +1146,16 @@ namespace PirateCrew.UI
         /// <summary>底部按钮行间隙：theme button 左右切片各 4 设计格相加 = 8。</summary>
         const float ButtonRowGap = 8f;
 
+        /// <summary>纵排栈里的按钮行：横向排布同 <see cref="CreateCenteredButtonRow"/>，
+        /// 纵向落位由 <see cref="ScreenStackLayout"/> 写（先放在底锚，占位 0）。</summary>
+        static Button[] CreateStackButtonRow(Transform parent, string name, TMP_FontAsset font,
+            params (string label, Vector2 size)[] buttons)
+        {
+            return CreateCenteredButtonRow(parent, name, 0f, font, buttons);
+        }
+
         /// <summary>建一行居中排布的底部按钮（行宽 = 各钮宽之和 + 缝，锚 BottomCenter）。
+        /// <paramref name="bottomOffset"/> = 行底距父容器底。</summary>
         /// 【必须 controlWidths: false】按钮无内层布局组，让 HStack 接管宽会把九宫格按钮挤成窄条
         /// （实拍：只见字不见盒）——各钮宽由 ButtonSize 造出，组只负责按缝排布 + 整行居中。</summary>
         static Button[] CreateCenteredButtonRow(Transform parent, string name, float bottomOffset,
