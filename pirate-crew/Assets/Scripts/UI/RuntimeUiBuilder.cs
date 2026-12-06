@@ -132,47 +132,6 @@ namespace PirateCrew.UI
         /// 兄弟序 0 的**影子层**（不可见），文案写进去就不显示。</summary>
         public static TextMeshProUGUI GetButtonLabel(Button button) => SketchButton.LabelOf(button);
 
-        /// <summary>星形图标（UiGlyphs 程序化五角星，白形可染色）。</summary>
-        public static Sprite StarIcon => UiGlyphs.Get(UiGlyphs.Glyph.Star);
-
-        /// <summary>
-        /// 行内**右对齐图标组**：一排星级图标（规范 §3.4：星级改图标，不用「★」字符）。
-        /// theme 允许行内右对齐图标（`align="right"` 在 theme.xml 有实例；时间轴图层行也是
-        /// 右端一组小图标）——但**不是**按钮组，仅作行内容标记。
-        /// </summary>
-        /// <returns>星级容器；可在需要时再隐藏。</returns>
-        public static RectTransform CreateStarRow(Transform row, int stars, int maxStars, float iconSize = 36f)
-        {
-            float step = iconSize + 6f;
-            RectTransform container = CreateRect("Stars", row);
-            container.anchorMin = new Vector2(1f, 0.5f);
-            container.anchorMax = new Vector2(1f, 0.5f);
-            container.pivot = new Vector2(1f, 0.5f);
-            container.sizeDelta = new Vector2(maxStars * step, iconSize);
-            // 右边距 = theme list_item border（1 设计格），与行文本左内缩同源。
-            container.anchoredPosition = new Vector2(-AseLayout.Px(AseLayout.ListItemBorder), 0f);
-            // 行根的 HStack（LayoutRowContent）不接管装饰图标组：它自持右锚定位。
-            UiLayout.Ignore(container.gameObject);
-
-            for (int i = 0; i < maxStars; i++)
-            {
-                RectTransform icon = CreateRect("Star" + i, container);
-                icon.anchorMin = new Vector2(0f, 0.5f);
-                icon.anchorMax = new Vector2(0f, 0.5f);
-                icon.pivot = new Vector2(0f, 0.5f);
-                icon.sizeDelta = new Vector2(iconSize, iconSize);
-                icon.anchoredPosition = new Vector2(i * step, 0f);
-
-                var image = icon.gameObject.AddComponent<Image>();
-                image.sprite = StarIcon;
-                image.raycastTarget = false;
-                // 点亮 = theme selected 金 #E1B85F；熄灭 = theme disabled #202125（theme 的「灭」色）。
-                image.color = i < stars ? PixelSkin.Theme.Selected : PixelSkin.Theme.Disabled;
-            }
-
-            return container;
-        }
-
         /// <summary>theme list_item 行底/字色（与 <see cref="ListItemState"/> 同源；调用方别自己配色）。</summary>
         public static Color ListItemFace(ListItemState state)
         {
