@@ -636,14 +636,14 @@ PlayerSettings:
   apiCompatibilityLevelPerPlatform: {}
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: pirate-crew-3d-unity
+  metroPackageName: com.boranfan.piratecrew3d
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: pirate-crew-3d-unity
+  metroApplicationDescription: "\u8DF3\u68CB\u4E71\u6597"
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0
