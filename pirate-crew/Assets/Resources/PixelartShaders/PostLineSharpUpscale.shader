@@ -18,7 +18,8 @@
 //
 // 【与参照库的移植差异】
 //  · 平移补偿量：参照叫 _PixelPanOffset；本仓接 rig 预留的 _PixelartSnapOffsetUv
-//   （RenderGlobals.SnapOffsetUvId，规格 §10"避免双全局"）。未下发时全局为 0 = 不补偿。
+//   （RenderGlobals.SnapOffsetUvId，规格 §10"避免双全局"）。当前采用 Sloane 口径的硬吸附
+//   （相机与单位都取整到像素格），**不下发**补偿 = 恒 0；改走"格内平滑滚动"时再由相机侧下发。
 //  · 纹素尺寸：参照读 _BlitTexture_TexelSize；本仓从画布尺寸全局推（与 Outline 同理由：
 //    Blitter 不保证填充该伴生量；本趟 blit 源即画布尺寸的合成图，数值等价）。
 Shader "Hidden/PirateCrew/PostLineSharpUpscale"

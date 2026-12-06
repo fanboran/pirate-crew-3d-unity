@@ -41,7 +41,7 @@ namespace PirateCrew.EditorTools
     /// ├ Transform.scale = (0.375, 0.5, 0.375)   ← 与 PirateBase.prefab 一致
     /// ├ BoxCollider size=(1,1,1)                  ← 世界 AABB 0.375×0.5×0.375（碰撞契约不变）
     /// ├ Rigidbody mass=1 drag=0 angularDrag=0.05 useGravity=on
-    /// ├ PirateBase / UnitOutlineBinder / CrewVisualAnimator
+    /// ├ PirateBase / UnitOutlineBinder / CrewVisualAnimator / PixelartSnapVisual
     /// └ Visual（CrewVisualRig）
     ///    └ BodyPivot（脚底枢轴：整身 bob / 倒地 / 落水下沉）
     ///       └ TorsoPivot（与 BodyPivot 同在脚底：呼吸缩放 + 前倾）
@@ -306,6 +306,7 @@ namespace PirateCrew.EditorTools
             var pirate = root.AddComponent<PirateBase>();
             var binder = root.AddComponent<UnitOutlineBinder>();
             var animator = root.AddComponent<CrewVisualAnimator>();
+            var snapVisual = root.AddComponent<PixelartSnapVisual>();
 
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
@@ -316,6 +317,11 @@ namespace PirateCrew.EditorTools
                 Object.DestroyImmediate(root);
                 return null;
             }
+
+            // 像素吸附：整个 Visual 子树（Body + Head）共用一份视图空间取整偏移，部件之间不会错位。
+            var snapSo = new SerializedObject(snapVisual);
+            SetRef(snapSo, "visualRoot", visual.transform);
+            snapSo.ApplyModifiedPropertiesWithoutUndo();
 
             // ---- 两件式造型（圆球 + 圆台柱）----
             // 保留 rig.Build 的枢轴接线（Body/TorsoPivot/HeadPivot 与动画器共用），

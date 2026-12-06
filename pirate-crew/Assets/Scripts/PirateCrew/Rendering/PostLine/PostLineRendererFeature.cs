@@ -330,8 +330,9 @@ namespace PirateCrew.Rendering.PostLine
                 PostLineEnvironment.Push(cmd);
 
                 // 描边参数族：Settings 是普通序列化字段、没有变更通知，值变化时才写。
-                // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——它由相机 snap 侧
-                // （规格 §10 的 PostLineCameraSnap，尚未实现）写；未写时全局为 0 = 不补偿。
+                // 上采样的亚纹素补偿（RenderGlobals.SnapOffsetUvId）不在本链下发——本仓用硬吸附
+                // （BattleCameraDriver 的相机取整 + PixelartSnapVisual 的单位视觉取整），不需要补偿；
+                // 全局保持 0，将来切"格内平滑滚动"时由相机侧下发。
                 PushOutlineSettings();
             }
 

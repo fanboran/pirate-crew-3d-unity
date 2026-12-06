@@ -33,6 +33,10 @@
 #       PC3D_CAPTURE_FRAMES=120 PC3D_CAPTURE_ORBIT=1
 #       → frame_NNNN.png（可见高度按场地半对角线放大，帧尺寸随视野变大，每艺术像素仍 1/36 米）
 #       GIF 另合成: python tools/scene-review/make_gif.py <产物目录> <输出.gif>
+#   慢速平移（只在序列模式有效；焦点自动取场地中心；每帧只挪固定亚像素步、yaw 恒 0）:
+#       PC3D_CAPTURE_FRAMES=60 PC3D_CAPTURE_PAN=0.01 PC3D_CAPTURE_ZOOM=4
+#       → 验收像素吸附的整像素步进；加 PC3D_CAPTURE_PIXEL_SNAP=0 拍关吸附的对照组。
+#       GIF 同样用 make_gif.py 另合成。
 #
 #   换关 / 隔离对象: PC3D_CAPTURE_LEVEL=<关卡号> / PC3D_CAPTURE_HIDE=<对象名>
 #   PC3D_PROJ / PC3D_UNITY 覆盖工程目录与 Unity 路径（同 run.sh）。

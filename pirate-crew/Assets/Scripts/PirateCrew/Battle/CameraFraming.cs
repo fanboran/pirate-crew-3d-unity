@@ -12,7 +12,7 @@ namespace PirateCrew.Battle
     /// </summary>
     public struct CameraFrame
     {
-        /// <summary>最终相机位置（焦点 + 机位偏移 + 震屏/下压）。</summary>
+        /// <summary>最终相机位置（焦点 + 机位偏移 + 震屏/下压，再按像素吸附取整到 1/36 米）。</summary>
         public Vector3 Position;
 
         /// <summary>最终朝向（看向焦点 + 震屏滚转——朝向随焦点逐帧重算，

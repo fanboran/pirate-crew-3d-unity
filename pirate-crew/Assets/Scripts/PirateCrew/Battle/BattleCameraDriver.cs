@@ -68,6 +68,11 @@ namespace PirateCrew.Battle
         [Tooltip("键盘平移速度（米/秒，屏幕上的移动速度 = 本值 × 缩放倍数）。")]
         [SerializeField] float panMetersPerSecond = 10f;
 
+        [Header("像素吸附（Sloane 口径）")]
+        [Tooltip("把相机位置在视图平面上硬吸附到艺术像素格（1/36 米）：画面锁格，慢速平移按整像素步进。"
+                 + "关闭仅用于对照/调试；关闭时单位视觉的 PixelartSnapVisual 也会失去参照而互相抖。")]
+        [SerializeField] bool enablePixelSnap = true;
+
         [Header("震屏（提案/待定）")]
         [Tooltip("总开关：关闭后命中/爆炸/死亡都不震屏。")]
         [SerializeField] bool enableShake = true;
@@ -179,6 +184,16 @@ namespace PirateCrew.Battle
         /// <summary>本帧实际落到主相机上的取景（守卫测试用它逐帧比对相机实况）。</summary>
         public CameraFrame LastFrame { get; private set; }
 
+        /// <summary>
+        /// 像素吸附开关的运行时读数/覆写（出图对照与调试用；玩家链路不改它）。
+        /// 关闭时相机走未吸附位姿，`LastFrame` 同步为未吸附——守卫测试的"相机 = LastFrame"仍成立。
+        /// </summary>
+        public bool PixelSnapEnabled
+        {
+            get { return enablePixelSnap; }
+            set { enablePixelSnap = value; }
+        }
+
         /// <summary>跟随状态机的时间参数。</summary>
         CameraFeelTimings Timings => new CameraFeelTimings(
             followTimeoutSeconds, detonationHoldSeconds, followReturnSeconds);
@@ -266,9 +281,8 @@ namespace PirateCrew.Battle
         }
 
         /// <summary>
-        /// 【出图专用】把方位角瞬切到指定值、把焦点瞬切到 <paramref name="focusWorldPoint"/>：
-        /// 绕场地中心转一圈的 GIF 用（每帧 yaw = i × 360 / N，焦点 = <see cref="ApplyCaptureFraming"/>
-        /// 给过的那个点）。俯角恒基准 30°。
+        /// 【出图专用】把方位角与焦点瞬切到指定值：绕场地中心旋转的 GIF（每帧 yaw = i × 360 / N）
+        /// 与慢速平移的 GIF（yaw 恒 0、焦点逐帧挪亚像素步）都用它。俯角恒基准 30°。
         /// <b>瞬切只服务出图</b>——相机行为契约 §6 的「除开局落位外不得瞬切」管的是玩家可感知链路，
         /// 出图口径走 <see cref="ApplyCaptureFraming"/> 这条出图例外口。本方法同时立即写一次
         /// 主相机（不等 LateUpdate），因为出图是在 Editor 的 update 回调里手动 <c>cam.Render()</c>。
@@ -291,12 +305,7 @@ namespace PirateCrew.Battle
                 _cleanPosition, _yaw, _pitch, CameraFraming.BaseDistance);
             Quaternion rotation = CameraFraming.ComputeRotationLooking(
                 (_cleanPosition - position).normalized, 0f);
-            ApplyFrame(new CameraFrame
-            {
-                Position = position,
-                Rotation = rotation,
-                OrthoSize = _orthoSize,
-            });
+            ApplyFrame(ComposeFrame(position, rotation, _orthoSize));
         }
 
         void Awake()
@@ -467,14 +476,28 @@ namespace PirateCrew.Battle
                 _orthoSize,
                 _pushInActive, _pushInElapsed, selectionPushInDurationSeconds, selectionPushInDegrees);
 
-            var frame = new CameraFrame
+            var frame = ComposeFrame(position, rotation, orthoSize);
+            LastFrame = frame;
+            ApplyFrame(frame);
+        }
+
+        /// <summary>
+        /// 组装一帧取景并套上**像素吸附**（相机位置在视图平面取整到 1/36 米）。
+        /// 所有落相机的路径（正常 LateUpdate 与出图直写）都必须经过这里，
+        /// 保证 `LastFrame` 与相机实况逐位一致，也保证出图帧同样锁在像素格上。
+        /// </summary>
+        CameraFrame ComposeFrame(Vector3 position, Quaternion rotation, float orthoSize)
+        {
+            if (enablePixelSnap)
+                position = PixelSnapRule.SnapCameraPosition(
+                    position, rotation, PixelScaleContract.ArtPixelMeters);
+
+            return new CameraFrame
             {
                 Position = position,
                 Rotation = rotation,
                 OrthoSize = orthoSize,
             };
-            LastFrame = frame;
-            ApplyFrame(frame);
         }
 
         /// <summary>
