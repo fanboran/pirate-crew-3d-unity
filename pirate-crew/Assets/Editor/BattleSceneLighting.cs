@@ -237,9 +237,14 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 配置 URP Asset：打开软阴影、打开深度图、**MSAA 关**、ColorGradingMode 切 HDR，
-        /// 并强制主光阴影三件套（距离 100 / Cascade 4 / 分辨率 2048；距离按格 1→2 米放大，cascade 级数不动）。
+        /// 并强制主光阴影预算（级联数 / 阴影距离 / 分辨率 = <see cref="SceneShadowBudget"/>）。
         /// 取舍：软阴影是光影氛围的必要项；深度图是水面泡沫/浅深水的硬依赖；
-        /// 阴影三件套是植被"投影 + 受影"（PirateAmbientWind 的 ShadowCaster/ForwardLit）与单位投影的载体。
+        /// 主光阴影是植被"投影 + 受影"（PirateAmbientWind 的 ShadowCaster/ForwardLit）与单位投影的载体。
+        ///
+        /// 【主光为什么是单级级联】本作是正交相机，URP 按视深切级联会让高遮挡物与低受影物
+        /// 落到不同级、画面外缘落到所有级之外；推导与距离/分辨率取值见
+        /// <see cref="SceneShadowBudget"/> 类头。这里**强制写回**预算值（不是"只在小于某值时"），
+        /// 避免有人手改资产或重跑旧装配器后静默退回多级级联。
         ///
         /// 【MSAA = 0 是像素化裁决的硬项，不是性能取舍】
         /// 见 [渲染管线.md](../../../docs/技术/渲染/管线/渲染管线.md) §2 的红线表：
@@ -274,24 +279,20 @@ namespace PirateCrew.EditorTools
             //   → 已列入实机复核项（观感不对可回退本行）。
             asset.colorGradingMode = ColorGradingMode.HighDynamicRange;
 
-            // ---- 主光阴影三重兜底（核验美术风格指南 §4.1 的「Cascade 4 级 / 阴影距离 50 / soft」）----
-            // 【格 1→2 米】阴影距离取 100；Cascade 级数 4 不动（级数是"分几段"而非距离量）。
-            // 资产为 50 / 4 / 2048 / soft on（PC_Balanced_URPAsset.asset），这里在代码侧**强制**一遍，
-            // 避免有人手改资产或换 URP Asset 后静默退化：植被投影/受影、单位投影都依赖这套配置。
-            //   shadowDistance / shadowCascadeCount 有公共 setter；分辨率与 soft 只有 internal setter，
-            //   故分辨率走 SerializedObject 写字段 m_MainLightShadowmapResolution（与 m_SoftShadowsSupported 同法）。
-            if (asset.shadowDistance < 100f)
-                asset.shadowDistance = 100f;       // 100（格 1→2 米）：覆盖 100×34 竞技场 + 外扩（观察者常用取景）
-            if (asset.shadowCascadeCount != 4)
-                asset.shadowCascadeCount = 4;      // 近景角色脚底到远景植被都要有可用精度
+            // ---- 主光阴影预算（单源：SceneShadowBudget）----
+            // 正交相机下的级联按视深切分，遮挡/受影一错级就收不到影子；单级 + 60 m 覆盖
+            // 全场档屏顶视深（30 + 17·√3 ≈ 59.4 m）。数值推导见 SceneShadowBudget 类头。
+            // shadowDistance / shadowCascadeCount 有公共 setter；分辨率与 soft 只有 internal setter，
+            // 故分辨率走 SerializedObject 写字段 m_MainLightShadowmapResolution（与 m_SoftShadowsSupported 同法）。
+            asset.shadowDistance = SceneShadowBudget.Distance;
+            asset.shadowCascadeCount = SceneShadowBudget.CascadeCount;
 
             // supportsSoftShadows 的 setter 在 URP 14 是 internal（有意不开放），
             // 故用 SerializedObject 直接写序列化字段 m_SoftShadowsSupported（资产里确实存在该字段）。
             var so = new SerializedObject(asset);
             SetBoolField(so, "m_SoftShadowsSupported", true);
             SetIntField(so, "m_SoftShadowQuality", 2); // 2 = Medium（URP 默认软阴影质量档）
-            // 主光阴影图分辨率 2048（枚举 ShadowResolution._2048 = 2048，URP Asset API 为 internal setter）。
-            SetIntField(so, "m_MainLightShadowmapResolution", 2048);
+            SetIntField(so, "m_MainLightShadowmapResolution", SceneShadowBudget.MainLightShadowmapResolution);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorUtility.SetDirty(asset);

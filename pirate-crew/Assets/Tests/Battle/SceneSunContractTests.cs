@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using PirateCrew.Battle;
 using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
@@ -169,6 +170,48 @@ namespace PirateCrew.Tests
                 Assert.AreEqual("1", Field(shadow.Text, "shadowStrength"),
                     prefab + " 的 SceneSunShadow.shadowStrength 必须是 1（岛影两档按衰减硬切）。");
             }
+        }
+
+        // ------------------------------------------------------------------
+        // ④ URP 主光阴影预算：单级级联 + 覆盖全场视深
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void UrpAssets_UseSingleCascadeShadowBudget()
+        {
+            foreach (string asset in new[] { BalancedUrpAsset, PerformantUrpAsset })
+            {
+                string text = ReadAssetText(asset);
+
+                Assert.AreEqual(1, IntField(text, "m_MainLightShadowsSupported"),
+                    asset + " 必须支持主光阴影。");
+                Assert.AreEqual(SceneShadowBudget.CascadeCount, IntField(text, "m_ShadowCascadeCount"),
+                    asset + " 的级联数必须等于 SceneShadowBudget（正交相机下多级是错级来源）。");
+                Assert.AreEqual(SceneShadowBudget.Distance, FloatField(text, "m_ShadowDistance"), 1e-4f,
+                    asset + " 的阴影距离必须等于 SceneShadowBudget（要覆盖全场视深）。");
+                Assert.AreEqual(SceneShadowBudget.MainLightShadowmapResolution,
+                    IntField(text, "m_MainLightShadowmapResolution"),
+                    asset + " 的主光阴影图分辨率必须等于 SceneShadowBudget。");
+            }
+        }
+
+        [Test]
+        public void ShadowBudget_CoversFullFieldCameraDepth()
+        {
+            // 正交相机每个像素共享同一视线方向：屏顶地面点的视深 = 机位距离 + 正交半高 / tan(俯角)。
+            // 装配基准取景是全场档（CameraFraming.FullFieldOrthoSize），它比运行时 15 m 窗更宽，
+            // 是阴影距离必须覆盖的最坏情况。
+            float required = CameraFraming.MinFarClipForOrthoSize(CameraFraming.FullFieldOrthoSize);
+            Assert.LessOrEqual(required, SceneShadowBudget.Distance,
+                "阴影距离 " + SceneShadowBudget.Distance + " 小于全场档屏顶视深 " + required
+                + "——画面外缘会落到所有级联之外，收不到影子。");
+
+            // 只有一个级联：正交相机没有「近处小、远处大」的透视收益，切多级只会按视深错位。
+            Assert.AreEqual(1, SceneShadowBudget.CascadeCount, "正交相机主光应使用单级级联。");
+
+            // 阴影距离不得超过相机远裁剪：超出的部分不会被渲染，等于白算一段阴影预算。
+            Assert.LessOrEqual(SceneShadowBudget.Distance, CameraFraming.OrthoFarClip,
+                "阴影距离超过相机远裁剪（CameraFraming.OrthoFarClip）——要同步远裁剪或缩小阴影距离。");
         }
 
         // ------------------------------------------------------------------
