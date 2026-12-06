@@ -33,7 +33,7 @@ namespace PirateCrew.EditorTools
         class UpstreamEntry
         {
             public string PathInModels;   // 相对 Assets/Art/Models 的目录或文件
-            public string Origin;         // programmatic（C# 烘焙器）| handmade（Blender）
+            public string Origin;         // programmatic（C# 直接生成）| handmade（Blender 脚本）| generated（C# 烘焙器由模型烘出）
             public string Source;         // 配方/种子或 Blender 脚本路径
         }
 
@@ -60,6 +60,56 @@ namespace PirateCrew.EditorTools
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
             new UpstreamEntry { PathInModels = "SceneKit/Dock.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
+
+            // ---- SceneKit：宝石件（三套 FBX 与各自的烘焙产物）----
+            new UpstreamEntry { PathInModels = "SceneKit/GemMap.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/crystal/gem_map.py（Blender 无头；巨宝石金币岛）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemMap.prefab", Origin = "generated",
+                Source = "Assets/Editor/GemMapAssetBaker.cs（由 GemMap.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlab.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/crystal/gem_slab.py（Blender 无头；中央 16×10 台面）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlabSideA.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/crystal/gem_slab.py（Blender 无头；侧台 8×6 台面）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlabSideB.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/crystal/gem_slab.py（Blender 无头；侧台 6×4 台面）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlab.prefab", Origin = "generated",
+                Source = "Assets/Editor/GemSlabAssetBaker.cs（由 GemSlab.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlabSideA.prefab", Origin = "generated",
+                Source = "Assets/Editor/GemSlabAssetBaker.cs（由 GemSlabSideA.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GemSlabSideB.prefab", Origin = "generated",
+                Source = "Assets/Editor/GemSlabAssetBaker.cs（由 GemSlabSideB.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/CrystalIsland.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/crystal/assemble_crystal.py（Blender 无头；晶体岛原型）" },
+            new UpstreamEntry { PathInModels = "SceneKit/CrystalIsland.prefab", Origin = "generated",
+                Source = "Assets/Editor/CrystalIslandAssetBaker.cs（由 CrystalIsland.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/GoldIngot.fbx", Origin = "handmade",
+                Source = "参照工程 SL0ANE 的 Blockbench 金锭网格（MIT；原件在 tools/blender/scene/crystal/ref/）" },
+
+            // ---- SceneKit：机械标准件 ----
+            new UpstreamEntry { PathInModels = "SceneKit/MechDemo.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/mechdemo/build_demo.py（Blender 无头）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MechAnim.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/mechdemo/build_anim.py（Blender 无头；并重写 MechDemoRig.cs 与姿态快照）" },
+
+            // ---- SceneKit：弹体模型 ----
+            new UpstreamEntry { PathInModels = "SceneKit/Prop_StandardBomb.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/props/build_props.py（Blender 无头）" },
+            new UpstreamEntry { PathInModels = "SceneKit/Prop_BigCoin.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/props/build_props.py（Blender 无头）" },
+
+            // ---- SceneKit：海报标题字骨 ----
+            new UpstreamEntry { PathInModels = "SceneKit/PosterTitleLetters.fbx", Origin = "handmade",
+                Source = "tools/blender/poster/build_title_letters.py（Blender 无头；跳/棋/乱/斗 四字，字骨包围盒在同名 .json）" },
+            new UpstreamEntry { PathInModels = "SceneKit/PosterTitleLettersEn.fbx", Origin = "handmade",
+                Source = "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
+
+            // ---- SceneKit：展示场可玩套件（ShowcasePlayableLevelBuilder 按套件登记生成）----
+            new UpstreamEntry { PathInModels = "SceneKit/GemMapLevel.prefab", Origin = "generated",
+                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：gem_map；上游 GemMap.prefab）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MechDemoLevel.prefab", Origin = "generated",
+                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_demo；上游 MechDemo.fbx）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MechAnimLevel.prefab", Origin = "generated",
+                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
         };
 
         [MenuItem("PirateCrew/烘焙/场景资产总清单")]
