@@ -4786,6 +4786,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 543d7b1676580a749a4a8b3f73f175ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  targetShadows: 1
   shadowStrength: 1
   resolveTimeoutSeconds: 10
-  targetShadows: 1

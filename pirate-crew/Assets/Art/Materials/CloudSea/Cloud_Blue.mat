@@ -46,7 +46,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BumpScale: 1
-    - _CreaseMode: 2
+    - _CreaseMode: 1
     - _Cutoff: 0.5
     - _Cuts: 4
     - _DitherStrength: 0.08
