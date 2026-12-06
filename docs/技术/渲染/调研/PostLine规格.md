@@ -727,7 +727,8 @@ README 自述（`R/README.md:412-424`）：
 | （可选，单列评估）`.../PostLineGrass/`：PostLineGrassBlade.shader + PostLineGrassSpawner.cs | §4 全套 + §7.4；`_TerrainNormal` 实例法线、1023/批 DrawMeshInstanced | GrassBlade.shader、GrassSpawner.cs |
 | （可选，场景层）PostLineCloudShadow.cs / PostLineDayNight.cs | §7.2/§7.3；固定光照下只需 CloudShadow 下发 + `_CloudSpeed` 常数标定，昼夜不进本方案范围 | CloudShadowManager.cs、DayNightCycleManager.cs |
 
-未搬：Transform 级 texel snap 与平移补偿下发（见渲染管线 §10 待办）、GrassBlade 全套（草坪线待办）、昼夜周期。
+未搬：平移补偿下发（本仓走 Sloane 口径的硬吸附，不需要补偿；接口保留在 shader）、GrassBlade 全套（草坪线待办）、昼夜周期。
+Transform 级 texel snap 已按 Sloane 口径落地：相机由 `BattleCameraDriver` 吸附，单位视觉由 `PixelartSnapVisual` 吸附（见渲染管线 §1 平移行）。
 
 ### 修改
 

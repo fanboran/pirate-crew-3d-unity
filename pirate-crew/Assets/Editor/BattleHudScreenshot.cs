@@ -42,6 +42,10 @@ namespace PirateCrew.EditorTools
     /// 包围盒半对角线放大——做法是把出图 RT 连同艺术画布一起加宽（每艺术像素仍 1/36 米），
     /// 所以旋转序列的帧尺寸随视野变大，不叠 HUD；GIF 用 make_gif.py 另合成。
     ///
+    /// 【平移】<c>PC3D_CAPTURE_PAN=&lt;米/帧&gt;</c>（只在序列模式有效，自动把焦点取到场地中心）：
+    /// 每帧只把焦点沿屏幕水平方向挪固定亚像素步、yaw 恒 0，用来验收像素吸附——
+    /// 硬吸附下整幅画面按整艺术像素步进；配 <c>PC3D_CAPTURE_PIXEL_SNAP=0</c> 可关掉吸附拍对照组。
+    ///
     /// 【其余参数】<c>PC3D_CAPTURE_LEVEL</c> 换关、<c>PC3D_CAPTURE_HIDE</c> 隐藏对象、
     /// <c>PC3D_CAPTURE_CENTER=1 + CENTER_XZ=x,z + FOCUS_Y</c> 只把焦点平移到画面中央
     /// （不改变可见范围）、<c>PC3D_CAPTURE_FPS</c> 序列采样率。
@@ -263,6 +267,7 @@ namespace PirateCrew.EditorTools
                 "PC3D_CAPTURE_ZOOM_ANIM", "PC3D_CAPTURE_FRAMES", "PC3D_CAPTURE_FPS",
                 "PC3D_CAPTURE_HIDE", "PC3D_CAPTURE_PROBE", "PC3D_CAPTURE_MIN_SIM_TIME",
                 "PC3D_PIXEL_SCALE", "PC3D_CAPTURE_SCENE", "PC3D_CAPTURE_ORBIT",
+                "PC3D_CAPTURE_PAN", "PC3D_CAPTURE_PIXEL_SNAP",
             };
             foreach (string name in forbidden)
             {
@@ -353,6 +358,20 @@ namespace PirateCrew.EditorTools
                     + "（PC3D_CAPTURE_FRAMES>0）下有效。");
                 return false;
             }
+            if (EnvSet("PC3D_CAPTURE_PAN"))
+            {
+                if (SeqFrames <= 0)
+                {
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_PAN 只在序列模式"
+                        + "（PC3D_CAPTURE_FRAMES>0）下有效。");
+                    return false;
+                }
+                if (PanStep <= 0f)
+                {
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_PAN 须为正数（米/帧）。");
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -368,6 +387,15 @@ namespace PirateCrew.EditorTools
         // 于是「地图中心点」恒在画面中心。视野按包围盒半对角线放大，转到 45° 也不裁角：
         // 做法是把出图 RT 连同艺术画布一起加宽（每艺术像素仍 1/36 米，像素更多而不是像素变大）。
         static bool OrbitCapture => EnvInt("PC3D_CAPTURE_ORBIT", 0) > 0;
+
+        // ---- 慢速平移序列（PC3D_CAPTURE_PAN=<米/帧>，配合 FRAMES）----
+        // 每帧焦点沿屏幕水平方向挪固定亚像素步、yaw 恒 0，定点检验像素吸附的整像素步进。
+        // 平移轴 = yaw 0 机位的相机 right（世界 (1,0,-1)/√2），与场地朝向无关。
+        static bool PanCapture => EnvSet("PC3D_CAPTURE_PAN");
+
+        static float PanStep => EnvFloat("PC3D_CAPTURE_PAN", 0f);
+
+        static readonly Vector3 PanAxis = new Vector3(1f, 0f, -1f).normalized;
 
         /// <summary>旋转口径要的可见高度（米）；由场地跨度算，序列开拍前换算成加宽的出图 RT。</summary>
         static float _orbitVisibleMeters;
@@ -486,10 +514,29 @@ namespace PirateCrew.EditorTools
             }
             driver.ApplyCaptureFraming(focus, PixelScaleContract.ReferenceVisibleMeters * 0.5f);
             _orbitFocus = focus;
+            ApplyPixelSnapOverride(driver);
             Debug.Log("[BattleHudScreenshot] 出图取景：焦点 (" + focus.x.ToString("F1") + ", "
                 + focus.z.ToString("F1") + ") y=" + focusY.ToString("F1")
                 + "（只平移，可见范围仍 15 m）");
             return true;
+        }
+
+        /// <summary>
+        /// 出图对照用：<c>PC3D_CAPTURE_PIXEL_SNAP=0</c> 关掉相机与所有单位视觉的像素吸附。
+        /// 只影响本次抓帧（改的是运行时实例，不落资产）；不设该变量 = 保持游戏默认（开）。
+        /// </summary>
+        static void ApplyPixelSnapOverride(BattleCameraDriver driver)
+        {
+            string raw = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_PIXEL_SNAP");
+            if (string.IsNullOrEmpty(raw))
+                return;
+
+            bool on = raw != "0";
+            if (driver != null)
+                driver.PixelSnapEnabled = on;
+            foreach (PixelartSnapVisual snap in Object.FindObjectsOfType<PixelartSnapVisual>())
+                snap.enabled = on;
+            Debug.Log("[BattleHudScreenshot] 像素吸附：" + (on ? "开" : "关（对照组）"));
         }
 
         static void Tick()
@@ -599,7 +646,7 @@ namespace PirateCrew.EditorTools
 
             // 出图取景覆写：PC3D_CAPTURE_CENTER = 每枪抓帧前把焦点指向本关场地中心（或 CENTER_XZ）。
             // 旋转口径的圆心就是它，所以 ORBIT 不另给 CENTER 也会走到这里。
-            if ((CaptureCenterFraming || OrbitCapture) && _framedShot != ShotIndex + 1)
+            if ((CaptureCenterFraming || OrbitCapture || PanCapture) && _framedShot != ShotIndex + 1)
             {
                 if (TryApplyArenaCenterFraming())
                 {
@@ -817,6 +864,17 @@ namespace PirateCrew.EditorTools
                         "旋转口径：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
                 _orbitDriver.ApplyCaptureYaw(360f * _seqIndex / SeqFrames, _orbitFocus);
             }
+            else if (PanCapture)
+            {
+                // 平移口径：yaw 恒 0，焦点每帧只挪 PanStep 米（亚像素）——相机吸附把整幅画面
+                // 锁在艺术像素格上时，渲出来就是整像素步进。
+                if (_orbitDriver == null)
+                    _orbitDriver = Object.FindFirstObjectByType<BattleCameraDriver>();
+                if (_orbitDriver == null)
+                    throw new System.InvalidOperationException(
+                        "平移口径：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
+                _orbitDriver.ApplyCaptureYaw(0f, _orbitFocus + PanAxis * (PanStep * _seqIndex));
+            }
 
             Canvas.ForceUpdateCanvases();
 
@@ -858,7 +916,7 @@ namespace PirateCrew.EditorTools
 
             // 帧间隔：缩放 / 旋转都是「帧序号的纯函数」，按序号 × 采样率排片，抓帧快慢不影响播放速度；
             // 其余序列（模拟动态）记真实时刻。
-            if (ZoomRequested || ZoomAnimPeak > 0f || OrbitCapture)
+            if (ZoomRequested || ZoomAnimPeak > 0f || OrbitCapture || PanCapture)
                 _seqLog.Append(_seqIndex).Append(' ').Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
             else
                 _seqLog.Append(_seqIndex).Append(' ').Append(Time.time.ToString("F4")).Append('\n');
