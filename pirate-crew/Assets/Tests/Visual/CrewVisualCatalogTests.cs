@@ -24,36 +24,30 @@ namespace PirateCrew.Visual.Tests
         }
 
         [Test]
-        public void RoleColors_AreDistinctEnoughForMaterialLayering()
+        public void RoleColors_TeamColorStaysOnCloth()
         {
-            // 造型规范 §2.1 纪律：阵营色不得污染肤色/铁/木/皮革 —— 至少保证它们不是同一个色。
-            Color[] colors =
-            {
-                CrewVisualCatalog.Skin, CrewVisualCatalog.Iron, CrewVisualCatalog.Wood,
-                CrewVisualCatalog.Leather, CrewVisualCatalog.Bone, CrewVisualCatalog.Brass,
-            };
-            for (int i = 0; i < colors.Length; i++)
-            {
-                for (int j = i + 1; j < colors.Length; j++)
-                {
-                    float distance = Mathf.Abs(colors[i].r - colors[j].r)
-                                     + Mathf.Abs(colors[i].g - colors[j].g)
-                                     + Mathf.Abs(colors[i].b - colors[j].b);
-                    Assert.Greater(distance, 0.05f, "材质色过近，会读出'一团色'");
-                }
-            }
+            // 阵营色只落在布料上：球头木色与两队阵营色都拉得开，换队时头部不会读成同一种色。
+            Assert.AreEqual(CrewVisualCatalog.TeamRed, CrewVisualCatalog.RoleColor(CrewMaterialRole.TeamCloth));
+            Assert.AreEqual(CrewVisualCatalog.Wood, CrewVisualCatalog.RoleColor(CrewMaterialRole.Wood));
 
-            // 粗糙度分区：布料（极哑）与铁/黄铜至少差 0.15（Art Bible §3.2 纪律 1）。
-            Assert.Greater(CrewVisualCatalog.RoleSmoothness(CrewMaterialRole.Iron)
-                           - CrewVisualCatalog.RoleSmoothness(CrewMaterialRole.TeamCloth), 0.15f);
+            foreach (Color team in new[] { CrewVisualCatalog.TeamRed, CrewVisualCatalog.TeamBlue })
+            {
+                float distance = Mathf.Abs(CrewVisualCatalog.Wood.r - team.r)
+                                 + Mathf.Abs(CrewVisualCatalog.Wood.g - team.g)
+                                 + Mathf.Abs(CrewVisualCatalog.Wood.b - team.b);
+                Assert.Greater(distance, 0.05f, "球头木色与阵营色过近，会读出'一团色'");
+            }
         }
 
         [Test]
-        public void RoleColor_IndexedByEnum()
+        public void Roles_AreContiguousFromZero()
         {
-            Assert.AreEqual(CrewVisualCatalog.TeamRed, CrewVisualCatalog.RoleColor(CrewMaterialRole.TeamCloth));
-            Assert.AreEqual(CrewVisualCatalog.Bone, CrewVisualCatalog.RoleColor(CrewMaterialRole.Bone));
-            Assert.AreEqual("Crew" + CrewMaterialRole.Flame, CrewVisualCatalog.MaterialFileName(CrewMaterialRole.Flame));
+            // 材质按 (int)role 进数组（CrewVisualRig.For）：枚举值必须从 0 起连续，
+            // 否则装配侧取到空槽。
+            var values = (CrewMaterialRole[])System.Enum.GetValues(typeof(CrewMaterialRole));
+            for (int i = 0; i < values.Length; i++)
+                Assert.AreEqual(i, (int)values[i]);
+            Assert.AreEqual("Crew" + CrewMaterialRole.Wood, CrewVisualCatalog.MaterialFileName(CrewMaterialRole.Wood));
         }
     }
 }

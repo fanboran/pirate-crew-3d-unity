@@ -253,8 +253,11 @@ namespace PirateCrew.Visual
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 在 <paramref name="visualRoot"/> 上装配指定职业的部件层级并挂上本组件。
+        /// 在 <paramref name="visualRoot"/> 上立出部件层级并挂上本组件。
         /// **仅供编辑器脚本调用**（内部会 new GameObject / MeshFilter）。
+        ///
+        /// 这里搭的通用骨架只负责立枢轴：零件随即被两件式装配整体替换
+        /// （<c>CrewVisualPrefabBuilder.ApplyTwoPieceSilhouette</c>），所以零件不穿材质。
         /// </summary>
         public static CrewVisualRig Build(Transform visualRoot, CrewVisualAssetSet assets)
         {
@@ -283,7 +286,7 @@ namespace PirateCrew.Visual
 
         // ---- 通用骨架参数 --------------------------------------------------
 
-        /// <summary>职业微调后的通用比例与配色。</summary>
+        /// <summary>通用比例。</summary>
         struct Proportions
         {
             public float LegHeight;
@@ -295,16 +298,6 @@ namespace PirateCrew.Visual
             public float ArmHeight;
             public Mesh ArmMesh;                 // null → 圆柱臂；否则用该网格（胶囊）
             public float HandRadius;
-
-            public CrewMaterialRole HeadMaterial;
-            public CrewMaterialRole TorsoMaterial;
-            public bool TorsoTeamTint;
-            public CrewMaterialRole BeltMaterial;
-            public bool BeltTeamTint;
-            public CrewMaterialRole LegClothMaterial;
-            public CrewMaterialRole BootMaterial;
-            public CrewMaterialRole ArmMaterial;
-            public CrewMaterialRole HandMaterial;
         }
 
         static Proportions DefaultProportions(CrewVisualAssetSet assets)
@@ -320,15 +313,6 @@ namespace PirateCrew.Visual
                 ArmHeight = ArmHeight,
                 ArmMesh = null,
                 HandRadius = HandRadius,
-                HeadMaterial = CrewMaterialRole.Skin,
-                TorsoMaterial = CrewMaterialRole.TeamCloth,
-                TorsoTeamTint = true,
-                BeltMaterial = CrewMaterialRole.TeamCloth,
-                BeltTeamTint = true,
-                LegClothMaterial = CrewMaterialRole.Leather,
-                BootMaterial = CrewMaterialRole.Leather,
-                ArmMaterial = CrewMaterialRole.Skin,
-                HandMaterial = CrewMaterialRole.Skin,
             };
         }
 
@@ -345,12 +329,10 @@ namespace PirateCrew.Visual
                 Transform legPivot = NewPivot(bodyNode, side < 0 ? "LegPivotL" : "LegPivotR",
                     new Vector3(LegOffsetX * side, 0f, 0f));
                 AddPart(legPivot, side < 0 ? "LegL" : "LegR", assets.Cylinder,
-                    assets.For(p.LegClothMaterial),
                     new Vector3(0f, p.LegHeight * 0.5f, 0f), Vector3.zero,
                     new Vector3(p.LegRadius, p.LegHeight, p.LegRadius));
 
                 AddPart(legPivot, side < 0 ? "BootL" : "BootR", assets.Box,
-                    assets.For(p.BootMaterial),
                     new Vector3(0f, 0.014f, 0.008f), Vector3.zero,
                     new Vector3(p.LegRadius * 2.4f, 0.028f, p.LegRadius * 3.4f));
 
@@ -362,18 +344,18 @@ namespace PirateCrew.Visual
             rig.torsoPivot = NewPivot(bodyNode, "TorsoPivot", new Vector3(0f, torsoBottomY, 0f));
 
             // ---- 躯干 ----
-            rig.torsoRenderer = AddPart(rig.torsoPivot, "Torso", p.TorsoMesh, assets.For(p.TorsoMaterial),
-                new Vector3(0f, p.TorsoHeight * 0.5f, 0f), Vector3.zero, Vector3.one, p.TorsoTeamTint);
+            rig.torsoRenderer = AddPart(rig.torsoPivot, "Torso", p.TorsoMesh,
+                new Vector3(0f, p.TorsoHeight * 0.5f, 0f), Vector3.zero, Vector3.one);
 
             // ---- 腰带 ----
-            AddPart(rig.torsoPivot, "Belt", assets.Cylinder, assets.For(p.BeltMaterial),
+            AddPart(rig.torsoPivot, "Belt", assets.Cylinder,
                 new Vector3(0f, BeltCenterY - torsoBottomY, 0f), Vector3.zero,
-                new Vector3(BeltRadius, 0.030f, BeltRadius), p.BeltTeamTint);
+                new Vector3(BeltRadius, 0.030f, BeltRadius));
 
             // ---- 头 ----
             rig.headPivot = NewPivot(rig.torsoPivot, "HeadPivot",
                 new Vector3(0f, HeadCenterY - torsoBottomY, 0f));
-            AddPart(rig.headPivot, "Head", assets.Sphere, assets.For(p.HeadMaterial),
+            AddPart(rig.headPivot, "Head", assets.Sphere,
                 Vector3.zero, Vector3.zero, Vector3.one * p.HeadRadius);
 
             // ---- 双臂 ----
@@ -388,10 +370,10 @@ namespace PirateCrew.Visual
                     ? new Vector3(p.ArmRadius * 2f, p.ArmHeight, p.ArmRadius * 2f) // 胶囊网格半径 0.5
                     : new Vector3(p.ArmRadius, p.ArmHeight, p.ArmRadius);
 
-                AddPart(armPivot, side < 0 ? "ArmL" : "ArmR", armMesh, assets.For(p.ArmMaterial),
+                AddPart(armPivot, side < 0 ? "ArmL" : "ArmR", armMesh,
                     new Vector3(0f, -p.ArmHeight * 0.5f, 0f), Vector3.zero, armScale);
 
-                AddPart(armPivot, side < 0 ? "HandL" : "HandR", assets.SphereSmall, assets.For(p.HandMaterial),
+                AddPart(armPivot, side < 0 ? "HandL" : "HandR", assets.SphereSmall,
                     new Vector3(0f, -p.ArmHeight - p.HandRadius * 0.7f, 0f), Vector3.zero, Vector3.one * p.HandRadius);
 
                 Transform held = NewPivot(armPivot, side < 0 ? "HeldL" : "HeldR",
@@ -413,8 +395,8 @@ namespace PirateCrew.Visual
             return go.transform;
         }
 
-        static MeshRenderer AddPart(Transform parent, string name, Mesh mesh, Material material,
-            Vector3 localPosition, Vector3 localEuler, Vector3 localScale, bool teamTint = false)
+        static MeshRenderer AddPart(Transform parent, string name, Mesh mesh,
+            Vector3 localPosition, Vector3 localEuler, Vector3 localScale)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -426,12 +408,8 @@ namespace PirateCrew.Visual
             filter.sharedMesh = mesh;
 
             var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;
-
-            if (teamTint)
-                go.AddComponent<CrewTeamTintPart>();
 
             return renderer;
         }
