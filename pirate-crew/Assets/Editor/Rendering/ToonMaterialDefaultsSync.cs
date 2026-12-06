@@ -12,8 +12,8 @@ namespace PirateCrew.EditorTools
     ///
     /// 【为什么要同步】<see cref="RenderGlobals.ToonLitShaderName"/> 扩了材质属性
     /// （_RimLightColor / _OutlinePriority / _NoOutline / _CreaseMode 等），shader 默认值只对
-    /// **新建**材质生效；换底期（<see cref="ToonMaterialRebaser"/>）落成的存量材质不带这些值，
-    /// 序列化成什么画什么。本工具按规则把存量材质补齐，菜单手按或 <c>SetCreaseMode</c> 单独调。
+    /// **新建**材质生效；换底期落成的存量材质不带这些值，序列化成什么画什么。
+    /// 本工具按规则把存量材质补齐，菜单手按或 <c>SetCreaseMode</c> 单独调。
     ///
     /// 【规则】边缘光：所有材质默认开（<see cref="PixelartMaterialFactory.DefaultRimLight"/>）——
     /// 只救"几乎全黑"（RGB 三分量都 &lt; 0.05）的旧链留档值，有人调过的颜色不动；
