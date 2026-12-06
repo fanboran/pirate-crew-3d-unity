@@ -31,7 +31,6 @@ Material:
     m_Floats:
     - _DepthTest: 1
     - _VertexColorWeight: 0
-    - _WaterLabHole: 0
     - _WaveSpeed: 0.6
     - _WaveStrength: 0.05
     m_Colors:

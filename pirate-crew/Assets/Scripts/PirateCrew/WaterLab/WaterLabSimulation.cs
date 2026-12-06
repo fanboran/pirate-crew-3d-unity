@@ -46,7 +46,7 @@ namespace PirateCrew.WaterLab
         public TextAsset replicaWaterSnapshot;
 
         /// <summary>
-        /// 外部地形源（云端漫步海床；序列化引用 = prefab 里的 <c>CloudSeaWaterLab</c>）。
+        /// 外部地形源（实现 <c>IWaterLabTerrain</c> 的场景组件；云端漫步接入已退役）。
         /// 非空时 Awake 把它挂进 <see cref="WaterLabRules.TerrainSampler"/>——判定链
         /// 采样器 → 快照 → 程序剖面的第一环。只换数据源，模拟参数一个不动。
         /// </summary>

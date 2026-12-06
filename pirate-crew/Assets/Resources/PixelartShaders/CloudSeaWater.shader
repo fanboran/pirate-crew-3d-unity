@@ -24,10 +24,6 @@ Shader "PirateCrew/CloudSea/CloudSeaWater"
         _WaveSpeed ("水波速度（相位 = _Time.y × 此值）", Range(0, 4)) = 0.6
         _DepthTest ("手动深度遮挡（仅像素化趟；0 = 纯覆盖不裁）", Range(0, 1)) = 1
         _VertexColorWeight ("顶点色权重（0 = 不乘，网格无 COLOR 通道时必须 0）", Range(0, 1)) = 0
-        // WaterLab 域内挖洞：**只有 Cloud_Sea_Surface 专用材质置 1**（水洼/玻璃保持 0）。
-        // 简版水面与 ocean 同高共存时，透明排序会把大平面简版水画在 ocean 之上，
-        // 把 WaterLab 水整片盖住（"焦散/海浪看不见"的成因）。
-        _WaterLabHole ("WaterLab 域内挖洞（仅海面材质置 1）", Range(0, 1)) = 0
     }
 
     SubShader
@@ -66,25 +62,7 @@ Shader "PirateCrew/CloudSea/CloudSeaWater"
                 float _WaveSpeed;
                 float _DepthTest;
                 float _VertexColorWeight;
-                // 海面挖洞开关（必须进 UnityPerMaterial：CBUFFER 外的材质属性在 SRP Batcher
-                // 下不会绑定，读到的永远是 0——挖洞不生效）。
-                float _WaterLabHole;
             CBUFFER_END
-
-            float4 _WaterLabOrigin;
-            float _WaterLabSimEnabled;
-
-            void ClipWaterLabHoleForward(float3 positionWS)
-            {
-                if (_WaterLabHole < 0.5 || _WaterLabSimEnabled < 0.5)
-                    return;
-                // 挖洞半径 = ocean 网格半宽 45 m − 1 m：整张可见海面只留 WaterLab ocean
-                // 一层（简版水只做 90 m 外的远景兜底），避免域外叠出方形环带。
-                float2 halfDomain = float2(44.0, 44.0);
-                float2 d = halfDomain - abs(positionWS.xz - _WaterLabOrigin.xz);
-                if (d.x > 0.0 && d.y > 0.0)
-                    clip(-1);
-            }
 
             struct AttributesForward
             {
@@ -121,8 +99,6 @@ Shader "PirateCrew/CloudSea/CloudSeaWater"
 
             half4 FragForward(VaryingsForward input) : SV_Target
             {
-                ClipWaterLabHoleForward(input.positionWS);
-
                 half4 vcol = lerp(half4(1.0, 1.0, 1.0, 1.0), input.color,
                     saturate(_VertexColorWeight));
                 half4 tint = vcol * _Color;

@@ -596,7 +596,7 @@ namespace PirateCrew.WaterLab
 
         /// <summary>
         /// 外部地形源（世界 XZ → 世界 Y，米）。第 1 关海床
-        /// 不是沙滩剖面，由场景侧组件（CloudSeaWaterLab）在装配期注入自己的海床高度场；
+        /// 不是沙滩剖面，由场景侧地形源（IWaterLabTerrain）在装配期注入自己的海床高度场；
         /// 判定链 = TerrainSampler（场景注入）→ 主菜单快照 → 程序剖面。只换**数据源**，
         /// g / 格距 / 子步 / 波幅等模拟参数一个不动（复刻参数纪律）。
         /// </summary>
