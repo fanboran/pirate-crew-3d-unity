@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Core;
 using PirateCrew.EditorTools.SceneKits;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
@@ -62,6 +63,14 @@ namespace PirateCrew.EditorTools
     /// 【为什么同时写 `_Color` 与 `_BaseColor`】透明 shader 的有效乘色属性是 `_Color`
     /// （贴图 × 顶点色 × `_Color` 后 alpha 混合）；`_BaseColor` 是同值镜像，对齐"本仓材质
     /// 取色一律认 `_BaseColor`"的家族口径（未来换色/调参工具按 `_BaseColor` 找色不断链）。
+    ///
+    /// 【色空间：入口编码一次】源色来自 FBX 内嵌材质（ImportStandard），是**线性值**；
+    /// 本仓材质 `Color` 属性按 **sRGB** 存、引擎上传 GPU 时才转线性（见 <see cref="SrgbColorSpace"/> 类头）。
+    /// 因此各 `Configure*` 在写 `_BaseColor` / `_Color` 前用 <see cref="SrgbColorSpace.LinearToSrgb"/>
+    /// 显式编码一次；工厂 <see cref="PixelartMaterialFactory.Configure"/> / `ApplyToonRecipe`
+    /// 出口按原值写入，**不再转换**。海床的暖沙增益仍在线性域算，编码放在最后一步；
+    /// `_LowColor` 是对已编码 base 的派生乘色（为保持旧 stored 逐值不变，见 `ConfigureSeabed`）。
+    /// 这样 shader 最终收到的就是源 FBX 的线性色本身，不会多转一次。
     ///
     /// 【`_UseDither` 为什么写】它是 PostLine 链（`PostLineToonLit`）的抖动开关拼写；工厂
     /// Toon 配方按旧 `_DitherStrength` 换算（>0 ⇒ 1），本烘焙器落盘同一口径。
@@ -485,6 +494,9 @@ namespace PirateCrew.EditorTools
         {
             mat.shader = shaders.ToonLit;
 
+            // 【色空间】源色来自 FBX 内嵌材质，是线性值；材质 Color 属性按 sRGB 存、引擎上传时才转线性。
+            // 这里编码一次，shader 最终收到的就是源色本身（不再多转一次）。
+            albedo = SrgbColorSpace.LinearToSrgb(albedo);
             albedo.a = 1f;
             PixelartMaterialFactory.Configure(mat, albedo, PixelartMaterialFactory.DefaultBandCount);
 
@@ -514,6 +526,9 @@ namespace PirateCrew.EditorTools
                 alpha = TransparentAlphaFallback[name];
             color.a = alpha;
 
+            // 同不透明件：源色是 FBX 线性值，写 _Color / _BaseColor 前编码成 sRGB；alpha 原样保留。
+            color = SrgbColorSpace.LinearToSrgb(color);
+
             mat.SetColor("_Color", color);
             mat.SetColor(MaterialProps.BaseColor, color);
             mat.SetFloat("_DepthTest", 1f);
@@ -533,13 +548,20 @@ namespace PirateCrew.EditorTools
             mat.shader = shaders.Seabed;
             // 源色（调色板 Sand）偏灰白，透过青色水后读成薄荷绿。乘一组暖沙增益让它在水下仍读作沙：
             // 取色口给出的数值 r × 1.11、g × 1.07、b × 0.53（与材质上实拍的值同源，改这里等于改所有海床材质）。
-            color = new Color(color.r * 1.11f, color.g * 1.07f, color.b * 0.53f, 1f);
-            mat.SetColor(MaterialProps.BaseColor, color);
+            // 增益是**线性域**运算（修正前它作用在源线性色上），编码放在最后一步；
+            // _LowColor 是派生乘色，按旧口径对已存 base 乘 0.7（见下）。
+            Color linear = new Color(color.r * 1.11f, color.g * 1.07f, color.b * 0.53f, 1f);
+            Color stored = SrgbColorSpace.LinearToSrgb(linear);
+            mat.SetColor(MaterialProps.BaseColor, stored);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
 
             if (mat.name == "Cloud_SeabedDeep")
             {
-                mat.SetColor("_LowColor", new Color(color.r * 0.7f, color.g * 0.7f, color.b * 0.7f, 1f));
+                // 【为什么不再编码】旧管线 _LowColor = 0.7 × 已存 base（线性域乘），且直接写进材质。
+                // 为让 stored 与最终值都不变，这里对**编码后的 base** 乘 0.7 原样写入——
+                // 与旧值逐值相同；它本来就是派生乘色，不是独立色卡。
+                mat.SetColor("_LowColor",
+                    new Color(stored.r * 0.7f, stored.g * 0.7f, stored.b * 0.7f, 1f));
                 mat.SetFloat("_PatchEnable", 0f);
                 mat.SetFloat("_RippleEnable", 0f);
                 mat.SetFloat("_AlgaeEnable", 0f);
@@ -556,6 +578,9 @@ namespace PirateCrew.EditorTools
         {
             mat.shader = shaders.Underwater;
             color.a = 1f;
+            // 固有色同样是从 FBX 拿到的线性值，写 _BaseColor 前编码成 sRGB；
+            // 下面的两档乘色是作者 sRGB 口径常量，原样写入，不参与这次编码。
+            color = SrgbColorSpace.LinearToSrgb(color);
             mat.SetColor(MaterialProps.BaseColor, color);
             mat.SetColor(MaterialProps.HighlightColor, UnderwaterHighlight);
             mat.SetColor(MaterialProps.ShadowColor, UnderwaterShadow);

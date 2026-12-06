@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Core;
 using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.SceneArt;
@@ -525,8 +526,8 @@ namespace PirateCrew.EditorTools
 
             // FBX（ImportStandard）把 Blender 的 sRGB 底色转成线性后序列化进 _BaseColor；
             // 本仓 PostLineToonLit 的材质色按显示值直出（同 Hex() 作者口径），不转回来
-            // 沙面会整片发暗金（实测 #EAD6A6 → #C09347）。
-            color = color.gamma;
+            // 沙面会整片发暗金（实测 #EAD6A6 → #C09347）。编码走 Core 的共享工具，与云海烘焙器同口径。
+            color = SrgbColorSpace.LinearToSrgb(color);
             color.a = 1f;
 
             string path = MaterialFolder + "/" + source.name + ".mat";
@@ -551,8 +552,8 @@ namespace PirateCrew.EditorTools
                 return null;
             }
 
-            // 同 EnsureOpaqueMaterial：FBX 底色是线性值，转回显示值再进 Toon 配方。
-            color = color.gamma;
+            // 同 EnsureOpaqueMaterial：FBX 底色是线性值，转回显示值再进 Toon 配方（共享 Core 编码工具）。
+            color = SrgbColorSpace.LinearToSrgb(color);
             string path = MaterialFolder + "/" + source.name + ".mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)

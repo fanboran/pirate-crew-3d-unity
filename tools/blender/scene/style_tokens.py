@@ -121,38 +121,45 @@ _SLOT_DECLS = {
     "Kit_FarSail":    {"hex": "#E8E8E0", "roughness": 1.00},
 
     # ------------------------------------------------------------------
-    # 云端漫步 Cloud_* 自然物槽（色值从 CloudSea 材质的 _BaseColor 反推）。
+    # 云端漫步 Cloud_* 自然物槽。
+    # 【色值口径】hex 是给人看的 8-bit sRGB；`srgb` 是**精确源色**，kit_common.slot_color 优先读它。
+    # 现役值按「修好入口 encode 后最终画面不变」逆推：新源 sRGB = 旧材质的 stored 值；
+    # 带 gain 的海床槽按链反推（见 CloudSeaAssetBaker.ConfigureSeabed），不要手改。
     # ------------------------------------------------------------------
-    "Cloud_Black":      {"hex": "#20242A", "roughness": 0.80},
-    "Cloud_Blue":       {"hex": "#A8C4DD", "roughness": 0.80},
-    "Cloud_Bone":       {"hex": "#E8E2D0", "roughness": 0.80},
-    "Cloud_Bubble":     {"hex": "#EAF7FA", "roughness": 0.80},
-    "Cloud_Coral":      {"hex": "#F2924E", "roughness": 0.80},
-    "Cloud_CoralOrange":{"hex": "#FFBB78", "roughness": 0.80},
-    "Cloud_CoralPink":  {"hex": "#FFA6BE", "roughness": 0.80},
-    "Cloud_CoralPurple":{"hex": "#CBA9F5", "roughness": 0.80},
-    "Cloud_CoralTeal":  {"hex": "#78E6D6", "roughness": 0.80},
-    "Cloud_Deep":       {"hex": "#B9CCE0", "roughness": 0.80},
-    "Cloud_Mist":       {"hex": "#F5FAFE", "roughness": 0.80},
-    "Cloud_Paper":      {"hex": "#F2EAD8", "roughness": 0.80},
-    "Cloud_Plant":      {"hex": "#77B56F", "roughness": 0.80},
+    "Cloud_Black":      {"hex": "#040406", "srgb": (0.0144438450, 0.0176419540, 0.0231533670), "roughness": 0.80},
+    "Cloud_Blue":       {"hex": "#648DB8", "srgb": (0.3915724500, 0.5520114300, 0.7230551000), "roughness": 0.80},
+    "Cloud_Bone":       {"hex": "#CEC2A1", "srgb": (0.8069522400, 0.7605245000, 0.6307571500), "roughness": 0.80},
+    "Cloud_Bubble":     {"hex": "#D2EDF4", "srgb": (0.8227857400, 0.9301109000, 0.9559733000), "roughness": 0.80},
+    "Cloud_Coral":      {"hex": "#E24913", "srgb": (0.8879231000, 0.2874408000, 0.0761853500), "roughness": 0.80},
+    "Cloud_CoralOrange":{"hex": "#FF7F30", "srgb": (1.0000000000, 0.4969329800, 0.1878207300), "roughness": 0.80},
+    "Cloud_CoralPink":  {"hex": "#FF6183", "srgb": (1.0000000000, 0.3813260000, 0.5149177000), "roughness": 0.80},
+    "Cloud_CoralPurple":{"hex": "#9865E9", "srgb": (0.5972017600, 0.3967552000, 0.9130986300), "roughness": 0.80},
+    "Cloud_CoralTeal":  {"hex": "#30CAAB", "srgb": (0.1878207300, 0.7912979000, 0.6724431500), "roughness": 0.80},
+    "Cloud_Deep":       {"hex": "#7C9ABE", "srgb": (0.4851499200, 0.6038273000, 0.7454042000), "roughness": 0.80},
+    "Cloud_Mist":       {"hex": "#E9F4FD", "srgb": (0.9130986300, 0.9559733000, 0.9911020400), "roughness": 0.80},
+    "Cloud_Paper":      {"hex": "#E2D2AF", "srgb": (0.8879231000, 0.8227857400, 0.6866853000), "roughness": 0.80},
+    "Cloud_Plant":      {"hex": "#2F7629", "srgb": (0.1844749500, 0.4620769600, 0.1589607900), "roughness": 0.80},
     "Cloud_Platforms":  {"hex": "#FFF8EE", "roughness": 0.80},
-    "Cloud_Rock":       {"hex": "#6E7A82", "roughness": 0.80},
-    "Cloud_Rope":       {"hex": "#C77B4A", "roughness": 0.80},
+    "Cloud_Rock":       {"hex": "#283239", "srgb": (0.1559264400, 0.1946178100, 0.2232279200), "roughness": 0.80},
+    "Cloud_Rope":       {"hex": "#923311", "srgb": (0.5711248000, 0.1980692700, 0.0684781450), "roughness": 0.80},
     "Cloud_Sand":       {"hex": "#E6E0CC", "roughness": 0.80},
+    # CloudWalk 专属：海床与水下碎石原本共用 Cloud_Sand，海床带线性域暖沙增益、碎石没有，
+    # 一个源色无法同时保住两条链的 stored 值，故拆成两个槽（输出材质名与现在一致）。
+    "Cloud_Sand_Seabed":      {"hex": "#D6C56F", "srgb": (0.8386256582, 0.7738828872, 0.4335952823), "roughness": 0.80},
+    "Cloud_Sand_Underwater":  {"hex": "#CABE9A", "srgb": (0.7912979000, 0.7454042000, 0.6038273000), "roughness": 0.80},
     "Cloud_Sea":        {"hex": "#EAF3FA", "roughness": 0.80},
     "Cloud_SeaDeep":    {"hex": "#C8DCEA", "roughness": 0.80},
-    "Cloud_Seabed":     {"hex": "#D2C8AE", "roughness": 0.80},
-    "Cloud_SeabedDeep": {"hex": "#2F5E63", "roughness": 0.80},
-    "Cloud_Seaweed":    {"hex": "#63C98A", "roughness": 0.80},
-    "Cloud_Shade":      {"hex": "#DCE8F4", "roughness": 0.80},
-    "Cloud_Warm":       {"hex": "#FFF8EE", "roughness": 0.80},
-    "Cloud_Water":      {"hex": "#4FD3D8", "roughness": 0.80},
+    "Cloud_Seabed":     {"hex": "#A4936C", "srgb": (0.6444797500, 0.5775804500, 0.4232676300), "roughness": 0.80},
+    "Cloud_SeabedDeep": {"hex": "#071D1A", "srgb": (0.0284260387, 0.1149095855, 0.1028095675), "roughness": 0.80},
+    "Cloud_Seaweed":    {"hex": "#209541", "srgb": (0.1247717800, 0.5840784300, 0.2541520600), "roughness": 0.80},
+    "Cloud_Shade":      {"hex": "#B7CEE7", "srgb": (0.7156935000, 0.8069522400, 0.9046612000), "roughness": 0.80},
+    "Cloud_Warm":       {"hex": "#FFEFDA", "srgb": (1.0000000000, 0.9386857000, 0.8549926000), "roughness": 0.80},
+    "Cloud_Water":      {"hex": "#14A6AF", "srgb": (0.0781873700, 0.6514056000, 0.6866853000), "roughness": 0.80},
     "Cloud_WaterDeep":  {"hex": "#1F6F7A", "roughness": 0.80},
     "Cloud_Waterfall":  {"hex": "#EAF7FA", "roughness": 0.80},
-    "Cloud_White":      {"hex": "#FFFFFF", "roughness": 0.80},
-    "Cloud_WoodDark":   {"hex": "#4E3428", "roughness": 0.80},
-    "Cloud_Yellow":     {"hex": "#E8B23A", "roughness": 0.80},
+    "Cloud_White":      {"hex": "#FFFFFF", "srgb": (1.0000000000, 1.0000000000, 1.0000000000), "roughness": 0.80},
+    "Cloud_WoodDark":   {"hex": "#130905", "srgb": (0.0761853500, 0.0343398080, 0.0212190100), "roughness": 0.80},
+    "Cloud_Yellow":     {"hex": "#CE720B", "srgb": (0.8069522400, 0.4452011000, 0.0423113850), "roughness": 0.80},
 
     # ------------------------------------------------------------------
     # 云端漫步 Cloud_* 水下生物色卡（cloudsea/creature_kit.py 的物种建模用）。
@@ -160,34 +167,34 @@ _SLOT_DECLS = {
     # 深蓝做瞳仁与花纹。Cloud_Fin* 薄片与 Cloud_Eye / Cloud_Ink / Cloud_Band 在 Unity 侧
     # 烘焙器里按纯平件配光（背光面不压暗）。
     # ------------------------------------------------------------------
-    "Cloud_Eye":          {"hex": "#FFFFFF", "roughness": 0.80},   # 眼白 / 高光
-    "Cloud_Ink":          {"hex": "#1C2240", "roughness": 0.80},   # 瞳仁 / 深色花纹 / 剑吻
-    "Cloud_Band":         {"hex": "#FFF8F0", "roughness": 0.80},   # 白色花纹 / 浅色腹面
-    "Cloud_Fin_Clown":    {"hex": "#FF9B4A", "roughness": 0.80},   # 小丑鱼鳍
-    "Cloud_Fin_Yellow":   {"hex": "#FFD21F", "roughness": 0.80},   # 蓝吊尾 / 黄吊
-    "Cloud_Fin_Pale":     {"hex": "#F4FAFF", "roughness": 0.80},   # 银鱼尾 / 海马背鳍
-    "Cloud_Fin_Sword":    {"hex": "#27447A", "roughness": 0.80},   # 剑鱼帆鳍与尾
-    "Cloud_Fin_Puffer":   {"hex": "#FFF0A8", "roughness": 0.80},   # 河豚小鳍
-    "Cloud_Fin_Jelly":    {"hex": "#FFC2DA", "roughness": 0.80},   # 水母触手
-    "Cloud_Clown":        {"hex": "#FF7A2E", "roughness": 0.80},   # 小丑鱼
-    "Cloud_Tang":         {"hex": "#2F62E0", "roughness": 0.80},   # 蓝吊
-    "Cloud_TangYellow":   {"hex": "#FFD400", "roughness": 0.80},   # 黄吊身（鳍走 Cloud_Fin_Yellow）
-    "Cloud_Silver":       {"hex": "#D5E6F0", "roughness": 0.80},   # 银鱼
-    "Cloud_Sword":        {"hex": "#3F6EA8", "roughness": 0.80},   # 剑鱼背
-    "Cloud_SwordBelly":   {"hex": "#A8CCE0", "roughness": 0.80},   # 剑鱼腹
-    "Cloud_Puffer":       {"hex": "#F2CB5A", "roughness": 0.80},   # 河豚
-    "Cloud_PufferSpot":   {"hex": "#6E9A4E", "roughness": 0.80},   # 河豚斑与刺
-    "Cloud_Jelly":        {"hex": "#FF9FC6", "roughness": 0.80},   # 水母铃
-    "Cloud_JellyTop":     {"hex": "#FFD0E4", "roughness": 0.80},   # 水母顶
-    "Cloud_Manta":        {"hex": "#4652A6", "roughness": 0.80},   # 魔鬼鱼背
-    "Cloud_Shell":        {"hex": "#4FAE6E", "roughness": 0.80},   # 海龟壳
-    "Cloud_ShellDark":    {"hex": "#2F7F52", "roughness": 0.80},   # 海龟盾片
-    "Cloud_TurtleSkin":   {"hex": "#9CD06C", "roughness": 0.80},   # 海龟皮肤
-    "Cloud_Octopus":      {"hex": "#F0685C", "roughness": 0.80},   # 章鱼
-    "Cloud_Crab":         {"hex": "#EE5A36", "roughness": 0.80},   # 蟹
-    "Cloud_Starfish":     {"hex": "#FF8A5C", "roughness": 0.80},   # 海星（珊瑚橙）
-    "Cloud_Anemone":      {"hex": "#FF7FA8", "roughness": 0.80},   # 海葵触手
-    "Cloud_AnemoneBase":  {"hex": "#C0577A", "roughness": 0.80},   # 海葵基座
+    "Cloud_Eye":          {"hex": "#FFFFFF", "srgb": (1.0000000000, 1.0000000000, 1.0000000000), "roughness": 0.80},   # 眼白 / 高光
+    "Cloud_Ink":          {"hex": "#03040D", "srgb": (0.0116122450, 0.0159962940, 0.0512694400), "roughness": 0.80},   # 瞳仁 / 深色花纹 / 剑吻
+    "Cloud_Band":         {"hex": "#FFEFDE", "srgb": (1.0000000000, 0.9386857000, 0.8713671000), "roughness": 0.80},   # 白色花纹 / 浅色腹面
+    "Cloud_Fin_Clown":    {"hex": "#FF5411", "srgb": (1.0000000000, 0.3277780700, 0.0684781450), "roughness": 0.80},   # 小丑鱼鳍
+    "Cloud_Fin_Yellow":   {"hex": "#FFA403", "srgb": (1.0000000000, 0.6444797500, 0.0137020830), "roughness": 0.80},   # 蓝吊尾 / 黄吊
+    "Cloud_Fin_Pale":     {"hex": "#E7F4FF", "srgb": (0.9046612000, 0.9559733000, 1.0000000000), "roughness": 0.80},   # 银鱼尾 / 海马背鳍
+    "Cloud_Fin_Sword":    {"hex": "#050F32", "srgb": (0.0202885620, 0.0578054040, 0.1946178100), "roughness": 0.80},   # 剑鱼帆鳍与尾
+    "Cloud_Fin_Puffer":   {"hex": "#FFDE64", "srgb": (1.0000000000, 0.8713671000, 0.3915724500), "roughness": 0.80},   # 河豚小鳍
+    "Cloud_Fin_Jelly":    {"hex": "#FF8AB3", "srgb": (1.0000000000, 0.5394795000, 0.7011019000), "roughness": 0.80},   # 水母触手
+    "Cloud_Clown":        {"hex": "#FF3207", "srgb": (1.0000000000, 0.1946178100, 0.0273208920), "roughness": 0.80},   # 小丑鱼
+    "Cloud_Tang":         {"hex": "#071FBE", "srgb": (0.0284260400, 0.1221387460, 0.7454042000), "roughness": 0.80},   # 蓝吊
+    "Cloud_TangYellow":   {"hex": "#FFA800", "srgb": (1.0000000000, 0.6583748500, 0.0000000000), "roughness": 0.80},   # 黄吊身（鳍走 Cloud_Fin_Yellow）
+    "Cloud_Silver":       {"hex": "#AACADE", "srgb": (0.6653873000, 0.7912979000, 0.8713671000), "roughness": 0.80},   # 银鱼
+    "Cloud_Sword":        {"hex": "#0D2864", "srgb": (0.0497065500, 0.1559264400, 0.3915724500), "roughness": 0.80},   # 剑鱼背
+    "Cloud_SwordBelly":   {"hex": "#649ABE", "srgb": (0.3915724500, 0.6038273000, 0.7454042000), "roughness": 0.80},   # 剑鱼腹
+    "Cloud_Puffer":       {"hex": "#E2981A", "srgb": (0.8879231000, 0.5972017600, 0.1022417000), "roughness": 0.80},   # 河豚
+    "Cloud_PufferSpot":   {"hex": "#285213", "srgb": (0.1559264400, 0.3231431800, 0.0761853500), "roughness": 0.80},   # 河豚斑与刺
+    "Cloud_Jelly":        {"hex": "#FF5890", "srgb": (1.0000000000, 0.3467040000, 0.5647114500), "roughness": 0.80},   # 水母铃
+    "Cloud_JellyTop":     {"hex": "#FFA1C6", "srgb": (1.0000000000, 0.6307571500, 0.7758222000), "roughness": 0.80},   # 水母顶
+    "Cloud_Manta":        {"hex": "#101661", "srgb": (0.0612460300, 0.0843761800, 0.3813260000), "roughness": 0.80},   # 魔鬼鱼背
+    "Cloud_Shell":        {"hex": "#146C28", "srgb": (0.0781873700, 0.4232676300, 0.1559264400), "roughness": 0.80},   # 海龟壳
+    "Cloud_ShellDark":    {"hex": "#073616", "srgb": (0.0284260400, 0.2122307100, 0.0843761800), "roughness": 0.80},   # 海龟盾片
+    "Cloud_TurtleSkin":   {"hex": "#55A126", "srgb": (0.3324515000, 0.6307571500, 0.1499597400), "roughness": 0.80},   # 海龟皮肤
+    "Cloud_Octopus":      {"hex": "#DE231B", "srgb": (0.8713671000, 0.1384315800, 0.1070230700), "roughness": 0.80},   # 章鱼
+    "Cloud_Crab":         {"hex": "#DA1A09", "srgb": (0.8549926000, 0.1022417000, 0.0368894500), "roughness": 0.80},   # 蟹
+    "Cloud_Starfish":     {"hex": "#FF411B", "srgb": (1.0000000000, 0.2541520600, 0.1070230700), "roughness": 0.80},   # 海星（珊瑚橙）
+    "Cloud_Anemone":      {"hex": "#FF3664", "srgb": (1.0000000000, 0.2122307100, 0.3915724500), "roughness": 0.80},   # 海葵触手
+    "Cloud_AnemoneBase":  {"hex": "#861832", "srgb": (0.5271151000, 0.0953074500, 0.1946178100), "roughness": 0.80},   # 海葵基座
 
     # ------------------------------------------------------------------
     # 宝石岛 Crystal_* / Kit_GemEdge（tools/blender/scene/crystal/ 专用）。
@@ -214,14 +221,22 @@ _SLOT_DECLS = {
 
 
 def _build_slots(decls):
-    """把槽声明解析成 kit 消费的原始形状 {"hex", "roughness"}（hex 带 #，导入时取板）。"""
+    """把槽声明解析成 kit 消费的原始形状 {"hex", "srgb"?, "roughness"}。
+
+    hex 是 sRGB 十六进制（8-bit，供人读 / 预览）；可选 `srgb` 是**精确 sRGB 三元组**，
+    `kit_common.slot_color` 优先读它（hex 只作展示）。云海链的色值是按现材质 stored 值
+    逆推出来的，8-bit hex 量化不到逐值相同，故用 srgb 保精度。
+    """
     slots = {}
     for name, decl in decls.items():
         if "hex" in decl:      # 【板外】槽：字面值
-            slots[name] = {"hex": decl["hex"], "roughness": decl["roughness"]}
+            slot = {"hex": decl["hex"], "roughness": decl["roughness"]}
         else:                  # 板内槽：色值唯一取自调色板真源
-            slots[name] = {"hex": "#" + palette_hex(decl["domain"], decl["slot"]),
-                           "roughness": decl["roughness"]}
+            slot = {"hex": "#" + palette_hex(decl["domain"], decl["slot"]),
+                    "roughness": decl["roughness"]}
+        if "srgb" in decl:
+            slot["srgb"] = tuple(float(c) for c in decl["srgb"])
+        slots[name] = slot
     return slots
 
 

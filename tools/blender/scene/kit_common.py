@@ -61,9 +61,18 @@ def srgb_to_linear(c):
 
 
 def slot_color(slot_name):
-    """槽名 → 线性 RGB（Principled Base Color 要线性值）。"""
-    hex_str = ST.slot(slot_name)["hex"].lstrip("#")
-    rgb = [int(hex_str[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    """槽名 → 线性 RGB（Principled Base Color 要线性值）。
+
+    色值优先读槽声明的精确 `srgb` 三元组（云海链逆推值用它保逐值精度），
+    缺省才解析 `hex`（8-bit sRGB）。两者都是 sRGB 语义，进 Blender 前统一转线性。
+    """
+    spec = ST.slot(slot_name)
+    exact = spec.get("srgb")
+    if exact is not None:
+        rgb = [float(c) for c in exact]
+    else:
+        hex_str = spec["hex"].lstrip("#")
+        rgb = [int(hex_str[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
     return tuple(srgb_to_linear(c) for c in rgb)
 
 

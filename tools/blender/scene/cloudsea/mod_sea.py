@@ -70,7 +70,10 @@ BY0, BY1 = -80.0, 80.0
 OCEAN_HALF = 240.0
 
 # ---- 材质槽（全部 Cloud_* 自然物）----
-SAND = "Cloud_Sand"
+# 海床与水下碎石原本共用 Cloud_Sand；Unity 海床链在线性域乘暖沙增益、碎石链没有，
+# 一个源色无法同时保住两条链的 stored 值，故拆成两个 CloudWalk 专属槽。
+BED_SAND = "Cloud_Sand_Seabed"
+DEBRIS_SAND = "Cloud_Sand_Underwater"
 BED = "Cloud_Seabed"
 DEEP_BED = "Cloud_SeabedDeep"
 ROCK = "Cloud_Rock"
@@ -388,7 +391,7 @@ def _build_bed(m):
             tris = ((a, b, c), (a, c, d)) if diag else ((a, b, d), (b, c, d))
             for tri in tris:
                 faces.append(_orient(tri))
-    m.add(verts, faces, mat=SAND, smooth=True)
+    m.add(verts, faces, mat=BED_SAND, smooth=True)
     _flat_frame(m, BOT, DEEP_BED)                        # 细节网格外的深海底板
     print("[mod_sea] 海床网格 %d×%d 格（可视区格距 %.2f m，向外放大到 %.2f m），%d 顶点 / %d 面"
           % (stride - 1, len(ys) - 1, BED_FINE, xs[-1] - xs[-2], len(verts), len(faces)),
@@ -771,7 +774,7 @@ def _build_debris(m, rng):
     for _ in range(22):                         # 散布小石块
         x = rng.uniform(X0 + 1.4, X1 - 1.4)
         y = rng.uniform(Y0 + 1.4, Y1 - 1.4)
-        _pebble(m, rng, x, y, rng.uniform(0.12, 0.26), (ROCK, BED, SAND))
+        _pebble(m, rng, x, y, rng.uniform(0.12, 0.26), (ROCK, BED, DEBRIS_SAND))
     for gx, gy in GRAVEL_PATCHES:               # 剖面内侧碎石滩
         for _ in range(rng.randint(6, 9)):
             x, y = _clamp_xy(gx + rng.uniform(-1.1, 1.1), gy + rng.uniform(-0.8, 0.8), 0.3)
