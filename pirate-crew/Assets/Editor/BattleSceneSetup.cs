@@ -43,7 +43,7 @@ namespace PirateCrew.EditorTools
     ///       <c>HudMinimapSceneSetup.WireMinimap</c>（小地图接线）
     ///       <see cref="BattleUiTheme.Apply"/>（UI 主题）
     ///     调用走 <see cref="RunArtHook"/>，钩子抛异常只记警告。
-    ///   · 环境材质统一放 Assets/Art/Materials/Environment/（角色材质由 CrewVisualPrefabBuilder 放 Crew/）。
+    ///   · 角色材质由 CrewVisualPrefabBuilder 放 Crew/。
     ///
     /// 【场景美术 = 关卡无关（运行时装配）】陈设由运行时 <see cref="RuntimeSceneArt"/> 按**实际关卡号**
     ///   重建（<c>BattleController.RebuildSceneArt</c> → <c>RuntimeSceneArt.RebuildFor</c>）；本文件只把
@@ -108,7 +108,6 @@ namespace PirateCrew.EditorTools
             EnsureFolder(PrefabFolder);
             EnsureFolder(MaterialFolder);
             EnsureFolder(ArtMaterialFolder);
-            EnsureFolder(BattleSceneLighting.EnvironmentMaterialFolder);
             EnsureFolder(BattleSceneLighting.ArtRenderingFolder);
 
             // ---- 渲染基础（环境材质库 / 后处理 VolumeProfile / URP 设置）----
@@ -141,8 +140,7 @@ namespace PirateCrew.EditorTools
                 + "  场景: " + BattleScenePath + "（Build Settings index 2）\n"
                 + "  预制体: " + PiratePrefabPath + "\n"
                 + "  内容: 大海域世界图（唯一玩法路径）+ 样板关兜底（ShowcaseLevels）\n"
-                + "  渲染: 环境材质库 " + BattleSceneLighting.EnvironmentMaterialFolder
-                + " / 后处理 " + BattleSceneLighting.VolumeProfilePath
+                + "  渲染: 后处理 " + BattleSceneLighting.VolumeProfilePath
                 + " / URP " + BattleSceneLighting.UrpAssetPath + "（软阴影+深度图+MSAA2）\n"
                 + "  接线: BattleController / TurnManager / BattleInteractionController（含输入读取器） / TrajectoryPreview / "
                 + "BattleCameraDriver（含 battle 手感源）/ BattleHud / "

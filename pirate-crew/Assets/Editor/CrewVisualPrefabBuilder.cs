@@ -75,7 +75,6 @@ namespace PirateCrew.EditorTools
 
         const string MeshFolder = "Assets/Art/Models/Generated";
         const string CrewMaterialFolder = "Assets/Art/Materials/Crew";
-        const string CrewTextureFolder = "Assets/Art/Textures/Crew";
         const string CrewPrefabFolder = "Assets/Prefabs/PirateCrew/Crew";
 
         /// <summary>单位根缩放：与 PirateBase.prefab 一致，使 BoxCollider(1,1,1) 的世界 AABB = 0.375×0.5×0.375。</summary>
@@ -121,7 +120,6 @@ namespace PirateCrew.EditorTools
             EnsureFolder("Assets/Art/Materials");
             EnsureFolder(CrewMaterialFolder);
             EnsureFolder("Assets/Art/Textures");
-            EnsureFolder(CrewTextureFolder);
             EnsureFolder("Assets/Prefabs");
             EnsureFolder("Assets/Prefabs/PirateCrew");
             EnsureFolder(CrewPrefabFolder);

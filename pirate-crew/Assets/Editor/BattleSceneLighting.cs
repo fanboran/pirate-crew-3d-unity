@@ -36,9 +36,8 @@ namespace PirateCrew.EditorTools
     ///     本文件里只有 **Vignette.color**（见 <see cref="EnsureVolumeProfile"/>，URP 的 SetupVignette 不做转换）。
     ///   故 <see cref="Hex"/> 保持"解析 sRGB 十六进制、不做转换"的语义，**所有调用点都不改**。
     ///
-    /// 【材质目录切分】
-    ///   环境类材质统一放 Assets/Art/Materials/Environment/（本文件只按名读取）。
-    ///   角色类材质（皮肤/骨骼/皮革/阵营布料/胡须）由 CrewVisualPrefabBuilder 负责，放 Assets/Art/Materials/Crew/ —— 本文件不碰。
+    /// 【材质归属】
+    ///   角色材质由 CrewVisualPrefabBuilder 负责，放 Assets/Art/Materials/Crew/ —— 本文件不碰。
     ///
     /// 【无头入口】
     ///   "F:/Unity/.../Unity.exe" -batchmode -nographics -quit
@@ -53,9 +52,6 @@ namespace PirateCrew.EditorTools
 
         /// <summary>Art/Materials 根目录（BattleSky.mat 也在此根）。</summary>
         public const string ArtMaterialFolder = "Assets/Art/Materials";
-
-        /// <summary>环境类材质目录（本文件专属；角色材质走 Crew/，不在此）。</summary>
-        public const string EnvironmentMaterialFolder = ArtMaterialFolder + "/Environment";
 
         /// <summary>渲染资产目录（VolumeProfile 等）。</summary>
         public const string ArtRenderingFolder = "Assets/Art/Rendering";
@@ -86,7 +82,6 @@ namespace PirateCrew.EditorTools
         public static void BuildAll()
         {
             EnsureFolder(ArtMaterialFolder);
-            EnsureFolder(EnvironmentMaterialFolder);
             EnsureFolder(ArtRenderingFolder);
 
             VolumeProfile profile = EnsureVolumeProfile();
@@ -107,7 +102,7 @@ namespace PirateCrew.EditorTools
                 return null;
 
             return AssetDatabase.LoadAssetAtPath<Material>(
-                EnvironmentMaterialFolder + "/" + materialName + ".mat");
+                ArtMaterialFolder + "/" + materialName + ".mat");
         }
 
         // 【瓦片地形材质不在本文件生成】瓦片地形站面走像素物体 shader；同名材质资产（Terrain_Island）由场景侧处置。
