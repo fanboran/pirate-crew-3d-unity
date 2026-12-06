@@ -19,8 +19,10 @@ namespace PirateCrew.EditorTools
     ///   Assets/Art/Fonts/FusionPixel12.asset    ← 12 原生档（区块/HUD/正文——缝合像素 zh_hans）
     ///   Assets/Art/Fonts/FusionPixel10.asset    ← 10 原生档（辅助提示——缝合像素 zh_hans）
     ///   Assets/Art/Fonts/FusionPixel8.asset     ← 8 原生档（角标/快捷键——缝合像素 zh_hans）
-    ///   同名副本同步到 Assets/Resources/Fonts/（运行时 UiKit 经 Resources 加载）。
-    ///   覆盖实测（cmap 对工程全部 UI 字符）：16 缺 0；12 缺 1（毂←10 兜）；10 缺 2（胫舭←12 兜）；
+    ///   同名副本同步到 Assets/Resources/Fonts/（运行时 UiKit 经 Resources 加载；副本的回退表
+    ///   互指副本，不指母本——运行时回退链闭合在 Resources 内）。
+    ///   TMP Settings 的默认字体（正文档）与全局回退（四档从小到大）同指这批副本，每次同步后重指。
+    ///   覆盖实测（cmap 对工程全部 UI 字符）：16 缺 0；12 缺 1（毂←10 兜）；10 缺 2（胫舭←8 兜）；
     ///   8 全过。回退链按「本档 → 更小档」逐级兜底，单字缺字不落方块。
     ///   已淘汰：方舟 16px（缺 1413 字含巨火扫）、寒蝉 16px（简体约 40%）、
     ///   旧 px30/px36 放大档（翻倍被否决）。24px+ 开源全简体原生档现不存在，不硬凑。
@@ -54,6 +56,12 @@ namespace PirateCrew.EditorTools
     public static class FontAssetBuilder
     {
         const string FontsFolder = "Assets/Art/Fonts";
+
+        /// <summary>TMP Settings 资产（TMP Essential Resources 的落点）。</summary>
+        const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+
+        /// <summary>TMP 默认字体取的档：正文档（<see cref="PirateCrew.UI.UiSkin.Font.Body"/> 的原生档）。</summary>
+        const string TmpDefaultTierFileName = "FusionPixel12";
 
         /// <summary>一个待生成字体的参数集合。</summary>
         sealed class FontSpec
@@ -253,7 +261,7 @@ namespace PirateCrew.EditorTools
                 }
             }
 
-            LinkFallbacks();
+            LinkFallbacks(FontsFolder);
             CopyToResources();
 
             AssetDatabase.SaveAssets();
@@ -297,8 +305,8 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 把三份 SDF 资产复制一份进 <c>Assets/Resources/Fonts/</c>：播放器运行时
-        /// （<see cref="PirateCrew.UI.UiKit.RuntimeFont"/>，Gallery / 运行时动态文本）
+        /// 把四份字体资产各复制一份进 <c>Assets/Resources/Fonts/</c>：播放器运行时
+        /// （<see cref="PirateCrew.UI.UiKit.ResolvePixelFont"/>，运行时文本的选档出口）
         /// 只能经 Resources 加载，Art 路径在包内不可寻址。子资产（图集/材质）随
         /// CopyAsset 一并复制；源 ttf 引用保留，Dynamic 模式在包内仍可按需光栅化新字形。
         /// 幂等：副本存在则先删再拷，保证与 Art 版同步。
@@ -318,8 +326,16 @@ namespace PirateCrew.EditorTools
                     Debug.LogError("[FontAssetBuilder] 复制字体到 Resources 失败: " + spec.AssetPath
                         + " → " + targetPath);
             }
+
+            // CopyAsset 原样带走母本的回退表（指向 Art 侧母本）；运行时只经 Resources 加载副本，
+            // 回退链必须闭合在 Resources 内——拷完按副本重连一次。
+            LinkFallbacks(targetFolder);
+
+            // TMP Settings 按 GUID 持字体资产，而同步副本会换 GUID——拷完一并按路径重指。
+            PointTmpSettings(targetFolder);
+
             Debug.Log("[FontAssetBuilder] 已同步字体副本到 " + targetFolder
-                + "（运行时 UiKit.RuntimeFont 取这批）");
+                + "（运行时 UiKit.ResolvePixelFont 取这批，回退表互指副本）");
         }
 
         static TMP_FontAsset CreateOne(FontSpec spec, Font sourceFont)
@@ -409,14 +425,18 @@ namespace PirateCrew.EditorTools
             AssetDatabase.CreateFolder(parent, leaf);
         }
 
-        /// <summary>缺字回退链：本档缺字时按「更小档」逐级兜底（Specs 按字号降序排列，
+        /// <summary>
+        /// 缺字回退链：本档缺字时按「更小档」逐级兜底（Specs 按字号降序排列，
         /// 每档 fallback = 其后全部更小档）。覆盖实测：16 与 8 全过；12 缺 1（毂←10 兜）、
-        /// 10 缺 2（胫舭←8 兜）——链只是保险，不承担常规渲染。</summary>
-        static void LinkFallbacks()
+        /// 10 缺 2（胫舭←8 兜）——链只是保险，不承担常规渲染。
+        /// 只在 <paramref name="folder"/> 这一个目录内互连：母本回退到母本、副本回退到副本，
+        /// 两个目录的资产互不引用。
+        /// </summary>
+        static void LinkFallbacks(string folder)
         {
             TMP_FontAsset[] assets = new TMP_FontAsset[Specs.Length];
             for (int i = 0; i < Specs.Length; i++)
-                assets[i] = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(Specs[i].AssetPath);
+                assets[i] = LoadTier(folder, Specs[i].AssetFileName);
 
             for (int i = 0; i < assets.Length - 1; i++)
             {
@@ -428,6 +448,50 @@ namespace PirateCrew.EditorTools
                         assets[i].fallbackFontAssetTable.Add(assets[j]);
                 EditorUtility.SetDirty(assets[i]);
             }
+        }
+
+        /// <summary>
+        /// 把 TMP Settings 的默认字体与全局回退指到 <paramref name="folder"/> 这一批字体上：
+        /// 默认字体 = 正文档；全局回退 = 四档从小到大。主字体自身的回退链只往更小档，
+        /// 全缺之后才轮到全局回退——从小往大找，借到的是最接近本档的字形。
+        /// TMP Settings 按 GUID 持字体资产，而同步副本会换 GUID，所以每次拷完按路径重指。
+        /// 只经 SerializedObject 写序列化字段，不碰 <see cref="TMP_Settings.instance"/>
+        /// （batchmode 下它的 getter 会尝试弹导入窗口）。
+        /// </summary>
+        static void PointTmpSettings(string folder)
+        {
+            TMP_Settings settings = AssetDatabase.LoadAssetAtPath<TMP_Settings>(TmpSettingsPath);
+            if (settings == null)
+            {
+                Debug.LogWarning("[FontAssetBuilder] 找不到 " + TmpSettingsPath
+                    + "，TMP 默认字体与全局回退未重指（仍指向旧 GUID，会悬空）。");
+                return;
+            }
+
+            SerializedObject serialized = new SerializedObject(settings);
+            SerializedProperty defaultFont = serialized.FindProperty("m_defaultFontAsset");
+            SerializedProperty fallbacks = serialized.FindProperty("m_fallbackFontAssets");
+            if (defaultFont == null || fallbacks == null)
+            {
+                Debug.LogWarning("[FontAssetBuilder] " + TmpSettingsPath
+                    + " 缺 m_defaultFontAsset / m_fallbackFontAssets 字段，TMP 默认字体与全局回退未重指。");
+                return;
+            }
+
+            defaultFont.objectReferenceValue = LoadTier(folder, TmpDefaultTierFileName);
+
+            // Specs 按字号降序，倒序即从小到大。
+            fallbacks.arraySize = Specs.Length;
+            for (int i = 0; i < Specs.Length; i++)
+                fallbacks.GetArrayElementAtIndex(i).objectReferenceValue =
+                    LoadTier(folder, Specs[Specs.Length - 1 - i].AssetFileName);
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static TMP_FontAsset LoadTier(string folder, string assetFileName)
+        {
+            return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "/" + assetFileName + ".asset");
         }
     }
 }

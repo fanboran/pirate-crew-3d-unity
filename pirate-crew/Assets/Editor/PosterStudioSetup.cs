@@ -4,6 +4,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using PirateCrew.Battle;
+using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering.PostLine;
 using PirateCrew.SceneArt.CloudSea;
@@ -27,7 +28,7 @@ namespace PirateCrew.EditorTools
     /// </summary>
     public static class PosterStudioSetup
     {
-        public const string ScenePath = "Assets/Scenes/PosterStudio.unity";
+        public static readonly string ScenePath = SceneNames.PathOf(SceneNames.PosterStudio);
 
         const string CrewPrefabPath = "Assets/Prefabs/PirateCrew/Crew/Crew.prefab";
         const string GoldIngotPath = "Assets/Art/Models/SceneKit/GoldIngot.fbx";

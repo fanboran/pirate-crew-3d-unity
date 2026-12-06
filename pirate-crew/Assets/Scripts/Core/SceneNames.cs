@@ -26,6 +26,9 @@ namespace PirateCrew.Core
         /// <summary>实验水体场景（浅水方程海浪 + 湿沙 + 泡沫，开发验证专用）。</summary>
         public const string WaterLab = "WaterLab";
 
+        /// <summary>海报摄影场景（由 <c>PosterStudioSetup</c> 派生，商店图出图用，只在编辑器里打开）。</summary>
+        public const string PosterStudio = "PosterStudio";
+
         /// <summary>入口/引导场景（Build Settings index 0）：只负责创建全局服务后跳主菜单。</summary>
         public const string Bootstrapper = "Bootstrapper";
 
@@ -91,9 +94,12 @@ namespace PirateCrew.Core
                 || sceneName == GeometryProbe
                 || sceneName == GemAtelierShowcase;
 
+            // Lab 目录：实验场与派生的海报摄影场，都只在编辑器里打开。
+            bool labFolder = sceneName.StartsWith("WaterLab") || sceneName == PosterStudio;
+
             var folder = pixelartFolder
                 ? PixelartFolder
-                : sceneName.StartsWith("WaterLab")
+                : labFolder
                     ? LabFolder
                     : GameFolder;
             return folder + "/" + sceneName + ".unity";
