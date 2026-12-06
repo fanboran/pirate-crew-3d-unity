@@ -57,13 +57,10 @@ Material:
     - _CreaseMode: 2
     - _Cutoff: 0.5
     - _Cuts: 4
-    - _DashFrequency: 150
-    - _DashSpeed: 5
     - _DebugMode: 0
     - _DetailBumpScale: 0
     - _DetailNoiseScale: 0.1
     - _DetailNoiseStrength: 0
-    - _DitherPatternSize: 4
     - _DitherStrength: 0.21
     - _MainLightLevel: 4
     - _Metallic: 0
@@ -72,15 +69,12 @@ Material:
     - _Noise2Threshold: 0.604
     - _Noise3Scale: 0.003
     - _Noise3Threshold: 0.661
-    - _NormalEdgeLevel: -1
     - _NormalEdgeThreshold: 1
     - _OutlineAlpha: 1
     - _OutlineDistanceAttenuation: 0.4
     - _OutlineExpandMode: 0
     - _OutlinePriority: 192
     - _OutlineWidth: 0.01
-    - _OutlineWidthHover: 0.0042
-    - _OutlineWidthSelected: 0.01
     - _Smoothness: 0
     - _SnapToPixelGrid: 1
     - _Steepness: 1
@@ -94,8 +88,6 @@ Material:
     - _Color3: {r: 1, g: 1, b: 1, a: 1}
     - _HighlightColor: {r: 1, g: 1, b: 1, a: 1}
     - _OutlineColor: {r: 0.286, g: 0.851, b: 0.839, a: 0}
-    - _OutlineColorHover: {r: 1, g: 1, b: 1, a: 0.22}
-    - _OutlineColorSelected: {r: 0.286, g: 0.851, b: 0.839, a: 0.949}
     - _RimLightColor: {r: 1, g: 1, b: 1, a: 0}
     - _ShadowColor: {r: 0.29999998, g: 0.29999998, b: 0.39999998, a: 1}
   m_BuildTextureStacks: []
