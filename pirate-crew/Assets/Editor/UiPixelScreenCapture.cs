@@ -109,6 +109,18 @@ namespace PirateCrew.EditorTools
             Start(SceneNames.MainMenu);
         }
 
+        /// <summary>矮画布五连采（GUI 编辑器启动用；采完自退）：选关、单位管理、设置卡、调试场景清单窗、战斗 HUD。
+        /// 画布尺寸跟玩家设置里的像素比例走——设置槽选 3× / 4× 时，得到 1080p 下 640×360 / 480×270 的矮画布。</summary>
+        public static void CaptureShortCanvas()
+        {
+            SessionState.SetString(QueueKey, string.Join("|", new[]
+                { SceneNames.LevelSelect, SceneNames.CrewManagement, SceneNames.MainMenu + "+settings",
+                  SceneNames.MainMenu + "+debugscenes", SceneNames.Battle }));
+            SessionState.SetInt(QueueIndexKey, 0);
+            SessionState.SetBool(AutoQuitKey, true);
+            Start(SceneNames.LevelSelect);
+        }
+
         static void Start(string sceneName)
         {
             // "MainMenu+settings" / "Battle+confirm"：后缀 = 进 Play 后激活对应隐藏弹窗

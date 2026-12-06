@@ -202,6 +202,9 @@ namespace PirateCrew.UI
                 debugScenesCloseButton = debug.Panel.CloseButton;
                 debugScenesBackButton = debug.Panel.BackButton;
                 debugScenesList = debug.Panel.List;
+
+                // 清单窗是纵排栈（清单窗弹性、返回钮在下），随画布重排——窗根默认关着，落位件挂在它身上。
+                ScreenStackLayout.Ensure((RectTransform)debug.Panel.Root.transform, ScreenStackId.DebugScenes);
 #endif
             }
 
@@ -368,7 +371,7 @@ namespace PirateCrew.UI
         // 「配置误开 / 被调起」留任何可达路径；开发构建在 Awake 里运行时建按钮与清单窗。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>清单行高：与选关列表同档紧凑行（正文档 12 + 上下各 2）。</summary>
-        const float DebugSceneRowHeight = 16f;
+        const float DebugSceneRowHeight = ScreenStackRules.ListRowHeight;
 
         /// <summary>清单分组标签行高（奇数，与设置页分组行同档）。</summary>
         const float DebugSceneGroupHeight = 13f;

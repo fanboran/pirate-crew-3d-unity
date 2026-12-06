@@ -126,80 +126,30 @@ namespace PirateCrew.EditorTools
             BuildSettlementPanel(hudRoot, title, secondary, result);
             BuildBackConfirm(canvas.transform, body, result);
 
-            // zone 防撞自检（对齐 game-2 hud_zone_layout 的越界警告合同）：顶层部件
-            // 两两 AABB 相交即报警——布局事故在装配期就会被点名。
-            // 画布 = 恒定像素密度（ConstantPixelSize × Unit=2），自检基准取 1080p 的
-            // 960×540 逻辑画布：全部件按角/边/中心锚定，画布更大只会更分散。
-            AssertNoOverlaps(canvas.transform, hudRoot, new Vector2(960f, 540f));
+            // zone 防撞自检（对齐 game-2 hud_zone_layout 的越界警告合同）：顶层部件两两 AABB
+            // 相交即报警——布局事故在装配期就会被点名。
+            // 画布 = 恒定像素密度（ConstantPixelSize × Unit=2），自检按四档画布各跑一遍：设计档
+            // 960×540 之外再过三档矮画布（1366×768 的 2×、1080p 的 3× / 4×）——部件按角/边锚定，
+            // 画布变矮会往中间挤，挤到相叠在这里点名。几何口径在 HudOverlapRules：设计坐标
+            // （anchor × 参考分辨率 + anchoredPosition）与 CanvasScaler 无关，装配期与运行时同口径。
+            foreach (CanvasTier tier in CanvasTiers.All)
+                AssertNoOverlaps(canvas.transform, hudRoot, tier);
 
             return result;
         }
 
-        /// <summary>
-        /// 收集 HUD 顶层部件（hudRoot 与 canvas 的直接子节点），两两做**设计坐标系**
-        /// AABB 相交检测；全屏 Stretch 件（模态 Dim 根）与过小件（准星）跳过。
-        ///
-        /// 【为什么不用世界坐标】batchmode 无头下 ScreenSpaceOverlay Canvas 的像素
-        /// 尺寸 ≠ 参考分辨率（CanvasScaler 只在渲染时缩放），世界坐标在装配期失真、
-        /// 必然误报；设计坐标（anchor×参考分辨率 + anchoredPosition）与 CanvasScaler
-        /// 无关，装配期与运行时同口径。
-        /// </summary>
-        static void AssertNoOverlaps(Transform canvas, RectTransform hudRoot, Vector2 referenceSize)
+        /// <summary>收集 HUD 顶层部件（hudRoot 与 canvas 的直接子节点），在 <paramref name="tier"/> 的画布下两两查相叠。</summary>
+        static void AssertNoOverlaps(Transform canvas, RectTransform hudRoot, CanvasTier tier)
         {
             var parts = new System.Collections.Generic.List<RectTransform>();
-            CollectTopParts(hudRoot, parts);
-            CollectTopParts(canvas, parts);
+            HudOverlapRules.CollectTopParts(hudRoot, parts);
+            HudOverlapRules.CollectTopParts(canvas, parts);
 
-            for (int i = 0; i < parts.Count; i++)
+            foreach (string pair in HudOverlapRules.FindOverlaps(parts, new Vector2(tier.Width, tier.Height)))
             {
-                for (int j = i + 1; j < parts.Count; j++)
-                {
-                    if (DesignRectsIntersect(parts[i], parts[j], referenceSize))
-                    {
-                        Debug.LogWarning("[HUD 布局防撞] 部件重叠: " + parts[i].name
-                            + " × " + parts[j].name + "——改 zone 常量，不要手挪单个部件");
-                    }
-                }
+                Debug.LogWarning("[HUD 布局防撞] " + tier.Name + " 下部件重叠: " + pair
+                    + "——改 zone 常量，不要手挪单个部件");
             }
-        }
-
-        static void CollectTopParts(Transform parent, System.Collections.Generic.List<RectTransform> parts)
-        {
-            for (int i = 0; i < parent.childCount; i++)
-            {
-                if (!(parent.GetChild(i) is RectTransform rect))
-                    continue;
-
-                // 全屏 Stretch 件（模态根/HudLayout 自身）与过小件（准星）不参与。
-                // 休眠件也不参与：操作 HUD 与武器面板共用贴底位（互斥弹出），
-                // 休眠方不占位——防撞只对"同屏可见"的部件生效。
-                bool stretch = rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one;
-                bool tiny = rect.rect.width < 4f || rect.rect.height < 4f;
-                if (stretch || tiny || !rect.gameObject.activeSelf)
-                    continue;
-                parts.Add(rect);
-            }
-        }
-
-        /// <summary>单点 anchor 件的包围盒，表达为设计坐标（原点=canvas 左下，参考分辨率系）。</summary>
-        static void DesignRect(RectTransform rect, Vector2 referenceSize, out Vector2 min, out Vector2 max)
-        {
-            Vector2 pivotPos = new Vector2(
-                rect.anchorMin.x * referenceSize.x + rect.anchoredPosition.x,
-                rect.anchorMin.y * referenceSize.y + rect.anchoredPosition.y);
-            Vector2 size = rect.sizeDelta;
-            min = pivotPos - new Vector2(rect.pivot.x * size.x, rect.pivot.y * size.y);
-            max = min + size;
-        }
-
-        static bool DesignRectsIntersect(RectTransform a, RectTransform b, Vector2 referenceSize)
-        {
-            DesignRect(a, referenceSize, out Vector2 aMin, out Vector2 aMax);
-            DesignRect(b, referenceSize, out Vector2 bMin, out Vector2 bMax);
-
-            // 留 2px 容差（像素件贴邻不算事故）。
-            return aMin.x < bMax.x - 2f && aMax.x > bMin.x + 2f
-                && aMin.y < bMax.y - 2f && aMax.y > bMin.y + 2f;
         }
 
         // ------------------------------------------------------------------
