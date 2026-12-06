@@ -10,7 +10,7 @@ namespace PirateCrew.EditorTools
 {
     /// <summary>
     /// **屏后描边线（PostLine）** 的渲染器装配（编辑器侧）：造一个专用渲染器资产、装
-    /// <see cref="PostLineRendererFeature"/>（4 pass），把三张管线材质资产挂进 feature 字段
+    /// <see cref="PostLineRendererFeature"/>（4 pass），把四张管线材质资产挂进 feature 字段
     /// （构建剥离防线：只靠 Resources.Shader.Find 的 shader 在播放器里会被剥掉），
     /// 最后追加进两档 URP 资产的渲染器列表。
     ///
@@ -66,7 +66,8 @@ namespace PirateCrew.EditorTools
             Material outline = EnsureMaterialAsset("PostLine_Outline", RenderGlobals.OutlineShaderName);
             Material composite = EnsureMaterialAsset("PostLine_Composite", RenderGlobals.CompositeShaderName);
             Material upscale = EnsureMaterialAsset("PostLine_Upscale", RenderGlobals.SharpUpscaleShaderName);
-            if (outline == null || composite == null || upscale == null)
+            Material downsample = EnsureMaterialAsset("PostLine_Downsample", RenderGlobals.DownsampleShaderName);
+            if (outline == null || composite == null || upscale == null || downsample == null)
             {
                 error = "管线材质创建失败（shader 未导入或编译失败）";
                 return false;
@@ -79,7 +80,7 @@ namespace PirateCrew.EditorTools
                 return false;
             }
 
-            RebuildFeatures(data, outline, composite, upscale);
+            RebuildFeatures(data, downsample, outline, composite, upscale);
 
             int indexInAll = -1;
             foreach (string path in UrpAssetPaths)
@@ -150,13 +151,16 @@ namespace PirateCrew.EditorTools
                 "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
             AssetDatabase.CreateAsset(data, RendererPath);
             // 与 URP 自带创建菜单一致：补齐内置 shader / 后处理资源引用。
+            // screenSpaceShadowPS 保持空——该字段在 URP 14 已标 Obsolete、无 [Reload] 属性，
+            // 管线运行时不读它（URP 自带 UniversalRendererData.asset 同样留 0）。
             ResourceReloader.ReloadAllNullIn(data, UniversalRenderPipelineAsset.packagePath);
             EditorUtility.SetDirty(data);
             return data;
         }
 
         /// <summary>重建特征列表：清空本资产内的全部 feature，只装一个 PostLine feature 并赋材质。</summary>
-        static void RebuildFeatures(UniversalRendererData data, Material outline, Material composite, Material upscale)
+        static void RebuildFeatures(UniversalRendererData data, Material downsample, Material outline,
+            Material composite, Material upscale)
         {
             // 全部清空（列表内 + 游离子资产）后重装——挂载/列表/map 同步统一走装配原语。
             RendererFeatureInstaller.RemoveAll(data);
@@ -165,6 +169,7 @@ namespace PirateCrew.EditorTools
                 data, nameof(PostLineRendererFeature), feature =>
                 {
                     feature.SetActive(true);
+                    feature.settings.downsampleMaterial = downsample;
                     feature.settings.outlineMaterial = outline;
                     feature.settings.compositeMaterial = composite;
                     feature.settings.upscaleMaterial = upscale;

@@ -69,7 +69,9 @@ namespace PirateCrew.EditorTools
             data = ScriptableObject.CreateInstance<UniversalRendererData>();
             data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostProcessDataPath);
             AssetDatabase.CreateAsset(data, path);
-            // 与 URP 自带创建菜单一致：补齐内置 shader / 后处理资源引用
+            // 与 URP 自带创建菜单一致：补齐内置 shader / 后处理资源引用。
+            // screenSpaceShadowPS 保持空——URP 14 已标 Obsolete、无 [Reload] 属性，
+            // 管线运行时不读；URP 自带 UniversalRendererData.asset 同样留 0。
             ResourceReloader.ReloadAllNullIn(data, UniversalRenderPipelineAsset.packagePath);
             return data;
         }

@@ -18,7 +18,7 @@ MonoBehaviour:
     outlineMaterial: {fileID: 2100000, guid: 6d175764964db2041be4a0e5e6186231, type: 2}
     compositeMaterial: {fileID: 2100000, guid: 54ae2c52db65a7643b10322dc4209385, type: 2}
     upscaleMaterial: {fileID: 2100000, guid: cd5bc921d865ea1488f4a89dbbcdbce5, type: 2}
-    downsampleMaterial: {fileID: 0}
+    downsampleMaterial: {fileID: 2100000, guid: ebd020da9c0d435c98213e8dac557691, type: 2}
     lineDarken: 0.15
     lineAlpha: 1
     zDeltaCutoff: 0.21
@@ -49,7 +49,7 @@ MonoBehaviour:
     hdrDebugViewPS: {fileID: 4800000, guid: 573620ae32aec764abd4d728906d2587, type: 3}
   m_RendererFeatures:
   - {fileID: -8085280455746229612}
-  m_RendererFeatureMap: 
+  m_RendererFeatureMap: 946ad65d4350cb8f
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   shaders:
