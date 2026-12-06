@@ -76,8 +76,8 @@ namespace CheckersBrawl.EditorTools
         /// <summary>单位视觉预制体目录（单一外观档）。</summary>
         const string CrewPrefabFolder = PrefabFolder + "/Crew";
         const string CrewPrefabFileName = "Crew";
-        const string OutlineMaterialPath = MaterialFolder + "/CrewOutlineUnit.mat";
-        const string OutlineShaderName = "CheckersBrawl/CrewOutline";
+        /// <summary>兜底方块复用角色布料材质（PostLineToonLit）；正常单位走 Crew.prefab，不显示它。</summary>
+        const string FallbackMaterialPath = "Assets/Art/Materials/Crew/CrewTeamCloth.mat";
         static readonly string BattleScenePath = BuildSystem.BuildScenes.PathOf(SceneNames.Battle);
         /// <summary>地形块父节点名（BattleTerrainView 挂在其下）。</summary>
         const string TerrainRootName = "Terrain";
@@ -170,10 +170,10 @@ namespace CheckersBrawl.EditorTools
             go.transform.localScale = new Vector3(
                 LevelGeometry.PixelsToUnits(12f), LevelGeometry.PixelsToUnits(16f), LevelGeometry.PixelsToUnits(12f));
 
-            // 单位材质沿用 CrewOutline（本体 Pass + inverted hull 描边 Pass 一体）；
-            // 阵营色由 UnitOutlineBinder 用 MaterialPropertyBlock 逐单位写 _BaseColor。
+            // 兜底方块复用现役 PostLine 材质（角色布料档）；阵营色由 UnitOutlineBinder
+            // 用 MaterialPropertyBlock 逐单位写 _BaseColor。正常单位走 Crew.prefab，不显示这个方块。
             var meshRenderer = go.GetComponent<MeshRenderer>();
-            meshRenderer.sharedMaterial = EnsureOutlineMaterial();
+            meshRenderer.sharedMaterial = EnsureFallbackMaterial();
 
             var body = go.AddComponent<Rigidbody>();
             body.mass = 1f;          // §4.1 weight = 1（击退不乘体重，质量仅给 PhysX 用）
@@ -865,52 +865,17 @@ namespace CheckersBrawl.EditorTools
         }
 
         /// <summary>
-        /// 单位材质：<c>CrewOutline</c>（本体 Pass + inverted hull 描边 Pass 一体）。
-        ///
-        /// 【为什么把描边材质直接当本体材质，而不是另开一圈"描边复制网格"】
-        ///   复制网格方案要保持本体为 URP/Lit，但两个共面网格会 z-fighting，且需要额外的
-        ///   mesh 复制与 material_override 管理。CrewOutline 自带本体 Pass（简单 Lambert + SH），
-        ///   直接当本体材质最省事。
-        ///   注：单位**会投影** —— CrewOutline.shader 已补 ShadowCaster Pass
-        ///   （单位因此进主光阴影图，画面纵深感靠它）。
-        ///
-        /// 【状态 0 必须不可见】shader 的 OutlineColorForState() 在 state==0 时回落到
-        ///   <c>_OutlineColor</c>，故把它的 alpha 设为 0 —— 片元里 `alpha &lt; 0.002` 会 discard，
-        ///   未悬停/未选中的单位就不会顶着一圈青边。hover/selected 两套色保留原版取值。
+        /// 兜底方块材质：直接复用角色布料材质（<c>Art/Materials/Crew/CrewTeamCloth.mat</c>，
+        /// PostLineToonLit）。正常单位由 <c>Crew.prefab</c> 提供，只有视觉预制体缺失时才回落这里；
+        /// 阵营色/受击白闪仍由 <see cref="UnitOutlineBinder"/> 写 <c>_BaseColor</c>。
+        /// 材质缺失视为装配顺序错误（CrewVisualPrefabBuilder 应先跑），直接中断而不是退回老链。
         /// </summary>
-        static Material EnsureOutlineMaterial()
+        static Material EnsureFallbackMaterial()
         {
-            var existing = AssetDatabase.LoadAssetAtPath<Material>(OutlineMaterialPath);
-            if (existing != null)
-                return existing;
-
-            Shader shader = Shader.Find(OutlineShaderName);
-            if (shader == null)
-            {
-                // shader 编译失败/被剔除时退回不透明本体，至少不出现粉色错误材质。
-                Debug.LogWarning("[BattleSceneSetup] 未找到 shader " + OutlineShaderName
-                    + "，单位退回 URP/Lit 本体材质（无描边，UnitOutlineBinder 会告警）。");
-                return EnsureMaterial(
-                    MaterialFolder + "/CrewBody.mat", "CrewBody",
-                    "Universal Render Pipeline/Lit", new Color(0.85f, 0.82f, 0.7f, 1f), "Standard");
-            }
-
-            var material = new Material(shader) { name = "CrewOutlineUnit" };
-
-            // 本体色：默认中性米白；运行时由 UnitOutlineBinder 按队伍用 MPB 覆盖。
-            material.SetColor(MaterialProps.BaseColor, new Color(0.85f, 0.82f, 0.70f, 1f));
-
-            // 描边：基础色（alpha = 0 → 本材质画不出线；单位轮廓由 PostLine 屏后描边负责）。
-            material.SetColor("_OutlineColor", new Color(0.286f, 0.851f, 0.839f, 0f));
-
-            material.SetFloat("_OutlineWidth", 0.006f);
-
-            material.SetFloat("_OutlineAlpha", 1f);
-            material.SetFloat("_OutlineExpandMode", 0f);              // 0 = 屏幕空间恒定粗细
-            material.SetFloat("_OutlineDistanceAttenuation", 0.4f);   // 默认 0.4
-            material.SetFloat("_DebugMode", 0f);
-
-            AssetDatabase.CreateAsset(material, OutlineMaterialPath);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(FallbackMaterialPath);
+            if (material == null)
+                throw new IOException("[BattleSceneSetup] 缺少单位兜底材质 " + FallbackMaterialPath
+                    + "——请先跑 CrewVisualPrefabBuilder.BuildAll 生成角色材质，再重建战斗场景。");
             return material;
         }
 

@@ -137,8 +137,6 @@ namespace CheckersBrawl.Ambient
     public sealed class AmbientMaterialSet
     {
         // ---- shader 名（集中一处，避免散落魔法字符串）----
-        // 【CrewOutline 的 shader 仍被单位描边链使用，故保留此常量】
-        public const string OutlineShaderName = "CheckersBrawl/CrewOutline";
         public const string UnlitShaderName = "Universal Render Pipeline/Unlit";
 
         // ---- 生物/道具色（【提案】）----

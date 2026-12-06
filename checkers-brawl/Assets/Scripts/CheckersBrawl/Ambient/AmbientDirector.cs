@@ -92,7 +92,7 @@ namespace CheckersBrawl.Ambient
             + "开关见 AmbientSkyboxCatalog.DefaultAmbientSource（默认 Trilight = 现役基准不变）。")]
         [SerializeField] Material[] skyboxMaterials;
 
-        [Tooltip("灯笼点光。**默认关**：本工程 CrewSurface / CrewOutline 只取主方向光，"
+        [Tooltip("灯笼点光。**默认关**：本工程 CrewSurface 只取主方向光，"
             + "额外的点光对场上绝大多数材质不产生照明（等于纯开销）。"
             + "灯笼的「亮」由自发光辉光片承担；将来 shader 补 _ADDITIONAL_LIGHTS 后再打开。")]
         [SerializeField] bool enableLanternPointLights = false;

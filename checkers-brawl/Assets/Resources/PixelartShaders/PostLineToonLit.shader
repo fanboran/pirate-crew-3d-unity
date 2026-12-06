@@ -208,7 +208,7 @@ Shader "CheckersBrawl/PostLineToonLit"
             // GetMainLight / SampleSH / TransformWorldToShadowCoord 的标准入口。
             // 【顺序自洽，勿拆】Lighting.hlsl 第 4 行先引 BRDF.hlsl（→ core CommonMaterial.hlsl），
             // RealtimeLights.hlsl（→ Shadows.hlsl）排在其后——Shadows.hlsl 里 LerpWhiteTo
-            // 依赖 CommonMaterial 却不自引的坑（CrewOutline 同款事故）
+            // 依赖 CommonMaterial 却不自引的坑（旧反壳描边 shader 同款事故）
             // 由这条链自洽。只 include Shadows.hlsl 会复现 undeclared identifier。
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -506,7 +506,7 @@ Shader "CheckersBrawl/PostLineToonLit"
         // 含 ApplyShadowBias 法线偏移防自阴影条纹与 _LightDirection/_LightPosition 读取）。
         // 【include 顺序硬要求，勿"顺手删"中间一行】Core → CommonMaterial → ShadowCasterPass：
         // Shadows.hlsl:298 的 LerpWhiteTo 定义在 core 的 CommonMaterial.hlsl，而 Shadows.hlsl
-        // 不自引——漏掉中间那行的真实报错见 CrewOutline.shader Pass 4 的踩坑记录。
+        // 不自引——漏掉中间那行的真实报错见旧反壳描边 shader 的 Pass 4 踩坑记录（已删除）。
         // 文件里 _BaseMap/_Cutoff 的引用全在 _ALPHATEST_ON 分支内，本 shader 不声明该
         // 关键字 ⇒ 不需要声明这两个属性（不透明物体，阴影形状 = 正面轮廓）。
         // ==================================================================

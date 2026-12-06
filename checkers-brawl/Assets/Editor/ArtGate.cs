@@ -178,7 +178,7 @@ namespace CheckersBrawl.EditorTools
         ///
         /// 【入榜判据】运行时 Find 的 shader 里，**没有被"可达"材质资产引用**的那些（可达 = 该 .mat 被
         /// 场景/Prefab/Renderer 资产引用）。
-        /// 不入榜的运行时 Find 名及理由：CrewOutline / CrewSurface / URP-Unlit / URP-Lit 都有 .mat 引用；
+        /// 不入榜的运行时 Find 名及理由：CrewSurface / URP-Unlit / URP-Lit 都有 .mat 引用；
         /// Standard / Sprites/Default / Unlit/Transparent 是引擎内置 shader（Sprites/Default 由
         /// GraphicsSettings.m_SpritesDefaultMaterial 常驻），只为 URP 工程里的最后兜底，不属于本项目产线。
         /// 【URP/Particles-Unlit 不入榜】：Always Included 会强制编译该 shader 的
