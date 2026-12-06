@@ -297,17 +297,12 @@ namespace PirateCrew.CharCamDebug
                 // 开投影同步切**小物件口径**的 bias：装配默认 0.06/0.65 是 160m 大平面压自遮挡的
                 // 口径（PixelartStageKit），对 2m 角色会把投影沿法线推淡到不可辨——这正是
                 // "投影开关像没用"的根因。小件口径 0.02/0.05 影子才落得住；本场的太阳是
-                // 场景私有实例，直接改无外溢。
+                // 场景私有实例，直接改无外溢。阴影写入统一走 SceneSunProfile（强度保持当前值）。
                 if (sunShadowsOn)
-                {
-                    sunLight.shadows = LightShadows.Hard;
-                    sunLight.shadowBias = 0.02f;
-                    sunLight.shadowNormalBias = 0.05f;
-                }
+                    SceneSunProfile.ApplyShadows(sunLight, LightShadows.Hard, sunLight.shadowStrength,
+                        0.02f, 0.05f);
                 else
-                {
-                    sunLight.shadows = LightShadows.None;
-                }
+                    SceneSunProfile.ApplyShadows(sunLight, LightShadows.None, sunLight.shadowStrength);
             }
 
             if (_urpModeActive)

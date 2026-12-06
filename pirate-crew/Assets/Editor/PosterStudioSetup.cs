@@ -5,8 +5,10 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using PirateCrew.Battle;
 using PirateCrew.Core;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering.PostLine;
+using PirateCrew.SceneArt;
 using PirateCrew.SceneArt.CloudSea;
 
 namespace PirateCrew.EditorTools
@@ -135,11 +137,10 @@ namespace PirateCrew.EditorTools
             RenderSettings.ambientIntensity = 1f;
             Light sun = BattleSceneLighting.CreateDirectionalLight();
             // 场景主光登记（宝藏低角度顶光、其它按 RenderSettings.sun 找主光的组件都要它）。
-            RenderSettings.sun = sun;
+            SceneSunProfile.RegisterSun(sun);
             // 海报需要投影：宝石台沿口是一圈微凸的边，阴影压出的内棱线是台面"切工感"的
-            // 关键；环境光调低一档配合，金属背光面靠宝藏点光补。
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.9f;
+            // 关键；环境光调低一档配合，金属背光面靠宝藏点光补。偏置沿用默认（工厂写的那组）。
+            SceneSunProfile.ApplyShadows(sun, LightShadows.Soft, 0.9f);
 
             Camera camera = CreateCamera(hasSkybox);
             PixelartCameraRig rig = camera.gameObject.AddComponent<PixelartCameraRig>();
@@ -712,7 +713,7 @@ namespace PirateCrew.EditorTools
                 Object.DestroyImmediate(weather);
             // 岛影组件把主光强制成硬阴影 + 强度 1（海面岛影两档用）；云台已删、没有岛，
             // 留着只会把金属的背光面压成深棕——一起去掉，阴影交回给海报自己的柔光配置。
-            foreach (CloudSeaSunShadow shadow in kit.GetComponentsInChildren<CloudSeaSunShadow>(true))
+            foreach (SceneSunShadow shadow in kit.GetComponentsInChildren<SceneSunShadow>(true))
                 Object.DestroyImmediate(shadow);
 
             PruneNonSea(kit.transform);

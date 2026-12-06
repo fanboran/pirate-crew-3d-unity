@@ -7,12 +7,12 @@ namespace PirateCrew.Ambient.Tests
     /// <summary>
     /// 昼夜/天气档位的纯 C# 用例。
     ///
-    /// 【最关键的一条】<c>Noon_MatchesBattleSceneLightingCurrentValues</c>：
-    /// 默认正午，不改变默认可玩状态。正午档必须与
-    /// <c>Assets/Editor/BattleSceneLighting.cs</c> 的写值及 Battle.unity RenderSettings 烘焙值
-    /// **三方逐值一致**（主光 1.55 / Euler(48,140,0)，出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 2 /
-    /// 雾 #B0D4F1 · 150→1200，口径为审计契约「可见海域预算」docs/项目/审计/归档/视觉审计报告.md §三
-    /// 【提案/待定】/ 环境光 0.85），否则"默认档"一应用就把画面改了。
+    /// 【本文件锁什么】只锁 <see cref="AmbientTimeOfDayCatalog"/> 自己的档位值（颜色 / 强度 /
+    /// 雾距 / 环境光），以及档位之间的单调关系。这些值是**主动切档**时才应用的预设，
+    /// <c>applyPresetOnStart</c> 在 Battle 预制体上是关的——战斗关的默认主光是
+    /// <see cref="PirateCrew.Rendering.SceneSunProfile"/> 的工厂值（白光 / 1.1 / 无影），
+    /// 不是正午档的暖光 / 1.55。工厂与预制体的逐字段契约由
+    /// <c>Tests/Battle/SceneSunContractTests</c> 锁，两边不要互相引用期望值。
     /// </summary>
     [TestFixture]
     public class AmbientTimeOfDayTests
@@ -25,24 +25,25 @@ namespace PirateCrew.Ambient.Tests
         }
 
         [Test]
-        public void Noon_MatchesBattleSceneLightingCurrentValues()
+        public void Noon_LocksCatalogValues()
         {
             AmbientLightingPreset noon = AmbientTimeOfDayCatalog.For(AmbientTimeOfDay.Noon);
 
-            // 出处：Assets/Editor/BattleSceneLighting.cs CreateDirectionalLight / ApplySceneAtmosphere
-            //（主光 1.55 / 环境光 0.85 = 直射:天光 ≈4:1，docs/技术/渲染/调研/阳光感打光.md §4 调法 2；
-            // 姿态 Euler(48,140,0)（场景设计 §6.5）。
-            // 雾距离 150→1200：审计契约「可见海域预算」（docs/项目/审计/归档/视觉审计报告.md §三【提案/待定】）。
-            // 【改一处必须改另一处】BattleSceneLighting 的雾写值是方法内私有字面量、无 public 常量可引，
-            // 因此本测试把"目录正午档值"与"BattleSceneLighting 写值"两组数都钉在这里；
-            // Battle.unity RenderSettings 的烘焙值（m_LinearFogStart/m_LinearFogEnd）也是同一组数
-            // ——三方任何一方改动都必须同步另两方，并更新本测试。
+            // 目录自身的正午档值：主光 1.55 / Euler(48,140,0)，雾 #B0D4F1 · 150→1200，
+            // 环境光强度 0.85（出处：docs/技术/渲染/调研/阳光感打光.md §4 调法 2 / 场景设计 §6.5）。
+            // 【与战斗默认光分开】这些值只在主动切档（或显式打开 applyPresetOnStart）时写进主光；
+            // 战斗关的工厂默认值是 SceneSunProfile 的白光 / 1.1 / Euler(58,140,0)，两者不是同一组。
             Assert.AreEqual(1.55f, noon.SunIntensity, 1e-4f);
             Assert.AreEqual(48f, noon.SunEuler.x, 1e-4f);
             Assert.AreEqual(140f, noon.SunEuler.y, 1e-4f);
             Assert.AreEqual(150f, noon.FogStart, 1e-4f);
             Assert.AreEqual(1200f, noon.FogEnd, 1e-4f);
             Assert.AreEqual(0.85f, noon.AmbientIntensity, 1e-4f);
+
+            Color sun = AmbientTimeOfDayCatalog.Hex("#FFF4E0");
+            Assert.AreEqual(sun.r, noon.SunColor.r, 1e-4f);
+            Assert.AreEqual(sun.g, noon.SunColor.g, 1e-4f);
+            Assert.AreEqual(sun.b, noon.SunColor.b, 1e-4f);
 
             Color fog = AmbientTimeOfDayCatalog.Hex("#B0D4F1");
             Assert.AreEqual(fog.r, noon.FogColor.r, 1e-4f);

@@ -3,6 +3,7 @@ using PirateCrew.EditorTools.SceneKits;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering;
 using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
+using PirateCrew.SceneArt;
 using PirateCrew.SceneArt.CloudSea;
 using UnityEditor;
 using UnityEngine;
@@ -29,7 +30,7 @@ namespace PirateCrew.EditorTools
     ///   ① <c>tools/blender/scene/cloudsea/assemble_cloudsea.py</c> 出库的
     ///      <c>Assets/Art/Models/SceneKit/CloudWalk.fbx</c>（内嵌材质名 = style_tokens.py 的
     ///      <c>Cloud_*</c> 段）；② <c>PirateCrew.SceneArt.CloudSea</c> 命名空间下的运行时组件
-    ///      CloudSeaWater / CloudSeaWeather / CloudSeaLife / CloudSeaSunShadow（本文件直接
+    ///      CloudSeaWater / CloudSeaWeather / CloudSeaLife / SceneSunShadow（本文件直接
     ///      <c>AddComponent</c> 引用，不走反射）。
     ///
     /// 【着色路线（判据在 <see cref="CloudSeaMaterialRoute"/>，落 <see cref="MaterialFolder"/>）】
@@ -608,7 +609,7 @@ namespace PirateCrew.EditorTools
             stats.ComponentsAdded += EnsureComponent<CloudSeaWater>(root);
             stats.ComponentsAdded += EnsureComponent<CloudSeaWeather>(root);
             stats.ComponentsAdded += EnsureComponent<CloudSeaLife>(root);
-            stats.ComponentsAdded += EnsureComponent<CloudSeaSunShadow>(root);
+            stats.ComponentsAdded += EnsureComponent<SceneSunShadow>(root);
 
             BakeBedGrid(root, problems);
             SetBubbleShadows(root);

@@ -302,18 +302,15 @@ namespace PirateCrew.EditorTools
         {
             var sunGo = new GameObject("PixelartSun");
             sunGo.transform.SetParent(parent);
-            // 光照取值是**装配契约常量**（运行时侧 PixelartSceneContract 单一真源）：
-            // 契约测试按它比对场景序列化值，别在这里另写一份字面量。
-            sunGo.transform.rotation = Quaternion.Euler(PixelartSceneContract.SunEulerDegrees);
+            // 光照取值只有 <see cref="SceneSunProfile"/> 一份（颜色/强度/姿态与战斗关同源）。
+            // 像素场景与战斗关共用同一份主光契约，别在这里另写一份字面量。
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = PixelartSceneContract.SunColor;
-            sun.intensity = 1.1f;
+            SceneSunProfile.ApplyBase(sun);
             // 大平面自遮挡用偏置压：normalBias 抬一点最有效（沿法线推采样点，平铺面不再自吃）。
-            sun.shadows = castShadows ? LightShadows.Hard : LightShadows.None;
-            sun.shadowStrength = 0.65f;
-            sun.shadowBias = 0.06f;
-            sun.shadowNormalBias = 0.65f;
+            // 投影模式由调用方定，强度沿用默认 0.65；偏置是本路径的大平面口径（0.06/0.65）。
+            SceneSunProfile.ApplyShadows(sun, castShadows ? LightShadows.Hard : LightShadows.None,
+                SceneSunProfile.ShadowStrength, 0.06f, 0.65f);
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = AmbientMode.Flat;

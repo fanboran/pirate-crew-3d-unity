@@ -1,5 +1,6 @@
 using PirateCrew.Battle;
 using PirateCrew.CrewProbe;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -202,22 +203,19 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 主光 + 环境：数值取**运行时**正午档（AmbientTimeOfDayCatalog.Noon），不是
-        /// PixelartSceneContract 的烘焙档。战斗开场 AmbientDirector 会用前者覆写后者，
-        /// 探针要复刻的是玩家实际看到的画面。
+        /// 主光 + 环境：主光取 <see cref="SceneSunProfile"/>（战斗关的工厂默认档——白光 / 1.1 /
+        /// 无影 / Euler(58,140,0)）。战斗场景的 AmbientDirector 没有开 applyPresetOnStart，
+        /// 正午档只在主动切档时应用，探针要复刻的是玩家在战斗里实际看到的默认光。
         /// </summary>
         static Light CreateBattleMatchedSun(Transform parent)
         {
             var sunGo = new GameObject("ProbeSun");
             sunGo.transform.SetParent(parent.transform);
-            sunGo.transform.rotation = Quaternion.Euler(48f, 140f, 0f);
 
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = PixelartStageKit.Hex("FFF4E0");
-            sun.intensity = 1.55f;
-            sun.shadows = LightShadows.None;
-            RenderSettings.sun = sun;
+            SceneSunProfile.Apply(sun);
+            SceneSunProfile.RegisterSun(sun);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.235f, 0.222f, 0.205f);

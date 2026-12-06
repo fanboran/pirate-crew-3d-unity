@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using PirateCrew.Ambient;
+using PirateCrew.Rendering;
 
 namespace PirateCrew.EditorTools
 {
@@ -432,12 +433,13 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 主方向光：白光 / 强度 1.1 / 无阴影，姿态与像素化试点场景同一份光
-        /// （四元数取自 PixelartCloud.unity 的 Directional Light，方向 ≈ 仰角 50°、从场景北侧来）。
+        /// 主方向光：白光 / 强度 1.1 / 无阴影 / Euler(58,140,0)，姿态与像素化试点场景同一份光。
+        /// 具体值只有 <see cref="SceneSunProfile"/> 一份（颜色/强度/姿态/默认阴影四件全由它写），
+        /// 预制体烘焙与运行时守卫都读同一处，不允许在本文件另写字面量。
         ///
         /// 【与 AmbientDirector 的关系】战斗场景装配时把 AmbientDirector 的
         /// <c>applyPresetOnStart</c> 关掉（见 <see cref="BattleSceneSetup"/>），主光不会被时段预设写回；
-        /// 若在别处启用预设覆写，改这里的角度/强度需同步改预设，否则一开局就会被不一致的值覆盖。
+        /// 若在别处启用预设覆写，那是另一档有意覆盖，改这里的默认值不影响预设。
         /// </summary>
         public static Light CreateDirectionalLight()
         {
@@ -445,14 +447,7 @@ namespace PirateCrew.EditorTools
             Undo.RegisterCreatedObjectUndo(go, "创建主方向光");
             var light = go.GetComponent<Light>();
             light.type = LightType.Directional;
-            // 【对齐像素化试点场景（"完全复刻调试关观感"）】白光 / 1.1 / 无阴影 / 同一方向四元数——
-            // 战斗关与调试关**同一份光**。四元数取自 PixelartCloud.unity 的 Directional Light
-            // （方向 ≈ 仰角 50°、从场景北侧来）。
-            light.color = new Color(1f, 1f, 1f, 1f);
-            light.intensity = 1.1f;
-            light.shadows = LightShadows.None;
-            light.shadowStrength = 0.65f;
-            go.transform.rotation = new Quaternion(0.16581465f, 0.8218737f, -0.455572f, 0.29913756f);
+            SceneSunProfile.Apply(light);
             return light;
         }
 

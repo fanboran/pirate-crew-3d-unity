@@ -495,16 +495,12 @@ namespace PirateCrew.AssetInspect
             {
                 // 开投影同步切小物件口径的 bias：装配默认 0.06/0.65 是 160m 大平面压自遮挡的
                 // 口径，对单人高的件会把影子沿法线推淡到不可辨（CharCamDebugController 同款教训）。
+                // 阴影写入统一走 SceneSunProfile（强度保持本场当前值）。
                 if (sunShadowsOn)
-                {
-                    sunLight.shadows = LightShadows.Hard;
-                    sunLight.shadowBias = 0.02f;
-                    sunLight.shadowNormalBias = 0.05f;
-                }
+                    SceneSunProfile.ApplyShadows(sunLight, LightShadows.Hard, sunLight.shadowStrength,
+                        0.02f, 0.05f);
                 else
-                {
-                    sunLight.shadows = LightShadows.None;
-                }
+                    SceneSunProfile.ApplyShadows(sunLight, LightShadows.None, sunLight.shadowStrength);
             }
 
             if (_urpModeActive)
