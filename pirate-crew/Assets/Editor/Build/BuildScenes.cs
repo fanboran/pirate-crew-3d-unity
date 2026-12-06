@@ -108,7 +108,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         };
 
         /// <summary>
-        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示、水体实验、几何/角色探针、
+        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示、水体实验、海报摄影、几何/角色探针、
         /// 宝石出图与宝石板/金币岛展示场）。运行时没有任何入口会切过去，所以它们进开发集、
         /// 不进发行包，<see cref="Validate"/> 也不要求它们出现在发行集里。
         /// </summary>
@@ -116,6 +116,7 @@ namespace PirateCrew.EditorTools.BuildSystem
         {
             SceneNames.UIShowcase,
             SceneNames.WaterLab,
+            SceneNames.PosterStudio,
             SceneNames.GeometryProbe,
             SceneNames.PixelartCrewProbe,
             SceneNames.GemAtelierShowcase,
