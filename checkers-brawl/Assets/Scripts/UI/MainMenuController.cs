@@ -11,6 +11,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using CheckersBrawl.Data.Levels;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI
 {
@@ -46,10 +48,10 @@ namespace CheckersBrawl.UI
         [SerializeField] Button settingsBackButton;
         [SerializeField] Button settingsCloseButton;
         [SerializeField] Button settingsRestoreButton;
-        [SerializeField] Stick.SketchSlider masterVolumeSlider;
-        [SerializeField] Stick.SketchSlider sfxVolumeSlider;
-        [SerializeField] Stick.SketchSlider musicVolumeSlider;
-        [SerializeField] Stick.SketchSlider ambientVolumeSlider;
+        [SerializeField] Stick.Controls.SketchSlider masterVolumeSlider;
+        [SerializeField] Stick.Controls.SketchSlider sfxVolumeSlider;
+        [SerializeField] Stick.Controls.SketchSlider musicVolumeSlider;
+        [SerializeField] Stick.Controls.SketchSlider ambientVolumeSlider;
         [SerializeField] Button qualityHighButton;
         [SerializeField] Button qualitySmoothButton;
         [SerializeField] Button fullscreenOnButton;
@@ -574,7 +576,7 @@ namespace CheckersBrawl.UI
         /// <summary>接线一条音量滑条：源口径整数 0..100，
         /// 回调里折回 0..1 归一音量喂 AudioService。ValueChanged 只在用户操作时发
         /// （程序设值走 <see cref="SetSliderNoNotify"/>）。</summary>
-        void WireVolumeSlider(Stick.SketchSlider slider, AudioCategory category)
+        void WireVolumeSlider(Stick.Controls.SketchSlider slider, AudioCategory category)
         {
             if (slider == null)
                 return;
@@ -826,7 +828,7 @@ namespace CheckersBrawl.UI
                 ? VideoSettingsService.Instance.ResolutionHeight : _currentResolutionChoice.Height;
             if (VideoSettingsService.Instance != null)
                 _currentResolutionChoice = (width, height);
-            if (resolutionButton != null && resolutionButton is Stick.SketchButton sketch
+            if (resolutionButton != null && resolutionButton is Stick.Controls.SketchButton sketch
                 && sketch.Label != null)
             {
                 sketch.Label.text = width > 0 && height > 0
@@ -837,7 +839,7 @@ namespace CheckersBrawl.UI
 
         /// <summary>编程改值走静默通道：SketchSlider 的 Value01 setter 内部是源 setValue
         /// 语义（不发 Change 信号），不会把「刷新」误当成一次用户输入。</summary>
-        static void SetSliderNoNotify(Stick.SketchSlider slider, float value)
+        static void SetSliderNoNotify(Stick.Controls.SketchSlider slider, float value)
         {
             if (slider == null)
                 return;
@@ -846,7 +848,7 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>
-        /// 选项块选中态。**theme buttonset_item**（<see cref="Stick.SketchButtonSet"/>）：当前值换 hot 件——
+        /// 选项块选中态。**theme buttonset_item**（<see cref="Stick.Controls.SketchButtonSet"/>）：当前值换 hot 件——
         /// 更亮面 + 底边下沉的**无彩色**件（theme <c>state="selected"</c> 的映射，语义见控件类注释）。
         /// 画质/窗口模式两组选项一律出 SketchButtonSet
         /// （MenuUiBuilder.BuildSettingsRow），不走 tone Plate 选项钮。
@@ -856,7 +858,7 @@ namespace CheckersBrawl.UI
             if (chip == null)
                 return;
 
-            if (chip is Stick.SketchButtonSet set)
+            if (chip is Stick.Controls.SketchButtonSet set)
                 set.Active = selected;   // theme buttonset_item：当前值换 hot 件（无彩色）
         }
 

@@ -7,9 +7,10 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using CheckersBrawl.EditorTools.Art;
-using Tone = CheckersBrawl.UI.PixelTone;
-using Piece = CheckersBrawl.UI.PixelPiece;
-using State = CheckersBrawl.UI.PixelState;
+using Tone = CheckersBrawl.UI.Skin.PixelTone;
+using Piece = CheckersBrawl.UI.Skin.PixelPiece;
+using State = CheckersBrawl.UI.Skin.PixelState;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {
@@ -28,10 +29,10 @@ namespace CheckersBrawl.EditorTools
         {
             EnsureFolder("Assets/Resources/UI");
 
-            var asset = AssetDatabase.LoadAssetAtPath<CheckersBrawl.UI.PixelSkinAsset>(AtlasAssetPath);
+            var asset = AssetDatabase.LoadAssetAtPath<CheckersBrawl.UI.Skin.PixelSkinAsset>(AtlasAssetPath);
             if (asset == null)
             {
-                asset = ScriptableObject.CreateInstance<CheckersBrawl.UI.PixelSkinAsset>();
+                asset = ScriptableObject.CreateInstance<CheckersBrawl.UI.Skin.PixelSkinAsset>();
                 AssetDatabase.CreateAsset(asset, AtlasAssetPath);
             }
 
@@ -130,7 +131,7 @@ namespace CheckersBrawl.EditorTools
         /// <summary>图集资产判据：数组长度对齐网格约定、无空槽（空槽 = 烘焙漏件或名字对不上）。</summary>
         static void VerifyAtlas(List<string> problems)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<CheckersBrawl.UI.PixelSkinAsset>(AtlasAssetPath);
+            var asset = AssetDatabase.LoadAssetAtPath<CheckersBrawl.UI.Skin.PixelSkinAsset>(AtlasAssetPath);
             if (asset == null)
             {
                 problems.Add("图集资产缺失：" + AtlasAssetPath + "（GenerateAtlas 应在烘焙后跑）。");

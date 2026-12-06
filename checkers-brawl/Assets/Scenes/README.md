@@ -194,7 +194,7 @@ P="F:/VSCode/pirate-crew-3d-unity/checkers-brawl"
 + **场景**一组（Build Settings 里登记、除五个外壳场景外的全部场景，点行 = 直接切场景）。
 
 - 清单不另维护名单：场景行来自 `SceneUtility.GetScenePathByBuildIndex` 遍历登记表；分组、命名、
-  排除规则在 `Scripts/UI/Debug/DebugSceneCatalog.cs`（纯 C#，契约测试 `DebugSceneCatalogTests`）。
+  排除规则在 `Scripts/UI/DebugUi/DebugSceneCatalog.cs`（纯 C#，契约测试 `DebugSceneCatalogTests`）。
   新场景登记进 `Editor/Build/BuildScenes.cs` 就出现在清单里，不用改 UI。
 - 五个外壳场景（Bootstrapper / MainMenu / Battle / CrewManagement / LevelSelect）不进清单：
   它们是流程节点不是可跳目的地（Battle 要带待战关卡）。

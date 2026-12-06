@@ -1,3 +1,5 @@
+using CheckersBrawl.Events;
+
 namespace CheckersBrawl.Core
 {
     /// <summary>

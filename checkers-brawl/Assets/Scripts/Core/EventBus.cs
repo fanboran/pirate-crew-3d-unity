@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using CheckersBrawl.Events;
+using Event = CheckersBrawl.Events.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
 
 namespace CheckersBrawl.Core
 {

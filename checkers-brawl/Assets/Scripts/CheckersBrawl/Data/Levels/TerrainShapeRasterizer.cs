@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 岛形地形 → 采样高度数组的**唯一栅格化器**（纯 C#，无头验证台可断言）。

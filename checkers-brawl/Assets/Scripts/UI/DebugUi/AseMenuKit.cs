@@ -5,6 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 using CheckersBrawl.UI.Controls;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI.DebugUi
 {

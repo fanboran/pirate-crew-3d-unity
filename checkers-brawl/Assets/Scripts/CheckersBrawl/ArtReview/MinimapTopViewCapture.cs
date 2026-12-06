@@ -11,6 +11,7 @@ using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.SceneArt;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.ArtReview
 {

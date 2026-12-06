@@ -1,9 +1,9 @@
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// **Aseprite dark 直切件陈列廊（实机）**：theme.xml &lt;parts&gt; **全表**部件的运行时展示页

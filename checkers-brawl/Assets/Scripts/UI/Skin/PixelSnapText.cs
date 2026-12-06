@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// TMP 文字顶点像素对齐（BaseMeshEffect）：TMP 排版是浮点的（行高/基线/居中除法），

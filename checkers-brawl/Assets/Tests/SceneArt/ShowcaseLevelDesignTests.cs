@@ -3,6 +3,8 @@ using NUnit.Framework;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Data;
 using UnityEngine;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.SceneArt.Tests
 {

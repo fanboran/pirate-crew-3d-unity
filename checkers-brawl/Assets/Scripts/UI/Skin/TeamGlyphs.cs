@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// 队伍形状标记（色盲冗余）：红队 = 三角、蓝队 = 圆。

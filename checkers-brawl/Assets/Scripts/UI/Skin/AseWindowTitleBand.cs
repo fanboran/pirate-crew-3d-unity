@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>窗体实际内容顶的载体（挂在窗根上；无此组件 = 原生 17 口径）。
     /// 标题字大时带装不下（**溢出可以接受**），但内容起点必须随字高

@@ -3,7 +3,8 @@
 
 using System;
 using UnityEngine;
-using Tone = CheckersBrawl.UI.PixelTone;
+using Tone = CheckersBrawl.UI.Skin.PixelTone;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {
@@ -18,7 +19,7 @@ namespace CheckersBrawl.EditorTools
         /// 模板/几何落盘不乘任何倍率；本常量只表达画布密度语义（CanvasScaler scaleFactor，
         /// 画布 = 屏幕 ÷ <see cref="Unit"/>）与评审图放大倍率。Aseprite 直切件天然 1:1。
         /// </summary>
-        public const int Unit = CheckersBrawl.UI.PixelSkin.Unit;
+        public const int Unit = CheckersBrawl.UI.Skin.PixelSkin.Unit;
 
         /// <summary>Track / Tab / 投影网格贴图边长（px，×1 后 = 设计格数）。只影响"最小可渲染尺寸"。</summary>
         public const int PlateSize = 18;

@@ -12,6 +12,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.EditorTools
 {

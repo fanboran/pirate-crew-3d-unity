@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// 统一 UI 控件工厂（Beveled Pixel 皮肤的唯一构建入口）。
@@ -157,7 +157,7 @@ namespace CheckersBrawl.UI
         /// 文字运行期会变的按钮请另走 HStack(controlWidths) 流式（内层横排组随文字收放）。</summary>
         public static void FitToLabel(Button button, float height)
         {
-            TMPro.TextMeshProUGUI label = Stick.SketchButton.LabelOf(button);
+            TMPro.TextMeshProUGUI label = Stick.Controls.SketchButton.LabelOf(button);
             if (label == null)
                 return;
             float width = Mathf.Max(2f * UiSkin.Font.Body,
@@ -176,7 +176,7 @@ namespace CheckersBrawl.UI
         /// <summary>宽高全贴合：高 = 标签真实行高 + 上下各半 <see cref="UiSkin.Px.ButtonPadX"/>。</summary>
         public static void FitToLabel(Button button)
         {
-            TMPro.TextMeshProUGUI label = Stick.SketchButton.LabelOf(button);
+            TMPro.TextMeshProUGUI label = Stick.Controls.SketchButton.LabelOf(button);
             if (label == null)
                 return;
             float height = Mathf.Max(UiSkin.Px.Button,

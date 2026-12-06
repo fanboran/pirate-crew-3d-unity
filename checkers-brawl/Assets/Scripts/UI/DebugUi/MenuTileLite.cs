@@ -1,5 +1,5 @@
 using System.Collections;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;

@@ -8,6 +8,7 @@ using CheckersBrawl.Data;
 using CheckersBrawl.SceneArt;
 using UnityEngine;
 using UnityEngine.TestTools;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Tests
 {

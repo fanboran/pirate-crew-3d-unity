@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI.Controls
 {

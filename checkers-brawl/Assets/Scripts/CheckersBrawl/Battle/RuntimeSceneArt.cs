@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using CheckersBrawl.Data;
 using CheckersBrawl.SceneArt;
 using UnityEngine;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle
 {

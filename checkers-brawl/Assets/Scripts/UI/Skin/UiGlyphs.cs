@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// 符号图标库（代码平涂绘制，tintable：白形 + 0.16 深灰细边，<c>Image.color</c> 染色）。

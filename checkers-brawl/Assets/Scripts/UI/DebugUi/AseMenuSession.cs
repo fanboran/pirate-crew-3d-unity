@@ -7,6 +7,7 @@ using UnityEngine.UI;
 using static CheckersBrawl.UI.DebugUi.AseMenuKit;
 
 using CheckersBrawl.UI.Controls;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI.DebugUi
 {

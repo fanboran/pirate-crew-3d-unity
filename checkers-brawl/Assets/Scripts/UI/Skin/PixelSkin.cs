@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using CheckersBrawl.Rendering.Pixelart;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>色身份：一条同色相的明暗阶梯。容器/按钮/条状件全部由这 7 条 tone 派生。</summary>
     public enum PixelTone

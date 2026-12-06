@@ -5,6 +5,7 @@ using CheckersBrawl.Data;
 using CheckersBrawl.SceneArt;
 using UnityEditor;
 using UnityEngine;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.EditorTools
 {

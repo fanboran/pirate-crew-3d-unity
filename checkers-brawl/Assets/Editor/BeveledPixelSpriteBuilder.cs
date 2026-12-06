@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using CheckersBrawl.EditorTools.Art;
-using Tone = CheckersBrawl.UI.PixelTone;
+using Tone = CheckersBrawl.UI.Skin.PixelTone;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.EditorTools
 {

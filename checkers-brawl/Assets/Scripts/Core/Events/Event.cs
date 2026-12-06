@@ -1,6 +1,7 @@
 using System;
+using CheckersBrawl.Core;
 
-namespace CheckersBrawl.Core
+namespace CheckersBrawl.Events
 {
     /// <summary>
     /// 无载荷事件的类型化频道（<see cref="EventBus"/> 建议A内核：事件键从裸 <c>string</c> 升级为类型实例）。

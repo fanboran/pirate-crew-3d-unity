@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// 位图字体动态图集的 Point 过滤纠偏件：TMP 动态图集新增字形页时会把新贴图重置成

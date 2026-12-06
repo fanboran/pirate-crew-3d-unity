@@ -1,13 +1,13 @@
 using CheckersBrawl.Core;
 using CheckersBrawl.UI.DebugUi;
-using CheckersBrawl.UI.Stick;
+using CheckersBrawl.UI.Stick.Controls;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 using CheckersBrawl.UI.Controls;
 
-namespace CheckersBrawl.UI
+namespace CheckersBrawl.UI.Skin
 {
     /// <summary>
     /// 组件展示**实机调试窗口**的场景引导（<c>Assets/Scenes/Game/UIShowcase.unity</c> 唯一职责）：

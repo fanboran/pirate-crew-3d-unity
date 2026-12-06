@@ -1,6 +1,8 @@
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using UnityEngine;
+using CheckersBrawl.Events;
+using Event = CheckersBrawl.Events.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
 
 namespace CheckersBrawl.Battle
 {
@@ -51,7 +53,7 @@ namespace CheckersBrawl.Battle
         public static readonly Event<Transform> CameraFocusRequested = new();
 
         /// <summary>请求战斗相机平滑居中到「选中单位 &gt; 当前回合行动单位」（无载荷；HUD「居中」按钮）。</summary>
-        public static readonly CheckersBrawl.Core.Event CameraCenterRequested = new();
+        public static readonly Event CameraCenterRequested = new();
 
         /// <summary>投掷/发射释放（载荷 float：初速 m/s，米制口径）。</summary>
         public static readonly Event<float> ShotReleased = new();

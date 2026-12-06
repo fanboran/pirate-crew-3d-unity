@@ -6,6 +6,7 @@ using NUnit.Framework;
 using CheckersBrawl.Audio;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
+using CheckersBrawl.Events;
 
 namespace CheckersBrawl.Tests.Audio
 {

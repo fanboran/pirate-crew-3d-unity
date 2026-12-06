@@ -1,8 +1,9 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// Aseprite theme <c>buttonset_item_text_top_icon_bottom</c> 变体（New Sprite 对话框的

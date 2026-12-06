@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace CheckersBrawl.Data
+namespace CheckersBrawl.Data.Levels
 {
     /// <summary>
     /// 关卡资产的**唯一加载清单**：Unity 侧靠它把全部关卡资产带进构建包。

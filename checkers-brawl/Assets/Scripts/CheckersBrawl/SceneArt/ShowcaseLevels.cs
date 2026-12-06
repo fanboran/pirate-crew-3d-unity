@@ -3,6 +3,8 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Data;
 using UnityEngine;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.SceneArt
 {

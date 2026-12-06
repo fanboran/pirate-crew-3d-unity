@@ -4,6 +4,7 @@ using NUnit.Framework;
 using CheckersBrawl.Data;
 using UnityEditor;
 using UnityEngine;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Tests
 {

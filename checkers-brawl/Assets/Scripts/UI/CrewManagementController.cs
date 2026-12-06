@@ -4,6 +4,7 @@ using CheckersBrawl.CrewManagement;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.UI
 {

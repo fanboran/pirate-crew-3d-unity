@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using CheckersBrawl.UI;
 using UnityEngine;
+using CheckersBrawl.UI.Skin;
 
 namespace CheckersBrawl.Tests.UI
 {

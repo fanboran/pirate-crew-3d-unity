@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.UI.DebugUi
 {

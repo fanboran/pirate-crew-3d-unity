@@ -4,8 +4,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using CheckersBrawl.UI.Skin;
 
-namespace CheckersBrawl.UI.Stick
+namespace CheckersBrawl.UI.Stick.Controls
 {
     /// <summary>
     /// Aseprite 滑条控件（theme <c>&lt;style id="slider"&gt;</c>，theme.xml:1053-1058）的逐函数移植。

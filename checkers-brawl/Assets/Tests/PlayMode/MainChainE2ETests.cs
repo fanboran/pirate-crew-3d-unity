@@ -10,6 +10,7 @@ using CheckersBrawl.Data;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Tests
 {
