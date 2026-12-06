@@ -4,9 +4,13 @@
 // 三个 renderer 共用单位立方体 mesh（sa0 pid378，底面 y=0，16 顶点 24 索引），
 // 视觉分化全部来自 Cull/clip——本 shader 保持该结构，材质勾选一个模式即对应原作
 // 一个物体：
-//   [Toggle] _REPLICA_MODE_BACK          → Lit/BordersBack     pass0（Cull Front）
-//   [Toggle] _REPLICA_MODE_FRONTGROUND   → BordersGroundFront  pass0（Cull Back）
-//   [Toggle] _REPLICA_MODE_FRONTWATER    → BordersWaterFront   pass0（Cull Back ZWrite Off）
+//   [Toggle] _REPLICA_MODE_BACK          → Lit/BordersBack     pass "Back"（Cull Front）
+//   [Toggle] _REPLICA_MODE_FRONTGROUND   → BordersGroundFront  pass "FrontGround"（Cull Back）
+//   [Toggle] _REPLICA_MODE_FRONTWATER    → BordersWaterFront   pass "FrontWater"（Cull Back ZWrite Off）
+//   三个绘制 pass 必须各用**互不相同**的 LightMode（URP 前向对每个槽只取第一个
+//   匹配的 pass；三个同标 UniversalForward 时只有 "Back" 会执行，另两个模式的材质
+//   整片出空）。三种标签都在 URP14 前向槽内：UniversalForward / SRPDefaultUnlit /
+//   UniversalForwardOnly（DrawObjectsPass 同时收三者），未启用的模式靠 clip(-1) 出空。
 //   [Enum(Back,1,FrontGround,2,FrontWater,3)] _Mode 为脚本侧下拉（装配器按它
 //   EnableKeyword；材质面板直接勾 Toggle 亦可，二者等价）。
 //
@@ -186,7 +190,7 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         ENDHLSL
 
         // ================================================================
-        // pass0：Lit/BordersBack（pid581，structure.json：仅此一 pass，
+        // pass "Back"：Lit/BordersBack（pid581，structure.json：仅此一 pass，
         // Cull Front / ZWrite On / ZTest LEqual）。PS @2478（60 指令，全变体）。
         // ================================================================
         Pass
@@ -229,13 +233,14 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         }
 
         // ================================================================
-        // pass0：Lit/BordersGroundFront（pid584，Cull Back / ZWrite On）。
-        // PS @3890（101 指令，全变体）。
+        // pass "FrontGround"：Lit/BordersGroundFront（pid584，Cull Back / ZWrite On）。
+        // PS @3890（101 指令，全变体）。LightMode 用 SRPDefaultUnlit：与 Back 的
+        // UniversalForward 分槽，URP 前向才会执行本 pass。
         // ================================================================
         Pass
         {
             Name "FrontGround"
-            Tags { "LightMode" = "UniversalForward" }
+            Tags { "LightMode" = "SRPDefaultUnlit" }
             Cull Back
             ZWrite On
 
@@ -291,13 +296,15 @@ Shader "PirateCrew/WaterLab/ReplicaBorders"
         }
 
         // ================================================================
-        // pass0：Lit/BordersWaterFront（pid577，Cull Back / ZWrite **Off**）。
-        // PS @3970（78 指令，全变体）。
+        // pass "FrontWater"：Lit/BordersWaterFront（pid577，Cull Back / ZWrite **Off**）。
+        // PS @3970（78 指令，全变体）。LightMode 用 UniversalForwardOnly：三槽各占
+        // 一个，URP 前向执行；本 pass 读 _CameraOpaqueTexture / _CameraDepthTexture，
+        // 只在 URP 前向渲染器下正确。
         // ================================================================
         Pass
         {
             Name "FrontWater"
-            Tags { "LightMode" = "UniversalForward" }
+            Tags { "LightMode" = "UniversalForwardOnly" }
             Cull Back
             ZWrite Off
 
