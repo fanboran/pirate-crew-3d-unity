@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PirateCrew.Rendering;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -24,15 +25,15 @@ namespace PirateCrew.EditorTools
             EnsureFolder(SettingsFolder, "Settings");
             EnsureFolder(UrpFolder, "URP");
 
-            // 高画质档：HDR 关 + MSAA 关（等距像素卡通口径：MSAA 的平滑边经像素化降采成脏边）+ 更远阴影
+            // 高画质档：HDR 关 + MSAA 关（等距像素卡通口径：MSAA 的平滑边经像素化降采成脏边）
             var balancedRenderer = CreateOrLoadRendererData("PC_Balanced_Renderer");
             var balanced = CreateOrLoadPipelineAsset("PC_Balanced_URPAsset", balancedRenderer);
-            Tune(balanced, hdr: false, msaaSampleCount: 0, shadowDistance: 50f, cascadeCount: 4);
+            Tune(balanced, hdr: false, msaaSampleCount: 0);
 
-            // 低画质档：HDR 关 + MSAA 关 + 近阴影
+            // 低画质档：HDR 关 + MSAA 关；阴影预算与 Balanced 同源（单级级联 / 60 m / 2048）
             var performantRenderer = CreateOrLoadRendererData("PC_Performant_Renderer");
             var performant = CreateOrLoadPipelineAsset("PC_Performant_URPAsset", performantRenderer);
-            Tune(performant, hdr: false, msaaSampleCount: 0, shadowDistance: 25f, cascadeCount: 2);
+            Tune(performant, hdr: false, msaaSampleCount: 0);
 
             // 工程默认走 Balanced；低画质档再单独覆盖为 Performant
             GraphicsSettings.defaultRenderPipeline = balanced;
@@ -49,13 +50,14 @@ namespace PirateCrew.EditorTools
                 + "；QualitySettings 映射 Very Low/Low/Medium -> PC_Performant_URPAsset，High/Very High/Ultra -> PC_Balanced_URPAsset。");
         }
 
-        static void Tune(UniversalRenderPipelineAsset asset, bool hdr, int msaaSampleCount, float shadowDistance, int cascadeCount)
+        static void Tune(UniversalRenderPipelineAsset asset, bool hdr, int msaaSampleCount)
         {
             asset.supportsHDR = hdr;
             asset.msaaSampleCount = msaaSampleCount;
             asset.renderScale = 1.0f;
-            asset.shadowDistance = shadowDistance;
-            asset.shadowCascadeCount = cascadeCount;
+            // 主光阴影预算只认 SceneShadowBudget（正交相机单级级联，推导见其类头）。
+            asset.shadowDistance = SceneShadowBudget.Distance;
+            asset.shadowCascadeCount = SceneShadowBudget.CascadeCount;
             EditorUtility.SetDirty(asset);
         }
 

@@ -271,3 +271,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   shadowStrength: 1
   resolveTimeoutSeconds: 10
+  targetShadows: 1

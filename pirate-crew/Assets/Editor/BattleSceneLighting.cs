@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using PirateCrew.Ambient;
+using PirateCrew.Rendering;
 
 namespace PirateCrew.EditorTools
 {
@@ -236,9 +237,14 @@ namespace PirateCrew.EditorTools
 
         /// <summary>
         /// 配置 URP Asset：打开软阴影、打开深度图、**MSAA 关**、ColorGradingMode 切 HDR，
-        /// 并强制主光阴影三件套（距离 100 / Cascade 4 / 分辨率 2048；距离按格 1→2 米放大，cascade 级数不动）。
+        /// 并强制主光阴影预算（级联数 / 阴影距离 / 分辨率 = <see cref="SceneShadowBudget"/>）。
         /// 取舍：软阴影是光影氛围的必要项；深度图是水面泡沫/浅深水的硬依赖；
-        /// 阴影三件套是植被"投影 + 受影"（PirateAmbientWind 的 ShadowCaster/ForwardLit）与单位投影的载体。
+        /// 主光阴影是植被"投影 + 受影"（PirateAmbientWind 的 ShadowCaster/ForwardLit）与单位投影的载体。
+        ///
+        /// 【主光为什么是单级级联】本作是正交相机，URP 按视深切级联会让高遮挡物与低受影物
+        /// 落到不同级、画面外缘落到所有级之外；推导与距离/分辨率取值见
+        /// <see cref="SceneShadowBudget"/> 类头。这里**强制写回**预算值（不是"只在小于某值时"），
+        /// 避免有人手改资产或重跑旧装配器后静默退回多级级联。
         ///
         /// 【MSAA = 0 是像素化裁决的硬项，不是性能取舍】
         /// 见 [渲染管线.md](../../../docs/技术/渲染/管线/渲染管线.md) §2 的红线表：
@@ -273,24 +279,20 @@ namespace PirateCrew.EditorTools
             //   → 已列入实机复核项（观感不对可回退本行）。
             asset.colorGradingMode = ColorGradingMode.HighDynamicRange;
 
-            // ---- 主光阴影三重兜底（核验美术风格指南 §4.1 的「Cascade 4 级 / 阴影距离 50 / soft」）----
-            // 【格 1→2 米】阴影距离取 100；Cascade 级数 4 不动（级数是"分几段"而非距离量）。
-            // 资产为 50 / 4 / 2048 / soft on（PC_Balanced_URPAsset.asset），这里在代码侧**强制**一遍，
-            // 避免有人手改资产或换 URP Asset 后静默退化：植被投影/受影、单位投影都依赖这套配置。
-            //   shadowDistance / shadowCascadeCount 有公共 setter；分辨率与 soft 只有 internal setter，
-            //   故分辨率走 SerializedObject 写字段 m_MainLightShadowmapResolution（与 m_SoftShadowsSupported 同法）。
-            if (asset.shadowDistance < 100f)
-                asset.shadowDistance = 100f;       // 100（格 1→2 米）：覆盖 100×34 竞技场 + 外扩（观察者常用取景）
-            if (asset.shadowCascadeCount != 4)
-                asset.shadowCascadeCount = 4;      // 近景角色脚底到远景植被都要有可用精度
+            // ---- 主光阴影预算（单源：SceneShadowBudget）----
+            // 正交相机下的级联按视深切分，遮挡/受影一错级就收不到影子；单级 + 60 m 覆盖
+            // 全场档屏顶视深（30 + 17·√3 ≈ 59.4 m）。数值推导见 SceneShadowBudget 类头。
+            // shadowDistance / shadowCascadeCount 有公共 setter；分辨率与 soft 只有 internal setter，
+            // 故分辨率走 SerializedObject 写字段 m_MainLightShadowmapResolution（与 m_SoftShadowsSupported 同法）。
+            asset.shadowDistance = SceneShadowBudget.Distance;
+            asset.shadowCascadeCount = SceneShadowBudget.CascadeCount;
 
             // supportsSoftShadows 的 setter 在 URP 14 是 internal（有意不开放），
             // 故用 SerializedObject 直接写序列化字段 m_SoftShadowsSupported（资产里确实存在该字段）。
             var so = new SerializedObject(asset);
             SetBoolField(so, "m_SoftShadowsSupported", true);
             SetIntField(so, "m_SoftShadowQuality", 2); // 2 = Medium（URP 默认软阴影质量档）
-            // 主光阴影图分辨率 2048（枚举 ShadowResolution._2048 = 2048，URP Asset API 为 internal setter）。
-            SetIntField(so, "m_MainLightShadowmapResolution", 2048);
+            SetIntField(so, "m_MainLightShadowmapResolution", SceneShadowBudget.MainLightShadowmapResolution);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorUtility.SetDirty(asset);
@@ -432,12 +434,13 @@ namespace PirateCrew.EditorTools
         }
 
         /// <summary>
-        /// 主方向光：白光 / 强度 1.1 / 无阴影，姿态与像素化试点场景同一份光
-        /// （四元数取自 PixelartCloud.unity 的 Directional Light，方向 ≈ 仰角 50°、从场景北侧来）。
+        /// 主方向光：白光 / 强度 1.1 / 无阴影 / Euler(58,140,0)，姿态与像素化试点场景同一份光。
+        /// 具体值只有 <see cref="SceneSunProfile"/> 一份（颜色/强度/姿态/默认阴影四件全由它写），
+        /// 预制体烘焙与运行时守卫都读同一处，不允许在本文件另写字面量。
         ///
         /// 【与 AmbientDirector 的关系】战斗场景装配时把 AmbientDirector 的
         /// <c>applyPresetOnStart</c> 关掉（见 <see cref="BattleSceneSetup"/>），主光不会被时段预设写回；
-        /// 若在别处启用预设覆写，改这里的角度/强度需同步改预设，否则一开局就会被不一致的值覆盖。
+        /// 若在别处启用预设覆写，那是另一档有意覆盖，改这里的默认值不影响预设。
         /// </summary>
         public static Light CreateDirectionalLight()
         {
@@ -445,14 +448,7 @@ namespace PirateCrew.EditorTools
             Undo.RegisterCreatedObjectUndo(go, "创建主方向光");
             var light = go.GetComponent<Light>();
             light.type = LightType.Directional;
-            // 【对齐像素化试点场景（"完全复刻调试关观感"）】白光 / 1.1 / 无阴影 / 同一方向四元数——
-            // 战斗关与调试关**同一份光**。四元数取自 PixelartCloud.unity 的 Directional Light
-            // （方向 ≈ 仰角 50°、从场景北侧来）。
-            light.color = new Color(1f, 1f, 1f, 1f);
-            light.intensity = 1.1f;
-            light.shadows = LightShadows.None;
-            light.shadowStrength = 0.65f;
-            go.transform.rotation = new Quaternion(0.16581465f, 0.8218737f, -0.455572f, 0.29913756f);
+            SceneSunProfile.Apply(light);
             return light;
         }
 

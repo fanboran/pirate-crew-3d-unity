@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
+using PirateCrew.SceneArt;
 using PirateCrew.SceneArt.CloudSea;
 using UnityEditor;
 using UnityEngine;
@@ -25,7 +26,7 @@ namespace PirateCrew.EditorTools
     ///   水面 / 海床材质直接复用云海材质资产：观感参数归那一侧，改水色/沙纹不必重烘本件。
     ///
     /// 【根组件】<see cref="CloudSeaWater"/>（水面高度 / 岛影波全局下发）与
-    ///   <see cref="CloudSeaSunShadow"/>（本关主光硬阴影；与云海同一套岛影口径）。
+    ///   <see cref="SceneSunShadow"/>（本关主光硬阴影；与云海同一套岛影口径）。
     ///   预制体根上挂，FBX 重导入不触碰组件层。
     ///
     /// 【入口】
@@ -175,7 +176,7 @@ namespace PirateCrew.EditorTools
                 swapped = SwapMaterials(root, crystalShader, seamShader, outlineShader, toonLit,
                     clearWater, seabed, seabedDeep, problems);
                 EnsureComponent<CloudSeaWater>(root);
-                EnsureComponent<CloudSeaSunShadow>(root);
+                EnsureComponent<SceneSunShadow>(root);
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out prefabSaved);
                 Object.DestroyImmediate(root);

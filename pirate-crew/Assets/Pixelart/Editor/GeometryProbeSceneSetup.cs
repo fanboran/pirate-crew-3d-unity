@@ -1,5 +1,6 @@
 using PirateCrew.CrewProbe;
 using PirateCrew.GeoProbe;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -97,16 +98,13 @@ namespace PirateCrew.EditorTools
             foreach (MeshRenderer renderer in turntable.GetComponentsInChildren<MeshRenderer>(true))
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
 
-            // ---------------- 光照：与角色探针同值（Battle 正午档） ----------------
+            // ---------------- 光照：与角色探针同值（战斗关工厂默认光，SceneSunProfile） ----------------
             var sunGo = new GameObject("ProbeSun");
             sunGo.transform.SetParent(root.transform);
-            sunGo.transform.rotation = Quaternion.Euler(48f, 140f, 0f);
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = PixelartStageKit.Hex("FFF4E0");
-            sun.intensity = 1.55f;
-            sun.shadows = LightShadows.None;
-            RenderSettings.sun = sun;
+            SceneSunProfile.Apply(sun);
+            SceneSunProfile.RegisterSun(sun);
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.235f, 0.222f, 0.205f);
             RenderSettings.ambientEquatorColor = new Color(0.145f, 0.132f, 0.115f);

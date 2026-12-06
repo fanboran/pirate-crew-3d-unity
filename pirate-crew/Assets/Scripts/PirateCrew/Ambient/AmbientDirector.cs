@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using PirateCrew.Core;
 using PirateCrew.Battle;
+using PirateCrew.Rendering;
 using PirateCrew.Rendering.Pixelart;
 using UnityEngine;
 
@@ -149,6 +150,15 @@ namespace PirateCrew.Ambient
         // ------------------------------------------------------------------
         // 生命周期
         // ------------------------------------------------------------------
+
+        void Awake()
+        {
+            // 场景太阳登记是主光解析链的第一环，必须在**任何**下游读取之前就位，
+            // 且不能挂在 applyPresetOnStart 下面：Battle 预制体把预设应用关了，
+            // 场景烘焙的 RenderSettings.sun 又恒为 0（主光在预制体实例里，场景文件
+            // 无法稳定持有它）。这里用接线字段无条件登记，幂等。
+            SceneSunProfile.RegisterSun(sunLight);
+        }
 
         void Start()
         {
@@ -425,14 +435,11 @@ namespace PirateCrew.Ambient
 
             if (sunLight != null)
             {
-                sunLight.color = preset.SunColor;
-                sunLight.intensity = preset.SunIntensity;
-                sunLight.transform.rotation = Quaternion.Euler(preset.SunEuler);
+                SceneSunProfile.ApplyLight(sunLight, preset.SunColor, preset.SunIntensity, preset.SunEuler);
 
-                // 登记 RenderSettings.sun：场景烘焙的 m_Sun 为空（{fileID: 0}），下游（如
-                // 相机 Rig 的主光兜底、岛影的主光解析）只能靠"找最亮平行光"兜底；
-                // 这里在应用档位时显式登记是正路（判空，未接线不覆盖场景默认）。
-                RenderSettings.sun = sunLight;
+                // 登记 RenderSettings.sun：与 Awake 的默认登记同一入口（幂等）。下游（相机 Rig 的
+                // 主光兜底、场景件的主光解析）都按这条第一环解析。
+                SceneSunProfile.RegisterSun(sunLight);
             }
             else if (!_warnedMissingSun)
             {
