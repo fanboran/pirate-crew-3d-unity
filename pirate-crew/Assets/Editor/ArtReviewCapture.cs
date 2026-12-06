@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using PirateCrew.ArtReview;
 using PirateCrew.Battle;
 using PirateCrew.Core;
 using PirateCrew.UI;

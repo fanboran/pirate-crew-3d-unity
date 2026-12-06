@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using PirateCrew.Core;
-using PirateCrew.EditorTools;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 // 类型别名：本文件多处要用试点场景的取景常量（俯角/可见米数/机位方向），
@@ -28,7 +27,7 @@ namespace PirateCrew.ArtReview
     /// 查找场景节点用的是根对象逐层按名匹配（仅本调试组件允许，运行时代码仍禁 GameObject.Find）。
     ///
     /// 【机位单一真源】<see cref="BuildShots"/> 的经典评审机位全部取自
-    /// <c>PirateCrew.EditorTools.ArtReviewShots</c>（运行时程序集；编辑器侧 ArtReviewCapture 读同一份表）。
+    /// <see cref="ArtReviewShots"/>（运行时程序集；编辑器侧 ArtReviewCapture 读同一份表）。
     /// 播放器只追加 HUD 演示与特写等本地机位，Offset / Fov / 顺序以共享表为唯一来源。
     /// </summary>
     public sealed class PlayerArtCapture : MonoBehaviour

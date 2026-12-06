@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 命名空间沿用 PirateCrew.EditorTools：编辑器侧 ArtReviewCapture.cs 在该命名空间下直接引用机位类型。
-// 本文件位于运行时程序集（PirateCrew.Gameplay），编辑器侧与播放器侧引用同一份表；
+// 共享机位表放在运行时程序集（PirateCrew.Gameplay）的 PirateCrew.ArtReview 命名空间：
+// 编辑器侧 ArtReviewCapture 与播放器侧 PlayerArtCapture 都引用这份表。
 // Assets/Editor/ArtReviewShots.cs 只保留指向本文件的入口注释。
-namespace PirateCrew.EditorTools
+namespace PirateCrew.ArtReview
 {
     /// <summary>评审机位的"对焦点"。</summary>
     public enum ArtReviewPivot
@@ -101,6 +101,8 @@ namespace PirateCrew.EditorTools
                 LookAtOffset = new Vector3(8.23f, 1.2f, 0.8f),
                 AimAtTeamSpawnMidpoint = true,
                 Fov = 60f,
+                // battle-45 看无 HUD 的场景/单位可读性，hud-fullscreen 才是 UI 档；两机位其余参数完全相同，
+                // 靠 ShowHud 区分用途。改回 true 会让两档评审图完全重复。
                 ShowHud = false,
                 Note = "复现出厂默认机位（distance 15 / pitch 45°）并抬高到 11.5 避免下缘裁人；"
                      + "瞄准两队出生区中点，让红/蓝两队都尽量入画。",
