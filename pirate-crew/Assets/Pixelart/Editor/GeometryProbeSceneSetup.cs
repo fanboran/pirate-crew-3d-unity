@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -32,8 +33,7 @@ namespace PirateCrew.EditorTools
             // 地面：单档、无抖动、无内线、不描边（背景判定与角色探针同口径：近白=背景）。
             Material ground = PixelartStageKit.EnsureMaterial("PixelartGeoProbe_Ground",
                 PixelartStageKit.Hex("D8D8D8"), 1f, outlinePixels: 0f, aaScale: 0f);
-            ground.SetFloat("_DitherStrength", 0f);
-            ground.SetFloat("_NormalEdgeLevel", 0f);
+            ground.SetFloat(MaterialProps.DitherStrength, 0f);
 
             var root = new GameObject(GeometryProbeController.SceneName);
 

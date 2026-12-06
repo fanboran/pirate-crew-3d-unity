@@ -23,6 +23,7 @@ using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
@@ -375,14 +376,14 @@ namespace PirateCrew.EditorTools
             }
             mat.shader = shader;
             // 参考库 Gold.mat / Silver.mat 原值（不做二次调色）。
-            mat.SetColor("_BaseColor", baseColor);
+            mat.SetColor(MaterialProps.BaseColor, baseColor);
             mat.SetFloat("_DiffuseDitherStrength", 0.038f);
             mat.SetFloat("_MainLightLevel", 4f);
-            mat.SetFloat("_Smoothness", 1f);
-            mat.SetFloat("_Metallic", 0.8f);
+            mat.SetFloat(MaterialProps.Smoothness, 1f);
+            mat.SetFloat(MaterialProps.Metallic, 0.8f);
             mat.SetFloat("_NormalEdgeThreshold", normalEdgeThreshold);
             mat.SetFloat("_EdgeLevel", 1f);
-            mat.SetColor("_RimLightColor", new Color(0.58431375f, 0.57727283f, 0.41176468f, 1f));
+            mat.SetColor(MaterialProps.RimLightColor, new Color(0.58431375f, 0.57727283f, 0.41176468f, 1f));
 
             Texture2D dither = AssetDatabase.LoadAssetAtPath<Texture2D>(DitherPath);
             if (dither != null)

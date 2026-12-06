@@ -6,6 +6,7 @@ using UnityEngine;
 using PirateCrew.Battle;
 using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -678,7 +679,7 @@ namespace PirateCrew.EditorTools
                     continue;
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetColor("_BaseColor", tint);
+                block.SetColor(MaterialProps.BaseColor, tint);
                 renderer.SetPropertyBlock(block);
                 tinted++;
             }

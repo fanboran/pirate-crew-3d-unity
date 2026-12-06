@@ -3,6 +3,7 @@
 
 using UnityEngine;
 using PirateCrew.WaterLab;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -298,7 +299,7 @@ namespace PirateCrew.EditorTools
         static Material MakePropMaterial(string name, Color color, Texture2D detail)
         {
             var m = LoadOrCreateMaterial(name, ShaderPathProp);
-            m.SetColor("_BaseColor", color);
+            m.SetColor(MaterialProps.BaseColor, color);
             m.SetTexture("_WaterLabDetailNormal", detail);
             m.SetFloat("_LightScale", LightScale);
             // 调试口：PC3D_WATERLAB_PROP_NOSHADOW=1 时关闭 prop 阴影采样，

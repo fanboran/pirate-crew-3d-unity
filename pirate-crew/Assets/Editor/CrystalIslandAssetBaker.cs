@@ -273,7 +273,7 @@ namespace PirateCrew.EditorTools
                     else if (source.name == OutlineMaterialName)
                         target = EnsureGemOutlineMaterial(source, outlineShader, problems);
                     else if (source.name == "Beach_Sand" || source.name == "Beach_WetSand"
-                        || source.name == "Cloud_Sand" || source.name == "Kit_WetSand")
+                        || source.name == "Cloud_Sand")
                         target = EnsureSandMaterial(source, toonLit, problems);
                     else if (source.name.StartsWith(CrystalMaterialPrefix, System.StringComparison.Ordinal))
                         target = EnsureGemBodyMaterial(renderer, i, source, crystalShader, problems);
@@ -354,7 +354,7 @@ namespace PirateCrew.EditorTools
             mat.SetFloat("_LightGain", 1.0f);
             mat.SetFloat("_TableGloss", 1.0f);
             mat.SetFloat("_SlabMode", 0f);
-            mat.SetFloat("_NoOutline", 1f);
+            mat.SetFloat(MaterialProps.NoOutline, 1f);
 
             var filter = renderer.GetComponent<MeshFilter>();
             Mesh mesh = filter != null ? filter.sharedMesh : null;
@@ -507,9 +507,9 @@ namespace PirateCrew.EditorTools
             Material mat = EnsureOpaqueMaterial(source, toonLit, problems);
             if (mat == null)
                 return null;
-            mat.SetFloat("_UseToneColors", 1f);
-            mat.SetColor("_ShadowColor", new Color(0.55f, 0.46f, 0.34f, 1f));
-            mat.SetColor("_HighlightColor", new Color(1.0f, 0.95f, 0.84f, 1f));
+            mat.SetFloat(MaterialProps.UseToneColors, 1f);
+            mat.SetColor(MaterialProps.ShadowColor, new Color(0.55f, 0.46f, 0.34f, 1f));
+            mat.SetColor(MaterialProps.HighlightColor, new Color(1.0f, 0.95f, 0.84f, 1f));
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -537,7 +537,6 @@ namespace PirateCrew.EditorTools
             }
             mat.shader = toonLit;
             PixelartMaterialFactory.Configure(mat, color, PixelartMaterialFactory.DefaultBandCount);
-            mat.SetFloat("_MainLightLevel", 4f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -563,7 +562,6 @@ namespace PirateCrew.EditorTools
             mat.shader = toonLit;
             color.a = 1f;
             PixelartMaterialFactory.Configure(mat, color, PixelartMaterialFactory.DefaultBandCount);
-            mat.SetFloat("_MainLightLevel", 4f);
             mat.SetFloat(MaterialProps.Metallic, 0.8f);
             mat.SetFloat(MaterialProps.Smoothness, 1f);
             EditorUtility.SetDirty(mat);

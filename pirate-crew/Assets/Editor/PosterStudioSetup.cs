@@ -8,6 +8,7 @@ using PirateCrew.Core;
 using PirateCrew.Rendering.Pixelart;
 using PirateCrew.Rendering.PostLine;
 using PirateCrew.SceneArt.CloudSea;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -626,10 +627,10 @@ namespace PirateCrew.EditorTools
             }
             if (mat != null)
             {
-                mat.SetColor("_BaseColor", baseColor);
-                mat.SetColor("_Color2", bright);
-                mat.SetColor("_Color3", dark);
-                mat.SetFloat("_NoOutline", 0f);
+                mat.SetColor(MaterialProps.BaseColor, baseColor);
+                mat.SetColor(MaterialProps.Color2, bright);
+                mat.SetColor(MaterialProps.Color3, dark);
+                mat.SetFloat(MaterialProps.NoOutline, 0f);
                 EditorUtility.SetDirty(mat);
                 AssetDatabase.SaveAssets();
             }
@@ -649,7 +650,7 @@ namespace PirateCrew.EditorTools
                 new Color(0.66f, 0.46f, 0.14f, 1f));
             if (mat != null)
             {
-                mat.SetFloat("_NoOutline", 1f);   // 金币太小，屏后描边会糊成一圈黑边
+                mat.SetFloat(MaterialProps.NoOutline, 1f);   // 金币太小，屏后描边会糊成一圈黑边
                 EditorUtility.SetDirty(mat);
                 AssetDatabase.SaveAssets();
             }
@@ -918,7 +919,7 @@ namespace PirateCrew.EditorTools
                 }
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetColor("_BaseColor", tint);
+                block.SetColor(MaterialProps.BaseColor, tint);
                 renderer.SetPropertyBlock(block);
             }
 
@@ -1224,7 +1225,7 @@ namespace PirateCrew.EditorTools
                 }
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
-                block.SetColor("_BaseColor", tint);
+                block.SetColor(MaterialProps.BaseColor, tint);
                 renderer.SetPropertyBlock(block);
             }
         }

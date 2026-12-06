@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -55,8 +56,7 @@ namespace PirateCrew.EditorTools
             // 地面：单档、无抖动、无内线、不描边、priority=1（可行走地面，接触线可落地面侧）。
             Material ground = PixelartStageKit.EnsureMaterial("PixelartCrewProbe_Ground",
                 PixelartStageKit.Hex("D8D8D8"), 1f, outlinePixels: 0f, aaScale: 0f);
-            ground.SetFloat("_DitherStrength", 0f);
-            ground.SetFloat("_NormalEdgeLevel", 0f);
+            ground.SetFloat(MaterialProps.DitherStrength, 0f);
 
             // 与战斗运行期派生材质同口径：战斗侧按源材质色派生像素材质，
             // albedo 取 #FF3A29 / #D4A76A，**档数继承源材质的 4**（不是试点的 3）。

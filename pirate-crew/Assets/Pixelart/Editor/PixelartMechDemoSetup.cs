@@ -5,6 +5,7 @@ using PirateCrew.Rendering.Pixelart;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using MaterialProps = PirateCrew.Rendering.RenderGlobals.MaterialProps;
 
 namespace PirateCrew.EditorTools
 {
@@ -310,7 +311,7 @@ namespace PirateCrew.EditorTools
                 mat.CopyPropertiesFromMaterial(source);
                 mat.name = name;
             }
-            mat.SetColor("_BaseColor", color);
+            mat.SetColor(MaterialProps.BaseColor, color);
             EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
             return mat;
@@ -339,7 +340,7 @@ namespace PirateCrew.EditorTools
             {
                 mat.shader = shader;
             }
-            mat.SetColor("_BaseColor", PixelartStageKit.Hex("14525E"));
+            mat.SetColor(MaterialProps.BaseColor, PixelartStageKit.Hex("14525E"));
             mat.renderQueue = 2000;
             EditorUtility.SetDirty(mat);
             return mat;
@@ -347,21 +348,21 @@ namespace PirateCrew.EditorTools
 
         static void ConfigureMechanical(Material mat, SlotDef def)
         {
-            mat.SetFloat("_UseToneColors", 1f);
-            mat.SetColor("_ShadowColor", def.Shadow);
-            mat.SetColor("_HighlightColor", def.Highlight);
-            mat.SetFloat("_Smoothness", def.Smoothness);
-            mat.SetFloat("_Metallic", def.Metallic);
-            mat.SetFloat("_SpecFacingFalloff", 0.65f);
-            mat.SetColor("_RimLightColor", RimSlots.Contains(def.Name) ? RimCool : RimOff);
-            mat.SetFloat("_CreaseMode", 2f);
-            mat.SetFloat("_NoOutline", 0f);
+            mat.SetFloat(MaterialProps.UseToneColors, 1f);
+            mat.SetColor(MaterialProps.ShadowColor, def.Shadow);
+            mat.SetColor(MaterialProps.HighlightColor, def.Highlight);
+            mat.SetFloat(MaterialProps.Smoothness, def.Smoothness);
+            mat.SetFloat(MaterialProps.Metallic, def.Metallic);
+            mat.SetFloat(MaterialProps.SpecFacingFalloff, 0.65f);
+            mat.SetColor(MaterialProps.RimLightColor, RimSlots.Contains(def.Name) ? RimCool : RimOff);
+            mat.SetFloat(MaterialProps.CreaseMode, 2f);
+            mat.SetFloat(MaterialProps.NoOutline, 0f);
             // 第一版验收口径：Bayer 0.21 / 梯度带 0.2 / 开抖动。
             // 4fd168f1 的“硬色带 + 关 Bayer”会把深灰甲板和深水底板整片抬亮，
             // 丢掉第一版的金属渐变与水面层次；这里按 c94b5ffe 的材质默认恢复。
-            mat.SetFloat("_UseDither", 1f);
-            mat.SetFloat("_DitherStrength", 0.21f);
-            mat.SetFloat("_ThresholdGradientSize", 0.2f);
+            mat.SetFloat(MaterialProps.UseDither, 1f);
+            mat.SetFloat(MaterialProps.DitherStrength, 0.21f);
+            mat.SetFloat(MaterialProps.ThresholdGradientSize, 0.2f);
             mat.renderQueue = 2000;
             EditorUtility.SetDirty(mat);
         }

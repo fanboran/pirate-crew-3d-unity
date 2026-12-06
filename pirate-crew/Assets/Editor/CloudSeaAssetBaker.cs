@@ -36,8 +36,8 @@ namespace PirateCrew.EditorTools
     ///   · Default（水上件）：<see cref="PixelartMaterialFactory"/> 的 Toon 配方直接出
     ///     <c>PostLineToonLit</c> 材质（色带 4 档、抖动 0.21、影调乘色），色取源材质
     ///     <c>_BaseColor</c>/<c>_Color</c>；
-    ///     其中 <c>Cloud_Water</c> / <c>Cloud_WaterDeep</c> / <c>Cloud_Glass</c> 是云台水洼 /
-    ///     水壁 / 玻璃的透明 shader 材质（同族 <c>CloudSeaWater</c>；连续 alpha 混合，不打色带档）；
+    ///     其中 <c>Cloud_Water</c> / <c>Cloud_Glass</c> 是云台水洼 / 玻璃的透明 shader 材质
+    ///     （同族 <c>CloudSeaWater</c>；连续 alpha 混合，不打色带档）；
     ///   · Seabed（<c>Cloud_Sea_Bed</c>）：程序沙地 + 焦散的海床 shader；
     ///   · ClearWater（<c>Cloud_Sea_Surface</c>）：清澈透明海面 shader，专用资产
     ///     <c>Cloud_WaterSurface.mat</c>；
@@ -112,7 +112,7 @@ namespace PirateCrew.EditorTools
         /// </summary>
         static readonly HashSet<string> TransparentNames = new HashSet<string>
         {
-            "Cloud_Water", "Cloud_WaterDeep", "Cloud_Glass",
+            "Cloud_Water", "Cloud_Glass",
         };
 
         /// <summary>金属件（配方之上只加金属度/光滑度；边缘光按工厂登记表，默认关）。</summary>
@@ -154,7 +154,6 @@ namespace PirateCrew.EditorTools
         static readonly Dictionary<string, float> TransparentAlphaFallback = new Dictionary<string, float>
         {
             { "Cloud_Water", 0.60f },
-            { "Cloud_WaterDeep", 0.60f },
             { "Cloud_Glass", 0.25f },
         };
 
@@ -484,8 +483,6 @@ namespace PirateCrew.EditorTools
         /// 不透明件配方：工厂 <see cref="PixelartMaterialFactory.Configure"/> 一份到底
         /// （Toon 配方 ToonRecipeFor/ApplyToonRecipe：色带 4 档 / 抖动 0.21 / 按名定影调与
         /// 描边扩展属性，材质本体 PostLineToonLit），逐物体参数只在配方之上做加法。
-        /// 显式再写 `_MainLightLevel` 与配方同值——它是兼容留档属性，资产测试靠它识别换底材质；
-        /// 本烘焙器的定值口径不随工厂默认漂移而静默变化（工厂改默认必须在这里同步裁决）。
         /// </summary>
         static void ConfigureOpaque(Material mat, string name, Color albedo, Shaders shaders)
         {
@@ -493,17 +490,12 @@ namespace PirateCrew.EditorTools
 
             albedo.a = 1f;
             PixelartMaterialFactory.Configure(mat, albedo, PixelartMaterialFactory.DefaultBandCount);
-            mat.SetFloat("_MainLightLevel", 4f);
 
-            // 【云体内部描边线（"非纯黑的内部描边线"）】法线边加成在
-            // 面转折处把色带往暗档压——线色 = 材质自身暗档（云上是蓝灰），不是墨线全局黑。
-            // PostLineToonLit 不声明这两项，写回落附加属性仅作参数留档；PostLine 的棱线
-            // 由屏后描边趟按 `_CreaseMode` 画。海床/海水不参与（平顶要干净、水是透明趟）。
+            // 【云体内部描边线（"非纯黑的内部描边线"）】云体面转折处的棱线由屏后描边趟按
+            // `_CreaseMode` 画：压暗档的线色 = 中心色 × (1 − _CreaseDarken)，取材质自身的
+            // 暗档（云上是蓝灰），不是墨线全局黑。海床/海水不参与（平顶要干净、水是透明趟）。
             if (CloudSeaPath.IsCloudBodyMaterial(name))
-            {
-                mat.SetFloat("_NormalEdgeThreshold", 0.30f);
-                mat.SetFloat("_NormalEdgeLevel", -0.6f);
-            }
+                mat.SetFloat(MaterialProps.CreaseMode, PixelartMaterialFactory.CreaseModeDarken);
 
             if (MetallicNames.Contains(name))
             {
