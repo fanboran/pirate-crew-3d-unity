@@ -59,10 +59,10 @@ namespace PirateCrew.EditorTools
         public const float PipSize = 6f;
         public const float PipGap = 2f;
 
-        /// <summary>回合徽章中心**距屏顶**的像素：世界图初始高 102，徽章中心再让 10 格缝 → 110；
+        /// <summary>回合徽章中心**距屏顶**的像素：小地图窗顶距屏顶 4 + 初始高 102 + 10 格缝 → 116；
         /// 小地图按关卡变高时由 <c>BattleHud.ShiftTopBand</c> 运行时整体下移。
         /// 回合提示盘接其下 2 格。</summary>
-        public const float TurnBadgeFromTop = 110f;
+        public const float TurnBadgeFromTop = 116f;
 
         /// <summary>回合徽章 = theme button_selected 金面钮（16×16 = 该件原生高 4+6+6，1:1 无拉伸；
         /// 数字 Tiny 8px 落在金面字区内——12 格档数字压描边穿模，故用 Tiny）。</summary>
