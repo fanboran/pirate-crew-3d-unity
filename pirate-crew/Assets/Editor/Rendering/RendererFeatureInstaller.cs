@@ -235,4 +235,38 @@ namespace PirateCrew.EditorTools
             }
         }
     }
+
+    /// <summary>
+    /// 发行渲染器写入闸：实验/调试特性落进 <c>PC_Balanced_Renderer</c> /
+    /// <c>PC_Performant_Renderer</c> 前必须过这里。
+    ///
+    /// 【为什么默认拒绝】这两张渲染器随发行包走，挂在它们身上的 Feature 会整体进包；
+    /// 此前 WaterLab 的 GI / 折射 / rt0 dump 就因此混进发行资产。装配脚本重跑时
+    /// 默认拒绝写入，只打提示，不改资产；确认要做实验室装配（出图、复刻验证）时，
+    /// 显式设环境变量 <see cref="EnvVar"/>=1 再重跑。
+    /// </summary>
+    public static class ReleaseRendererFeatureGate
+    {
+        /// <summary>实验室装配的显式开关（值必须为 "1"）。用途：允许把实验特性写进发行渲染器。</summary>
+        public const string EnvVar = "PC3D_ALLOW_RELEASE_RENDERER_FEATURES";
+
+        /// <summary>
+        /// 写前询问：开关打开则打印目标资产路径并放行；否则打印拒绝原因与开启方法。
+        /// 调用方必须在任何 <c>Ensure</c> / <c>Add</c> / 字段回填之前调用。
+        /// </summary>
+        public static bool AllowWrite(string assetPath, string featureName)
+        {
+            if (Environment.GetEnvironmentVariable(EnvVar) == "1")
+            {
+                Debug.Log("[渲染特性闸] 放行 " + featureName + " 写入发行渲染器：" + assetPath
+                    + "（" + EnvVar + "=1）");
+                return true;
+            }
+
+            Debug.LogError("[渲染特性闸] 拒绝把 " + featureName + " 写入发行渲染器：" + assetPath
+                + "。该资产随发行包走，实验/调试特性默认不入包；确认要做实验室装配时，"
+                + "设环境变量 " + EnvVar + "=1 后重跑。");
+            return false;
+        }
+    }
 }

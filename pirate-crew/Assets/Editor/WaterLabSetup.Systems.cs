@@ -81,7 +81,8 @@ namespace PirateCrew.EditorTools
         /// <summary>白水出画 Feature 幂等注入现役渲染器资产（Balanced+Performant，
         /// WaterLab 取景跟随质量档）。实例以子资产形式存进 .asset（URP 惯例），
         /// 清单/映射同步由 <see cref="RendererFeatureInstaller"/> 负责；白水材质随注
-        /// （已有实例缺材质也补）。</summary>
+        /// （已有实例缺材质也补）。【硬闸】默认拒绝写发行渲染器；实验室装配需显式设
+        /// <see cref="ReleaseRendererFeatureGate.EnvVar"/>=1。</summary>
         static void EnsureWhitewaterFeature()
         {
             foreach (var path in new[]
@@ -90,6 +91,9 @@ namespace PirateCrew.EditorTools
                 "Assets/Settings/URP/PC_Performant_Renderer.asset",
             })
             {
+                if (!ReleaseRendererFeatureGate.AllowWrite(path, nameof(WaterLabRefractionFeature)))
+                    continue;
+
                 var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
                 if (data == null)
                 {
@@ -145,6 +149,10 @@ namespace PirateCrew.EditorTools
             }
             if (RendererFeatureInstaller.Has<WaterLabColorDumpFeature>(data))
                 return; // 已装：幂等
+
+            // 只在真要写入时过闸：已装的情况下不写，也不该刷拒绝日志。
+            if (!ReleaseRendererFeatureGate.AllowWrite(path, nameof(WaterLabColorDumpFeature)))
+                return;
 
             RendererFeatureInstaller.Ensure<WaterLabColorDumpFeature>(data, "WaterLabColorDump");
             AssetDatabase.SaveAssets();

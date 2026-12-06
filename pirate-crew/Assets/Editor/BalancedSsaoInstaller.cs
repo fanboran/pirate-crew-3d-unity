@@ -45,6 +45,8 @@ namespace PirateCrew.EditorTools
     /// 【入口】
     ///   菜单: PirateCrew/Rendering/挂载 SSAO RendererFeature（Balanced）
     ///   无头: -batchmode -nographics -quit -executeMethod PirateCrew.EditorTools.BalancedSsaoInstaller.InstallBalancedSsao
+    ///   【硬闸】默认拒绝写发行渲染器；实验室装配需显式设
+    ///   <see cref="ReleaseRendererFeatureGate.EnvVar"/>=1。
     /// </summary>
     public static class BalancedSsaoInstaller
     {
@@ -83,6 +85,11 @@ namespace PirateCrew.EditorTools
                     + "（可先执行 PirateCrew.EditorTools.UrpSetup.Configure 创建）。");
                 return;
             }
+
+            // 发行渲染器硬闸：SSAO 已是退役试验件（见 UninstallBalancedSsao 注释），
+            // 默认不写回发行资产；实验室对照需显式开环境变量。
+            if (!ReleaseRendererFeatureGate.AllowWrite(RendererPath, FeatureDisplayName))
+                return;
 
             int removed = RendererFeatureInstaller.RemoveAll(rendererData, ssaoType);
             InstallSsaoFeature(rendererData, ssaoType);

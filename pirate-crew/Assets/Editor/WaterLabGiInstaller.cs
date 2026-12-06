@@ -34,6 +34,11 @@ namespace PirateCrew.EditorTools
 
             foreach (var path in RendererPaths)
             {
+                // 发行渲染器硬闸：默认拒绝；实验室出图需显式设
+                // PC3D_ALLOW_RELEASE_RENDERER_FEATURES=1（见 ReleaseRendererFeatureGate）。
+                if (!ReleaseRendererFeatureGate.AllowWrite(path, nameof(ReplicaGiFeature)))
+                    continue;
+
                 var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
                 if (data == null)
                 {
