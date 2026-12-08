@@ -919,11 +919,13 @@ namespace CheckersBrawl.Audio
                                  + "请跑 CheckersBrawl/音频/生成程序化音频资产（幂等）或检查 Resources/CheckersBrawlAudio。");
             }
 
+            // 声音内容已清空（Resources/CheckersBrawlAudio 的 wav 全部移除）：wav 缺失时
+            // 不再走运行时合成回退——合成音也是被清掉的内容。恢复声音时删掉本守卫即可。
             if (resolved.Count == 0)
             {
-                AudioClip synth = BuildRuntimeClip(id);
-                if (synth != null)
-                    resolved.Add(synth);
+                AudioClip[] none = new AudioClip[0];
+                _clips[id] = none;
+                return none;
             }
 
             AudioClip[] result = resolved.ToArray();
