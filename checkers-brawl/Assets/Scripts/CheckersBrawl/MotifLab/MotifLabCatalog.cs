@@ -29,9 +29,9 @@ namespace CheckersBrawl.MotifLab
         {
             new Entry(
                 "cyber-grid",
-                "虚拟训练场",
-                "洛克人EXE赛博矩阵",
-                "艺术像素电路格网 + 脉冲实体化动态桥 + 悬浮数据塔"),
+                "虚拟网络战棋台",
+                "洛克人EXE网络空间",
+                "红蓝 EXE 发光方格阵 + 银白 Y2K 倒角台 + 箭头斜坡/Warp 接入台 + Mystery Data 结晶"),
             new Entry(
                 "gel-bio",
                 "凝胶软体实验室",
