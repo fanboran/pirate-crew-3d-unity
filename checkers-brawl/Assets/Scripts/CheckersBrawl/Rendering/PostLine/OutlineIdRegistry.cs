@@ -65,6 +65,25 @@ namespace CheckersBrawl.Rendering.PostLine
             Pixelart.CloudSeaPath.SeabedShaderName,
         };
 
+        /// <summary>实验场动态登记的额外不透明参与着色器（如 MotifLab 专用 shader）。</summary>
+        static readonly HashSet<string> s_ExtraParticipatingShaders = new HashSet<string>();
+
+        /// <summary>登记额外参与描边编号的 shader 名（供实验场使用，不修改生产表）。</summary>
+        public static void RegisterExtraShader(string shaderName)
+        {
+            if (string.IsNullOrEmpty(shaderName))
+                return;
+            if (s_ExtraParticipatingShaders.Add(shaderName))
+                s_Participation.Clear();
+        }
+
+        /// <summary>使节流缓存失效，下一帧立即全量重扫发号（切换实验场景内容后使用）。</summary>
+        public static void Invalidate()
+        {
+            s_LastScanFrame = -1;
+            s_Sent.Clear();
+        }
+
         // 逐材质参数名在 RenderGlobals.MaterialProps（写端 = PostLineToonLit 的 Properties 块；
         // 云海海床没有这些属性，HasProperty 落空走默认值：优先级 128、棱线模式 2、照常描边；
         // 边缘光色没有 = 不出边缘光）。
@@ -271,9 +290,9 @@ namespace CheckersBrawl.Rendering.PostLine
             if (s_Participation.TryGetValue(shader, out bool participates))
                 return participates;
 
-            participates = false;
             string shaderName = shader.name;
-            for (int i = 0; i < ParticipatingShaders.Length; i++)
+            participates = s_ExtraParticipatingShaders.Contains(shaderName);
+            for (int i = 0; i < ParticipatingShaders.Length && !participates; i++)
             {
                 if (ParticipatingShaders[i] == shaderName)
                 {

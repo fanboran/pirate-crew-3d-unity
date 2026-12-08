@@ -29,6 +29,9 @@ namespace CheckersBrawl.Core
         /// <summary>海报摄影场景（由 <c>PosterStudioSetup</c> 派生，商店图出图用，只在编辑器里打开）。</summary>
         public const string PosterStudio = "PosterStudio";
 
+        /// <summary>多母题表现力合集实验场（开发/实验专用，不进发行包）。</summary>
+        public const string MotifLab = "MotifLab";
+
         /// <summary>入口/引导场景（Build Settings index 0）：只负责创建全局服务后跳主菜单。</summary>
         public const string Bootstrapper = "Bootstrapper";
 
@@ -95,7 +98,9 @@ namespace CheckersBrawl.Core
                 || sceneName == GemAtelierShowcase;
 
             // Lab 目录：实验场与派生的海报摄影场，都只在编辑器里打开。
-            bool labFolder = sceneName.StartsWith("WaterLab") || sceneName == PosterStudio;
+            bool labFolder = sceneName.StartsWith("WaterLab")
+                || sceneName == PosterStudio
+                || sceneName == MotifLab;
 
             var folder = pixelartFolder
                 ? PixelartFolder

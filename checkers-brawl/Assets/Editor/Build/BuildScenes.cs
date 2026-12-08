@@ -117,6 +117,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             SceneNames.UIShowcase,
             SceneNames.WaterLab,
             SceneNames.PosterStudio,
+            SceneNames.MotifLab,
             SceneNames.GeometryProbe,
             SceneNames.PixelartCrewProbe,
             SceneNames.GemAtelierShowcase,

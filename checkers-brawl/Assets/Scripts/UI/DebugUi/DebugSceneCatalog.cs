@@ -81,6 +81,7 @@ namespace CheckersBrawl.UI.DebugUi
             { "PixelartMechAnim", "机械机关展示场" },
             { "UIShowcase", "UI 组件展示" },
             { "WaterLab", "水体实验场" },
+            { "MotifLab", "多母题表现力合集" },
         };
 
         /// <summary>
