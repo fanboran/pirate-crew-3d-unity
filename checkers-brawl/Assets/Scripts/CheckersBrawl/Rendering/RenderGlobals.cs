@@ -181,6 +181,14 @@ namespace CheckersBrawl.Rendering
         public const string CreaseDarkenName = "_CreaseDarken";
         public static readonly int CreaseDarkenId = Shader.PropertyToID(CreaseDarkenName);
 
+        /// <summary>蓝噪声阈值纹理（抖动用；Point + Repeat + sRGB 关 + 不压缩）。</summary>
+        public const string BlueNoiseName = "_PixelartBlueNoise";
+        public static readonly int BlueNoiseId = Shader.PropertyToID(BlueNoiseName);
+
+        /// <summary>抖动阈值源（1 = 蓝噪声，0 = 4×4 Bayer；纹理缺失时下发 0 回退）。</summary>
+        public const string DitherNoiseName = "_PixelartDitherNoise";
+        public static readonly int DitherNoiseId = Shader.PropertyToID(DitherNoiseName);
+
         /// <summary>全分辨率源宽（源色、深度、法线、编号四张纹理同一尺寸；代表纹素→uv 用）。</summary>
         public const string SourceWidthName = "_PostLineSourceWidth";
         public static readonly int SourceWidthId = Shader.PropertyToID(SourceWidthName);

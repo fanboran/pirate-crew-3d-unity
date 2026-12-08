@@ -34,6 +34,9 @@ namespace CheckersBrawl.Rendering.PostLine
         /// <summary>云噪声图在 Resources 下的路径（sRGB + Bilinear + Repeat 是硬要求，见 shader 头注）。</summary>
         const string CloudNoiseResourcePath = "PixelartNoise/CloudNoise";
 
+        /// <summary>蓝噪声抖动阈值图（Point + Repeat + sRGB 关 + 不压缩，见纹理导入设置）。</summary>
+        const string BlueNoiseResourcePath = "PixelartNoise/BlueNoise64";
+
         // ---- 云影参数（参照 CloudShadowManager 默认值；世界空间语义，与像素比无关）----
         // 白雲台上的云影不能照搬默认 0.3 影底：整片云顶会被压到
         // 色带 1/4 档、白面读成灰面（实拍：两整块云台同时发灰）。影底取 0.55、
@@ -91,6 +94,8 @@ namespace CheckersBrawl.Rendering.PostLine
         static readonly Vector4[] s_RimLightColorVectors = new Vector4[RenderGlobals.RimLightCapacity];
 
         static Texture2D s_CloudNoise;
+        static Texture2D s_BlueNoise;
+        static bool s_BlueNoiseLoadTried;
         static bool s_LoadTried;
         static bool s_WarnedMissing;
 
@@ -132,6 +137,11 @@ namespace CheckersBrawl.Rendering.PostLine
             EnsureCloudNoise();
             if (s_CloudNoise != null)
                 Shader.SetGlobalTexture(RenderGlobals.CloudNoiseId, s_CloudNoise);
+
+            EnsureBlueNoise();
+            if (s_BlueNoise != null)
+                Shader.SetGlobalTexture(RenderGlobals.BlueNoiseId, s_BlueNoise);
+            Shader.SetGlobalFloat(RenderGlobals.DitherNoiseId, s_BlueNoise != null ? 1f : 0f);
 
             Shader.SetGlobalFloat(RenderGlobals.CloudScaleId, CloudScale);
             Shader.SetGlobalFloat(RenderGlobals.CloudWorldYId, CloudWorldY);
@@ -288,6 +298,20 @@ namespace CheckersBrawl.Rendering.PostLine
                 global::CheckersBrawl.Core.Log.Warn(
                     "[PostLineEnvironment] 缺 Resources/" + CloudNoiseResourcePath
                     + ".png——云影全局不完整，shader 会按 _CloudScale<=0 护栏退化为无影。");
+            }
+        }
+
+        static void EnsureBlueNoise()
+        {
+            if (s_BlueNoiseLoadTried)
+                return;
+            s_BlueNoiseLoadTried = true;
+            s_BlueNoise = Resources.Load<Texture2D>(BlueNoiseResourcePath);
+            if (s_BlueNoise == null)
+            {
+                global::CheckersBrawl.Core.Log.Warn(
+                    "[PostLineEnvironment] 缺 Resources/" + BlueNoiseResourcePath
+                    + ".png——抖动回退 4×4 Bayer。");
             }
         }
     }

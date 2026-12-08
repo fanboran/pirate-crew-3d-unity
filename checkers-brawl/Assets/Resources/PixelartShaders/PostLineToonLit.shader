@@ -217,6 +217,10 @@ Shader "CheckersBrawl/PostLineToonLit"
             TEXTURE2D(_Noise2);     SAMPLER(sampler_Noise2);
             TEXTURE2D(_Noise3);     SAMPLER(sampler_Noise3);
 
+            // 蓝噪声抖动阈值图（PostLineEnvironment 下发；缺失时 _PixelartDitherNoise=0 回退 Bayer）。
+            TEXTURE2D(_PixelartBlueNoise); SAMPLER(sampler_PixelartBlueNoise);
+            float _PixelartDitherNoise;
+
             // ---------------- 云影全局族（参照库实名；由 PostLine 云影下发侧每帧维护）----------------
             // 未接线时全部为 0，PostLineCloudShadow 的护栏直接返回 1（见文件头差异⑥）。
             TEXTURE2D(_CloudNoise); SAMPLER(sampler_CloudNoise);
@@ -390,7 +394,11 @@ Shader "CheckersBrawl/PostLineToonLit"
                 {
                     // 全局缺失（=0）时 max(·,1) 兜底成 k=1 = 参照库的全分辨率索引行为。
                     float2 ditherPixel = floor(input.positionHCS.xy / max(_PixelartSamplingScale, 1.0));
-                    float bayerVal = PostLineBayer4x4(ditherPixel);
+                    // 阈值源：蓝噪声纹理（64×64 tile，Point + Repeat）或 4×4 Bayer 回退。
+                    // 蓝噪声任意局部点数均匀、不成规则图案，色带过渡呈细沙颗粒而非 4×4 格纹。
+                    float bayerVal = _PixelartDitherNoise > 0.5
+                        ? SAMPLE_TEXTURE2D(_PixelartBlueNoise, sampler_PixelartBlueNoise, ditherPixel / 64.0).r
+                        : PostLineBayer4x4(ditherPixel);
                     // 满幅（强度 1）= ±0.5 个档间距：offset=(bayer-0.5)*2 ∈ [-1,1]，
                     // 幅度 = offset × 强度 × 0.5/档数（与 PixelartShading 的 offset*(0.5/level) 同量纲）。
                     float ditherOffset = (bayerVal - 0.5) * 2.0;
