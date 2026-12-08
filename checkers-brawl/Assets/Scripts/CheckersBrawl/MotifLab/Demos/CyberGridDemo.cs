@@ -7,271 +7,250 @@ using MaterialProps = CheckersBrawl.Rendering.RenderGlobals.MaterialProps;
 namespace CheckersBrawl.MotifLab.Demos
 {
     /// <summary>
-    /// 《洛克人 EXE》网络空间（Cyberspace / Net Arena）：
-    /// 深群青紫滚动 Navi 徽记虚空 + 厚银白 Y2K 金属倒角台基 + 红左蓝右 EXE 对战发光方格阵
-    /// + 中央起伏/破损/箭头特化格 + 发光箭头斜坡相连的 Warp 接入高台 + 旋转绿色 Mystery Data 块。
+    /// 绿色数字矩阵网络空间：
+    /// 正对镜头滚动的绿色 0/1 数字雨虚空 + 单体多层正交电路主板要塞（暗碳焊盘基板、四象限独立甲板、
+    /// 无穿模叠层散热鳍片塔、方正电容阵列与双机柜塔 + 十字发光总线与脉冲数据块）。
     /// </summary>
     public sealed class CyberGridDemo : MotifDemoBase
     {
         const string CyberShader = "CheckersBrawl/PixelCyberspace";
         const string VoidShader = "CheckersBrawl/PixelCyberVoid";
-        const string GodRayShader = "CheckersBrawl/PixelGodRay";
 
         static readonly int SurfaceModeId = Shader.PropertyToID("_SurfaceMode");
         static readonly int ShadeColorId = Shader.PropertyToID("_ShadeColor");
         static readonly int FrameColorId = Shader.PropertyToID("_FrameColor");
         static readonly int FrameShadowColorId = Shader.PropertyToID("_FrameShadowColor");
         static readonly int HighlightColorId = Shader.PropertyToID("_HighlightColor");
+        static readonly int PadColorId = Shader.PropertyToID("_PadColor");
         static readonly int TileScaleId = Shader.PropertyToID("_TileScale");
-        static readonly int SheenStrengthId = Shader.PropertyToID("_SheenStrength");
-        static readonly int BorderPulseId = Shader.PropertyToID("_BorderPulse");
-        static readonly int MaterializeId = Shader.PropertyToID("_Materialize");
-        static readonly int OpacityId = Shader.PropertyToID("_Opacity");
+        static readonly int PulseSpeedId = Shader.PropertyToID("_PulseSpeed");
+        static readonly int ScrollSpeedId = Shader.PropertyToID("_ScrollSpeed");
 
-        Transform _mysteryCube;
-        Transform _mysteryRing;
-        Transform _warpFloatRing;
-        Transform _crackedPanel;
-        Vector3 _crackedHome;
-        Transform _holePanel;
-        Vector3 _holeHome;
-        Material _crackedMat;
-        Material _holeMat;
-        Material _arrowMat;
+        struct DataPacket
+        {
+            public Transform Transform;
+            public int AxisSign;
+            public bool AlongX;
+            public float PhaseOffset;
+        }
+
+        readonly List<DataPacket> _packets = new List<DataPacket>(8);
+        Transform _coreGem;
+        Material _conduitMat;
+        Material _pcbMat;
+        Material _voidMat;
         float _pulseBoost;
 
         public override string Id => "cyber-grid";
 
         public override MotifAtmosphere Atmosphere => new MotifAtmosphere
         {
-            BackgroundColor = Hex("#1A0D70"),
-            AmbientColor = Hex("#525CA8"),
-            SunColor = Hex("#FFF8EE"),
+            BackgroundColor = Hex("#03140A"),
+            AmbientColor = Hex("#2B503B"),
+            SunColor = Hex("#EAFFF2"),
             SunIntensity = 1.15f,
-            SunEuler = new Vector3(54f, 140f, 0f),
+            SunEuler = new Vector3(52f, 142f, 0f),
             CastShadows = true,
-            ShadowStrength = 0.65f,
+            ShadowStrength = 0.72f,
             UseCloudShadow = false,
-            DefaultFocus = new Vector3(-0.1f, 1.0f, 0.3f),
+            DefaultFocus = new Vector3(0f, 1.0f, 0f),
             DefaultYaw = 0f,
-            OrbitSpanXZ = 16f,
+            OrbitSpanXZ = 15.5f,
         };
 
         protected override void OnBuild()
         {
+            _packets.Clear();
             _pulseBoost = 0f;
 
-            // 1. 深层《洛克人 EXE》滚动网络徽记虚空背景面 (y = -7.0m, 150x150m 全 360° 覆盖)
-            Material voidMat = MotifLabMeshUtil.LoadShaderMaterial(VoidShader, "EXE_VoidMat", CreatedAssets);
-            Mesh voidMesh = MotifLabMeshUtil.BuildHorizontalPlaneMesh("EXE_Void_Mesh", 150f, 150f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_NetVoid", voidMesh, voidMat,
-                new Vector3(0f, -7.0f, 0f), Quaternion.identity, CreatedAssets,
-                castShadows: false, receiveShadows: false);
+            // 1. 正对镜头、全视角恒定对齐的绿色 0/1 流动数字虚空背景
+            _voidMat = MotifLabMeshUtil.LoadShaderMaterial(VoidShader, "Cyber_GreenVoidMat", CreatedAssets);
+            Mesh voidQuad = MotifLabMeshUtil.BuildQuadMesh("Cyber_GreenVoidQuad", 140f, 140f);
+            CreatedAssets.Add(voidQuad);
+            MotifLabMeshUtil.SpawnMeshObject(Root, "CyberDigitalVoid", voidQuad, _voidMat,
+                Vector3.zero, Quaternion.identity, CreatedAssets, castShadows: false, receiveShadows: false);
 
-            // 2. 材质：Y2K 冷银白底座、深蓝紫底托、EXE 红蓝方格阵、高光特化格与绿/金配件
-            Material alloyMat = MakeAlloyMat("EXE_SilverAlloy", "#F4F8FF", "#DCE5F5", "#6B78A8", "#35E4FF");
-            Material underFrameMat = MakeToonMat("EXE_UnderChassis", "#303D78", 3f,
+            // 2. 材质族：暗碳电路板、冷灰钛散热甲板、发光翡翠总线、芯片封装硅核与状态灯冠
+            _pcbMat = MakeCyberMat("Cyber_PcbMat", 0f,
+                "#142B20", "#0A1711", "#224435", "#040A07", "#1DF26E", "#8EFFB8", 0.95f, 2.2f);
+            Material armorMat = MakeCyberMat("Cyber_ArmorMat", 2f,
+                "#2D423A", "#17231E", "#446257", "#0B1310", "#1FE86A", "#92FFBA", 1.1f, 1.8f);
+            _conduitMat = MakeCyberMat("Cyber_ConduitMat", 1f,
+                "#114D2C", "#082917", "#1E7847", "#05190E", "#26FF7A", "#C4FFE0", 1.0f, 2.8f);
+            Material ledMat = MakeToonMat("Cyber_LedCap", "#28FF7E", 2f,
                 PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material redPanelMat = MakePanelMat("EXE_RedPanel", "#FF4A6E", "#B6183A", "#FFD84A", 1f, 0.78f, 0f, 1f);
-            Material bluePanelMat = MakePanelMat("EXE_BluePanel", "#2CA6FF", "#1252BC", "#66F8FF", 1f, 0.78f, 0f, 1f);
+            Material siliconCoreMat = MakeMetalMat("Cyber_SiliconDie", "#1A2422", noOutline: false);
 
-            _crackedMat = MakePanelMat("EXE_CrackedPanel", "#FFBC32", "#B85214", "#FFE84D", 1f, 0.65f, 1f, 0.25f);
-            _arrowMat = MakePanelMat("EXE_ArrowPanel", "#2BE698", "#0E7E62", "#B8FFE4", 2f, 0.55f, 0.5f, 1f);
-            _holeMat = MakePanelMat("EXE_StealPanel", "#D64CFF", "#5D1B9C", "#FF86FF", 1f, 0.72f, 0.9f, 1f);
+            // 3. 单体正交多层电路主板浮岛（零斜桥、零玄武岩六棱柱、层层严丝合缝贴合无穿模）
+            AddChamferPlatform("Cyber_SubChassis", Vector3.zero, -0.05f, 11.2f, 9.6f, 1.15f, 0.36f, armorMat);
+            AddChamferPlatform("Cyber_MainPcbDeck", Vector3.zero, 0.50f, 10.0f, 8.4f, 0.55f, 0.24f, _pcbMat);
 
-            Material cyanGlowMat = MakeToonMat("EXE_CyanBeacon", "#3AF4FF", 2f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material emeraldDataMat = MakeToonMat("EXE_MysteryEmerald", "#30F28A", 3f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material goldTrimMat = MakeMetalMat("EXE_MysteryGold", "#FFD43B", noOutline: false);
+            // 中央核心总线汇流座（botY = 0.50 == MainPcbDeck 顶面）+ 悬浮旋转绿色数据棱核（留足净空）
+            AddBlock("Cyber_CenterHub", Vector3.zero, 0.58f, 1.40f, 1.40f, 0.08f, 0.03f, armorMat);
+            AddBlock("Cyber_HubRing", Vector3.zero, 0.72f, 0.86f, 0.86f, 0.14f, 0.04f, _conduitMat);
+            var gemBuf = new MeshBuffers();
+            MotifLabMath.AddChamferedSlab(gemBuf, Vector3.zero, 0.28f, 0.56f, 0.56f, 0.56f, 0.12f);
+            MeshRenderer gemR = MotifLabMeshUtil.SpawnMeshObject(Root, "Cyber_CenterCoreGem",
+                MotifLabMeshUtil.BuildMesh("Cyber_CenterCoreGem_Mesh", gemBuf), ledMat,
+                new Vector3(0f, 1.45f, 0f), Quaternion.Euler(20f, 45f, 15f), CreatedAssets);
+            _coreGem = gemR.transform;
 
-            // 3. 主平台 Y2K 厚实银白合金底座 + 底部深蓝紫桁架与能量支柱（确保 360° 立体底盘厚度）
-            AddChamferPlatform("EXE_MainDeckRim", Vector3.zero, 0.44f, 11.4f, 6.4f, 1.10f, 0.28f, alloyMat);
-            AddChamferPlatform("EXE_MainSubChassis", Vector3.zero, -0.68f, 9.2f, 4.6f, 0.65f, 0.22f, underFrameMat);
+            // 四向正交独立发光数据总线臂（起点 |coord|=0.72 至 4.18，与中心汇流座及四角甲板均留净空，零重叠）
+            AddBlock("Cyber_BusPosX", new Vector3( 2.45f, 0f, 0f), 0.54f, 3.44f, 0.68f, 0.04f, 0.02f, _conduitMat);
+            AddBlock("Cyber_BusNegX", new Vector3(-2.45f, 0f, 0f), 0.54f, 3.44f, 0.68f, 0.04f, 0.02f, _conduitMat);
+            AddBlock("Cyber_BusPosZ", new Vector3(0f, 0f,  2.15f), 0.54f, 0.68f, 2.84f, 0.04f, 0.02f, _conduitMat);
+            AddBlock("Cyber_BusNegZ", new Vector3(0f, 0f, -2.15f), 0.54f, 0.68f, 2.84f, 0.04f, 0.02f, _conduitMat);
 
-            // 下挂能量支撑柱
-            var strutBuf = new MeshBuffers();
-            Vector3[] strutXZ =
+            // 4 个抬升象限甲板区（botY = 0.50 -> topY = 0.64，四周紧留主板电路走线沟槽）
+            Vector2[] quadCenters =
             {
-                new Vector3( 4.1f, 0f,  1.9f),
-                new Vector3( 4.1f, 0f, -1.9f),
-                new Vector3(-4.1f, 0f,  1.9f),
-                new Vector3(-4.1f, 0f, -1.9f),
+                new Vector2(-2.45f,  2.00f), // 后左：散热鳍片核心塔
+                new Vector2( 2.45f,  2.00f), // 后右：方正电容阵列
+                new Vector2( 2.45f, -2.00f), // 前右：双路刀片机柜塔
+                new Vector2(-2.45f, -2.00f), // 前左：芯片缓冲与接口甲板
             };
-            for (int i = 0; i < strutXZ.Length; i++)
-                MotifLabMath.AddPrism(strutBuf, strutXZ[i], -2.1f, -0.65f, 0.42f, 6, 30f, 0.85f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_UnderStruts",
-                MotifLabMeshUtil.BuildMesh("EXE_UnderStruts_Mesh", strutBuf), alloyMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-
-            // 4. 红左（+X）与蓝右（-X）EXE 战棋方格组（每格 1.8m × 1.8m，凸出主台面形成 3D 棋盘厚度）
-            // Red side: X in [+0.9 .. +4.5] (center +2.7, 2 cols x 3 rows = 3.6m x 5.4m)
-            var redTileBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(redTileBuf, new Vector3(2.7f, 0f, 0f), 0.56f, 3.6f, 5.4f, 0.16f, 0.04f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_RedGridArea",
-                MotifLabMeshUtil.BuildMesh("EXE_RedGridArea_Mesh", redTileBuf), redPanelMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-
-            // Blue side: X in [-4.5 .. -0.9] (center -2.7, 2 cols x 3 rows = 3.6m x 5.4m)
-            var blueTileBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(blueTileBuf, new Vector3(-2.7f, 0f, 0f), 0.56f, 3.6f, 5.4f, 0.16f, 0.04f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_BlueGridArea",
-                MotifLabMeshUtil.BuildMesh("EXE_BlueGridArea_Mesh", blueTileBuf), bluePanelMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-
-            // 中列 X = 0 三块可独立起落/闪烁的 EXE 特化地块
-            _crackedHome = new Vector3(0f, 0.56f, -1.8f);
-            _crackedPanel = SpawnSingleTile("EXE_CrackedTile", _crackedHome, _crackedMat);
-
-            SpawnSingleTile("EXE_ArrowTile", new Vector3(0f, 0.56f, 0f), _arrowMat);
-
-            _holeHome = new Vector3(0f, 0.56f, 1.8f);
-            _holePanel = SpawnSingleTile("EXE_StealTile", _holeHome, _holeMat);
-
-            // 5. 后侧升阶网络漫游高台（Warp / Jack-in Pad）+ 发光箭头斜坡连接主台
-            AddChamferPlatform("EXE_WarpPlatform", new Vector3(-2.7f, 0f, 5.3f), 1.45f, 4.4f, 3.6f, 1.10f, 0.24f, alloyMat);
-            AddChamferPlatform("EXE_WarpSub", new Vector3(-2.7f, 0f, 5.3f), 0.32f, 3.2f, 2.5f, 0.60f, 0.16f, underFrameMat);
-
-            var rampBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(rampBuf, Vector3.zero, 0.14f, 1.8f, 2.3f, 0.28f, 0.06f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_ArrowRamp",
-                MotifLabMeshUtil.BuildMesh("EXE_ArrowRamp_Mesh", rampBuf), _arrowMat,
-                new Vector3(-2.7f, 0.96f, 3.45f), Quaternion.Euler(-22f, 0f, 0f), CreatedAssets);
-
-            // Warp 接入底座（八角同心发光格 + 悬浮全息接入光环）
-            var warpBaseBuf = new MeshBuffers();
-            MotifLabMath.AddPrism(warpBaseBuf, Vector3.zero, 0f, 0.18f, 1.15f, 8, 22.5f, 0.92f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_WarpPadBase",
-                MotifLabMeshUtil.BuildMesh("EXE_WarpPadBase_Mesh", warpBaseBuf), underFrameMat,
-                new Vector3(-2.7f, 1.45f, 5.3f), Quaternion.identity, CreatedAssets);
-            var warpCoreBuf = new MeshBuffers();
-            MotifLabMath.AddPrism(warpCoreBuf, Vector3.zero, 0f, 0.22f, 0.78f, 8, 22.5f, 0.95f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_WarpPadGlow",
-                MotifLabMeshUtil.BuildMesh("EXE_WarpPadGlow_Mesh", warpCoreBuf), cyanGlowMat,
-                new Vector3(-2.7f, 1.47f, 5.3f), Quaternion.identity, CreatedAssets);
-
-            var warpRingBuf = new MeshBuffers();
-            MotifLabMath.AddHollowFrame(warpRingBuf, Vector3.zero, 1.65f, 1.65f, 0.16f, 0.18f, 45f);
-            MeshRenderer ringR = MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_WarpFloatRing",
-                MotifLabMeshUtil.BuildMesh("EXE_WarpFloatRing_Mesh", warpRingBuf), cyanGlowMat,
-                new Vector3(-2.7f, 2.05f, 5.3f), Quaternion.Euler(90f, 0f, 0f), CreatedAssets);
-            _warpFloatRing = ringR.transform;
-
-            Material warpBeamMat = MotifLabMeshUtil.LoadShaderMaterial(GodRayShader, "EXE_WarpBeamMat", CreatedAssets);
-            if (warpBeamMat != null)
+            for (int i = 0; i < quadCenters.Length; i++)
             {
-                warpBeamMat.SetColor(MaterialProps.BaseColor, Hex("#48F4FF"));
-                warpBeamMat.SetFloat(OpacityId, 0.34f);
-                Mesh beamMesh = MotifLabMeshUtil.BuildQuadMesh("EXE_WarpBeam_Mesh", 1.35f, 2.8f);
-                CreatedAssets.Add(beamMesh);
-                MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_WarpBeamA", beamMesh, warpBeamMat,
-                    new Vector3(-2.7f, 2.95f, 5.3f), Quaternion.Euler(0f, 45f, 0f), CreatedAssets, castShadows: false, receiveShadows: false);
-                MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_WarpBeamB", beamMesh, warpBeamMat,
-                    new Vector3(-2.7f, 2.95f, 5.3f), Quaternion.Euler(0f, 135f, 0f), CreatedAssets, castShadows: false, receiveShadows: false);
+                AddBlock("Cyber_QuadrantDeck_" + i, new Vector3(quadCenters[i].x, 0f, quadCenters[i].y),
+                    0.64f, 3.30f, 2.50f, 0.14f, 0.04f, armorMat);
             }
 
-            // 6. 前侧 Mystery Data（绿色神秘数据结晶盒 + 金色旋转外框，典型 EXE 地标）
-            AddChamferPlatform("EXE_MysteryPedestal", new Vector3(1.8f, 0f, -4.6f), 0.72f, 2.4f, 2.4f, 1.3f, 0.20f, alloyMat);
-            var mdCubeBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(mdCubeBuf, Vector3.zero, 0.42f, 0.84f, 0.84f, 0.84f, 0.16f);
-            MeshRenderer mdCubeR = MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_MysteryDataCube",
-                MotifLabMeshUtil.BuildMesh("EXE_MysteryData_Mesh", mdCubeBuf), emeraldDataMat,
-                new Vector3(1.8f, 1.85f, -4.6f), Quaternion.Euler(28f, 45f, 18f), CreatedAssets);
-            _mysteryCube = mdCubeR.transform;
+            // 4. 后左象限：无穿模交错堆叠 CPU 散热鳍片塔（y 从 0.64 逐层往上叠接）
+            BuildStackedHeatsink(new Vector3(-2.45f, 0f, 2.00f), 0.64f, armorMat, siliconCoreMat, _conduitMat, ledMat);
 
-            var mdRingBuf = new MeshBuffers();
-            MotifLabMath.AddHollowFrame(mdRingBuf, Vector3.zero, 1.55f, 1.55f, 0.14f, 0.14f, 0f);
-            MeshRenderer mdRingR = MotifLabMeshUtil.SpawnMeshObject(Root, "EXE_MysteryDataRing",
-                MotifLabMeshUtil.BuildMesh("EXE_MysteryRing_Mesh", mdRingBuf), goldTrimMat,
-                new Vector3(1.8f, 1.85f, -4.6f), Quaternion.Euler(20f, 0f, 0f), CreatedAssets);
-            _mysteryRing = mdRingR.transform;
+            // 5. 后右象限：方正电容柱阵列（2×2 方形铝壳电容塔，严密落在底座上）
+            BuildSquareCapacitorBank(new Vector3(2.45f, 0f, 2.00f), 0.64f, armorMat, siliconCoreMat, ledMat);
 
-            // 7. 两座银白服务器终端边界柱（退到左右远端外角，不遮挡中央 6×3 棋盘方格）
-            SpawnTerminalPylon("EXE_PylonRedSide", new Vector3(5.15f, 0.44f, -2.55f), alloyMat, underFrameMat, cyanGlowMat);
-            SpawnTerminalPylon("EXE_PylonBlueSide", new Vector3(-5.15f, 0.44f, 2.55f), alloyMat, underFrameMat, goldTrimMat);
+            // 6. 前右象限：双路刀片机柜（两座独立立柜留出中间风道，顶端发光灯条）
+            BuildBladeServerRack(new Vector3(1.90f, 0f, -2.00f), 0.64f, armorMat, _conduitMat, ledMat);
+            BuildBladeServerRack(new Vector3(3.00f, 0f, -2.00f), 0.64f, armorMat, _conduitMat, ledMat);
 
-            // 8. 红左蓝右标准 2.0321m 对峙单位（精准站在各自 EXE 方格正中央）
-            MotifLabMeshUtil.SpawnCrewProxy(Root, "EXE_CrewRed", isRedTeam: true,
-                new Vector3(3.6f, 0.56f, 0f), -90f, CreatedAssets);
-            MotifLabMeshUtil.SpawnCrewProxy(Root, "EXE_CrewBlue", isRedTeam: false,
-                new Vector3(-3.6f, 0.56f, 0f), 90f, CreatedAssets);
+            // 7. 前左象限：处理器插槽阵列（低矮双芯片台，与前景视觉重心错落平衡）
+            BuildChipSocketPad(new Vector3(-2.45f, 0f, -2.00f), 0.64f, siliconCoreMat, _conduitMat, ledMat);
+
+            // 8. 沿四条正交数据总线往返传输的翡翠数据块（严格在总线顶面 y = 0.54 上方滑动）
+            var packetBuf = new MeshBuffers();
+            MotifLabMath.AddChamferedSlab(packetBuf, Vector3.zero, 0.24f, 0.30f, 0.30f, 0.24f, 0.05f);
+            Mesh packetMesh = MotifLabMeshUtil.BuildMesh("CyberPacket_Mesh", packetBuf);
+            CreatedAssets.Add(packetMesh);
+
+            (bool alongX, int sign, float phase)[] routes =
+            {
+                (true,   1, 0.00f),
+                (true,  -1, 0.50f),
+                (false,  1, 0.25f),
+                (false, -1, 0.75f),
+            };
+            for (int i = 0; i < routes.Length; i++)
+            {
+                MeshRenderer r = MotifLabMeshUtil.SpawnMeshObject(Root, "CyberDataPacket_" + i, packetMesh, ledMat,
+                    Vector3.zero, Quaternion.identity, CreatedAssets);
+                _packets.Add(new DataPacket
+                {
+                    Transform = r.transform,
+                    AlongX = routes[i].alongX,
+                    AxisSign = routes[i].sign,
+                    PhaseOffset = routes[i].phase,
+                });
+            }
         }
 
-        Transform SpawnSingleTile(string name, Vector3 pos, Material mat)
+        void AddBlock(string name, Vector3 xz, float topY, float sizeX, float sizeZ, float height, float bevel, Material mat)
         {
             var buf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(buf, Vector3.zero, 0f, 1.72f, 1.72f, 0.18f, 0.04f);
-            MeshRenderer r = MotifLabMeshUtil.SpawnMeshObject(Root, name,
-                MotifLabMeshUtil.BuildMesh(name + "_Mesh", buf), mat,
-                pos, Quaternion.identity, CreatedAssets);
-            return r.transform;
-        }
-
-        void SpawnTerminalPylon(string name, Vector3 footPos, Material alloyMat, Material darkMat, Material coreMat)
-        {
-            var holder = new GameObject(name);
-            holder.transform.SetParent(Root, false);
-            holder.transform.localPosition = footPos;
-
-            var baseBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(baseBuf, Vector3.zero, 0.35f, 1.05f, 1.05f, 0.35f, 0.10f);
-            MotifLabMeshUtil.SpawnMeshObject(holder.transform, "Base",
-                MotifLabMeshUtil.BuildMesh(name + "_Base", baseBuf), darkMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-
-            var colBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(colBuf, Vector3.zero, 1.95f, 0.72f, 0.72f, 1.60f, 0.12f);
-            MotifLabMeshUtil.SpawnMeshObject(holder.transform, "Shaft",
-                MotifLabMeshUtil.BuildMesh(name + "_Shaft", colBuf), alloyMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-
-            var capBuf = new MeshBuffers();
-            MotifLabMath.AddChamferedSlab(capBuf, Vector3.zero, 2.35f, 0.92f, 0.92f, 0.32f, 0.08f);
-            MotifLabMeshUtil.SpawnMeshObject(holder.transform, "Cap",
-                MotifLabMeshUtil.BuildMesh(name + "_Cap", capBuf), coreMat,
+            MotifLabMath.AddChamferedSlab(buf, xz, topY, sizeX, sizeZ, height, bevel);
+            MotifLabMeshUtil.SpawnMeshObject(Root, name, MotifLabMeshUtil.BuildMesh(name + "_Mesh", buf), mat,
                 Vector3.zero, Quaternion.identity, CreatedAssets);
         }
 
-        Material MakeAlloyMat(string name, string litHex, string midHex, string shadeHex, string stripeHex)
+        void BuildStackedHeatsink(Vector3 xz, float baseTopY, Material armorMat, Material coreMat, Material conduitMat, Material ledMat)
         {
-            Material mat = MotifLabMeshUtil.LoadShaderMaterial(CyberShader, name, CreatedAssets);
-            if (mat != null)
+            // 逐层严密堆叠，每层 botY == 下层 topY，绝无穿插叠面
+            AddBlock("Heatsink_Socket", xz, baseTopY + 0.24f, 2.30f, 1.90f, 0.24f, 0.06f, coreMat);
+            float y = baseTopY + 0.24f;
+            for (int f = 0; f < 4; f++)
             {
-                mat.SetFloat(SurfaceModeId, 0f);
-                mat.SetColor(MaterialProps.BaseColor, Hex(litHex));
-                mat.SetColor(FrameColorId, Hex(midHex));
-                mat.SetColor(ShadeColorId, Hex(shadeHex));
-                mat.SetColor(FrameShadowColorId, Hex("#5B6B9B"));
-                mat.SetColor(HighlightColorId, Hex(stripeHex));
-                mat.SetFloat(MaterialProps.OutlinePriority, PixelartMaterialFactory.OutlinePriorityDefault);
-                mat.SetFloat(MaterialProps.CreaseMode, PixelartMaterialFactory.CreaseModeDarken);
+                float finW = 2.05f - f * 0.12f;
+                float finD = 1.70f - f * 0.10f;
+                AddBlock("Heatsink_Fin_" + f, xz, y + 0.14f, finW, finD, 0.14f, 0.04f, armorMat);
+                y += 0.14f;
+                if (f < 3)
+                {
+                    AddBlock("Heatsink_Neck_" + f, xz, y + 0.16f, 1.25f, 1.05f, 0.16f, 0.03f, coreMat);
+                    y += 0.16f;
+                }
             }
-            return mat;
+            AddBlock("Heatsink_ConduitCap", xz, y + 0.22f, 1.05f, 0.88f, 0.22f, 0.05f, conduitMat);
+            AddBlock("Heatsink_LedTop", xz, y + 0.34f, 0.56f, 0.48f, 0.12f, 0.03f, ledMat);
         }
 
-        Material MakePanelMat(
+        void BuildSquareCapacitorBank(Vector3 xz, float baseTopY, Material armorMat, Material coreMat, Material ledMat)
+        {
+            AddBlock("CapBank_Base", xz, baseTopY + 0.16f, 2.30f, 1.80f, 0.16f, 0.05f, coreMat);
+            float plinthTop = baseTopY + 0.16f;
+            Vector2[] offsets =
+            {
+                new Vector2(-0.58f, -0.44f),
+                new Vector2( 0.58f, -0.44f),
+                new Vector2(-0.58f,  0.44f),
+                new Vector2( 0.58f,  0.44f),
+            };
+            var bodyBuf = new MeshBuffers();
+            var capBuf = new MeshBuffers();
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 p = new Vector3(xz.x + offsets[i].x, 0f, xz.z + offsets[i].y);
+                float h = (i % 2 == 0) ? 0.92f : 0.72f;
+                MotifLabMath.AddChamferedSlab(bodyBuf, p, plinthTop + h, 0.54f, 0.54f, h, 0.06f);
+                MotifLabMath.AddChamferedSlab(capBuf, p, plinthTop + h + 0.12f, 0.38f, 0.38f, 0.12f, 0.03f);
+            }
+            MotifLabMeshUtil.SpawnMeshObject(Root, "CapBank_Bodies",
+                MotifLabMeshUtil.BuildMesh("CapBank_Bodies_Mesh", bodyBuf), armorMat,
+                Vector3.zero, Quaternion.identity, CreatedAssets);
+            MotifLabMeshUtil.SpawnMeshObject(Root, "CapBank_Caps",
+                MotifLabMeshUtil.BuildMesh("CapBank_Caps_Mesh", capBuf), ledMat,
+                Vector3.zero, Quaternion.identity, CreatedAssets);
+        }
+
+        void BuildBladeServerRack(Vector3 xz, float baseTopY, Material armorMat, Material conduitMat, Material ledMat)
+        {
+            AddBlock("Rack_Lower_" + xz.x, xz, baseTopY + 0.65f, 0.78f, 1.56f, 0.65f, 0.06f, armorMat);
+            AddBlock("Rack_Band_" + xz.x, xz, baseTopY + 0.85f, 0.70f, 1.46f, 0.20f, 0.04f, conduitMat);
+            AddBlock("Rack_Upper_" + xz.x, xz, baseTopY + 1.38f, 0.78f, 1.56f, 0.53f, 0.06f, armorMat);
+            AddBlock("Rack_Beacon_" + xz.x, xz, baseTopY + 1.50f, 0.44f, 1.12f, 0.12f, 0.03f, ledMat);
+        }
+
+        void BuildChipSocketPad(Vector3 xz, float baseTopY, Material coreMat, Material conduitMat, Material ledMat)
+        {
+            AddBlock("ChipPad_Base", xz, baseTopY + 0.16f, 2.20f, 1.65f, 0.16f, 0.04f, coreMat);
+            AddBlock("ChipPad_Die", xz, baseTopY + 0.38f, 1.35f, 1.00f, 0.22f, 0.05f, conduitMat);
+            AddBlock("ChipPad_Node", xz, baseTopY + 0.48f, 0.64f, 0.48f, 0.10f, 0.03f, ledMat);
+        }
+
+        Material MakeCyberMat(
             string name,
-            string bottomHex,
-            string topHex,
-            string hiHex,
             float mode,
-            float sheen,
-            float borderPulse,
-            float materialize)
+            string baseHex,
+            string shadeHex,
+            string frameHex,
+            string frameShadowHex,
+            string highlightHex,
+            string padHex,
+            float tileScale,
+            float pulseSpeed)
         {
             Material mat = MotifLabMeshUtil.LoadShaderMaterial(CyberShader, name, CreatedAssets);
             if (mat != null)
             {
                 mat.SetFloat(SurfaceModeId, mode);
-                mat.SetColor(MaterialProps.BaseColor, Hex(bottomHex));
-                mat.SetColor(ShadeColorId, Hex(topHex));
-                mat.SetColor(FrameColorId, Hex("#E2EAFA"));
-                mat.SetColor(FrameShadowColorId, Hex("#5D6D9B"));
-                mat.SetColor(HighlightColorId, Hex(hiHex));
-                mat.SetFloat(TileScaleId, 1f / 1.8f);
-                mat.SetFloat(SheenStrengthId, sheen);
-                mat.SetFloat(BorderPulseId, borderPulse);
-                mat.SetFloat(MaterializeId, materialize);
+                mat.SetColor(MaterialProps.BaseColor, Hex(baseHex));
+                mat.SetColor(ShadeColorId, Hex(shadeHex));
+                mat.SetColor(FrameColorId, Hex(frameHex));
+                mat.SetColor(FrameShadowColorId, Hex(frameShadowHex));
+                mat.SetColor(HighlightColorId, Hex(highlightHex));
+                mat.SetColor(PadColorId, Hex(padHex));
+                mat.SetFloat(TileScaleId, tileScale);
+                mat.SetFloat(PulseSpeedId, pulseSpeed);
                 mat.SetFloat(MaterialProps.OutlinePriority, PixelartMaterialFactory.OutlinePriorityDefault);
                 mat.SetFloat(MaterialProps.CreaseMode, PixelartMaterialFactory.CreaseModeDarken);
             }
@@ -280,51 +259,38 @@ namespace CheckersBrawl.MotifLab.Demos
 
         public override void Step(float simTime, float deltaTime)
         {
-            float t = simTime + _pulseBoost;
+            _pulseBoost = Mathf.Max(0f, _pulseBoost - deltaTime * 1.4f);
 
-            if (_mysteryCube != null)
+            if (_conduitMat != null)
+                _conduitMat.SetFloat(PulseSpeedId, 2.8f + _pulseBoost * 3.0f);
+            if (_pcbMat != null)
+                _pcbMat.SetFloat(PulseSpeedId, 2.2f + _pulseBoost * 2.6f);
+            if (_voidMat != null)
+                _voidMat.SetFloat(ScrollSpeedId, 1.35f + _pulseBoost * 1.5f);
+
+            if (_coreGem != null)
             {
-                _mysteryCube.localPosition = new Vector3(1.8f, 1.88f + Mathf.Sin(t * 2.6f) * 0.22f, -4.6f);
-                _mysteryCube.localRotation = Quaternion.Euler(28f, t * 75f, 18f);
+                _coreGem.localPosition = new Vector3(0f, 1.45f + Mathf.Sin(simTime * 2.4f) * 0.14f, 0f);
+                _coreGem.localRotation = Quaternion.Euler(20f, simTime * 65f, 15f);
             }
 
-            if (_mysteryRing != null)
+            for (int i = 0; i < _packets.Count; i++)
             {
-                _mysteryRing.localPosition = new Vector3(1.8f, 1.88f + Mathf.Sin(t * 2.6f) * 0.22f, -4.6f);
-                _mysteryRing.localRotation = Quaternion.Euler(22f + Mathf.Sin(t * 2f) * 14f, -t * 55f, 0f);
-            }
-
-            if (_warpFloatRing != null)
-            {
-                float h = Mathf.Repeat(t * 0.85f, 1f);
-                _warpFloatRing.localPosition = new Vector3(-2.7f, 1.65f + h * 1.15f, 5.3f);
-                _warpFloatRing.localRotation = Quaternion.Euler(90f, t * 50f, 0f);
-            }
-
-            // 中列 EXE 特化格动作：警示格呼吸 + 裂纹格脉冲 + 夺取格沉降回弹
-            if (_crackedPanel != null)
-            {
-                float cWave = 0.5f + 0.5f * Mathf.Sin(t * 3.8f);
-                _crackedPanel.localPosition = new Vector3(_crackedHome.x, _crackedHome.y + (cWave - 0.5f) * 0.08f, _crackedHome.z);
-                if (_crackedMat != null)
-                    _crackedMat.SetFloat(BorderPulseId, 0.45f + 0.55f * cWave);
-            }
-
-            if (_holePanel != null)
-            {
-                float phase = Mathf.Repeat(t * 0.65f, 1f);
-                float sink = phase > 0.35f && phase < 0.72f
-                    ? Mathf.Sin((phase - 0.35f) / 0.37f * Mathf.PI) * 0.38f
-                    : 0f;
-                _holePanel.localPosition = new Vector3(_holeHome.x, _holeHome.y - sink, _holeHome.z);
-                if (_holeMat != null)
-                    _holeMat.SetFloat(BorderPulseId, sink > 0.05f ? 1f : 0.3f);
+                DataPacket pkt = _packets[i];
+                if (pkt.Transform == null) continue;
+                float u = Mathf.Repeat(simTime * (0.45f + _pulseBoost * 0.35f) + pkt.PhaseOffset, 1f);
+                float maxDist = pkt.AlongX ? 3.95f : 3.35f;
+                float dist = Mathf.Lerp(1.00f, maxDist, u) * pkt.AxisSign;
+                Vector3 pos = pkt.AlongX
+                    ? new Vector3(dist, 0.54f, 0f)
+                    : new Vector3(0f, 0.54f, dist);
+                pkt.Transform.localPosition = pos;
             }
         }
 
         public override void TriggerAction()
         {
-            _pulseBoost += 0.9f;
+            _pulseBoost = 1.0f;
         }
 
         public override void ResetState()

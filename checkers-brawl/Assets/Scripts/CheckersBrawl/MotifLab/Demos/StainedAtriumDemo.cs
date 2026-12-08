@@ -7,8 +7,8 @@ namespace CheckersBrawl.MotifLab.Demos
 {
     /// <summary>
     /// 琉璃太阳神殿：
-    /// 白玉双层阶台 + 暖金铜柱 + 3 面带实体框的几何彩色花窗屏风 + 方向光解析彩色地面投影
-    /// + 像素体积光束 + 随太阳轻微扫描而滑动的地面彩色光斑 + 红蓝单位站位。
+    /// 古典神殿阶梯石基（逐级收分基座 + 白玉石板方砖地面 + 严谨对位踏步石阶，无玄武岩六棱柱、零穿模）
+    /// + 独立方石壁柱与窗台石座承托的三面彩色琉璃花窗 + 实时解析彩色投影与像素体积光束。
     /// </summary>
     public sealed class StainedAtriumDemo : MotifDemoBase
     {
@@ -18,15 +18,15 @@ namespace CheckersBrawl.MotifLab.Demos
 
         static readonly int PatternPhaseId = Shader.PropertyToID("_PatternPhase");
 
-        Transform _floatingPrism;
         float _sunYawOffset;
         bool _sweepSun = true;
 
+        // 三面独立花窗严格落在上坛 (-1.35, 1.35) 宽敞方砖面内，两两壁柱中心距 >= 0.61m（大于壁柱半径之和），零穿模
         readonly PanelSpec[] _panels =
         {
-            new PanelSpec(new Vector3(-2.6f, 2.35f,  2.1f), 145f, 2.5f, 3.5f),
-            new PanelSpec(new Vector3( 0.2f, 2.35f,  3.2f), 175f, 2.5f, 3.5f),
-            new PanelSpec(new Vector3(-3.5f, 2.35f, -0.9f), 108f, 2.5f, 3.5f),
+            new PanelSpec(new Vector3(-3.45f, 2.75f,  0.30f),  95f, 1.95f, 2.70f),
+            new PanelSpec(new Vector3(-2.05f, 2.75f,  2.65f), 138f, 1.95f, 2.70f),
+            new PanelSpec(new Vector3( 0.15f, 2.75f,  2.85f), 175f, 1.95f, 2.70f),
         };
 
         readonly struct PanelSpec
@@ -49,7 +49,7 @@ namespace CheckersBrawl.MotifLab.Demos
 
         public override MotifAtmosphere Atmosphere => new MotifAtmosphere
         {
-            BackgroundColor = Hex("#87B9D4"),
+            BackgroundColor = Hex("#7CB0CF"),
             AmbientColor = Hex("#4B596D"),
             SunColor = Hex("#FFF8EB"),
             SunIntensity = 1.15f,
@@ -57,20 +57,23 @@ namespace CheckersBrawl.MotifLab.Demos
             CastShadows = true,
             ShadowStrength = 0.72f,
             UseCloudShadow = false,
-            DefaultFocus = new Vector3(-0.3f, 1.45f, 0.2f),
+            DefaultFocus = new Vector3(-0.35f, 1.35f, 0.25f),
             DefaultYaw = 0f,
-            OrbitSpanXZ = 14f,
+            OrbitSpanXZ = 14.5f,
         };
 
         protected override void OnBuild()
         {
             _sunYawOffset = 0f;
 
-            Material marbleMat = MakeToonMat("Atrium_Marble", "#F2EEE5", 4f,
+            Material ivoryStoneMat = MakeToonMat("Atrium_IvoryStone", "#F2EDE2", 4f,
                 PixelartMaterialFactory.CreaseModeDarken, PixelartMaterialFactory.OutlinePriorityGround);
-            Material trimMarbleMat = MakeToonMat("Atrium_TrimMarble", "#D6CFC1", 4f,
+            Material mortarStoneMat = MakeToonMat("Atrium_MortarStone", "#C9BEAA", 4f,
+                PixelartMaterialFactory.CreaseModeDarken, PixelartMaterialFactory.OutlinePriorityGround);
+            Material darkRuinStoneMat = MakeToonMat("Atrium_DarkRock", "#8C8170", 4f,
                 PixelartMaterialFactory.CreaseModeDarken, PixelartMaterialFactory.OutlinePriorityGround);
             Material bronzeMat = MakeMetalMat("Atrium_Bronze", "#D9A443", noOutline: false);
+
             Material glassMat0 = MotifLabMeshUtil.LoadShaderMaterial(StainedGlassShader, "Atrium_Glass0", CreatedAssets);
             Material glassMat1 = MotifLabMeshUtil.LoadShaderMaterial(StainedGlassShader, "Atrium_Glass1", CreatedAssets);
             Material glassMat2 = MotifLabMeshUtil.LoadShaderMaterial(StainedGlassShader, "Atrium_Glass2", CreatedAssets);
@@ -81,58 +84,70 @@ namespace CheckersBrawl.MotifLab.Demos
                     glassMats[i].SetFloat(PatternPhaseId, i);
             }
 
-            // 1. 双层白玉阶台（下台 y = 0.4，上坛 y = 1.0）
-            AddChamferPlatform("Atrium_LowerDeck", Vector3.zero, 0.4f, 10.6f, 9.4f, 1.2f, 0.30f, marbleMat);
-            AddChamferPlatform("Atrium_SubBase", Vector3.zero, -0.82f, 8.2f, 7.2f, 0.7f, 0.24f, trimMarbleMat);
-            AddChamferPlatform("Atrium_UpperDais", new Vector3(-1.4f, 0f, 1.1f), 1.0f, 5.2f, 4.6f, 0.62f, 0.20f, marbleMat);
+            // 1. 古典神殿柱基式层叠台阶（Tier0 基岩 0.00 -> Tier1 灰浆垫 0.36 -> 方砖 0.48 -> 上坛灰浆 0.96 -> 上坛方砖 1.06）
+            AddChamferPlatform("Atrium_StylobateTier0", Vector3.zero, 0.00f, 11.4f, 10.2f, 0.60f, 0.18f, darkRuinStoneMat);
+            AddChamferPlatform("Atrium_StylobateTier1", Vector3.zero, 0.36f, 10.2f, 9.0f, 0.36f, 0.16f, mortarStoneMat);
 
-            // 2. 四角暖金铜柱（实体边框与建筑骨架）
-            Vector3[] pillarXZ =
-            {
-                new Vector3( 4.1f, 0.4f,  3.5f),
-                new Vector3( 4.1f, 0.4f, -3.5f),
-                new Vector3(-4.1f, 0.4f, -3.5f),
-                new Vector3(-4.1f, 0.4f,  3.5f),
-            };
-            var pillarBuf = new MeshBuffers();
-            for (int i = 0; i < pillarXZ.Length; i++)
-            {
-                MotifLabMath.AddPrism(pillarBuf, pillarXZ[i], 0.4f, 0.65f, 0.52f, 8, 22.5f, 0.85f);
-                MotifLabMath.AddPrism(pillarBuf, pillarXZ[i], 0.65f, 3.65f, 0.34f, 8, 22.5f, 0.92f);
-                MotifLabMath.AddPrism(pillarBuf, pillarXZ[i], 3.65f, 3.95f, 0.48f, 8, 22.5f, 1.05f);
-            }
-            MotifLabMeshUtil.SpawnMeshObject(Root, "BronzePillars",
-                MotifLabMeshUtil.BuildMesh("BronzePillars_Mesh", pillarBuf), bronzeMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
+            // 4×4 下坛石灰岩方砖（严格收在 Tier1 ±4.94×±4.34 内，露出外围石基台阶与拼缝）
+            BuildFlagstoneGrid("Atrium_LowerFlagstones", Vector3.zero, 0.48f, 4, 4, 2.24f, 1.94f, 0.12f, ivoryStoneMat);
 
-            // 3. 三面彩色琉璃花窗屏风（铜外框投影 + 透明彩色琉璃面片不挡光）
+            // 上坛圣所基座（中心 (-1.35, 1.35)，严格落在下坛顶面 y=0.48 之上）
+            Vector3 upperCenter = new Vector3(-1.35f, 0f, 1.35f);
+            AddChamferPlatform("Atrium_UpperMortarBed", upperCenter, 0.96f, 6.6f, 5.6f, 0.48f, 0.16f, darkRuinStoneMat);
+            BuildFlagstoneGrid("Atrium_UpperFlagstones", upperCenter, 1.06f, 3, 2, 1.92f, 2.36f, 0.10f, ivoryStoneMat);
+
+            // 前缘三级接驳石阶（严密靠齐上坛 +X 边与 -Z 边，零插穿、落脚于 y=0.48 下坛砖面）
+            BuildClassicalTempleStairs(ivoryStoneMat, mortarStoneMat);
+
+            // 2. 三面独立方石壁柱与雕刻窗槛，严密承托铜框与玻璃（彼此及与上坛边界均零穿模）
             Material rayMat = MotifLabMeshUtil.LoadShaderMaterial(GodRayShader, "Atrium_GodRayMat", CreatedAssets);
             if (rayMat != null)
             {
                 rayMat.SetColor(MaterialProps.BaseColor, Hex("#FFEFA8"));
-                rayMat.SetFloat("_Opacity", 0.24f);
+                rayMat.SetFloat("_Opacity", 0.22f);
             }
 
             for (int i = 0; i < _panels.Length; i++)
             {
                 PanelSpec spec = _panels[i];
+                Quaternion rot = Quaternion.Euler(0f, spec.YawDeg, 0f);
+                Vector3 right = rot * Vector3.right;
+                float halfW = spec.Width * 0.5f;
+
+                // 窗台石槛：botY = 1.06 (上坛砖面) -> topY = 1.40，宽度严格等于铜框净跨 spec.Width
+                var sillBuf = new MeshBuffers();
+                MotifLabMath.AddChamferedSlab(sillBuf, Vector3.zero, 0.34f, spec.Width, 0.44f, 0.34f, 0.04f);
+                MotifLabMeshUtil.SpawnMeshObject(Root, "WindowSill_" + i,
+                    MotifLabMeshUtil.BuildMesh("WindowSill_Mesh_" + i, sillBuf), mortarStoneMat,
+                    new Vector3(spec.Center.x, 1.06f, spec.Center.z), rot, CreatedAssets);
+
+                // 左右两座古典方石壁柱：落在窗框外侧 ±(halfW + 0.18f)，从 y=1.06 升至 y=4.10，顶石额 y=4.10..4.34 严密压顶
+                var pierBuf = new MeshBuffers();
+                MotifLabMath.AddChamferedSlab(pierBuf, new Vector3(-(halfW + 0.18f), 0f, 0f), 3.04f, 0.36f, 0.46f, 3.04f, 0.04f);
+                MotifLabMath.AddChamferedSlab(pierBuf, new Vector3( (halfW + 0.18f), 0f, 0f), 3.04f, 0.36f, 0.46f, 3.04f, 0.04f);
+                MotifLabMath.AddChamferedSlab(pierBuf, new Vector3(0f, 0f, 0f), 3.28f, spec.Width + 0.80f, 0.50f, 0.24f, 0.05f);
+                MotifLabMeshUtil.SpawnMeshObject(Root, "WindowStonePier_" + i,
+                    MotifLabMeshUtil.BuildMesh("WindowStonePier_Mesh_" + i, pierBuf), mortarStoneMat,
+                    new Vector3(spec.Center.x, 1.06f, spec.Center.z), rot, CreatedAssets);
+
+                // 铜框严密嵌套在窗槛 topY=1.40 与顶部石额底面 y=4.10 之间（高 2.70m，中心 y=2.75m）
                 var frameBuf = new MeshBuffers();
-                MotifLabMath.AddHollowFrame(frameBuf, spec.Center, spec.Width, spec.Height, 0.24f, 0.28f, spec.YawDeg);
+                MotifLabMath.AddHollowFrame(frameBuf, spec.Center, spec.Width, spec.Height, 0.20f, 0.26f, spec.YawDeg);
                 MotifLabMeshUtil.SpawnMeshObject(Root, "WindowFrame_" + i,
                     MotifLabMeshUtil.BuildMesh("WindowFrame_Mesh_" + i, frameBuf), bronzeMat,
                     Vector3.zero, Quaternion.identity, CreatedAssets);
 
-                Quaternion rot = Quaternion.Euler(0f, spec.YawDeg, 0f);
                 Mesh paneMesh = MotifLabMeshUtil.BuildQuadMesh("WindowPane_Mesh_" + i,
-                    spec.Width - 0.36f, spec.Height - 0.36f);
+                    spec.Width - 0.34f, spec.Height - 0.34f);
+                CreatedAssets.Add(paneMesh);
                 MotifLabMeshUtil.SpawnMeshObject(Root, "WindowPane_" + i, paneMesh, glassMats[i],
                     spec.Center, rot, CreatedAssets, castShadows: false, receiveShadows: false);
 
-                // 斜向像素体积光束（从窗面沿太阳行进方向斜穿落向地面投影区，交叉双片保证 360° 读数）
                 if (rayMat != null)
                 {
                     Vector3 lightTravel = Quaternion.Euler(Atmosphere.SunEuler) * Vector3.forward;
-                    Mesh beamMesh = MotifLabMeshUtil.BuildQuadMesh("WindowBeam_" + i, spec.Width * 0.82f, 2.8f);
+                    Mesh beamMesh = MotifLabMeshUtil.BuildQuadMesh("WindowBeam_" + i, spec.Width * 0.78f, 2.55f);
+                    CreatedAssets.Add(beamMesh);
                     Vector3 beamPos = spec.Center + lightTravel * 1.15f;
                     Quaternion rayRotA = Quaternion.LookRotation(Vector3.Cross(lightTravel, Vector3.up).normalized, -lightTravel);
                     Quaternion rayRotB = Quaternion.AngleAxis(90f, lightTravel) * rayRotA;
@@ -143,7 +158,7 @@ namespace CheckersBrawl.MotifLab.Demos
                 }
             }
 
-            // 4. 地面彩色投影层（下台 y = 0.415 与上坛 y = 1.015，共享三面花窗的世界解析参数）
+            // 3. 地面彩色投影层（紧贴上下层白玉方石砖顶面）
             Material projMat = MotifLabMeshUtil.LoadShaderMaterial(ProjectionShader, "Atrium_ProjMat", CreatedAssets);
             if (projMat != null)
             {
@@ -151,31 +166,68 @@ namespace CheckersBrawl.MotifLab.Demos
                 WritePanelUniforms(projMat, 1, _panels[1]);
                 WritePanelUniforms(projMat, 2, _panels[2]);
 
-                Mesh lowerProj = MotifLabMeshUtil.BuildHorizontalPlaneMesh("LowerProj_Mesh", 10.0f, 8.8f);
+                Mesh lowerProj = MotifLabMeshUtil.BuildHorizontalPlaneMesh("LowerProj_Mesh", 9.3f, 8.1f);
+                CreatedAssets.Add(lowerProj);
                 MotifLabMeshUtil.SpawnMeshObject(Root, "LowerProjection", lowerProj, projMat,
-                    new Vector3(0f, 0.415f, 0f), Quaternion.identity, CreatedAssets,
+                    new Vector3(0f, 0.495f, 0f), Quaternion.identity, CreatedAssets,
                     castShadows: false, receiveShadows: false);
 
-                Mesh upperProj = MotifLabMeshUtil.BuildHorizontalPlaneMesh("UpperProj_Mesh", 4.6f, 4.0f);
+                Mesh upperProj = MotifLabMeshUtil.BuildHorizontalPlaneMesh("UpperProj_Mesh", 5.9f, 4.9f);
+                CreatedAssets.Add(upperProj);
                 MotifLabMeshUtil.SpawnMeshObject(Root, "UpperProjection", upperProj, projMat,
-                    new Vector3(-1.4f, 1.015f, 1.1f), Quaternion.identity, CreatedAssets,
+                    new Vector3(-1.35f, 1.075f, 1.35f), Quaternion.identity, CreatedAssets,
                     castShadows: false, receiveShadows: false);
             }
+        }
 
-            // 5. 悬浮金铜旋转棱镜核心（神殿视觉锚点：上下对称 0.55m 尖锥八面体，法线朝外）
-            var prismBuf = new MeshBuffers();
-            MotifLabMath.AddPrism(prismBuf, Vector3.zero, 0f, 0.9f, 0.55f, 4, 0f, 0.05f);
-            AddInvertedPyramid(prismBuf, Vector3.zero, 0f, -0.9f, 0.55f, 4, 0f, 0.05f);
-            MeshRenderer prismR = MotifLabMeshUtil.SpawnMeshObject(Root, "SunPrism",
-                MotifLabMeshUtil.BuildMesh("SunPrism_Mesh", prismBuf), bronzeMat,
-                new Vector3(-1.4f, 2.55f, 1.1f), Quaternion.identity, CreatedAssets);
-            _floatingPrism = prismR.transform;
+        void BuildFlagstoneGrid(
+            string name,
+            Vector3 center,
+            float topY,
+            int cols,
+            int rows,
+            float tileW,
+            float tileD,
+            float thickness,
+            Material mat)
+        {
+            var buf = new MeshBuffers();
+            const float gap = 0.14f;
+            float spanX = cols * tileW + (cols - 1) * gap;
+            float spanZ = rows * tileD + (rows - 1) * gap;
+            float startX = center.x - spanX * 0.5f + tileW * 0.5f;
+            float startZ = center.z - spanZ * 0.5f + tileD * 0.5f;
 
-            // 6. 标准红蓝单位站位
-            MotifLabMeshUtil.SpawnCrewProxy(Root, "Atrium_CrewRed", isRedTeam: true,
-                new Vector3(1.9f, 0.4f, -1.6f), 140f, CreatedAssets);
-            MotifLabMeshUtil.SpawnCrewProxy(Root, "Atrium_CrewBlue", isRedTeam: false,
-                new Vector3(-1.2f, 1.0f, 0.2f), -35f, CreatedAssets);
+            for (int ix = 0; ix < cols; ix++)
+            {
+                for (int iz = 0; iz < rows; iz++)
+                {
+                    Vector3 pos = new Vector3(startX + ix * (tileW + gap), 0f, startZ + iz * (tileD + gap));
+                    MotifLabMath.AddChamferedSlab(buf, pos, topY, tileW, tileD, thickness, 0.03f);
+                }
+            }
+
+            MotifLabMeshUtil.SpawnMeshObject(Root, name,
+                MotifLabMeshUtil.BuildMesh(name + "_Mesh", buf), mat,
+                Vector3.zero, Quaternion.identity, CreatedAssets);
+        }
+
+        void BuildClassicalTempleStairs(Material ivoryMat, Material mortarMat)
+        {
+            // 上坛边界在 x = +1.95f（宽 6.6f，中心 -1.35f）与 z = -1.45f（深 5.6f，中心 +1.35f）
+            // 两段石阶均严密从上坛外沿开始向外延展，绝不叠进上坛或彼此相撞
+            var stepTopBuf = new MeshBuffers();
+            // 东向（+X 侧）石阶：x ∈ [1.97 .. 2.57]（上阶 y=0.86）、[2.59 .. 3.19]（下阶 y=0.67）
+            MotifLabMath.AddChamferedSlab(stepTopBuf, new Vector3(2.27f, 0f, 0.85f), 0.86f, 0.60f, 2.30f, 0.38f, 0.03f);
+            MotifLabMath.AddChamferedSlab(stepTopBuf, new Vector3(2.89f, 0f, 0.85f), 0.67f, 0.60f, 2.50f, 0.19f, 0.03f);
+
+            // 南向（-Z 侧）石阶：z ∈ [-1.47 .. -2.07]（上阶 y=0.86）、[-2.09 .. -2.69]（下阶 y=0.67）
+            MotifLabMath.AddChamferedSlab(stepTopBuf, new Vector3(-1.35f, 0f, -1.77f), 0.86f, 2.50f, 0.60f, 0.38f, 0.03f);
+            MotifLabMath.AddChamferedSlab(stepTopBuf, new Vector3(-1.35f, 0f, -2.39f), 0.67f, 2.70f, 0.60f, 0.19f, 0.03f);
+
+            MotifLabMeshUtil.SpawnMeshObject(Root, "Atrium_Stairs",
+                MotifLabMeshUtil.BuildMesh("Atrium_Stairs_Mesh", stepTopBuf), mortarMat,
+                Vector3.zero, Quaternion.identity, CreatedAssets);
         }
 
         static void WritePanelUniforms(Material mat, int idx, PanelSpec spec)
@@ -187,18 +239,11 @@ namespace CheckersBrawl.MotifLab.Demos
             mat.SetVector(prefix + "Center", new Vector4(spec.Center.x, spec.Center.y, spec.Center.z, 0f));
             mat.SetVector(prefix + "Right", new Vector4(right.x, right.y, right.z, 0f));
             mat.SetVector(prefix + "Up", new Vector4(up.x, up.y, up.z, 0f));
-            mat.SetVector(prefix + "Half", new Vector4((spec.Width - 0.36f) * 0.5f, (spec.Height - 0.36f) * 0.5f, 0f, 0f));
+            mat.SetVector(prefix + "Half", new Vector4((spec.Width - 0.34f) * 0.5f, (spec.Height - 0.34f) * 0.5f, 0f, 0f));
         }
 
         public override void Step(float simTime, float deltaTime)
         {
-            if (_floatingPrism != null)
-            {
-                _floatingPrism.localPosition = new Vector3(-1.4f, 2.55f + Mathf.Sin(simTime * 2f) * 0.16f, 1.1f);
-                _floatingPrism.localRotation = Quaternion.Euler(12f, simTime * 48f, 0f);
-            }
-
-            // 轻幅摆动主光方位 ±15°，使地面彩色琉璃光斑实时滑动
             if (Sun != null && _sweepSun)
             {
                 float yaw = Atmosphere.SunEuler.y + Mathf.Sin(simTime * 1.4f + _sunYawOffset) * 15f;
@@ -210,41 +255,6 @@ namespace CheckersBrawl.MotifLab.Demos
         {
             _sunYawOffset += 1.2f;
             _sweepSun = true;
-        }
-
-        static void AddInvertedPyramid(
-            MeshBuffers buf,
-            Vector3 centerXZ,
-            float topY,
-            float tipY,
-            float topRadius,
-            int sides,
-            float yawDeg,
-            float tipTaper)
-        {
-            float rTip = Mathf.Max(0.03f, topRadius * tipTaper);
-            float yaw = yawDeg * Mathf.Deg2Rad;
-            var topPts = new Vector3[sides];
-            var botPts = new Vector3[sides];
-            for (int i = 0; i < sides; i++)
-            {
-                float ang = yaw + i * (Mathf.PI * 2f / sides);
-                float cos = Mathf.Cos(ang);
-                float sin = Mathf.Sin(ang);
-                topPts[i] = new Vector3(centerXZ.x + cos * topRadius, topY, centerXZ.z + sin * topRadius);
-                botPts[i] = new Vector3(centerXZ.x + cos * rTip, tipY, centerXZ.z + sin * rTip);
-            }
-            var topC = new Vector3(centerXZ.x, topY, centerXZ.z);
-            var botC = new Vector3(centerXZ.x, tipY, centerXZ.z);
-            for (int i = 0; i < sides; i++)
-            {
-                int next = (i + 1) % sides;
-                buf.AddTriangle(topC, topPts[next], topPts[i]);
-                buf.AddTriangle(botC, botPts[i], botPts[next]);
-                Vector3 mid = ((topPts[i] + topPts[next]) * 0.5f) - topC;
-                Vector3 outDir = (new Vector3(mid.x, 0f, mid.z).normalized + Vector3.down * 0.6f).normalized;
-                buf.AddQuad(topPts[i], topPts[next], botPts[next], botPts[i], outDir);
-            }
         }
     }
 }

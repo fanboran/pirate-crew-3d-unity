@@ -3,22 +3,20 @@ Shader "CheckersBrawl/PixelCyberspace"
     Properties
     {
         [Header(Surface Mode)]
-        _SurfaceMode ("Mode (0=AlloyFrame 1=PanelGrid 2=ArrowTile)", Float) = 1.0
-        _BaseColor ("Lit / Panel Bottom Color", Color) = (0.98, 0.34, 0.46, 1)
-        _ShadeColor ("Shadow / Panel Top Color", Color) = (0.64, 0.14, 0.28, 1)
-        _FrameColor ("Tile Bevel Frame Color", Color) = (0.86, 0.90, 0.96, 1)
-        _FrameShadowColor ("Tile Bevel Shadow Color", Color) = (0.42, 0.48, 0.64, 1)
-        _HighlightColor ("Active Highlight Border Color", Color) = (1.0, 0.88, 0.26, 1)
+        _SurfaceMode ("Mode (0=PCBFloor 1=CircuitConduit 2=ArmorHeatsink)", Float) = 0.0
+        _BaseColor ("Lit Color", Color) = (0.08, 0.16, 0.12, 1)
+        _ShadeColor ("Shadow Color", Color) = (0.04, 0.08, 0.06, 1)
+        _FrameColor ("Armor Bevel / Trim Color", Color) = (0.18, 0.30, 0.24, 1)
+        _FrameShadowColor ("Groove Shadow Color", Color) = (0.03, 0.06, 0.04, 1)
+        _HighlightColor ("Circuit Neon Green Color", Color) = (0.18, 0.96, 0.46, 1)
+        _PadColor ("Via / Contact Gold-Mint Color", Color) = (0.58, 1.0, 0.72, 1)
 
-        [Header(EXE Grid And Animation)]
-        _TileScale ("Tile Size (1/m)", Float) = 0.5555556
-        _SheenStrength ("Diagonal Gloss Sheen", Range(0.0, 1.0)) = 0.78
-        _BorderPulse ("Highlight Border Strength", Range(0.0, 1.0)) = 0.0
-        _ChevronDir ("Chevron Speed", Float) = 2.2
-        _Materialize ("Panel Integrity (0=Cracked 1=Solid)", Range(0.0, 1.0)) = 1.0
+        [Header(Circuit Pattern)]
+        _TileScale ("PCB Tile Scale (1/m)", Float) = 1.0
+        _PulseSpeed ("Data Pulse Speed", Float) = 2.4
 
         [Header(Outline)]
-        _RimLightColor ("Rim Light Color", Color) = (0.55, 0.92, 1.0, 0.55)
+        _RimLightColor ("Rim Light Color", Color) = (0.28, 0.96, 0.56, 0.55)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 128
         _CreaseMode ("Crease Mode", Range(0, 3)) = 1
         _NoOutline ("No Outline", Float) = 0
@@ -43,11 +41,9 @@ Shader "CheckersBrawl/PixelCyberspace"
             half4 _FrameColor;
             half4 _FrameShadowColor;
             half4 _HighlightColor;
+            half4 _PadColor;
             float _TileScale;
-            float _SheenStrength;
-            float _BorderPulse;
-            float _ChevronDir;
-            float _Materialize;
+            float _PulseSpeed;
             half4 _RimLightColor;
             float _OutlinePriority;
             float _CreaseMode;
@@ -73,9 +69,6 @@ Shader "CheckersBrawl/PixelCyberspace"
             #pragma multi_compile_instancing
 
             #include "CloudSeaCommon.hlsl"
-
-            float4 _PixelartLightColor;
-            float4 _GlobalAmbientColor;
 
             struct Attributes
             {
@@ -105,96 +98,98 @@ Shader "CheckersBrawl/PixelCyberspace"
                 return output;
             }
 
-            half3 ShadeAlloyFrame(float3 ws, float3 n, float shadow)
+            float CellHash(float2 p)
+            {
+                p = frac(p * float2(127.1, 311.7));
+                p += dot(p, p + 34.23);
+                return frac(p.x * p.y);
+            }
+
+            half3 ShadePcbFloor(float3 ws, float3 n, float shadow)
             {
                 float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
                 float ndotl = dot(n, lightDir);
-                // Crisp 3-band Y2K enamel alloy with cool blue-violet shadows
-                half3 lit = _BaseColor.rgb;
-                half3 mid = _FrameColor.rgb;
-                half3 shade = _ShadeColor.rgb;
-                half3 baseCol = shade;
-                if (ndotl > 0.08 && shadow > 0.5)
-                    baseCol = mid;
-                if (ndotl > 0.52 && shadow > 0.5)
-                    baseCol = lit;
 
-                // Clean circuit seam grooves on Y2K alloy trim
-                float seam = step(0.475, max(abs(frac(ws.x * 0.5555556) - 0.5), abs(frac(ws.z * 0.5555556) - 0.5)));
-                float sideStripe = step(0.75, sin(ws.y * 5.0)) * (1.0 - step(0.7, abs(n.y)));
-                baseCol = lerp(baseCol, _FrameShadowColor.rgb, seam * 0.45);
-                baseCol = lerp(baseCol, _HighlightColor.rgb, sideStripe * 0.55);
+                half3 baseCol = _ShadeColor.rgb;
+                if (ndotl > 0.05 && shadow > 0.5)
+                    baseCol = _BaseColor.rgb;
+                if (ndotl > 0.55 && shadow > 0.5)
+                    baseCol = _FrameColor.rgb;
+
+                // Side chassis walls: crisp cooling slats & glowing status trim
+                if (n.y < 0.65)
+                {
+                    float slat = step(0.65, frac(ws.y * 3.2));
+                    float ledStrip = step(0.86, sin(ws.y * 12.0)) * step(0.15, abs(frac(ws.x + ws.z) - 0.5));
+                    baseCol = lerp(baseCol, _FrameShadowColor.rgb, slat * 0.65);
+                    baseCol = lerp(baseCol, _HighlightColor.rgb * 0.72, ledStrip * 0.55);
+                    return baseCol;
+                }
+
+                // World-space stepped PCB circuit board cells
+                float2 uv = ws.xz * _TileScale;
+                float2 cell = floor(uv);
+                float2 f = frac(uv);
+                float rnd = CellHash(cell);
+
+                // Recessed plate border groove around each motherboard square
+                float edge = max(abs(f.x - 0.5), abs(f.y - 0.5));
+                float seam = step(0.47, edge);
+                baseCol = lerp(baseCol, _FrameShadowColor.rgb, seam * 0.85);
+
+                // Orthogonal + chamfered PCB traces inside cell (0/90/45 deg feel)
+                float traceX = step(abs(f.y - 0.5), 0.045) * step(0.14, abs(f.x - 0.5));
+                float traceZ = step(abs(f.x - 0.5), 0.045) * step(0.14, abs(f.y - 0.5));
+                float diag = step(abs((f.x - f.y) - 0.22), 0.038) * step(rnd, 0.55);
+                float trace = max(max(traceX * step(0.28, rnd), traceZ * step(rnd, 0.72)), diag);
+
+                // Traveling green pulse down circuit traces
+                float flowPhase = frac((ws.x + ws.z) * 0.35 - _Time.y * _PulseSpeed * 0.35 + rnd);
+                float pulse = step(0.76, flowPhase);
+                half3 traceCol = lerp(_HighlightColor.rgb * 0.45, _HighlightColor.rgb, pulse);
+                baseCol = lerp(baseCol, traceCol, trace);
+
+                // Solder/via pad node at center or corner of trace
+                float centerPad = step(max(abs(f.x - 0.5), abs(f.y - 0.5)), 0.11);
+                float padRing = step(max(abs(f.x - 0.5), abs(f.y - 0.5)), 0.06);
+                if (centerPad > 0.5 && rnd > 0.25)
+                {
+                    baseCol = lerp(_HighlightColor.rgb * 0.65, _PadColor.rgb, padRing * pulse);
+                }
+
                 return baseCol;
             }
 
-            half3 ShadeExePanel(float3 ws, float3 n, float shadow)
+            half3 ShadeCircuitConduit(float3 ws, float3 n, float shadow)
             {
-                // On side walls of panel slabs, draw crisp metallic casing instead of stretching top tile UVs
-                if (n.y < 0.65)
-                {
-                    float band = step(0.15, dot(n, CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)))) * shadow);
-                    return lerp(_FrameShadowColor.rgb, _FrameColor.rgb, band);
-                }
+                float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
+                float ndotl = dot(n, lightDir);
+                half3 shell = (ndotl > 0.1 && shadow > 0.5) ? _BaseColor.rgb : _ShadeColor.rgb;
 
-                float2 tileUv = frac((ws.xz + 0.9) * _TileScale);
-                float edgeDist = max(abs(tileUv.x - 0.5), abs(tileUv.y - 0.5));
+                // Animated flowing emerald data segments along world X+Z
+                float coord = (ws.x - ws.z) * 0.85 + ws.y * 0.4;
+                float band = frac(coord - _Time.y * _PulseSpeed);
+                float seg = step(0.55, band);
+                float coreHot = step(0.84, band);
 
-                // 3D beveled metallic divider rim around each 1.8m EXE panel
-                if (edgeDist > 0.415)
-                {
-                    // Active glowing border pulse (yellow/magenta EXE battle flash)
-                    float pulse = _BorderPulse * (0.55 + 0.45 * sin(_Time.y * 7.0));
-                    if (edgeDist < 0.465 && pulse > 0.15)
-                        return lerp(_FrameColor.rgb, _HighlightColor.rgb, step(0.25, pulse));
+                half3 glow = lerp(_HighlightColor.rgb * 0.75, _PadColor.rgb, coreHot);
+                return lerp(shell, glow, max(0.35, seg));
+            }
 
-                    // Top-left bevel lighter than bottom-right bevel
-                    float litBevel = step(tileUv.x + tileUv.y, 1.0);
-                    half3 rimCol = lerp(_FrameShadowColor.rgb, _FrameColor.rgb, litBevel);
-                    // Crisp dark 1-pixel inner seam line between adjacent tiles
-                    float outerHair = step(0.482, edgeDist);
-                    return lerp(rimCol, _FrameShadowColor.rgb * 0.65, outerHair);
-                }
+            half3 ShadeArmorHeatsink(float3 ws, float3 n, float shadow)
+            {
+                float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
+                float ndotl = dot(n, lightDir);
 
-                // Inner CRT glass tile UV (0..1 inside metal bezel)
-                float2 innerUv = saturate((tileUv - 0.085) / 0.83);
+                half3 col = _ShadeColor.rgb;
+                if (ndotl > 0.08 && shadow > 0.5)
+                    col = _BaseColor.rgb;
+                if (ndotl > 0.55 && shadow > 0.5)
+                    col = _FrameColor.rgb;
 
-                // Stepped vertical cel gradient inside panel (deeper top, vivid mid, luminous bottom)
-                half3 glassCol = _BaseColor.rgb;
-                if (innerUv.y > 0.68)
-                    glassCol = _ShadeColor.rgb;
-                else if (innerUv.y > 0.34)
-                    glassCol = lerp(_BaseColor.rgb, _ShadeColor.rgb, 0.42);
-
-                // Iconic MMBN diagonal glossy white reflection streak across every tile
-                float diag = innerUv.x * 0.82 + innerUv.y * 0.65;
-                float mainStreak = step(0.62, diag) * step(diag, 0.78);
-                float thinStreak = step(0.84, diag) * step(diag, 0.90);
-                float sheen = max(mainStreak, thinStreak * 0.75) * _SheenStrength;
-                glassCol = lerp(glassCol, half3(0.97, 0.99, 1.0), sheen);
-
-                // Mode 2: scrolling EXE glowing conveyor chevron arrows inside the panel
-                if (_SurfaceMode > 1.5)
-                {
-                    float chevronX = abs(innerUv.x - 0.5);
-                    float arrowPhase = frac(innerUv.y * 2.0 - _Time.y * _ChevronDir + chevronX * 1.4);
-                    float arrowMask = step(0.55, arrowPhase) * step(chevronX, 0.36);
-                    glassCol = lerp(glassCol, _HighlightColor.rgb, arrowMask);
-                }
-
-                // Cracked / pulsing warning panel pattern when _Materialize < 0.95
-                if (_Materialize < 0.95)
-                {
-                    float crackDiag = abs((innerUv.x - innerUv.y) * 1.1);
-                    float crackZag = abs(innerUv.x + innerUv.y - 1.0 + sin(innerUv.x * 16.0) * 0.06);
-                    float crackLine = max(step(crackDiag, 0.045), step(crackZag, 0.045));
-                    glassCol = lerp(glassCol, half3(0.14, 0.09, 0.32), crackLine * (1.0 - _Materialize * 0.6));
-                }
-
-                // Soft real shadow tint shifted toward cool violet instead of grey
-                if (shadow < 0.5)
-                    glassCol = lerp(glassCol, glassCol * half3(0.55, 0.58, 0.85), 0.75);
-
-                return glassCol;
+                float seam = step(0.46, max(abs(frac(ws.x * 1.1) - 0.5), abs(frac(ws.z * 1.1) - 0.5)));
+                col = lerp(col, _FrameShadowColor.rgb, seam * (n.y > 0.7 ? 0.65 : 0.25));
+                return col;
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -209,9 +204,13 @@ Shader "CheckersBrawl/PixelCyberspace"
                 Light mainLight = GetMainLight(shadowCoord);
                 float shadow = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
 
-                half3 finalCol = _SurfaceMode < 0.5
-                    ? ShadeAlloyFrame(ws, n, shadow)
-                    : ShadeExePanel(ws, n, shadow);
+                half3 finalCol;
+                if (_SurfaceMode < 0.5)
+                    finalCol = ShadePcbFloor(ws, n, shadow);
+                else if (_SurfaceMode < 1.5)
+                    finalCol = ShadeCircuitConduit(ws, n, shadow);
+                else
+                    finalCol = ShadeArmorHeatsink(ws, n, shadow);
 
                 return half4(finalCol, 1.0);
             }
