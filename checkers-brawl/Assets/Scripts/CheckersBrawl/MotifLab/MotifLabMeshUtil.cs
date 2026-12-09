@@ -195,5 +195,100 @@ namespace CheckersBrawl.MotifLab
             createdAssets.Add(mat);
             return mat;
         }
+
+        /// <summary>像素级动态公告牌粒子数据。</summary>
+        public struct BillboardParticle
+        {
+            public Vector3 Origin;
+            public Vector3 Velocity;
+            public float Period;
+            public float Phase;
+            public float DriftAmp;
+            public float WidthPixels;
+            public float HeightPixels;
+            public Color32 Color;
+        }
+
+        /// <summary>创建共享动态粒子网状渲染器（供雪花、落叶、雨丝、风沙复用）。</summary>
+        public static Mesh CreateParticleMesh(
+            Transform parent,
+            string name,
+            List<Object> createdAssets)
+        {
+            var mesh = new Mesh { name = name + "_Mesh" };
+            mesh.MarkDynamic();
+            Material mat = LoadShaderMaterial(RenderGlobals.TransparentShaderName, name + "_Mat", createdAssets);
+            if (mat != null)
+                mat.SetFloat("_ZTest", 4f);
+            SpawnMeshObject(parent, name, mesh, mat, Vector3.zero, Quaternion.identity,
+                createdAssets, castShadows: false, receiveShadows: false);
+            return mesh;
+        }
+
+        /// <summary>按当前相机方向刷新艺术像素吸附公告牌粒子顶点缓冲。</summary>
+        public static void UpdateBillboardParticles(
+            Mesh mesh,
+            List<BillboardParticle> particles,
+            List<Vector3> verts,
+            List<Color32> colors,
+            List<int> tris,
+            Transform cameraTransform,
+            float simTime,
+            float tiltStretchDeg = 0f)
+        {
+            if (mesh == null)
+                return;
+
+            verts.Clear();
+            colors.Clear();
+            tris.Clear();
+
+            Vector3 right = cameraTransform != null ? cameraTransform.right : Vector3.right;
+            Vector3 up = cameraTransform != null ? cameraTransform.up : Vector3.up;
+            if (Mathf.Abs(tiltStretchDeg) > 0.1f)
+            {
+                float rad = tiltStretchDeg * Mathf.Deg2Rad;
+                Vector3 r2 = right * Mathf.Cos(rad) + up * Mathf.Sin(rad);
+                Vector3 u2 = -right * Mathf.Sin(rad) + up * Mathf.Cos(rad);
+                right = r2;
+                up = u2;
+            }
+            float px = PixelScaleContract.ArtPixelMeters;
+
+            for (int i = 0; i < particles.Count; i++)
+            {
+                BillboardParticle p = particles[i];
+                float age = Mathf.Repeat(simTime + p.Phase, p.Period);
+                float u = age / p.Period;
+                Vector3 pos = p.Origin + p.Velocity * age;
+                if (p.DriftAmp > 1e-4f)
+                {
+                    pos.x += Mathf.Sin(age * 2.4f + p.Phase) * p.DriftAmp;
+                    pos.z += Mathf.Cos(age * 2.0f + p.Phase) * p.DriftAmp;
+                }
+
+                float fade = Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 1.35f);
+                Color32 col = p.Color;
+                col.a = (byte)Mathf.Clamp(Mathf.RoundToInt(p.Color.a * fade), 0, 255);
+
+                Vector3 hr = right * (p.WidthPixels * px * 0.5f);
+                Vector3 hu = up * (p.HeightPixels * px * 0.5f);
+                int s = verts.Count;
+                verts.Add(pos - hr - hu);
+                verts.Add(pos + hr - hu);
+                verts.Add(pos + hr + hu);
+                verts.Add(pos - hr + hu);
+                for (int c = 0; c < 4; c++)
+                    colors.Add(col);
+                tris.Add(s); tris.Add(s + 1); tris.Add(s + 2);
+                tris.Add(s); tris.Add(s + 2); tris.Add(s + 3);
+            }
+
+            mesh.Clear();
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(tris, 0);
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(36f, 24f, 36f));
+        }
     }
 }

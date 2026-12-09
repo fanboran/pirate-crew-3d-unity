@@ -57,23 +57,23 @@ for dir in "$OUT_DIR"/*/; do
   fi
 done
 
-# 拼出 2×2 静态总览图，方便一眼横评 4 个母题的质感与构图区分度。
+# 拼出 Batch 1 (2×2) 与 Batch 2 (3×2) 总览图，方便横评全部母题的质感与氛围区分度。
 OUT_DIR_WIN="$PC3D_MOTIF_OUT" "$PYTHON_BIN" - <<'PY'
 import os
 from PIL import Image, ImageDraw
 
 out_dir = os.environ["OUT_DIR_WIN"]
-order = ["cyber-grid", "gel-bio", "geothermal-ash", "stained-atrium"]
-tiles = []
-for mid in order:
-    p = os.path.join(out_dir, mid, "preview.png")
-    if os.path.isfile(p):
-        tiles.append((mid, Image.open(p).convert("RGB")))
 
-if tiles:
+def make_montage(ids, cols, start_idx, filename):
+    tiles = []
+    for mid in ids:
+        p = os.path.join(out_dir, mid, "preview.png")
+        if os.path.isfile(p):
+            tiles.append((mid, Image.open(p).convert("RGB")))
+    if not tiles:
+        return
     tw, th = 960, 540
-    cols = 2
-    rows = (len(tiles) + 1) // 2
+    rows = (len(tiles) + cols - 1) // cols
     canvas = Image.new("RGB", (tw * cols, th * rows), (12, 14, 22))
     draw = ImageDraw.Draw(canvas)
     for idx, (mid, im) in enumerate(tiles):
@@ -81,11 +81,14 @@ if tiles:
         resized = im.resize((tw, th), Image.NEAREST)
         x0, y0 = c * tw, r * th
         canvas.paste(resized, (x0, y0))
-        draw.rectangle([x0 + 8, y0 + 8, x0 + 210, y0 + 34], fill=(10, 12, 18))
-        draw.text((x0 + 16, y0 + 14), f"{idx + 1}. {mid}", fill=(240, 245, 255))
-    overview_path = os.path.join(out_dir, "batch1-overview.png")
-    canvas.save(overview_path)
-    print(f"[motif-lab/capture] 总览拼图: {overview_path}")
+        draw.rectangle([x0 + 8, y0 + 8, x0 + 230, y0 + 34], fill=(10, 12, 18))
+        draw.text((x0 + 16, y0 + 14), f"{start_idx + idx}. {mid}", fill=(240, 245, 255))
+    out_path = os.path.join(out_dir, filename)
+    canvas.save(out_path)
+    print(f"[motif-lab/capture] 总览拼图: {out_path}")
+
+make_montage(["cyber-grid", "gel-bio", "geothermal-ash", "stained-atrium"], 2, 1, "batch1-overview.png")
+make_montage(["aurora-glacier", "autumn-torii", "origami-pop", "ink-shanshui", "neon-synthwave", "desert-sandsea"], 3, 5, "batch2-overview.png")
 PY
 
 echo "✅ MotifLab 抓帧与 GIF 合成全部完成 → $OUT_DIR"

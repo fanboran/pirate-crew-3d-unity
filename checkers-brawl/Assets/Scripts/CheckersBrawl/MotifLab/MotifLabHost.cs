@@ -30,6 +30,12 @@ namespace CheckersBrawl.MotifLab
             new GelBioDemo(),
             new GeothermalAshDemo(),
             new StainedAtriumDemo(),
+            new AuroraGlacierDemo(),
+            new AutumnToriiDemo(),
+            new OrigamiPopDemo(),
+            new InkShanshuiDemo(),
+            new NeonSynthwaveDemo(),
+            new DesertSandseaDemo(),
         };
 
         int _currentIndex = -1;
@@ -116,6 +122,12 @@ namespace CheckersBrawl.MotifLab
             else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectDemo(1, true);
             else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectDemo(2, true);
             else if (Input.GetKeyDown(KeyCode.Alpha4)) SelectDemo(3, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha5)) SelectDemo(4, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha6)) SelectDemo(5, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha7)) SelectDemo(6, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha8)) SelectDemo(7, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha9)) SelectDemo(8, true);
+            else if (Input.GetKeyDown(KeyCode.Alpha0)) SelectDemo(9, true);
             else if (Input.GetKeyDown(KeyCode.RightBracket) || Input.GetKeyDown(KeyCode.Tab))
                 SelectDemo(_currentIndex + 1, true);
             else if (Input.GetKeyDown(KeyCode.LeftBracket))
@@ -309,7 +321,7 @@ namespace CheckersBrawl.MotifLab
             GUILayout.BeginArea(new Rect(14f, 14f, width, height), _panelStyle);
             GUILayout.Label($"[{(idx + 1)}/{_demos.Length}] {entry.Title} · {entry.MotifName}  ({entry.Id})", _titleStyle);
             GUILayout.Label(entry.Summary, _bodyStyle);
-            GUILayout.Label("[1-4 / Tab] 切换母题  [Space] 脉冲交互  [R] 重置  [右键] 360°环看  [F1] 隐藏", _bodyStyle);
+            GUILayout.Label("[1-0 / Tab] 切换母题  [Space] 脉冲交互  [R] 重置  [右键] 360°环看  [F1] 隐藏", _bodyStyle);
             GUILayout.EndArea();
         }
     }

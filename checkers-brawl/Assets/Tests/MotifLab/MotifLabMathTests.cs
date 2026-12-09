@@ -12,9 +12,9 @@ namespace CheckersBrawl.Tests.MotifLab
     public class MotifLabMathTests
     {
         [Test]
-        public void Catalog_HasFourUniqueEntriesAndResolvesIndices()
+        public void Catalog_HasUniqueEntriesAndResolvesIndices()
         {
-            Assert.That(MotifLabCatalog.Entries.Length, Is.EqualTo(4));
+            Assert.That(MotifLabCatalog.Entries.Length, Is.EqualTo(10));
             for (int i = 0; i < MotifLabCatalog.Entries.Length; i++)
             {
                 string id = MotifLabCatalog.Entries[i].Id;
