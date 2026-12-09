@@ -88,7 +88,7 @@ def make_montage(ids, cols, start_idx, filename):
     print(f"[motif-lab/capture] 总览拼图: {out_path}")
 
 make_montage(["cyber-grid", "gel-bio", "geothermal-ash", "stained-atrium"], 2, 1, "batch1-overview.png")
-make_montage(["aurora-glacier", "autumn-torii", "origami-pop", "ink-shanshui", "neon-synthwave", "desert-sandsea"], 3, 5, "batch2-overview.png")
+make_montage(["aurora-glacier", "autumn-torii", "ink-shanshui", "desert-sandsea"], 2, 5, "batch2-overview.png")
 PY
 
 echo "✅ MotifLab 抓帧与 GIF 合成全部完成 → $OUT_DIR"

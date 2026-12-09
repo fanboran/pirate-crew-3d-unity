@@ -14,7 +14,7 @@ namespace CheckersBrawl.Tests.MotifLab
         [Test]
         public void Catalog_HasUniqueEntriesAndResolvesIndices()
         {
-            Assert.That(MotifLabCatalog.Entries.Length, Is.EqualTo(10));
+            Assert.That(MotifLabCatalog.Entries.Length, Is.EqualTo(8));
             for (int i = 0; i < MotifLabCatalog.Entries.Length; i++)
             {
                 string id = MotifLabCatalog.Entries[i].Id;

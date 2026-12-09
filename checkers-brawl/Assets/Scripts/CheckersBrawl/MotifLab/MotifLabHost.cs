@@ -11,7 +11,7 @@ namespace CheckersBrawl.MotifLab
 {
     /// <summary>
     /// 多母题表现力合集（MotifLab）的运行时切换宿主：
-    /// 统一驱动 4 个代表性 3D 母题示例，维护标准正交像素相机、光照/云影氛围与紧凑调试面板。
+    /// 统一驱动已登记的 3D 母题与表现力示例，维护标准正交像素相机、光照/云影氛围与紧凑调试面板。
     /// 全部场景引用由装配器显式序列化注入，不包含任何运行期查找。
     /// </summary>
     [DisallowMultipleComponent]
@@ -32,9 +32,7 @@ namespace CheckersBrawl.MotifLab
             new StainedAtriumDemo(),
             new AuroraGlacierDemo(),
             new AutumnToriiDemo(),
-            new OrigamiPopDemo(),
             new InkShanshuiDemo(),
-            new NeonSynthwaveDemo(),
             new DesertSandseaDemo(),
         };
 
