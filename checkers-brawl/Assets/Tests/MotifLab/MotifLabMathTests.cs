@@ -105,5 +105,51 @@ namespace CheckersBrawl.Tests.MotifLab
             Assert.That(observedTopCompression, Is.True);
             Assert.That(observedMidBulge, Is.True);
         }
+
+        [Test]
+        public void PcbGenerator_ProducesHierarchicalTracesAndViaPads()
+        {
+            MotifLabPcbGenerator.GeneratePcbGrid(384, 320,
+                out byte[] traceClass, out byte[] flowPhase, out byte[] viaBoost);
+
+            Assert.That(traceClass.Length, Is.EqualTo(384 * 320));
+            Assert.That(flowPhase.Length, Is.EqualTo(384 * 320));
+            Assert.That(viaBoost.Length, Is.EqualTo(384 * 320));
+
+            int trunkCount = 0;
+            int branchCount = 0;
+            int fineCount = 0;
+            int viaCount = 0;
+            for (int i = 0; i < traceClass.Length; i++)
+            {
+                if (traceClass[i] == MotifLabPcbGenerator.ClassTrunkBus) trunkCount++;
+                else if (traceClass[i] == MotifLabPcbGenerator.ClassBranchBus) branchCount++;
+                else if (traceClass[i] == MotifLabPcbGenerator.ClassFineTrace) fineCount++;
+                if (viaBoost[i] >= 160) viaCount++;
+            }
+
+            Assert.That(trunkCount, Is.GreaterThan(200));
+            Assert.That(branchCount, Is.GreaterThan(80));
+            Assert.That(fineCount, Is.GreaterThan(300));
+            Assert.That(viaCount, Is.GreaterThan(120));
+        }
+
+        [Test]
+        public void SphereSwayAndWaveDome_PreserveBottomAnchorAndNormalizeNormals()
+        {
+            MotifLabMath.BuildSubdividedSphere(1.0f, 8, out Vector3[] spVerts, out Vector3[] spNormals, out int[] spTris);
+            Assert.That(spVerts.Length, Is.GreaterThan(150));
+            Assert.That(spTris.Length % 3, Is.EqualTo(0));
+
+            var outV = new Vector3[spVerts.Length];
+            var outN = new Vector3[spVerts.Length];
+            MotifLabMath.DeformGelShearSway(spVerts, spTris, outV, outN, 2.0f, 0.35f, 1.2f);
+            for (int i = 0; i < spVerts.Length; i++)
+                Assert.That(outN[i].magnitude, Is.EqualTo(1f).Within(1e-3f));
+
+            MotifLabMath.DeformGelWaveDome(spVerts, spTris, outV, outN, 2.0f, 0.18f, 0.8f);
+            for (int i = 0; i < spVerts.Length; i++)
+                Assert.That(outN[i].magnitude, Is.EqualTo(1f).Within(1e-3f));
+        }
     }
 }

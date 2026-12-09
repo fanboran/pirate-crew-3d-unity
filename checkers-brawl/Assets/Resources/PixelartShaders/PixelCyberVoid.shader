@@ -71,8 +71,6 @@ Shader "CheckersBrawl/PixelCyberVoid"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
-                // Camera-facing fullscreen clip-space quad locked near far plane.
-                // Works seamlessly at any 360-degree camera orbit yaw.
                 float2 clipXY = input.uv * 2.0 - 1.0;
                 #if UNITY_REVERSED_Z
                     float clipZ = 0.0005;
@@ -90,7 +88,8 @@ Shader "CheckersBrawl/PixelCyberVoid"
                 return frac(p.x * p.y);
             }
 
-            // Crisp 5x7 bitmap glyph evaluator in integer cell pixels (x: 0..4, y: 0..6, y=0 top).
+            // Crisp 5x7 bitmap glyph evaluator.
+            // Unity offscreen RT SV_POSITION.y increases bottom-to-top, so y=0 is bottom row and y=6 is top row.
             float SampleBinaryDigit(int x, int y, int isOne)
             {
                 if (x < 0 || x > 4 || y < 0 || y > 6)
@@ -98,13 +97,13 @@ Shader "CheckersBrawl/PixelCyberVoid"
 
                 if (isOne == 1)
                 {
-                    if (y == 0) return (x == 2) ? 1.0 : 0.0;
-                    if (y == 1) return (x == 1 || x == 2) ? 1.0 : 0.0;
-                    if (y == 6) return (x >= 1 && x <= 3) ? 1.0 : 0.0;
+                    if (y == 6) return (x == 2) ? 1.0 : 0.0;               // top apex
+                    if (y == 5) return (x == 1 || x == 2) ? 1.0 : 0.0;      // top-left serif
+                    if (y == 0) return (x >= 1 && x <= 3) ? 1.0 : 0.0;      // bottom base bar
                     return (x == 2) ? 1.0 : 0.0;
                 }
 
-                // '0': clean rounded pixel oval with crisp diagonal slash pixel
+                // '0': clean rounded pixel oval with center dot
                 if (y == 0 || y == 6)
                     return (x >= 1 && x <= 3) ? 1.0 : 0.0;
                 if (x == 0 || x == 4)
@@ -128,26 +127,27 @@ Shader "CheckersBrawl/PixelCyberVoid"
                 float gridMask = max(gridX, gridY);
                 half3 col = lerp(_BaseColor.rgb, _GridColor.rgb, gridMask * 0.45);
 
-                // Bitmap cell grid (each cell = cellSize x (cellSize * 1.2) art pixels)
+                // Bitmap cell grid (each cell = cellSize x (cellSize * 1.25) art pixels)
                 float cellW = max(_CellSize, 7.0);
                 float cellH = floor(cellW * 1.25);
                 float2 cellId = floor(artPx / float2(cellW, cellH));
                 float2 localPx = artPx - cellId * float2(cellW, cellH);
 
-                // Center 5x7 glyph inside cell
                 int gx = (int)floor(localPx.x - floor((cellW - 5.0) * 0.5));
                 int gy = (int)floor(localPx.y - floor((cellH - 7.0) * 0.5));
 
-                // Deterministic falling column speed, wrap length & bit flicker
+                // Because cellId.y increases bottom-to-top in Unity RT, falling downward means headRow decreases.
                 float colRand = Hash21(float2(cellId.x, 17.3));
                 float colSpeed = (6.0 + colRand * 10.0) * _ScrollSpeed;
                 float trailLen = 7.0 + floor(Hash21(float2(cellId.x, 53.1)) * 9.0);
                 float loopLen = 28.0 + floor(Hash21(float2(cellId.x, 91.7)) * 18.0);
-                float headRow = fmod(floor(_Time.y * colSpeed + colRand * 40.0), loopLen);
+                float fallSteps = fmod(floor(_Time.y * colSpeed + colRand * 40.0), loopLen);
+                float headRow = loopLen - 1.0 - fallSteps;
 
                 float rowWrapped = fmod(cellId.y, loopLen);
                 if (rowWrapped < 0.0) rowWrapped += loopLen;
-                float distBehind = fmod(headRow - rowWrapped + loopLen, loopLen);
+                // Trail sits above the falling head (rowWrapped >= headRow)
+                float distBehind = fmod(rowWrapped - headRow + loopLen, loopLen);
 
                 float streamFade = 0.0;
                 float isHead = 0.0;
@@ -158,13 +158,11 @@ Shader "CheckersBrawl/PixelCyberVoid"
                 }
                 else if (distBehind < trailLen)
                 {
-                    // Stepped 3-band pixel trail intensity
                     float normTrail = 1.0 - (distBehind / trailLen);
                     streamFade = floor(normTrail * 3.0 + 0.5) / 3.0;
                     streamFade = max(streamFade, 0.22);
                 }
 
-                // Ambient sparse dim static background digits so void never feels empty between streams
                 float staticSpark = step(0.84, Hash21(cellId + 3.1)) * 0.16;
                 float cellBrightness = max(streamFade, staticSpark);
 

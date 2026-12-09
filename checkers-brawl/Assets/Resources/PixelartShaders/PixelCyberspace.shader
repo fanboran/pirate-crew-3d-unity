@@ -3,20 +3,21 @@ Shader "CheckersBrawl/PixelCyberspace"
     Properties
     {
         [Header(Surface Mode)]
-        _SurfaceMode ("Mode (0=PCBFloor 1=CircuitConduit 2=ArmorHeatsink)", Float) = 0.0
-        _BaseColor ("Lit Color", Color) = (0.08, 0.16, 0.12, 1)
-        _ShadeColor ("Shadow Color", Color) = (0.04, 0.08, 0.06, 1)
-        _FrameColor ("Armor Bevel / Trim Color", Color) = (0.18, 0.30, 0.24, 1)
-        _FrameShadowColor ("Groove Shadow Color", Color) = (0.03, 0.06, 0.04, 1)
-        _HighlightColor ("Circuit Neon Green Color", Color) = (0.18, 0.96, 0.46, 1)
-        _PadColor ("Via / Contact Gold-Mint Color", Color) = (0.58, 1.0, 0.72, 1)
+        _SurfaceMode ("Mode (0=PCBMap 1=ConduitPulse 2=HardwareChassis)", Float) = 0.0
+        _PcbTex ("Procedural PCB Routing Map", 2D) = "black" {}
+        _BoardSize ("Board World Size (XZ)", Vector) = (16.0, 13.0, 0, 0)
 
-        [Header(Circuit Pattern)]
-        _TileScale ("PCB Tile Scale (1/m)", Float) = 1.0
-        _PulseSpeed ("Data Pulse Speed", Float) = 2.4
+        [Header(Colors)]
+        _BaseColor ("Lit Color", Color) = (0.06, 0.14, 0.10, 1)
+        _ShadeColor ("Shadow Color", Color) = (0.03, 0.07, 0.05, 1)
+        _FrameColor ("Armor Bevel / Trim Color", Color) = (0.14, 0.25, 0.20, 1)
+        _FrameShadowColor ("Groove Shadow Color", Color) = (0.02, 0.05, 0.03, 1)
+        _HighlightColor ("Circuit Neon Green Color", Color) = (0.18, 0.96, 0.46, 1)
+        _PadColor ("Via / Pulse Peak Color", Color) = (0.72, 1.0, 0.84, 1)
+        _PulseSpeed ("Data Pulse Speed", Float) = 2.0
 
         [Header(Outline)]
-        _RimLightColor ("Rim Light Color", Color) = (0.28, 0.96, 0.56, 0.55)
+        _RimLightColor ("Rim Light Color", Color) = (0.28, 0.96, 0.56, 0.65)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 128
         _CreaseMode ("Crease Mode", Range(0, 3)) = 1
         _NoOutline ("No Outline", Float) = 0
@@ -36,13 +37,14 @@ Shader "CheckersBrawl/PixelCyberspace"
 
         CBUFFER_START(UnityPerMaterial)
             float _SurfaceMode;
+            float4 _PcbTex_TexelSize;
+            float4 _BoardSize;
             half4 _BaseColor;
             half4 _ShadeColor;
             half4 _FrameColor;
             half4 _FrameShadowColor;
             half4 _HighlightColor;
             half4 _PadColor;
-            float _TileScale;
             float _PulseSpeed;
             half4 _RimLightColor;
             float _OutlinePriority;
@@ -69,6 +71,9 @@ Shader "CheckersBrawl/PixelCyberspace"
             #pragma multi_compile_instancing
 
             #include "CloudSeaCommon.hlsl"
+
+            TEXTURE2D(_PcbTex);
+            SAMPLER(sampler_PcbTex);
 
             struct Attributes
             {
@@ -98,14 +103,7 @@ Shader "CheckersBrawl/PixelCyberspace"
                 return output;
             }
 
-            float CellHash(float2 p)
-            {
-                p = frac(p * float2(127.1, 311.7));
-                p += dot(p, p + 34.23);
-                return frac(p.x * p.y);
-            }
-
-            half3 ShadePcbFloor(float3 ws, float3 n, float shadow)
+            half3 ShadePcbMap(float3 ws, float3 n, float shadow)
             {
                 float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
                 float ndotl = dot(n, lightDir);
@@ -116,67 +114,68 @@ Shader "CheckersBrawl/PixelCyberspace"
                 if (ndotl > 0.55 && shadow > 0.5)
                     baseCol = _FrameColor.rgb;
 
-                // Side chassis walls: crisp cooling slats & glowing status trim
+                // Side bevels and vertical walls: clean cooling ribs + edge solder trim
                 if (n.y < 0.65)
                 {
-                    float slat = step(0.65, frac(ws.y * 3.2));
-                    float ledStrip = step(0.86, sin(ws.y * 12.0)) * step(0.15, abs(frac(ws.x + ws.z) - 0.5));
-                    baseCol = lerp(baseCol, _FrameShadowColor.rgb, slat * 0.65);
-                    baseCol = lerp(baseCol, _HighlightColor.rgb * 0.72, ledStrip * 0.55);
+                    float rib = step(0.68, frac(ws.y * 3.0));
+                    baseCol = lerp(baseCol, _FrameShadowColor.rgb, rib * 0.68);
                     return baseCol;
                 }
 
-                // World-space stepped PCB circuit board cells
-                float2 uv = ws.xz * _TileScale;
-                float2 cell = floor(uv);
-                float2 f = frac(uv);
-                float rnd = CellHash(cell);
+                float2 pcbUv = float2(ws.x / max(_BoardSize.x, 1.0) + 0.5, ws.z / max(_BoardSize.y, 1.0) + 0.5);
+                if (pcbUv.x < 0.0 || pcbUv.x > 1.0 || pcbUv.y < 0.0 || pcbUv.y > 1.0)
+                    return baseCol;
 
-                // Recessed plate border groove around each motherboard square
-                float edge = max(abs(f.x - 0.5), abs(f.y - 0.5));
-                float seam = step(0.47, edge);
-                baseCol = lerp(baseCol, _FrameShadowColor.rgb, seam * 0.85);
+                half4 pcb = SAMPLE_TEXTURE2D(_PcbTex, sampler_PcbTex, pcbUv);
+                float cls = pcb.r;
+                float flow = pcb.g;
+                float via = pcb.b;
 
-                // Orthogonal + chamfered PCB traces inside cell (0/90/45 deg feel)
-                float traceX = step(abs(f.y - 0.5), 0.045) * step(0.14, abs(f.x - 0.5));
-                float traceZ = step(abs(f.x - 0.5), 0.045) * step(0.14, abs(f.y - 0.5));
-                float diag = step(abs((f.x - f.y) - 0.22), 0.038) * step(rnd, 0.55);
-                float trace = max(max(traceX * step(0.28, rnd), traceZ * step(rnd, 0.72)), diag);
+                // Isolated sector groove seams
+                if (cls > 0.12 && cls < 0.40)
+                    return _FrameShadowColor.rgb;
 
-                // Traveling green pulse down circuit traces
-                float flowPhase = frac((ws.x + ws.z) * 0.35 - _Time.y * _PulseSpeed * 0.35 + rnd);
-                float pulse = step(0.76, flowPhase);
-                half3 traceCol = lerp(_HighlightColor.rgb * 0.45, _HighlightColor.rgb, pulse);
-                baseCol = lerp(baseCol, traceCol, trace);
-
-                // Solder/via pad node at center or corner of trace
-                float centerPad = step(max(abs(f.x - 0.5), abs(f.y - 0.5)), 0.11);
-                float padRing = step(max(abs(f.x - 0.5), abs(f.y - 0.5)), 0.06);
-                if (centerPad > 0.5 && rnd > 0.25)
+                // Traces, branch buses, trunk lanes & via pads all share ONE coherent topology flow
+                if (cls >= 0.40)
                 {
-                    baseCol = lerp(_HighlightColor.rgb * 0.65, _PadColor.rgb, padRing * pulse);
+                    float wave = frac(flow * 2.0 - _Time.y * _PulseSpeed * 0.22);
+                    float pulse = step(0.72, wave);
+                    float peak = step(0.89, wave);
+
+                    float isTrunk = step(0.88, cls);
+                    float isBranch = step(0.68, cls);
+
+                    half3 dimTrace = lerp(_HighlightColor.rgb * 0.34, _HighlightColor.rgb * 0.60, isBranch);
+                    dimTrace = lerp(dimTrace, _HighlightColor.rgb * 0.85, isTrunk);
+
+                    half3 activeTrace = lerp(dimTrace, _HighlightColor.rgb * 1.15, pulse);
+                    activeTrace = lerp(activeTrace, _PadColor.rgb, peak * max(isBranch, via));
+
+                    if (via > 0.70)
+                        activeTrace = lerp(_HighlightColor.rgb * 0.85, _PadColor.rgb, max(pulse, isTrunk * 0.45));
+
+                    return (shadow < 0.5) ? activeTrace * 0.72 : activeTrace;
                 }
 
                 return baseCol;
             }
 
-            half3 ShadeCircuitConduit(float3 ws, float3 n, float shadow)
+            half3 ShadeConduitPulse(float3 ws, float3 n, float shadow)
             {
                 float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
                 float ndotl = dot(n, lightDir);
                 half3 shell = (ndotl > 0.1 && shadow > 0.5) ? _BaseColor.rgb : _ShadeColor.rgb;
 
-                // Animated flowing emerald data segments along world X+Z
-                float coord = (ws.x - ws.z) * 0.85 + ws.y * 0.4;
-                float band = frac(coord - _Time.y * _PulseSpeed);
-                float seg = step(0.55, band);
-                float coreHot = step(0.84, band);
+                float radial = length(ws.xz) * 0.45 + ws.y * 0.35;
+                float band = frac(radial - _Time.y * _PulseSpeed * 0.45);
+                float seg = step(0.58, band);
+                float hot = step(0.86, band);
 
-                half3 glow = lerp(_HighlightColor.rgb * 0.75, _PadColor.rgb, coreHot);
-                return lerp(shell, glow, max(0.35, seg));
+                half3 glow = lerp(_HighlightColor.rgb * 0.75, _PadColor.rgb, hot);
+                return lerp(shell, glow, max(0.32, seg));
             }
 
-            half3 ShadeArmorHeatsink(float3 ws, float3 n, float shadow)
+            half3 ShadeHardwareChassis(float3 ws, float3 n, float shadow)
             {
                 float3 lightDir = CloudSeaLightDir(normalize(float3(0.45, 0.85, -0.3)));
                 float ndotl = dot(n, lightDir);
@@ -187,8 +186,9 @@ Shader "CheckersBrawl/PixelCyberspace"
                 if (ndotl > 0.55 && shadow > 0.5)
                     col = _FrameColor.rgb;
 
-                float seam = step(0.46, max(abs(frac(ws.x * 1.1) - 0.5), abs(frac(ws.z * 1.1) - 0.5)));
-                col = lerp(col, _FrameShadowColor.rgb, seam * (n.y > 0.7 ? 0.65 : 0.25));
+                // Crisp panel groove lines on hardware casings (aligned cleanly without clutter)
+                float panelEdge = step(0.47, max(abs(frac(ws.x * 0.5) - 0.5), abs(frac(ws.z * 0.5) - 0.5)));
+                col = lerp(col, _FrameShadowColor.rgb, panelEdge * (n.y > 0.7 ? 0.55 : 0.25));
                 return col;
             }
 
@@ -206,11 +206,11 @@ Shader "CheckersBrawl/PixelCyberspace"
 
                 half3 finalCol;
                 if (_SurfaceMode < 0.5)
-                    finalCol = ShadePcbFloor(ws, n, shadow);
+                    finalCol = ShadePcbMap(ws, n, shadow);
                 else if (_SurfaceMode < 1.5)
-                    finalCol = ShadeCircuitConduit(ws, n, shadow);
+                    finalCol = ShadeConduitPulse(ws, n, shadow);
                 else
-                    finalCol = ShadeArmorHeatsink(ws, n, shadow);
+                    finalCol = ShadeHardwareChassis(ws, n, shadow);
 
                 return half4(finalCol, 1.0);
             }

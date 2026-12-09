@@ -227,6 +227,89 @@ namespace CheckersBrawl.MotifLab
             RecomputeSmoothNormals(baseVertices, triangles, baseNormals);
         }
 
+        /// <summary>
+        /// 生成底面贴合 y=0 的高细分焊接球体软体网格（立方体球面映射，极区无退化三角）。
+        /// </summary>
+        public static void BuildSubdividedSphere(
+            float radius,
+            int segmentsPerFace,
+            out Vector3[] baseVertices,
+            out Vector3[] baseNormals,
+            out int[] triangles)
+        {
+            float r = Mathf.Max(0.15f, radius);
+            int s = Mathf.Max(4, segmentsPerFace);
+            BuildSubdividedRoundedBox(
+                new Vector3(r * 2f, r * 2f, r * 2f),
+                s, s, s, r * 0.999f,
+                out baseVertices, out baseNormals, out triangles);
+        }
+
+        /// <summary>
+        /// 高条状软体弯曲摆动形变：底面 (y=0) 锚定，高处随波浪产生剪切弯曲与轻微弹性伸缩。
+        /// </summary>
+        public static void DeformGelShearSway(
+            Vector3[] baseVertices,
+            int[] triangles,
+            Vector3[] outVertices,
+            Vector3[] outNormals,
+            float height,
+            float swayAmplitude,
+            float phase)
+        {
+            float safeH = Mathf.Max(0.2f, height);
+            for (int i = 0; i < baseVertices.Length; i++)
+            {
+                Vector3 v = baseVertices[i];
+                float hNorm = Mathf.Clamp01(v.y / safeH);
+                if (hNorm <= 1e-4f)
+                {
+                    outVertices[i] = v;
+                    continue;
+                }
+                float bend = hNorm * hNorm;
+                float offX = Mathf.Sin(phase - hNorm * 2.1f) * swayAmplitude * bend;
+                float offZ = Mathf.Cos(phase * 0.85f - hNorm * 1.7f) * swayAmplitude * 0.65f * bend;
+                float stretchY = 1f + Mathf.Sin(phase * 2.0f) * 0.05f * hNorm;
+                outVertices[i] = new Vector3(v.x + offX, Mathf.Max(0.01f, v.y * stretchY), v.z + offZ);
+            }
+            RecomputeSmoothNormals(outVertices, triangles, outNormals);
+        }
+
+        /// <summary>
+        /// 表面行波涟漪与径向呼吸形变：展示果冻体表面波动与周期鼓胀回弹。
+        /// </summary>
+        public static void DeformGelWaveDome(
+            Vector3[] baseVertices,
+            int[] triangles,
+            Vector3[] outVertices,
+            Vector3[] outNormals,
+            float height,
+            float waveAmplitude,
+            float phase)
+        {
+            float safeH = Mathf.Max(0.1f, height);
+            float breath = Mathf.Sin(phase) * 0.08f;
+            float invScale = Mathf.Sqrt(1f / Mathf.Max(0.65f, 1f - breath));
+
+            for (int i = 0; i < baseVertices.Length; i++)
+            {
+                Vector3 v = baseVertices[i];
+                float hNorm = Mathf.Clamp01(v.y / safeH);
+                if (hNorm <= 1e-4f)
+                {
+                    outVertices[i] = v;
+                    continue;
+                }
+                float r = Mathf.Sqrt(v.x * v.x + v.z * v.z);
+                float ripple = Mathf.Sin(r * 3.4f - phase * 1.8f) * waveAmplitude * hNorm;
+                float midBulge = Mathf.Sin(hNorm * Mathf.PI);
+                float xzScale = Mathf.Lerp(1f, invScale, midBulge * 0.7f + hNorm * 0.3f);
+                outVertices[i] = new Vector3(v.x * xzScale, Mathf.Max(0.01f, v.y * (1f - breath) + ripple), v.z * xzScale);
+            }
+            RecomputeSmoothNormals(outVertices, triangles, outNormals);
+        }
+
         static long QuantKey(Vector3 p)
         {
             long ix = Mathf.RoundToInt(p.x * 1000f) + 500000L;

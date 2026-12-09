@@ -2,22 +2,26 @@ using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.SceneArt;
 using CheckersBrawl.Visual;
 using UnityEngine;
-using MaterialProps = CheckersBrawl.Rendering.RenderGlobals.MaterialProps;
 
 namespace CheckersBrawl.MotifLab.Demos
 {
     /// <summary>
-    /// 半透明凝胶软体实验室：
-    /// 纯净工业级阶梯装甲地板与充足净空的凹陷标定蓄液槽（零六棱岩石、零穿模）
-    /// + 中心大型半透明高细分圆角凝胶体（内部包裹悬浮核，透视折射下方格栅）+ 镀铬重球下砸颤动。
+    /// 凝胶软体特性展示台：
+    /// 纯白扁平白模展示基座（零多余装饰）+ 同台对比的四组不同物理特性透明软体：
+    ///   1. 重球下砸高弹压缩凹陷垫（Emerald Cushion + DropWeight）
+    ///   2. 高柱横向剪切摆动果冻柱（Cyan Sway Pillar）
+    ///   3. 体积守恒弹跳拉压软体球（Amber Bounce Sphere）
+    ///   4. 同心表面行波涟漪果冻盘（Rose Ripple Dome）
     /// </summary>
     public sealed class GelBioDemo : MotifDemoBase
     {
         const string GelShader = "CheckersBrawl/PixelGelSoftbody";
-        const float GelWidth = 4.2f;
-        const float GelHeight = 2.2f;
-        const float GelDepth = 4.2f;
-        const float GelBottomY = 0.02f;
+        const float CushionWidth = 3.1f;
+        const float CushionHeight = 1.75f;
+        const float CushionDepth = 3.1f;
+        const float SwayHeight = 3.1f;
+        const float SphereRadius = 0.96f;
+        const float DomeHeight = 1.25f;
         const float BouncePeriod = 2.6f;
 
         static readonly int BodyColorId = Shader.PropertyToID("_BodyColor");
@@ -26,185 +30,169 @@ namespace CheckersBrawl.MotifLab.Demos
         static readonly int OpacityId = Shader.PropertyToID("_Opacity");
         static readonly int RefractPixelsId = Shader.PropertyToID("_RefractPixels");
 
-        Mesh _mainGelMesh;
-        Vector3[] _mainBaseVerts;
-        Vector3[] _mainDeformedVerts;
-        Vector3[] _mainNormals;
-        int[] _mainTris;
+        struct SoftSpecimen
+        {
+            public Mesh Mesh;
+            public Vector3[] BaseVerts;
+            public Vector3[] DeformedVerts;
+            public Vector3[] Normals;
+            public int[] Tris;
+            public Transform Root;
+        }
+
+        SoftSpecimen _cushion;
+        SoftSpecimen _pillar;
+        SoftSpecimen _sphere;
+        SoftSpecimen _dome;
 
         Transform _dropBall;
-        Transform _innerCore;
         float _lastSimTime;
         float _pulseStartTime = -10f;
+
+        static readonly Vector3 CushionPos = new Vector3(-2.05f, 0f, 1.45f);
+        static readonly Vector3 PillarPos = new Vector3(2.05f, 0f, 1.55f);
+        static readonly Vector3 SpherePos = new Vector3(-2.00f, 0f, -1.55f);
+        static readonly Vector3 DomePos = new Vector3(2.05f, 0f, -1.55f);
 
         public override string Id => "gel-bio";
 
         public override MotifAtmosphere Atmosphere => new MotifAtmosphere
         {
-            BackgroundColor = Hex("#8BA7B3"),
-            AmbientColor = Hex("#42535E"),
+            BackgroundColor = Hex("#C6D3DC"),
+            AmbientColor = Hex("#525E66"),
             SunColor = Hex("#FFFFFF"),
             SunIntensity = 1.15f,
             SunEuler = new Vector3(56f, 140f, 0f),
             CastShadows = true,
-            ShadowStrength = 0.72f,
+            ShadowStrength = 0.62f,
             UseCloudShadow = false,
-            DefaultFocus = new Vector3(0f, 1.15f, 0f),
+            DefaultFocus = new Vector3(0f, 1.05f, 0f),
             DefaultYaw = 0f,
-            OrbitSpanXZ = 13.5f,
+            OrbitSpanXZ = 16.5f,
         };
 
         protected override void OnBuild()
         {
             _pulseStartTime = -10f;
 
-            // 1. 洁净工业级阶梯蓄液座（纯机械几何，无六棱柱、零底座/液槽/凝胶穿模）
-            Material deckPlateMat = MakeToonMat("GelLab_DeckPlate", "#CBD8DE", 3f,
+            // 1. 纯白标准扁平立方体展示基座（足够宽阔，确保半透明软体与腾空重球不骑在后沿黑描边线上）
+            Material whitePlinthMat = MakeToonMat("Studio_WhitePlinth", "#F4F6F8", 3f,
                 PixelartMaterialFactory.CreaseModeDarken, PixelartMaterialFactory.OutlinePriorityGround);
-            Material subDeckMat = MakeToonMat("GelLab_SubDeck", "#495B66", 3f,
-                PixelartMaterialFactory.CreaseModeDarken, PixelartMaterialFactory.OutlinePriorityGround);
-            Material darkHullMat = MakeToonMat("GelLab_DarkHull", "#232E36", 3f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material gridBarMat = MakeToonMat("GelLab_GridCyan", "#28B8A0", 2f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material innerOrbMat = MakeToonMat("GelLab_InnerCore", "#FF4A2E", 3f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material gyroMat = MakeToonMat("GelLab_GyroGold", "#FFD84A", 3f,
-                PixelartMaterialFactory.CreaseModeBrighten, PixelartMaterialFactory.OutlinePriorityDefault);
-            Material metalMat = MakeMetalMat("GelLab_Chrome", "#DCE4F0", noOutline: false);
+            Material chromeMat = MakeMetalMat("Gel_ChromeBall", "#DCE4F0", noOutline: false);
 
-            // 严密叠层底座：SubFrame topY=-0.22；MidDeckBed topY=-0.02（botY=-0.22 严密坐实）
-            AddChamferPlatform("GelLab_BottomKeel", Vector3.zero, -0.22f, 9.2f, 9.2f, 0.85f, 0.34f, darkHullMat);
-            AddChamferPlatform("GelLab_MidSubDeck", Vector3.zero, -0.02f, 10.6f, 10.6f, 0.20f, 0.32f, subDeckMat);
-
-            // 外环独立装甲地板块（严格落在 |x|或|z| ∈ [3.16, 4.80]，与内框外沿 ±2.96 留出清晰排水槽）
-            BuildPerimeterArmorTiles(deckPlateMat);
-
-            // 中心蓄液井底与标定格栅（位于 GelBottomY=0.02 之下，透射不 Z-fighting）
-            AddChamferPlatform("GelVat_WellFloor", Vector3.zero, -0.01f, 5.16f, 5.16f, 0.03f, 0.02f, darkHullMat);
-            var gridBuf = new MeshBuffers();
-            for (int g = -1; g <= 1; g++)
-            {
-                float offset = g * 1.25f;
-                MotifLabMath.AddChamferedSlab(gridBuf, new Vector3(offset, 0f, 0f), 0.01f, 0.20f, 4.70f, 0.02f, 0.01f);
-                MotifLabMath.AddChamferedSlab(gridBuf, new Vector3(0f, 0f, offset), 0.01f, 4.70f, 0.20f, 0.02f, 0.01f);
-            }
-            MotifLabMeshUtil.SpawnMeshObject(Root, "GelVat_CalibrationGrid",
-                MotifLabMeshUtil.BuildMesh("GelVat_GridMesh", gridBuf), gridBarMat,
+            var plinthBuf = new MeshBuffers();
+            MotifLabMath.AddChamferedSlab(plinthBuf, Vector3.zero, 0f, 15.8f, 14.2f, 0.72f, 0.08f);
+            MotifLabMeshUtil.SpawnMeshObject(Root, "StudioWhitePlinth",
+                MotifLabMeshUtil.BuildMesh("StudioWhitePlinth_Mesh", plinthBuf), whitePlinthMat,
                 Vector3.zero, Quaternion.identity, CreatedAssets);
 
-            // 蓄液框：内口 5.20m（±2.60m），高于峰值下压体积膨胀半宽（2.41m），凝胶全程零穿边框！
-            var collarBuf = new MeshBuffers();
-            MotifLabMath.AddHollowFrame(collarBuf, Vector3.zero, 5.92f, 5.92f, 0.36f, 0.32f, 0f);
-            MotifLabMeshUtil.SpawnMeshObject(Root, "GelVat_Collar",
-                MotifLabMeshUtil.BuildMesh("GelVat_CollarMesh", collarBuf), darkHullMat,
-                new Vector3(0f, 0.14f, 0f), Quaternion.Euler(90f, 0f, 0f), CreatedAssets);
+            // 2. 四组不同形态与运动物理特性的软体样本
+            _cushion = SpawnBoxSpecimen("Soft_CushionEmerald", CushionPos,
+                new Vector3(CushionWidth, CushionHeight, CushionDepth), 14, 10, 14, 0.36f,
+                "#18D88A", "#70FFC4", "#D0FFF2", 0.50f, 3.4f);
 
-            // 四角压边限位块（严格坐在围框顶面 y = 0.30 上方，构成蓄液槽工装结构）
-            var clampBuf = new MeshBuffers();
-            float cOff = 2.78f;
-            Vector2[] clampPos =
-            {
-                new Vector2( cOff,  cOff),
-                new Vector2(-cOff,  cOff),
-                new Vector2( cOff, -cOff),
-                new Vector2(-cOff, -cOff),
-            };
-            for (int i = 0; i < clampPos.Length; i++)
-            {
-                MotifLabMath.AddChamferedSlab(clampBuf, new Vector3(clampPos[i].x, 0f, clampPos[i].y),
-                    0.42f, 0.56f, 0.56f, 0.12f, 0.04f);
-            }
-            MotifLabMeshUtil.SpawnMeshObject(Root, "GelVat_Clamps",
-                MotifLabMeshUtil.BuildMesh("GelVat_ClampsMesh", clampBuf), deckPlateMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
+            _pillar = SpawnBoxSpecimen("Soft_PillarCyan", PillarPos,
+                new Vector3(1.38f, SwayHeight, 1.38f), 8, 16, 8, 0.28f,
+                "#1BC4FF", "#76E6FF", "#D8FAFF", 0.52f, 3.0f);
 
-            // 2. 内部悬浮包裹核（位于凝胶中心）
-            var coreGo = new GameObject("GelInnerCore");
-            coreGo.transform.SetParent(Root, false);
-            coreGo.transform.localPosition = new Vector3(0f, 1.00f, 0f);
-            _innerCore = coreGo.transform;
+            _sphere = SpawnSphereSpecimen("Soft_SphereAmber", SpherePos, SphereRadius, 12,
+                "#FF8424", "#FFC458", "#FFF0C2", 0.54f, 3.2f);
 
-            var coreBuf = new MeshBuffers();
-            MotifLabMath.AddPrism(coreBuf, Vector3.zero, -0.44f, 0.44f, 0.54f, 8, 22.5f, 0.85f);
-            MotifLabMeshUtil.SpawnMeshObject(_innerCore, "CoreOcta",
-                MotifLabMeshUtil.BuildMesh("CoreOcta_Mesh", coreBuf), innerOrbMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
-            var ringCoreBuf = new MeshBuffers();
-            MotifLabMath.AddHollowFrame(ringCoreBuf, Vector3.zero, 1.50f, 1.50f, 0.14f, 0.14f, 45f);
-            MotifLabMeshUtil.SpawnMeshObject(_innerCore, "CoreGyro",
-                MotifLabMeshUtil.BuildMesh("CoreGyro_Mesh", ringCoreBuf), gyroMat,
-                Vector3.zero, Quaternion.Euler(35f, 0f, 0f), CreatedAssets);
+            _dome = SpawnBoxSpecimen("Soft_DomeRose", DomePos,
+                new Vector3(2.90f, DomeHeight, 2.90f), 16, 8, 16, 0.42f,
+                "#FF468C", "#FF90BC", "#FFD8E8", 0.50f, 3.6f);
 
-            // 3. 主大型可形变半透明凝胶台（底面置于 GelBottomY = 0.02）
-            MotifLabMath.BuildSubdividedRoundedBox(
-                new Vector3(GelWidth, GelHeight, GelDepth), 14, 10, 14, 0.42f,
-                out _mainBaseVerts, out _mainNormals, out _mainTris);
-            _mainDeformedVerts = new Vector3[_mainBaseVerts.Length];
-            System.Array.Copy(_mainBaseVerts, _mainDeformedVerts, _mainBaseVerts.Length);
-
-            _mainGelMesh = new Mesh { name = "MainGel_Mesh" };
-            _mainGelMesh.MarkDynamic();
-            _mainGelMesh.vertices = _mainDeformedVerts;
-            _mainGelMesh.normals = _mainNormals;
-            _mainGelMesh.triangles = _mainTris;
-            _mainGelMesh.RecalculateBounds();
-            CreatedAssets.Add(_mainGelMesh);
-
-            Material gelMat = MotifLabMeshUtil.LoadShaderMaterial(GelShader, "MainGel_Mat", CreatedAssets);
-            if (gelMat != null)
-            {
-                gelMat.SetColor(BodyColorId, Hex("#19D68C"));
-                gelMat.SetColor(CoreColorId, Hex("#6DFFBE"));
-                gelMat.SetColor(EdgeColorId, Hex("#C8FFF0"));
-                gelMat.SetFloat(OpacityId, 0.44f);
-                gelMat.SetFloat(RefractPixelsId, 3.4f);
-            }
-            MotifLabMeshUtil.SpawnMeshObject(Root, "MainGelBody", _mainGelMesh, gelMat,
-                new Vector3(0f, GelBottomY, 0f), Quaternion.identity, CreatedAssets,
-                castShadows: false, receiveShadows: false);
-
-            // 4. 上方下砸重铬金属球
+            // 3. 压砸重球（仅用于激发 1 号缓冲软体垫的高斯凹陷形变）
             Mesh ballMesh = MotifLabMeshUtil.ToUnityMesh("DropWeight_Mesh",
-                CrewMeshFactory.LowPolySphere(0.74f, 16, 10));
+                CrewMeshFactory.LowPolySphere(0.68f, 16, 10));
             CreatedAssets.Add(ballMesh);
-            MeshRenderer ballR = MotifLabMeshUtil.SpawnMeshObject(Root, "DropWeight", ballMesh, metalMat,
-                new Vector3(0f, 4.2f, 0f), Quaternion.identity, CreatedAssets);
+            MeshRenderer ballR = MotifLabMeshUtil.SpawnMeshObject(Root, "DropWeight", ballMesh, chromeMat,
+                CushionPos + new Vector3(0f, 4.0f, 0f), Quaternion.identity, CreatedAssets);
             _dropBall = ballR.transform;
         }
 
-        void BuildPerimeterArmorTiles(Material deckPlateMat)
+        SoftSpecimen SpawnBoxSpecimen(
+            string name,
+            Vector3 pos,
+            Vector3 size,
+            int sx,
+            int sy,
+            int sz,
+            float roundR,
+            string bodyHex,
+            string coreHex,
+            string edgeHex,
+            float opacity,
+            float refractPx)
         {
-            var buf = new MeshBuffers();
-            // 严密分布在槽框外沿 (±2.96) 与平台平顶边 (±4.98) 之间，零悬空、零穿框
-            float outerCoord = 3.98f;
-            float[] midCoords = { -1.96f, 0.0f, 1.96f };
+            MotifLabMath.BuildSubdividedRoundedBox(size, sx, sy, sz, roundR,
+                out Vector3[] baseVerts, out Vector3[] normals, out int[] tris);
+            return FinalizeSpecimen(name, pos, baseVerts, normals, tris,
+                bodyHex, coreHex, edgeHex, opacity, refractPx);
+        }
 
-            // 4 个正交侧条带各 3 块方砖 + 4 个角砖 = 16 块完整环带拼砖
-            for (int i = 0; i < midCoords.Length; i++)
+        SoftSpecimen SpawnSphereSpecimen(
+            string name,
+            Vector3 pos,
+            float radius,
+            int segs,
+            string bodyHex,
+            string coreHex,
+            string edgeHex,
+            float opacity,
+            float refractPx)
+        {
+            MotifLabMath.BuildSubdividedSphere(radius, segs,
+                out Vector3[] baseVerts, out Vector3[] normals, out int[] tris);
+            return FinalizeSpecimen(name, pos, baseVerts, normals, tris,
+                bodyHex, coreHex, edgeHex, opacity, refractPx);
+        }
+
+        SoftSpecimen FinalizeSpecimen(
+            string name,
+            Vector3 pos,
+            Vector3[] baseVerts,
+            Vector3[] normals,
+            int[] tris,
+            string bodyHex,
+            string coreHex,
+            string edgeHex,
+            float opacity,
+            float refractPx)
+        {
+            var deformed = new Vector3[baseVerts.Length];
+            System.Array.Copy(baseVerts, deformed, baseVerts.Length);
+
+            var mesh = new Mesh { name = name + "_Mesh" };
+            mesh.MarkDynamic();
+            mesh.vertices = deformed;
+            mesh.normals = normals;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            CreatedAssets.Add(mesh);
+
+            Material mat = MotifLabMeshUtil.LoadShaderMaterial(GelShader, name + "_Mat", CreatedAssets);
+            if (mat != null)
             {
-                MotifLabMath.AddChamferedSlab(buf, new Vector3(midCoords[i], 0f,  outerCoord), 0.10f, 1.82f, 1.64f, 0.12f, 0.03f);
-                MotifLabMath.AddChamferedSlab(buf, new Vector3(midCoords[i], 0f, -outerCoord), 0.10f, 1.82f, 1.64f, 0.12f, 0.03f);
-                MotifLabMath.AddChamferedSlab(buf, new Vector3( outerCoord, 0f, midCoords[i]), 0.10f, 1.64f, 1.82f, 0.12f, 0.03f);
-                MotifLabMath.AddChamferedSlab(buf, new Vector3(-outerCoord, 0f, midCoords[i]), 0.10f, 1.64f, 1.82f, 0.12f, 0.03f);
+                mat.SetColor(BodyColorId, Hex(bodyHex));
+                mat.SetColor(CoreColorId, Hex(coreHex));
+                mat.SetColor(EdgeColorId, Hex(edgeHex));
+                mat.SetFloat(OpacityId, opacity);
+                mat.SetFloat(RefractPixelsId, refractPx);
             }
 
-            Vector2[] corners =
+            MeshRenderer r = MotifLabMeshUtil.SpawnMeshObject(Root, name, mesh, mat,
+                pos, Quaternion.identity, CreatedAssets, castShadows: false, receiveShadows: false);
+
+            return new SoftSpecimen
             {
-                new Vector2( outerCoord,  outerCoord),
-                new Vector2(-outerCoord,  outerCoord),
-                new Vector2( outerCoord, -outerCoord),
-                new Vector2(-outerCoord, -outerCoord),
+                Mesh = mesh,
+                BaseVerts = baseVerts,
+                DeformedVerts = deformed,
+                Normals = normals,
+                Tris = tris,
+                Root = r.transform,
             };
-            for (int i = 0; i < corners.Length; i++)
-            {
-                MotifLabMath.AddChamferedSlab(buf, new Vector3(corners[i].x, 0f, corners[i].y),
-                    0.10f, 1.64f, 1.64f, 0.12f, 0.03f);
-            }
-
-            MotifLabMeshUtil.SpawnMeshObject(Root, "Gel_PerimeterTiles",
-                MotifLabMeshUtil.BuildMesh("Gel_PerimeterTiles_Mesh", buf), deckPlateMat,
-                Vector3.zero, Quaternion.identity, CreatedAssets);
         }
 
         public override void Step(float simTime, float deltaTime)
@@ -212,9 +200,9 @@ namespace CheckersBrawl.MotifLab.Demos
             _lastSimTime = simTime;
             float t = Mathf.Repeat(simTime, BouncePeriod) / BouncePeriod;
 
-            float ballRadius = 0.74f;
-            float apexHeight = 4.65f;
-            float gelTopY = GelBottomY + GelHeight;
+            // 1. 翡翠缓冲垫：重球压缩凹陷 + 体积守恒阻尼回弹
+            float ballRadius = 0.68f;
+            float apexHeight = 3.55f;
             float ballCenterY;
             float squash;
             float dentDepth;
@@ -224,8 +212,7 @@ namespace CheckersBrawl.MotifLab.Demos
             if (t < 0.26f)
             {
                 float u = t / 0.26f;
-                float drop = u * u;
-                ballCenterY = Mathf.Lerp(apexHeight, gelTopY + ballRadius * 0.92f, drop);
+                ballCenterY = Mathf.Lerp(apexHeight, CushionHeight + ballRadius * 0.92f, u * u);
                 squash = 0f;
                 dentDepth = 0f;
                 jiggleAmp = 0.02f * Mathf.Sin(t * 20f);
@@ -235,9 +222,9 @@ namespace CheckersBrawl.MotifLab.Demos
             {
                 float u = (t - 0.26f) / 0.24f;
                 float press = Mathf.Sin(u * Mathf.PI);
-                squash = 0.24f * press;
-                dentDepth = 0.68f * press;
-                ballCenterY = GelBottomY + GelHeight * (1f - squash) - dentDepth * 0.85f + ballRadius;
+                squash = 0.26f * press;
+                dentDepth = 0.64f * press;
+                ballCenterY = CushionHeight * (1f - squash) - dentDepth * 0.85f + ballRadius;
                 jiggleAmp = 0.06f * press;
                 jigglePhase = u * 12f;
             }
@@ -246,7 +233,7 @@ namespace CheckersBrawl.MotifLab.Demos
                 float u = (t - 0.50f) / 0.50f;
                 float rise = 1f - (1f - u) * (1f - u);
                 float parabola = Mathf.Sin(u * Mathf.PI * 0.5f);
-                ballCenterY = Mathf.Lerp(gelTopY + ballRadius * 0.92f, apexHeight, parabola * 0.65f + rise * 0.35f);
+                ballCenterY = Mathf.Lerp(CushionHeight + ballRadius * 0.92f, apexHeight, parabola * 0.65f + rise * 0.35f);
                 float decay = Mathf.Exp(-u * 4.5f);
                 float ring = Mathf.Cos(u * Mathf.PI * 6.5f);
                 squash = -0.10f * decay * ring;
@@ -257,35 +244,70 @@ namespace CheckersBrawl.MotifLab.Demos
 
             if (_dropBall != null)
             {
-                _dropBall.localPosition = new Vector3(0f, ballCenterY, 0f);
+                _dropBall.localPosition = new Vector3(CushionPos.x, ballCenterY, CushionPos.z);
                 _dropBall.localRotation = Quaternion.Euler(simTime * 45f, simTime * 75f, 0f);
             }
 
-            if (_innerCore != null)
+            float extraAge = simTime - _pulseStartTime;
+            float boost = (extraAge >= 0f && extraAge < 1.4f) ? Mathf.Exp(-extraAge * 3.5f) : 0f;
+
+            if (_cushion.Mesh != null)
             {
-                _innerCore.localPosition = new Vector3(0f, 1.00f - squash * 0.45f, 0f);
-                _innerCore.localRotation = Quaternion.Euler(
-                    Mathf.Sin(simTime * 2f) * 16f,
-                    simTime * 60f,
-                    Mathf.Cos(simTime * 1.7f) * 12f);
+                MotifLabMath.DeformGelVertices(
+                    _cushion.BaseVerts, _cushion.Tris, _cushion.DeformedVerts, _cushion.Normals,
+                    CushionHeight, squash + boost * 0.14f * Mathf.Sin(extraAge * 18f),
+                    dentDepth, 1.15f, Vector2.zero, jigglePhase, jiggleAmp + boost * 0.12f);
+                CommitMesh(_cushion);
             }
 
-            if (_mainGelMesh != null)
+            // 2. 青色高柱：弹性剪切摇摆
+            if (_pillar.Mesh != null)
             {
-                float extraAge = simTime - _pulseStartTime;
-                if (extraAge >= 0f && extraAge < 1.4f)
-                {
-                    float pulseDecay = Mathf.Exp(-extraAge * 3.5f);
-                    squash += 0.14f * pulseDecay * Mathf.Sin(extraAge * 18f);
-                    jiggleAmp += 0.12f * pulseDecay;
-                }
-                MotifLabMath.DeformGelVertices(
-                    _mainBaseVerts, _mainTris, _mainDeformedVerts, _mainNormals,
-                    GelHeight, squash, dentDepth, 1.35f, Vector2.zero, jigglePhase, jiggleAmp);
-                _mainGelMesh.vertices = _mainDeformedVerts;
-                _mainGelMesh.normals = _mainNormals;
-                _mainGelMesh.RecalculateBounds();
+                MotifLabMath.DeformGelShearSway(
+                    _pillar.BaseVerts, _pillar.Tris, _pillar.DeformedVerts, _pillar.Normals,
+                    SwayHeight, 0.42f + boost * 0.25f, simTime * 4.6f);
+                CommitMesh(_pillar);
             }
+
+            // 3. 琥珀软体球：落地压扁 + 跃起竖向拉伸（体积守恒）
+            if (_sphere.Mesh != null && _sphere.Root != null)
+            {
+                float hopPhase = Mathf.Repeat(simTime + 0.65f, 1.8f) / 1.8f;
+                float jumpHeight = 0f;
+                float spSquash;
+                if (hopPhase < 0.24f)
+                {
+                    float u = hopPhase / 0.24f;
+                    spSquash = Mathf.Sin(u * Mathf.PI) * 0.34f;
+                }
+                else
+                {
+                    float u = (hopPhase - 0.24f) / 0.76f;
+                    jumpHeight = Mathf.Sin(u * Mathf.PI) * 1.10f;
+                    spSquash = -Mathf.Sin(u * Mathf.PI) * 0.22f;
+                }
+                _sphere.Root.localPosition = new Vector3(SpherePos.x, jumpHeight, SpherePos.z);
+                MotifLabMath.DeformGelVertices(
+                    _sphere.BaseVerts, _sphere.Tris, _sphere.DeformedVerts, _sphere.Normals,
+                    SphereRadius * 2f, spSquash + boost * 0.12f, 0f, 1.0f, Vector2.zero, simTime * 11f, 0.05f);
+                CommitMesh(_sphere);
+            }
+
+            // 4. 玫红果冻盘：表面同心行波涟漪与呼吸膨胀
+            if (_dome.Mesh != null)
+            {
+                MotifLabMath.DeformGelWaveDome(
+                    _dome.BaseVerts, _dome.Tris, _dome.DeformedVerts, _dome.Normals,
+                    DomeHeight, 0.20f + boost * 0.12f, simTime * 4.2f);
+                CommitMesh(_dome);
+            }
+        }
+
+        static void CommitMesh(in SoftSpecimen s)
+        {
+            s.Mesh.vertices = s.DeformedVerts;
+            s.Mesh.normals = s.Normals;
+            s.Mesh.RecalculateBounds();
         }
 
         public override void TriggerAction()

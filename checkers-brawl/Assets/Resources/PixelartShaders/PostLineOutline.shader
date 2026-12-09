@@ -88,6 +88,9 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
             float _PostLineObjectAware;
             // 边缘光开关（feature 每帧下发）：独立于物体感知——它只读编号判「这一侧是不是断开处」。
             float _PostLineRimLight;
+            // 可选场景级描边染色覆盖（xyz = 描边目标色, w = 混合强度 0..1；默认 0 保持常规线色），
+            // 由特定实验场景在切换时开关，不进 RenderGlobals 契约。
+            float4 _CyberOutlineTint;
 
             // NDC(x,y) + 设备深度 → 视图空间位置。
             // 【矩阵口径】UNITY_MATRIX_I_P = unity_MatrixInvP，URP 每相机按 **GPU 投影**取逆下发
@@ -313,6 +316,26 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                     else
                         result = centerColor * (1.0 + _CreaseBrighten);
                     alpha = creaseWeight * _CreaseAlpha;
+                }
+
+                // 场景级流动绿色赛博描边（仅当 _CyberOutlineTint.a > 0.01 时覆盖剪影/接触/棱线色）
+                if (_CyberOutlineTint.a > 0.01 && (hasLine || hasContact || creaseWeight > 0.0))
+                {
+                    float flowWave = sin((centerPixel.x * 0.11 - centerPixel.y * 0.15) - _Time.y * 1.75);
+                    float pulseBand = step(0.10, flowWave);
+                    float peakBand = step(0.84, flowWave);
+                    half3 cyberCol = lerp(_CyberOutlineTint.rgb * 0.50, _CyberOutlineTint.rgb, pulseBand);
+                    cyberCol = lerp(cyberCol, _CyberOutlineTint.rgb * 1.35 + half3(0.28, 0.35, 0.28), peakBand);
+                    if (hasLine || hasContact)
+                    {
+                        result = lerp(result, cyberCol, _CyberOutlineTint.a);
+                        alpha = max(alpha, 0.96 * _CyberOutlineTint.a);
+                    }
+                    else
+                    {
+                        result = lerp(result, cyberCol * 0.78, _CyberOutlineTint.a * 0.80);
+                        alpha = max(alpha, creaseWeight * _CreaseAlpha * _CyberOutlineTint.a);
+                    }
                 }
 
                 return half4(result, alpha);

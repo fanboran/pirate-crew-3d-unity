@@ -84,6 +84,7 @@ namespace CheckersBrawl.MotifLab
 
         void OnDestroy()
         {
+            Shader.SetGlobalVector("_CyberOutlineTint", Vector4.zero);
             CleanupCurrent();
         }
 
@@ -227,6 +228,7 @@ namespace CheckersBrawl.MotifLab
 
         void ApplyAtmosphere(MotifAtmosphere atm, bool applyOrbitPose)
         {
+            Shader.SetGlobalVector("_CyberOutlineTint", Vector4.zero);
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = atm.AmbientColor;
             RenderSettings.fog = false;
