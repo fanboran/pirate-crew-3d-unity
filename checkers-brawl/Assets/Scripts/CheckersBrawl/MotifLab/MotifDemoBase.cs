@@ -40,6 +40,10 @@ namespace CheckersBrawl.MotifLab
             CameraTransform = camTransform;
         }
 
+        public virtual void SetSourceModel(GameObject model)
+        {
+        }
+
         public virtual void Build(Transform root, Light sun)
         {
             Root = root;

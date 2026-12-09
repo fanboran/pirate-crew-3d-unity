@@ -1,4 +1,5 @@
 using System.IO;
+using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Debugging;
 using CheckersBrawl.MotifLab;
@@ -65,7 +66,7 @@ namespace CheckersBrawl.EditorTools
             rig.lightIntensity = 1f;
 
             var orbit = camGo.AddComponent<DebugOrbitCamera>();
-            orbit.Configure(initial.DefaultFocus, initial.DefaultYaw, 30f, 60f);
+            orbit.Configure(initial.DefaultFocus, initial.DefaultYaw, CameraFraming.BasePitchDegrees, CameraFraming.BaseDistance);
 
             // 2. 唯一平行主光（按各示例氛围在运行期切换）
             var sunGo = new GameObject("Sun");
@@ -90,8 +91,13 @@ namespace CheckersBrawl.EditorTools
             var stageGo = new GameObject("StageRoot");
             stageGo.transform.SetParent(hostGo.transform, false);
 
+            var autumnModel = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Art/Models/SceneKit/MotifLab/Motif_AutumnTorii.fbx");
+            if (autumnModel == null)
+                Debug.LogWarning("[MotifLabSceneSetup] 未找到 Motif_AutumnTorii.fbx，请先导出 Blender 模型。");
+
             var host = hostGo.AddComponent<MotifLabHost>();
-            host.Wire(rig, orbit, cam, sun, stageGo.transform);
+            host.Wire(rig, orbit, cam, sun, stageGo.transform, autumnModel);
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.Refresh();

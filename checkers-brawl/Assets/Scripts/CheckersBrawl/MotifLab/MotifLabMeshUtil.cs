@@ -219,7 +219,11 @@ namespace CheckersBrawl.MotifLab
             mesh.MarkDynamic();
             Material mat = LoadShaderMaterial(RenderGlobals.TransparentShaderName, name + "_Mat", createdAssets);
             if (mat != null)
+            {
                 mat.SetFloat("_ZTest", 4f);
+                // Render particles after Transparent+1 water planes so petals/snow/rain stay visible over water.
+                mat.renderQueue = 3002;
+            }
             SpawnMeshObject(parent, name, mesh, mat, Vector3.zero, Quaternion.identity,
                 createdAssets, castShadows: false, receiveShadows: false);
             return mesh;

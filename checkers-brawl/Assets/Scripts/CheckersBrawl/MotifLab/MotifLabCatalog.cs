@@ -55,8 +55,8 @@ namespace CheckersBrawl.MotifLab
             new Entry(
                 "autumn-torii",
                 "暮秋红叶幽庭",
-                "夕照微澜水池与朱木鸟居",
-                "暖琥珀斜阳 + 暗墨倒影静水池波纹 + 朱漆鸟居/石灯与飘落红枫叶"),
+                "Blender有机苔岩孤岛 + 深度岸线静水池",
+                "Blender翘角鸟居/扭枝红枫/雪见灯笼 + 按深度实算贴岸涟漪与落瓣水波 + 金属与焦点勾玉描边分级"),
             new Entry(
                 "ink-shanshui",
                 "水墨丹青意境",

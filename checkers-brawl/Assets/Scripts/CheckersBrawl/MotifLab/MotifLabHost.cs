@@ -1,4 +1,5 @@
 using System;
+using CheckersBrawl.Battle;
 using CheckersBrawl.Debugging;
 using CheckersBrawl.MotifLab.Demos;
 using CheckersBrawl.Rendering;
@@ -23,6 +24,7 @@ namespace CheckersBrawl.MotifLab
         [SerializeField] Camera mainCamera;
         [SerializeField] Light sun;
         [SerializeField] Transform stageRoot;
+        [SerializeField] GameObject autumnToriiModel;
 
         readonly IMotifDemo[] _demos =
         {
@@ -71,13 +73,15 @@ namespace CheckersBrawl.MotifLab
             DebugOrbitCamera orbit,
             Camera cam,
             Light sunLight,
-            Transform root)
+            Transform root,
+            GameObject autumnModel = null)
         {
             rig = pixelartRig;
             orbitCamera = orbit;
             mainCamera = cam;
             sun = sunLight;
             stageRoot = root;
+            autumnToriiModel = autumnModel;
         }
 
         void Start()
@@ -164,8 +168,13 @@ namespace CheckersBrawl.MotifLab
             IMotifDemo demo = _demos[_currentIndex];
             ApplyAtmosphere(demo.Atmosphere, applyOrbitPose);
 
-            if (demo is MotifDemoBase demoBase && mainCamera != null)
-                demoBase.SetCameraTransform(mainCamera.transform);
+            if (demo is MotifDemoBase demoBase)
+            {
+                if (mainCamera != null)
+                    demoBase.SetCameraTransform(mainCamera.transform);
+                if (demo.Id == "autumn-torii")
+                    demoBase.SetSourceModel(autumnToriiModel);
+            }
 
             if (stageRoot != null)
                 demo.Build(stageRoot, sun);
@@ -276,7 +285,7 @@ namespace CheckersBrawl.MotifLab
             Shader.SetGlobalFloat(RenderGlobals.PixelartZoomId, 1f);
 
             if (applyOrbitPose && orbitCamera != null)
-                orbitCamera.Configure(atm.DefaultFocus, atm.DefaultYaw, 30f, 60f);
+                orbitCamera.Configure(atm.DefaultFocus, atm.DefaultYaw, CameraFraming.BasePitchDegrees, CameraFraming.BaseDistance);
         }
 
         void EnsureGuiStyles()
@@ -319,7 +328,7 @@ namespace CheckersBrawl.MotifLab
             GUILayout.BeginArea(new Rect(14f, 14f, width, height), _panelStyle);
             GUILayout.Label($"[{(idx + 1)}/{_demos.Length}] {entry.Title} · {entry.MotifName}  ({entry.Id})", _titleStyle);
             GUILayout.Label(entry.Summary, _bodyStyle);
-            GUILayout.Label("[1-0 / Tab] 切换母题  [Space] 脉冲交互  [R] 重置  [右键] 360°环看  [F1] 隐藏", _bodyStyle);
+            GUILayout.Label("[1-8 / Tab] 切换母题  [Space] 脉冲交互  [R] 重置  [右键] 360°环看  [F1] 隐藏", _bodyStyle);
             GUILayout.EndArea();
         }
     }
