@@ -110,11 +110,27 @@ namespace CheckersBrawl.Rendering.Pixelart
         /// <summary>本帧采用的像素化档位。</summary>
         public int PixelScale { get { return _chosenScale; } }
 
-        /// <summary>1 艺术像素的世界长度 = <see cref="PixelScaleContract.ArtPixelMeters"/>（常量）。
-        /// 物体级吸附与 shader 全局都读它；相机怎么取景都不改这个值。</summary>
+        /// <summary>像素管线远景视野倍率（默认 1 = 标准 1/36 m 像素密度；&gt; 1 = 远景俯瞰扩视域）。</summary>
+        float _orthoScaleMultiplier = 1f;
+
+        /// <summary>1 艺术像素的世界长度（基准 1/36 m × 远景倍率）。默认 1× 下即常量 1/36 米。</summary>
         public float UnitSize
         {
-            get { return PixelScaleContract.ArtPixelMeters; }
+            get { return PixelScaleContract.ArtPixelMeters * _orthoScaleMultiplier; }
+        }
+
+        /// <summary>当前远景视野倍率（1 = 标准近景）。</summary>
+        public float OrthoScaleMultiplier => _orthoScaleMultiplier;
+
+        /// <summary>由战斗相机驱动设置远景倍率（&gt;= 1），同步更新着色的像素尺度全局变量。</summary>
+        public void SetOrthoScaleMultiplier(float multiplier)
+        {
+            float clamped = Mathf.Max(1f, multiplier);
+            if (Mathf.Approximately(_orthoScaleMultiplier, clamped))
+                return;
+            _orthoScaleMultiplier = clamped;
+            if (RenderHeight > 0)
+                PushSizeGlobals();
         }
 
         /// <summary>当前画布对应的可见高度（米）= 画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/>。
@@ -265,7 +281,7 @@ namespace CheckersBrawl.Rendering.Pixelart
             // 【RenderHeight>0 守卫】尺寸算不出来时推导会得出 0 正交、视锥退化，
             // 引擎鼠标探测逐帧报 "Screen position out of view frustum"。
             if (deriveOrthographicSize && RenderHeight > 0)
-                _screenCamera.orthographicSize = VisibleMeters * 0.5f;
+                _screenCamera.orthographicSize = VisibleMeters * 0.5f * _orthoScaleMultiplier;
 
             LogScaleMapping();
             PushLightGlobals();

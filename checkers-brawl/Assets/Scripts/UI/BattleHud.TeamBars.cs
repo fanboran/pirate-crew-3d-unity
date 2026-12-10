@@ -220,6 +220,14 @@ namespace CheckersBrawl.UI
                     rect.anchoredPosition = new Vector2(SegmentInset + i * (segmentWidth + SegmentGap), 0f);
                 }
             }
+
+            // pips 容器同步按实际人数缩宽（与 BattleHudBuilder 同源=6/2）：
+            // 红方 pivot(1,1) 贴 -80、蓝方 pivot(0,1) 贴 +80，缩宽后双侧以小地图中轴严格镜像对称。
+            if (count > 0 && bar.pipRoot != null)
+            {
+                float pipWidth = count * PipSize + (count - 1) * PipGap;
+                bar.pipRoot.sizeDelta = new Vector2(pipWidth, bar.pipRoot.sizeDelta.y);
+            }
         }
 
     /// <summary>段间距 / 段区**两端**内边距（画布像素；与 BattleHudBuilder 同源=1——
@@ -230,6 +238,9 @@ namespace CheckersBrawl.UI
     /// <summary>标准段长 33 画布像素（每单位一段）；
     /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
     const float SegmentLength = 33f;
+
+    const float PipSize = 6f;
+    const float PipGap = 2f;
 
         /// <summary>阵亡 pip 压暗：CanvasGroup alpha（不烘黑图、不给像素件乘色）。</summary>
         static void SetPipDimmed(GameObject pipRoot, bool dimmed)

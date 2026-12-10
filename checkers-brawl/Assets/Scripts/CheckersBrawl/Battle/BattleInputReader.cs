@@ -29,6 +29,12 @@ namespace CheckersBrawl.Battle
         /// <summary>键盘平移（左/右）：D / → = +1，A / ← = −1。</summary>
         public float PanHorizontal;
 
+        /// <summary>仅方向键平移（前/后）：↑ = +1，↓ = −1；拖拽瞄准 WASD 占用期间仍可用方向键移镜。</summary>
+        public float ArrowPanVertical;
+
+        /// <summary>仅方向键平移（左/右）：→ = +1，← = −1。</summary>
+        public float ArrowPanHorizontal;
+
         /// <summary>滚轮增量（格数，向上滚 = +1）。只采样原始意图，
         /// 状态语义由相机驱动按 <see cref="InteractionRules.CameraZoomAllowed"/> 解释。</summary>
         public float ZoomDelta;
@@ -58,6 +64,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>暂停（P，边沿；全局键，决议见交互操作契约 §B B13）。</summary>
         public bool PausePressed;
+
+        /// <summary>远景切换（V，边沿；非执行中全局可用）。</summary>
+        public bool OverviewTogglePressed;
 
         // 【Tab 无采样】禁多镜头距离（docs/设计/操作与交互.md §恒定取景）：Tab 无相机职责，
         // 意图帧不承载取景换档。
@@ -151,6 +160,14 @@ namespace CheckersBrawl.Battle
             frame.PointerScreenPosition = Input.mousePosition;
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             frame.PausePressed = Input.GetKeyDown(KeyCode.P);
+            frame.OverviewTogglePressed = Input.GetKeyDown(KeyCode.V);
+
+            frame.ArrowPanVertical =
+                (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            frame.ArrowPanHorizontal =
+                (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
+                - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
 
             frame.PanVertical =
                 (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)

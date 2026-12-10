@@ -34,10 +34,6 @@ namespace CheckersBrawl.Battle
     [DisallowMultipleComponent]
     public sealed class WeaponProjectile : MonoBehaviour
     {
-        /// <summary>生成后前若干**物理帧**不判接触，避免与投掷者/地面初始化重叠误爆
-        /// （物理 25Hz = Flash 帧口径；按渲染帧计数会随刷新率漂移——144Hz 下不足一个物理步）。</summary>
-        const int SpawnGraceFrames = 2;
-
         /// <summary>
         /// 视为「静止」的世界总速度阈值（Flash 0.2px/帧 ≈ 0.15625 米/秒，这里取 0.2 略宽）。
         /// </summary>
@@ -45,12 +41,6 @@ namespace CheckersBrawl.Battle
 
         /// <summary>通用弹体的出界判定的宽松边距（米）。</summary>
         const float OutOfMapMargin = 4f;
-
-        /// <summary>
-        /// 撞地/撞墙分类阈值：接触点法线的世界 Y 分量 ≥ 此值判「地面」（走摩擦+弹跳积分），
-        /// 否则判「墙」（走墙反弹积分）。0.5 ≈ 45° 坡面分界，逐格定案时如需斜坡语义再调。
-        /// </summary>
-        const float GroundContactNormalYThreshold = 0.5f;
 
         [SerializeField] Rigidbody body;
         [SerializeField] Collider hitCollider;
@@ -63,23 +53,22 @@ namespace CheckersBrawl.Battle
 
         bool _detonated;
         bool _initialized;
-        float _armedUntilFixedTime;
-        bool _contact;
+        bool _placed;
+        bool _inFlight;
+        Vector3 _position;
+        Vector3 _velocity;
+        Vector3 _halfExtents;
+        int _ignoreCrewId = int.MinValue;
+        float _friction;
+        float _bounce;
+        global::CheckersBrawl.Data.WeaponTrigger _effectiveTrigger;
+        bool _stopOnContact;
 
         /// <summary>武器 id。</summary>
         public WeaponId WeaponId => _stats.Id;
 
-        /// <summary>是否仍在本回合物理运动（用于 <see cref="BattleController.IsAnythingActive"/>）。
-        /// 阈值同 <see cref="WeaponTriggerRules.AtRestSqrMagnitudeEpsilon"/>（3D 侧静止判据，与 CrewBase.IsMoving 共用）。</summary>
-        public bool IsInFlight
-        {
-            get
-            {
-                if (_detonated || body == null || body.isKinematic)
-                    return false;
-                return body.velocity.sqrMagnitude > WeaponTriggerRules.AtRestSqrMagnitudeEpsilon;
-            }
-        }
+        /// <summary>是否仍在本回合物理运动（用于 <see cref="BattleController.IsAnythingActive"/>）。</summary>
+        public bool IsInFlight => !_detonated && _initialized && _inFlight;
 
         /// <summary>是否会在被爆炸命中时连锁引爆（数据锚 <c>Trigger</c> 含 OnExplosionHit 的武器保留此语义）。</summary>
         public bool TriggersOnBlast => ProjectileTriggerRules.CanChainFromBlast(_stats.Trigger);
@@ -114,7 +103,17 @@ namespace CheckersBrawl.Battle
             _owner = owner;
             _detonated = false;
             _initialized = true;
-            _armedUntilFixedTime = Time.fixedTime + SpawnGraceFrames * Time.fixedDeltaTime;
+            _placed = placed;
+            _position = transform.position;
+            _velocity = placed ? Vector3.zero : worldVelocity;
+            _halfExtents = new Vector3(_profile.HalfWidth, _profile.HalfHeight, _profile.HalfDepth);
+            _ignoreCrewId = owner != null ? owner.CrewId : int.MinValue;
+            _inFlight = !placed;
+
+            // 当前按武器是否走定制接触覆写或标准炸弹统一决定触发与弹跳参数
+            ProjectileContactRules.Resolve(stats.Id, out _friction, out _bounce);
+            _effectiveTrigger = StandardBombRules.Trigger;
+            _stopOnContact = (_effectiveTrigger & global::CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
 
             if (body == null)
                 body = GetComponent<Rigidbody>();
@@ -124,22 +123,17 @@ namespace CheckersBrawl.Battle
             if (body != null)
             {
                 body.mass = _profile.Mass;
-                // 2022.3 的 Rigidbody 没有 gravityScale（Unity 6 才加入），
-                // 故关闭 useGravity，改由 FixedUpdate 按标准口径手动施加加速度。
                 body.useGravity = false;
-                body.constraints = RigidbodyConstraints.FreezeRotationX
-                                   | RigidbodyConstraints.FreezeRotationY
-                                   | RigidbodyConstraints.FreezeRotationZ;
+                body.constraints = RigidbodyConstraints.FreezeAll;
+                // 运动由纯 C# 确定性步进器推进（与 TrajectoryPreview 逐帧同源），
+                // 刚体设为 kinematic、碰撞体继续服务爆炸/连锁的 OverlapSphere 查询。
+                body.isKinematic = true;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.collisionDetectionMode = placed
-                    ? CollisionDetectionMode.Discrete
-                    : CollisionDetectionMode.ContinuousDynamic;
-                body.isKinematic = placed;
-                body.velocity = placed ? Vector3.zero : worldVelocity;
+                body.velocity = Vector3.zero;
                 body.angularVelocity = Vector3.zero;
             }
 
-            // 不与投掷者自身碰撞，避免生成瞬间自爆 / 被自己挡下。
+            // 不与投掷者自身碰撞，避免 Overlap/辅助碰撞误触发。
             if (hitCollider != null && owner != null && owner.BodyCollider != null)
                 Physics.IgnoreCollision(hitCollider, owner.BodyCollider, true);
 
@@ -148,22 +142,37 @@ namespace CheckersBrawl.Battle
 
         void FixedUpdate()
         {
-            if (!_initialized || _detonated || body == null)
+            if (!_initialized || _detonated || _placed)
                 return;
 
-            // 标准炸弹恒吃重力：按 profile 的重力倍率（= 标准重量口径）施加全局重力。
-            if (!body.isKinematic && _profile.UsesGravity)
-                body.AddForce(Physics.gravity * _profile.GravityScale, ForceMode.Acceleration);
-        }
+            float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+            float gravityY = _profile.UsesGravity ? StandardThrowRules.LaunchGravityY * _profile.GravityScale : 0f;
 
-        void Update()
-        {
-            if (!_initialized || _detonated || body == null)
-                return;
+            bool hitNow = false;
+            BallisticHit hit = BallisticHit.None;
 
-            if (Time.fixedTime < _armedUntilFixedTime)
+            if (_battle != null)
             {
-                _contact = false;
+                BattlePhysicsWorld world = _battle.PhysicsWorld;
+                hitNow = world.SimulateStep(
+                    ref _position, ref _velocity, _halfExtents, gravityY, dt,
+                    _ignoreCrewId, _stopOnContact, _friction, _bounce, out hit);
+            }
+            else
+            {
+                _velocity.y += gravityY * dt;
+                _position += _velocity * dt;
+            }
+
+            if (body != null)
+                body.MovePosition(_position);
+            else
+                transform.position = _position;
+            transform.position = _position;
+
+            if (hitNow && (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds))
+            {
+                Vanish();
                 return;
             }
 
@@ -171,74 +180,33 @@ namespace CheckersBrawl.Battle
             if (_detonated)
                 return;
 
-            // 静止引爆判据在 Flash 像素速度域（vx==0 且 |vy|<0.2）；世界总速度低于
-            // 静止阈值时直接按零速处理，避免低速爬行永远到不了"严格为 0"的判据。
-            FlashRestComponents(body.velocity, out float vx, out float vy);
-            if (body.velocity.sqrMagnitude < RestSnapSpeed * RestSnapSpeed)
+            FlashRestComponents(_velocity, out float vx, out float vy);
+            if (_velocity.sqrMagnitude < RestSnapSpeed * RestSnapSpeed)
             {
                 vx = 0f;
                 vy = 0f;
+                if (!hitNow)
+                    _inFlight = false;
+            }
+            else
+            {
+                _inFlight = true;
             }
 
-            // BlastHit 恒传 false：被爆炸命中的弹体走 DetonateFromBlast 直接引爆（同帧销毁），
-            // 不会再回到 Update 的判定路径——规则层的 BlastContact 判据只由那条直调路径消费。
-            var context = new TriggerContext(_contact, clicked: false, blastHit: false, vx, vy);
-
-            if (ProjectileTriggerRules.ShouldDetonateThisFrame(StandardBombRules.Trigger, context))
+            var context = new TriggerContext(hitNow, clicked: false, blastHit: false, vx, vy);
+            if (ProjectileTriggerRules.ShouldDetonateThisFrame(_effectiveTrigger, context))
             {
                 Detonate();
                 return;
             }
-
-            _contact = false;
         }
 
-        void OnCollisionEnter(Collision collision)
+        void Update()
         {
-            if (!_initialized || _detonated || collision == null || collision.collider == null)
+            if (!_initialized || _detonated)
                 return;
 
-            _contact = true;
-            ApplyContactIntegration(collision);
-        }
-
-        void OnCollisionStay(Collision collision)
-        {
-            if (!_initialized || _detonated || collision == null || collision.collider == null)
-                return;
-            _contact = true;
-            ApplyContactIntegration(collision);
-        }
-
-        /// <summary>
-        /// 撞地/撞墙速度积分接线（S2「弹跳/摩擦参数化」）：
-        /// 仅对在 <see cref="ProjectileContactOverrides"/> 有覆写登记的武器生效（登记即启用），
-        /// 未登记弹体维持 PhysX 现状碰撞——现役全表未登记，碰撞行为与接线前逐位一致。
-        /// 接触引爆类弹体（标准炸弹 = OnContact|OnRest）碰撞后当帧引爆，积分不改变任何可观察
-        /// 结算输入（爆心取位置、不用速度）；非接触引爆弹体（将来的 dynamite/banana 格）经
-        /// 登记后自动获得每武器弹跳/摩擦口径。
-        /// </summary>
-        void ApplyContactIntegration(Collision collision)
-        {
-            if (!_initialized || body == null || body.isKinematic)
-                return;
-            if (!ProjectileContactRules.HasManualIntegration(_stats.Id))
-                return;
-
-            if (collision.contactCount == 0)
-                return;
-
-            ContactPoint contact = collision.GetContact(0);
-            if (contact.normal.y >= GroundContactNormalYThreshold)
-            {
-                ProjectileContactRules.Resolve(_stats.Id, out float friction, out float bounce);
-                body.velocity = ProjectileContactRules.IntegrateGroundVelocity(
-                    body.velocity, friction, bounce);
-            }
-            else
-            {
-                body.velocity = ProjectileContactRules.IntegrateWallVelocity(body.velocity);
-            }
+            HandleWaterAndBounds();
         }
 
         /// <summary>

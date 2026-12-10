@@ -29,8 +29,8 @@ namespace CheckersBrawl.Battle.Levels
         /// <summary>窗体左右边框（画布像素；与 AseLayout.WindowBorder 同源）。</summary>
         public const float BorderHorizontal = 6f;
 
-        /// <summary>窗体顶部标题带高（画布像素；12 号标题的实际内容顶 = 23，不是 17）。</summary>
-        public const float BorderTop = 23f;
+        /// <summary>无标题小地图顶部内缩（画布像素；与底部对称=7）。</summary>
+        public const float BorderTop = 7f;
 
         /// <summary>窗体底部内缩（画布像素；6 + 1 取偶）。</summary>
         public const float BorderBottom = 7f;

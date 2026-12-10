@@ -55,6 +55,12 @@ namespace CheckersBrawl.Battle
         /// <summary>请求战斗相机平滑居中到「选中单位 &gt; 当前回合行动单位」（无载荷；HUD「居中」按钮）。</summary>
         public static readonly Event CameraCenterRequested = new();
 
+        /// <summary>请求战斗相机在标准视角与广域「远景模式」间切换（无载荷；HUD「远景」按钮或 V 键）。</summary>
+        public static readonly Event CameraOverviewToggleRequested = new();
+
+        /// <summary>战斗相机远景开关变化（载荷 bool：true = 远景开启；供 HUD 按钮高亮同步）。</summary>
+        public static readonly Event<bool> CameraOverviewChanged = new();
+
         /// <summary>投掷/发射释放（载荷 float：初速 m/s，米制口径）。</summary>
         public static readonly Event<float> ShotReleased = new();
 

@@ -58,6 +58,11 @@ namespace CheckersBrawl.Battle
         Vector3 _aimPoint;
         bool _aimClamped;
         bool _hasAim;
+        BallisticHit _aimHit = BallisticHit.None;
+        float _aimHorizontalDistance;
+        float _aimHeightDelta;
+        float _aimFlightSeconds;
+        bool _aimObstructed;
 
         /// <summary>当前交互状态（相机驱动据此分派模式）。</summary>
         public InteractionState State => _state;
@@ -94,6 +99,38 @@ namespace CheckersBrawl.Battle
 
         /// <summary>当前操作是否为武器操作（false = 跳跃/抛自己）。</summary>
         public bool OperationIsWeapon => _opIsWeapon;
+
+        /// <summary>当前操作武器 id（仅 OperationIsWeapon=true 时有效）。</summary>
+        public WeaponId CurrentWeaponId => _opWeapon;
+
+        /// <summary>预测轨迹末次碰撞结果（HUD 与调试读数用）。</summary>
+        public BallisticHit AimImpactHit => _aimHit;
+
+        /// <summary>当前预测落点相对出手的水平距离（米）。</summary>
+        public float AimHorizontalDistance => _aimHorizontalDistance;
+
+        /// <summary>当前预测落点相对起点的高度差（米）。</summary>
+        public float AimHeightDelta => _aimHeightDelta;
+
+        /// <summary>当前预测滞空时长（秒）。</summary>
+        public float AimFlightSeconds => _aimFlightSeconds;
+
+        /// <summary>路径是否被墙体/障碍物提前阻挡（落点明显短于光标目标）。</summary>
+        public bool AimPathObstructed => _aimObstructed;
+
+        /// <summary>自动化/预览验收用的世界坐标目标覆写（默认 null，不干预实机鼠标拾取）。</summary>
+        public Vector3? ReviewPointAimWorldTarget { get; set; }
+
+        /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
+        public float CurrentBlastRadiusMeters => _opIsWeapon
+            ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(StandardBombRules.ExplosionSize))
+            : 0.65f;
+
+        /// <summary>操作中是否占用 W/S/A/D 作为模组输入（此时平移让位给方向键与中键）。</summary>
+        public bool ConsumesWasdForOperation =>
+            _state == InteractionState.OperationActive
+            && ((_opModule == OperationModuleKind.StandardThrow && !AimModeRules.IsPoint(AimSettings.Mode))
+                || _opModule == OperationModuleKind.LineLaunch);
 
         void Awake()
         {
@@ -181,6 +218,9 @@ namespace CheckersBrawl.Battle
                 return;
             }
 
+            if (_intent.OverviewTogglePressed && InteractionRules.CameraOverviewAllowed(_state))
+                EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+
             switch (_state)
             {
                 case InteractionState.FreeCamera:
@@ -209,12 +249,20 @@ namespace CheckersBrawl.Battle
                 return;
 
             CrewBase picked = PickTeamCharacter(_intent.PointerScreenPosition);
+            SelectUnit(picked);
+        }
+
+        /// <summary>通过状态机正式选中指定己方单位（点击拾取与自动化演示共用）。</summary>
+        public bool SelectUnit(CrewBase picked)
+        {
             if (picked == null || picked == _selected)
-                return;
+                return false;
+            if (_state != InteractionState.FreeCamera && _state != InteractionState.SelectedIdle)
+                return false;
 
             // 换人合法性由队伍规则把关（未行动可换、动作后锁定——TurnRules.CanSwitchSelection）。
             if (!battle.SelectCharacter(picked))
-                return;
+                return false;
 
             int oldId = _selected != null ? _selected.CrewId : -1;
             bool wasSelected = _selected != null;
@@ -229,6 +277,7 @@ namespace CheckersBrawl.Battle
                 EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(oldId, false));
             EventBus.Publish(BattleEvents.SelectionChanged,
                 new SelectionChangedPayload(picked.CrewId, true));
+            return true;
         }
 
         /// <summary>取消选中（Esc 矩阵 C4 / 回合推进清理）。</summary>
@@ -310,6 +359,11 @@ namespace CheckersBrawl.Battle
             _aimPoint = Vector3.zero;
             _aimClamped = false;
             _hasAim = false;
+            _aimHit = BallisticHit.None;
+            _aimHorizontalDistance = 0f;
+            _aimHeightDelta = 0f;
+            _aimFlightSeconds = 0f;
+            _aimObstructed = false;
             _state = InteractionRules.Advance(_state, InteractionTrigger.StartOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
                 _selected.CrewId, _opIsWeapon, _opWeapon, active: true, _opModule));
@@ -351,6 +405,23 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        Vector3 OperationLaunchOrigin(CrewBase crew)
+        {
+            return _opIsWeapon
+                ? StandardThrowRules.ThrowOrigin(crew.transform.position)
+                : crew.transform.position;
+        }
+
+        Vector3 OperationBodyHalfExtents(CrewBase crew)
+        {
+            if (_opIsWeapon)
+            {
+                ProjectileProfile profile = ProjectileProfile.FromStats(WeaponCatalog.Get(_opWeapon));
+                return new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+            }
+            return crew != null ? crew.WorldHalfExtents : Vector3.one * 0.35f;
+        }
+
         /// <summary>标准投掷模组：按设置分派落点选择 / 拖拽三参数（现役两条路径共用执行与预览）。</summary>
         void HandleStandardThrowOperation()
         {
@@ -364,33 +435,42 @@ namespace CheckersBrawl.Battle
                 _params, _intent.ThrowYawInput, _intent.ThrowElevationInput, _intent.ThrowPowerInput,
                 Time.deltaTime);
 
-            Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
+            Vector3 origin = OperationLaunchOrigin(_selected);
             // 跳跃走独立的 12 m 包络（逐环推同一套初速合成，不再吃武器 30 m 的旧口径）。
             Vector3 velocity = _opIsWeapon
                 ? StandardThrowRules.LaunchVelocity(_params)
                 : JumpRules.DragLaunchVelocity(
                     _params.YawDegrees, _params.ElevationDegrees, _params.Power);
-            if (trajectory != null)
-                trajectory.Show(origin, velocity, battle != null ? battle.Terrain : null);
+
+            _aimClamped = false;
+            UpdatePreviewAndTelemetry(origin, velocity, desiredTarget: null);
 
             if (_intent.ConfirmPressed)
                 ExecuteModule((crew, used) => SpawnWeapon(crew, used, origin, velocity), velocity);
         }
 
         /// <summary>
-        /// 落点选择式：指针投到地面/高度场取目标点，按固定初速反解弧线；
+        /// 落点选择式：指针射线投到 3D 高度场/障碍物取目标点，按固定初速反解弧线；
         /// 左键落点即投出（Enter / 屏幕确认钮同一条执行路径）。
         /// </summary>
         void HandlePointAimOperation()
         {
-            Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
-            if (!TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 target))
-                target = FallbackAimPoint(origin);
+            Vector3 origin = OperationLaunchOrigin(_selected);
+            if (ReviewPointAimWorldTarget.HasValue)
+            {
+                ComputePointAim(origin, ReviewPointAimWorldTarget.Value, out _);
+            }
+            else if (!IsPointerOverUi() && TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 resolvedTarget))
+            {
+                ComputePointAim(origin, resolvedTarget, out _);
+            }
+            else if (!_hasAim)
+            {
+                ComputePointAim(origin, FallbackAimPoint(origin), out _);
+            }
 
-            ComputePointAim(origin, target, out Vector3 velocity);
-
-            if (trajectory != null)
-                trajectory.Show(origin, velocity, battle != null ? battle.Terrain : null);
+            Vector3 velocity = _aimVelocity;
+            UpdatePreviewAndTelemetry(origin, velocity, _aimPoint);
 
             bool confirm = _intent.ConfirmPressed
                 || (_intent.PrimaryPressed && !IsPointerOverUi());
@@ -398,9 +478,66 @@ namespace CheckersBrawl.Battle
                 ExecuteModule((crew, used) => SpawnWeapon(crew, used, origin, velocity), velocity);
         }
 
+        void UpdatePreviewAndTelemetry(Vector3 origin, Vector3 velocity, Vector3? desiredTarget)
+        {
+            Vector3 halfExtents = OperationBodyHalfExtents(_selected);
+            float gravityY = StandardThrowRules.LaunchGravityY;
+            ProjectileContactRules.Resolve(_opWeapon, out float friction, out float bounce);
+
+            BattlePhysicsWorld world = battle != null ? battle.PhysicsWorld : null;
+            int ignoreId = _selected != null ? _selected.CrewId : int.MinValue;
+
+            if (trajectory != null)
+            {
+                var options = new TrajectoryPreview.PreviewOptions
+                {
+                    PhysicsWorld = world,
+                    HalfExtents = halfExtents,
+                    GravityY = gravityY,
+                    StopOnContact = true,
+                    Friction = friction,
+                    Bounce = bounce,
+                    MaxBounces = 0,
+                    IgnoreObstacleId = ignoreId,
+                    BlastRadiusMeters = CurrentBlastRadiusMeters,
+                    Clamped = _aimClamped,
+                    BlockedByObstacle = false,
+                    DrawOriginLeadIn = _opIsWeapon,
+                };
+
+                BallisticHit hit = trajectory.Show(origin, velocity, options, out float flightSeconds);
+                bool obstructed = false;
+                if (desiredTarget.HasValue && hit.Kind != BallisticHitKind.None && hit.Kind != BallisticHitKind.Water)
+                {
+                    float targetHoriz = new Vector2(desiredTarget.Value.x - origin.x, desiredTarget.Value.z - origin.z).magnitude;
+                    float impactHoriz = new Vector2(hit.SurfacePoint.x - origin.x, hit.SurfacePoint.z - origin.z).magnitude;
+                    float deltaToIntended = Vector3.Distance(hit.SurfacePoint, desiredTarget.Value);
+                    if (deltaToIntended > 1.75f && impactHoriz < targetHoriz - 1.25f)
+                        obstructed = true;
+                }
+
+                if (obstructed)
+                {
+                    options.BlockedByObstacle = true;
+                    hit = trajectory.Show(origin, velocity, options, out flightSeconds);
+                }
+
+                _aimHit = hit;
+                _aimFlightSeconds = flightSeconds;
+                _aimObstructed = obstructed;
+
+                Vector3 impactRef = hit.Kind != BallisticHitKind.None
+                    ? (hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point)
+                    : _aimPoint;
+                Vector3 basePivot = _selected != null ? _selected.transform.position : origin;
+                _aimHorizontalDistance = new Vector2(impactRef.x - basePivot.x, impactRef.z - basePivot.z).magnitude;
+                _aimHeightDelta = impactRef.y - basePivot.y;
+            }
+        }
+
         /// <summary>
         /// 把目标点解成初速：武器用固定 30 m/s 反解仰角（超距沿线段夹到最远可达点）；
-        /// 跳跃用 <see cref="JumpRules"/> 的 12 m / 0.45–0.8 s 包络。解完回填 HUD 三参数。
+        /// 跳跃从角色真实枢轴起跳，目标抬到落足枢轴高度并走 <see cref="JumpRules"/> 的 12 m 包络。
         /// </summary>
         void ComputePointAim(Vector3 origin, Vector3 target, out Vector3 velocity)
         {
@@ -414,7 +551,6 @@ namespace CheckersBrawl.Battle
                         origin, target, StandardThrowRules.MaxLaunchSpeed,
                         StandardThrowRules.LaunchGravityY, out velocity))
                 {
-                    // 防御：夹取后仍解不出（极端地形）时按当前朝向全力抛，至少不产生零向量。
                     velocity = StandardThrowRules.LaunchDirection(
                                    _params.YawDegrees, _params.ElevationDegrees)
                                * StandardThrowRules.MaxLaunchSpeed;
@@ -422,9 +558,14 @@ namespace CheckersBrawl.Battle
             }
             else
             {
-                target = JumpRules.ClampTarget(origin, target, out bool clamped);
+                Vector3 jumpTarget = target + Vector3.up * (_selected != null ? _selected.WorldHalfExtents.y : LevelGeometry.UnitPivotHeight);
+                jumpTarget = JumpRules.ClampTarget(origin, jumpTarget, out bool clamped);
                 _aimClamped = clamped;
-                velocity = JumpRules.LaunchVelocity(origin, target);
+                velocity = JumpRules.LaunchVelocity(origin, jumpTarget);
+                target = new Vector3(
+                    jumpTarget.x,
+                    jumpTarget.y - (_selected != null ? _selected.WorldHalfExtents.y : LevelGeometry.UnitPivotHeight),
+                    jumpTarget.z);
             }
 
             _aimPoint = target;
@@ -434,9 +575,8 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 屏幕指针 → 世界落点：先投 y=0 平面拿 XZ，再按高度场取该点地表高度、
-        /// 用同一射线投到该高度面；最后夹进竞技场矩形。
-        /// 指针坐标先经 <see cref="PixelScaleContract.ZoomToView"/> 反变换，滚轮放大后仍对准鼠标下的格子。
+        /// 屏幕指针 → 世界落点：使用三维 <see cref="BattlePhysicsWorld.Raycast"/> 遍历高度场格柱顶/崖面、
+        /// 障碍盒与水面精确求交，解决 30° 俯视高台穿模问题；再夹进竞技场矩形。
         /// </summary>
         bool TryResolveAimTarget(Vector2 screenPosition, out Vector3 point)
         {
@@ -451,6 +591,18 @@ namespace CheckersBrawl.Battle
             Vector2 view = PixelScaleContract.ZoomToView(screenPosition, screenCenter, zoom);
             var viewport = new Vector3(view.x / width, view.y / height, 0f);
             Ray ray = battleCamera.ViewportPointToRay(viewport);
+
+            if (battle != null && battle.PhysicsWorld != null)
+            {
+                int ignoreId = _selected != null ? _selected.CrewId : int.MinValue;
+                if (battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500f,
+                        out Vector3 hitPoint, out _, out _, ignoreId))
+                {
+                    ClampToArena(ref hitPoint);
+                    point = hitPoint;
+                    return true;
+                }
+            }
 
             var flat = new Plane(Vector3.up, Vector3.zero);
             if (!flat.Raycast(ray, out float enter))
@@ -570,7 +722,7 @@ namespace CheckersBrawl.Battle
                         SpawnLineLaunchPlaceholder, LineLaunchModuleRules.LaunchVelocity(_lineParams));
                     break;
                 default:
-                    Vector3 origin = StandardThrowRules.ThrowOrigin(_selected.transform.position);
+                    Vector3 origin = OperationLaunchOrigin(_selected);
                     Vector3 velocity;
                     if (AimModeRules.IsPoint(AimSettings.Mode))
                     {

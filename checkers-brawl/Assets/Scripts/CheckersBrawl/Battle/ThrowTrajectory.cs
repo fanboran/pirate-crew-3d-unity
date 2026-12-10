@@ -96,6 +96,104 @@ namespace CheckersBrawl.Battle
 
             return false;
         }
+
+        /// <summary>
+        /// **物理确定性轨迹仿真**（新版统一主入口）：
+        /// 使用 <see cref="BattlePhysicsWorld.SimulateStep"/> 逐帧积分（固定 25 Hz 步长），
+        /// 同步考虑弹体碰撞半尺寸、高台侧壁、存活单位与放置物；与实弹飞行逐帧等价。
+        /// </summary>
+        public static bool Simulate(
+            BattlePhysicsWorld world,
+            Vector3 origin,
+            Vector3 initialVelocity,
+            Vector3 halfExtents,
+            float gravityY,
+            bool stopOnContact,
+            float friction,
+            float bounce,
+            int maxBounces,
+            int ignoreObstacleId,
+            Vector3[] buffer,
+            out int count,
+            out BallisticHit finalHit,
+            out float flightSeconds,
+            int maxSteps = StandardThrowRules.PreviewMaxSteps,
+            float stepSeconds = LevelGeometry.FrameSeconds,
+            float horizontalDragPerStep = 1f,
+            float maxFallSpeed = 0f)
+        {
+            count = 0;
+            finalHit = BallisticHit.None;
+            flightSeconds = 0f;
+
+            if (buffer == null || buffer.Length == 0)
+                return false;
+
+            if (world == null)
+            {
+                bool landed = TryPredictUntilImpact(
+                    origin, initialVelocity, gravityY, buffer, out count, out Vector3 flatImpact,
+                    LevelGeometry.GroundTopY, maxSteps, stepSeconds);
+                if (landed)
+                {
+                    finalHit = new BallisticHit(
+                        BallisticHitKind.Floor, 1f, flatImpact, flatImpact, Vector3.up);
+                    flightSeconds = count * stepSeconds;
+                }
+                return landed;
+            }
+
+            Vector3 pos = origin;
+            Vector3 vel = initialVelocity;
+            int bounces = 0;
+            int limit = Mathf.Min(maxSteps, buffer.Length);
+
+            for (int i = 0; i < limit; i++)
+            {
+                if (horizontalDragPerStep < 1f)
+                {
+                    vel.x *= horizontalDragPerStep;
+                    vel.z *= horizontalDragPerStep;
+                }
+                if (maxFallSpeed > 0f && vel.y < -maxFallSpeed)
+                    vel.y = -maxFallSpeed;
+
+                bool hitThisStep = world.SimulateStep(
+                    ref pos, ref vel, halfExtents, gravityY, stepSeconds,
+                    ignoreObstacleId, stopOnContact, friction, bounce, out BallisticHit hit);
+
+                buffer[count++] = pos;
+                flightSeconds = (i + 1) * stepSeconds;
+
+                if (!hitThisStep)
+                    continue;
+
+                if (stopOnContact
+                    || hit.Kind == BallisticHitKind.Water
+                    || hit.Kind == BallisticHitKind.OutOfBounds)
+                {
+                    finalHit = hit;
+                    return true;
+                }
+
+                // 弹跳类武器（如香蕉/炸药/地雷）：记录首次显著撞击或静止终止
+                if (finalHit.Kind == BallisticHitKind.None)
+                    finalHit = hit;
+
+                bounces++;
+                WeaponProjectile.FlashRestComponents(vel, out float fvx, out float fvy);
+                bool atRest = vel.sqrMagnitude < 0.04f
+                    || (Mathf.Abs(fvx) < 0.05f && Mathf.Abs(fvy) < 0.2f && hit.Kind == BallisticHitKind.Floor);
+                if (atRest || (maxBounces > 0 && bounces >= maxBounces))
+                {
+                    finalHit = new BallisticHit(
+                        hit.Kind, hit.TimeFraction, pos, hit.SurfacePoint, hit.Normal, hit.ObstacleId);
+                    return true;
+                }
+            }
+
+            return finalHit.Kind != BallisticHitKind.None;
+        }
     }
 }
 

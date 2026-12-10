@@ -37,26 +37,8 @@ namespace CheckersBrawl.UI
     [DisallowMultipleComponent]
     public sealed partial class BattleHud : MonoBehaviour
     {
-        // ------------------------------------------------------------------
-        // 墨底盘宽度自适应口径（与 Editor 侧 BattleHudZones 同源——程序集隔离各持一份，
-        // 改一处必改两处）：盘宽 = 最宽行字符数 × HUD 字号 + 两侧 pad,夹在 [min, max]。
-        // ------------------------------------------------------------------
-
-        /// <summary>回合提示盘两侧内边距合计（与按钮皮 pad 观感一致）。</summary>
-        internal const float PlatePadX = 8f;
-        /// <summary>回合提示盘（顶中）最小/最大宽：宽变化时锚居中、两翼对称伸缩。</summary>
-        internal const float TurnPlateMinWidth = 120f;
-        internal const float TurnPlateMaxWidth = 300f;
-        internal const float TurnPlateHeight = 24f;
-
-        /// <summary>矮画布阈值（画布格）：低于此值 = 1080p 的 4× 降级档。4× 下武器面板顶边
-        /// 距屏顶只剩 142 格，提示盘放不回徽章正下方，改到徽章右侧同一行内。</summary>
+        /// <summary>矮画布阈值（画布格）：低于此值 = 1080p 的 4× 降级档（隐藏右下裸字）。</summary>
         internal const float ShortCanvasHeight = 300f;
-        /// <summary>矮画布下提示盘左缘与徽章右缘的缝。</summary>
-        internal const float ShortHintGapX = 4f;
-        /// <summary>矮画布下提示盘高：与徽章同心一行，20 高（10 号字上下各 5）才能塞进
-        /// 小地图下缘与武器面板顶边之间；小地图变高时随顶带一起下移。</summary>
-        internal const float ShortHintHeight = 20f;
 
         /// <summary>操作菜单头条的 HP 条（凹槽 + ghost + fill）。</summary>
         [Serializable]
@@ -80,18 +62,15 @@ namespace CheckersBrawl.UI
         [SerializeField] TeamBarView teamBarRed;
         [SerializeField] TeamBarView teamBarBlue;
 
-        [Header("回合徽章（中央）")]
+        [Header("回合徽章（中央，底色随行动阵营变红/蓝）")]
         [SerializeField] Image badgeRing;
         [SerializeField] MaskableGraphic badgeText;
-        [SerializeField] SketchButton turnHintPlate;
-        [SerializeField] MaskableGraphic turnHintText;
 
         /// <summary>右下操作提示裸字（纯指示，不接点击）：矮画布下降级隐藏，给底部面板让位。</summary>
         [SerializeField] MaskableGraphic sideHint;
 
-        /// <summary>徽章/提示盘的烘焙基准 Y 与顶带累计下移量（小地图变高时只按基准偏移，不累加）。</summary>
+        /// <summary>徽章的烘焙基准 Y 与顶带累计下移量（小地图变高时只按基准偏移，不累加）。</summary>
         float _badgeBaseY;
-        float _hintBaseY;
         float _topBandDelta;
         Canvas _canvas;
         RectTransform _canvasRect;
@@ -112,18 +91,20 @@ namespace CheckersBrawl.UI
         [SerializeField] Button endGoButton;
 
         [Header("操作 HUD（贴底靠左，操作中态；与操作菜单互斥）")]
-        [Tooltip("操作面板根（读数行 + 发射/取消钮）。")]
+        [Tooltip("操作面板根（动作/状态头 + 读数行 + 提示与发射/取消钮）。")]
         [SerializeField] GameObject operationPanelRoot;
+        [SerializeField] MaskableGraphic operationHeaderText;
+        [SerializeField] MaskableGraphic operationStatusText;
+        [SerializeField] MaskableGraphic operationHintText;
         [SerializeField] MaskableGraphic yawReadoutText;
         [SerializeField] MaskableGraphic elevationReadoutText;
         [SerializeField] MaskableGraphic powerReadoutText;
         [SerializeField] Button confirmOperationButton;
         [SerializeField] Button cancelOperationButton;
 
-        [Header("状态钮")]
-        [SerializeField] SketchButton stateIndicator;
-        [SerializeField] MaskableGraphic stateIndicatorLabel;
+        [Header("相机控制钮")]
         [SerializeField] Button centerButton;
+        [SerializeField] SketchButton overviewButton;
 
         [Header("暂停面板")]
         [SerializeField] GameObject pausePanelRoot;
@@ -165,10 +146,12 @@ namespace CheckersBrawl.UI
         /// <summary>首次状态直接落位（不打动效、不出声），之后的翻转才播动效。</summary>
         bool _panelResolved;
 
-        /// <summary>操作读数上一次显示的三元组（变化才写文本，避免逐帧写字符串）。</summary>
+        /// <summary>操作读数上一次显示的缓存键（变化才写文本，避免逐帧写字符串）。</summary>
         int _lastReadoutYaw = int.MinValue;
         int _lastReadoutElevation = int.MinValue;
         int _lastReadoutPower = int.MinValue;
+        int _lastReadoutStatus = int.MinValue;
+        bool _lastReadoutPointMode;
 
         /// <summary>当前操作名(状态指示钮「操作中」态用,交互操作契约 §G1;空串 = 非操作中)。</summary>
         string _operationLabel = string.Empty;
@@ -223,8 +206,6 @@ namespace CheckersBrawl.UI
             _canvasRect = _canvas != null ? (RectTransform)_canvas.transform : null;
             if (badgeRing != null)
                 _badgeBaseY = badgeRing.rectTransform.anchoredPosition.y;
-            if (turnHintPlate != null)
-                _hintBaseY = ((RectTransform)turnHintPlate.transform).anchoredPosition.y;
             InteractionWiredByAssembly = interaction != null;
             if (interaction == null)
             {
@@ -255,6 +236,7 @@ namespace CheckersBrawl.UI
             EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
             EventBus.Subscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Subscribe(BattleEvents.OperationChanged, OnOperationChanged);
+            EventBus.Subscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
         }
 
         void OnDisable()
@@ -276,6 +258,7 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.MatchFinished, OnMatchFinished);
             EventBus.Unsubscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
+            EventBus.Unsubscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
         }
 
         void Update()
@@ -306,33 +289,8 @@ namespace CheckersBrawl.UI
             _tierApplied = true;
             _shortCanvas = shortCanvas;
 
-            if (turnHintPlate != null)
-            {
-                var rect = (RectTransform)turnHintPlate.transform;
-                float width = rect.rect.width;
-                float y = _hintBaseY - _topBandDelta;
-                rect.sizeDelta = new Vector2(width, shortCanvas ? ShortHintHeight : TurnPlateHeight);
-
-                float x = 0f;
-                if (shortCanvas && badgeRing != null)
-                {
-                    x = badgeRing.rectTransform.rect.width * 0.5f + ShortHintGapX + width * 0.5f;
-                    y = HintBaseY() - _topBandDelta;   // 与徽章同心：小地图变高时一起下移
-                }
-
-                rect.anchoredPosition = new Vector2(x, y);
-            }
-
             if (sideHint != null)
                 sideHint.gameObject.SetActive(!shortCanvas);
-        }
-
-        /// <summary>提示盘基准 Y（盘锚点在**上缘**）：矮画布下与徽章同心——盘顶 = 徽章中心 − 盘半高，
-        /// 高 20 的盘在徽章>小地图下缘 / 武器面板顶边之间恰好塞下（0–16 格顶带增量内只贴边不重叠）。
-        /// 其余档用烘焙值。</summary>
-        float HintBaseY()
-        {
-            return _shortCanvas ? _badgeBaseY + ShortHintHeight * 0.5f : _hintBaseY;
         }
 
         void WireWeaponButtons()
@@ -376,6 +334,8 @@ namespace CheckersBrawl.UI
                 cancelOperationButton.onClick.AddListener(OnCancelOperationClicked);
             if (centerButton != null)
                 centerButton.onClick.AddListener(OnCenterClicked);
+            if (overviewButton != null)
+                overviewButton.onClick.AddListener(OnOverviewClicked);
         }
 
         // ------------------------------------------------------------------
@@ -452,6 +412,19 @@ namespace CheckersBrawl.UI
             EventBus.Publish(BattleEvents.CameraCenterRequested);
         }
 
+        /// <summary>「远景」：平滑切换广域俯瞰与标准视角。</summary>
+        void OnOverviewClicked()
+        {
+            ButtonFeedback(overviewButton, success: true);
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+        }
+
+        void OnCameraOverviewChanged(bool active)
+        {
+            if (overviewButton != null)
+                overviewButton.Sticky = active;
+        }
+
         void OnBackClicked()
         {
             ButtonFeedback(settlementBackButton, success: true);
@@ -472,7 +445,6 @@ namespace CheckersBrawl.UI
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
             OpenModal(pausePanelRoot, pauseCard);
-            RefreshStateIndicator();
         }
 
         /// <summary>解除暂停（按钮 / Esc 矩阵 C2 / P 键经 BattleUiBridge 共用）。</summary>
@@ -485,7 +457,6 @@ namespace CheckersBrawl.UI
             CloseModal(pausePanelRoot);
             AudioService.PlayUi(SfxId.UiClick);
             RefreshWeaponPanel();
-            RefreshStateIndicator();
         }
 
         /// <summary>关闭返回确认弹窗（Esc 矩阵 C1 经 BattleUiBridge 的动作口）。</summary>
@@ -584,10 +555,9 @@ namespace CheckersBrawl.UI
             CloseModal(pausePanelRoot);
 
             BuildTeamBars();
-            RefreshTurnHint();
+            RefreshBadge();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
-            RefreshStateIndicator();
         }
 
         void OnTurnStarted(TurnStartedPayload payload)
@@ -595,11 +565,9 @@ namespace CheckersBrawl.UI
             // 行动角色/镜头目标由相机层消费，HUD 只刷新回合徽章与队伍条。
             _turnNumber++;
             RefreshBadge(punch: true);
-            RefreshTurnHint();
             RefreshTeamBars();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
-            RefreshStateIndicator();
         }
 
         void OnTurnEnded(int teamNumber)
@@ -607,7 +575,6 @@ namespace CheckersBrawl.UI
             // 队伍编号不进 HUD，只用“回合结束”这个时机收起操作面。
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
-            RefreshStateIndicator();
         }
 
         void OnActionSelected(ActionSelectedPayload action)
@@ -615,14 +582,12 @@ namespace CheckersBrawl.UI
             // 动作种类不进 HUD（面板收起与队伍条刷新与种类无关）。
             RefreshWeaponPanel(hide: true);
             RefreshTeamBars();
-            RefreshStateIndicator();
         }
 
         void OnSelectionChanged(SelectionChangedPayload payload)
         {
             // 选中/取消/换人/落定回浏览——操作菜单随之开合；读数面板只在操作中（OperationChanged 管）。
             RefreshWeaponPanel();
-            RefreshStateIndicator();
         }
 
         void OnOperationChanged(OperationChangedPayload payload)
@@ -645,7 +610,6 @@ namespace CheckersBrawl.UI
                 if (interaction != null && interaction.State == InteractionState.SelectedIdle)
                     RefreshWeaponPanel();
             }
-            RefreshStateIndicator();
         }
 
         void OnCrewDamaged(CrewDamagedPayload damaged)
@@ -658,154 +622,50 @@ namespace CheckersBrawl.UI
                 && selected.CrewId == damaged.CrewId
                 && selected.TeamIndex == damaged.TeamIndex)
                 RefreshUnitHpBar(selected);
-
-            RefreshTurnHint();
         }
 
         void OnCrewDied(CrewDiedPayload died)
         {
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
             MarkPipDead(died.TeamIndex, died.CrewId);
-            RefreshTurnHint();
         }
 
         void OnMatchFinished(MatchFinishedPayload finished)
         {
-            if (turnHintText != null)
-            {
-                UiTextUtil.SetText(turnHintText, UiTextRules.OutcomeTitle(
-                    (MatchOutcome)finished.Outcome, finished.Team1IsAi));
-                FitTurnPlate();
-            }
-
             ShowSettlement(finished);
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
         }
 
         // ------------------------------------------------------------------
-        // 回合徽章与提示
+        // 回合徽章（数字 + 当前回合方阵营色）
         // ------------------------------------------------------------------
 
         void RefreshBadge(bool punch = false)
         {
             if (badgeText != null)
-                UiTextUtil.SetText(badgeText, Mathf.Max(1, _turnNumber).ToString());
+                UiTextUtil.SetText(badgeText, string.Format(
+                    UiStrings.BattleTurnNumberFormat, Mathf.Max(1, _turnNumber)));
 
-            // 徽章外观固定为像素皮（暖金环 + 黄铜宝石），不按队色乘色——
-            // 队别由队血条 / 提示文字承载（像素件乘色会压平烘焙色阶）。
+            if (badgeRing != null)
+            {
+                BattleTeam team = turnManager != null ? turnManager.CurrentTeam : null;
+                badgeRing.color = team != null
+                    ? UiSkin.TeamFill(team.TeamIndex)
+                    : PixelSkin.Theme.Face;
+            }
+
             if (punch && _motion != null && badgeRing != null)
                 _motion.Pop(badgeRing);
         }
 
         /// <summary>
-        /// 小地图面板比旧 102 高时，把回合徽章/提示盘整体下移，避免压在新底图上。
-        /// 由 <c>BattleMinimap</c> 在算出本关面板高后调用；<paramref name="delta"/> 只取正值，
-        /// 面板变矮时不向上顶（旧位置仍有安全间距）。
+        /// 兼容入口：回合徽章已内嵌到小地图顶栏（随小地图同锚不动），面板增高不再下推顶部中心区域。
         /// </summary>
         public void ShiftTopBand(float delta)
         {
-            if (delta <= 0f)
-                return;
-
-            _topBandDelta = delta;
-
-            if (badgeRing != null)
-            {
-                RectTransform rect = badgeRing.rectTransform;
-                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, _badgeBaseY - delta);
-            }
-
-            if (turnHintPlate != null)
-            {
-                var rect = (RectTransform)turnHintPlate.transform;
-                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, HintBaseY() - delta);
-            }
-        }
-
-        void RefreshTurnHint()
-        {
-            BattleTeam team = turnManager != null ? turnManager.CurrentTeam : null;
-            if (turnHintText == null)
-                return;
-
-            UiTextUtil.SetText(turnHintText, team != null
-                ? UiTextRules.TurnHint(team.AiControlled, team.Number)
-                : string.Empty);
-            FitTurnPlate();
-        }
-
-        /// <summary>回合盘宽随文案自适应（顶中锚,宽变化两翼对称伸缩）。
-        /// 只写宽度不写位置——「运行时不写坐标」纪律的受控扩展:盘宽是内容自适应口径,
-        /// 上下限常量与 Editor 侧 BattleHudZones 同源。矮画布下盘在徽章右侧，宽度变了
-        /// 要同步重算让位 x，免得盘变宽压回徽章。</summary>
-        void FitTurnPlate()
-        {
-            if (turnHintPlate == null || turnHintText == null)
-                return;
-
-            float width = PlateWidthFor(UiTextUtil.GetText(turnHintText), TurnPlateMinWidth, TurnPlateMaxWidth);
-            var rect = (RectTransform)turnHintPlate.transform;
-            rect.sizeDelta = new Vector2(width, _shortCanvas ? ShortHintHeight : TurnPlateHeight);
-
-            if (_shortCanvas && badgeRing != null)
-                rect.anchoredPosition = new Vector2(
-                    badgeRing.rectTransform.rect.width * 0.5f + ShortHintGapX + width * 0.5f,
-                    rect.anchoredPosition.y);
-        }
-
-        /// <summary>墨底盘宽 = 最宽行字符数 × HUD 字号 + 两侧 pad,夹在 [min, max]。
-        /// 与 <see cref="UiSkin.Px.ButtonWidth"/> 同口径：全 CJK 按全宽计（半角偏宽是
-        /// 安全向,略宽不截断）,无头可测。</summary>
-        static float PlateWidthFor(string text, float minWidth, float maxWidth)
-        {
-            float widest = 0f;
-            if (!string.IsNullOrEmpty(text))
-            {
-                foreach (string line in text.Split('\n'))
-                    widest = Mathf.Max(widest, line.Length * UiSkin.Font.Hud);
-            }
-            return Mathf.Clamp(widest + 2f * PlatePadX, minWidth, maxWidth);
-        }
-
-        /// <summary>
-        /// 状态指示钮（交互操作契约 §G1）：文字 = 当前交互状态名（操作中含操作名），
-        /// 暂停态覆盖为「已暂停」。随状态翻转在各个 EventBus 回调里刷新。
-        /// </summary>
-        void RefreshStateIndicator()
-        {
-            string title;
-            if (BattlePause.IsPaused)
-                title = UiStrings.BattleStatePaused;
-            else if (interaction == null)
-                title = string.Empty;
-            else
-            {
-                switch (interaction.State)
-                {
-                    case InteractionState.FreeCamera:
-                        title = UiStrings.BattleStateFreeCamera;
-                        break;
-                    case InteractionState.SelectedIdle:
-                        title = UiStrings.BattleStateSelected;
-                        break;
-                    case InteractionState.OperationActive:
-                        title = string.Format(UiStrings.BattleStateOperationFormat, _operationLabel);
-                        break;
-                    case InteractionState.Executing:
-                        title = UiStrings.BattleStateExecuting;
-                        break;
-                    default:
-                        title = string.Empty;
-                        break;
-                }
-            }
-
-            // 状态钮：自由镜头灰面，其余态金面 sticky（空标题 = 未接线兜底，灰面）。
-            if (stateIndicatorLabel != null)
-                UiTextUtil.SetText(stateIndicatorLabel, title);
-            if (stateIndicator != null)
-                stateIndicator.Sticky = title.Length > 0 && title != UiStrings.BattleStateFreeCamera;
+            if (delta > 0f)
+                _topBandDelta = delta;
         }
 
         // ------------------------------------------------------------------
@@ -974,7 +834,20 @@ namespace CheckersBrawl.UI
             else
                 operationPanelRoot.SetActive(true);
 
+            _lastReadoutStatus = int.MinValue;
+            RefreshOperationHeader();
             RefreshOperationReadout(force: true);
+        }
+
+        void RefreshOperationHeader()
+        {
+            bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
+            string opTitle = string.IsNullOrEmpty(_operationLabel) ? UiStrings.BattleOperationTitle : _operationLabel;
+            if (operationHeaderText != null)
+                UiTextUtil.SetText(operationHeaderText, opTitle + " · "
+                    + (isPoint ? UiStrings.BattleAimModePoint : UiStrings.BattleAimModeDrag));
+            if (operationHintText != null)
+                UiTextUtil.SetText(operationHintText, isPoint ? UiStrings.BattleHintPointAim : UiStrings.BattleHintDragAim);
         }
 
         /// <summary>操作面板收起（取消/进入执行）。</summary>
@@ -989,31 +862,100 @@ namespace CheckersBrawl.UI
                 operationPanelRoot.SetActive(false);
         }
 
-        /// <summary>三参数读数（方向/仰角/力度），值变化才写文本。</summary>
+        /// <summary>动态参数读数与命中状态：落点模式显示距离/高差/滞空，拖拽模式显示方向/仰角/力度；值变化才写文本。</summary>
         void RefreshOperationReadout(bool force = false)
         {
             if (interaction == null || yawReadoutText == null)
                 return;
 
-            ThrowParams p = interaction.CurrentParams;
-            int yaw = UiTextRules.YawRounded(p.YawDegrees);
-            int elevation = UiTextRules.ElevationRounded(p.ElevationDegrees);
-            int power = UiTextRules.Percent(p.Power);
+            bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
+            if (_lastReadoutPointMode != isPoint)
+            {
+                force = true;
+                _lastReadoutPointMode = isPoint;
+                RefreshOperationHeader();
+            }
 
-            if (force || yaw != _lastReadoutYaw)
+            if (isPoint)
             {
-                UiTextUtil.SetText(yawReadoutText, yaw + "°");
-                _lastReadoutYaw = yaw;
+                int distDeci = Mathf.RoundToInt(interaction.AimHorizontalDistance * 10f);
+                int heightDeci = Mathf.RoundToInt(interaction.AimHeightDelta * 10f);
+                int flightDeci = Mathf.RoundToInt(interaction.AimFlightSeconds * 10f);
+
+                if (force || distDeci != _lastReadoutYaw)
+                {
+                    UiTextUtil.SetText(yawReadoutText,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "距离 {0:F1}m", distDeci * 0.1f));
+                    _lastReadoutYaw = distDeci;
+                }
+                if (force || heightDeci != _lastReadoutElevation)
+                {
+                    UiTextUtil.SetText(elevationReadoutText,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "高差 {0:+0.0;-0.0;0.0}m", heightDeci * 0.1f));
+                    _lastReadoutElevation = heightDeci;
+                }
+                if (force || flightDeci != _lastReadoutPower)
+                {
+                    UiTextUtil.SetText(powerReadoutText,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "滞空 {0:F1}s", flightDeci * 0.1f));
+                    _lastReadoutPower = flightDeci;
+                }
             }
-            if (force || elevation != _lastReadoutElevation)
+            else
             {
-                UiTextUtil.SetText(elevationReadoutText, UiTextRules.ElevationDegrees(p.ElevationDegrees));
-                _lastReadoutElevation = elevation;
+                ThrowParams p = interaction.CurrentParams;
+                int yaw = UiTextRules.YawRounded(p.YawDegrees);
+                int elevation = UiTextRules.ElevationRounded(p.ElevationDegrees);
+                int power = UiTextRules.Percent(p.Power);
+
+                if (force || yaw != _lastReadoutYaw)
+                {
+                    UiTextUtil.SetText(yawReadoutText, UiStrings.BattleYawLabel + " " + yaw + "°");
+                    _lastReadoutYaw = yaw;
+                }
+                if (force || elevation != _lastReadoutElevation)
+                {
+                    UiTextUtil.SetText(elevationReadoutText, UiStrings.BattleElevationLabel + " " + elevation + "°");
+                    _lastReadoutElevation = elevation;
+                }
+                if (force || power != _lastReadoutPower)
+                {
+                    UiTextUtil.SetText(powerReadoutText, "力度 " + power + "%");
+                    _lastReadoutPower = power;
+                }
             }
-            if (force || power != _lastReadoutPower)
+
+            // 命中状态徽标：0=可命中，1=超出射程，2=途中受阻，3=落入水中
+            int statusCode = 0;
+            if (isPoint && interaction.AimTargetClamped)
+                statusCode = 1;
+            else if (interaction.AimPathObstructed)
+                statusCode = 2;
+            else if (interaction.AimImpactHit.Kind == BallisticHitKind.Water)
+                statusCode = 3;
+
+            if ((force || statusCode != _lastReadoutStatus) && operationStatusText != null)
             {
-                UiTextUtil.SetText(powerReadoutText, UiTextRules.StrengthPercent(p.Power));
-                _lastReadoutPower = power;
+                _lastReadoutStatus = statusCode;
+                switch (statusCode)
+                {
+                    case 1:
+                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusClamped);
+                        UiTextUtil.SetColor(operationStatusText, new Color(1.00f, 0.30f, 0.27f, 1f));
+                        break;
+                    case 2:
+                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusBlocked);
+                        UiTextUtil.SetColor(operationStatusText, new Color(1.00f, 0.55f, 0.20f, 1f));
+                        break;
+                    case 3:
+                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusWater);
+                        UiTextUtil.SetColor(operationStatusText, new Color(0.32f, 0.80f, 1.00f, 1f));
+                        break;
+                    default:
+                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusReachable);
+                        UiTextUtil.SetColor(operationStatusText, PixelSkin.LightOf(PixelTone.Primary));
+                        break;
+                }
             }
         }
     }

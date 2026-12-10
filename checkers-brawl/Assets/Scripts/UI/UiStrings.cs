@@ -171,6 +171,9 @@ namespace CheckersBrawl.UI
         /// <summary>电脑回合提示。</summary>
         public const string BattleTurnAi = "电脑回合，行动中……";
 
+        /// <summary>中央回合条文案（极简：回合 + 数字）。</summary>
+        public const string BattleTurnNumberFormat = "回合 {0}";
+
         /// <summary>抛自己按钮（r12 用户裁决：对外文案叫"跳跃"，机制仍是抛出自己）。</summary>
         public const string BattleThrowSelf = "跳跃";
 
@@ -207,11 +210,38 @@ namespace CheckersBrawl.UI
         /// <summary>「居中」按钮文字（右上角状态指示钮旁的显式聚焦入口）。</summary>
         public const string BattleCenter = "居中";
 
+        /// <summary>「远景」按钮文字（右上角状态指示钮右侧的广域俯瞰切换开关）。</summary>
+        public const string BattleOverview = "远景";
+
+        /// <summary>操作 HUD 模式副标题：落点瞄准。</summary>
+        public const string BattleAimModePoint = "落点瞄准";
+
+        /// <summary>操作 HUD 模式副标题：拖拽三参数。</summary>
+        public const string BattleAimModeDrag = "角度力度";
+
+        /// <summary>操作 HUD 落点状态：可达。</summary>
+        public const string BattleStatusReachable = "可命中";
+
+        /// <summary>操作 HUD 落点状态：超距夹取。</summary>
+        public const string BattleStatusClamped = "超出射程";
+
+        /// <summary>操作 HUD 落点状态：路径阻挡。</summary>
+        public const string BattleStatusBlocked = "途中受阻";
+
+        /// <summary>操作 HUD 落点状态：落水。</summary>
+        public const string BattleStatusWater = "落入水中";
+
+        /// <summary>操作 HUD 提示（落点模式）。</summary>
+        public const string BattleHintPointAim = "左键点地投掷 · 移镜看远";
+
+        /// <summary>操作 HUD 提示（拖拽模式）。</summary>
+        public const string BattleHintDragAim = "A/D方向 W/S仰角 空格/Shift力";
+
         /// <summary>状态指示钮文字：选中 · 浏览态。</summary>
         public const string BattleStateSelected = "已选中单位";
 
         /// <summary>状态指示钮文字：操作中态模板（{0} = 跳跃或武器名）。</summary>
-        public const string BattleStateOperationFormat = "{0} · 操作中";
+        public const string BattleStateOperationFormat = "{0}中";
 
         /// <summary>状态指示钮文字：执行中态。</summary>
         public const string BattleStateExecuting = "执行中";
@@ -221,7 +251,7 @@ namespace CheckersBrawl.UI
 
         /// <summary>操作提示裸字（屏幕右下贴边，无底盘，静态常驻两行）：
         /// 新玩家的基础操作引导，不随交互状态刷新（交互操作契约 §G2）。</summary>
-        public const string BattleSideHint = "左键选中 / 投掷 · 右键旋转\n中键平移 · 滚轮缩放";
+        public const string BattleSideHint = "左键选中 / 投掷 · 右键旋转\nWASD/中键平移 · 滚轮缩放";
 
         /// <summary>小地图面板标题。</summary>
         public const string BattleMinimapTitle = "地图";

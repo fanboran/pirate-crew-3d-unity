@@ -75,9 +75,13 @@ namespace CheckersBrawl.Battle
                 origin.z + delta.z * scale);
         }
 
+        /// <summary>向低处跳跃时的最小向上起跳初速（m/s），保证高台向低处起跳仍先离地成弧而非原地砸向脚底平台。</summary>
+        public const float MinDownwardJumpUpVelocity = 6f;
+
         /// <summary>
-        /// 从起点到落点的初速：按水平距离取滞空，反解 vy = (Δy − ½gt²)/t。
-        /// 调用方先用 <see cref="ClampTarget"/> 保证距离在射程内。
+        /// 从起点到落点的初速：按水平距离取滞空，反解 vy = (Δy − ½gt²)/t；
+        /// 若目标明显更低导致 vy 过小或向下，则固定向上初速为 <see cref="MinDownwardJumpUpVelocity"/>
+        /// 并重解落到目标高度所需的真实滞空时间，使角色先起跳离台再精确落到低台面。
         /// </summary>
         public static Vector3 LaunchVelocity(Vector3 origin, Vector3 target)
         {
@@ -87,6 +91,14 @@ namespace CheckersBrawl.Battle
 
             float gravityY = StandardThrowRules.LaunchGravityY;
             float vy = (delta.y - 0.5f * gravityY * flightTime * flightTime) / flightTime;
+            if (vy < MinDownwardJumpUpVelocity)
+            {
+                vy = MinDownwardJumpUpVelocity;
+                float gAbs = Mathf.Max(1e-4f, -gravityY);
+                float disc = vy * vy - 2f * gAbs * delta.y;
+                if (disc >= 0f)
+                    flightTime = Mathf.Max(1e-3f, (vy + Mathf.Sqrt(disc)) / gAbs);
+            }
             return new Vector3(delta.x / flightTime, vy, delta.z / flightTime);
         }
 

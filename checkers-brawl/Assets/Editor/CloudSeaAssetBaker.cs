@@ -501,10 +501,10 @@ namespace CheckersBrawl.EditorTools
             PixelartMaterialFactory.Configure(mat, albedo, PixelartMaterialFactory.DefaultBandCount);
 
             // 【云体内部描边线（"非纯黑的内部描边线"）】云体面转折处的棱线由屏后描边趟按
-            // `_CreaseMode` 画：压暗档的线色 = 中心色 × (1 − _CreaseDarken)，取材质自身的
-            // 暗档（云上是蓝灰），不是墨线全局黑。海床/海水不参与（平顶要干净、水是透明趟）。
+            // `_CreaseMode` 画：自动档（3）按材质自身明暗分档（亮云体提亮、暗部微压），
+            // 避免亮白云体画出刺眼黑棱线。海床/海水不参与（平顶要干净、水是透明趟）。
             if (CloudSeaPath.IsCloudBodyMaterial(name))
-                mat.SetFloat(MaterialProps.CreaseMode, PixelartMaterialFactory.CreaseModeDarken);
+                mat.SetFloat(MaterialProps.CreaseMode, PixelartMaterialFactory.CreaseModeAuto);
 
             if (MetallicNames.Contains(name))
             {

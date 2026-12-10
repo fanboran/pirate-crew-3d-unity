@@ -176,27 +176,23 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
-        public void CameraPanZoomCenter_OnlyFreeCameraAndSelectedIdle()
+        public void CameraPanZoomCenter_OpenExceptExecuting()
         {
             foreach (InteractionState open in new[]
             {
-                InteractionState.FreeCamera, InteractionState.SelectedIdle,
+                InteractionState.FreeCamera, InteractionState.SelectedIdle, InteractionState.OperationActive,
             })
             {
-                Assert.IsTrue(InteractionRules.CameraPanAllowed(open), open + " 应允许键盘平移");
+                Assert.IsTrue(InteractionRules.CameraPanAllowed(open), open + " 应允许镜头平移");
                 Assert.IsTrue(InteractionRules.CameraZoomAllowed(open), open + " 应允许滚轮缩放");
                 Assert.IsTrue(InteractionRules.CameraCenterAllowed(open), open + " 应允许居中请求");
+                Assert.IsTrue(InteractionRules.CameraOverviewAllowed(open), open + " 应允许远景切换");
             }
 
-            foreach (InteractionState closed in new[]
-            {
-                InteractionState.OperationActive, InteractionState.Executing,
-            })
-            {
-                Assert.IsFalse(InteractionRules.CameraPanAllowed(closed), closed + " 不应平移（键归操作/跟随）");
-                Assert.IsFalse(InteractionRules.CameraZoomAllowed(closed), closed + " 不应缩放");
-                Assert.IsFalse(InteractionRules.CameraCenterAllowed(closed), closed + " 不应居中");
-            }
+            Assert.IsFalse(InteractionRules.CameraPanAllowed(InteractionState.Executing), "Executing 不应平移");
+            Assert.IsFalse(InteractionRules.CameraZoomAllowed(InteractionState.Executing), "Executing 不应缩放");
+            Assert.IsFalse(InteractionRules.CameraCenterAllowed(InteractionState.Executing), "Executing 不应居中");
+            Assert.IsFalse(InteractionRules.CameraOverviewAllowed(InteractionState.Executing), "Executing 不应切远景");
         }
 
         [Test]
@@ -218,6 +214,21 @@ namespace CheckersBrawl.Battle.Tests
             Assert.IsTrue(InteractionRules.IsOperationActive(InteractionState.OperationActive));
             Assert.IsFalse(InteractionRules.IsOperationActive(InteractionState.SelectedIdle));
             Assert.IsFalse(InteractionRules.IsOperationActive(InteractionState.FreeCamera));
+        }
+
+        [Test]
+        public void AutoOverview_OnlyEnabledForLongRangeWeapons()
+        {
+            Assert.IsFalse(InteractionRules.ShouldAutoOverview(false, Data.WeaponId.Cannon), "跳跃不强制切远景");
+            Assert.IsFalse(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.Cannonball), "标准炮弹保持当前视野");
+            Assert.IsFalse(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.WoodenCrate), "近距放置不切远景");
+
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.Cannon));
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.Anchor));
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.Seagull));
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.TidalWave));
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.ParachuteBomb));
+            Assert.IsTrue(InteractionRules.ShouldAutoOverview(true, Data.WeaponId.VoodooDoll));
         }
     }
 }

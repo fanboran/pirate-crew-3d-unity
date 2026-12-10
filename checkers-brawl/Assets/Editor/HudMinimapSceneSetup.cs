@@ -168,8 +168,10 @@ namespace CheckersBrawl.EditorTools
             panel.anchoredPosition = PanelOffset;
             panel.sizeDelta = new Vector2(136f, 102f);   // 运行时由 MinimapFramingRules 按关卡重设
 
-            UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.BattleMinimapTitle,
-                font: null, UiSkin.Font.Body, helpButton: false, closeButton: false);
+            Transform legacyTitle = panel.Find("TitleLabel");
+            if (legacyTitle != null)
+                Object.DestroyImmediate(legacyTitle.gameObject);
+            UiKit.EnsurePanel(panel, PixelTone.Frame);
             return panel;
         }
 
