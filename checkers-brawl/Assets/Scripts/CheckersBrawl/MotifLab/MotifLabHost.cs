@@ -25,6 +25,7 @@ namespace CheckersBrawl.MotifLab
         [SerializeField] Light sun;
         [SerializeField] Transform stageRoot;
         [SerializeField] GameObject autumnToriiModel;
+        [SerializeField] GameObject auroraGlacierModel;
 
         readonly IMotifDemo[] _demos =
         {
@@ -74,7 +75,8 @@ namespace CheckersBrawl.MotifLab
             Camera cam,
             Light sunLight,
             Transform root,
-            GameObject autumnModel = null)
+            GameObject autumnModel = null,
+            GameObject auroraModel = null)
         {
             rig = pixelartRig;
             orbitCamera = orbit;
@@ -82,6 +84,7 @@ namespace CheckersBrawl.MotifLab
             sun = sunLight;
             stageRoot = root;
             autumnToriiModel = autumnModel;
+            auroraGlacierModel = auroraModel;
         }
 
         void Start()
@@ -93,6 +96,7 @@ namespace CheckersBrawl.MotifLab
         void OnDestroy()
         {
             Shader.SetGlobalVector("_CyberOutlineTint", Vector4.zero);
+            Shader.SetGlobalFloat("_AuroraYawOffset", 0f);
             CleanupCurrent();
         }
 
@@ -174,6 +178,8 @@ namespace CheckersBrawl.MotifLab
                     demoBase.SetCameraTransform(mainCamera.transform);
                 if (demo.Id == "autumn-torii")
                     demoBase.SetSourceModel(autumnToriiModel);
+                else if (demo.Id == "aurora-glacier")
+                    demoBase.SetSourceModel(auroraGlacierModel);
             }
 
             if (stageRoot != null)

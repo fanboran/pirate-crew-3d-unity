@@ -50,8 +50,8 @@ namespace CheckersBrawl.MotifLab
             new Entry(
                 "aurora-glacier",
                 "极光冰川秘境",
-                "极夜双色极光与切面寒冰",
-                "正对镜头流动极光星幕 + 不规则多面浮冰台与晶尖 + 霜雪内裂折射与雪花粒子"),
+                "真实极光算法星幕 + Blender断裂冰川群岛",
+                "多切片极光帘幕射线步进与抖动星野 + Blender锯齿冰崖/块状冰塔/悬浮碎冰/霜云絮 + 次表面青蓝透光与雪花"),
             new Entry(
                 "autumn-torii",
                 "暮秋红叶幽庭",
