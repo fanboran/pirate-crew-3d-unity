@@ -3,14 +3,18 @@ Shader "CheckersBrawl/PixelSandSea"
     Properties
     {
         [Header(Sunbaked Desert Sand)]
-        _Mode ("Mode (0=SandSea 1=SandstoneRuin)", Float) = 0.0
+        _Mode ("Mode (0=SandSea 1=Sandstone 2=IslandSand)", Float) = 0.0
         _BaseColor ("Sand Lit Color", Color) = (0.94, 0.74, 0.40, 1)
         _MidColor ("Sand Mid Color", Color) = (0.82, 0.56, 0.25, 1)
         _ShadeColor ("Sand Shadow Color", Color) = (0.58, 0.34, 0.16, 1)
+        _FreshColor ("Fresh Disturbed Sand Color", Color) = (1.0, 0.92, 0.72, 1)
+        _DampColor ("Trough AO Sand Color", Color) = (0.55, 0.31, 0.12, 1)
         _GlintColor ("Quartz Sparkle Color", Color) = (1.0, 0.96, 0.78, 1)
+        _SandSeaY ("Sand Sea Level Y", Float) = -0.35
+        _ScratchStrength ("Deform Normal Strength", Float) = 1.65
 
         [Header(Outline)]
-        _RimLightColor ("Rim Light Color", Color) = (1.0, 0.90, 0.65, 0.45)
+        _RimLightColor ("Rim Light Color", Color) = (1.0, 0.90, 0.65, 0.40)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 64
         _CreaseMode ("Crease Mode", Range(0, 3)) = 1
         _NoOutline ("No Outline", Float) = 0
@@ -33,12 +37,22 @@ Shader "CheckersBrawl/PixelSandSea"
             half4 _BaseColor;
             half4 _MidColor;
             half4 _ShadeColor;
+            half4 _FreshColor;
+            half4 _DampColor;
             half4 _GlintColor;
+            float _SandSeaY;
+            float _ScratchStrength;
             half4 _RimLightColor;
             float _OutlinePriority;
             float _CreaseMode;
             float _NoOutline;
         CBUFFER_END
+
+        // Global persistent interactive sand heightfield updated by actual moving actors & props:
+        // R = compressed trough depth [0..1], G = pushed-up berm ridge [0..1], B = freshness [0..1]
+        TEXTURE2D(_SandDeformTex);
+        SAMPLER(sampler_SandDeformTex);
+        float4 _SandDeformBounds; // (originX, originZ, sizeX, sizeZ)
         ENDHLSL
 
         Pass
@@ -76,6 +90,33 @@ Shader "CheckersBrawl/PixelSandSea"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
+            float3 SandHash3(float2 p)
+            {
+                float3 q = float3(
+                    dot(p, float2(127.1, 311.7)),
+                    dot(p, float2(269.5, 183.3)),
+                    dot(p, float2(419.2, 371.9))
+                );
+                return frac(sin(q) * 43758.5453);
+            }
+
+            float4 SampleDeform(float2 xz)
+            {
+                float2 safeSize = max(_SandDeformBounds.zw, float2(0.01, 0.01));
+                float2 uv = (xz - _SandDeformBounds.xy) / safeSize;
+                float inside = step(0.01, uv.x) * step(uv.x, 0.99) * step(0.01, uv.y) * step(uv.y, 0.99);
+                if (inside < 0.5)
+                    return float4(0.0, 0.0, 0.0, 0.0);
+                return SAMPLE_TEXTURE2D_LOD(_SandDeformTex, sampler_SandDeformTex, uv, 0) * inside;
+            }
+
+            float EvalDeformHeight(float2 xz)
+            {
+                float4 d = SampleDeform(xz);
+                float sastrugi = sin(xz.x * 4.2 + xz.y * 2.8 + CloudSeaNoise(xz * 1.15) * 2.1) * 0.008;
+                return d.g * 0.068 - d.r * 0.145 + sastrugi;
+            }
+
             Varyings vert(Attributes input)
             {
                 Varyings output;
@@ -104,7 +145,7 @@ Shader "CheckersBrawl/PixelSandSea"
 
                 if (_Mode < 0.5)
                 {
-                    // Stepped wind-rippled sand sea dunes + blowing sand streaks + quartz sparkles
+                    // Mode 0: Stepped wind-rippled desert sand sea + drifting sand streaks + quartz sun glints
                     float t = _Time.y;
                     float macroDune = sin(ws.x * 0.45 + ws.z * 0.32 + CloudSeaNoise(ws.xz * 0.18) * 3.0);
                     float microRipple = sin(ws.x * 3.2 + ws.z * 2.1 - t * 0.9 + CloudSeaNoise(ws.xz * 0.65) * 1.8);
@@ -114,11 +155,9 @@ Shader "CheckersBrawl/PixelSandSea"
                     if (val > -0.15) sandCol = _MidColor.rgb;
                     if (val > 0.28) sandCol = _BaseColor.rgb;
 
-                    // Subtle drifting surface sand sheen streak
                     float gust = CloudSeaNoise(ws.xz * float2(0.18, 0.55) + float2(-t * 1.4, -t * 0.45));
                     sandCol = lerp(sandCol, _GlintColor.rgb, step(0.76, gust) * 0.40);
 
-                    // Noon quartz sun glints
                     float glint = step(0.972, CloudSeaNoise(ws.xz * 4.5 + float2(floor(t * 4.0) * 0.19, 0.0)));
                     sandCol = lerp(sandCol, _GlintColor.rgb, glint * 0.90);
 
@@ -127,26 +166,88 @@ Shader "CheckersBrawl/PixelSandSea"
                     return half4(sandCol, 1.0);
                 }
 
-                // Sunbaked carved sandstone ruin masonry with drifted sand tops
-                half3 stoneCol = _ShadeColor.rgb;
-                if (ndotl > 0.08 && shadow > 0.5) stoneCol = _MidColor.rgb;
-                if (ndotl > 0.48 && shadow > 0.5) stoneCol = _BaseColor.rgb;
-
-                // Carved ashlar stone block bands on walls
-                if (n.y < 0.65)
+                if (_Mode < 1.5)
                 {
-                    float course = step(0.90, frac(ws.y * 1.6));
-                    float joint = step(0.92, frac((ws.x + ws.z) * 0.75 + floor(ws.y * 1.6) * 0.5));
-                    stoneCol = lerp(stoneCol, _ShadeColor.rgb * 0.78, max(course, joint) * 0.65);
-                }
-                else
-                {
-                    // Drifted dune-sand tongue across sunbaked terrace tops
-                    float drift = CloudSeaNoise(ws.xz * 0.55);
-                    stoneCol = lerp(stoneCol, _GlintColor.rgb, step(0.62, drift) * 0.35);
+                    // Mode 1: Wind-eroded stratified Yardang sandstone with height-driven basal sand burial
+                    half3 stoneCol = _ShadeColor.rgb;
+                    if (ndotl > 0.08 && shadow > 0.45) stoneCol = _MidColor.rgb;
+                    if (ndotl > 0.46 && shadow > 0.45) stoneCol = _BaseColor.rgb;
+
+                    float strataCoord = ws.y * 3.4 + ws.x * 0.18 - ws.z * 0.12 + CloudSeaNoise(ws.xz * 0.55) * 0.42;
+                    float band = frac(strataCoord);
+                    float darkSeam = step(0.84, band) + (1.0 - step(0.08, band));
+                    float paleSeam = step(0.44, band) * (1.0 - step(0.56, band));
+                    stoneCol = lerp(stoneCol, _ShadeColor.rgb * 0.78, saturate(darkSeam) * 0.55);
+                    stoneCol = lerp(stoneCol, _FreshColor.rgb * 0.90, paleSeam * step(0.10, ndotl) * 0.24);
+
+                    if (n.y > 0.62)
+                    {
+                        float drift = CloudSeaNoise(ws.xz * 0.65);
+                        stoneCol = lerp(stoneCol, _FreshColor.rgb, step(0.54, drift) * 0.42);
+                    }
+
+                    float hAboveSea = ws.y - _SandSeaY;
+                    float baseBurial = smoothstep(0.30, 0.02, hAboveSea);
+                    if (baseBurial > 0.01)
+                    {
+                        float windLap = step(0.35, baseBurial + (CloudSeaNoise(ws.xz * 1.4) - 0.5) * 0.25);
+                        half3 drifted = shadow > 0.45 ? _FreshColor.rgb * 0.92 : _DampColor.rgb;
+                        stoneCol = lerp(stoneCol, drifted, windLap * 0.72);
+                    }
+
+                    return half4(stoneCol, 1.0);
                 }
 
-                return half4(stoneCol, 1.0);
+                // Mode 2: Interactive Persistent Heightfield Sand (Wukong / Tomb Raider / BeachSandbox style)
+                float4 deform = SampleDeform(ws.xz);
+                float eps = 0.055;
+                float hR = EvalDeformHeight(ws.xz + float2(eps, 0.0));
+                float hL = EvalDeformHeight(ws.xz - float2(eps, 0.0));
+                float hU = EvalDeformHeight(ws.xz + float2(0.0, eps));
+                float hD = EvalDeformHeight(ws.xz - float2(0.0, eps));
+
+                float3 nSand = normalize(n + float3(-(hR - hL), 0.0, -(hU - hD)) * (_ScratchStrength / (2.0 * eps)));
+                float ndotlSand = dot(nSand, lightDir);
+
+                half3 col = _ShadeColor.rgb;
+                if (ndotlSand > 0.14 && shadow > 0.45) col = _MidColor.rgb;
+                if (ndotlSand > 0.50 && shadow > 0.45) col = _BaseColor.rgb;
+
+                // Fine world-locked sand grain
+                float grain = CloudSeaNoise(ws.xz * 5.2) - 0.5;
+                col *= 1.0 + grain * 0.07;
+
+                // Heightfield AO inside compressed landing craters & rolling furrows
+                float troughAO = saturate(deform.r * 1.35);
+                col = lerp(col, _DampColor.rgb, troughAO * 0.82);
+
+                // Pushed-up freshly exposed warm golden sand berm around edges (suppressed inside deep trough)
+                float berm = saturate(deform.g * (0.65 + 0.45 * deform.b)) * saturate(1.0 - troughAO * 1.15);
+                half3 freshTint = shadow > 0.45 ? _FreshColor.rgb : _MidColor.rgb;
+                col = lerp(col, freshTint, berm * (ndotlSand > 0.04 ? 0.58 : 0.25));
+
+                // Sparse tiny mineral grains / desert pebbles in world-locked 0.20 m cells
+                float2 pCell = floor(ws.xz / 0.20);
+                float3 pRand = SandHash3(pCell);
+                float pDist = length((ws.xz / 0.20) - pCell - (0.18 + 0.64 * pRand.xy)) * 0.20;
+                float pebble = (1.0 - step(0.011 * lerp(0.65, 1.15, pRand.z), pDist)) * step(0.66, frac(pRand.z * 7.13));
+                col = lerp(col, _ShadeColor.rgb * 0.72, pebble * 0.60);
+
+                // Wind-burial transition right where aprons dip into outer sand sea
+                float seaProx = smoothstep(0.18, -0.04, ws.y - _SandSeaY);
+                if (seaProx > 0.01)
+                {
+                    float seaRipple = sin(ws.x * 3.2 + ws.z * 2.1 + CloudSeaNoise(ws.xz * 0.65) * 1.8);
+                    half3 apronBlend = seaRipple > 0.15 ? _BaseColor.rgb : _MidColor.rgb;
+                    col = lerp(col, apronBlend, seaProx * 0.45);
+                }
+
+                // Subtle quartz glints on disturbed fresh berm & flat sunlit crests
+                float sunSparkle = step(0.985, pRand.x * frac(ws.x * 1.7 + ws.z * 2.3) + berm * 0.012)
+                    * step(0.55, ndotlSand) * step(0.45, shadow);
+                col = lerp(col, _GlintColor.rgb, sunSparkle * 0.72);
+
+                return half4(col, 1.0);
             }
             ENDHLSL
         }

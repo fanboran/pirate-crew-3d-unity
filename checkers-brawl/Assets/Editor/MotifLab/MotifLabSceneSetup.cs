@@ -101,8 +101,13 @@ namespace CheckersBrawl.EditorTools
             if (auroraModel == null)
                 Debug.LogWarning("[MotifLabSceneSetup] 未找到 Motif_AuroraGlacier.fbx，请先导出 Blender 模型。");
 
+            var desertModel = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Art/Models/SceneKit/MotifLab/Motif_DesertSandsea.fbx");
+            if (desertModel == null)
+                Debug.LogWarning("[MotifLabSceneSetup] 未找到 Motif_DesertSandsea.fbx，请先导出 Blender 模型。");
+
             var host = hostGo.AddComponent<MotifLabHost>();
-            host.Wire(rig, orbit, cam, sun, stageGo.transform, autumnModel, auroraModel);
+            host.Wire(rig, orbit, cam, sun, stageGo.transform, autumnModel, auroraModel, desertModel);
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.Refresh();
