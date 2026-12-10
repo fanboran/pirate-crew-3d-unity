@@ -94,6 +94,21 @@ namespace CheckersBrawl.EditorTools
             SetRef(so, "yawReadoutText", result.yawReadoutText);
             SetRef(so, "elevationReadoutText", result.elevationReadoutText);
             SetRef(so, "powerReadoutText", result.powerReadoutText);
+            SetRef(so, "operationPrimaryIcon", result.operationPrimaryIcon);
+            SetRef(so, "operationSecondaryIcon", result.operationSecondaryIcon);
+            SetRef(so, "operationTertiaryIcon", result.operationTertiaryIcon);
+            SetRef(so, "operationStatusIcon", result.operationStatusIcon);
+            if (result.operationGaugeSegments != null)
+                SetArray(so.FindProperty("operationGaugeSegments"), result.operationGaugeSegments);
+            SetRef(so, "opDistanceSprite", result.opDistanceSprite);
+            SetRef(so, "opAngleSprite", result.opAngleSprite);
+            SetRef(so, "opHeightSprite", result.opHeightSprite);
+            SetRef(so, "opPowerSprite", result.opPowerSprite);
+            SetRef(so, "opYawSprite", result.opYawSprite);
+            SetRef(so, "opStatusOkSprite", result.opStatusOkSprite);
+            SetRef(so, "opStatusBlockedSprite", result.opStatusBlockedSprite);
+            SetRef(so, "opStatusClampedSprite", result.opStatusClampedSprite);
+            SetRef(so, "opStatusWaterSprite", result.opStatusWaterSprite);
             SetRef(so, "confirmOperationButton", result.confirmOperationButton);
             SetRef(so, "cancelOperationButton", result.cancelOperationButton);
             SetRef(so, "centerButton", result.centerButton);

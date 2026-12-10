@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
@@ -12,7 +14,7 @@ using UnityEngine;
 namespace CheckersBrawl.EditorTools
 {
     /// <summary>
-    /// 投掷物理 / HUD / 远景模式与 Phase 2 武器指示的无头实拍脚本（带图形设备跑，禁 -nographics）。
+    /// 投掷物理 / HUD / 远景模式与实机动效 GIF 的无头实拍脚本（带图形设备跑，禁 -nographics）。
     /// 运行：<c>-executeMethod CheckersBrawl.EditorTools.ThrowReviewCapture.CapturePhase1Headless</c>
     /// </summary>
     [InitializeOnLoad]
@@ -26,6 +28,55 @@ namespace CheckersBrawl.EditorTools
         const string KeyHeadless = "ThrowReviewCapture.Headless";
         const string KeyStep = "ThrowReviewCapture.Step";
         const string KeyWait = "ThrowReviewCapture.Wait";
+
+        sealed class GifRecorderBehaviour : MonoBehaviour
+        {
+            public bool Recording;
+            public string TargetDir;
+            public int FrameIndex;
+            public float SampleInterval = 0.045f;
+            public int MaxFrames = 140;
+            float _nextCaptureTime;
+            readonly StringBuilder _stamps = new StringBuilder();
+
+            public void Begin(string dir)
+            {
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, recursive: true);
+                Directory.CreateDirectory(dir);
+                TargetDir = dir;
+                FrameIndex = 0;
+                _nextCaptureTime = Time.time;
+                _stamps.Clear();
+                Recording = true;
+            }
+
+            public void End()
+            {
+                if (!Recording) return;
+                Recording = false;
+                if (!string.IsNullOrEmpty(TargetDir))
+                    File.WriteAllText(Path.Combine(TargetDir, "frames.txt"), _stamps.ToString(), new UTF8Encoding(false));
+            }
+
+            void LateUpdate()
+            {
+                if (!Recording) return;
+                if (FrameIndex >= MaxFrames)
+                {
+                    End();
+                    return;
+                }
+                if (Time.time + 0.0001f < _nextCaptureTime)
+                    return;
+                _nextCaptureTime = Time.time + SampleInterval;
+
+                string name = string.Format(CultureInfo.InvariantCulture, "frame_{0:D4}.png", FrameIndex);
+                CaptureToPng(Path.Combine(TargetDir, name));
+                _stamps.AppendFormat(CultureInfo.InvariantCulture, "{0} {1:F4}\n", FrameIndex, Time.time);
+                FrameIndex++;
+            }
+        }
 
         static bool Armed
         {
@@ -56,8 +107,14 @@ namespace CheckersBrawl.EditorTools
         static Camera _worldCam;
         static Camera _uiCam;
         static GameObject _uiCamGo;
+        static GifRecorderBehaviour _recorder;
         static readonly List<Canvas> _switchedCanvases = new List<Canvas>();
         static bool _failed;
+        static AimMode _savedAimMode = AimMode.Point;
+        static bool _hasSavedAimMode;
+        static bool _fired;
+        static float _fireTime;
+        static float _settleStopTime;
 
         static string OutputDir
         {
@@ -103,6 +160,11 @@ namespace CheckersBrawl.EditorTools
             Step = 0;
             WaitTicks = 90;
             _failed = false;
+            _fired = false;
+            _fireTime = 0f;
+            _settleStopTime = -1f;
+            _savedAimMode = AimSettings.Mode;
+            _hasSavedAimMode = true;
 
             Screen.SetResolution(Width, Height, FullScreenMode.Windowed);
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
@@ -158,7 +220,7 @@ namespace CheckersBrawl.EditorTools
                     PixelScaleState.Unit = PixelScaleState.Default;
                     PixelartZoom.SetImmediate(1f);
                     PrepareCanvas();
-                    // 聚焦到行动单位，先在 SelectedIdle 下抓一张武器面板（底栏 + 顶栏全貌）
+                    AimSettings.SetCached(AimMode.Point);
                     EventBus.Publish(BattleEvents.CameraFocusRequested, actor.transform);
                     interaction.SelectUnit(actor);
                     Step = 1;
@@ -166,8 +228,9 @@ namespace CheckersBrawl.EditorTools
                     break;
 
                 case 1:
-                    CaptureToPng("00-weapon-panel.png");
-                    // 切入炸弹落点瞄准敌方位置
+                    CaptureToFile("00-weapon-panel.png");
+                    // 选点瞄准敌方位置（距离 8 格槽 + 高差 + 状态图标）
+                    AimSettings.SetCached(AimMode.Point);
                     interaction.SelectWeapon(WeaponId.Cannonball);
                     interaction.ReviewPointAimWorldTarget = enemy.transform.position;
                     Step = 2;
@@ -175,55 +238,181 @@ namespace CheckersBrawl.EditorTools
                     break;
 
                 case 2:
-                    CaptureToPng("01-aim-normal.png");
-                    // 开启远景模式，并把目标拉到 45m 真正超射程（验证恒定屏幕像素比例尺 + 红圈夹限 + 全场视野）
+                    CaptureToFile("01-aim-point-mode.png");
+                    // 角度+力度模式预览（力度 8 格槽 + 仰角 + 方向图标）
+                    AimSettings.SetCached(AimMode.Drag);
+                    Step = 3;
+                    WaitTicks = 20;
+                    break;
+
+                case 3:
+                    CaptureToFile("02-aim-drag-mode.png");
+                    // 切回选点模式 + 开启远景模式 + 超距红圈
+                    AimSettings.SetCached(AimMode.Point);
                     EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
                     Vector3 farDir = (enemy.transform.position - actor.transform.position);
                     farDir.y = 0f;
                     if (farDir.sqrMagnitude < 0.01f) farDir = Vector3.forward;
-                    Vector3 farTarget = actor.transform.position + farDir.normalized * 45f;
-                    interaction.ReviewPointAimWorldTarget = farTarget;
-                    Step = 3;
-                    WaitTicks = 75;
-                    break;
-
-                case 3:
-                    CaptureToPng("02-aim-overview-clamped.png");
-                    // 退出远景，取消炸弹改为跳跃，朝相邻大岛探明首个有效陆地（验证枢轴起跳 + 无 1m 引线 + 无遮挡落足）
-                    EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
-                    interaction.CancelOperation();
-                    interaction.SelectThrowSelf();
-                    Vector3 toEnemy = (enemy.transform.position - actor.transform.position);
-                    toEnemy.y = 0f;
-                    if (toEnemy.sqrMagnitude < 0.01f) toEnemy = Vector3.forward;
-                    Vector3 dir = toEnemy.normalized;
-                    Vector3 jumpSpot = actor.transform.position + dir * 6f;
-                    if (battle.Terrain != null)
-                    {
-                        for (float d = 5.5f; d <= 10.5f; d += 0.5f)
-                        {
-                            Vector3 probe = actor.transform.position + dir * d;
-                            float sy = battle.Terrain.SurfaceWorldYAtWorld(probe.x, probe.z);
-                            if (sy > LevelGeometry.WaterSurfaceY + 0.1f)
-                            {
-                                jumpSpot = new Vector3(probe.x, sy, probe.z);
-                                break;
-                            }
-                        }
-                        jumpSpot.y = Mathf.Max(LevelGeometry.WaterSurfaceY,
-                            battle.Terrain.SurfaceWorldYAtWorld(jumpSpot.x, jumpSpot.z));
-                    }
-                    interaction.ReviewPointAimWorldTarget = jumpSpot;
+                    interaction.ReviewPointAimWorldTarget = actor.transform.position + farDir.normalized * 45f;
                     Step = 4;
                     WaitTicks = 75;
                     break;
 
                 case 4:
-                    CaptureToPng("03-jump-preview.png");
-                    interaction.ReviewPointAimWorldTarget = null;
-                    Finish();
+                    CaptureToFile("03-aim-overview-clamped.png");
+                    // 关闭远景，切入跳跃瞄准（向敌方方向邻近高台/陆地起跳）
+                    EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+                    interaction.CancelOperation();
+                    interaction.SelectThrowSelf();
+                    Vector3 jumpSpot = FindJumpSpot(battle, actor, enemy);
+                    interaction.ReviewPointAimWorldTarget = jumpSpot;
+                    Step = 5;
+                    WaitTicks = 60;
+                    break;
+
+                case 5:
+                    // 开始录制跳跃动画 GIF（保留约 0.45s 瞄准预览，随后起跳至落定 + 0.65s）
+                    _recorder.Begin(Path.Combine(OutputDir, "jump-frames"));
+                    _fired = false;
+                    _fireTime = Time.time + 0.45f;
+                    _settleStopTime = -1f;
+                    Step = 6;
+                    break;
+
+                case 6:
+                    if (!_fired && Time.time >= _fireTime)
+                    {
+                        _fired = true;
+                        interaction.ConfirmOperationFromUi();
+                    }
+                    else if (_fired && interaction.State != InteractionState.Executing)
+                    {
+                        if (_settleStopTime < 0f)
+                            _settleStopTime = Time.time + 0.65f;
+                        if (Time.time >= _settleStopTime || !_recorder.Recording)
+                        {
+                            _recorder.End();
+                            Step = 7;
+                            WaitTicks = 15;
+                        }
+                    }
+                    else if (!_recorder.Recording)
+                    {
+                        Step = 7;
+                        WaitTicks = 15;
+                    }
+                    break;
+
+                case 7:
+                    // 跳跃落地后角色仍可攻击（SettledCanAct），切炮弹瞄准敌方并录制投掷命中 GIF
+                    CrewBase currentActor = interaction.SelectedCharacter != null
+                        ? interaction.SelectedCharacter
+                        : battle.CurrentTurnCenterUnit;
+                    CrewBase currentEnemy = FindFirstEnemy(currentActor);
+                    if (currentActor == null || currentEnemy == null
+                        || !interaction.SelectWeapon(WeaponId.Cannonball))
+                    {
+                        Debug.LogWarning("[ThrowReviewCapture] 跳过投掷 GIF：跳跃后未能切换炮弹操作。");
+                        interaction.ReviewPointAimWorldTarget = null;
+                        Finish();
+                        return;
+                    }
+                    interaction.ReviewPointAimWorldTarget = currentEnemy.transform.position;
+                    Step = 8;
+                    WaitTicks = 45;
+                    break;
+
+                case 8:
+                    _recorder.Begin(Path.Combine(OutputDir, "throw-frames"));
+                    _fired = false;
+                    _fireTime = Time.time + 0.45f;
+                    _settleStopTime = -1f;
+                    Step = 9;
+                    break;
+
+                case 9:
+                    if (!_fired && Time.time >= _fireTime)
+                    {
+                        _fired = true;
+                        interaction.ConfirmOperationFromUi();
+                    }
+                    else if (_fired && interaction.State != InteractionState.Executing)
+                    {
+                        if (_settleStopTime < 0f)
+                            _settleStopTime = Time.time + 0.85f;
+                        if (Time.time >= _settleStopTime || !_recorder.Recording)
+                        {
+                            _recorder.End();
+                            interaction.ReviewPointAimWorldTarget = null;
+                            Finish();
+                        }
+                    }
+                    else if (!_recorder.Recording)
+                    {
+                        interaction.ReviewPointAimWorldTarget = null;
+                        Finish();
+                    }
                     break;
             }
+        }
+
+        static Vector3 FindJumpSpot(BattleController battle, CrewBase actor, CrewBase enemy)
+        {
+            Vector3 toEnemy = (enemy.transform.position - actor.transform.position);
+            toEnemy.y = 0f;
+            if (toEnemy.sqrMagnitude < 0.01f) toEnemy = Vector3.forward;
+            Vector3 baseDir = toEnemy.normalized;
+
+            float[] angles = { 0f, -25f, 25f, -50f, 50f, -75f, 75f, -105f, 105f, 135f, -135f };
+            float[] dists = { 10.5f, 9f, 7.5f, 6f };
+            CrewBase[] crews = Object.FindObjectsByType<CrewBase>(FindObjectsSortMode.None);
+            Vector3[] simBuf = new Vector3[StandardThrowRules.PreviewMaxSteps];
+
+            foreach (float d in dists)
+            {
+                foreach (float deg in angles)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, deg, 0f) * baseDir;
+                    Vector3 probe = actor.transform.position + dir * d;
+                    float sy = battle.Terrain != null
+                        ? battle.Terrain.SurfaceWorldYAtWorld(probe.x, probe.z)
+                        : LevelGeometry.GroundTopY;
+                    if (sy <= LevelGeometry.WaterSurfaceY + 0.4f)
+                        continue;
+
+                    Vector3 groundTarget = new Vector3(probe.x, sy, probe.z);
+                    bool nearCrew = false;
+                    foreach (CrewBase c in crews)
+                    {
+                        if (c == null || !c.Alive) continue;
+                        Vector2 diff = new Vector2(c.transform.position.x - probe.x, c.transform.position.z - probe.z);
+                        if (diff.magnitude < 2.2f)
+                        {
+                            nearCrew = true;
+                            break;
+                        }
+                    }
+                    if (nearCrew) continue;
+
+                    Vector3 origin = actor.transform.position;
+                    Vector3 jumpTarget = groundTarget + Vector3.up * actor.WorldHalfExtents.y;
+                    jumpTarget = JumpRules.ClampTarget(origin, jumpTarget, out _);
+                    Vector3 vel = JumpRules.LaunchVelocity(origin, jumpTarget);
+                    if (battle.PhysicsWorld != null && ThrowTrajectory.Simulate(
+                        battle.PhysicsWorld, origin, vel, actor.WorldHalfExtents,
+                        StandardThrowRules.LaunchGravityY, true, 0.25f, 0f, 0,
+                        actor.CrewId, simBuf, out _, out BallisticHit hit, out _))
+                    {
+                        if (hit.Kind == BallisticHitKind.Floor
+                            && Vector3.Distance(hit.SurfacePoint, groundTarget) < 1.25f)
+                        {
+                            return groundTarget;
+                        }
+                    }
+                }
+            }
+
+            return actor.transform.position + baseDir * 8f;
         }
 
         static CrewBase FindFirstEnemy(CrewBase actor)
@@ -261,6 +450,7 @@ namespace CheckersBrawl.EditorTools
             _uiCam.clearFlags = CameraClearFlags.SolidColor;
             _uiCam.backgroundColor = new Color(0f, 0f, 0f, 0f);
             _uiCam.targetTexture = _rtUi;
+            _recorder = _uiCamGo.AddComponent<GifRecorderBehaviour>();
 
             int uiLayer = LayerMask.NameToLayer("UI");
             if (uiLayer < 0) uiLayer = 5;
@@ -280,11 +470,18 @@ namespace CheckersBrawl.EditorTools
             Canvas.ForceUpdateCanvases();
         }
 
-        static void CaptureToPng(string fileName)
+        static void CaptureToFile(string fileName)
+        {
+            string path = Path.Combine(OutputDir, fileName);
+            CaptureToPng(path);
+            Debug.Log("[ThrowReviewCapture] 已写入 " + path);
+        }
+
+        static void CaptureToPng(string fullPath)
         {
             Canvas.ForceUpdateCanvases();
-            PixelartZoom.SetImmediate(1f);
-            Shader.SetGlobalFloat(RenderGlobals.PixelartZoomId, 1f);
+            float zoom = Mathf.Max(1f, PixelartZoom.Current);
+            Shader.SetGlobalFloat(RenderGlobals.PixelartZoomId, zoom);
 
             _worldCam.Render();
             RenderTexture.active = _rtWorld;
@@ -320,10 +517,8 @@ namespace CheckersBrawl.EditorTools
             final.SetPixels32(merged);
             final.Apply();
 
-            Directory.CreateDirectory(OutputDir);
-            string path = Path.Combine(OutputDir, fileName);
-            File.WriteAllBytes(path, final.EncodeToPNG());
-            Debug.Log("[ThrowReviewCapture] 已写入 " + path);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
+            File.WriteAllBytes(fullPath, final.EncodeToPNG());
 
             Object.DestroyImmediate(ui);
             Object.DestroyImmediate(world);
@@ -333,6 +528,12 @@ namespace CheckersBrawl.EditorTools
         static void Finish()
         {
             Armed = false;
+            if (_recorder != null) _recorder.End();
+            if (_hasSavedAimMode)
+            {
+                AimSettings.SetCached(_savedAimMode);
+                _hasSavedAimMode = false;
+            }
             EditorApplication.update -= Tick;
             if (_worldCam != null) _worldCam.targetTexture = null;
             if (_uiCam != null) _uiCam.targetTexture = null;

@@ -64,27 +64,32 @@ namespace CheckersBrawl.EditorTools
         public const float TurnBarGap = 2f;
         public const float BadgeHeight = 8f;
 
-        /// <summary>顶部右侧相机图标按钮（「居中」「远景」）：右缘对齐蓝队基准宽右缘。</summary>
-        public const float TopCameraButtonsRightX = TeamBarFromCenter + TeamBarBaseWidth;
-        public const float TopCameraButtonsFromTop = 34f;
-        public const float TopCameraButtonsGap = 2f;
-        public const float TopCameraButtonWidth = 22f;
+        /// <summary>底部右侧相机图标按钮（「居中」「远景」）：右下角竖排。</summary>
+        public const float BottomCameraButtonsFromRight = Safe;
+        public const float BottomCameraButtonsFromBottom = Safe;
+        public const float BottomCameraButtonsGap = 2f;
+        public const float BottomCameraButtonWidth = IconButtonWidth;
         public const float IconButtonWidth = 24f;
 
-        /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，见 UI 设计语言 §5.4）。
-        /// 宽 264 = 边框 6 + 内容区 252 + 边框 6；
-        /// 高 78 = 内容顶 23 + 首行(动作/状态) 12 + 缝 2 + 读数行 12 + 缝 2 + 提示/按钮行 20 + 底边 6 + 1 余。</summary>
-        public const float OperationPanelWidth = 264f;
-        public const float OperationPanelHeight = 78f;
+        /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，图标+8格渐变读数槽）。
+        /// 宽 196 = 边框 6 + 内容区 184 + 边框 6；
+        /// 高 70 = 内容顶 23 + 首行(8格条/图标) 16 + 缝 4 + 末行(副参数/确认取消钮) 20 + 底边 6 + 1 余。</summary>
+        public const float OperationPanelWidth = 196f;
+        public const float OperationPanelHeight = 70f;
+        public const int OperationGaugeSegments = 8;
+        public const float OperationGaugeSegWidth = 10f;
+        public const float OperationGaugeSegHeight = 10f;
+        public const float OperationGaugeSegGap = 2f;
+        public const float OperationIconSize = 16f;
 
-        /// <summary>操作读数行高（12 号字一行的 Hud 档）。</summary>
-        public const float OperationReadoutRowHeight = 12f;
+        /// <summary>操作读数行高。</summary>
+        public const float OperationReadoutRowHeight = 16f;
 
-        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**右下角贴边**的无底悬浮字——
-        /// 静态两行常驻（「左键选中 / 投掷 · 右键旋转」「中键平移 · 滚轮缩放」），
+        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**右下角**靠相机竖排钮左侧的无底悬浮字——
+        /// 静态两行常驻（「左键选中 / 投掷 · 右键旋转」「WASD/中键平移 · 滚轮缩放」），
         /// 新玩家基础操作引导，不随交互状态刷新。宽按最宽行 + 余量，右对齐；
         /// 高容两行（12 号字 × 2 + 余量）。</summary>
-        public const float SideHintFromRight = Safe;
+        public const float SideHintFromRight = Safe + BottomCameraButtonWidth + 4f;
         public const float SideHintWidth = 168f;
         public const float SideHintHeight = 26f;
 

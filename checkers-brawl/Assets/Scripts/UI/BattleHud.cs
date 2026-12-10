@@ -91,7 +91,7 @@ namespace CheckersBrawl.UI
         [SerializeField] Button endGoButton;
 
         [Header("操作 HUD（贴底靠左，操作中态；与操作菜单互斥）")]
-        [Tooltip("操作面板根（动作/状态头 + 读数行 + 提示与发射/取消钮）。")]
+        [Tooltip("操作面板根（窗体标题=武器/跳跃；首行=图标+8格渐变槽+主读数+状态图标；末行=副参数+确认/取消钮）。")]
         [SerializeField] GameObject operationPanelRoot;
         [SerializeField] MaskableGraphic operationHeaderText;
         [SerializeField] MaskableGraphic operationStatusText;
@@ -99,6 +99,20 @@ namespace CheckersBrawl.UI
         [SerializeField] MaskableGraphic yawReadoutText;
         [SerializeField] MaskableGraphic elevationReadoutText;
         [SerializeField] MaskableGraphic powerReadoutText;
+        [SerializeField] Image operationPrimaryIcon;
+        [SerializeField] Image operationSecondaryIcon;
+        [SerializeField] Image operationTertiaryIcon;
+        [SerializeField] Image operationStatusIcon;
+        [SerializeField] Image[] operationGaugeSegments = new Image[8];
+        [SerializeField] Sprite opDistanceSprite;
+        [SerializeField] Sprite opAngleSprite;
+        [SerializeField] Sprite opHeightSprite;
+        [SerializeField] Sprite opPowerSprite;
+        [SerializeField] Sprite opYawSprite;
+        [SerializeField] Sprite opStatusOkSprite;
+        [SerializeField] Sprite opStatusBlockedSprite;
+        [SerializeField] Sprite opStatusClampedSprite;
+        [SerializeField] Sprite opStatusWaterSprite;
         [SerializeField] Button confirmOperationButton;
         [SerializeField] Button cancelOperationButton;
 
@@ -155,6 +169,7 @@ namespace CheckersBrawl.UI
 
         /// <summary>当前操作名(状态指示钮「操作中」态用,交互操作契约 §G1;空串 = 非操作中)。</summary>
         string _operationLabel = string.Empty;
+        bool _operationIsWeapon;
 
         // ------------------------------------------------------------------
         // 装配自检（供 PlayMode 结构断言）
@@ -185,10 +200,11 @@ namespace CheckersBrawl.UI
             }
         }
 
-        /// <summary>操作 HUD（读数 + 发射/取消）是否接好。</summary>
+        /// <summary>操作 HUD（读数 + 8格槽 + 发射/取消）是否接好。</summary>
         public bool HasOperationWiring =>
             operationPanelRoot != null && yawReadoutText != null && elevationReadoutText != null
-            && powerReadoutText != null && confirmOperationButton != null && cancelOperationButton != null;
+            && powerReadoutText != null && operationGaugeSegments != null && operationGaugeSegments.Length == 8
+            && confirmOperationButton != null && cancelOperationButton != null;
 
         /// <summary>
         /// 交互控制器是否来自**装配期注入**（PlayMode 装配测试读它；兜底成功不算过关）。
@@ -592,7 +608,8 @@ namespace CheckersBrawl.UI
 
         void OnOperationChanged(OperationChangedPayload payload)
         {
-            // 操作名进状态钮（§G1）：跳跃 = 「跳跃」，武器 = 武器名。
+            // 操作名进窗体标题带：跳跃 = 「跳跃」，武器 = 武器名。
+            _operationIsWeapon = payload.IsWeapon;
             _operationLabel = payload.Active
                 ? (payload.IsWeapon ? UiTextRules.WeaponName(payload.WeaponId) : UiStrings.BattleThrowSelf)
                 : string.Empty;
@@ -839,15 +856,24 @@ namespace CheckersBrawl.UI
             RefreshOperationReadout(force: true);
         }
 
+        static readonly Color32[] OperationGaugeColors =
+        {
+            new Color32(72, 224, 128, 255),   // 0: 翠绿
+            new Color32(126, 232, 86, 255),   // 1: 草绿
+            new Color32(184, 235, 62, 255),   // 2: 黄绿
+            new Color32(245, 220, 61, 255),   // 3: 金黄
+            new Color32(247, 174, 52, 255),   // 4: 琥珀
+            new Color32(242, 126, 46, 255),   // 5: 亮橙
+            new Color32(235, 82, 52, 255),    // 6: 朱红
+            new Color32(224, 48, 62, 255),    // 7: 深红
+        };
+        static readonly Color32 OperationGaugeEmpty = new Color32(40, 42, 49, 255);
+
         void RefreshOperationHeader()
         {
-            bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
             string opTitle = string.IsNullOrEmpty(_operationLabel) ? UiStrings.BattleOperationTitle : _operationLabel;
             if (operationHeaderText != null)
-                UiTextUtil.SetText(operationHeaderText, opTitle + " · "
-                    + (isPoint ? UiStrings.BattleAimModePoint : UiStrings.BattleAimModeDrag));
-            if (operationHintText != null)
-                UiTextUtil.SetText(operationHintText, isPoint ? UiStrings.BattleHintPointAim : UiStrings.BattleHintDragAim);
+                UiTextUtil.SetText(operationHeaderText, opTitle);
         }
 
         /// <summary>操作面板收起（取消/进入执行）。</summary>
@@ -862,10 +888,38 @@ namespace CheckersBrawl.UI
                 operationPanelRoot.SetActive(false);
         }
 
-        /// <summary>动态参数读数与命中状态：落点模式显示距离/高差/滞空，拖拽模式显示方向/仰角/力度；值变化才写文本。</summary>
+        void UpdateOperationGauge(float normalizedRatio, bool clampedRed = false)
+        {
+            if (operationGaugeSegments == null)
+                return;
+
+            int total = operationGaugeSegments.Length;
+            float clamped = Mathf.Clamp01(normalizedRatio);
+            int lit = clamped <= 0.001f ? 0 : Mathf.Clamp(Mathf.CeilToInt(clamped * total), 1, total);
+
+            for (int i = 0; i < total; i++)
+            {
+                Image seg = operationGaugeSegments[i];
+                if (seg == null)
+                    continue;
+                if (clampedRed)
+                    seg.color = OperationGaugeColors[OperationGaugeColors.Length - 1];
+                else if (i < lit)
+                    seg.color = OperationGaugeColors[Mathf.Min(i, OperationGaugeColors.Length - 1)];
+                else
+                    seg.color = OperationGaugeEmpty;
+            }
+        }
+
+        /// <summary>
+        /// 动态参数读数与命中状态：
+        /// · 选点瞄准 = 图标 + 8格俯视距离条 + xx.xm，副行高差图标 + ±x.xm（不显示滞空）；
+        /// · 角度力度 = 图标 + 8格力度条 + xx%，副行仰角图标 + xx° 与方向图标 + xx°；
+        /// · 状态一律以像素图标呈现，面板内零冗余文案。
+        /// </summary>
         void RefreshOperationReadout(bool force = false)
         {
-            if (interaction == null || yawReadoutText == null)
+            if (interaction == null || powerReadoutText == null)
                 return;
 
             bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
@@ -880,25 +934,42 @@ namespace CheckersBrawl.UI
             {
                 int distDeci = Mathf.RoundToInt(interaction.AimHorizontalDistance * 10f);
                 int heightDeci = Mathf.RoundToInt(interaction.AimHeightDelta * 10f);
-                int flightDeci = Mathf.RoundToInt(interaction.AimFlightSeconds * 10f);
+                int clampedFlag = interaction.AimTargetClamped ? 1 : 0;
 
-                if (force || distDeci != _lastReadoutYaw)
+                if (force)
                 {
-                    UiTextUtil.SetText(yawReadoutText,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "距离 {0:F1}m", distDeci * 0.1f));
+                    if (operationPrimaryIcon != null && opDistanceSprite != null)
+                        operationPrimaryIcon.sprite = opDistanceSprite;
+                    if (operationSecondaryIcon != null && opHeightSprite != null)
+                        operationSecondaryIcon.sprite = opHeightSprite;
+                    if (operationTertiaryIcon != null)
+                        operationTertiaryIcon.gameObject.SetActive(false);
+                    if (yawReadoutText != null)
+                        yawReadoutText.gameObject.SetActive(false);
+                }
+
+                if (force || distDeci != _lastReadoutYaw || clampedFlag != _lastReadoutPower)
+                {
+                    float maxHoriz = _operationIsWeapon
+                        ? (StandardThrowRules.MaxLaunchSpeed * StandardThrowRules.MaxLaunchSpeed / -StandardThrowRules.LaunchGravityY)
+                        : JumpRules.MaxHorizontalDistance;
+                    float ratio = clampedFlag != 0 ? 1f : interaction.AimHorizontalDistance / Mathf.Max(0.1f, maxHoriz);
+                    UpdateOperationGauge(ratio, clampedRed: clampedFlag != 0);
+
+                    UiTextUtil.SetText(powerReadoutText,
+                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1}m", distDeci * 0.1f));
+                    UiTextUtil.SetColor(powerReadoutText, clampedFlag != 0
+                        ? new Color(1.00f, 0.36f, 0.34f, 1f)
+                        : PixelSkin.PaperWhite);
                     _lastReadoutYaw = distDeci;
+                    _lastReadoutPower = clampedFlag;
                 }
                 if (force || heightDeci != _lastReadoutElevation)
                 {
-                    UiTextUtil.SetText(elevationReadoutText,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "高差 {0:+0.0;-0.0;0.0}m", heightDeci * 0.1f));
+                    if (elevationReadoutText != null)
+                        UiTextUtil.SetText(elevationReadoutText,
+                            string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:+0.0;-0.0;0.0}m", heightDeci * 0.1f));
                     _lastReadoutElevation = heightDeci;
-                }
-                if (force || flightDeci != _lastReadoutPower)
-                {
-                    UiTextUtil.SetText(powerReadoutText,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, "滞空 {0:F1}s", flightDeci * 0.1f));
-                    _lastReadoutPower = flightDeci;
                 }
             }
             else
@@ -908,24 +979,44 @@ namespace CheckersBrawl.UI
                 int elevation = UiTextRules.ElevationRounded(p.ElevationDegrees);
                 int power = UiTextRules.Percent(p.Power);
 
-                if (force || yaw != _lastReadoutYaw)
+                if (force)
                 {
-                    UiTextUtil.SetText(yawReadoutText, UiStrings.BattleYawLabel + " " + yaw + "°");
-                    _lastReadoutYaw = yaw;
+                    if (operationPrimaryIcon != null && opPowerSprite != null)
+                        operationPrimaryIcon.sprite = opPowerSprite;
+                    if (operationSecondaryIcon != null && opAngleSprite != null)
+                        operationSecondaryIcon.sprite = opAngleSprite;
+                    if (operationTertiaryIcon != null)
+                    {
+                        if (opYawSprite != null)
+                            operationTertiaryIcon.sprite = opYawSprite;
+                        operationTertiaryIcon.gameObject.SetActive(true);
+                    }
+                    if (yawReadoutText != null)
+                        yawReadoutText.gameObject.SetActive(true);
+                }
+
+                if (force || power != _lastReadoutPower)
+                {
+                    UpdateOperationGauge(p.Power);
+                    UiTextUtil.SetText(powerReadoutText, power + "%");
+                    UiTextUtil.SetColor(powerReadoutText, PixelSkin.PaperWhite);
+                    _lastReadoutPower = power;
                 }
                 if (force || elevation != _lastReadoutElevation)
                 {
-                    UiTextUtil.SetText(elevationReadoutText, UiStrings.BattleElevationLabel + " " + elevation + "°");
+                    if (elevationReadoutText != null)
+                        UiTextUtil.SetText(elevationReadoutText, elevation + "°");
                     _lastReadoutElevation = elevation;
                 }
-                if (force || power != _lastReadoutPower)
+                if (force || yaw != _lastReadoutYaw)
                 {
-                    UiTextUtil.SetText(powerReadoutText, "力度 " + power + "%");
-                    _lastReadoutPower = power;
+                    if (yawReadoutText != null)
+                        UiTextUtil.SetText(yawReadoutText, yaw + "°");
+                    _lastReadoutYaw = yaw;
                 }
             }
 
-            // 命中状态徽标：0=可命中，1=超出射程，2=途中受阻，3=落入水中
+            // 命中状态图标：0=可命中，1=超距红叉，2=途阻黄障，3=落水水滴
             int statusCode = 0;
             if (isPoint && interaction.AimTargetClamped)
                 statusCode = 1;
@@ -934,27 +1025,26 @@ namespace CheckersBrawl.UI
             else if (interaction.AimImpactHit.Kind == BallisticHitKind.Water)
                 statusCode = 3;
 
-            if ((force || statusCode != _lastReadoutStatus) && operationStatusText != null)
+            if (force || statusCode != _lastReadoutStatus)
             {
                 _lastReadoutStatus = statusCode;
-                switch (statusCode)
+                if (operationStatusIcon != null)
                 {
-                    case 1:
-                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusClamped);
-                        UiTextUtil.SetColor(operationStatusText, new Color(1.00f, 0.30f, 0.27f, 1f));
-                        break;
-                    case 2:
-                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusBlocked);
-                        UiTextUtil.SetColor(operationStatusText, new Color(1.00f, 0.55f, 0.20f, 1f));
-                        break;
-                    case 3:
-                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusWater);
-                        UiTextUtil.SetColor(operationStatusText, new Color(0.32f, 0.80f, 1.00f, 1f));
-                        break;
-                    default:
-                        UiTextUtil.SetText(operationStatusText, UiStrings.BattleStatusReachable);
-                        UiTextUtil.SetColor(operationStatusText, PixelSkin.LightOf(PixelTone.Primary));
-                        break;
+                    switch (statusCode)
+                    {
+                        case 1:
+                            if (opStatusClampedSprite != null) operationStatusIcon.sprite = opStatusClampedSprite;
+                            break;
+                        case 2:
+                            if (opStatusBlockedSprite != null) operationStatusIcon.sprite = opStatusBlockedSprite;
+                            break;
+                        case 3:
+                            if (opStatusWaterSprite != null) operationStatusIcon.sprite = opStatusWaterSprite;
+                            break;
+                        default:
+                            if (opStatusOkSprite != null) operationStatusIcon.sprite = opStatusOkSprite;
+                            break;
+                    }
                 }
             }
         }
