@@ -821,7 +821,7 @@ namespace CheckersBrawl.Battle
         }
 
         // ------------------------------------------------------------------
-        // 起手垂线（角色枢轴 → 出手点的虚线引线，覆盖层，不画脚底菱形）
+        // 起手垂线（角色枢轴 5×5 空心圆环 + 枢轴→出手点虚线引线，覆盖层，不画菱形）
         // ------------------------------------------------------------------
 
         void RebuildOrigin(Vector3 handWorld)
@@ -844,12 +844,36 @@ namespace CheckersBrawl.Battle
             _originTris.Clear();
 
             Color32 core = ArcColor(0f);
+
+            // 垂线底端 5×5 圆角空心圆点（非菱形：切掉四角，中空 3×3 透出角色底色）。
+            for (int dx = -3; dx <= 3; dx++)
+            {
+                for (int dy = -3; dy <= 3; dy++)
+                {
+                    int ax = Mathf.Abs(dx);
+                    int ay = Mathf.Abs(dy);
+                    bool isRing = (ax == 2 && ay <= 1) || (ay == 2 && ax <= 1);
+                    if (isRing)
+                    {
+                        AddPixelCellQuad(_originVerts, _originColors, _originTris,
+                            rootPx.X + dx, rootPx.Y + dy, rootPx.Z, core);
+                    }
+                    else
+                    {
+                        bool isOuterHalo = (ax == 3 && ay <= 1) || (ay == 3 && ax <= 1) || (ax == 2 && ay == 2);
+                        if (isOuterHalo)
+                            AddPixelCellQuad(_originVerts, _originColors, _originTris,
+                                rootPx.X + dx, rootPx.Y + dy, rootPx.Z, kHalo);
+                    }
+                }
+            }
+
             int steps = Mathf.Max(
                 Mathf.Abs(handPx.X - rootPx.X),
                 Mathf.Abs(handPx.Y - rootPx.Y));
             if (steps > 0)
             {
-                for (int s = 0; s < steps; s += 3)
+                for (int s = 3; s < steps; s += 3)
                 {
                     float k = (float)s / steps;
                     int x = Mathf.RoundToInt(Mathf.Lerp(rootPx.X, handPx.X, k));
