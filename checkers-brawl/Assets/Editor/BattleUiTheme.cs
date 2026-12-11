@@ -131,8 +131,6 @@ namespace CheckersBrawl.EditorTools
             SetRef(so, "settlementLinesText", result.settlementLinesText);
             SetRef(so, "settlementRestartButton", result.settlementRestartButton);
             SetRef(so, "settlementBackButton", result.settlementBackButton);
-            if (result.settlementStars != null)
-                SetArray(so.FindProperty("settlementStars"), result.settlementStars);
 
             so.ApplyModifiedPropertiesWithoutUndo();
         }

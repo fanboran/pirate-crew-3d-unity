@@ -111,7 +111,6 @@ namespace CheckersBrawl.EditorTools
             public RectTransform settlementCard;
             public TextMeshProUGUI settlementTitleText;
             public TextMeshProUGUI settlementLinesText;
-            public Image[] settlementStars;
             public Button settlementRestartButton;
             public Button settlementBackButton;
         }
@@ -753,7 +752,7 @@ namespace CheckersBrawl.EditorTools
             FitToLabelPadded(result.pauseBackButton, 4f);
         }
 
-        /// <summary>结算面板（窗体标题带「战斗结算」）：窗内胜负大字 + 三星 + 明细 + 再来一局 / 返回。</summary>
+        /// <summary>结算面板（窗体标题带「战斗结算」）：窗内胜负大字 + 明细 + 再来一局 / 返回。</summary>
         static void BuildSettlementPanel(RectTransform hudRoot, TMP_FontAsset title, TMP_FontAsset secondary,
             Result result)
         {
@@ -762,7 +761,7 @@ namespace CheckersBrawl.EditorTools
             result.settlementPanelRoot = modal.Root;
             result.settlementCard = modal.Card;
 
-            // 流式内容：标题 / 星级行 / 明细 / 按钮行——VBox 声明顺序 = 视觉顺序，纵缝全 u 档。
+            // 流式内容：标题 / 明细 / 按钮行——VBox 声明顺序 = 视觉顺序，纵缝全 u 档。
             RectTransform flow = UiKit.CreateRect("Flow", modal.Card);
             UiLayout.Flexible(flow.gameObject);
             UiLayout.VBox(flow, 2, UiPadding.Uniform(2), alignment: TextAnchor.MiddleCenter, controlHeights: true);
@@ -771,25 +770,14 @@ namespace CheckersBrawl.EditorTools
                 UiSkin.Font.Banner, TextAlignmentOptions.Center, PixelSkin.LightOf(PixelTone.Primary), title);
             UiLayout.Element(result.settlementTitleText.gameObject, 160f, 16f);
 
-            RectTransform starRow = UiKit.CreateRect("Stars", flow);
-            UiLayout.HStack(starRow, 3, default(UiPadding), alignment: TextAnchor.MiddleCenter);
-            var stars = new Image[3];
-            for (int i = 0; i < 3; i++)
-            {
-                // 星级是 icon 族（不受乘色禁令约束），但仍取调色板：暗星 = 暖白压 alpha。
-                Image star = UiKit.CreateGlyph("Star" + i, starRow, UiGlyphs.Glyph.Star,
-                    UiSkin.WithAlpha(PixelSkin.PaperWhite, 0.28f));
-                star.rectTransform.sizeDelta = new Vector2(12f, 12f);
-                UiLayout.Element(star.gameObject, 12f, 12f);
-                stars[i] = star;
-            }
-            result.settlementStars = stars;
-
             result.settlementLinesText = UiKit.CreateText("SettlementLines", flow, string.Empty,
                 UiSkin.Font.Body, TextAlignmentOptions.Center, PixelSkin.Theme.Text, secondary);
             UiLayout.Element(result.settlementLinesText.gameObject, 160f, 56f);
 
+            // 按钮行宽度要显式落到 RectTransform：VBox 只接管高度（childControlWidth=false），
+            // 不写会保留默认宽，贴合文字后的两钮会被居中裁到行外。
             RectTransform actionRow = UiKit.CreateRect("Actions", flow);
+            actionRow.sizeDelta = new Vector2(160f, BattleHudZones.HudButtonHeight);
             UiLayout.HStack(actionRow, 4, default(UiPadding), alignment: TextAnchor.MiddleCenter);
             result.settlementRestartButton = UiKit.ActionButton("SettlementRestartButton", actionRow,
                 UiStrings.BattleRestart,

@@ -17,7 +17,7 @@ namespace CheckersBrawl.UI
 {
     /// <summary>
     /// 战斗 HUD 的**结算面板**分区（<see cref="BattleHud"/> 的 partial 之一）：
-    /// 结算乐句决策口、结算行渲染（SettlementPanelRules 规则消费）、三星逐颗 pop。
+    /// 结算乐句决策口、结算行渲染（SettlementPanelRules 规则消费）。
     /// </summary>
     public sealed partial class BattleHud
     {
@@ -31,7 +31,7 @@ namespace CheckersBrawl.UI
             return hasMusic;
         }
 
-        /// <summary>结算面板：胜负大字 + 三星逐颗 pop + 得分 / 战役明细行。</summary>
+        /// <summary>结算面板：胜负大字 + 得分 / 战役明细行。</summary>
         void ShowSettlement(MatchFinishedPayload finished)
         {
             if (settlementPanelRoot == null)
@@ -70,7 +70,6 @@ namespace CheckersBrawl.UI
             if (settlementLinesText != null)
                 UiTextUtil.SetText(settlementLinesText, string.Join("\n", lines));
 
-            SetSettlementStars(SettlementPanelRules.LitStarsFor(input));
             OpenModal(settlementPanelRoot, settlementCard);
 
             bool played = SettlementJingleFor(finished.Outcome, finished.Team1IsAi, out SfxId jingle)
@@ -101,35 +100,6 @@ namespace CheckersBrawl.UI
                 default:
                     return null;
             }
-        }
-
-        /// <summary>三星逐颗点亮：颜色分层 + 逐颗延迟 pop（juice）。</summary>
-        void SetSettlementStars(int stars)
-        {
-            if (settlementStars == null)
-                return;
-
-            for (int i = 0; i < settlementStars.Length; i++)
-            {
-                if (settlementStars[i] == null)
-                    continue;
-
-                bool lit = i < stars;
-                // 星级是 icon 族（可染色），但取色仍走像素皮调色板：亮 = 黄铜强调档，暗 = 暖白压 alpha。
-                settlementStars[i].color = lit
-                    ? PixelSkin.LightOf(PixelTone.Primary)
-                    : UiSkin.WithAlpha(PixelSkin.PaperWhite, 0.28f);
-                if (lit && isActiveAndEnabled)
-                    StartCoroutine(PopStarDelayed(settlementStars[i], 0.12f * i));
-            }
-        }
-
-        IEnumerator PopStarDelayed(Image star, float delay)
-        {
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-            if (_motion != null)
-                _motion.Pop(star);
         }
 
         // 世界图名 / 单位显示名统一走 UiTextRules（MapDisplayName / CrewDisplayNames，

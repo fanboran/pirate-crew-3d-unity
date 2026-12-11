@@ -139,7 +139,6 @@ namespace CheckersBrawl.UI
         [SerializeField] RectTransform settlementCard;
         [SerializeField] MaskableGraphic settlementTitleText;
         [SerializeField] MaskableGraphic settlementLinesText;
-        [SerializeField] Image[] settlementStars = new Image[3];
         [SerializeField] Button settlementRestartButton;
         [SerializeField] Button settlementBackButton;
 

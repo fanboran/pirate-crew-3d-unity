@@ -25,9 +25,9 @@ namespace CheckersBrawl.Battle
     ///   · **刻度**：每 10 art px 一条 1×3 px 深青横档，读成扫描测距轨；
     ///   · **脉冲**：3 颗 3×3 px 菱形像素光点沿弧线逐像素移动；
     ///   · **落点准星**：17×17 px 块状像素准星（四角括号 + 两帧交替的虚线菱形环 + 中心十字）；
-    ///   · **起手**：角色根部（transform.position）放 5×5 px 菱形锚点，并用 1 px 虚线引线
-    ///     连到实际出手点（手部）——视觉从脚下起弧，物理弹道仍严格从手部起算。
-    ///   起手锚点/引线是 UI 语义的覆盖标记（`_ZTest = 8`，纯覆盖），保证不被角色本体盖住；
+    ///   · **起手**：角色根部（transform.position）放 5×5 px 空心圆环锚点（外一圈 1 px 晕边），
+    ///     并用 1 px 虚线引线连到实际出手点（手部）——视觉从脚下起弧，物理弹道仍严格从手部起算。
+    ///   起手圆环/引线是 UI 语义的覆盖标记（`_ZTest = 8`，纯覆盖），保证不被角色本体盖住；
     ///   光带本体吃深度遮挡（`_ZTest = 4`，被地形挡住）。
     ///
     /// 【材质】本件走 <c>CheckersBrawl/PostLineTransparent</c>（标准前向透明，颜色 = 贴图 × 顶点色 ×
@@ -37,7 +37,7 @@ namespace CheckersBrawl.Battle
     ///
     /// 【预览 = 实弹】初速与重力由调用方（<see cref="BattleInteractionController"/>）从
     /// <see cref="StandardThrowRules"/> 取**与执行同源**的值传入；本类不自算任何弹道参数。
-    /// 视觉下移到根部只画“根部→出手点”的引线，不改采样起点、不改落点。
+    /// 视觉下移到根部只画“根部圆环 + 根部→出手点引线”，不改采样起点、不改落点。
     /// </summary>
     [DefaultExecutionOrder(50)]
     public sealed class TrajectoryPreview : MonoBehaviour

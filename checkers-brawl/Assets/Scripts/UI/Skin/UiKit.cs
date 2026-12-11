@@ -160,8 +160,12 @@ namespace CheckersBrawl.UI.Skin
             TMPro.TextMeshProUGUI label = Stick.Controls.SketchButton.LabelOf(button);
             if (label == null)
                 return;
-            float width = Mathf.Max(2f * UiSkin.Font.Body,
-                Mathf.Ceil(label.preferredWidth) + UiSkin.Px.ButtonPadX);
+            // 面板常在未激活态装配（模态 CreateModal 末尾就 SetActive(false)），TMP 此时量不到真实
+            // 排版宽，preferredWidth 落到默认值会把按钮压窄、文字溢到框外。中文标签逐字等宽，
+            // 按字符数 × 正文字号兜底，取两侧较大者：运行时（已激活、比例字/西文）仍以 TMP 实测为准。
+            string text = label.text ?? string.Empty;
+            float evenWidth = Mathf.Max(2f * UiSkin.Font.Body, text.Length * UiSkin.Font.Body);
+            float width = Mathf.Max(evenWidth, Mathf.Ceil(label.preferredWidth)) + UiSkin.Px.ButtonPadX;
             RectTransform rect = (RectTransform)button.transform;
             rect.sizeDelta = new Vector2(width, height);
             var element = button.GetComponent<UnityEngine.UI.LayoutElement>();
