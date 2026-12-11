@@ -144,6 +144,9 @@ namespace CheckersBrawl.Battle
         // 解析焦点目标——360° 旋转出图的圆心不会被抢走。
         Vector3 _captureFocus;
         bool _captureFocusLocked;
+        // 出图专用：沿视线后移的机位距离。正交投影下画面与距离无关，后移只把前景大件推离
+        // 近裁剪面，避免「巨宝石切一半露内壁」。
+        float _captureDistance = CameraFraming.BaseDistance;
 
         // ---- 震屏 ----
         float _shakeElapsed;
@@ -287,11 +290,15 @@ namespace CheckersBrawl.Battle
         /// 出图口径走 <see cref="ApplyCaptureFraming"/> 这条出图例外口。本方法同时立即写一次
         /// 主相机（不等 LateUpdate），因为出图是在 Editor 的 update 回调里手动 <c>cam.Render()</c>。
         /// 调用起即锁定圆心，直到退 Play 都不再变：跟随态、落水定焦都改不了它。
+        /// <paramref name="distanceMeters"/> 只改机位沿视线的距离：正交下画面不变，
+        /// 后移可把前景大件推离近裁剪面（默认仍是 <see cref="CameraFraming.BaseDistance"/>）。
         /// </summary>
-        public void ApplyCaptureYaw(float yawDegrees, Vector3 focusWorldPoint)
+        public void ApplyCaptureYaw(float yawDegrees, Vector3 focusWorldPoint,
+            float distanceMeters = CameraFraming.BaseDistance)
         {
             _captureFocus = focusWorldPoint;
             _captureFocusLocked = true;
+            _captureDistance = Mathf.Max(1f, distanceMeters);
             _targetYaw = yawDegrees;
             _yaw = yawDegrees;
             _targetPitch = CameraFraming.BasePitchDegrees;
@@ -302,7 +309,7 @@ namespace CheckersBrawl.Battle
             if (mainCamera == null)
                 return;
             Vector3 position = CameraFraming.ComputePosition(
-                _cleanPosition, _yaw, _pitch, CameraFraming.BaseDistance);
+                _cleanPosition, _yaw, _pitch, _captureDistance);
             Quaternion rotation = CameraFraming.ComputeRotationLooking(
                 (_cleanPosition - position).normalized, 0f);
             ApplyFrame(ComposeFrame(position, rotation, _orthoSize));
@@ -459,7 +466,8 @@ namespace CheckersBrawl.Battle
             // ---- 组装本帧取景 ----
             Vector3 appliedFocus = ResolveAppliedFocus();
             Vector3 basePosition = CameraFraming.ComputePosition(
-                appliedFocus, _yaw, _pitch, CameraFraming.BaseDistance);
+                appliedFocus, _yaw, _pitch,
+                _captureFocusLocked ? _captureDistance : CameraFraming.BaseDistance);
 
             // 朝向 = 看向焦点（环绕重瞄 = 画面绕焦点转动）。
             Quaternion rotation = CameraFraming.ComputeRotationLooking(

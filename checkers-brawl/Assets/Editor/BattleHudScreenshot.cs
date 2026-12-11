@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Media;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -196,6 +197,8 @@ namespace CheckersBrawl.EditorTools
             _failed = false;
             _tagLogged = false;
             _zoomConflictLogged = false;
+            _cineParsed = false;
+            _videoTimePinned = false;
 
             CaptureLevel = System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_LEVEL") is string lvRaw
                 && int.TryParse(lvRaw, out int lv) && lv > 0 ? lv : 0;
@@ -211,6 +214,21 @@ namespace CheckersBrawl.EditorTools
             {
                 FailStart("变体参数校验不通过");
                 return;
+            }
+
+            if (VideoMode)
+            {
+                if (SeqFrames <= 0)
+                {
+                    FailStart("视频模式需要 PC3D_CAPTURE_FRAMES>0");
+                    return;
+                }
+                if (string.IsNullOrEmpty(VideoPath))
+                {
+                    FailStart("视频模式需要 PC3D_CAPTURE_VIDEO_PATH");
+                    return;
+                }
+                Debug.Log("[BattleHudScreenshot] 视频目标 " + VideoPath);
             }
 
             ShotsLeft = SeqFrames > 0 ? 1 : (CanonicalMode ? 1 : ShotCount);
@@ -358,6 +376,21 @@ namespace CheckersBrawl.EditorTools
                     + "（PC3D_CAPTURE_FRAMES>0）下有效。");
                 return false;
             }
+            if (CineCapture)
+            {
+                if (SeqFrames <= 0)
+                {
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_CINE 只在序列模式"
+                        + "（PC3D_CAPTURE_FRAMES>0）下有效。");
+                    return false;
+                }
+                if (OrbitCapture || PanCapture)
+                {
+                    Debug.LogError("[BattleHudScreenshot] PC3D_CAPTURE_CINE 与 ORBIT/PAN 互斥："
+                        + "前者是缓动镜头设计，后两者是等速检验镜头。");
+                    return false;
+                }
+            }
             if (EnvSet("PC3D_CAPTURE_PAN"))
             {
                 if (SeqFrames <= 0)
@@ -396,6 +429,81 @@ namespace CheckersBrawl.EditorTools
         static float PanStep => EnvFloat("PC3D_CAPTURE_PAN", 0f);
 
         static readonly Vector3 PanAxis = new Vector3(1f, 0f, -1f).normalized;
+
+        // ---- 缓动运镜（PC3D_CAPTURE_CINE=1，配合 FRAMES）----
+        // 宣传素材口径：起始/结束 yaw 与焦点偏移之间做缓动插值，首尾各留一段定格（CINE_HOLD），
+        // 让每条素材都能直接进剪辑；焦点偏移相对场地中心（米），不依赖绝对世界坐标。
+        // 与 ORBIT/PAN 互斥：那两个是等速检验镜头，本口径是镜头设计镜头。
+        static bool CineCapture => EnvInt("PC3D_CAPTURE_CINE", 0) > 0;
+
+        /// <summary>缓动运镜的宽画幅：借用环拍的加宽 RT，把整张地图收进画面（正式关卡用）。
+        /// 像素按 1:1 输出，不再 2× 放大；母题场景保持 15 m 标准画幅。</summary>
+        static bool CineWide => CineCapture && EnvInt("PC3D_CAPTURE_CINE_WIDE", 0) > 0;
+
+        /// <summary>出图机位沿视线的距离（米）。正交投影下画面与距离无关；后移只把前景大件
+        /// 推离近裁剪面，避免巨宝石被切一半露内壁。</summary>
+        static float CaptureDistance =>
+            Mathf.Clamp(EnvFloat("PC3D_CAPTURE_DISTANCE", CameraFraming.BaseDistance), 10f, 160f);
+        static float CineHold => Mathf.Clamp(EnvFloat("PC3D_CAPTURE_CINE_HOLD", 0.12f), 0f, 0.45f);
+        static string CineEaseMode =>
+            System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_CINE_EASE") ?? "smooth";
+        static float CineYaw0;
+        static float CineYaw1;
+        static Vector2 CineFocus0;
+        static Vector2 CineFocus1;
+        static bool _cineParsed;
+
+        /// <summary>慢动作：输出仍按 SeqFps 编码，但每帧只推进 1/(SeqFps×倍率) 的游戏时间。
+        /// 纯时间口径，渲染帧数不变——慢速不额外花渲染成本。</summary>
+        static float SlowMo => Mathf.Clamp(EnvFloat("PC3D_CAPTURE_SLOWMO", 1f), 0.25f, 4f);
+
+        /// <summary>解析运镜参数（只做一次）：yaw 取绝对角，focus 取相对场地中心的 x/z 偏移。</summary>
+        static void ParseCineParams()
+        {
+            if (_cineParsed)
+                return;
+            _cineParsed = true;
+
+            if (System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_CINE_YAW") is string yawRaw)
+            {
+                string[] p = yawRaw.Split(',');
+                if (p.Length == 2 && float.TryParse(p[0], out float y0) && float.TryParse(p[1], out float y1))
+                {
+                    CineYaw0 = y0;
+                    CineYaw1 = y1;
+                }
+            }
+
+            if (System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_CINE_FOCUS") is string focusRaw)
+            {
+                string[] p = focusRaw.Split(',');
+                if (p.Length == 4
+                    && float.TryParse(p[0], out float x0) && float.TryParse(p[1], out float z0)
+                    && float.TryParse(p[2], out float x1) && float.TryParse(p[3], out float z1))
+                {
+                    CineFocus0 = new Vector2(x0, z0);
+                    CineFocus1 = new Vector2(x1, z1);
+                }
+            }
+        }
+
+        /// <summary>镜头缓动：先按 HOLD 收窄到有效运动区间，再按曲线整形；首尾天然定格。</summary>
+        static float CineEase(float t)
+        {
+            float hold = CineHold;
+            float u = Mathf.InverseLerp(hold, 1f - hold, Mathf.Clamp01(t));
+            switch (CineEaseMode.Trim().ToLowerInvariant())
+            {
+                case "linear":
+                    return u;
+                case "in":
+                    return u * u;
+                case "out":
+                    return 1f - (1f - u) * (1f - u);
+                default:
+                    return u * u * (3f - 2f * u);
+            }
+        }
 
         /// <summary>旋转口径要的可见高度（米）；由场地跨度算，序列开拍前换算成加宽的出图 RT。</summary>
         static float _orbitVisibleMeters;
@@ -489,7 +597,7 @@ namespace CheckersBrawl.EditorTools
             float spanX = (float)fx.GetValue(source);
             float spanZ = (float)fz.GetValue(source);
             // 旋转口径：整张地图绕中心转一圈，序列帧的可见高度按包围盒半对角线放大（超过上限则封顶并告警）。
-            if (OrbitCapture)
+            if (OrbitCapture || CineWide)
             {
                 float wanted = OrthoForOrbit(spanX, spanZ) * 2f;
                 _orbitVisibleMeters = Mathf.Min(wanted, MaxOrbitVisibleMeters);
@@ -646,7 +754,8 @@ namespace CheckersBrawl.EditorTools
 
             // 出图取景覆写：PC3D_CAPTURE_CENTER = 每枪抓帧前把焦点指向本关场地中心（或 CENTER_XZ）。
             // 旋转口径的圆心就是它，所以 ORBIT 不另给 CENTER 也会走到这里。
-            if ((CaptureCenterFraming || OrbitCapture || PanCapture) && _framedShot != ShotIndex + 1)
+            if ((CaptureCenterFraming || OrbitCapture || PanCapture || CineCapture)
+                && _framedShot != ShotIndex + 1)
             {
                 if (TryApplyArenaCenterFraming())
                 {
@@ -799,6 +908,24 @@ namespace CheckersBrawl.EditorTools
         static Texture2D _seqFull;
         static readonly System.Text.StringBuilder _seqLog = new System.Text.StringBuilder();
 
+        // ---- 视频（MP4）----
+        // PC3D_CAPTURE_VIDEO=1 时序列帧不写 PNG，改喂 UnityEditor.Media.MediaEncoder（H.264）。
+        // PC3D_CAPTURE_VIDEO_PATH = 输出 mp4；PC3D_CAPTURE_VIDEO_HUD=1 时合成 UI 层。
+        static bool VideoMode => EnvInt("PC3D_CAPTURE_VIDEO", 0) > 0;
+        static bool VideoHud => EnvInt("PC3D_CAPTURE_VIDEO_HUD", 0) > 0;
+
+        /// <summary>视频帧走 PNG 无损序列，交给外部 x264 编码。
+        /// Unity 的 MediaEncoder 只有 Low/Medium/High 三档，High 也压不住 2× 像素边缘与有序抖动；
+        /// 需要可交付画质时改走本口径（帧目录 = VIDEO_PATH + ".frames"）。</summary>
+        static bool VideoPng => EnvInt("PC3D_CAPTURE_VIDEO_PNG", 0) > 0;
+        static string VideoFramesDir => VideoPath + ".frames";
+        static string VideoPath => System.Environment.GetEnvironmentVariable("PC3D_CAPTURE_VIDEO_PATH");
+        static MediaEncoder _videoEncoder;
+        static int _videoFrame;
+        static int _videoWidth;
+        static int _videoHeight;
+        static bool _videoTimePinned;
+
         /// <summary>第 index 帧的放大倍数：无动画 = 固定 z；有动画 = 1→峰值→1 的 ease-in-out。</summary>
         static float SequenceZoom(int index)
         {
@@ -843,11 +970,24 @@ namespace CheckersBrawl.EditorTools
             }
 
             // 旋转口径：静帧拍完后、序列开拍前，世界相机换到按视野加宽的出图 RT（幂等，只做一次）。
-            if (OrbitCapture && _rtOrbit == null)
+            if ((OrbitCapture || CineWide) && _rtOrbit == null)
                 BindOrbitRenderTarget();
 
-            if (Time.time < _seqNextTime)
+            if (VideoMode)
+            {
+                if (!_videoTimePinned)
+                {
+                    _videoTimePinned = true;
+                    Time.captureFramerate = Mathf.Max(1, Mathf.RoundToInt(SeqFps * SlowMo));
+                    Debug.Log("[BattleHudScreenshot] 视频模式：fps=" + SeqFps.ToString("0.##")
+                        + "，慢动作=" + SlowMo.ToString("0.##") + "×，帧数=" + SeqFrames
+                        + "，输出=" + VideoPath);
+                }
+            }
+            else if (Time.time < _seqNextTime)
+            {
                 return;
+            }
 
             Camera cam = _worldCam != null ? _worldCam : Camera.main;
             if (cam == null || cam.targetTexture == null)
@@ -862,7 +1002,23 @@ namespace CheckersBrawl.EditorTools
                 if (_orbitDriver == null)
                     throw new System.InvalidOperationException(
                         "旋转口径：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
-                _orbitDriver.ApplyCaptureYaw(360f * _seqIndex / SeqFrames, _orbitFocus);
+                _orbitDriver.ApplyCaptureYaw(360f * _seqIndex / SeqFrames, _orbitFocus, CaptureDistance);
+            }
+            else if (CineCapture)
+            {
+                // 缓动运镜：yaw 与焦点偏移各自从起始值缓到结束值，圆心仍是出图取景给的场地中心。
+                ParseCineParams();
+                if (_orbitDriver == null)
+                    _orbitDriver = Object.FindFirstObjectByType<BattleCameraDriver>();
+                if (_orbitDriver == null)
+                    throw new System.InvalidOperationException(
+                        "缓动运镜：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
+                float t = CineEase(_seqIndex / (float)Mathf.Max(1, SeqFrames - 1));
+                float yaw = Mathf.LerpUnclamped(CineYaw0, CineYaw1, t);
+                var focus = _orbitFocus + new Vector3(
+                    Mathf.LerpUnclamped(CineFocus0.x, CineFocus1.x, t), 0f,
+                    Mathf.LerpUnclamped(CineFocus0.y, CineFocus1.y, t));
+                _orbitDriver.ApplyCaptureYaw(yaw, focus, CaptureDistance);
             }
             else if (PanCapture)
             {
@@ -873,7 +1029,7 @@ namespace CheckersBrawl.EditorTools
                 if (_orbitDriver == null)
                     throw new System.InvalidOperationException(
                         "平移口径：场景里没有 BattleCameraDriver（只拍 Battle 场景）。");
-                _orbitDriver.ApplyCaptureYaw(0f, _orbitFocus + PanAxis * (PanStep * _seqIndex));
+                _orbitDriver.ApplyCaptureYaw(0f, _orbitFocus + PanAxis * (PanStep * _seqIndex), CaptureDistance);
             }
 
             Canvas.ForceUpdateCanvases();
@@ -884,6 +1040,16 @@ namespace CheckersBrawl.EditorTools
             Shader.SetGlobalFloat(global::CheckersBrawl.Rendering.RenderGlobals.PixelartZoomId, z);
 
             cam.Render();                       // 只抓世界层（2× 画布，shader 已完成缩放）
+
+            if (VideoMode)
+            {
+                AppendVideoFrame();
+                _seqIndex++;
+                _seqLeft--;
+                if (_seqLeft == 0)
+                    Debug.Log("[BattleHudScreenshot] 视频序列完成：" + _videoFrame + " 帧 → " + VideoPath);
+                return;
+            }
 
             // 出图 RT → 艺术画布：按最近邻取每 2×2 的左上像素（块内同色，无损）。
             // 画布 = RT ÷ 2；旋转口径的 RT 连同画布一起加宽，帧尺寸随之变大。
@@ -916,7 +1082,7 @@ namespace CheckersBrawl.EditorTools
 
             // 帧间隔：缩放 / 旋转都是「帧序号的纯函数」，按序号 × 采样率排片，抓帧快慢不影响播放速度；
             // 其余序列（模拟动态）记真实时刻。
-            if (ZoomRequested || ZoomAnimPeak > 0f || OrbitCapture || PanCapture)
+            if (ZoomRequested || ZoomAnimPeak > 0f || OrbitCapture || PanCapture || CineCapture)
                 _seqLog.Append(_seqIndex).Append(' ').Append((_seqIndex / SeqFps).ToString("F4")).Append((char)10);
             else
                 _seqLog.Append(_seqIndex).Append(' ').Append(Time.time.ToString("F4")).Append('\n');
@@ -1078,11 +1244,169 @@ namespace CheckersBrawl.EditorTools
             Canvas.ForceUpdateCanvases();
         }
 
+        /// <summary>视频：读当前世界 RT（orbit 时用加宽 RT），可选合成 UI，再喂 MediaEncoder。</summary>
+        static void AppendVideoFrame()
+        {
+            RenderTexture source = _rtOrbit != null ? _rtOrbit : _rt;
+            if (source == null)
+                throw new System.InvalidOperationException("视频：世界 RT 未就绪（PrepareCanvas 未跑？）");
+
+            Texture2D frame = ReadVideoFrame(source);
+            int width = frame.width;
+            int height = frame.height;
+
+            if (VideoHud)
+            {
+                if (_uiCam == null || _rtUi == null)
+                    throw new System.InvalidOperationException("视频 HUD：UI 相机/RT 未就绪");
+                if (_rtUi.width != width || _rtUi.height != height)
+                    throw new System.InvalidOperationException("视频 HUD：世界 " + width + "×" + height
+                        + " 与 UI " + _rtUi.width + "×" + _rtUi.height
+                        + " 尺寸不一致（orbit 镜头不支持 HUD）");
+
+                _uiCam.Render();
+                RenderTexture.active = _rtUi;
+                var ui = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                ui.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                ui.Apply();
+                RenderTexture.active = null;
+
+                Color32[] dst = frame.GetPixels32();
+                Color32[] fg = ui.GetPixels32();
+                for (int i = 0; i < fg.Length; i++)
+                {
+                    byte a = fg[i].a;
+                    if (a == 255)
+                        dst[i] = fg[i];
+                    else if (a != 0)
+                        dst[i] = new Color32(
+                            (byte)((fg[i].r * a + dst[i].r * (255 - a)) / 255),
+                            (byte)((fg[i].g * a + dst[i].g * (255 - a)) / 255),
+                            (byte)((fg[i].b * a + dst[i].b * (255 - a)) / 255),
+                            255);
+                }
+                frame.SetPixels32(dst);
+                frame.Apply();
+                Object.DestroyImmediate(ui);
+            }
+
+            if (VideoPng)
+            {
+                Directory.CreateDirectory(VideoFramesDir);
+                File.WriteAllBytes(
+                    Path.Combine(VideoFramesDir, "frame_" + _videoFrame.ToString("D4") + ".png"),
+                    frame.EncodeToPNG());
+                _videoFrame++;
+                Object.DestroyImmediate(frame);
+                return;
+            }
+
+            EnsureVideoEncoder(width, height);
+            int fps = Mathf.Max(1, Mathf.RoundToInt(SeqFps));
+            _videoEncoder.AddFrame(frame, new MediaTime(_videoFrame, (uint)fps, 1u));
+            _videoFrame++;
+            Object.DestroyImmediate(frame);
+        }
+
+        /// <summary>视频统一 1920×1080：orbit 的加宽 RT 中心裁 16:9 后按 2× 最近邻降采样；
+        /// 其余 RT 直接读或最近邻缩放到 1080p。</summary>
+        static Texture2D ReadVideoFrame(RenderTexture source)
+        {
+            var frame = new Texture2D(ReferenceWidth, ReferenceHeight, TextureFormat.RGBA32, false);
+
+            if (source.width == ReferenceWidth && source.height == ReferenceHeight)
+            {
+                RenderTexture.active = source;
+                frame.ReadPixels(new Rect(0, 0, ReferenceWidth, ReferenceHeight), 0, 0);
+                frame.Apply();
+                RenderTexture.active = null;
+                return frame;
+            }
+
+            var full = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
+            RenderTexture.active = source;
+            full.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
+            full.Apply();
+            RenderTexture.active = null;
+
+            Color32[] src = full.GetPixels32();
+            var dst = new Color32[ReferenceWidth * ReferenceHeight];
+            int cropW = Mathf.Min(source.width, ReferenceWidth * 2);
+            int cropH = Mathf.Min(source.height, ReferenceHeight * 2);
+            int ox = (source.width - cropW) / 2;
+            int oy = (source.height - cropH) / 2;
+
+            for (int y = 0; y < ReferenceHeight; y++)
+            {
+                int sy = oy + y * cropH / ReferenceHeight;
+                int row = sy * source.width;
+                int dstRow = y * ReferenceWidth;
+                for (int x = 0; x < ReferenceWidth; x++)
+                {
+                    int sx = ox + x * cropW / ReferenceWidth;
+                    dst[dstRow + x] = src[row + sx];
+                }
+            }
+            frame.SetPixels32(dst);
+            frame.Apply();
+            Object.DestroyImmediate(full);
+            return frame;
+        }
+
+        static void EnsureVideoEncoder(int width, int height)
+        {
+            int fps = Mathf.Max(1, Mathf.RoundToInt(SeqFps));
+            if (_videoEncoder != null)
+            {
+                if (_videoWidth == width && _videoHeight == height)
+                    return;
+                _videoEncoder.Dispose();
+                _videoEncoder = null;
+            }
+
+            string dir = Path.GetDirectoryName(VideoPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            try
+            {
+                if (File.Exists(VideoPath))
+                    File.Delete(VideoPath);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[BattleHudScreenshot] 旧视频删除失败：" + e.Message);
+            }
+
+            var attrs = new VideoTrackAttributes
+            {
+                width = (uint)width,
+                height = (uint)height,
+                frameRate = new MediaRational(fps, 1),
+                includeAlpha = false,
+                bitRateMode = VideoBitrateMode.High
+            };
+            _videoEncoder = new MediaEncoder(VideoPath, attrs);
+            _videoWidth = width;
+            _videoHeight = height;
+            Debug.Log("[BattleHudScreenshot] MediaEncoder 开写：" + width + "×" + height
+                + " @ " + fps + "fps → " + VideoPath);
+        }
+
         static void Finish()
         {
             SessionState.SetBool(KeyArmed, false);
             SessionState.SetBool(KeyCanvasPrepared, false);
             EditorApplication.update -= Tick;
+            if (_videoEncoder != null)
+            {
+                _videoEncoder.Dispose();
+                _videoEncoder = null;
+            }
+            if (VideoMode)
+            {
+                Time.captureFramerate = 0;
+                Debug.Log("[BattleHudScreenshot] 视频完成：" + _videoFrame + " 帧 → " + VideoPath);
+            }
             if (_seqTex != null)
             {
                 Object.DestroyImmediate(_seqTex);
@@ -1098,6 +1422,7 @@ namespace CheckersBrawl.EditorTools
             _seqLog.Clear();
             _orbitVisibleMeters = 0f;
             _orbitDriver = null;
+            _videoTimePinned = false;
             RestoreCanvas();
             EditorApplication.isPlaying = false;
             Debug.Log("[BattleHudScreenshot] " + (_failed ? "失败" : "完成") + "，输出目录 " + OutputDir);
