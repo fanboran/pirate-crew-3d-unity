@@ -348,7 +348,7 @@ namespace CheckersBrawl.Battle
             }
 
             _arcFilter.gameObject.SetActive(true);
-            _originFilter.gameObject.SetActive(false);
+            _originFilter.gameObject.SetActive(_lastDrawLeadIn);
             bool nearSelfBlocked = _lastBlocked && Vector3.Distance(originWorld, impact) < 0.75f;
             if (_blastRingFilter != null)
                 _blastRingFilter.gameObject.SetActive(_lastBlastRadius > 0.05f && !nearSelfBlocked);
@@ -821,13 +821,55 @@ namespace CheckersBrawl.Battle
         }
 
         // ------------------------------------------------------------------
-        // 起手占位（不再在脚底画竖直虚线与大菱形，避免与选中单位堆叠）
+        // 起手垂线（角色枢轴 → 出手点的虚线引线，覆盖层，不画脚底菱形）
         // ------------------------------------------------------------------
 
         void RebuildOrigin(Vector3 handWorld)
         {
-            if (_originMesh != null)
+            if (_originMesh == null)
+                return;
+
+            if (!_lastDrawLeadIn)
+            {
                 _originMesh.Clear();
+                return;
+            }
+
+            Vector3 root = handWorld - Vector3.up * StandardThrowRules.ThrowOriginHeight;
+            PixelPoint rootPx = ToPixel(root);
+            PixelPoint handPx = ToPixel(handWorld);
+
+            _originVerts.Clear();
+            _originColors.Clear();
+            _originTris.Clear();
+
+            Color32 core = ArcColor(0f);
+            int steps = Mathf.Max(
+                Mathf.Abs(handPx.X - rootPx.X),
+                Mathf.Abs(handPx.Y - rootPx.Y));
+            if (steps > 0)
+            {
+                for (int s = 0; s < steps; s += 3)
+                {
+                    float k = (float)s / steps;
+                    int x = Mathf.RoundToInt(Mathf.Lerp(rootPx.X, handPx.X, k));
+                    int y = Mathf.RoundToInt(Mathf.Lerp(rootPx.Y, handPx.Y, k));
+                    float z = Mathf.Lerp(rootPx.Z, handPx.Z, k);
+                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x - 1, y, z, kHalo);
+                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x + 1, y, z, kHalo);
+                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x, y, z, core);
+                }
+            }
+
+            Matrix4x4 toLocal = transform.worldToLocalMatrix;
+            for (int i = 0; i < _originVerts.Count; i++)
+                _originVerts[i] = toLocal.MultiplyPoint3x4(_originVerts[i]);
+
+            _originMesh.Clear();
+            _originMesh.SetVertices(_originVerts);
+            _originMesh.SetColors(_originColors);
+            _originMesh.SetTriangles(_originTris, 0);
+            _originMesh.RecalculateBounds();
         }
 
         // ------------------------------------------------------------------
