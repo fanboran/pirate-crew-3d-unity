@@ -4,8 +4,8 @@
 #
 # 用法: bash tools/video/record_motif.sh
 #   PC3D_MOTIF_IDS=cyber-grid,autumn-torii  只录这几条
-#   PC3D_MOTIF_MOTION_FRAMES=480            默认 480（8s @60）
-#   PC3D_MOTIF_ORBIT_FRAMES=600             默认 600（10s @60）
+#   PC3D_MOTIF_MOTION_FRAMES=240            默认 240（8s @30）
+#   PC3D_MOTIF_ORBIT_FRAMES=300             默认 300（10s @30）
 #   PC3D_MOTIF_CINE=1                       只录宣传镜头 cine.mp4（帧数/参数见脚本头注释）
 set -euo pipefail
 
@@ -20,9 +20,9 @@ else
   PYTHON_BIN="python"
 fi
 OUT_ROOT="${PC3D_VIDEO_ROOT:-$ROOT/external/video/footage/raw/motif-lab}"
-FPS="${PC3D_VIDEO_FPS:-60}"
-MOTION_FRAMES="${PC3D_MOTIF_MOTION_FRAMES:-480}"
-ORBIT_FRAMES="${PC3D_MOTIF_ORBIT_FRAMES:-600}"
+FPS="${PC3D_VIDEO_FPS:-30}"
+MOTION_FRAMES="${PC3D_MOTIF_MOTION_FRAMES:-240}"
+ORBIT_FRAMES="${PC3D_MOTIF_ORBIT_FRAMES:-300}"
 TEMP_DIR="${TEMP:-${TMP:-/tmp}}"
 
 if [ ! -d "$PROJ/Assets" ]; then
@@ -104,7 +104,7 @@ verify_cine() {
 }
 
 if [ "${PC3D_MOTIF_CINE:-0}" = "1" ]; then
-  CINE_FRAMES="${PC3D_MOTIF_CINE_FRAMES:-360}"
+  CINE_FRAMES="${PC3D_MOTIF_CINE_FRAMES:-180}"
   if [ -n "${PC3D_MOTIF_IDS:-}" ]; then
     # 只校验本次点名的条目：同目录里可能还有别的时长（如旧的 6 秒素材）。
     for id in $(echo "${PC3D_MOTIF_IDS}" | tr ',;' '  '); do

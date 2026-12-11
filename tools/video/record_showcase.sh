@@ -34,9 +34,11 @@ PC3D_CINE_YAW="-14,4" PC3D_CINE_FOCUS="0,0,2,0" PC3D_CINE_HOLD=0.15 \
 bash "$ROOT/tools/video/record.sh" 1 cine 6
 
 echo "== [关卡 2/4] 巨宝石金币岛 =="
-# 回到 pan 那条 yaw 0 的构图，只保留 ±4° 小弧；机位后移 120 m，正交画面不变，
-# 只把前景巨宝石推离近裁剪面。
+# 对准北侧营地平台中心：平台台面 y≈9，平面中心 = 内容摆位点 (31.18, 29.14)，
+# 不取竞技场中心（那是平台下方的金币地面，会把平台顶到画面上缘）。
+# 机位后移 120 m，正交画面不变，只把前景巨宝石推离近裁剪面。
 PC3D_CINE_DISTANCE=120 \
+PC3D_CAPTURE_CENTER_XZ=31.18,29.14 PC3D_CAPTURE_FOCUS_Y=9 \
 PC3D_CINE_YAW="-4,4" PC3D_CINE_FOCUS="0,0,0,0" PC3D_CINE_HOLD=0.15 \
 bash "$ROOT/tools/video/record.sh" 2 cine 8
 
@@ -55,7 +57,7 @@ PC3D_MOTIF_CINE=1 \
 PC3D_MOTIF_IDS="autumn-torii,aurora-glacier" \
 PC3D_MOTIF_CINE_YAW="autumn-torii=-24,6;aurora-glacier=12,-10" \
 PC3D_MOTIF_CINE_FOCUS="autumn-torii=0,0,0.2,-0.15;aurora-glacier=0,0,0.3,0.1" \
-PC3D_MOTIF_CINE_FRAMES=360 \
+PC3D_MOTIF_CINE_FRAMES=180 \
 PC3D_MOTIF_CINE_HOLD=0.15 \
 bash "$ROOT/tools/video/record_motif.sh"
 
@@ -64,7 +66,7 @@ PC3D_MOTIF_CINE=1 \
 PC3D_MOTIF_IDS="cyber-grid,desert-sandsea,gel-bio,geothermal-ash,stained-atrium" \
 PC3D_MOTIF_CINE_YAW="cyber-grid=-18,6;desert-sandsea=8,-12;gel-bio=-14,10;geothermal-ash=-16,14;stained-atrium=-20,6" \
 PC3D_MOTIF_CINE_FOCUS="cyber-grid=0,0,0.3,0.15;desert-sandsea=-0.4,0,0.4,0.2;gel-bio=0,0,-0.2,0.15;geothermal-ash=0,0,0.3,-0.2;stained-atrium=0,0,-0.3,0.2" \
-PC3D_MOTIF_CINE_FRAMES=480 \
+PC3D_MOTIF_CINE_FRAMES=240 \
 PC3D_MOTIF_CINE_HOLD=0.15 \
 bash "$ROOT/tools/video/record_motif.sh"
 
@@ -86,10 +88,10 @@ SHOWCASE="$RAW/_cuts/showcase_long.mp4"
   "$RAW/maps/3_mech_demo/cine.mp4.frames" \
   "$RAW/motif-lab/gel-bio/cine.mp4.frames" \
   "$RAW/motif-lab/stained-atrium/cine.mp4.frames" \
-  --fps 60 --crf "$CRF" --preset slow
+  --fps 30 --crf "$CRF" --preset slow
 
 "$PYTHON_BIN" -P "$ROOT/tools/video/verify.py" "$SHOWCASE" \
-  --expected-frames 4920 --fps 60 \
+  --expected-frames 2460 --fps 30 \
   --preview "$RAW/_cuts/showcase_long_preview.jpg"
 
 if [ "$KEEP_FRAMES" != "1" ]; then

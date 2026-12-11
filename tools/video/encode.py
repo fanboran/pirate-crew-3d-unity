@@ -8,7 +8,7 @@ Unity 的 MediaEncoder 只有三档码率，会把像素边缘和抖动糊掉；
 
 用法:
     python -P tools/video/encode.py <输出.mp4> <输入...>
-        [--fps 60] [--crf 12] [--preset slow] [--pix-fmt yuv420p|yuv444p] [--tune grain]
+        [--fps 30] [--crf 12] [--preset slow] [--pix-fmt yuv420p|yuv444p] [--tune grain]
 
 输入可以是：
     - 帧目录（按文件名排序的 frame_*.png）
@@ -87,7 +87,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("output")
     ap.add_argument("inputs", nargs="+")
-    ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--crf", type=int, default=12)
     ap.add_argument("--preset", default="slow")
     ap.add_argument("--pix-fmt", default="yuv420p", choices=["yuv420p", "yuv444p"])

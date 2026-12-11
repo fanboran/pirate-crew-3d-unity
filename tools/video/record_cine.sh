@@ -51,7 +51,7 @@ PC3D_MOTIF_CINE=1 \
 PC3D_MOTIF_IDS="autumn-torii,aurora-glacier" \
 PC3D_MOTIF_CINE_YAW="autumn-torii=-24,6;aurora-glacier=12,-10" \
 PC3D_MOTIF_CINE_FOCUS="autumn-torii=0,0,0.2,-0.15;aurora-glacier=0,0,0.3,0.1" \
-PC3D_MOTIF_CINE_FRAMES=360 \
+PC3D_MOTIF_CINE_FRAMES=180 \
 PC3D_MOTIF_CINE_SIM_SECONDS=1.2 \
 PC3D_MOTIF_CINE_HOLD=0.15 \
 bash "$ROOT/tools/video/record_motif.sh"
@@ -62,9 +62,9 @@ SAMPLE="$RAW/_cuts/sample_01.mp4"
 echo "== 拼接样片 =="
 "$PYTHON_BIN" -P "$ROOT/tools/video/encode.py" "$SAMPLE" \
   "$MAP_FRAMES" "$AUTUMN_FRAMES" "$AURORA_FRAMES" \
-  --fps 60 --crf "${PC3D_VIDEO_CRF}" --preset slow
+  --fps 30 --crf "${PC3D_VIDEO_CRF}" --preset slow
 "$PYTHON_BIN" -P "$ROOT/tools/video/verify.py" "$SAMPLE" \
-  --expected-frames 1080 --fps 60 \
+  --expected-frames 540 --fps 30 \
   --preview "$RAW/_cuts/sample_01_preview.jpg"
 
 if [ "$KEEP_FRAMES" != "1" ]; then

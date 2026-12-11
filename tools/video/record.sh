@@ -5,7 +5,7 @@
 # 用法:
 #   bash tools/video/record.sh <关卡号> <镜头> [秒数]
 #   镜头: orbit | pan | pan-hud | close | close-hud | cine
-#   默认秒数: orbit 10，cine 6，其余 8；固定 60fps。
+#   默认秒数: orbit 10，cine 6，其余 8；默认 30fps（PC3D_VIDEO_FPS 可覆盖）。
 #   cine 镜头读 PC3D_CINE_YAW（起,止）、PC3D_CINE_FOCUS（dx0,dz0,dx1,dz1，相对场地中心）、
 #   PC3D_CINE_HOLD、PC3D_CINE_EASE；PC3D_CAPTURE_SLOWMO 对整条素材生效（1–4）。
 #   PC3D_VIDEO_PNG=1 走无损 PNG 序列 + 外部 x264（CRF 由 PC3D_VIDEO_CRF 控制，默认 12）；
@@ -30,7 +30,7 @@ else
   PYTHON_BIN="python"
 fi
 OUT_ROOT="${PC3D_VIDEO_ROOT:-$ROOT/external/video/footage/raw/maps}"
-FPS="${PC3D_VIDEO_FPS:-60}"
+FPS="${PC3D_VIDEO_FPS:-30}"
 TEMP_DIR="${TEMP:-${TMP:-/tmp}}"
 
 usage() {
@@ -38,7 +38,7 @@ usage() {
 用法: bash tools/video/record.sh <关卡号> <镜头> [秒数]
   关卡号: 1 cloud_walk / 2 gem_map / 3 mech_demo / 4 mech_anim
   镜头:   orbit | pan | pan-hud | close | close-hud | cine | cine-close
-  默认秒数: orbit 10，cine 6，cine-close 5，其余 8；固定 60fps
+  默认秒数: orbit 10，cine 6，cine-close 5，其余 8；默认 30fps
   cine 参数: PC3D_CINE_YAW / PC3D_CINE_FOCUS / PC3D_CINE_HOLD / PC3D_CINE_EASE
   PC3D_CINE_WIDE=1 用环拍加宽 RT 收全图（正式关卡展示用，像素 1:1）
   PC3D_CINE_DISTANCE=120 机位沿视线后移；正交画面不变，只解决前景大件近裁剪切面
