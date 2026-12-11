@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "note": "场景资产总清单（生成器 SceneAssetManifestBuilder.BuildAll；手工编辑会被覆盖）。格式为提案/待定。",
-  "assetCount": 27,
+  "assetCount": 30,
   "assets": [
     { "path": "SceneKit/Baked/Lowpoly_CloudPaleGold.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/Baked/Lowpoly_CloudWarmWhite.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
@@ -26,6 +26,9 @@
     { "path": "SceneKit/MechAnimLevel.prefab", "kind": "prefab", "origin": "generated", "source": "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
     { "path": "SceneKit/MechDemo.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/mechdemo/build_demo.py（Blender 无头）" },
     { "path": "SceneKit/MechDemoLevel.prefab", "kind": "prefab", "origin": "generated", "source": "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_demo；上游 MechDemo.fbx）" },
+    { "path": "SceneKit/MotifLab/Motif_AuroraGlacier.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MotifLab/Motif_AutumnTorii.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
+    { "path": "SceneKit/MotifLab/Motif_DesertSandsea.fbx", "kind": "fbx", "origin": "unknown", "source": "未登记" },
     { "path": "SceneKit/PosterTitleLetters.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/poster/build_title_letters.py（Blender 无头；跳/棋/乱/斗 四字，字骨包围盒在同名 .json）" },
     { "path": "SceneKit/PosterTitleLettersEn.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
     { "path": "SceneKit/Prop_BigCoin.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" },

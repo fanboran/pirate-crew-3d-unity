@@ -39,6 +39,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Lab/PosterStudio.unity
     guid: 7d2311fdb5060fa4b8a23d4108a46a49
   - enabled: 1
+    path: Assets/Scenes/Lab/MotifLab.unity
+    guid: 10e86920af6280747b5afe183df2a645
+  - enabled: 1
     path: Assets/Scenes/Pixelart/GeometryProbe.unity
     guid: aceb383991d490143bda4d5dd9f92781
   - enabled: 1
