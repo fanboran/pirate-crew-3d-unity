@@ -42,7 +42,7 @@ def main():
     stamps = {}
     txt = os.path.join(args.frames_dir, "frames.txt")
     if os.path.exists(txt):
-        for line in open(txt, encoding="utf-8"):
+        for line in open(txt, encoding="utf-8-sig"):
             parts = line.split()
             if len(parts) == 2:
                 stamps[int(parts[0])] = float(parts[1])

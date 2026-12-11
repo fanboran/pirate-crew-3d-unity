@@ -63,7 +63,7 @@ namespace CheckersBrawl.Tests
         ///   · HP —— 血量条通用缩写（HUD 布局规范有意保留，规范 §4.10 例外项）。
         /// </summary>
         static readonly string[] KeyLabelWhitelist =
-            { "ad", "ws", "wasd", "space", "shift", "hp", "a", "d", "w", "s", "p", "q", "e", "tab", "esc" };
+            { "ad", "ws", "wasd", "space", "shift", "hp", "a", "d", "w", "s", "p", "q", "e", "v", "tab", "esc" };
 
         /// <summary>文本里的英文字母 token 是否**全部**落在按键名白名单里。</summary>
         static bool AllTokensAreKeyLabels(string text)

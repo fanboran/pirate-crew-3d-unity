@@ -218,6 +218,13 @@ namespace CheckersBrawl.Battle
         /// <summary>当前焦点目标（未平滑；诊断 / PlayMode 测试读数）。</summary>
         public Vector3 GoalPosition => _goalPosition;
 
+        /// <summary>当前是否处于「远景模式」俯瞰。</summary>
+        public bool OverviewActive => _overviewMode;
+
+        bool _overviewMode;
+        bool _autoOverviewApplied;
+        float _overviewMultiplier = 1f;
+
         /// <summary>当前跟随状态（调试/测试用）。</summary>
         public CameraFollowState FollowState => _followState;
 
@@ -366,6 +373,9 @@ namespace CheckersBrawl.Battle
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Subscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
             EventBus.Subscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
+            EventBus.Subscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
+            EventBus.Subscribe(BattleEvents.OperationChanged, OnOperationChanged);
+            EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Subscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -379,6 +389,9 @@ namespace CheckersBrawl.Battle
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Unsubscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
             EventBus.Unsubscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
+            EventBus.Unsubscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
+            EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
+            EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Unsubscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -480,6 +493,17 @@ namespace CheckersBrawl.Battle
                 _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize,
                     CameraFeelRules.ApproachAlpha(orthoSmoothingPerSecond, Time.deltaTime));
 
+            float targetOverview = _overviewMode ? ComputeOverviewScale() : 1f;
+            if (!Mathf.Approximately(_overviewMultiplier, targetOverview))
+            {
+                _overviewMultiplier = Mathf.Lerp(_overviewMultiplier, targetOverview,
+                    CameraFeelRules.ApproachAlpha(orthoSmoothingPerSecond, unscaledDt));
+                if (Mathf.Abs(_overviewMultiplier - targetOverview) < 0.005f)
+                    _overviewMultiplier = targetOverview;
+            }
+            if (pixelRig != null)
+                pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
+
             float orthoSize = CameraFraming.ComposeOrthoSize(
                 _orthoSize,
                 _pushInActive, _pushInElapsed, selectionPushInDurationSeconds, selectionPushInDegrees);
@@ -497,8 +521,10 @@ namespace CheckersBrawl.Battle
         CameraFrame ComposeFrame(Vector3 position, Quaternion rotation, float orthoSize)
         {
             if (enablePixelSnap)
-                position = PixelSnapRule.SnapCameraPosition(
-                    position, rotation, PixelScaleContract.ArtPixelMeters);
+            {
+                float snapUnit = pixelRig != null ? pixelRig.UnitSize : PixelScaleContract.ArtPixelMeters;
+                position = PixelSnapRule.SnapCameraPosition(position, rotation, snapUnit);
+            }
 
             return new CameraFrame
             {
@@ -544,12 +570,14 @@ namespace CheckersBrawl.Battle
         /// </summary>
         void ApplyPanInput(in BattleIntentFrame intent, float deltaTime)
         {
-            if (Mathf.Abs(intent.PanHorizontal) < 0.01f && Mathf.Abs(intent.PanVertical) < 0.01f)
+            bool restrictWasd = interaction != null && interaction.ConsumesWasdForOperation;
+            float h = restrictWasd ? intent.ArrowPanHorizontal : intent.PanHorizontal;
+            float v = restrictWasd ? intent.ArrowPanVertical : intent.PanVertical;
+            if (Mathf.Abs(h) < 0.01f && Mathf.Abs(v) < 0.01f)
                 return;
 
-            Vector3 delta = CameraFraming.PanDelta(
-                new Vector2(intent.PanHorizontal, intent.PanVertical),
-                _yaw, panMetersPerSecond * PixelartZoom.Current, deltaTime);
+            float speed = panMetersPerSecond * PixelartZoom.Current * _overviewMultiplier;
+            Vector3 delta = CameraFraming.PanDelta(new Vector2(h, v), _yaw, speed, deltaTime);
             _goalPosition = ClampToArena(_goalPosition + delta);
         }
 
@@ -884,10 +912,69 @@ namespace CheckersBrawl.Battle
         // EventBus 回调
         // ------------------------------------------------------------------
 
+        void OnBattleStarted(BattleStartedPayload payload)
+        {
+            _overviewMode = false;
+            _autoOverviewApplied = false;
+            _overviewMultiplier = 1f;
+            if (pixelRig != null)
+                pixelRig.SetOrthoScaleMultiplier(1f);
+            EventBus.Publish(BattleEvents.CameraOverviewChanged, false);
+        }
+
+        void OnOperationChanged(OperationChangedPayload payload)
+        {
+            if (payload.Active)
+            {
+                if (InteractionRules.ShouldAutoOverview(payload.IsWeapon, payload.WeaponId) && !_overviewMode)
+                    SetOverviewMode(true, autoApplied: true);
+                else
+                    _autoOverviewApplied = false;
+            }
+            else if (_autoOverviewApplied)
+            {
+                SetOverviewMode(false, autoApplied: false);
+            }
+        }
+
+        void OnCameraOverviewToggleRequested()
+        {
+            if (interaction != null && !InteractionRules.CameraOverviewAllowed(interaction.State))
+                return;
+
+            SetOverviewMode(!_overviewMode, autoApplied: false);
+        }
+
+        void SetOverviewMode(bool enabled, bool autoApplied)
+        {
+            _overviewMode = enabled;
+            _autoOverviewApplied = enabled && autoApplied;
+            if (enabled)
+            {
+                float overviewSpan = CameraFraming.PanoramaOrthoSizeForSpan(
+                    battle != null && battle.Plan != null
+                        ? Mathf.Max(battle.Plan.WorldWidth, battle.Plan.WorldDepth)
+                        : CameraFraming.DefaultWorldSpan) * ComputeOverviewScale();
+                SetFarClipForSpan(CameraFraming.MinFarClipForOrthoSize(overviewSpan));
+            }
+            EventBus.Publish(BattleEvents.CameraOverviewChanged, _overviewMode);
+        }
+
+        float ComputeOverviewScale()
+        {
+            BattlePlan plan = battle != null ? battle.Plan : null;
+            if (plan == null)
+                return 2.2f;
+            float needHeight = Mathf.Max(plan.WorldWidth / 24f, plan.WorldDepth / 14f);
+            return Mathf.Clamp(needHeight, 2.0f, 3.2f);
+        }
+
         void OnTurnEnded(int teamNumber)
         {
-            // 只借"回合结束"这个时机清落水定焦窗口（若有残留）。
+            // 只借"回合结束"这个时机清落水定焦窗口（若有残留）与自动拉开的远景。
             _deathHoldUntilUnscaled = 0f;
+            if (_autoOverviewApplied)
+                SetOverviewMode(false, autoApplied: false);
         }
 
         void OnCameraFocusRequested(Transform target)

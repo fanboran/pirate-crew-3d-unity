@@ -132,6 +132,32 @@ namespace CheckersBrawl.Battle
         /// <summary>碰撞体引用。</summary>
         public Collider BodyCollider => bodyCollider;
 
+        /// <summary>单位碰撞体世界空间半尺寸（供确定性物理扫掠与预览障碍检测共用）。</summary>
+        public Vector3 WorldHalfExtents
+        {
+            get
+            {
+                Vector3 scale = transform.lossyScale;
+                if (bodyCollider is BoxCollider box)
+                {
+                    return new Vector3(
+                        Mathf.Max(0.05f, Mathf.Abs(box.size.x * scale.x) * 0.5f),
+                        Mathf.Max(0.05f, Mathf.Abs(box.size.y * scale.y) * 0.5f),
+                        Mathf.Max(0.05f, Mathf.Abs(box.size.z * scale.z) * 0.5f));
+                }
+                if (bodyCollider is CapsuleCollider cap)
+                {
+                    float r = Mathf.Abs(cap.radius * Mathf.Max(scale.x, scale.z));
+                    float h = Mathf.Abs(cap.height * scale.y) * 0.5f;
+                    return new Vector3(Mathf.Max(0.05f, r), Mathf.Max(0.05f, h), Mathf.Max(0.05f, r));
+                }
+                return new Vector3(
+                    LevelGeometry.PixelsToUnits(6f),
+                    LevelGeometry.UnitPivotHeight,
+                    LevelGeometry.PixelsToUnits(6f));
+            }
+        }
+
         /// <summary>生命值变化（本地事件，仅血条/UI 关心）。</summary>
         public event Action<CrewBase, int, int> HealthChanged;
 
@@ -410,7 +436,10 @@ namespace CheckersBrawl.Battle
             if (worldVelocity == Vector3.zero)
                 return;
 
-            body.AddForce(worldVelocity * body.mass, ForceMode.Impulse);
+            // 直接赋初速而非 ForceMode.Impulse 排队，避免与预览积分产生 1 物理帧起跳相位差
+            body.WakeUp();
+            body.velocity = worldVelocity;
+            _preStepVelocity = worldVelocity;
         }
 
         /// <summary>

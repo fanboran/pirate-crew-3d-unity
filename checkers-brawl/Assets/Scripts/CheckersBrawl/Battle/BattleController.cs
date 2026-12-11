@@ -94,6 +94,8 @@ namespace CheckersBrawl.Battle
         BattlePlan _plan;
         /// <summary>本局的关卡来源（计划/地形/水位/图幅都在它里面；解析只发生在 Battle/Levels）。</summary>
         LevelSource _source;
+        readonly BattlePhysicsWorld _physicsWorld = new BattlePhysicsWorld();
+        int _obstaclesSyncedFrame = -1;
         bool _spawned;
         bool _matchFinished;
         float _waterWorldY;
@@ -115,6 +117,46 @@ namespace CheckersBrawl.Battle
 
         /// <summary>瓦片地形网格（纯 C#；平坦竞技场时也非 null，只是全部 0 块）。AI 的落点/放置查询用它。</summary>
         public HeightfieldGrid Terrain { get; private set; }
+
+        /// <summary>确定性 3D 物理与射线世界（预览、实弹、瞄准拾取同源）。</summary>
+        public BattlePhysicsWorld PhysicsWorld
+        {
+            get
+            {
+                SyncPhysicsObstacles();
+                return _physicsWorld;
+            }
+        }
+
+        /// <summary>同步存活单位与常驻放置物包围盒进 <see cref="_physicsWorld"/>（每帧至多刷一次）。</summary>
+        public void SyncPhysicsObstacles(bool force = false)
+        {
+            int tick = Time.frameCount;
+            if (!force && _obstaclesSyncedFrame == tick && !Time.inFixedTimeStep)
+                return;
+            _obstaclesSyncedFrame = tick;
+
+            _physicsWorld.ClearObstacles();
+            for (int i = 0; i < _allCrews.Count; i++)
+            {
+                CrewBase crew = _allCrews[i];
+                if (crew == null || !crew.Alive)
+                    continue;
+                Vector3 center = crew.transform.position;
+                Vector3 half = crew.WorldHalfExtents;
+                _physicsWorld.AddObstacle(new PhysicsObstacle(
+                    crew.CrewId, center - half, center + half, isCrew: true));
+            }
+
+            IReadOnlyList<PersistentObjectEntry> persistent = PersistentObjects.All;
+            for (int i = 0; i < persistent.Count; i++)
+            {
+                PersistentObjectEntry p = persistent[i];
+                // 常驻物 Id 用负值映射，与 CrewId(>=0) 不撞号
+                _physicsWorld.AddObstacle(new PhysicsObstacle(
+                    -1 - p.Id, p.Position - p.HalfExtents, p.Position + p.HalfExtents, isCrew: false));
+            }
+        }
 
         /// <summary>全部角色。</summary>
         public IReadOnlyList<CrewBase> AllCrews => _allCrews;
@@ -263,6 +305,7 @@ namespace CheckersBrawl.Battle
             _plan = _source.Plan;
             Terrain = _source.Terrain;
             _waterWorldY = _source.WaterWorldY;
+            _physicsWorld.Configure(Terrain, _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
 
             _teams[0] = new BattleTeam(1, aiControlled: false);
             _teams[1] = new BattleTeam(2, aiControlled: team1IsAi);

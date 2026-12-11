@@ -60,42 +60,36 @@ namespace CheckersBrawl.EditorTools
         public const float PipSize = 6f;
         public const float PipGap = 2f;
 
-        /// <summary>回合徽章中心**距屏顶**的像素：小地图窗顶距屏顶 4 + 初始高 102 + 10 格缝 → 116；
-        /// 小地图按关卡变高时由 <c>BattleHud.ShiftTopBand</c> 运行时整体下移。
-        /// 回合提示盘接其下 2 格。</summary>
-        public const float TurnBadgeFromTop = 116f;
+        /// <summary>小地图正下方紧贴的等宽纯色回合指示条（高 8 与队血条同款，无文字）。</summary>
+        public const float TurnBarGap = 2f;
+        public const float BadgeHeight = 8f;
 
-        /// <summary>回合徽章 = theme button_selected 金面钮（16×16 = 该件原生高 4+6+6，1:1 无拉伸；
-        /// 数字 Tiny 8px 落在金面字区内——12 格档数字压描边穿模，故用 Tiny）。</summary>
-        public const float BadgeSize = 16f;
+        /// <summary>底部右侧相机图标按钮（「居中」「远景」）：右下角竖排。</summary>
+        public const float BottomCameraButtonsFromRight = Safe;
+        public const float BottomCameraButtonsFromBottom = Safe;
+        public const float BottomCameraButtonsGap = 2f;
+        public const float BottomCameraButtonWidth = IconButtonWidth;
+        public const float IconButtonWidth = 24f;
 
-        /// <summary>状态指示钮（交互操作契约 §G4，"我到底是哪个状态"）：
-        /// 蓝队血条/pips 正下方右对齐的按钮皮指示件——自由镜头 = 常态灰面，选中/操作中/执行中 =
-        /// 金面 sticky。宽按标签自适应（builder 内 FitToLabel），高 20 = HudButtonHeight；
-        /// 距屏顶 34 = 顶带 8 + 血条 8 + 缝 6 + pips 6 + 缝 6。</summary>
-        /// <summary>状态指示钮右缘距屏幕中轴 = TeamBarFromCenter + TeamBarBaseWidth（对齐
-        /// 基准宽右缘；血条本体按人数分段伸缩，不跟随条长）。</summary>
-        public const float StateIndicatorFromCenterX = TeamBarFromCenter + TeamBarBaseWidth;
-        public const float StateIndicatorFromTop = 34f;
-        public const float StateIndicatorHeight = 20f;
+        /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，图标+8格渐变读数槽）。
+        /// 宽 196 = 边框 6 + 内容区 184 + 边框 6；
+        /// 高 70 = 内容顶 23 + 首行(8格条/图标) 16 + 缝 4 + 末行(副参数/确认取消钮) 20 + 底边 6 + 1 余。</summary>
+        public const float OperationPanelWidth = 196f;
+        public const float OperationPanelHeight = 70f;
+        public const int OperationGaugeSegments = 8;
+        public const float OperationGaugeSegWidth = 10f;
+        public const float OperationGaugeSegHeight = 10f;
+        public const float OperationGaugeSegGap = 2f;
+        public const float OperationIconSize = 16f;
 
-        /// <summary>「居中」按钮与状态指示钮的间隙（同一条顶锚带、右缘对齐状态钮左缘）。</summary>
-        public const float CenterButtonGap = 2f;
+        /// <summary>操作读数行高。</summary>
+        public const float OperationReadoutRowHeight = 16f;
 
-        /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，见 UI 设计语言 §5.4）。
-        /// 宽 210 = 边框 6 + 读数区 198 + 边框 6（读数标签/值放宽，修 180 档「方向」二字贴边）；
-        /// 高 64 = 内容顶 23 + 读数行 12 + 缝 2 + 按钮行 20 + 底边 6 + 1 余。</summary>
-        public const float OperationPanelWidth = 210f;
-        public const float OperationPanelHeight = 64f;
-
-        /// <summary>操作读数行高（12 号字一行的 Hud 档）。</summary>
-        public const float OperationReadoutRowHeight = 12f;
-
-        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**右下角贴边**的无底悬浮字——
-        /// 静态两行常驻（「左键选中 / 投掷 · 右键旋转」「中键平移 · 滚轮缩放」），
+        /// <summary>操作提示裸字（交互操作契约 §G2）：屏幕**右下角**靠相机竖排钮左侧的无底悬浮字——
+        /// 静态两行常驻（「左键选中 / 投掷 · 右键旋转」「WASD/中键平移 · 滚轮缩放」），
         /// 新玩家基础操作引导，不随交互状态刷新。宽按最宽行 + 余量，右对齐；
         /// 高容两行（12 号字 × 2 + 余量）。</summary>
-        public const float SideHintFromRight = Safe;
+        public const float SideHintFromRight = Safe + BottomCameraButtonWidth + 4f;
         public const float SideHintWidth = 168f;
         public const float SideHintHeight = 26f;
 

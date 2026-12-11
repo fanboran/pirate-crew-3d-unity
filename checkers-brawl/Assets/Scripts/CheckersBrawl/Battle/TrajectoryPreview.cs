@@ -39,6 +39,7 @@ namespace CheckersBrawl.Battle
     /// <see cref="StandardThrowRules"/> 取**与执行同源**的值传入；本类不自算任何弹道参数。
     /// 视觉下移到根部只画“根部→出手点”的引线，不改采样起点、不改落点。
     /// </summary>
+    [DefaultExecutionOrder(50)]
     public sealed class TrajectoryPreview : MonoBehaviour
     {
         /// <summary>落点标记的抬高（米，防与地面 z-fight）。</summary>
@@ -118,8 +119,29 @@ namespace CheckersBrawl.Battle
         Color32[] _colors;
         int[] _triangles;
 
+        /// <summary>弹道预测与预览指示的完整选项（纯数据）。</summary>
+        public struct PreviewOptions
+        {
+            public BattlePhysicsWorld PhysicsWorld;
+            public Vector3 HalfExtents;
+            public float GravityY;
+            public bool StopOnContact;
+            public float Friction;
+            public float Bounce;
+            public int MaxBounces;
+            public int IgnoreObstacleId;
+            public float BlastRadiusMeters;
+            public bool Clamped;
+            public bool BlockedByObstacle;
+            public bool DrawOriginLeadIn;
+            public Color? RingColorOverride;
+        }
+
         Mesh _originMesh;
         MeshFilter _originFilter;
+        Mesh _blastRingMesh;
+        MeshFilter _blastRingFilter;
+        Material _blastRingMaterial;
 
         Transform[] _pulses;
         Material _pulseMaterial;
@@ -150,6 +172,12 @@ namespace CheckersBrawl.Battle
         bool _visible;
         Vector3 _lastImpact;
         bool _hasImpact;
+        BallisticHit _lastHit;
+        float _lastBlastRadius;
+        bool _lastClamped;
+        bool _lastBlocked;
+        bool _lastDrawLeadIn = true;
+        Color? _lastRingColorOverride;
 
         // 重建时的相机基（光栅化与方块落点共用）
         Vector3 _camPos;
@@ -164,22 +192,33 @@ namespace CheckersBrawl.Battle
         Vector3 _sigVelocity;
         Vector3 _sigCamPos;
         Quaternion _sigCamRot;
+        float _sigUnit;
+        float _sigBlastRadius;
+        bool _sigDrawLeadIn;
+        bool _sigClamped;
+        bool _sigBlocked;
+        BallisticHitKind _sigHitKind;
+        Color? _sigRingColorOverride;
         HeightfieldGrid _sigTerrain;
 
         HeightfieldGrid _samplerTerrain;
-        System.Func<float, float, float> _groundSampler;
+        BattlePhysicsWorld _fallbackWorld;
 
-        static readonly Color32 kCoreNear = new Color32(0xFF, 0xF6, 0xD8, 0xF5);
-        static readonly Color32 kCoreMid = new Color32(0xFF, 0xD7, 0x6A, 0xEC);
-        static readonly Color32 kCoreFar = new Color32(0xE0, 0x95, 0x2A, 0xE0);
-        static readonly Color32 kTick = new Color32(0x4A, 0x34, 0x10, 0xE6);
-        // 暗色晕边：暖金弧线压浅色岛面/甲板时靠它读轮廓，和 PostLine 的 1 px 描边同一语汇。
-        static readonly Color32 kHalo = new Color32(0x1A, 0x12, 0x08, 0x9A);
-        static readonly Color32 kAnchor = new Color32(0xFF, 0xF3, 0xC4, 0xE6);
-        static readonly Color32 kAnchorDim = new Color32(0xFF, 0xD3, 0x6A, 0x8C);
-        static readonly Color32 kPulse = new Color32(0xFF, 0xFF, 0xFF, 0xF5);
-        static readonly Color32 kReticle = new Color32(0xFF, 0xC2, 0x4A, 0xF2);
-        static readonly Color32 kReticleBright = new Color32(0xFF, 0xF6, 0xD8, 0xFF);
+        // 高可读像素珠配色（全不依赖白底冲淡，外圈统一 1 px 深墨衬底）
+        static readonly Color32 kHalo = new Color32(0x14, 0x10, 0x1A, 0xEC);
+        static readonly Color32 kCoreGold = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
+        static readonly Color32 kCoreGoldTip = new Color32(0xFF, 0x9F, 0x1C, 0xFF);
+        static readonly Color32 kCoreClampedRed = new Color32(0xFF, 0x3B, 0x30, 0xFF);
+        static readonly Color32 kCoreBlockedOrange = new Color32(0xFF, 0x8A, 0x24, 0xFF);
+        static readonly Color32 kCoreWaterCyan = new Color32(0x38, 0xCF, 0xFF, 0xFF);
+        static readonly Color32 kPulse = new Color32(0xFF, 0xFF, 0xFF, 0xFF);
+        static readonly Color32 kReticle = new Color32(0xFF, 0xFF, 0xFF, 0xFF);
+        static readonly Color32 kReticleBright = new Color32(0xFF, 0xFF, 0xFF, 0xFF);
+
+        static readonly Color TintGold = new Color(1.00f, 0.82f, 0.25f, 1.00f);
+        static readonly Color TintClampedRed = new Color(1.00f, 0.23f, 0.19f, 1.00f);
+        static readonly Color TintBlockedOrange = new Color(1.00f, 0.54f, 0.14f, 1.00f);
+        static readonly Color TintWaterCyan = new Color(0.22f, 0.81f, 1.00f, 1.00f);
 
         void Awake()
         {
@@ -188,76 +227,149 @@ namespace CheckersBrawl.Battle
             if (legacyLine != null)
                 legacyLine.enabled = false;   // 遗留的连续细线：直接禁用（现役预览不用它）
 
-            _camera = Camera.main;
+            ResolveCamera();
             EnsureVisuals();
         }
 
-        /// <summary>
-        /// 刷新轨迹。初速/重力与执行路径同源（<see cref="StandardThrowRules"/>，由调用方传入）——
-        /// 「预览 = 实弹」的换算不在本类内发生第二次。
-        /// 注意：<paramref name="originWorld"/> 仍是**实际出手点**（手部），视觉下移到根部
-        /// 只体现在“根部锚点 + 虚线引线”，采样/落点分毫不动。
-        /// </summary>
-        /// <param name="originWorld">投掷起点（= 单位枢轴 + ThrowOriginHeight）。</param>
-        /// <param name="velocity">完整初速向量（米制）。</param>
-        /// <param name="terrain">本局地形（<see cref="BattleController.Terrain"/>）；null = 平地口径。</param>
+        /// <summary>兼容简化入口：按默认炸弹半径与高度场刷新轨迹预览。</summary>
         public void Show(Vector3 originWorld, Vector3 velocity, HeightfieldGrid terrain = null)
         {
-            bool landed = ThrowTrajectory.TryPredictUntilImpact(
-                originWorld, velocity, StandardThrowRules.LaunchGravityY,
-                _samples, out int count, out Vector3 impact,
-                groundSampler: ResolveGroundSampler(terrain));
+            BattlePhysicsWorld world = ResolveFallbackWorld(terrain);
+            Show(originWorld, velocity, new PreviewOptions
+            {
+                PhysicsWorld = world,
+                HalfExtents = Vector3.one * LevelGeometry.PixelsToUnits(Combat.StandardBombRules.HalfSizePixels),
+                GravityY = StandardThrowRules.LaunchGravityY,
+                StopOnContact = true,
+                Friction = Combat.ProjectileContactRules.DefaultFriction,
+                Bounce = Combat.ProjectileContactRules.DefaultBounce,
+                MaxBounces = 0,
+                IgnoreObstacleId = int.MinValue,
+                BlastRadiusMeters = 0f,
+                Clamped = false,
+                BlockedByObstacle = false,
+                DrawOriginLeadIn = true,
+            });
+        }
+
+        /// <summary>
+        /// 完整确定性预览入口：使用与实弹同一 <see cref="BattlePhysicsWorld"/>、碰撞半尺寸、
+        /// 超距夹取标红与地面杀伤范围圈。返回仿真命中结果与飞行时长供 HUD 显示。
+        /// </summary>
+        public BallisticHit Show(
+            Vector3 originWorld, Vector3 velocity, in PreviewOptions options, out float flightSeconds)
+        {
+            flightSeconds = 0f;
+            bool landed = ThrowTrajectory.Simulate(
+                options.PhysicsWorld,
+                originWorld,
+                velocity,
+                options.HalfExtents,
+                options.GravityY,
+                options.StopOnContact,
+                options.Friction,
+                options.Bounce,
+                options.MaxBounces,
+                options.IgnoreObstacleId,
+                _samples,
+                out int count,
+                out BallisticHit hit,
+                out flightSeconds);
 
             // 兜底步数内不穿地（理论不可达的极端平射）：整条隐藏，不出半截线。
-            if (!landed || count < 2)
+            if (!landed || count < 1)
             {
                 HideVisuals();
-                return;
+                return BallisticHit.None;
             }
 
             Camera cam = ResolveCamera();
             if (cam == null)
             {
                 HideVisuals();
-                return;
+                return BallisticHit.None;
             }
+
+            EnsureVisuals();
+            if (_arcFilter == null)
+            {
+                HideVisuals();
+                return BallisticHit.None;
+            }
+
+            Vector3 impact = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
             _sampleCount = count;
             _visible = true;
             _lastImpact = impact;
             _hasImpact = true;
+            _lastHit = hit;
+            _lastBlastRadius = Mathf.Max(0f, options.BlastRadiusMeters);
+            _lastClamped = options.Clamped;
+            _lastBlocked = options.BlockedByObstacle;
+            _lastDrawLeadIn = options.DrawOriginLeadIn;
+            _lastRingColorOverride = options.RingColorOverride;
+
+            HeightfieldGrid terrain = options.PhysicsWorld != null ? options.PhysicsWorld.Terrain : null;
+            float unitNow = ScreenArtPixelWorldSize();
 
             bool dirty = !_hasSignature
                 || _sigOrigin != originWorld
                 || _sigVelocity != velocity
                 || !ReferenceEquals(_sigTerrain, terrain)
                 || _sigCamPos != cam.transform.position
-                || _sigCamRot != cam.transform.rotation;
+                || _sigCamRot != cam.transform.rotation
+                || !Mathf.Approximately(_sigUnit, unitNow)
+                || !Mathf.Approximately(_sigBlastRadius, _lastBlastRadius)
+                || _sigDrawLeadIn != _lastDrawLeadIn
+                || _sigClamped != _lastClamped
+                || _sigBlocked != _lastBlocked
+                || _sigHitKind != _lastHit.Kind
+                || _sigRingColorOverride != _lastRingColorOverride;
 
             if (dirty)
             {
                 CacheCamera(cam);
                 RebuildArc(originWorld, count);
                 RebuildOrigin(originWorld);
+                RebuildBlastRing(impact, _lastBlastRadius, terrain);
                 _sigOrigin = originWorld;
                 _sigVelocity = velocity;
                 _sigTerrain = terrain;
                 _sigCamPos = cam.transform.position;
                 _sigCamRot = cam.transform.rotation;
+                _sigUnit = _unit;
+                _sigBlastRadius = _lastBlastRadius;
+                _sigDrawLeadIn = _lastDrawLeadIn;
+                _sigClamped = _lastClamped;
+                _sigBlocked = _lastBlocked;
+                _sigHitKind = _lastHit.Kind;
+                _sigRingColorOverride = _lastRingColorOverride;
                 _hasSignature = true;
             }
 
             _arcFilter.gameObject.SetActive(true);
-            _originFilter.gameObject.SetActive(true);
+            _originFilter.gameObject.SetActive(false);
+            bool nearSelfBlocked = _lastBlocked && Vector3.Distance(originWorld, impact) < 0.75f;
+            if (_blastRingFilter != null)
+                _blastRingFilter.gameObject.SetActive(_lastBlastRadius > 0.05f && !nearSelfBlocked);
 
             if (showImpactMarker)
                 PlaceReticle(impact, cam);
             else if (_reticle != null)
                 _reticle.gameObject.SetActive(false);
 
+            ApplyIndicatorTint();
+
             for (int i = 0; i < _pulses.Length; i++)
                 _pulses[i].gameObject.SetActive(true);
 
             Animate(Time.time);
+            return hit;
+        }
+
+        public BallisticHit Show(Vector3 originWorld, Vector3 velocity, in PreviewOptions options)
+        {
+            return Show(originWorld, velocity, options, out _);
         }
 
         /// <summary>隐藏轨迹。</summary>
@@ -277,6 +389,8 @@ namespace CheckersBrawl.Battle
                 _arcFilter.gameObject.SetActive(false);
             if (_originFilter != null)
                 _originFilter.gameObject.SetActive(false);
+            if (_blastRingFilter != null)
+                _blastRingFilter.gameObject.SetActive(false);
             if (_reticle != null)
                 _reticle.gameObject.SetActive(false);
             if (_pulses != null)
@@ -304,6 +418,8 @@ namespace CheckersBrawl.Battle
                 DestroyRuntimeObject(_arcFilter.gameObject);
             if (_originFilter != null)
                 DestroyRuntimeObject(_originFilter.gameObject);
+            if (_blastRingFilter != null)
+                DestroyRuntimeObject(_blastRingFilter.gameObject);
             if (_pulses != null)
             {
                 for (int i = 0; i < _pulses.Length; i++)
@@ -317,12 +433,14 @@ namespace CheckersBrawl.Battle
 
             DestroyRuntimeObject(_arcMesh);
             DestroyRuntimeObject(_originMesh);
+            DestroyRuntimeObject(_blastRingMesh);
             DestroyRuntimeObject(_pulseMesh);
             DestroyRuntimeObject(_ringMeshA);
             DestroyRuntimeObject(_ringMeshB);
             DestroyRuntimeObject(_bracketMesh);
             DestroyRuntimeObject(_arcMaterial);
             DestroyRuntimeObject(_originMaterial);
+            DestroyRuntimeObject(_blastRingMaterial);
             DestroyRuntimeObject(_pulseMaterial);
             DestroyRuntimeObject(_ringMaterial);
             DestroyRuntimeObject(_bracketMaterial);
@@ -348,11 +466,12 @@ namespace CheckersBrawl.Battle
         Camera ResolveCamera()
         {
             if (_camera == null)
-            {
                 _camera = Camera.main;
-                _pixelRig = _camera != null
-                    ? _camera.GetComponent<Rendering.Pixelart.PixelartCameraRig>()
-                    : null;
+            if (_pixelRig == null)
+            {
+                _pixelRig = Rendering.RenderGlobals.ActiveRig != null
+                    ? Rendering.RenderGlobals.ActiveRig
+                    : (_camera != null ? _camera.GetComponent<Rendering.Pixelart.PixelartCameraRig>() : null);
             }
             return _camera;
         }
@@ -362,37 +481,44 @@ namespace CheckersBrawl.Battle
         /// 水格由 <see cref="HeightfieldGrid.SurfaceWorldYAtWorld"/> 返回
         /// <see cref="HeightfieldGrid.WaterVoidY"/>，预览据此表现落水。
         /// </summary>
-        System.Func<float, float, float> ResolveGroundSampler(HeightfieldGrid terrain)
+        BattlePhysicsWorld ResolveFallbackWorld(HeightfieldGrid terrain)
         {
             if (terrain == null)
                 return null;
-
-            if (!ReferenceEquals(_samplerTerrain, terrain))
+            if (_fallbackWorld == null || !ReferenceEquals(_samplerTerrain, terrain))
             {
                 _samplerTerrain = terrain;
-                _groundSampler = terrain.SurfaceWorldYAtWorld;
+                _fallbackWorld = _fallbackWorld ?? new BattlePhysicsWorld();
+                _fallbackWorld.Configure(
+                    terrain,
+                    LevelGeometry.WaterSurfaceY,
+                    terrain.WidthCells * LevelGeometry.SampleCellSize,
+                    terrain.DepthCells * LevelGeometry.SampleCellSize);
             }
-            return _groundSampler;
+            return _fallbackWorld;
         }
 
         void LateUpdate()
         {
-            if (!_visible || _sampleCount < 2)
+            if (!_visible || _sampleCount < 1)
                 return;
 
             Camera cam = ResolveCamera();
             if (cam == null)
                 return;
 
-            // 相机在 Show 之后才被相机驱动摆位（抓图脚本/后续震屏）时，像素格必须按新相机重建，
-            // 否则 1px 方块会对不上屏幕像素格。
-            if (_sigCamPos != cam.transform.position || _sigCamRot != cam.transform.rotation)
+            float unitNow = ScreenArtPixelWorldSize();
+            if (_sigCamPos != cam.transform.position
+                || _sigCamRot != cam.transform.rotation
+                || !Mathf.Approximately(_sigUnit, unitNow))
             {
                 CacheCamera(cam);
                 RebuildArc(_sigOrigin, _sampleCount);
                 RebuildOrigin(_sigOrigin);
+                RebuildBlastRing(_lastImpact, _lastBlastRadius, _sigTerrain);
                 _sigCamPos = cam.transform.position;
                 _sigCamRot = cam.transform.rotation;
+                _sigUnit = _unit;
                 if (showImpactMarker && _hasImpact)
                     PlaceReticle(_lastImpact, cam);
             }
@@ -415,12 +541,15 @@ namespace CheckersBrawl.Battle
             if (_pulses != null)
             {
                 int n = Mathf.Max(1, pulseCount);
+                float pulseScale = _unit / PixelScaleContract.ArtPixelMeters;
+                Vector3 pulseScaleVec = new Vector3(pulseScale, pulseScale, 1f);
                 for (int i = 0; i < _pulses.Length; i++)
                 {
                     float t = Mathf.Repeat(time * pulseTravelsPerSecond + (float)i / n, 1f);
                     Vector3 p = SnapToPixelGrid(SampleAt(t));
                     _pulses[i].position = p;
                     _pulses[i].rotation = cam.transform.rotation;
+                    _pulses[i].localScale = pulseScaleVec;
                 }
                 if (_pulseMaterial != null)
                 {
@@ -429,14 +558,13 @@ namespace CheckersBrawl.Battle
                 }
             }
 
-            // 准星：两帧虚线环交替（像素域的“走马灯”，不做平滑旋转/缩放）。
+            // 准星：紧凑十字准星 + 深墨底衬（无杂乱双圈）。
             if (_reticle != null && _reticle.gameObject.activeSelf)
             {
-                bool frameA = (Mathf.FloorToInt(time * 7f) & 1) == 0;
-                if (_ringA != null && _ringA.gameObject.activeSelf != frameA)
-                    _ringA.gameObject.SetActive(frameA);
-                if (_ringB != null && _ringB.gameObject.activeSelf != !frameA)
-                    _ringB.gameObject.SetActive(!frameA);
+                if (_ringA != null && !_ringA.gameObject.activeSelf)
+                    _ringA.gameObject.SetActive(true);
+                if (_ringB != null && _ringB.gameObject.activeSelf)
+                    _ringB.gameObject.SetActive(false);
             }
         }
 
@@ -454,26 +582,30 @@ namespace CheckersBrawl.Battle
         // 相机平面像素网格
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// 恒定屏幕比例尺：1 个屏幕艺术像素在当前视野与滚轮缩放下的世界米数。
+        /// 无论切换远景（_orthoScaleMultiplier）还是滚轮缩放（PixelartZoom），
+        /// 抛物线珠串、脉冲与准星在屏幕上的像素粗细与大小保持恒定。
+        /// </summary>
+        float ScreenArtPixelWorldSize()
+        {
+            float baseUnit = _pixelRig != null
+                ? _pixelRig.UnitSize
+                : (_camera != null && _camera.orthographic
+                    ? (_camera.orthographicSize * 2f) / Mathf.Max(1f, PixelScaleContract.ReferenceCanvasHeight)
+                    : PixelScaleContract.ArtPixelMeters);
+            float zoom = Mathf.Max(1f, PixelartZoom.Current);
+            return baseUnit / zoom;
+        }
+
         void CacheCamera(Camera cam)
         {
             Transform t = cam.transform;
             _camRight = t.right;
             _camUp = t.up;
             _camForward = t.forward;
-            // 【像素相位锚】格网原点/粒度取自像素管线的已吸附取景相位（rig 口径），
-            // 不用未吸附的相机位——场景像素由渲染侧按吸附后的取景量化，锚在相机位上
-            // 会让叠加件与场景像素格相位差最多半个艺术像素（相机平滑平移时错位/跳格）。
-            // 无 rig（试点/测试场景）回落默认口径。
-            if (_pixelRig != null)
-            {
-                _camPos = _pixelRig.SnappedViewOrigin;
-                _unit = _pixelRig.UnitSize;
-            }
-            else
-            {
-                _camPos = t.position;
-                _unit = PixelScaleContract.ArtPixelMeters;
-            }
+            _unit = ScreenArtPixelWorldSize();
+            _camPos = _pixelRig != null ? _pixelRig.SnappedViewOrigin : t.position;
         }
 
         PixelPoint ToPixel(Vector3 world)
@@ -515,94 +647,77 @@ namespace CheckersBrawl.Battle
         }
 
         // ------------------------------------------------------------------
-        // 光带光栅化（全部格子 = 1 艺术像素）
+        // 像素珠串抛物线（2×2 饱和核心 + 1 px 深墨外边，浅白/深水背景均一眼可读）
         // ------------------------------------------------------------------
 
         void RebuildArc(Vector3 originWorld, int count)
         {
             _cells.Clear();
 
-            float sinceTick = 0f;
+            float arcAccum = 0f;
+            float nextBeadAt = 0f;
+            if (count > 0)
+                RasterizeBeadSegment(originWorld, _samples[0], 0f, count > 1 ? 1f / count : 1f, ref arcAccum, ref nextBeadAt);
             for (int i = 0; i < count - 1; i++)
             {
-                float ta = (float)i / (count - 1);
-                float tb = (float)(i + 1) / (count - 1);
-                RasterizeArcSegment(_samples[i], _samples[i + 1], ta, tb, ref sinceTick);
+                float ta = (float)(i + 1) / count;
+                float tb = (float)(i + 2) / count;
+                RasterizeBeadSegment(_samples[i], _samples[i + 1], ta, tb, ref arcAccum, ref nextBeadAt);
             }
 
             BuildArcMesh();
         }
 
-        void RasterizeArcSegment(Vector3 a, Vector3 b, float ta, float tb, ref float sinceTick)
+        void RasterizeBeadSegment(Vector3 a, Vector3 b, float ta, float tb, ref float arcAccum, ref float nextBeadAt)
         {
             PixelPoint p0 = ToPixel(a);
             PixelPoint p1 = ToPixel(b);
 
-            int dx = p1.X - p0.X;
-            int dy = p1.Y - p0.Y;
-            int steps = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
-            if (steps <= 0)
-            {
-                AddArcCell(p0.X, p0.Y, p0.Z, ta);
-                sinceTick += 1f;
+            float dx = p1.X - p0.X;
+            float dy = p1.Y - p0.Y;
+            float segLen = Mathf.Sqrt(dx * dx + dy * dy);
+            const float BeadIntervalPx = 4.5f;
+
+            if (segLen < 0.5f)
                 return;
-            }
 
-            float length = Mathf.Sqrt((float)dx * dx + (float)dy * dy);
-            float stepLength = length / steps;
-            float dirX = dx / length;
-            float dirY = dy / length;
-
+            int steps = Mathf.Max(1, Mathf.CeilToInt(segLen));
+            float stepLen = segLen / steps;
             for (int s = 0; s <= steps; s++)
             {
-                float k = (float)s / steps;
-                int x = Mathf.RoundToInt(Mathf.Lerp(p0.X, p1.X, k));
-                int y = Mathf.RoundToInt(Mathf.Lerp(p0.Y, p1.Y, k));
-                float z = Mathf.Lerp(p0.Z, p1.Z, k);
-                float t = Mathf.Lerp(ta, tb, k);
-
-                AddArcCell(x, y, z, t);
-
-                sinceTick += stepLength;
-                if (sinceTick >= tickEveryPixels && s > 0 && s < steps)
+                float dist = arcAccum + s * stepLen;
+                if (dist + 0.01f >= nextBeadAt)
                 {
-                    sinceTick = 0f;
-                    AddTick(x, y, z, dirX, dirY);
+                    float k = (float)s / steps;
+                    int x = Mathf.RoundToInt(Mathf.Lerp(p0.X, p1.X, k));
+                    int y = Mathf.RoundToInt(Mathf.Lerp(p0.Y, p1.Y, k));
+                    float z = Mathf.Lerp(p0.Z, p1.Z, k);
+                    float t = Mathf.Lerp(ta, tb, k);
+                    AddArcBead(x, y, z, t);
+                    nextBeadAt = dist + BeadIntervalPx;
                 }
             }
+            arcAccum += segLen;
         }
 
-        void AddArcCell(int x, int y, float z, float t)
+        void AddArcBead(int x, int y, float z, float t)
         {
             Color32 core = ArcColor(t);
-            AddCell(x, y, z, core, PriorityCore);
-
-            Color32 halo = kHalo;
-            for (int h = 1; h <= railHaloPixels; h++)
+            for (int ox = 0; ox <= 1; ox++)
             {
-                for (int ox = -h; ox <= h; ox++)
-                {
-                    for (int oy = -h; oy <= h; oy++)
-                    {
-                        if (Mathf.Max(Mathf.Abs(ox), Mathf.Abs(oy)) != h)
-                            continue;
-                        AddCell(x + ox, y + oy, z, halo, PriorityHalo);
-                    }
-                }
+                for (int oy = 0; oy <= 1; oy++)
+                    AddCell(x + ox, y + oy, z, core, PriorityCore);
             }
-        }
 
-        void AddTick(int x, int y, float z, float dirX, float dirY)
-        {
-            // 像素空间的垂直方向（-dy, dx），横向铺 1×3 px；斜向时自然是阶梯像素。
-            float px = -dirY;
-            float py = dirX;
-            int half = Mathf.Max(1, tickLengthPixels / 2);
-            for (int q = -half; q <= half; q++)
+            for (int ox = -1; ox <= 2; ox++)
             {
-                int tx = Mathf.RoundToInt(x + px * q);
-                int ty = Mathf.RoundToInt(y + py * q);
-                AddCell(tx, ty, z, kTick, PriorityTick);
+                for (int oy = -1; oy <= 2; oy++)
+                {
+                    bool corner = (ox == -1 || ox == 2) && (oy == -1 || oy == 2);
+                    if (corner)
+                        continue;
+                    AddCell(x + ox, y + oy, z, kHalo, PriorityHalo);
+                }
             }
         }
 
@@ -628,13 +743,17 @@ namespace CheckersBrawl.Battle
             };
         }
 
-        static Color32 ArcColor(float t)
+        Color32 ArcColor(float t)
         {
-            if (t < 1f / 3f)
-                return kCoreNear;
-            if (t < 2f / 3f)
-                return kCoreMid;
-            return kCoreFar;
+            if (_lastClamped)
+                return kCoreClampedRed;
+            if (_lastBlocked)
+                return kCoreBlockedOrange;
+            if (_lastHit.Kind == BallisticHitKind.Water)
+                return kCoreWaterCyan;
+            if (_lastRingColorOverride.HasValue)
+                return _lastRingColorOverride.Value;
+            return t < 0.65f ? kCoreGold : kCoreGoldTip;
         }
 
         void BuildArcMesh()
@@ -702,59 +821,121 @@ namespace CheckersBrawl.Battle
         }
 
         // ------------------------------------------------------------------
-        // 起手：根部锚点 + 根部→出手点虚线引线（覆盖层，不被角色挡住）
+        // 起手占位（不再在脚底画竖直虚线与大菱形，避免与选中单位堆叠）
         // ------------------------------------------------------------------
 
         void RebuildOrigin(Vector3 handWorld)
         {
-            // 视觉根部 = 角色枢轴（StandardThrowRules.ThrowOrigin 的逆运算）；
-            // 只影响视觉，实际弹道起点仍是 handWorld。
-            Vector3 root = handWorld - Vector3.up * StandardThrowRules.ThrowOriginHeight;
-            PixelPoint rootPx = ToPixel(root);
-            PixelPoint handPx = ToPixel(handWorld);
+            if (_originMesh != null)
+                _originMesh.Clear();
+        }
 
-            // 复用缓冲（grow-only）：瞄准与相机平滑期逐帧进这里，不能每次 new（热路径零 GC）。
-            _originVerts.Clear();
-            _originColors.Clear();
-            _originTris.Clear();
+        // ------------------------------------------------------------------
+        // 落点贴地像素范围环（爆炸杀伤圈 / 跳跃着陆脚圈）
+        // ------------------------------------------------------------------
 
-            // 根部 5×5 菱形锚点（|dx|+|dy| == 2）。
-            for (int dx = -2; dx <= 2; dx++)
+        void RebuildBlastRing(Vector3 impact, float radiusMeters, HeightfieldGrid terrain)
+        {
+            if (_blastRingMesh == null)
+                return;
+
+            _blastRingMesh.Clear();
+            if (radiusMeters <= 0.05f)
+                return;
+
+            _cells.Clear();
+            const int Segments = 64;
+            Vector3 prev = SampleRingPoint(impact, radiusMeters, 0f, terrain);
+
+            for (int i = 1; i <= Segments; i++)
             {
-                for (int dy = -2; dy <= 2; dy++)
-                {
-                    if (Mathf.Abs(dx) + Mathf.Abs(dy) == 2)
-                        AddPixelCellQuad(_originVerts, _originColors, _originTris, rootPx.X + dx, rootPx.Y + dy, rootPx.Z, kAnchor);
-                }
+                float angle = (float)i / Segments * (Mathf.PI * 2f);
+                Vector3 next = SampleRingPoint(impact, radiusMeters, angle, terrain);
+                // 虚实相间（每 2 段画 1 段，避免太厚挡住地形细节）
+                if ((i & 1) == 1)
+                    RasterizeBlastRingSegment(prev, next);
+                prev = next;
             }
 
-            // 根部 → 手部虚线引线（每 2 px 一格，末端留给光带亮芯）。
-            int steps = Mathf.Max(
-                Mathf.Abs(handPx.X - rootPx.X),
-                Mathf.Abs(handPx.Y - rootPx.Y));
-            if (steps > 0)
-            {
-                for (int s = 0; s < steps; s += 2)
-                {
-                    float k = (float)s / steps;
-                    int x = Mathf.RoundToInt(Mathf.Lerp(rootPx.X, handPx.X, k));
-                    int y = Mathf.RoundToInt(Mathf.Lerp(rootPx.Y, handPx.Y, k));
-                    float z = Mathf.Lerp(rootPx.Z, handPx.Z, k);
-                    AddPixelCellQuad(_originVerts, _originColors, _originTris, x, y, z, kAnchorDim);
-                }
-            }
+            _cellList.Clear();
+            foreach (KeyValuePair<long, PixelCell> pair in _cells)
+                _cellList.Add(pair.Value);
 
-            // 就地变换到本地空间（MultiplyPoint3x4 = InverseTransformPoint 的零分配快径，
-            // 口径同 BuildArcMesh），List 直接喂 Mesh 重载，全程无临时数组。
+            int count = _cellList.Count;
+            if (count == 0)
+                return;
+
+            EnsureCapacity(count);
+            float half = _unit * 0.5f;
+            Vector3 rx = _camRight * half;
+            Vector3 uy = _camUp * half;
             Matrix4x4 toLocal = transform.worldToLocalMatrix;
-            for (int i = 0; i < _originVerts.Count; i++)
-                _originVerts[i] = toLocal.MultiplyPoint3x4(_originVerts[i]);
 
-            _originMesh.Clear();
-            _originMesh.SetVertices(_originVerts);
-            _originMesh.SetColors(_originColors);
-            _originMesh.SetTriangles(_originTris, 0);
-            _originMesh.RecalculateBounds();
+            int v = 0;
+            int t = 0;
+            for (int i = 0; i < count; i++)
+            {
+                PixelCell cell = _cellList[i];
+                Vector3 c = cell.Center;
+                _vertices[v] = toLocal.MultiplyPoint3x4(c - rx - uy);
+                _vertices[v + 1] = toLocal.MultiplyPoint3x4(c + rx - uy);
+                _vertices[v + 2] = toLocal.MultiplyPoint3x4(c + rx + uy);
+                _vertices[v + 3] = toLocal.MultiplyPoint3x4(c - rx + uy);
+                _colors[v] = cell.Color;
+                _colors[v + 1] = cell.Color;
+                _colors[v + 2] = cell.Color;
+                _colors[v + 3] = cell.Color;
+
+                _triangles[t] = v;
+                _triangles[t + 1] = v + 1;
+                _triangles[t + 2] = v + 2;
+                _triangles[t + 3] = v;
+                _triangles[t + 4] = v + 2;
+                _triangles[t + 5] = v + 3;
+                v += 4;
+                t += 6;
+            }
+
+            _blastRingMesh.SetVertices(_vertices, 0, v);
+            _blastRingMesh.SetColors(_colors, 0, v);
+            _blastRingMesh.SetTriangles(_triangles, 0, t, 0, true);
+        }
+
+        static Vector3 SampleRingPoint(Vector3 impact, float radius, float angleRad, HeightfieldGrid terrain)
+        {
+            float wx = impact.x + Mathf.Cos(angleRad) * radius;
+            float wz = impact.z + Mathf.Sin(angleRad) * radius;
+            float wy = impact.y;
+            if (terrain != null)
+            {
+                float surf = terrain.SurfaceWorldYAtWorld(wx, wz);
+                if (surf > LevelGeometry.WaterSurfaceY && Mathf.Abs(surf - impact.y) <= 1.6f)
+                    wy = surf;
+            }
+            return new Vector3(wx, wy + ImpactMarkerLift, wz);
+        }
+
+        void RasterizeBlastRingSegment(Vector3 a, Vector3 b)
+        {
+            PixelPoint p0 = ToPixel(a);
+            PixelPoint p1 = ToPixel(b);
+            int dx = p1.X - p0.X;
+            int dy = p1.Y - p0.Y;
+            int steps = Mathf.Max(1, Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)));
+            Color32 core = ArcColor(0.5f);
+
+            for (int s = 0; s <= steps; s++)
+            {
+                float k = (float)s / steps;
+                int x = Mathf.RoundToInt(Mathf.Lerp(p0.X, p1.X, k));
+                int y = Mathf.RoundToInt(Mathf.Lerp(p0.Y, p1.Y, k));
+                float z = Mathf.Lerp(p0.Z, p1.Z, k);
+                AddCell(x, y, z, core, PriorityCore);
+                AddCell(x + 1, y, z, kHalo, PriorityHalo);
+                AddCell(x - 1, y, z, kHalo, PriorityHalo);
+                AddCell(x, y + 1, z, kHalo, PriorityHalo);
+                AddCell(x, y - 1, z, kHalo, PriorityHalo);
+            }
         }
 
         /// <summary>把一格像素（世界空间中心）展开成面向相机的 1×1 方块。</summary>
@@ -829,8 +1010,40 @@ namespace CheckersBrawl.Battle
             originRenderer.receiveShadows = false;
             originGo.SetActive(false);
 
+            _blastRingMesh = new Mesh { name = "TrajectoryBlastRing" };
+            _blastRingMesh.MarkDynamic();
+            var blastGo = new GameObject("TrajectoryBlastRing");
+            blastGo.transform.SetParent(transform, false);
+            _blastRingFilter = blastGo.AddComponent<MeshFilter>();
+            _blastRingFilter.sharedMesh = _blastRingMesh;
+            var blastRenderer = blastGo.AddComponent<MeshRenderer>();
+            _blastRingMaterial = EffectMaterial(baseMaterial, "TrajectoryBlastRing", depthTest: true);
+            blastRenderer.sharedMaterial = _blastRingMaterial;
+            blastRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            blastRenderer.receiveShadows = false;
+            blastGo.SetActive(false);
+
             EnsurePulses(baseMaterial);
             EnsureReticle(baseMaterial);
+        }
+
+        void ApplyIndicatorTint()
+        {
+            Color reticleTint = TintGold;
+
+            if (_lastClamped)
+                reticleTint = TintClampedRed;
+            else if (_lastBlocked)
+                reticleTint = TintBlockedOrange;
+            else if (_lastHit.Kind == BallisticHitKind.Water)
+                reticleTint = TintWaterCyan;
+
+            if (_bracketMaterial != null && _bracketMaterial.HasProperty(MaterialProps.BaseColor))
+                _bracketMaterial.SetColor(MaterialProps.BaseColor, reticleTint);
+            if (_ringMaterial != null && _ringMaterial.HasProperty(MaterialProps.BaseColor))
+                _ringMaterial.SetColor(MaterialProps.BaseColor, Color.white);
+            if (_blastRingMaterial != null && _blastRingMaterial.HasProperty(MaterialProps.BaseColor))
+                _blastRingMaterial.SetColor(MaterialProps.BaseColor, Color.white);
         }
 
         void EnsurePulses(Material baseMaterial)
@@ -864,12 +1077,12 @@ namespace CheckersBrawl.Battle
             _bracketMaterial = EffectMaterial(baseMaterial, "TrajectoryReticleBrackets", depthTest: false);
             int radius = Mathf.Max(4, reticleRadiusPixels);
 
-            _ringMeshA = CreateReticleRingMesh(radius, 0);
+            _ringMeshA = CreateReticleHaloMesh(radius);
             _ringMeshB = CreateReticleRingMesh(radius, 1);
-            _bracketMesh = CreateReticleBracketsMesh(radius);
-            _ringA = MakeReticleChild(root.transform, "RingA", _ringMeshA, _ringMaterial);
+            _bracketMesh = CreateReticleCrosshairMesh(radius);
+            _ringA = MakeReticleChild(root.transform, "RingHalo", _ringMeshA, _ringMaterial);
             _ringB = MakeReticleChild(root.transform, "RingB", _ringMeshB, _ringMaterial);
-            _brackets = MakeReticleChild(root.transform, "Brackets", _bracketMesh, _bracketMaterial);
+            _brackets = MakeReticleChild(root.transform, "Crosshair", _bracketMesh, _bracketMaterial);
 
             _ringB.gameObject.SetActive(false);
             root.SetActive(false);
@@ -896,6 +1109,8 @@ namespace CheckersBrawl.Battle
             Vector3 position = impact + Vector3.up * ImpactMarkerLift;
             _reticle.position = SnapToPixelGrid(position);
             _reticle.rotation = cam.transform.rotation;
+            float scale = _unit / PixelScaleContract.ArtPixelMeters;
+            _reticle.localScale = new Vector3(scale, scale, 1f);
             _reticle.gameObject.SetActive(true);
         }
 
@@ -952,33 +1167,54 @@ namespace CheckersBrawl.Battle
             return Finish(vertices, colors, triangles, "TrajectoryPulse");
         }
 
-        /// <summary>17×17 准星外框：四角括号 + 中心十字（块状像素）。</summary>
-        static Mesh CreateReticleBracketsMesh(int radiusPixels)
+        /// <summary>紧凑落点十字准星（7×7 像素十字，中心留空读地面）。</summary>
+        static Mesh CreateReticleCrosshairMesh(int radiusPixels)
         {
             var vertices = new List<Vector3>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
             float u = PixelScaleContract.ArtPixelMeters;
-            int r = Mathf.Max(3, radiusPixels);
+            int r = Mathf.Clamp(radiusPixels, 3, 5);
 
-            for (int sx = -1; sx <= 1; sx += 2)
+            AddPixelQuad(vertices, colors, triangles, 0f, 0f, u * 0.5f, kReticleBright);
+            for (int d = 2; d <= r; d++)
             {
-                for (int sy = -1; sy <= 1; sy += 2)
-                {
-                    for (int a = 0; a <= 2; a++)
-                    {
-                        AddPixelQuad(vertices, colors, triangles, (sx * (r - a)) * u, (sy * r) * u, u * 0.5f, kReticle);
-                        AddPixelQuad(vertices, colors, triangles, (sx * r) * u, (sy * (r - a)) * u, u * 0.5f, kReticle);
-                    }
-                }
+                AddPixelQuad(vertices, colors, triangles, d * u, 0f, u * 0.5f, kReticle);
+                AddPixelQuad(vertices, colors, triangles, -d * u, 0f, u * 0.5f, kReticle);
+                AddPixelQuad(vertices, colors, triangles, 0f, d * u, u * 0.5f, kReticle);
+                AddPixelQuad(vertices, colors, triangles, 0f, -d * u, u * 0.5f, kReticle);
             }
 
-            for (int dx = -1; dx <= 1; dx++)
-                AddPixelQuad(vertices, colors, triangles, dx * u, 0f, u * 0.5f, kReticleBright);
-            for (int dy = -1; dy <= 1; dy++)
-                AddPixelQuad(vertices, colors, triangles, 0f, dy * u, u * 0.5f, kReticleBright);
+            return Finish(vertices, colors, triangles, "TrajectoryReticleCrosshair");
+        }
 
-            return Finish(vertices, colors, triangles, "TrajectoryReticleBrackets");
+        /// <summary>准星深墨 1 px 外廓（保证任意浅白背景上准星锐利可读）。</summary>
+        static Mesh CreateReticleHaloMesh(int radiusPixels)
+        {
+            var vertices = new List<Vector3>();
+            var colors = new List<Color32>();
+            var triangles = new List<int>();
+            float u = PixelScaleContract.ArtPixelMeters;
+            int r = Mathf.Clamp(radiusPixels, 3, 5);
+
+            for (int d = 2; d <= r; d++)
+            {
+                AddPixelQuad(vertices, colors, triangles, d * u, u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, d * u, -u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, -d * u, u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, -d * u, -u, u * 0.5f, kHalo);
+
+                AddPixelQuad(vertices, colors, triangles, u, d * u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, -u, d * u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, u, -d * u, u * 0.5f, kHalo);
+                AddPixelQuad(vertices, colors, triangles, -u, -d * u, u * 0.5f, kHalo);
+            }
+            AddPixelQuad(vertices, colors, triangles, (r + 1) * u, 0f, u * 0.5f, kHalo);
+            AddPixelQuad(vertices, colors, triangles, -(r + 1) * u, 0f, u * 0.5f, kHalo);
+            AddPixelQuad(vertices, colors, triangles, 0f, (r + 1) * u, u * 0.5f, kHalo);
+            AddPixelQuad(vertices, colors, triangles, 0f, -(r + 1) * u, u * 0.5f, kHalo);
+
+            return Finish(vertices, colors, triangles, "TrajectoryReticleHalo");
         }
 
         /// <summary>虚线菱形环：|x|+|y| = r-3，按 x 奇偶拆成两帧交替。</summary>

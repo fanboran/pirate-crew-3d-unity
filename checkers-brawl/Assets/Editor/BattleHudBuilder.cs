@@ -1,7 +1,9 @@
 using CheckersBrawl.Data;
+using CheckersBrawl.EditorTools.Art;
 using CheckersBrawl.UI;
 using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 using CheckersBrawl.UI.Skin;
@@ -58,8 +60,6 @@ namespace CheckersBrawl.EditorTools
             public BattleHud.TeamBarView teamBarBlue;
             public Image badgeRing;
             public TextMeshProUGUI badgeText;
-            public TextMeshProUGUI turnHintText;
-            public SketchButton turnHintPlate;
             public GameObject weaponPanelRoot;
             public TextMeshProUGUI unitNameText;
             public BattleHud.HpBarView unitHpBar;
@@ -70,15 +70,31 @@ namespace CheckersBrawl.EditorTools
             public Button throwSelfButton;
             public Button endGoButton;
             public GameObject operationPanelRoot;
+            public TextMeshProUGUI operationHeaderText;
+            public TextMeshProUGUI operationStatusText;
+            public TextMeshProUGUI operationHintText;
             public TextMeshProUGUI yawReadoutText;
             public TextMeshProUGUI elevationReadoutText;
             public TextMeshProUGUI powerReadoutText;
+            public Image operationPrimaryIcon;
+            public Image operationSecondaryIcon;
+            public Image operationTertiaryIcon;
+            public Image operationStatusIcon;
+            public Image[] operationGaugeSegments;
+            public Sprite opDistanceSprite;
+            public Sprite opAngleSprite;
+            public Sprite opHeightSprite;
+            public Sprite opPowerSprite;
+            public Sprite opYawSprite;
+            public Sprite opStatusOkSprite;
+            public Sprite opStatusBlockedSprite;
+            public Sprite opStatusClampedSprite;
+            public Sprite opStatusWaterSprite;
             public Button confirmOperationButton;
             public Button cancelOperationButton;
             public TextMeshProUGUI sideHintText;
-            public SketchButton stateIndicator;
-            public TextMeshProUGUI stateIndicatorLabel;
             public Button centerButton;
+            public SketchButton overviewButton;
 
             // ---- 模态：暂停 / 结算 / 返回确认 ----
             public GameObject pausePanelRoot;
@@ -115,9 +131,9 @@ namespace CheckersBrawl.EditorTools
 
             var result = new Result();
 
-            BuildMinimap(canvas.transform);
+            RectTransform minimapPanel = BuildMinimap(canvas.transform);
             BuildTeamBars(hudRoot, result);
-            BuildBadge(hudRoot, result);
+            BuildBadge(minimapPanel, result);
             BuildWeaponPanel(hudRoot, body, secondary, result);
             BuildOperationPanel(hudRoot, body, secondary, result);
             BuildStatusHints(hudRoot, secondary, result);
@@ -209,11 +225,8 @@ namespace CheckersBrawl.EditorTools
                 + (SegmentsPerTeam - 1) * BattleHudZones.SegmentGap;
             barRoot.sizeDelta = new Vector2(barWidth, BattleHudZones.TeamBarHeight);
 
-            // 队伍形状标记（色盲冗余）：条外侧 8×8 三角（红）/ 圆（蓝），与条同色。
-            // 只靠红蓝色相时色盲玩家分不出归属，形状是第二编码；不用文字（小字号中文扫描慢）。
-            AddTeamEmblem(barRoot, teamIndex, mirror);
-
             // 槽底 = theme disabled 面平涂（暗于 window_face，队色段在其上最跳）。
+            // 去除左右条末端几何图形（保持血条端面干净，队别已由红/蓝色与排位清晰表达）。
             var trough = barRoot.gameObject.AddComponent<Image>();
             trough.sprite = null;
             trough.color = PixelSkin.Theme.Disabled;
@@ -300,64 +313,56 @@ namespace CheckersBrawl.EditorTools
             return view;
         }
 
-        /// <summary>队伍形状标记：作为血条子件贴在条外侧 4px，8×8 原生点阵（TeamGlyphs）。
-        /// 子件跟随条根运行时伸缩（装配期条宽按上限段数，运行时按实际人数重排）；
-        /// Sprite 是运行时生成物，由 TeamMarkIcon 在 Awake 重新赋图，不能靠 Prefab 序列化。</summary>
-        static void AddTeamEmblem(RectTransform barRoot, int teamIndex, bool mirror)
+        // ------------------------------------------------------------------
+        // 中央回合指示条（紧贴小地图底缘等宽 8px 纯色阵营条：红方回合红 / 蓝方回合蓝，零文字）
+        // ------------------------------------------------------------------
+
+        static void BuildBadge(RectTransform minimapPanel, Result result)
         {
-            RectTransform emblem = UiKit.CreateRect("TeamMark", barRoot);
-            emblem.anchorMin = emblem.anchorMax = new Vector2(mirror ? 1f : 0f, 0.5f);
-            emblem.pivot = new Vector2(mirror ? 0f : 1f, 0.5f);
-            emblem.anchoredPosition = new Vector2(mirror ? 4f : -4f, 0f);
-            emblem.sizeDelta = new Vector2(TeamGlyphs.Size, TeamGlyphs.Size);
+            Transform old = minimapPanel.Find("TurnBadge");
+            if (old != null)
+                Object.DestroyImmediate(old.gameObject);
 
-            var image = emblem.gameObject.AddComponent<Image>();
-            image.color = UiSkin.TeamFill(teamIndex);
-            image.raycastTarget = false;
+            RectTransform bar = UiKit.CreateRect("TurnBadge", minimapPanel);
+            bar.anchorMin = new Vector2(0f, 0f);
+            bar.anchorMax = new Vector2(1f, 0f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.sizeDelta = new Vector2(0f, BattleHudZones.BadgeHeight);
+            bar.anchoredPosition = new Vector2(0f, -BattleHudZones.TurnBarGap);
 
-            var icon = emblem.gameObject.AddComponent<TeamMarkIcon>();
-            icon.SetTeam(teamIndex);
+            result.badgeRing = bar.gameObject.AddComponent<Image>();
+            result.badgeRing.sprite = null;
+            result.badgeRing.color = UiSkin.TeamFill(0);
+            result.badgeRing.raycastTarget = false;
+            AddPixelBorder(bar, 1f, PixelSkin.Ink);
+
+            result.badgeText = null;
         }
 
-        // ------------------------------------------------------------------
-        // 中央回合徽章 + 提示
-        // ------------------------------------------------------------------
-
-        static void BuildBadge(RectTransform hudRoot, Result result)
+        static void AddPixelBorder(RectTransform parent, float thickness, Color color)
         {
-            RectTransform badge = UiKit.CreateRect("TurnBadge", hudRoot);
-            badge.anchorMin = badge.anchorMax = new Vector2(0.5f, 1f);
-            badge.pivot = new Vector2(0.5f, 0.5f);
-            badge.sizeDelta = new Vector2(BattleHudZones.BadgeSize, BattleHudZones.BadgeSize);
-            badge.anchoredPosition = new Vector2(0f, -BattleHudZones.TurnBadgeFromTop);
+            CreateEdgeStrip("BorderTop", parent, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -thickness), Vector2.zero, color);
+            CreateEdgeStrip("BorderBottom", parent, Vector2.zero, new Vector2(1f, 0f),
+                Vector2.zero, new Vector2(0f, thickness), color);
+            CreateEdgeStrip("BorderLeft", parent, Vector2.zero, new Vector2(0f, 1f),
+                Vector2.zero, new Vector2(thickness, 0f), color);
+            CreateEdgeStrip("BorderRight", parent, new Vector2(1f, 0f), Vector2.one,
+                new Vector2(-thickness, 0f), Vector2.zero, color);
+        }
 
-            // 徽章 = theme button_selected 金面钮（当前回合 = 选中语义，与菜单系统同源）。
-            result.badgeRing = badge.gameObject.AddComponent<Image>();
-            result.badgeRing.sprite = PixelSkin.Ase("button_selected");
-            result.badgeRing.type = Image.Type.Sliced;
-            result.badgeRing.color = Color.white;
-            result.badgeRing.raycastTarget = false;
-
-            // 数字压金面 → 墨字（金面是浅底，走皮肤「浅底→墨字」规则）；
-            // Tiny 档（两位数回合号在 16 格内不溢）。
-            result.badgeText = UiKit.CreateText("TurnText", badge, "1", UiSkin.Font.Tiny,
-                TextAlignmentOptions.Center, PixelSkin.Ink, MenuUiBuilder.TitleFont);
-            UiKit.Stretch(result.badgeText.rectTransform);
-
-            // 提示文字（「轮到你了 / 敌方行动中」）：徽章正下方。**墨底盘 + 白字**——
-            // 裸白字压浅色岛面读作浅灰（零衬底 + 半透明描边都救不回对比度），
-            // 盘面复用状态钮同款按钮皮，palette 不新增。
-            result.turnHintPlate = SketchButton.Create(hudRoot, "TurnHintPlate",
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -BattleHudZones.TurnBadgeFromTop - BattleHudZones.BadgeSize * 0.5f - 2f),
-                new Vector2(BattleHudZones.TurnHintPlateMinWidth, BattleHudZones.TurnHintPlateHeight),
-                MenuUiBuilder.TitleFont, string.Empty, UiSkin.Font.Hud);
-            result.turnHintPlate.image.raycastTarget = false;
-
-            result.turnHintText = UiKit.CreateText("TurnHintText", result.turnHintPlate.transform, string.Empty,
-                UiSkin.Font.Hud, TextAlignmentOptions.Center, PixelSkin.PaperWhite, MenuUiBuilder.TitleFont);
-            result.turnHintText.enableWordWrapping = false;
-            UiKit.Stretch(result.turnHintText.rectTransform);
+        static void CreateEdgeStrip(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax,
+            Vector2 offsetMin, Vector2 offsetMax, Color color)
+        {
+            RectTransform strip = UiKit.CreateRect(name, parent);
+            strip.anchorMin = anchorMin;
+            strip.anchorMax = anchorMax;
+            strip.offsetMin = offsetMin;
+            strip.offsetMax = offsetMax;
+            Image img = strip.gameObject.AddComponent<Image>();
+            img.sprite = null;
+            img.color = color;
+            img.raycastTarget = false;
         }
 
         // ------------------------------------------------------------------
@@ -427,9 +432,9 @@ namespace CheckersBrawl.EditorTools
 
             result.unitHpBar = BuildUnitHpBar(panel, border + 70f, rowTop + 4f);
 
-            float endGoWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleEndGo);
+            float endGoWidth = BattleHudZones.IconButtonWidth;
             float throwWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleThrowSelf);
-            result.endGoButton = TopLeftButton("EndGoButton", panel, UiStrings.BattleEndGo,
+            result.endGoButton = TopLeftIconButton("EndGoButton", panel, "flag_highlight",
                 rightEdge - endGoWidth, rowTop, new Vector2(endGoWidth, BattleHudZones.HudButtonHeight), body);
             result.throwSelfButton = TopLeftButton("ThrowSelfButton", panel, UiStrings.BattleThrowSelf,
                 rightEdge - endGoWidth - 2f - throwWidth, rowTop,
@@ -483,6 +488,36 @@ namespace CheckersBrawl.EditorTools
             return view;
         }
 
+        /// <summary>theme 图标钮（原生 Aseprite 1:1 像素图标居中，零文本冗余）。</summary>
+        static SketchButton CreateIconButton(string name, Transform parent, string aseIconId,
+            Vector2 anchor, Vector2 pivot, Vector2 anchoredPosition, Vector2 size, TMP_FontAsset font)
+        {
+            SketchButton button = SketchButton.Create(parent, name, anchor, pivot, anchoredPosition, size,
+                font, string.Empty, UiSkin.Font.Hud);
+            Sprite iconSprite = PixelSkin.Ase(aseIconId);
+            if (iconSprite != null)
+            {
+                RectTransform iconRect = UiKit.CreateRect("Icon", button.transform);
+                iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRect.pivot = new Vector2(0.5f, 0.5f);
+                iconRect.anchoredPosition = Vector2.zero;
+                Image icon = iconRect.gameObject.AddComponent<Image>();
+                icon.sprite = iconSprite;
+                icon.SetNativeSize();
+                icon.color = Color.white;
+                icon.raycastTarget = false;
+            }
+            return button;
+        }
+
+        static Button TopLeftIconButton(string name, Transform parent, string aseIconId,
+            float x, float y, Vector2 size, TMP_FontAsset font)
+        {
+            SketchButton button = CreateIconButton(name, parent, aseIconId,
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, -y), size, font);
+            return button;
+        }
+
         /// <summary>theme 文字钮，按面板内**左上坐标**摆放（ActionButton 建件后重锚顶左）。</summary>
         static Button TopLeftButton(string name, Transform parent, string label,
             float x, float y, Vector2 size, TMP_FontAsset font)
@@ -513,46 +548,66 @@ namespace CheckersBrawl.EditorTools
 
         static void BuildStatusHints(RectTransform hudRoot, TMP_FontAsset secondary, Result result)
         {
-            // 操作提示裸字（交互操作契约 §G2）——屏幕**右下角**贴边的无底悬浮字，静态两行
-            // 常驻（「左键选中 / 投掷 · 右键旋转」「中键平移 · 滚轮缩放」）：新玩家基础操作引导，
-            // 不随交互状态刷新。贴底放，避开顶部队血条/小地图与左下武器面板。
+            // 操作提示裸字（交互操作契约 §G2）——屏幕**右下角**靠相机竖排钮左侧的无底悬浮字，静态两行
+            // 常驻（「左键选中 / 投掷 · 右键旋转」「WASD/中键平移 · 滚轮缩放」）：新玩家基础操作引导，
+            // 不随交互状态刷新。贴底放，避开底部右下竖排相机钮与左下武器面板。
             result.sideHintText = UiKit.CreateText("SideHintText", hudRoot, UiStrings.BattleSideHint,
                 UiSkin.Font.Hud, TextAlignmentOptions.BottomRight, PixelSkin.PaperWhite, secondary);
             result.sideHintText.enableWordWrapping = false;
             result.sideHintText.raycastTarget = false;   // 纯指示：矮画布下会压在底部按钮上，不能截点击
+            var sideShadow = result.sideHintText.gameObject.AddComponent<Shadow>();
+            sideShadow.effectColor = PixelSkin.Ink;
+            sideShadow.effectDistance = new Vector2(1f, -1f);
             UiKit.SetAnchored(result.sideHintText.rectTransform, new Vector2(1f, 0f),
                 new Vector2(BattleHudZones.SideHintWidth, BattleHudZones.SideHintHeight),
                 new Vector2(-BattleHudZones.SideHintFromRight, BattleHudZones.Safe));
 
-            // 顶部带右翼：状态指示钮（交互操作契约 §G1，"我到底是哪个状态"）——
-            // 按钮皮指示件：自由镜头 = 常态灰面，选中/操作中/执行中 = 金面 sticky（BattleHud 刷）。
-            // 蓝队血条/pips 正下方右对齐；关 raycast = 纯指示不接点击（点击语义归既有入口）。
-            result.stateIndicator = SketchButton.Create(hudRoot, "StateIndicator",
-                new Vector2(0.5f, 1f), new Vector2(1f, 1f),
-                new Vector2(BattleHudZones.StateIndicatorFromCenterX, -BattleHudZones.StateIndicatorFromTop),
-                new Vector2(UiSkin.Px.ButtonWidth(UiStrings.BattleStateFreeCamera) + 8f,
-                    BattleHudZones.StateIndicatorHeight),
-                secondary, UiStrings.BattleStateFreeCamera, UiSkin.Font.Hud);
-            result.stateIndicator.image.raycastTarget = false;
-            result.stateIndicatorLabel = SketchButton.LabelOf(result.stateIndicator);
-            if (result.stateIndicatorLabel != null)
-                result.stateIndicatorLabel.raycastTarget = false;
+            // 右下角竖排纯相机图标钮（上 = 放大镜「远景」，下 = 准星「居中」）。
+            float camBtnW = BattleHudZones.BottomCameraButtonWidth;
+            float btnH = BattleHudZones.HudButtonHeight;
+            float bottomY = BattleHudZones.BottomCameraButtonsFromBottom;
+            result.centerButton = CreateIconButton("CenterButton", hudRoot, "cursor_crosshair",
+                new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-BattleHudZones.BottomCameraButtonsFromRight, bottomY),
+                new Vector2(camBtnW, btnH), secondary);
 
-            // 「居中」按钮：同一组右上锚点，右缘对齐状态指示钮左缘；标准 button 皮 + 文本，
-            // 玩家显式点它才把画面移回单位（点选/回合开始不再自动居中）。
-            float stateWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleStateFreeCamera) + 8f;
-            float centerWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleCenter) + 8f;
-            result.centerButton = SketchButton.Create(hudRoot, "CenterButton",
-                new Vector2(0.5f, 1f), new Vector2(1f, 1f),
-                new Vector2(BattleHudZones.StateIndicatorFromCenterX - stateWidth - BattleHudZones.CenterButtonGap,
-                    -BattleHudZones.StateIndicatorFromTop),
-                new Vector2(centerWidth, BattleHudZones.StateIndicatorHeight),
-                secondary, UiStrings.BattleCenter, UiSkin.Font.Hud);
+            result.overviewButton = CreateIconButton("OverviewButton", hudRoot, "tool_zoom",
+                new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-BattleHudZones.BottomCameraButtonsFromRight,
+                    bottomY + btnH + BattleHudZones.BottomCameraButtonsGap),
+                new Vector2(camBtnW, btnH), secondary);
         }
 
         // ------------------------------------------------------------------
-        // 操作 HUD（操作中态：三读数 + 发射/取消；与武器面板互斥共用贴底位）
+        // 操作 HUD（操作中态：图标 + 8格渐变槽 + 紧凑读数 + 像素状态徽标 + 发射/取消；与武器面板互斥）
         // ------------------------------------------------------------------
+
+        static Sprite LoadOperationIcon(string fileName)
+        {
+            string path = "Assets/Art/Sprites/UI/OperationIcons/" + fileName + ".png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null
+                && (importer.textureType != TextureImporterType.Sprite
+                    || importer.filterMode != FilterMode.Point
+                    || importer.textureCompression != TextureImporterCompression.Uncompressed))
+            {
+                PixelArtTextureRules.ApplySprite(importer, Vector4.zero);
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        static Image CreateOperationIconSlot(Transform parent, string name, float x, float y, Sprite sprite)
+        {
+            RectTransform rect = UiKit.CreateRect(name, parent);
+            UiKit.PlaceTopLeft(rect, x, y,
+                new Vector2(BattleHudZones.OperationIconSize, BattleHudZones.OperationIconSize));
+            var img = rect.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.color = Color.white;
+            img.raycastTarget = false;
+            return img;
+        }
 
         /// <summary>
         /// 建操作面板。构建后即休眠（activeSelf=false）——操作中态由 BattleHud 弹出；
@@ -570,51 +625,95 @@ namespace CheckersBrawl.EditorTools
                 body, UiSkin.Font.Body, helpButton: false, closeButton: false);
             float contentTop = UiKit.WindowContentTopOf(panel);
             float border = AseLayout.Px(AseLayout.WindowBorder);
-
-            // ---- 读数行：方向 xxx° / 仰角 xx° / xx%（标签静态 + 值动态，左中右三分）。----
-            float rowY = contentTop;
-            float colThird = (BattleHudZones.OperationPanelWidth - 2f * border) / 3f;
-            result.yawReadoutText = BuildReadout(panel, "YawReadout", UiStrings.BattleYawLabel,
-                border, rowY, colThird, TextAlignmentOptions.MidlineLeft, secondary);
-            result.elevationReadoutText = BuildReadout(panel, "ElevationReadout", UiStrings.BattleElevationLabel,
-                border + colThird, rowY, colThird, TextAlignmentOptions.Midline, secondary);
-            // 力度读数不带标签（契约口径：只显百分比不标「力度」二字）。
-            result.powerReadoutText = UiKit.CreateText("PowerReadout", panel, string.Empty, UiSkin.Font.Hud,
-                TextAlignmentOptions.MidlineRight, PixelSkin.PaperWhite, secondary);
-            result.powerReadoutText.enableWordWrapping = false;
-            UiKit.PlaceTopLeft(result.powerReadoutText.rectTransform,
-                border + 2f * colThird, rowY + 4f, new Vector2(colThird, BattleHudZones.OperationReadoutRowHeight));
-
-            // ---- 按钮行：发射（确认）/ 取消。----
-            float buttonTop = rowY + BattleHudZones.OperationReadoutRowHeight + 2f;
+            float iconSize = BattleHudZones.OperationIconSize;
             float rightEdge = BattleHudZones.OperationPanelWidth - border;
-            float confirmWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleConfirmOperation);
-            float cancelWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleCancelOperation);
-            result.confirmOperationButton = TopLeftButton("ConfirmOperationButton", panel,
-                UiStrings.BattleConfirmOperation,
-                rightEdge - confirmWidth, buttonTop, new Vector2(confirmWidth, BattleHudZones.HudButtonHeight), body);
-            result.cancelOperationButton = TopLeftButton("CancelOperationButton", panel,
-                UiStrings.BattleCancelOperation,
-                rightEdge - confirmWidth - 2f - cancelWidth, buttonTop,
+
+            // 窗体标题带直接承担「武器名 / 跳跃」，面板内容区不另占标题文字行。
+            result.operationHeaderText = UiKit.TitleLabelOf(panel);
+            result.operationStatusText = null;
+            result.operationHintText = null;
+
+            result.opDistanceSprite = LoadOperationIcon("op_distance");
+            result.opAngleSprite = LoadOperationIcon("op_angle");
+            result.opHeightSprite = LoadOperationIcon("op_height");
+            result.opPowerSprite = LoadOperationIcon("op_power");
+            result.opYawSprite = LoadOperationIcon("op_yaw");
+            result.opStatusOkSprite = LoadOperationIcon("op_status_ok");
+            result.opStatusBlockedSprite = LoadOperationIcon("op_status_blocked");
+            result.opStatusClampedSprite = LoadOperationIcon("op_status_clamped");
+            result.opStatusWaterSprite = LoadOperationIcon("op_status_water");
+
+            // ---- 首行：主图标 + 8 格断开渐变长条 + 数值（xx.xm / xx%）+ 状态像素图标 ----
+            float row1Y = contentTop + 1f;
+            result.operationPrimaryIcon = CreateOperationIconSlot(panel, "PrimaryIcon",
+                border, row1Y, result.opDistanceSprite);
+
+            float gaugeX = border + iconSize + 2f;
+            float gaugeY = row1Y + Mathf.Floor((BattleHudZones.OperationReadoutRowHeight - BattleHudZones.OperationGaugeSegHeight) * 0.5f);
+            int segCount = BattleHudZones.OperationGaugeSegments;
+            result.operationGaugeSegments = new Image[segCount];
+            for (int i = 0; i < segCount; i++)
+            {
+                float sx = gaugeX + i * (BattleHudZones.OperationGaugeSegWidth + BattleHudZones.OperationGaugeSegGap);
+                RectTransform cell = UiKit.CreateRect("GaugeSeg_" + i, panel);
+                UiKit.PlaceTopLeft(cell, sx, gaugeY,
+                    new Vector2(BattleHudZones.OperationGaugeSegWidth, BattleHudZones.OperationGaugeSegHeight));
+
+                var cellFill = UiKit.CreateRect("Fill", cell).gameObject.AddComponent<Image>();
+                cellFill.sprite = null;
+                cellFill.color = new Color32(40, 42, 49, 255);
+                cellFill.raycastTarget = false;
+                UiKit.Stretch(cellFill.rectTransform);
+                cellFill.rectTransform.offsetMin = new Vector2(1f, 1f);
+                cellFill.rectTransform.offsetMax = new Vector2(-1f, -1f);
+
+                AddPixelBorder(cell, 1f, PixelSkin.Ink);
+                result.operationGaugeSegments[i] = cellFill;
+            }
+
+            float gaugeEnd = gaugeX + segCount * BattleHudZones.OperationGaugeSegWidth
+                + (segCount - 1) * BattleHudZones.OperationGaugeSegGap;
+            result.powerReadoutText = CreateDynamicReadout(panel, "PowerReadout",
+                gaugeEnd + 4f, row1Y, 44f, TextAlignmentOptions.MidlineLeft, secondary);
+            result.operationStatusIcon = CreateOperationIconSlot(panel, "StatusIcon",
+                rightEdge - iconSize, row1Y, result.opStatusOkSprite);
+
+            // ---- 末行：副图标/数值（选点=高差；角度力度=仰角+方向）+ 右侧取消/确认钮 ----
+            float row2Y = row1Y + BattleHudZones.OperationReadoutRowHeight + 4f;
+            float iconY2 = row2Y + Mathf.Floor((BattleHudZones.HudButtonHeight - iconSize) * 0.5f);
+            float textY2 = row2Y + Mathf.Floor((BattleHudZones.HudButtonHeight - BattleHudZones.OperationReadoutRowHeight) * 0.5f);
+
+            result.operationSecondaryIcon = CreateOperationIconSlot(panel, "SecondaryIcon",
+                border, iconY2, result.opHeightSprite);
+            result.elevationReadoutText = CreateDynamicReadout(panel, "ElevationReadout",
+                border + iconSize + 2f, textY2, 42f, TextAlignmentOptions.MidlineLeft, secondary);
+
+            result.operationTertiaryIcon = CreateOperationIconSlot(panel, "TertiaryIcon",
+                border + iconSize + 44f, iconY2, result.opYawSprite);
+            result.yawReadoutText = CreateDynamicReadout(panel, "YawReadout",
+                border + 2f * iconSize + 46f, textY2, 36f, TextAlignmentOptions.MidlineLeft, secondary);
+
+            float confirmWidth = BattleHudZones.IconButtonWidth;
+            float cancelWidth = BattleHudZones.IconButtonWidth;
+            result.confirmOperationButton = TopLeftIconButton("ConfirmOperationButton", panel,
+                "drop_pixels_ok",
+                rightEdge - confirmWidth, row2Y, new Vector2(confirmWidth, BattleHudZones.HudButtonHeight), body);
+            result.cancelOperationButton = TopLeftIconButton("CancelOperationButton", panel,
+                "drop_pixels_cancel",
+                rightEdge - confirmWidth - 2f - cancelWidth, row2Y,
                 new Vector2(cancelWidth, BattleHudZones.HudButtonHeight), body);
 
             panel.gameObject.SetActive(false);
         }
 
-        /// <summary>建一个带静态标签 + 动态值的读数（标签小字 + 值 12 号，横向并排）。</summary>
-        static TextMeshProUGUI BuildReadout(RectTransform panel, string name, string label,
-            float x, float y, float width, TextAlignmentOptions valueAlignment, TMP_FontAsset font)
+        static TextMeshProUGUI CreateDynamicReadout(RectTransform panel, string name,
+            float x, float y, float width, TextAlignmentOptions alignment, TMP_FontAsset font)
         {
-            var labelText = UiKit.CreateText(name + "Label", panel, label, UiSkin.Font.Hint,
-                TextAlignmentOptions.MidlineRight, UiSkin.WithAlpha(PixelSkin.PaperWhite, 0.72f), font);
-            labelText.enableWordWrapping = false;
-            UiKit.PlaceTopLeft(labelText.rectTransform, x, y + 5f, new Vector2(26f, 10f));
-
-            var value = UiKit.CreateText(name, panel, string.Empty, UiSkin.Font.Hud,
-                valueAlignment, PixelSkin.PaperWhite, font);
+            var value = UiKit.CreateText(name, panel, string.Empty, UiSkin.Font.Hint,
+                alignment, PixelSkin.PaperWhite, font);
             value.enableWordWrapping = false;
-            UiKit.PlaceTopLeft(value.rectTransform, x + 28f, y + 4f,
-                new Vector2(width - 28f, BattleHudZones.OperationReadoutRowHeight));
+            UiKit.PlaceTopLeft(value.rectTransform, x, y,
+                new Vector2(width, BattleHudZones.OperationReadoutRowHeight));
             return value;
         }
 
@@ -761,7 +860,7 @@ namespace CheckersBrawl.EditorTools
             content.anchorMax = Vector2.one;
             content.pivot = new Vector2(0.5f, 0.5f);
             content.offsetMin = new Vector2(6f, 7f);
-            content.offsetMax = new Vector2(-6f, -23f);
+            content.offsetMax = new Vector2(-6f, -7f);
 
             RectTransform topView = content.Find(MinimapTopViewName) as RectTransform;
             if (topView == null)
@@ -782,7 +881,7 @@ namespace CheckersBrawl.EditorTools
             return content;
         }
 
-        static void BuildMinimap(Transform canvas)
+        static RectTransform BuildMinimap(Transform canvas)
         {
             Transform existing = canvas.Find(MinimapPanelName);
             RectTransform panel = existing as RectTransform;
@@ -811,12 +910,15 @@ namespace CheckersBrawl.EditorTools
             Transform legacyCaption = panel.Find("MinimapCaption");
             if (legacyCaption != null)
                 Object.DestroyImmediate(legacyCaption.gameObject);
+            Transform legacyTitle = panel.Find("TitleLabel");
+            if (legacyTitle != null)
+                Object.DestroyImmediate(legacyTitle.gameObject);
 
-            // 世界图容器 = theme window 直切窗体（标题带「海图」；无窗控钮——世界图不是可关窗）。
-            UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.BattleMinimapTitle,
-                MenuUiBuilder.TitleFont, UiSkin.Font.Body, helpButton: false, closeButton: false);
+            // 世界图容器 = 无标题细框（对称 7px 上下边距，取消标题条与「地图」二字）。
+            UiKit.EnsurePanel(panel, PixelTone.Frame);
 
             EnsureMinimapContent(panel);
+            return panel;
         }
     }
 }

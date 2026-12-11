@@ -209,6 +209,60 @@ namespace CheckersBrawl.Tests
                 "选中态键盘平移应能离开选中单位（不再是每帧锁定）");
         }
 
+        [UnityTest]
+        public IEnumerator OperationActive_PanAndOverview_Works()
+        {
+            BattleTeam team = _battle.CurrentTeam;
+            Assert.IsNotNull(team, "当前回合应有行动队");
+            CrewBase selected = team.FirstAlive();
+            Assert.IsNotNull(selected, "当前回合应有存活单位");
+
+            SetState(InteractionState.OperationActive, selected);
+            Vector3 startGoal = _driver.GoalPosition;
+            float baseOrtho = Camera.main.orthographicSize;
+
+            yield return InjectFor(new BattleIntentFrame { PanVertical = 1f }, 10);
+            yield return null;
+
+            Assert.Greater(Vector3.Distance(_driver.GoalPosition, startGoal), 0.1f,
+                "瞄准操作中键盘平移应保持开放，允许看清远距离落点");
+
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            for (int i = 0; i < 30 && Camera.main.orthographicSize <= baseOrtho * 1.5f; i++)
+                yield return new WaitForSecondsRealtime(0.02f);
+
+            Assert.IsTrue(_driver.OverviewActive, "远景切换事件应进入 OverviewActive");
+            Assert.Greater(Camera.main.orthographicSize, baseOrtho * 1.5f,
+                "开启远景模式后正交视野应明显拉大");
+
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            yield return null;
+            Assert.IsFalse(_driver.OverviewActive, "再次切换应退出 OverviewActive");
+
+            // 部分远射程武器（如 Cannon/Anchor）切入操作时自动开启远景，取消操作时自动恢复；
+            // 若玩家此前已手动开启远景，则不因取消操作而关闭。
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
+            yield return null;
+            Assert.IsTrue(_driver.OverviewActive, "远射程/全图类武器切入操作时应自动进入远景模式");
+
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, false));
+            yield return null;
+            Assert.IsFalse(_driver.OverviewActive, "系统自动开启的远景在退出操作后应自动恢复");
+
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            yield return null;
+            Assert.IsTrue(_driver.OverviewActive);
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, false));
+            yield return null;
+            Assert.IsTrue(_driver.OverviewActive, "玩家手动打开的远景退出操作后应继续保留");
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+        }
+
         // ------------------------------------------------------------------
         // 测试旁路
         // ------------------------------------------------------------------

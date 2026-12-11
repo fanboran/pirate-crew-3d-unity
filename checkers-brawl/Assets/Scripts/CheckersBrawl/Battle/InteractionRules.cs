@@ -1,3 +1,4 @@
+using CheckersBrawl.Data;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -178,24 +179,52 @@ namespace CheckersBrawl.Battle
             return state != InteractionState.Executing;
         }
 
-        /// <summary>该状态是否接受键盘平移：自由镜头 / 选中·浏览。
-        /// 操作中与执行中仍归操作/跟随（W/S/A/D 在操作中是模组参数）。</summary>
+        /// <summary>该状态是否接受相机平移：自由镜头 / 选中·浏览 / 操作中全开放（操作中在拖拽模式下仅允许中键与方向键平移，落点模式下额外开放 WASD）；执行中封闭。</summary>
         public static bool CameraPanAllowed(InteractionState state)
         {
-            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+            return state != InteractionState.Executing;
         }
 
-        /// <summary>该状态是否接受滚轮缩放：自由镜头 / 选中·浏览；操作中与执行中不缩放。</summary>
+        /// <summary>该状态是否接受滚轮缩放：自由镜头 / 选中·浏览 / 操作中全开放；执行中不缩放。</summary>
         public static bool CameraZoomAllowed(InteractionState state)
         {
-            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+            return state != InteractionState.Executing;
         }
 
         /// <summary>该状态是否接受「居中」请求（按钮 / 血条方块的显式聚焦）：
-        /// 自由镜头 / 选中·浏览；操作中锁定焦点、执行中跟随演出，都不接受。</summary>
+        /// 自由镜头 / 选中·浏览 / 操作中开放（瞄准平移后可一键回焦点），仅执行跟随态封闭。</summary>
         public static bool CameraCenterAllowed(InteractionState state)
         {
-            return state == InteractionState.FreeCamera || state == InteractionState.SelectedIdle;
+            return state != InteractionState.Executing;
+        }
+
+        /// <summary>该状态是否允许切换「远景模式」：非执行中均可切换。</summary>
+        public static bool CameraOverviewAllowed(InteractionState state)
+        {
+            return state != InteractionState.Executing;
+        }
+
+        /// <summary>
+        /// 进入操作时是否自动切换为「远景模式」（创始人裁决：部分远距/全图打击类武器自动拉远，
+        /// 取消或执行结束自动还原，不干扰玩家手动开启的远景）。
+        /// </summary>
+        public static bool ShouldAutoOverview(bool isWeapon, WeaponId weaponId)
+        {
+            if (!isWeapon)
+                return false;
+
+            switch (weaponId)
+            {
+                case WeaponId.ParachuteBomb:
+                case WeaponId.Anchor:
+                case WeaponId.Seagull:
+                case WeaponId.TidalWave:
+                case WeaponId.VoodooDoll:
+                case WeaponId.Cannon:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>「居中」目标来源（优先级：选中单位 &gt; 当前回合行动单位）。</summary>

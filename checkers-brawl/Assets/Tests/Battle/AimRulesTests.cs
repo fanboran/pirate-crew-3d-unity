@@ -26,8 +26,8 @@ namespace CheckersBrawl.Battle.Tests
             Assert.AreEqual(119, layout.ContentWidth);
             Assert.AreEqual(105, layout.ContentHeight);
             Assert.AreEqual(131f, layout.PanelWidth, Tolerance);
-            Assert.AreEqual(135f, layout.PanelHeight, Tolerance);
-            Assert.AreEqual(33f, layout.TopBandShift, Tolerance, "比旧 102 高 33，徽章/提示盘下移 33");
+            Assert.AreEqual(119f, layout.PanelHeight, Tolerance);
+            Assert.AreEqual(17f, layout.TopBandShift, Tolerance, "比旧 102 高 17，徽章/提示盘下移 17");
         }
 
         [Test]
@@ -116,6 +116,23 @@ namespace CheckersBrawl.Battle.Tests
             float apex = velocity.y * velocity.y / (2f * -StandardThrowRules.LaunchGravityY);
 
             Assert.AreEqual(2.4f, apex, 1e-2f);
+        }
+
+        [Test]
+        public void JumpDownward_StillArcsUpwardAndHitsLowerTarget()
+        {
+            Vector3 origin = new Vector3(0f, 6f, 0f);
+            Vector3 target = new Vector3(5f, 0.5f, 0f);
+            Vector3 velocity = JumpRules.LaunchVelocity(origin, target);
+
+            Assert.GreaterOrEqual(velocity.y, JumpRules.MinDownwardJumpUpVelocity - 1e-4f,
+                "向低处跳跃必须有向上的起跳弧，不得原地向下砸进自身地板");
+
+            float gAbs = -StandardThrowRules.LaunchGravityY;
+            float tHit = (velocity.y + Mathf.Sqrt(velocity.y * velocity.y - 2f * gAbs * (target.y - origin.y))) / gAbs;
+            Vector3 predicted = JumpRules.PredictPosition(origin, velocity, tHit);
+            Assert.AreEqual(target.x, predicted.x, Tolerance);
+            Assert.AreEqual(target.y, predicted.y, Tolerance);
         }
 
         // ------------------------------------------------------------------

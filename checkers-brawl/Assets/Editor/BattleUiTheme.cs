@@ -73,8 +73,6 @@ namespace CheckersBrawl.EditorTools
             SetTeamBar(so.FindProperty("teamBarBlue"), result.teamBarBlue);
             SetRef(so, "badgeRing", result.badgeRing);
             SetRef(so, "badgeText", result.badgeText);
-            SetRef(so, "turnHintPlate", result.turnHintPlate);
-            SetRef(so, "turnHintText", result.turnHintText);
             SetRef(so, "sideHint", result.sideHintText);
 
             // 武器面板。
@@ -90,14 +88,31 @@ namespace CheckersBrawl.EditorTools
 
             // 操作 HUD / 状态钮。
             SetRef(so, "operationPanelRoot", result.operationPanelRoot);
+            SetRef(so, "operationHeaderText", result.operationHeaderText);
+            SetRef(so, "operationStatusText", result.operationStatusText);
+            SetRef(so, "operationHintText", result.operationHintText);
             SetRef(so, "yawReadoutText", result.yawReadoutText);
             SetRef(so, "elevationReadoutText", result.elevationReadoutText);
             SetRef(so, "powerReadoutText", result.powerReadoutText);
+            SetRef(so, "operationPrimaryIcon", result.operationPrimaryIcon);
+            SetRef(so, "operationSecondaryIcon", result.operationSecondaryIcon);
+            SetRef(so, "operationTertiaryIcon", result.operationTertiaryIcon);
+            SetRef(so, "operationStatusIcon", result.operationStatusIcon);
+            if (result.operationGaugeSegments != null)
+                SetArray(so.FindProperty("operationGaugeSegments"), result.operationGaugeSegments);
+            SetRef(so, "opDistanceSprite", result.opDistanceSprite);
+            SetRef(so, "opAngleSprite", result.opAngleSprite);
+            SetRef(so, "opHeightSprite", result.opHeightSprite);
+            SetRef(so, "opPowerSprite", result.opPowerSprite);
+            SetRef(so, "opYawSprite", result.opYawSprite);
+            SetRef(so, "opStatusOkSprite", result.opStatusOkSprite);
+            SetRef(so, "opStatusBlockedSprite", result.opStatusBlockedSprite);
+            SetRef(so, "opStatusClampedSprite", result.opStatusClampedSprite);
+            SetRef(so, "opStatusWaterSprite", result.opStatusWaterSprite);
             SetRef(so, "confirmOperationButton", result.confirmOperationButton);
             SetRef(so, "cancelOperationButton", result.cancelOperationButton);
-            SetRef(so, "stateIndicator", result.stateIndicator);
-            SetRef(so, "stateIndicatorLabel", result.stateIndicatorLabel);
             SetRef(so, "centerButton", result.centerButton);
+            SetRef(so, "overviewButton", result.overviewButton);
 
             // 模态：暂停 / 返回确认 / 结算。
             SetRef(so, "pausePanelRoot", result.pausePanelRoot);
