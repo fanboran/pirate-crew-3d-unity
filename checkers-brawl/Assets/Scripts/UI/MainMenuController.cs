@@ -79,15 +79,12 @@ namespace CheckersBrawl.UI
         [SerializeField] Button resolutionRevertButton;
         [SerializeField] Image resolutionCountdownFill;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        // 调试入口只在编辑器 / 开发构建存在：按钮与清单窗都由 Awake 运行时创建，
-        // 不进 Prefab（发行包不带调试钮与清单窗）。
+        // 调试入口的按钮与清单窗都由 Awake 运行时创建，不进 Prefab。
         Button debugScenesButton;
         GameObject debugScenesPanel;
         Button debugScenesCloseButton;
         Button debugScenesBackButton;
         Transform debugScenesList;
-#endif
 
         /// <summary>倒计时时长（秒）：走完自动还原。</summary>
         const float ResolutionConfirmSeconds = 15f;
@@ -196,7 +193,6 @@ namespace CheckersBrawl.UI
             if (menuWindow is RectTransform menuRect)
             {
                 Controls.WindowDragger.Attach(menuRect);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 UiScreenBuilder.DebugEntryResult debug =
                     UiScreenBuilder.BuildDebugEntry(menuRect.parent, menuRect, settingsButton);
                 debugScenesButton = debug.Button;
@@ -207,7 +203,6 @@ namespace CheckersBrawl.UI
 
                 // 清单窗是纵排栈（清单窗弹性、返回钮在下），随画布重排——窗根默认关着，落位件挂在它身上。
                 ScreenStackLayout.Ensure((RectTransform)debug.Panel.Root.transform, ScreenStackId.DebugScenes);
-#endif
             }
 
             ApplyStaticTexts();
@@ -218,14 +213,12 @@ namespace CheckersBrawl.UI
                 crewButton.onClick.AddListener(OnCrewClicked);
             if (settingsButton != null)
                 settingsButton.onClick.AddListener(OpenSettings);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (debugScenesButton != null)
                 debugScenesButton.onClick.AddListener(OpenDebugScenes);
             if (debugScenesCloseButton != null)
                 debugScenesCloseButton.onClick.AddListener(CloseDebugScenes);
             if (debugScenesBackButton != null)
                 debugScenesBackButton.onClick.AddListener(CloseDebugScenes);
-#endif
             if (quitButton != null)
                 quitButton.onClick.AddListener(OnQuitClicked);
 
@@ -323,14 +316,12 @@ namespace CheckersBrawl.UI
                 crewButton.onClick.RemoveListener(OnCrewClicked);
             if (settingsButton != null)
                 settingsButton.onClick.RemoveListener(OpenSettings);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (debugScenesButton != null)
                 debugScenesButton.onClick.RemoveListener(OpenDebugScenes);
             if (debugScenesCloseButton != null)
                 debugScenesCloseButton.onClick.RemoveListener(CloseDebugScenes);
             if (debugScenesBackButton != null)
                 debugScenesBackButton.onClick.RemoveListener(CloseDebugScenes);
-#endif
             if (quitButton != null)
                 quitButton.onClick.RemoveListener(OnQuitClicked);
             if (settingsBackButton != null)
@@ -369,9 +360,6 @@ namespace CheckersBrawl.UI
             EventBus.Publish(SceneEvents.ChangeScene, SceneNames.CrewManagement);
         }
 
-        // 调试入口走编译符号而非运行时开关：发布构建里这段代码物理不存在，不给
-        // 「配置误开 / 被调起」留任何可达路径；开发构建在 Awake 里运行时建按钮与清单窗。
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>清单行高：与选关列表同档紧凑行（正文档 12 + 上下各 2）。</summary>
         const float DebugSceneRowHeight = ScreenStackRules.ListRowHeight;
 
@@ -379,8 +367,7 @@ namespace CheckersBrawl.UI
         const float DebugSceneGroupHeight = 13f;
 
         /// <summary>
-        /// 调试场景（创始人 2026-11-30）：弹出**场景清单窗**——关卡表全部关卡 + Build Settings
-        /// 登记的**全部非外壳场景**（含关卡里没有的调试场 / 美术试点），点行直接进。
+        /// 弹出**场景清单窗**——关卡表全部关卡 + 包内登记的**全部非外壳场景**（含关卡里没有的调试场 / 美术试点），点行直接进。
         /// </summary>
         void OpenDebugScenes()
         {
@@ -407,7 +394,7 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>
-        /// 重建清单（每次打开都重建）：关卡行来自关卡资产表，场景行来自 Build Settings 当前登记
+        /// 重建清单（每次打开都重建）：关卡行来自关卡资产表，场景行来自播放器场景登记表（Build Settings）
         /// （<c>SceneUtility</c> 是唯一需要 Unity 运行时的部分）——新场景登记了就在表里，不用改这里。
         /// </summary>
         void RebuildDebugSceneList()
@@ -479,7 +466,7 @@ namespace CheckersBrawl.UI
             EventBus.Publish(SceneEvents.ChangeScene, entry.SceneName);
         }
 
-        /// <summary>Build Settings 里登记的场景资产路径（编辑器登记集 = 开发集，见 BuildScenes）。</summary>
+        /// <summary>Build Settings 里登记的场景资产路径（播放器 = 包内场景；编辑器登记集 = 开发集，见 BuildScenes）。</summary>
         static List<string> RegisteredScenePaths()
         {
             int count = UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings;
@@ -493,7 +480,6 @@ namespace CheckersBrawl.UI
 
             return paths;
         }
-#endif
 
         // ------------------------------------------------------------------
         // 设置（真接线）

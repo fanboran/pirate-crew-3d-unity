@@ -173,11 +173,11 @@ namespace CheckersBrawl.UI
             public Button ResolutionRevertButton;
             public Image ResolutionCountdownFill;
 
-            // 调试场景清单窗的引用不在这里：它不在烘焙产物里，由 MainMenuController 在
-            // 编辑器 / 开发构建下运行时用 BuildDebugEntry 建。
+            // 调试场景清单窗的引用不在这里：它不在烘焙产物里，由 MainMenuController 运行时
+            // 用 BuildDebugEntry 建。
         }
 
-        /// <summary>主菜单发行版按钮数（烘焙产物只含这几枚；「调试场景」钮由运行时追加）。</summary>
+        /// <summary>主菜单烘焙产物里的按钮数（「调试场景」钮由运行时追加，不在烘焙产物里）。</summary>
         public const int MainMenuReleaseButtonCount = 4;
 
         /// <summary>主菜单按钮列按钮间距（theme button 下切片 6 + 按钮上切片 4）。</summary>
@@ -416,9 +416,9 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>
-        /// 在已烘好的主菜单窗体上**运行时追加**调试入口（只在编辑器 / 开发构建调用）：
+        /// 在已烘好的主菜单窗体上**运行时追加**调试入口：
         /// 在「设置」之后插一枚按钮、建清单窗、窗体按多一行加高。
-        /// 烘焙产物只含发行版按钮列——正式包不会带调试钮与清单窗。
+        /// 烘焙产物只含前四枚按钮，调试钮与清单窗不进 Prefab。
         /// </summary>
         public static DebugEntryResult BuildDebugEntry(Transform canvas, RectTransform menuWindow,
             Button settingsButton)

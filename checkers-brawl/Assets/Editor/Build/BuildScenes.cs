@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
 using CheckersBrawl.Core;
-using CheckersBrawl.Rendering.Pixelart;
 using UnityEditor;
 
 namespace CheckersBrawl.EditorTools.BuildSystem
@@ -41,8 +40,8 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         public const string GameFolder = CheckersBrawl.Core.SceneNames.GameFolder;
 
         /// <summary>
-        /// 像素化试点/验收/探针场景目录（Pixelart 前缀 + GeometryProbe / GemAtelierShowcase
-        /// 两个历史遗留名；开发/测试专用，不进发行包）。
+        /// 像素化试点/调参/出图场景目录（Pixelart 前缀 + GeometryProbe / GemAtelierShowcase
+        /// 两个历史遗留名）。
         /// </summary>
         public const string PixelartFolder = CheckersBrawl.Core.SceneNames.PixelartFolder;
 
@@ -53,48 +52,11 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         public const string Extension = ".unity";
 
         /// <summary>
-        /// 像素化渲染的试点场景：开发/测试专用，**不进发行包**。
-        /// 它是 <c>-pixelartOut</c> 出图入口的载体（PostLine：物体全分辨率前向着色 →
-        /// 后处理降采/描边/合成/锐利上采样 → 上屏）。
-        /// </summary>
-        public const string PixelartPilot = "PixelartPilot";
-
-        /// <summary>
-        /// 角色/镜头参数调试场（创始人量取景/体格参数的台子）：开发专用，**不进发行包**。
-        /// 场景资产由 <c>PixelartCharCamDebugSetup</c> 烘焙（菜单/无头），运行时控制器在
-        /// <c>CharCamDebug</c> 域；调试菜单「角色镜头调试场」按名载入 ⇒ Build Settings 须含它。
-        /// </summary>
-        public const string PixelartCharCamDebug = "PixelartCharCamDebug";
-
-        /// <summary>
-        /// 资产特写观察调试场（单件资产上台环绕/缩放/灯光档观察 + 截图）：开发专用，**不进发行包**。
-        /// 场景资产由 <c>AssetInspectSceneSetup</c> 烘焙（菜单/无头），运行时控制器在
-        /// <c>AssetInspect</c> 域；调试菜单「资产特写观察」按名载入 ⇒ Build Settings 须含它。
-        /// </summary>
-        public const string PixelartAssetInspect = "PixelartAssetInspect";
-
-        /// <summary>
-        /// 关卡像素化试点场景（取景表的全部行：可玩关卡试点 + 美术试点）：开发/测试专用，**不进发行包**。
-        /// 名字与顺序取自 <see cref="PixelartLevelScene.All"/>（唯一真源，本文件不手抄）——
-        /// 取景表加一行就自动进本表。它们是 <c>-pixelartOut -pixelartLevel &lt;N&gt;</c> 出图入口的载体，
-        /// 装配器按用途分：可玩段走 <c>PixelartLevelPilotSetup</c>，美术试点段按各行的装配器登记；
-        /// 只影响观感裁决与宣传图，不影响主战斗场景。
-        /// 【世界图试点场景】关卡 101–108 的世界图已删除待重做；重做时在取景表补行即可自动进入本表
-        /// （出图链按场景名 LoadScene，必须进**播放器**场景集）。
-        /// </summary>
-        public static readonly string[] PixelartLevelScenes = PixelartLevelSceneNames();
-
-        static string[] PixelartLevelSceneNames()
-        {
-            PixelartLevelScene.View[] views = PixelartLevelScene.All;
-            var names = new string[views.Length];
-            for (int i = 0; i < views.Length; i++)
-                names[i] = views[i].SceneName;
-            return names;
-        }
-
-        /// <summary>
-        /// 发行场景集（顺序即包内 index，必须 <c>[0] = Bootstrapper</c>）。
+        /// 发行场景集（顺序即包内 index，必须 <c>[0] = Bootstrapper</c>）：五个外壳场景 + 主菜单
+        /// 调试场景清单能点到的全部场景（组件展示 / 实验场 / 像素化试点与探针 / 关卡试点）。
+        /// 清单的场景行取自播放器场景登记表——包里有什么就列什么，所以清单可达的场景都必须在这里。
+        /// 像素化试点与关卡试点同时是 <c>-pixelartOut</c> 出图入口的载体（出图链按场景名 LoadScene）；
+        /// 关卡试点与取景表 <c>PixelartLevelScene.All</c> 的场景名一一对应，取景表加行时要在这里补常量。
         /// 名字一律取自 <see cref="SceneNames"/>——那些常量是运行时 <c>SceneLoader.ChangeScene</c> 的入参，
         /// 只有共用同一批常量，<see cref="Validate"/> 才能证明「运行时会切到的场景都在包里」。
         /// </summary>
@@ -105,40 +67,35 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             SceneNames.Battle,
             SceneNames.CrewManagement,
             SceneNames.LevelSelect,
-        };
-
-        /// <summary>
-        /// <see cref="SceneNames"/> 里登记、但只在编辑器里打开的场景（组件展示、水体实验、海报摄影、几何/角色探针、
-        /// 宝石出图与宝石板/金币岛展示场）。运行时没有任何入口会切过去，所以它们进开发集、
-        /// 不进发行包，<see cref="Validate"/> 也不要求它们出现在发行集里。
-        /// </summary>
-        static readonly string[] _editorOnlyDeclaredSceneNames =
-        {
+            // 主菜单调试场景清单可达的非外壳场景
             SceneNames.UIShowcase,
             SceneNames.WaterLab,
             SceneNames.PosterStudio,
             SceneNames.MotifLab,
+            SceneNames.PixelartPilot,
+            SceneNames.PixelartCharCamDebug,
+            SceneNames.PixelartAssetInspect,
             SceneNames.GeometryProbe,
             SceneNames.PixelartCrewProbe,
             SceneNames.GemAtelierShowcase,
             SceneNames.PixelartGemSlab,
             SceneNames.PixelartGemMap,
+            SceneNames.PixelartCloud,
+            SceneNames.PixelartMechDemo,
+            SceneNames.PixelartMechAnim,
         };
 
-        /// <summary>仅开发/测试集：发行包不含，Build Settings 需要含（播放器出图入口依赖）。</summary>
-        static readonly string[] _developmentOnlySceneNames = BuildDevelopmentOnlySet();
-
-        /// <summary>仅开发场景集 = 像素化试点 + 角色镜头调试场 + 资产特写观察场 + 只在编辑器打开的登记场景 + <see cref="PixelartLevelScenes"/>（表在别处，避免两处维护）。</summary>
-        static string[] BuildDevelopmentOnlySet()
+        /// <summary>
+        /// 登记在 <see cref="SceneNames"/>、但不进发行集的场景（发行档校验对它们豁免，Build Settings 仍登记）。
+        /// 当前为空：主菜单调试场景清单在正式包里同样可达，清单能点到的场景不许摘出发行集；
+        /// 只有运行时确实没有入口的场景才可以登记到这里。
+        /// </summary>
+        static readonly string[] _editorOnlyDeclaredSceneNames =
         {
-            var set = new string[3 + _editorOnlyDeclaredSceneNames.Length + PixelartLevelScenes.Length];
-            set[0] = PixelartPilot;
-            set[1] = PixelartCharCamDebug;
-            set[2] = PixelartAssetInspect;
-            _editorOnlyDeclaredSceneNames.CopyTo(set, 3);
-            PixelartLevelScenes.CopyTo(set, 3 + _editorOnlyDeclaredSceneNames.Length);
-            return set;
-        }
+        };
+
+        /// <summary>仅开发场景集 = <see cref="_editorOnlyDeclaredSceneNames"/>（发行包不含；Build Settings 的期望内容 = 发行集 + 本集）。</summary>
+        static readonly string[] _developmentOnlySceneNames = _editorOnlyDeclaredSceneNames;
 
         /// <summary>发行场景集的场景名（只读视图，顺序即包内 index）。</summary>
         public static IReadOnlyList<string> ReleaseSceneSet
@@ -252,7 +209,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         ///   <item><c>[0]</c> 必须是 <see cref="SceneNames.Bootstrapper"/>——播放器启动场景</item>
         ///   <item>覆盖 <see cref="SceneNames"/> 声明的全部场景——仅开发名单里的除外：运行时会 ChangeScene 到的场景
         ///         若不在包里，会在玩家手里 <c>LoadScene</c> 失败；这是本表最有价值的一条断言</item>
-        ///   <item><paramref name="requireReleaseSafe"/> 为 true 时，禁止出现仅开发场景（试点/像素化试点场景）</item>
+        ///   <item><paramref name="requireReleaseSafe"/> 为 true 时，禁止出现仅开发名单里的场景</item>
         /// </list>
         /// </summary>
         public static List<string> Validate(string[] scenes, bool requireReleaseSafe)
@@ -301,7 +258,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
 
             foreach (string declared in DeclaredRuntimeSceneNames())
             {
-                // 仅开发名单里的场景按定义不进发行包（它们只在编辑器里打开），不在这里查。
+                // 仅开发名单里的场景不进发行包，不在这里查。
                 if (System.Array.IndexOf(_developmentOnlySceneNames, declared) >= 0)
                     continue;
 

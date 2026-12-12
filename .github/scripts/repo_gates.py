@@ -229,9 +229,8 @@ def check_scenes():
     if extra:
         fail("发行场景集里有 SceneNames 未声明的场景名: %s。" % ", ".join(extra))
 
-    # (d) 仅开发场景不许混进发行集
-    if "PixelartPilot" in release:
-        fail("PixelartPilot 是像素化路径试点场景（开发/测试专用），不许进发行包。")
+    # (d) 仅开发名单里的场景不许混进发行集（主菜单调试场景清单在正式包里同样可达，
+    #     清单能点到的场景都在发行集里；这个名单只留给运行时确实没有入口的场景）
     leaked = sorted(editor_only & set(release))
     if leaked:
         fail("只在编辑器打开的场景进了发行集: %s —— 它们属于 Build Settings 的开发集。" % ", ".join(leaked))
@@ -248,7 +247,7 @@ def check_scenes():
             "但编辑器里按 Play / 播放器出图会缺这些场景。" % ", ".join(not_registered)
         )
     else:
-        print("  OK  Build Settings 含全部发行场景（另有 %d 个开发场景）" % (len(registered - set(release))))
+        print("  OK  Build Settings 含全部发行场景（另有 %d 个仅开发场景）" % (len(registered - set(release))))
 
 
 # ---------------------------------------------------------------------------

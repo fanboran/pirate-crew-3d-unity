@@ -14,9 +14,9 @@ namespace CheckersBrawl.Core
     /// 【返回路径】从主菜单进来说明返回栈里有主菜单，走 <see cref="SceneLoader.GoBack"/> 弹栈；
     /// 编辑器直接 Play 本场景时栈空，退而直接切主菜单。
     ///
-    /// 【只装开发构建】由 <see cref="Bootstrapper.EnsureInstalled"/> 在
-    /// <c>UNITY_EDITOR || DEVELOPMENT_BUILD</c> 下安装；正式包不装，正式场景的 Esc 语义
-    /// （主菜单浮层、战斗矩阵）保持原样、互不干扰。
+    /// 【全构建装】由 <see cref="Bootstrapper.EnsureInstalled"/> 安装：主菜单调试场景清单在任何包里
+    /// 都能进这些场景，进去就得有退路；外壳场景不归它管，各自的 Esc 语义（主菜单浮层、
+    /// 战斗矩阵）保持原样。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class DebugSceneExit : MonoBehaviour, IEscapeHandler

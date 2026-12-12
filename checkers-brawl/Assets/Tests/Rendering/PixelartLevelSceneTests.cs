@@ -41,8 +41,8 @@ namespace CheckersBrawl.Tests
         public void ArtPilotSegment_HoldsMechShowcases()
         {
             // 美术试点段（201–299）现役两行：290 机械标准件示范、291 机械机关展示场。
-            // 加行要同步三处：装配器读本表取机位（PixelartMechDemoSetup）、Build Settings 由本表
-            // 派生（BuildScenes.PixelartLevelSceneNames）、出图入口按 ShotPrefix 认关卡——
+            // 加行要同步三处：装配器读本表取机位（PixelartMechDemoSetup）、场景登记进 BuildScenes
+            // 发行集（SceneNames 常量 + _releaseSceneNames）、出图入口按 ShotPrefix 认关卡——
             // 漏一处，`-pixelartLevel <号>` 会解析不到场景。
             var artPilots = PixelartLevelScene.All
                 .Where(v => v.Kind == PixelartLevelScene.Kind.ArtPilot)

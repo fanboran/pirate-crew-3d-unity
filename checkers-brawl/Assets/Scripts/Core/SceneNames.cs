@@ -20,16 +20,16 @@ namespace CheckersBrawl.Core
         /// <summary>像素化试点/验收/探针场景目录（含名字不带 Pixelart 前缀的 GeometryProbe、GemAtelierShowcase）。</summary>
         public const string PixelartFolder = "Assets/Scenes/Pixelart";
 
-        /// <summary>实验场景目录（WaterLab 等，技术验证专用不进发行包）。</summary>
+        /// <summary>实验场景目录（WaterLab 等）。</summary>
         public const string LabFolder = "Assets/Scenes/Lab";
 
         /// <summary>实验水体场景（浅水方程海浪 + 湿沙 + 泡沫，开发验证专用）。</summary>
         public const string WaterLab = "WaterLab";
 
-        /// <summary>海报摄影场景（由 <c>PosterStudioSetup</c> 派生，商店图出图用，只在编辑器里打开）。</summary>
+        /// <summary>海报摄影场景（由 <c>PosterStudioSetup</c> 派生，商店图出图用）。</summary>
         public const string PosterStudio = "PosterStudio";
 
-        /// <summary>多母题表现力合集实验场（开发/实验专用，不进发行包）。</summary>
+        /// <summary>多母题表现力合集实验场。</summary>
         public const string MotifLab = "MotifLab";
 
         /// <summary>入口/引导场景（Build Settings index 0）：只负责创建全局服务后跳主菜单。</summary>
@@ -47,13 +47,30 @@ namespace CheckersBrawl.Core
         /// <summary>关卡选择场景（index 4；选关 → 进 Battle）。</summary>
         public const string LevelSelect = "LevelSelect";
 
-        /// <summary>组件展示场景（UI 部件的实机调试窗口；只在编辑器里打开，运行时没有入口）。</summary>
+        /// <summary>组件展示场景（UI 部件的实机调试窗口）。</summary>
         public const string UIShowcase = "UIShowcase";
 
         /// <summary>几何基元转台探针场（Pixelart 目录内，名字不带 Pixelart 前缀）。</summary>
         public const string GeometryProbe = "GeometryProbe";
 
         /// <summary>角色像素探针场（绿幕、漏缝、镜像、相位）。</summary>
+        /// <summary>像素化渲染试点场景（图元几何）。</summary>
+        public const string PixelartPilot = "PixelartPilot";
+
+        /// <summary>角色/镜头参数调试场。</summary>
+        public const string PixelartCharCamDebug = "PixelartCharCamDebug";
+
+        /// <summary>资产特写观察调试场。</summary>
+        public const string PixelartAssetInspect = "PixelartAssetInspect";
+
+        /// <summary>云端漫步关卡试点场景（可玩试点）。</summary>
+        public const string PixelartCloud = "PixelartCloud";
+
+        /// <summary>机械标准件示范场景。</summary>
+        public const string PixelartMechDemo = "PixelartMechDemo";
+
+        /// <summary>机械机关展示场景。</summary>
+        public const string PixelartMechAnim = "PixelartMechAnim";
         public const string PixelartCrewProbe = "PixelartCrewProbe";
 
         /// <summary>2D 宝石切工 shader 复刻出图场（Pixelart 目录内，名字不带 Pixelart 前缀）。</summary>
@@ -97,7 +114,7 @@ namespace CheckersBrawl.Core
                 || sceneName == GeometryProbe
                 || sceneName == GemAtelierShowcase;
 
-            // Lab 目录：实验场与派生的海报摄影场，都只在编辑器里打开。
+            // Lab 目录：实验场与派生的海报摄影场。
             bool labFolder = sceneName.StartsWith("WaterLab")
                 || sceneName == PosterStudio
                 || sceneName == MotifLab;

@@ -127,7 +127,7 @@ namespace CheckersBrawl.Core
 
         /// <summary>
         /// 输入仲裁组件（幂等）：全构建装 <see cref="EscapeRouter"/>（Esc 的唯一采样点），
-        /// 开发构建再装调试场兜底出口。挂跨场景服务宿主，场景侧零接线。
+        /// 再装调试场兜底出口（非外壳场景的 Esc 回主菜单）。挂跨场景服务宿主，场景侧零接线。
         /// </summary>
         static void EnsureInputComponents()
         {
@@ -137,11 +137,9 @@ namespace CheckersBrawl.Core
             if (_servicesHost.GetComponent<EscapeRouter>() == null)
                 _servicesHost.AddComponent<EscapeRouter>();
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // 正式包不装：正式场景的 Esc 语义由主菜单浮层栈 / 战斗矩阵自己持有。
+            // 外壳场景自带 Esc 语义（主菜单浮层栈 / 战斗矩阵），本层只在非外壳场景里动作。
             if (_servicesHost.GetComponent<DebugSceneExit>() == null)
                 _servicesHost.AddComponent<DebugSceneExit>();
-#endif
         }
 
         /// <summary>宿主对象被外部销毁（场景重载等）后重新取回引用；取不到则下次装配重建。</summary>
