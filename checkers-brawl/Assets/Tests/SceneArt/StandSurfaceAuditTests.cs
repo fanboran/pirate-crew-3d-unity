@@ -230,10 +230,13 @@ namespace CheckersBrawl.SceneArt.Tests
             // 单格岛在 (8..10, 6..8)；套件本地系以自己的台面为原点，摆到 (10, 1, 20) 再转 90°
             // （绕 Y 转 90°：本地 (x, z) → 世界 (z, −x)），台心要落到世界 (9, 7)。
             LevelAssetPayload level = SingleCellLevel();
-            level.bakedPieces[0].x = 10f;
-            level.bakedPieces[0].y = 1f;
-            level.bakedPieces[0].z = 20f;
-            level.bakedPieces[0].yawDeg = 90f;
+            // 结构体：先取出改完再写回（列表索引器的返回值不能直接赋值）。
+            BakedPieceEntry piece = level.bakedPieces[0];
+            piece.x = 10f;
+            piece.y = 1f;
+            piece.z = 20f;
+            piece.yawDeg = 90f;
+            level.bakedPieces[0] = piece;
             Soup kit = Top(new Vector2(12f, -2f), 2f, StandSurfaceAudit.FootReach, TopY - 1f);
 
             GameObject go = kit.ToGameObject(CloudSeaPath.PlatformsObjectName);
