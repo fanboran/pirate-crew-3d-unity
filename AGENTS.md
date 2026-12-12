@@ -113,6 +113,7 @@
 | **改 Battle 场景 / 装配链前必读** | [checkers-brawl/Assets/Scenes/README.md](checkers-brawl/Assets/Scenes/README.md)（**折叠态契约** / **六步装配链** / 改前必跑转储比对） |
 | **做 / 翻新一张关卡场景（质量样板 = 云端漫步）** | [docs/项目/关卡制作.md](docs/项目/关卡制作.md)（六阶段流程 / 契约速查 / 像素管线下的美术硬约束 / 质量标尺 / 已定裁决 / 按症状查坑 / 出图工具） |
 | **做 / 改 Steam 商店图（胶囊/标题/海报场景）** | [docs/技术/渲染/海报流水线.md](docs/技术/渲染/海报流水线.md)（摄影场景系统 / 3D 字骨标题铁律 / 六档口径 / 命令与避坑；成品在 `docs/images/poster/`） |
+| **做视频宣发 / 查五平台策略与发布记录** | `external/video/`（**独立私有库** `checkers-brawl-video`，主库 `external/` 已忽略、需单独 clone；策略真源 `strategy/宣发策略.md`，发布档案 `records/发布记录.md`，录制清单 `strategy/录制清单.md`） |
 | **开始把游戏做成完整版（下一阶段任务书）** | [docs/项目/交接/完整版迭代.md](docs/项目/交接/完整版迭代.md)（创始人的目标与约束 / 游戏设定的第一手速写 / 设计空缺 / 起手顺序） |
 | **复刻/对标原作参数前** | [实验水体 §2.4 对账表](docs/技术/渲染/管线/实验水体.md) + [Sandcastle 逆向 §8.2 可恢复性分级](docs/技术/渲染/调研/Sandcastle水体逆向.md)（先回读第一手资产，再判断“抄不到”） |
 | 查其他文档（设计/技术/审计/项目分类总目录） | [docs/README.md](docs/README.md) |
