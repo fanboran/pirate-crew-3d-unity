@@ -41,6 +41,8 @@ Material:
     - _SparkleEnable: 1
     - _SparkleFps: 5
     - _SparkleThreshold: 0.955
+    - _UwOutlineDepthFade: 0.14
+    - _UwOutlineStrength: 0.56
     - _WaterOpacity: 0.01
     - _WaveAmplitude: 0.02
     - _WaveEnable: 1
