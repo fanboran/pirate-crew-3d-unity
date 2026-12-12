@@ -5,14 +5,15 @@
 本脚本把它投影成 cloud_walk 的 terrain.islands，并把 7 名单位重摆到 South / North 云台：
 
   · 坐标：Blender(x, y) → Unity 世界 (20 + x, 15 + y)；top_z 即世界顶高 Y，必须是块高的整数倍。
-  · 轮廓：16 边形，半径 = min(half_x, half_y) × 0.92——视觉云台边缘向下收 6-13 cm，
-    逻辑格不能铺到最外缘。
+  · 轮廓：16 边形，半径 = min(half_x, half_y) × 0.92，只是逻辑侧的选格线；实心格 = 格心在轮廓内
+    的整格。云台台面反过来贴着实心格建（实心格 ⊕ 脚底外伸，见 tools/blender/scene/cloudsea/
+    stand_surface.py），所以这里改了轮廓就得重出 FBX，再跑 Unity 侧站面巡检。
   · 出生点两条口径都要过：所在 2 m 格实心（BuildBattlePlan 按 floor(x/2) 取格，定站面高度）
-    + 点在轮廓内（LevelAssetRules 内容门禁）。栅格语义逐句移植 TerrainShapeRasterizer：
-    格中心 even-odd 点包含，多岛取最高。任一不满足即报错退出、不写文件。
+    + 点在轮廓内（LevelAssetRules 内容门禁）。任一不满足即报错退出、不写文件。
 
 PLATFORMS 按字面量解析而非 import：cloudsea_common 顶层 import bpy，系统 Python 下不可导入；
-解析字面量同样只有一份数字来源。
+解析字面量同样只有一份数字来源。轮廓 / 实心格的算法与常数从 stand_surface 取（纯 Python，
+Blender 建模同一份），这里不再自抄一套栅格语义。
 
 流程：本脚本改 golden → batchmode MigrateAll（golden→asset）→ WriteGoldenFromAssets
 （asset→golden，C# 权威格式拉直）。空投池 / 武器 / bakedPieces 等其余字段不动。
@@ -35,6 +36,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COMMON = os.path.join(ROOT, "tools", "blender", "scene", "cloudsea", "cloudsea_common.py")
+sys.path.insert(0, os.path.dirname(COMMON))
+import stand_surface as SS       # noqa: E402  逻辑轮廓 / 实心格 / 站面外廓的唯一定义（纯 Python）
 GOLDEN = os.path.join(ROOT, "checkers-brawl", "Assets", "Data", "Levels", "_golden",
                       "cloud_walk.json")
 WORK_DIR = os.path.join(ROOT, "external", "cloudsea-work")
@@ -43,11 +46,10 @@ BACKUP_LATER = os.path.join(WORK_DIR, "cloud_walk.prev.json")
 MIGRATOR = "CheckersBrawl.EditorTools.LevelDataMigrator"
 
 EXPECTED_PLATFORMS = 7
-CX, CZ = 20.0, 15.0          # Blender 本地原点在 Unity 世界的 XZ（竞技场中心）
-NGON = 16                    # 轮廓边数
-INSET = 0.92                 # 逻辑轮廓半径 / 视觉半宽
-CELL = 2.0                   # 采样格边长（= LevelAssetSchema.RasterCellSize）
-BLOCK = 0.5                  # 块高（= LevelGeometry.BlockWorldHeight）
+CX, CZ = SS.ARENA_CX, SS.ARENA_CZ   # Blender 本地原点在 Unity 世界的 XZ（竞技场中心）
+NGON, INSET = SS.NGON, SS.INSET     # 轮廓边数；轮廓半径 / 视觉半宽
+CELL = SS.CELL                      # 采样格边长（= LevelAssetSchema.RasterCellSize）
+BLOCK = SS.BLOCK                    # 块高（= LevelGeometry.BlockWorldHeight）
 EPS = 1e-6
 OUTLINE_TOL = 2e-3           # 轮廓中心/半径复核容差（顶点四舍五入到 3 位小数）
 
@@ -106,7 +108,7 @@ def world_xz(p):
 
 
 def logic_radius(p):
-    return min(p.half_x, p.half_y) * INSET
+    return SS.logic_radius(p.half_x, p.half_y)
 
 
 def build_island(p):
@@ -115,10 +117,9 @@ def build_island(p):
     wx, wz = world_xz(p)
     r = logic_radius(p)
     outline = []
-    for i in range(NGON):
-        a = math.pi * 2.0 * i / NGON
-        outline.append(num(wx + math.cos(a) * r))
-        outline.append(num(wz + math.sin(a) * r))
+    for x, z in SS.outline_points(p.cx, p.cy, p.half_x, p.half_y):
+        outline.append(num(x))
+        outline.append(num(z))
     return {"topY": num(p.top_z), "outline": outline, "holes": []}
 
 
@@ -144,27 +145,14 @@ def place_units(units, by_name):
 
 
 # ---------------------------------------------------------------------------
-# 栅格语义（TerrainShapeRasterizer 的移植）
+# 栅格语义（与 TerrainShapeRasterizer 同式，实现在 stand_surface）
 # ---------------------------------------------------------------------------
 
-def point_in_ring(x, z, ring):
-    inside = False
-    count = len(ring) // 2
-    j = count - 1
-    for i in range(count):
-        xi, zi = ring[i * 2], ring[i * 2 + 1]
-        xj, zj = ring[j * 2], ring[j * 2 + 1]
-        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
-            inside = not inside
-        j = i
-    return inside
-
-
 def point_in_island(x, z, island):
-    if not point_in_ring(x, z, island["outline"]):
+    if not SS.point_in_ring(x, z, island["outline"]):
         return False
     holes = island.get("holes") or []
-    return not (len(holes) >= 6 and point_in_ring(x, z, holes))
+    return not (len(holes) >= 6 and SS.point_in_ring(x, z, holes))
 
 
 def raster_cells(meters):
