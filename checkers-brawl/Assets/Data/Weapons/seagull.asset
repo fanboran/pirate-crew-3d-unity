@@ -21,7 +21,7 @@ MonoBehaviour:
   bounce: 0
   twangMax: 0
   trigger: 4
-  explosionSize: 25
+  explosionSize: 5
   explosionMaxDamage: 50
   limitedToTurn: 1
   dragRange: 0

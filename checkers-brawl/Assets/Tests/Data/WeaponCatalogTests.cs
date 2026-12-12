@@ -8,7 +8,7 @@ namespace CheckersBrawl.Tests
     /// <summary>
     /// WeaponCatalog 的纯 C# 断言（对应静态逆向文档 §5.2 武器总表 17 行）。
     /// 不实例化任何 ScriptableObject / GameObject。
-    /// 【爆炸尺寸】本仓的爆炸尺寸为原作表同列的一半（创始人裁决），爆炸列断言按减半值钉。
+    /// 【爆炸半径】本仓的爆炸半径为原作值的一半（创始人裁决），尺寸按 radius = size/2 + 20 反推，爆炸列断言按反推后的尺寸钉。
     /// </summary>
     public class WeaponCatalogTests
     {
@@ -37,39 +37,39 @@ namespace CheckersBrawl.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void Cannonball_Explosion_50_50()
+        public void Cannonball_Explosion_30_50()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.Cannonball);
-            Assert.That(s.ExplosionSize, Is.EqualTo(50f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(30f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(50f));
             Assert.That(s.AabbRadius, Is.EqualTo(10f));
             Assert.That(s.Weight, Is.EqualTo(0f), "cannonball 无重力");
         }
 
         [Test]
-        public void CherryBomb_Explosion_40_40()
+        public void CherryBomb_Explosion_20_40()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.CherryBomb);
-            Assert.That(s.ExplosionSize, Is.EqualTo(40f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(20f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(40f));
             Assert.That(s.TwangMax, Is.EqualTo(20f));
         }
 
         [Test]
-        public void Dynamite_Explosion_125_70_And_TriggerOnRest()
+        public void Dynamite_Explosion_105_70_And_TriggerOnRest()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.Dynamite);
-            Assert.That(s.ExplosionSize, Is.EqualTo(125f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(105f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(70f));
             Assert.That(s.Friction, Is.EqualTo(1.7f));
             Assert.That(s.Trigger, Is.EqualTo(WeaponTrigger.OnRest));
         }
 
         [Test]
-        public void Banana_Explosion_80_80_And_Bounce08_And_Twang30()
+        public void Banana_Explosion_60_80_And_Bounce08_And_Twang30()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.Banana);
-            Assert.That(s.ExplosionSize, Is.EqualTo(80f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(60f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(80f));
             Assert.That(s.Bounce, Is.EqualTo(0.8f));
             Assert.That(s.TwangMax, Is.EqualTo(30f));
@@ -88,10 +88,10 @@ namespace CheckersBrawl.Tests
         }
 
         [Test]
-        public void Mine_Explosion_125_70_And_CrossTurnPersistent()
+        public void Mine_Explosion_105_70_And_CrossTurnPersistent()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.Mine);
-            Assert.That(s.ExplosionSize, Is.EqualTo(125f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(105f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(70f));
             Assert.That(s.Trigger, Is.EqualTo(WeaponTrigger.ProximityFuse));
             Assert.That(s.LimitedToTurn, Is.False, "地雷跨回合常驻（§5.2 limitedToTurn=false）");
@@ -99,28 +99,28 @@ namespace CheckersBrawl.Tests
         }
 
         [Test]
-        public void RumBottle_Explosion_40_25_Twang30()
+        public void RumBottle_Explosion_20_25_Twang30()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.RumBottle);
-            Assert.That(s.ExplosionSize, Is.EqualTo(40f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(20f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(25f));
             Assert.That(s.TwangMax, Is.EqualTo(30f));
         }
 
         [Test]
-        public void PiecesOfEight_Explosion_25_25_And_Reusable8()
+        public void PiecesOfEight_Explosion_5_25_And_Reusable8()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.PiecesOfEight);
-            Assert.That(s.ExplosionSize, Is.EqualTo(25f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(5f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(25f));
             Assert.That(s.MaxReuses, Is.EqualTo(8), "§8.4：八枚金币可复用 8 个回合");
         }
 
         [Test]
-        public void GunpowderBarrel_Explosion_75_30_Place2_ChainTrigger()
+        public void GunpowderBarrel_Explosion_55_30_Place2_ChainTrigger()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.GunpowderBarrel);
-            Assert.That(s.ExplosionSize, Is.EqualTo(75f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(55f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(30f));
             Assert.That(s.PlaceableCount, Is.EqualTo(2), "§5.2/§8.4：放置 2 个");
             Assert.That(s.LimitedToTurn, Is.False, "火药桶跨回合常驻");
@@ -163,10 +163,10 @@ namespace CheckersBrawl.Tests
         }
 
         [Test]
-        public void ParachuteBomb_Explosion_80_50_And_Twang30()
+        public void ParachuteBomb_Explosion_60_50_And_Twang30()
         {
             WeaponStats s = WeaponCatalog.Get(WeaponId.ParachuteBomb);
-            Assert.That(s.ExplosionSize, Is.EqualTo(80f));
+            Assert.That(s.ExplosionSize, Is.EqualTo(60f));
             Assert.That(s.ExplosionMaxDamage, Is.EqualTo(50f));
             Assert.That(s.TwangMax, Is.EqualTo(30f));
         }
