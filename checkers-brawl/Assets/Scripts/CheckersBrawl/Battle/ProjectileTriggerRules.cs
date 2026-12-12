@@ -77,6 +77,62 @@ namespace CheckersBrawl.Battle
             return Has(trigger, DataTrigger.OnRest);
         }
 
+        /// <summary>地雷邻近感应半径（60px 折算世界米）。</summary>
+        public static float ProximityRadiusUnits => LevelGeometry.PixelsToUnits(60f);
+
+        /// <summary>地雷引信总帧数（60 帧 @ 25Hz）。</summary>
+        public const int ProximityFuseFrames = 60;
+
+        /// <summary>地雷部署初期忽略感应帧数（10 帧 @ 25Hz）。</summary>
+        public const int ProximityIgnoreFrames = 10;
+
+        /// <summary>
+        /// 按武器数值表解析引爆范围与最大伤害：
+        /// 武器自身配置了爆炸参数时使用其数值；无爆炸参数的过渡占位武器回落标准炸弹默认档。
+        /// </summary>
+        public static void ResolveExplosionParams(
+            in WeaponStats stats, out float explosionSize, out float explosionMaxDamage)
+        {
+            if (stats.HasExplosion)
+            {
+                explosionSize = stats.ExplosionSize;
+                explosionMaxDamage = stats.ExplosionMaxDamage;
+                return;
+            }
+
+            explosionSize = StandardBombRules.ExplosionSize;
+            explosionMaxDamage = StandardBombRules.ExplosionMaxDamage;
+        }
+
+        /// <summary>
+        /// 推进一物理步的邻近引信状态（纯逻辑，供 <see cref="WeaponProjectile"/> 与单测复用）：
+        ///   1. 初始忽略期内递减忽略计数，不点燃；
+        ///   2. 忽略期结束后，若有移动中单位进入感应半径，点燃引信并装填 <see cref="ProximityFuseFrames"/>；
+        ///   3. 引信点燃后逐帧递减至 0。
+        /// </summary>
+        public static void StepProximityFuse(
+            ref bool fuseArmed,
+            ref int fuseFramesRemaining,
+            ref int ignoreFramesRemaining,
+            bool anyMovingCrewInRange)
+        {
+            if (ignoreFramesRemaining > 0)
+            {
+                ignoreFramesRemaining--;
+                return;
+            }
+
+            if (!fuseArmed && anyMovingCrewInRange)
+            {
+                fuseArmed = true;
+                fuseFramesRemaining = ProximityFuseFrames;
+                return;
+            }
+
+            if (fuseArmed && fuseFramesRemaining > 0)
+                fuseFramesRemaining--;
+        }
+
         static bool Has(DataTrigger value, DataTrigger flag)
         {
             return (value & flag) != 0;

@@ -413,6 +413,7 @@ namespace CheckersBrawl.Battle
 
                 CrewBase crew = Instantiate(prefab, spawnPosition, Quaternion.identity, root);
                 crew.Initialize(_nextCrewId++, spawnEntry);
+                crew.AttachBattle(this);
                 _allCrews.Add(crew);
                 _teams[entry.TeamIndex].Add(crew);
             }

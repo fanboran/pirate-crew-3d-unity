@@ -63,6 +63,11 @@ namespace CheckersBrawl.Battle
         float _bounce;
         global::CheckersBrawl.Data.WeaponTrigger _effectiveTrigger;
         bool _stopOnContact;
+        int _launchFrame;
+        bool _pendingClickDetonate;
+        bool _fuseArmed;
+        int _fuseFramesRemaining;
+        int _ignoreProximityFrames;
 
         /// <summary>武器 id。</summary>
         public WeaponId WeaponId => _stats.Id;
@@ -72,6 +77,13 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否会在被爆炸命中时连锁引爆（数据锚 <c>Trigger</c> 含 OnExplosionHit 的武器保留此语义）。</summary>
         public bool TriggersOnBlast => ProjectileTriggerRules.CanChainFromBlast(_stats.Trigger);
+
+        /// <summary>外部输入层或测试请求在下一个物理步触发点击引爆（仅对带 OnClick 触发的武器有效）。</summary>
+        public void RequestClickDetonate()
+        {
+            if (!_detonated && _initialized && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger))
+                _pendingClickDetonate = true;
+        }
 
         /// <summary>
         /// 把 3D 世界速度折算成 Flash「静止」判据需要的 (vx, vy)（px/帧）。
@@ -109,6 +121,11 @@ namespace CheckersBrawl.Battle
             _halfExtents = new Vector3(_profile.HalfWidth, _profile.HalfHeight, _profile.HalfDepth);
             _ignoreCrewId = owner != null ? owner.CrewId : int.MinValue;
             _inFlight = !placed;
+            _launchFrame = Time.frameCount;
+            _pendingClickDetonate = false;
+            _fuseArmed = false;
+            _fuseFramesRemaining = ProjectileTriggerRules.ProximityFuseFrames;
+            _ignoreProximityFrames = ProjectileTriggerRules.ProximityIgnoreFrames;
 
             // 按武器数值表配置的触发条件分发，缺失时回落标准炸弹默认触发（接触/静止）。
             ProjectileContactRules.Resolve(stats.Id, out _friction, out _bounce);
@@ -144,46 +161,57 @@ namespace CheckersBrawl.Battle
 
         void FixedUpdate()
         {
-            if (!_initialized || _detonated || _placed)
+            if (!_initialized || _detonated)
                 return;
-
-            float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
-            float gravityY = _profile.UsesGravity ? StandardThrowRules.LaunchGravityY * _profile.GravityScale : 0f;
 
             bool hitNow = false;
             BallisticHit hit = BallisticHit.None;
 
-            if (_battle != null)
+            if (!_placed)
             {
-                BattlePhysicsWorld world = _battle.PhysicsWorld;
-                hitNow = world.SimulateStep(
-                    ref _position, ref _velocity, _halfExtents, gravityY, dt,
-                    _ignoreCrewId, _stopOnContact, _friction, _bounce, out hit);
-            }
-            else
-            {
-                _velocity.y += gravityY * dt;
-                _position += _velocity * dt;
-            }
+                float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+                float gravityY = _profile.UsesGravity ? StandardThrowRules.LaunchGravityY * _profile.GravityScale : 0f;
 
-            if (body != null)
-                body.MovePosition(_position);
-            else
+                if (_battle != null)
+                {
+                    BattlePhysicsWorld world = _battle.PhysicsWorld;
+                    hitNow = world.SimulateStep(
+                        ref _position, ref _velocity, _halfExtents, gravityY, dt,
+                        _ignoreCrewId, _stopOnContact, _friction, _bounce, out hit);
+                }
+                else
+                {
+                    _velocity.y += gravityY * dt;
+                    _position += _velocity * dt;
+                }
+
+                if (body != null)
+                    body.MovePosition(_position);
+                else
+                    transform.position = _position;
                 transform.position = _position;
-            transform.position = _position;
 
-            if (hitNow && (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds))
-            {
-                Vanish();
-                return;
+                if (hitNow && (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds))
+                {
+                    Vanish();
+                    return;
+                }
+
+                HandleWaterAndBounds();
+                if (_detonated)
+                    return;
             }
 
-            HandleWaterAndBounds();
-            if (_detonated)
-                return;
+            // 邻近引信步进（地雷等带 ProximityFuse 触发的武器，放置态与投掷态均生效）。
+            if (ProjectileTriggerRules.HasProximityFuse(_effectiveTrigger))
+            {
+                bool crewNear = HasMovingCrewWithinProximity();
+                ProjectileTriggerRules.StepProximityFuse(
+                    ref _fuseArmed, ref _fuseFramesRemaining, ref _ignoreProximityFrames, crewNear);
+            }
 
             FlashRestComponents(_velocity, out float vx, out float vy);
-            if (_velocity.sqrMagnitude < RestSnapSpeed * RestSnapSpeed)
+            if (_placed || _velocity.sqrMagnitude < RestSnapSpeed * RestSnapSpeed)
             {
                 vx = 0f;
                 vy = 0f;
@@ -195,7 +223,12 @@ namespace CheckersBrawl.Battle
                 _inFlight = true;
             }
 
-            var context = new TriggerContext(hitNow, clicked: false, blastHit: false, vx, vy);
+            bool clickedNow = _pendingClickDetonate;
+            _pendingClickDetonate = false;
+
+            var context = new TriggerContext(
+                hitNow, clicked: clickedNow, blastHit: false, vx, vy,
+                fuseArmed: _fuseArmed, fuseFramesRemaining: _fuseFramesRemaining);
             if (ProjectileTriggerRules.ShouldDetonateThisFrame(_effectiveTrigger, context))
             {
                 Detonate();
@@ -208,7 +241,36 @@ namespace CheckersBrawl.Battle
             if (!_initialized || _detonated)
                 return;
 
+            // 玩家点击引爆（如 banana）：排除发射同帧鼠标事件，避免出手瞬间自爆。
+            if (!_placed && _inFlight
+                && Time.frameCount > _launchFrame
+                && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger)
+                && Input.GetMouseButtonDown(0))
+            {
+                _pendingClickDetonate = true;
+            }
+
             HandleWaterAndBounds();
+        }
+
+        bool HasMovingCrewWithinProximity()
+        {
+            if (_battle == null)
+                return false;
+
+            float radius = ProjectileTriggerRules.ProximityRadiusUnits;
+            float radiusSqr = radius * radius;
+            Vector3 center = transform.position;
+            var crews = _battle.AllCrews;
+            for (int i = 0; i < crews.Count; i++)
+            {
+                CrewBase crew = crews[i];
+                if (crew == null || !crew.Alive || !crew.IsMoving())
+                    continue;
+                if ((crew.transform.position - center).sqrMagnitude <= radiusSqr)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -287,7 +349,7 @@ namespace CheckersBrawl.Battle
             Detonate();
         }
 
-        /// <summary>引爆：走 <see cref="BattleController.ResolveExplosion"/>，然后移除自身。</summary>
+        /// <summary>引爆：按武器表参数走 <see cref="BattleController.ResolveExplosion"/>，然后移除自身。</summary>
         void Detonate()
         {
             if (_detonated)
@@ -296,11 +358,13 @@ namespace CheckersBrawl.Battle
 
             if (_battle != null)
             {
+                ProjectileTriggerRules.ResolveExplosionParams(
+                    _stats, out float explosionSize, out float explosionMaxDamage);
                 CrewBase caster = _owner != null && _owner.Alive ? _owner : null;
                 _battle.ResolveExplosion(
                     transform.position,
-                    StandardBombRules.ExplosionSize,
-                    StandardBombRules.ExplosionMaxDamage,
+                    explosionSize,
+                    explosionMaxDamage,
                     caster,
                     this);
             }

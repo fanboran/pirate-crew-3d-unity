@@ -145,5 +145,56 @@ namespace CheckersBrawl.Battle.Tests
             Assert.IsFalse(ProjectileTriggerRules.CanChainFromBlast(
                 WeaponCatalog.Get(WeaponId.Mine).Trigger));
         }
+
+        [Test]
+        public void ResolveExplosionParams_UsesWeaponCatalogValuesWhenDefined()
+        {
+            WeaponStats dynamite = WeaponCatalog.Get(WeaponId.Dynamite);
+            ProjectileTriggerRules.ResolveExplosionParams(dynamite, out float size, out float dmg);
+            Assert.AreEqual(dynamite.ExplosionSize, size, 1e-4f);
+            Assert.AreEqual(dynamite.ExplosionMaxDamage, dmg, 1e-4f);
+
+            WeaponStats cherry = WeaponCatalog.Get(WeaponId.CherryBomb);
+            ProjectileTriggerRules.ResolveExplosionParams(cherry, out float cSize, out float cDmg);
+            Assert.AreEqual(cherry.ExplosionSize, cSize, 1e-4f);
+            Assert.AreEqual(cherry.ExplosionMaxDamage, cDmg, 1e-4f);
+        }
+
+        [Test]
+        public void ResolveExplosionParams_FallsBackToStandardBombWhenWeaponHasNoExplosion()
+        {
+            WeaponStats crate = WeaponCatalog.Get(WeaponId.WoodenCrate);
+            ProjectileTriggerRules.ResolveExplosionParams(crate, out float size, out float dmg);
+            Assert.AreEqual(StandardBombRules.ExplosionSize, size, 1e-4f);
+            Assert.AreEqual(StandardBombRules.ExplosionMaxDamage, dmg, 1e-4f);
+        }
+
+        [Test]
+        public void StepProximityFuse_RespectsIgnoreWindowThenCountsDownToDetonation()
+        {
+            bool armed = false;
+            int fuse = ProjectileTriggerRules.ProximityFuseFrames;
+            int ignore = ProjectileTriggerRules.ProximityIgnoreFrames;
+
+            for (int i = 0; i < ProjectileTriggerRules.ProximityIgnoreFrames; i++)
+            {
+                ProjectileTriggerRules.StepProximityFuse(ref armed, ref fuse, ref ignore, anyMovingCrewInRange: true);
+                Assert.IsFalse(armed, "忽略期内不得点燃引信");
+            }
+
+            ProjectileTriggerRules.StepProximityFuse(ref armed, ref fuse, ref ignore, anyMovingCrewInRange: true);
+            Assert.IsTrue(armed, "忽略期结束后进入感应半径应点燃引信");
+            Assert.AreEqual(ProjectileTriggerRules.ProximityFuseFrames, fuse);
+
+            for (int i = 0; i < ProjectileTriggerRules.ProximityFuseFrames; i++)
+            {
+                ProjectileTriggerRules.StepProximityFuse(ref armed, ref fuse, ref ignore, anyMovingCrewInRange: false);
+            }
+
+            Assert.AreEqual(0, fuse);
+            Assert.IsTrue(ProjectileTriggerRules.ShouldDetonateThisFrame(
+                WeaponCatalog.Get(WeaponId.Mine).Trigger,
+                Ctx(armed: armed, fuse: fuse)));
+        }
     }
 }

@@ -61,6 +61,12 @@ namespace CheckersBrawl.Battle
         bool _thrown;
         bool _weaponFired;
 
+        // ---- 确定性物理（绑定 BattleController 后切入，与弹体同源走 BattlePhysicsWorld）----
+        BattleController _battle;
+        Vector3 _simPosition;
+        Vector3 _simVelocity;
+        bool UseDeterministicPhysics => _battle != null;
+
         // ---- 落地翻滚 / 落水演出（规则全在 RollRules，这里只存推进状态）----
         Transform _rollPivot;                // 视觉滚动枢轴（Awake 运行时包在 Visual 与 Body 之间）
         Quaternion _rollRotation = Quaternion.identity;
@@ -259,11 +265,50 @@ namespace CheckersBrawl.Battle
             SnapRollUpright();
 
             transform.position = entry.WorldPosition;
+            _simPosition = entry.WorldPosition;
+            _simVelocity = Vector3.zero;
             gameObject.name = entry.TypeName + "_T" + entry.TeamIndex + "_" + crewId;
 
-            if (body != null)
+            ApplyBodyMode();
+        }
+
+        /// <summary>
+        /// 绑定战斗控制器后切入 <see cref="BattlePhysicsWorld"/> 确定性步进轨道：
+        /// 刚体设为 kinematic（隔离场景装饰物理件，碰撞体继续服务爆炸与拾取查询）。
+        /// 未调用本方法时保留原 PhysX 动态刚体路径，兼容孤立单测。
+        /// </summary>
+        public void AttachBattle(BattleController battle)
+        {
+            _battle = battle;
+            _simPosition = transform.position;
+            _simVelocity = Vector3.zero;
+            ApplyBodyMode();
+        }
+
+        void ApplyBodyMode()
+        {
+            if (body == null)
+                return;
+
+            if (UseDeterministicPhysics)
             {
+                body.useGravity = false;
+                body.constraints = RigidbodyConstraints.FreezeAll;
+                body.isKinematic = true;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.velocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+            else
+            {
+                body.isKinematic = false;
                 body.useGravity = true;
+                if (freezeRotation)
+                {
+                    body.constraints = RigidbodyConstraints.FreezeRotationX
+                                       | RigidbodyConstraints.FreezeRotationY
+                                       | RigidbodyConstraints.FreezeRotationZ;
+                }
                 body.velocity = Vector3.zero;
                 body.angularVelocity = Vector3.zero;
             }
@@ -431,9 +476,18 @@ namespace CheckersBrawl.Battle
         /// </summary>
         public void ApplyLaunchVelocity(Vector3 worldVelocity)
         {
-            if (body == null || body.isKinematic)
-                return;
             if (worldVelocity == Vector3.zero)
+                return;
+
+            if (UseDeterministicPhysics)
+            {
+                _simPosition = transform.position;
+                _simVelocity = worldVelocity;
+                _preStepVelocity = worldVelocity;
+                return;
+            }
+
+            if (body == null || body.isKinematic)
                 return;
 
             // 直接赋初速而非 ForceMode.Impulse 排队，避免与预览积分产生 1 物理帧起跳相位差
@@ -448,6 +502,13 @@ namespace CheckersBrawl.Battle
         /// </summary>
         public void ApplyImpulseDelta(Vector3 worldDeltaVelocity)
         {
+            if (UseDeterministicPhysics)
+            {
+                _simPosition = transform.position;
+                _simVelocity += worldDeltaVelocity;
+                return;
+            }
+
             if (body == null || body.isKinematic)
                 return;
 
@@ -458,6 +519,9 @@ namespace CheckersBrawl.Battle
         /// 阈值默认取 <see cref="WeaponTriggerRules.AtRestSqrMagnitudeEpsilon"/>（3D 侧静止判据，无逆向出处）。</summary>
         public bool IsMoving(float thresholdSqr = WeaponTriggerRules.AtRestSqrMagnitudeEpsilon)
         {
+            if (UseDeterministicPhysics)
+                return !_drownPerforming && _simVelocity.sqrMagnitude > thresholdSqr;
+
             if (body == null)
                 return false;
             if (body.IsSleeping())
@@ -470,15 +534,63 @@ namespace CheckersBrawl.Battle
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 翻滚推进（每个物理步）：
-        ///   1. 恒转——空中与地面同源，转速 = 48°/s × 水平速度（Flash <c>rotation += vx*3</c>）；
-        ///   2. 接地阻尼——接地期间每 0.04s 滚动角 ×0.5、&lt;1° 归零（Character.as:685-697）；
-        ///   3. 地面线性摩擦——直接衰减刚体水平速度，78.125 u/s²（参考 Solid.as:269）。
-        /// 刚体旋转保持冻结，全部旋转只写视觉滚动 Pivot。
+        /// 物理与翻滚推进（每个物理步）：
+        ///   · 绑定 <see cref="BattleController"/> 时走 <see cref="CrewPhysicsRules.SimulateStep"/> 确定性步进
+        ///     与边界/落水判定；未绑定时保留 PhysX 兜底。
+        ///   · 视觉翻滚：恒转（48°/s × 水平速度）+ 接地阻尼（每 0.04s ×0.5，&lt;1° 归零）。
         /// </summary>
         void FixedUpdate()
         {
-            // 消费上一步 OnCollision* 队列的"法线朝上接触"（物理步之后触发，故滞后一步，物理语义足够）。
+            float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+
+            if (UseDeterministicPhysics)
+            {
+                if (_drownPerforming)
+                {
+                    AdvanceDrownPerformance();
+                    return;
+                }
+
+                if (!_alive)
+                    return;
+
+                _simPosition = transform.position;
+                _preStepVelocity = _simVelocity;
+
+                CrewPhysicsRules.SimulateStep(
+                    _battle.PhysicsWorld,
+                    ref _simPosition,
+                    ref _simVelocity,
+                    WorldHalfExtents,
+                    dt,
+                    _crewId,
+                    out bool groundedDet,
+                    out bool hitWater,
+                    out bool outOfBounds);
+
+                if (body != null)
+                    body.MovePosition(_simPosition);
+                transform.position = _simPosition;
+
+                if (hitWater)
+                {
+                    CheckWaterDeath(_battle.WaterWorldY);
+                    return;
+                }
+                if (outOfBounds)
+                {
+                    Drowned = true;
+                    _simVelocity = Vector3.zero;
+                    Kill();
+                    return;
+                }
+
+                if (enableRolling && _rollPivot != null)
+                    UpdateRollVisual(_simVelocity, groundedDet, dt, applyPhysXFriction: false);
+                return;
+            }
+
+            // PhysX 兜底路径（孤立测试无 BattleController）
             bool grounded = _groundContactQueued;
             _groundContactQueued = false;
 
@@ -497,10 +609,13 @@ namespace CheckersBrawl.Battle
             if (body == null || body.isKinematic)
                 return;
 
-            Vector3 velocity = body.velocity;
+            UpdateRollVisual(body.velocity, grounded, dt, applyPhysXFriction: true);
+        }
+
+        void UpdateRollVisual(Vector3 velocity, bool grounded, float dt, bool applyPhysXFriction)
+        {
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
             float horizontalSpeed = flat.magnitude;
-            float dt = Time.fixedDeltaTime;
 
             // 1) 恒转（前滚翻：轴 = up × 水平速度）。
             if (horizontalSpeed > 1e-4f)
@@ -531,8 +646,8 @@ namespace CheckersBrawl.Battle
                 }
             }
 
-            // 3) 地面线性摩擦：只衰减水平分量，方向不变（|vx| -= 2 px/接触帧 的连续等效）。
-            if (grounded && horizontalSpeed > 1e-6f)
+            // 3) PhysX 兜底下的地面线性摩擦（确定性轨道已在 CrewPhysicsRules.SimulateStep 中施加）。
+            if (applyPhysXFriction && grounded && horizontalSpeed > 1e-6f && body != null && !body.isKinematic)
             {
                 float after = RollRules.GroundSpeedAfterFriction(horizontalSpeed, dt);
                 if (after < horizontalSpeed)
@@ -561,7 +676,7 @@ namespace CheckersBrawl.Battle
         /// </summary>
         void HandleRollContact(Collision collision, bool isNewContact)
         {
-            if (!enableRolling || body == null || body.isKinematic || _drownPerforming)
+            if (UseDeterministicPhysics || !enableRolling || body == null || body.isKinematic || _drownPerforming)
                 return;
 
             // GetContacts 填入预分配列表（先手动清空保证内容恰为本次接触点，零 GC 分配），
@@ -595,7 +710,9 @@ namespace CheckersBrawl.Battle
                 return;
 
             _drownPerforming = true;
-            Vector3 velocity = body != null ? body.velocity : Vector3.zero;
+            Vector3 velocity = UseDeterministicPhysics
+                ? _simVelocity
+                : (body != null ? body.velocity : Vector3.zero);
             _drownSpinSpeed = RollRules.WaterSpinDegreesPerSecond(velocity.magnitude);
             _drownSpinAxis = RollRules.RollAxis(velocity);
             if (_drownSpinAxis.sqrMagnitude < 0.5f)
@@ -604,9 +721,18 @@ namespace CheckersBrawl.Battle
 
         void AdvanceDrownPerformance()
         {
-            float dt = Time.fixedDeltaTime;
+            float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
 
-            if (body != null && !body.isKinematic)
+            if (UseDeterministicPhysics)
+            {
+                _simVelocity *= RollRules.WaterDampFactor(dt);
+                _simVelocity.y = Mathf.Min(_simVelocity.y, -RollRules.WaterSinkSpeedUnitsPerSecond);
+                _simPosition += _simVelocity * dt;
+                if (body != null)
+                    body.MovePosition(_simPosition);
+                transform.position = _simPosition;
+            }
+            else if (body != null && !body.isKinematic)
             {
                 Vector3 v = body.velocity * RollRules.WaterDampFactor(dt);
                 v.y = Mathf.Min(v.y, -RollRules.WaterSinkSpeedUnitsPerSecond);
