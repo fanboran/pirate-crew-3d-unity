@@ -81,6 +81,9 @@ WATER = "Cloud_Water"
 DEEP = "Cloud_WaterDeep"
 WEED = "Cloud_Seaweed"
 PLANT = "Cloud_Plant"
+KELP = "Cloud_Kelp"
+KELP_STEM = "Cloud_KelpStem"
+ALGAE_RED = "Cloud_AlgaeRed"
 CORAL = "Cloud_Coral"
 PINK = "Cloud_CoralPink"
 PURPLE = "Cloud_CoralPurple"
@@ -430,80 +433,308 @@ def _build_surface(m):
 
 
 # ---------------------------------------------------------------------------
-# 海草床
+# 海草床 & 巨藻林（水族馆级形态 + 耦合行波 aux）
 # ---------------------------------------------------------------------------
 
-def _frond(m, rng, x, y, base_z, top_z, lean, w0, mat, double_sided=True):
-    """一片海草叶：5 截面收窄 + 顶梢；顺 lean 方向主弯 + 轻微 S 摆，叶面随高度微扭。
+def _v_norm(v):
+    l = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    return (0.0, 0.0, 1.0) if l < 1e-8 else (v[0] / l, v[1] / l, v[2] / l)
 
-    double_sided=True 时叠一份反向绕序（像素路径 Cull Back，薄片两面都要可见）。9 或 18 三角面。
-    每个顶点带「离根高度比」辅助量（根部 0 → 顶梢 1）：Unity 侧海草 shader 用它做根部固定的摆动。
-    """
+
+def _v_cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0])
+
+
+def _sway_tube(m, pts, r0, r_end, seg, mat, aux_fn, caps=True):
+    """支持逐环 aux 高度比的异径弯管，确保巨藻茎、气囊与叶片同频行波摆动。"""
+    n = len(pts)
+    ring_idx = []
+    v, aux, f, sf = [], [], [], []
+    for i, p in enumerate(pts):
+        if i == 0:
+            d = (pts[1][0] - p[0], pts[1][1] - p[1], pts[1][2] - p[2])
+        elif i == n - 1:
+            d = (p[0] - pts[-2][0], p[1] - pts[-2][1], p[2] - pts[-2][2])
+        else:
+            d1 = _v_norm((pts[i + 1][0] - p[0], pts[i + 1][1] - p[1], pts[i + 1][2] - p[2]))
+            d0 = _v_norm((p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]))
+            d = (d1[0] + d0[0], d1[1] + d0[1], d1[2] + d0[2])
+        d = _v_norm(d)
+        up = (0.0, 0.0, 1.0) if abs(d[2]) < 0.99 else (1.0, 0.0, 0.0)
+        xax = _v_norm(_v_cross(d, up))
+        yax = _v_norm(_v_cross(d, xax))
+        rr = r0 + (r_end - r0) * (i / max(1, n - 1))
+        a_val = float(aux_fn(p[2], i))
+        start = len(v)
+        for k in range(seg):
+            ang = TAU * k / seg
+            ca, sa = math.cos(ang) * rr, math.sin(ang) * rr
+            v.append((p[0] + xax[0] * ca + yax[0] * sa,
+                      p[1] + xax[1] * ca + yax[1] * sa,
+                      p[2] + xax[2] * ca + yax[2] * sa))
+            aux.append(a_val)
+        ring_idx.append(start)
+    for i in range(n - 1):
+        s0, s1 = ring_idx[i], ring_idx[i + 1]
+        for k in range(seg):
+            j = (k + 1) % seg
+            f.append((s0 + k, s0 + j, s1 + j, s1 + k))
+            sf.append(len(f) - 1)
+    if caps:
+        f.append(tuple(range(ring_idx[0] + seg - 1, ring_idx[0] - 1, -1)))
+        last = ring_idx[-1]
+        f.append(tuple(range(last, last + seg)))
+    return m.add(v, f, mat=mat, smooth=True, smooth_faces=set(sf), aux=aux)
+
+
+def _sway_bladder(m, center, radius, stretch_dir, mat, aux_val):
+    """梨形巨藻浮囊（气胞），带同节点 aux 防止随波漂离茎干。"""
+    cx, cy, cz = center
+    dx, dy, dz = _v_norm(stretch_dir)
+    up = (0.0, 0.0, 1.0) if abs(dz) < 0.9 else (1.0, 0.0, 0.0)
+    ux = _v_norm(_v_cross((dx, dy, dz), up))
+    uy = _v_norm(_v_cross((dx, dy, dz), ux))
+    seg = 6
+    rings = ((0.0, 0.0), (0.35, 0.85), (0.95, 1.0), (1.55, 0.55), (2.0, 0.0))
+    verts, aux, faces = [], [], []
+    # 底极点
+    verts.append((cx, cy, cz))
+    aux.append(aux_val)
+    ring_starts = []
+    for frac, rad_mul in rings[1:-1]:
+        dist = frac * radius
+        rr = rad_mul * radius * 0.72
+        s = len(verts)
+        ring_starts.append(s)
+        for k in range(seg):
+            a = TAU * k / seg
+            ca, sa = math.cos(a) * rr, math.sin(a) * rr
+            verts.append((cx + dx * dist + ux[0] * ca + uy[0] * sa,
+                          cy + dy * dist + ux[1] * ca + uy[1] * sa,
+                          cz + dz * dist + ux[2] * ca + uy[2] * sa))
+            aux.append(aux_val)
+    top_idx = len(verts)
+    verts.append((cx + dx * radius * 2.0, cy + dy * radius * 2.0, cz + dz * radius * 2.0))
+    aux.append(aux_val)
+    s0 = ring_starts[0]
+    for k in range(seg):
+        j = (k + 1) % seg
+        faces.append((0, s0 + j, s0 + k))
+    for ri in range(len(ring_starts) - 1):
+        a0, a1 = ring_starts[ri], ring_starts[ri + 1]
+        for k in range(seg):
+            j = (k + 1) % seg
+            faces.append((a0 + k, a0 + j, a1 + j, a1 + k))
+    slast = ring_starts[-1]
+    for k in range(seg):
+        j = (k + 1) % seg
+        faces.append((slast + k, slast + j, top_idx))
+    m.add(verts, faces, mat=mat, smooth=True, aux=aux)
+
+
+def _frond(m, rng, x, y, base_z, top_z, lean, w0, mat, double_sided=True):
+    """V 形中脉折面水草叶：7 截面自然拱弯 + 叶面微扭 + 弧形收尖，光照层次分明。"""
     L = top_z - base_z
-    amp = rng.uniform(0.10, 0.22) * L
-    wig = rng.uniform(0.04, 0.09) * L
+    amp = rng.uniform(0.14, 0.28) * L
+    wig = rng.uniform(0.05, 0.11) * L
     ph = rng.uniform(0.0, TAU)
-    pa0 = lean + math.pi / 2 + rng.uniform(-0.5, 0.5)
-    twist = rng.uniform(-0.6, 0.6)
+    pa0 = lean + math.pi / 2 + rng.uniform(-0.45, 0.45)
+    twist = rng.uniform(-0.85, 0.85)
     cl, sl = math.cos(lean), math.sin(lean)
-    verts = []
-    aux = []
-    for t, w in zip((0.0, 0.22, 0.44, 0.64, 0.84), (1.0, 0.92, 0.74, 0.48, 0.22)):
-        off = amp * t * t + wig * math.sin(t * 5.0 + ph) * t
+
+    verts, aux, faces = [], [], []
+    profile = ((0.0, 0.38), (0.16, 0.80), (0.34, 1.00), (0.52, 0.94),
+               (0.70, 0.72), (0.86, 0.40))
+    for k, (t, w) in enumerate(profile):
+        off = amp * (t ** 1.4) + wig * math.sin(t * 5.2 + ph) * t
         sx, sy, sz = x + cl * off, y + sl * off, base_z + L * t
         pa = pa0 + twist * t
         hw = 0.5 * w0 * w
         dx, dy = math.cos(pa) * hw, math.sin(pa) * hw
+        fold = 0.09 * w0 * w
+        mx, my = sx + cl * fold, sy + sl * fold
         verts.append((sx - dx, sy - dy, sz))
+        verts.append((mx, my, sz))
         verts.append((sx + dx, sy + dy, sz))
-        aux += [t, t]
-    off = amp + wig * math.sin(5.0 + ph)
-    verts.append((x + cl * off, y + sl * off, top_z))
+        aux += [t, t, t]
+        if k > 0:
+            r0, r1 = 3 * (k - 1), 3 * k
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+            faces.append((r0 + 1, r0 + 2, r1 + 2, r1 + 1))
+
+    off_tip = amp + wig * math.sin(5.2 + ph)
+    tip_idx = len(verts)
+    verts.append((x + cl * off_tip, y + sl * off_tip, top_z))
     aux.append(1.0)
-    faces = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(4)]
-    faces.append((8, 9, 10))
+    rlast = 3 * (len(profile) - 1)
+    faces.append((rlast, rlast + 1, tip_idx))
+    faces.append((rlast + 1, rlast + 2, tip_idx))
+
     if double_sided:
-        # 真双面：复制一份顶点块再叠反向绕序（validate 按"同顶点集合"剔面，
-        # 复用同组下标的反面会被当退化面删掉——必须用独立顶点）
         base2 = len(verts)
         verts = verts + verts[:]
         aux = aux + aux[:]
         faces += [tuple(base2 + i for i in f[::-1]) for f in faces]
-    m.add(verts, faces, mat=mat, aux=aux)
+    m.add(verts, faces, mat=mat, smooth=True, aux=aux)
+
+
+def _kelp_blade(m, rng, anchor, yaw, length, width, attach_aux, tip_aux, mat):
+    """波浪褶皱巨藻宽叶：带中脉与边缘波浪起伏，随顺流展开并携带连续 aux 高度比。"""
+    ax, ay, az = anchor
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    nx, ny = -sy, cy
+    phase = rng.uniform(0.0, TAU)
+    arch = rng.uniform(0.06, 0.16) * length
+    verts, aux, faces = [], [], []
+    profile = ((0.0, 0.18), (0.18, 0.72), (0.38, 1.00), (0.58, 0.90),
+               (0.78, 0.58), (0.92, 0.28))
+    for k, (t, w) in enumerate(profile):
+        dist = length * t
+        ripple = 0.045 * length * math.sin(t * 10.5 + phase) * math.sin(t * math.pi)
+        lift = arch * math.sin(t * math.pi) - 0.08 * length * (t ** 1.8)
+        cx = ax + cy * dist
+        cy_p = ay + sy * dist
+        cz = az + lift
+        hw = 0.5 * width * w
+        av = attach_aux + (tip_aux - attach_aux) * t
+        verts.append((cx - nx * hw, cy_p - ny * hw, cz + ripple))
+        verts.append((cx, cy_p, cz - 0.015 * w))
+        verts.append((cx + nx * hw, cy_p + ny * hw, cz - ripple))
+        aux += [av, av, av]
+        if k > 0:
+            r0, r1 = 3 * (k - 1), 3 * k
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+            faces.append((r0 + 1, r0 + 2, r1 + 2, r1 + 1))
+
+    tip_idx = len(verts)
+    verts.append((ax + cy * length, ay + sy * length, az - 0.08 * length))
+    aux.append(tip_aux)
+    rlast = 3 * (len(profile) - 1)
+    faces.append((rlast, rlast + 1, tip_idx))
+    faces.append((rlast + 1, rlast + 2, tip_idx))
+
+    base2 = len(verts)
+    verts = verts + verts[:]
+    aux = aux + aux[:]
+    faces += [tuple(base2 + i for i in f[::-1]) for f in faces]
+    m.add(verts, faces, mat=mat, smooth=True, aux=aux)
+
+
+def _bushy_algae(m, rng, x, y, current, mat=None):
+    """羽状红藻/鹿角丛：多枝分叉小叶束，点缀在海草床与礁脚处打破纯绿单调感。"""
+    base = bed_z(x, y)
+    h = min(rng.uniform(0.28, 0.50), TOP - 0.38 - base)
+    leaf_mat = mat or rng.choice((ALGAE_RED, PLANT, WEED))
+    lean = current + rng.uniform(-0.7, 0.7)
+    stem_pts = []
+    for k in range(5):
+        t = k / 4.0
+        off = 0.14 * h * (t ** 1.4)
+        stem_pts.append((x + math.cos(lean) * off, y + math.sin(lean) * off, base - 0.02 + h * t))
+    _sway_tube(m, stem_pts, 0.018, 0.007, 5, KELP_STEM,
+               lambda z, _i: max(0.0, min(1.0, (z - base) / max(0.2, h))))
+    for k in range(1, 5):
+        t = k / 5.0
+        p = stem_pts[min(k, len(stem_pts) - 1)]
+        for side in (-1.0, 1.0):
+            ang = lean + side * rng.uniform(0.75, 1.25)
+            _kelp_blade(m, rng, p, ang, rng.uniform(0.14, 0.24), rng.uniform(0.06, 0.09),
+                        t * 0.7, min(1.0, t + 0.28), leaf_mat)
 
 
 def _plant(m, rng, x, y, current):
-    """一株海草：4-6 片叶共根，株高 0.35–0.75 m，**整株没入水下**（顶 ≤ 水面 −0.35）；根部 2-3 颗小石。"""
+    """多层次水草丛：修长顺流弯带 + 低矮柔嫩内芽 + 偶发酒红海藻点缀 + 基部圆石。"""
     base = bed_z(x, y)
-    height = min(rng.uniform(0.35, 0.75), TOP - 0.35 - base)
-    main = WEED if rng.random() < 0.72 else PLANT
+    height = min(rng.uniform(0.40, 0.82), TOP - 0.35 - base)
+    main = WEED if rng.random() < 0.70 else PLANT
     alt = PLANT if main == WEED else WEED
     for _ in range(rng.randint(4, 6)):
-        lean = current + rng.uniform(-0.9, 0.9)
-        top = base + height * (1.0 if rng.random() < 0.4 else rng.uniform(0.55, 0.9))
-        _frond(m, rng, x + rng.uniform(-0.06, 0.06), y + rng.uniform(-0.06, 0.06),
-               base - 0.03, top, lean, rng.uniform(0.13, 0.20),
-               main if rng.random() < 0.8 else alt)
+        lean = current + rng.uniform(-0.85, 0.85)
+        top = base + height * (1.0 if rng.random() < 0.4 else rng.uniform(0.60, 0.92))
+        _frond(m, rng, x + rng.uniform(-0.07, 0.07), y + rng.uniform(-0.07, 0.07),
+               base - 0.03, top, lean, rng.uniform(0.15, 0.22),
+               main if rng.random() < 0.78 else alt)
+    for _ in range(rng.randint(2, 4)):
+        lean = current + rng.uniform(-1.3, 1.3)
+        top = base + height * rng.uniform(0.32, 0.55)
+        _frond(m, rng, x + rng.uniform(-0.09, 0.09), y + rng.uniform(-0.09, 0.09),
+               base - 0.02, top, lean, rng.uniform(0.10, 0.14), alt)
+    if rng.random() < 0.30:
+        _bushy_algae(m, rng, x + rng.uniform(-0.18, 0.18), y + rng.uniform(-0.18, 0.18), current)
     for _ in range(rng.randint(2, 3)):
-        _pebble(m, rng, x + rng.uniform(-0.22, 0.22), y + rng.uniform(-0.22, 0.22),
+        _pebble(m, rng, x + rng.uniform(-0.24, 0.24), y + rng.uniform(-0.24, 0.24),
                 rng.uniform(0.10, 0.20))
 
 
 def _kelp(m, rng, x, y):
-    """海草树：10-14 片宽叶共根，冠高 1.1–1.7 m 且**整株没入水下**（顶 ≤ 水面 −0.45）——
-    从海床一直长到水层中上部，是水下的竖向主景。"""
+    """水族馆级巨藻林（Macrocystis）：固着根抓 + S弯柔韧主茎 + 梨形气囊 + 波浪宽大藻叶。"""
     base = bed_z(x, y)
-    height = min(rng.uniform(1.1, 1.7), TOP - 0.45 - base)
     current = rng.choice(BED_CURRENT)
-    main = WEED if rng.random() < 0.7 else PLANT
-    for _ in range(rng.randint(10, 14)):
-        lean = current + rng.uniform(-0.5, 0.5)
-        top = base + height * (1.0 if rng.random() < 0.5 else rng.uniform(0.6, 0.92))
-        _frond(m, rng, x + rng.uniform(-0.14, 0.14), y + rng.uniform(-0.14, 0.14),
-               base - 0.03, top, lean, rng.uniform(0.22, 0.34),
-               main if rng.random() < 0.8 else PLANT)
-    for _ in range(3):
-        _pebble(m, rng, x + rng.uniform(-0.4, 0.4), y + rng.uniform(-0.4, 0.4),
+    stalk_count = rng.randint(2, 3)
+
+    for s_idx in range(stalk_count):
+        sx = x + rng.uniform(-0.22, 0.22)
+        sy = y + rng.uniform(-0.22, 0.22)
+        sb = bed_z(sx, sy)
+        total_h = min(rng.uniform(1.15, 1.78) * (1.0 if s_idx == 0 else 0.84), TOP - 0.45 - sb)
+        if total_h < 0.45:
+            continue
+
+        # 1) 固着根抓（Holdfast）4 条锚定海床
+        for rk in range(4):
+            rang = TAU * rk / 4.0 + rng.uniform(-0.35, 0.35)
+            rlen = rng.uniform(0.16, 0.26)
+            rx_end = sx + math.cos(rang) * rlen
+            ry_end = sy + math.sin(rang) * rlen
+            _sway_tube(m, [
+                (sx, sy, sb + 0.08),
+                (sx + math.cos(rang) * rlen * 0.5, sy + math.sin(rang) * rlen * 0.5, sb + 0.03),
+                (rx_end, ry_end, bed_z(rx_end, ry_end) - 0.02),
+            ], 0.024, 0.010, 5, KELP_STEM, lambda _z, _i: 0.0)
+
+        # 2) 9 段 S 形柔弯主茎（高度 aux = t，与叶片同频摇曳）
+        lean = current + rng.uniform(-0.38, 0.38)
+        twist_ph = rng.uniform(0.0, TAU)
+        stem_pts = []
+        n_nodes = 9
+        for k in range(n_nodes):
+            t = k / float(n_nodes - 1)
+            drift = 0.26 * total_h * (t ** 1.35)
+            swirl = 0.09 * math.sin(t * 4.5 + twist_ph) * t
+            px = sx + math.cos(lean) * drift - math.sin(lean) * swirl
+            py = sy + math.sin(lean) * drift + math.cos(lean) * swirl
+            pz = sb - 0.02 + total_h * t
+            stem_pts.append((px, py, pz))
+
+        _sway_tube(m, stem_pts, 0.034, 0.012, 6, KELP_STEM,
+                   lambda _z, idx: idx / float(n_nodes - 1))
+
+        # 3) 节间梨形浮囊气胞 + 交错飘展的波纹巨藻叶片
+        for k in range(2, n_nodes):
+            t = k / float(n_nodes - 1)
+            node = stem_pts[k]
+            side = 1.0 if (k % 2 == 0) else -1.0
+            blade_yaw = lean + side * rng.uniform(0.28, 0.92) + rng.uniform(-0.20, 0.20)
+            bdir = (math.cos(blade_yaw), math.sin(blade_yaw), 0.32)
+            _sway_bladder(m, node, rng.uniform(0.034, 0.048), bdir, KELP_STEM, t)
+
+            b_start = (node[0] + bdir[0] * 0.06, node[1] + bdir[1] * 0.06, node[2] + 0.015)
+            b_len = rng.uniform(0.42, 0.68) * (0.75 + 0.35 * (1.0 - abs(t - 0.55)))
+            b_w = rng.uniform(0.15, 0.24)
+            leaf_mat = KELP if (k + s_idx) % 3 != 0 else WEED
+            _kelp_blade(m, rng, b_start, blade_yaw, b_len, b_w, t, min(1.0, t + 0.18), leaf_mat)
+
+        # 4) 顶部树冠 2 片嫩叶
+        top_pt = stem_pts[-1]
+        for c_i in range(2):
+            cyaw = lean + (-0.35 if c_i == 0 else 0.42)
+            _kelp_blade(m, rng, top_pt, cyaw, rng.uniform(0.32, 0.46), rng.uniform(0.13, 0.19),
+                        1.0, 1.0, KELP)
+
+    for _ in range(4):
+        _pebble(m, rng, x + rng.uniform(-0.42, 0.42), y + rng.uniform(-0.42, 0.42),
                 rng.uniform(0.14, 0.26))
 
 
@@ -569,7 +800,7 @@ def _build_rocks(m, rng):
 
 
 def _branch_coral(m, rng, cx, cy, mat, scale):
-    """枝状珊瑚：弯茎 + 四根上翘侧枝 + 顶珠。"""
+    """枝状珊瑚：弯茎 + 四根上翘侧枝 + 二级分叉子枝 + 顶珠。"""
     zb = bed_z(cx, cy)
     stem_h = rng.uniform(0.5, 0.8) * scale
     lean = rng.uniform(0.0, TAU)
@@ -590,8 +821,16 @@ def _branch_coral(m, rng, cx, cy, mat, scale):
               p0[2] + reach * rng.uniform(0.9, 1.3))
         m.tube([p0, p1, p2], 0.04 * scale, seg=5, r_end=0.014 * scale, mat=mat)
         tips.append(p2)
+        if k % 2 == 1:
+            sub_ang = ang + rng.choice((-0.65, 0.65))
+            sub_reach = reach * 0.55
+            sp2 = (p1[0] + math.cos(sub_ang) * sub_reach,
+                   p1[1] + math.sin(sub_ang) * sub_reach,
+                   p1[2] + sub_reach * 0.85)
+            m.tube([p1, sp2], 0.024 * scale, seg=4, r_end=0.011 * scale, mat=mat)
+            tips.append(sp2)
     for p in tips:
-        m.sphere(rng.uniform(0.035, 0.06) * scale, at=p, seg=5, rings=2, mat=mat)
+        m.sphere(rng.uniform(0.032, 0.052) * scale, at=p, seg=5, rings=2, mat=mat)
 
 
 def _mound_coral(m, rng, cx, cy, mat, r):
@@ -605,7 +844,7 @@ def _shell(m, rng, x, y):
     tilt = rng.uniform(0.5, 1.1)                # 斜躺：下沿比摆放点低 r·sin(tilt)
     m.cyl(r, rng.uniform(0.05, 0.09),
           at=(x, y, _above_floor(bed_z(x, y) + 0.005, r * math.sin(tilt + 0.3))),
-          seg=6, r_top=0.008, mat=rng.choice((BONE, BONE, CORAL)),
+          seg=6, r_top=0.008, mat=rng.choice((BONE, BONE, ORANGE)),
           rz=rng.uniform(0.0, TAU), rx=tilt, ry=rng.uniform(-0.3, 0.3))
 
 
@@ -622,21 +861,33 @@ def _starfish(m, rng, x, y, mat):
 
 
 def _fan_coral(m, rng, cx, cy, mat, scale):
-    """扇珊瑚：竖直薄扇面（双面），放射状波浪扇缘 + 短根，朝向随机。"""
+    """柳珊瑚有机扇面（双面）：多裂片波浪扇缘，按离根高写轻微 aux 以配合水流微颤。"""
     zb = bed_z(cx, cy)
     facing = rng.uniform(0.0, TAU)
-    R = rng.uniform(0.42, 0.62) * scale
-    h0 = rng.uniform(0.10, 0.20) * scale
-    n = 7
-    verts = [(0.0, 0.0, 0.0)]
+    cf, sf = math.cos(facing), math.sin(facing)
+    R = rng.uniform(0.45, 0.66) * scale
+    h0 = rng.uniform(0.10, 0.18) * scale
+    n = 11
+    verts = [(cx, cy, zb + 0.02)]
+    aux = [0.0]
     for k in range(n + 1):
-        t = -1.15 + 2.30 * k / n
-        rr = R * rng.uniform(0.88, 1.08)         # 扇缘不规则（波浪缺口）
-        verts.append((math.sin(t) * rr, 0.0, h0 + math.cos(t) * rr))
+        u = k / float(n)
+        t = -1.18 + 2.36 * u
+        lobe = 0.86 + 0.18 * math.sin(u * math.pi * 3.0) + rng.uniform(-0.08, 0.08)
+        rr = R * lobe
+        lx = math.sin(t) * rr
+        lz = h0 + math.cos(t) * rr
+        curve_depth = 0.08 * rr * math.sin(u * math.pi * 2.0)
+        wx = cx + cf * lx - sf * curve_depth
+        wy = cy + sf * lx + cf * curve_depth
+        verts.append((wx, wy, zb + 0.02 + lz))
+        aux.append(min(0.45, 0.45 * lz / max(0.2, h0 + R)))
     faces = [(0, k, k + 1) for k in range(1, n + 1)]
-    at = (cx, cy, zb + 0.02)
-    m.add(verts, faces, at=at, rz=facing, mat=mat)
-    m.add(verts, [f[::-1] for f in faces], at=at, rz=facing, mat=mat)   # 真双面
+    base2 = len(verts)
+    verts = verts + verts[:]
+    aux = aux + aux[:]
+    faces += [tuple(base2 + i for i in f[::-1]) for f in faces]
+    m.add(verts, faces, mat=mat, smooth=False, aux=aux)
 
 
 def _tube_coral(m, rng, cx, cy, mat, scale):
@@ -728,24 +979,31 @@ def _reef_scale(cx, cy, scale, height_per_scale):
 
 
 def _build_hero_reef(m, rng, cx, cy):
-    """一组设计过的主礁：桌 + 扇 + 枝 + 管 + 脑 + 海葵 + 碎石 + 海星。"""
-    warm = rng.choice((PINK, ORANGE, CORAL))
-    cool = rng.choice((PURPLE, TEAL, PINK))
+    """一组按水族馆群落色系协调的主礁：桌 + 扇 + 分叉枝 + 管 + 脑 + 海葵 + 红藻 + 海星。"""
+    theme = rng.randrange(3)
+    if theme == 0:
+        primary, secondary, accent, fan_mat = TEAL, PINK, BONE, PURPLE
+    elif theme == 1:
+        primary, secondary, accent, fan_mat = ORANGE, ALGAE_RED, BONE, TEAL
+    else:
+        primary, secondary, accent, fan_mat = PURPLE, PINK, TEAL, ALGAE_RED
+
     ox = lambda: cx + rng.uniform(-0.55, 0.55)
     oy = lambda: cy + rng.uniform(-0.55, 0.55)
 
     # 大剪影优先：像素档下先读出 ~1.2 m 桌 / 0.6 m 扇 / 高枝丛，再谈细节
-    _table_coral(m, rng, ox(), oy(), warm, _reef_scale(cx, cy, 2.8, 0.20))
-    _fan_coral(m, rng, ox(), oy(), cool, _reef_scale(cx, cy, 2.2, 0.60))
+    _table_coral(m, rng, ox(), oy(), primary, _reef_scale(cx, cy, 2.8, 0.20))
+    _fan_coral(m, rng, ox(), oy(), fan_mat, _reef_scale(cx, cy, 2.2, 0.60))
     for _ in range(3):
-        _branch_coral(m, rng, ox(), oy(), rng.choice((TEAL, CORAL, ORANGE)),
+        _branch_coral(m, rng, ox(), oy(), rng.choice((primary, secondary, accent)),
                       _reef_scale(cx, cy, 1.8, 0.70))
     for _ in range(2):
-        _tube_coral(m, rng, ox(), oy(), rng.choice((ORANGE, PINK, TEAL)),
+        _tube_coral(m, rng, ox(), oy(), rng.choice((secondary, primary, TEAL)),
                     _reef_scale(cx, cy, 2.0, 0.55))
-    _brain_coral(m, rng, ox(), oy(), rng.choice((BONE, CORAL)),
+    _brain_coral(m, rng, ox(), oy(), rng.choice((BONE, primary)),
                  _reef_scale(cx, cy, 0.50, 1.2))
     _anemone(m, rng, ox(), oy(), rng.choice((PURPLE, PINK, TEAL)), 2.2)
+    _bushy_algae(m, rng, ox(), oy(), rng.choice(BED_CURRENT), mat=ALGAE_RED)
     for _ in range(5):
         _pebble(m, rng, ox(), oy(), rng.uniform(0.12, 0.24))
     for _ in range(3):
@@ -756,12 +1014,15 @@ def _build_coral(m, rng):
     for cx, cy in HERO_REEFS:
         _build_hero_reef(m, rng, cx, cy)
     for cx, cy in SAT_REEFS:
-        mat = rng.choice((PINK, PURPLE, ORANGE, TEAL, CORAL, BONE))
+        mat = rng.choice((PINK, PURPLE, ORANGE, TEAL, ALGAE_RED, BONE))
         _branch_coral(m, rng, cx, cy, mat, _reef_scale(cx, cy, 1.3, 0.70))
         if rng.random() < 0.6:
             _fan_coral(m, rng, cx + rng.uniform(-0.4, 0.4), cy + rng.uniform(-0.4, 0.4),
                        rng.choice((PINK, PURPLE, TEAL)),
                        _reef_scale(cx, cy, 1.2, 0.60))
+        if rng.random() < 0.45:
+            _bushy_algae(m, rng, cx + rng.uniform(-0.45, 0.45), cy + rng.uniform(-0.45, 0.45),
+                         rng.choice(BED_CURRENT))
     for bx, by, br in MOD_SEAWEED_BEDS:         # 草床边贝壳
         for _ in range(2):
             ang = rng.uniform(0.0, TAU)

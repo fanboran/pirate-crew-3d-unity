@@ -44,6 +44,14 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwater"
         _SwaySpeed ("摆动角速度（弧度/秒）", Range(0.0, 6.0)) = 1.2
         _SwayFps ("定帧帧率（次/秒，0 = 连续）", Range(0, 30)) = 0
         _SwayDirection ("摆动方向（世界 XZ）", Vector) = (1, 0.35, 0, 0)
+
+        [Header(Aquarium Shading)]
+        [ToggleUI] _PlantGradEnable ("植物根梢渐层与背光透射", Float) = 0
+        _RootTint ("植物根部深色（锚定海床）", Color) = (0.58, 0.68, 0.66, 1)
+        _TipTint ("植物梢部透光暖色", Color) = (1.18, 1.20, 0.92, 1)
+        _CausticStrength ("水下焦散落光强度", Range(0.0, 0.6)) = 0.20
+        _DepthFogColor ("深水散射青色", Color) = (0.11, 0.46, 0.56, 1)
+        _DepthFogStrength ("深水雾散射强度", Range(0.0, 0.5)) = 0.18
     }
 
     SubShader
@@ -75,25 +83,38 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwater"
             float _SwaySpeed;
             float _SwayFps;
             half4 _SwayDirection;
+
+            float _PlantGradEnable;
+            half4 _RootTint;
+            half4 _TipTint;
+            float _CausticStrength;
+            half4 _DepthFogColor;
+            float _DepthFogStrength;
         CBUFFER_END
 
-        // 海草摆动位移（前向与投影共用）。rootWS = 未位移的世界位置；uv0.x = 离根高度比。
-        // 生物的 uv0.x 是关节号，不能进这条——uv2.x = 1 的（蒙皮标记）只走 CloudSeaSkin。
+        // 流体行波 S 型摆动（前向与投影共用）：沿高度 h 产生行波相位滞后，叠加侧向涡流摆动
+        // 与弧长守恒微下垂，使水草/巨藻在定格像素节奏下呈现水族馆柔顺流态。
         float3 CloudSeaSwayOffset(float3 rootWS, float2 uv0, float2 uv2)
         {
             if (uv2.x >= 0.5)
                 return 0.0.xxx;
-            float weight = uv0.x * uv0.x;
+            float h = saturate(uv0.x);
+            float weight = pow(h, 1.35);
             if (weight <= 0.0 || _SwayAmplitude <= 0.0)
                 return 0.0.xxx;
 
-            // 相位取自世界 XZ：相邻植株不同步，整片海草不会像一块布一起摆。
-            // _SwayFps > 0 时时间分格——逐格跳的定格动画感。
             float t = _SwayFps > 0.5 ? floor(_Time.y * _SwayFps) / _SwayFps : _Time.y;
-            float swing = sin(t * _SwaySpeed + rootWS.x * 0.9 + rootWS.z * 1.1)
-                + 0.35 * sin(t * _SwaySpeed * 2.3 + rootWS.z * 2.7);
+            float basePhase = t * _SwaySpeed - h * 2.8 + rootWS.x * 0.55 + rootWS.z * 0.68;
+            float finePhase = t * (_SwaySpeed * 1.95) - h * 4.4 + rootWS.x * 1.35 - rootWS.z * 1.15;
+            float swing = sin(basePhase) + 0.34 * sin(finePhase);
+
             float2 dir = normalize(_SwayDirection.xz + 1e-5);
-            return float3(dir.x, 0.0, dir.y) * (swing * _SwayAmplitude * weight);
+            float2 perp = float2(-dir.y, dir.x);
+            float crossSwing = 0.42 * cos(t * (_SwaySpeed * 1.32) - h * 3.3 + rootWS.x * 0.9 - rootWS.z * 0.8);
+
+            float2 horiz = (dir * swing + perp * crossSwing) * (_SwayAmplitude * weight);
+            float dropY = -min(dot(horiz, horiz) * 0.35, 0.08 * h);
+            return float3(horiz.x, dropY, horiz.y);
         }
 
         // 生物形变 + 海草摆动：物体空间进，世界空间出。前向与投影只走这一条，影子才跟得上身体。
@@ -125,10 +146,10 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwater"
 
         struct CloudSeaVaryings
         {
-            float4 positionCS : SV_POSITION;
-            float3 positionWS : TEXCOORD0;
-            float3 normalWS   : TEXCOORD1;
-            float  swayWeight : TEXCOORD2;   // 海草：离根高度比的平方（拾回权重用）；其余 0
+            float4 positionCS  : SV_POSITION;
+            float3 positionWS  : TEXCOORD0;
+            float3 normalWS    : TEXCOORD1;
+            float  heightRatio : TEXCOORD2;  // 植物/柳珊瑚：离根高度比 uv.x；蒙皮生物 0
             UNITY_VERTEX_INPUT_INSTANCE_ID
             UNITY_VERTEX_OUTPUT_STEREO
         };
@@ -144,14 +165,14 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwater"
             output.positionWS = CloudSeaPlaceSkinned(input.positionOS.xyz, normalOS, input.uv, input.uv1,
                 input.uv2);
             output.normalWS = TransformObjectToWorldNormal(normalOS);
-            output.swayWeight = input.uv.x * input.uv.x;
+            output.heightRatio = input.uv2.x < 0.5 ? saturate(input.uv.x) : 0.0;
             output.positionCS = TransformWorldToHClip(output.positionWS);
             return output;
         }
         ENDHLSL
 
         // ==================================================================
-        // Pass 1 / ForwardLit：平面两档色 × 岛影 / 云影。
+        // Pass 1 / ForwardLit：平面两档色 × 根梢透光 × 岛影 × 焦散 × 深度散射。
         // ==================================================================
         Pass
         {
@@ -194,7 +215,39 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwater"
                 float lit = step(_BandCut, ndl * 0.5 + 0.5 + _Wrap);
 
                 float3 color = _BaseColor.rgb * lerp(_ShadowColor.rgb, _HighlightColor.rgb, lit);
+
+                // 植物根梢 3 档渐层与阳光透射叶绿光泽（保持离散硬边界）
+                if (_PlantGradEnable > 0.5)
+                {
+                    float hBand = floor(saturate(input.heightRatio) * 2.99) * 0.5;
+                    color *= lerp(_RootTint.rgb, _TipTint.rgb, hBand);
+                    if (_TwoSidedLight > 0.5 && sun > 0.5 && hBand >= 0.5)
+                        color += _BaseColor.rgb * float3(0.16, 0.22, 0.08) * hBand;
+                }
+
                 color *= lerp(_IslandShadowTint.rgb, float3(1.0, 1.0, 1.0), sun);
+
+                // 水下动态焦散：朝上受光面与海床共用双层脊线噪声节奏
+                if (_CausticStrength > 0.001 && sun > 0.5)
+                {
+                    float upMask = step(0.28, normalWS.y);
+                    float causticQ = floor(_Time.y * 8.0) / 8.0;
+                    float2 cUv = ws.xz * 0.28 + ws.y * 0.14;
+                    float rA = 1.0 - saturate(abs(CloudSeaNoise(cUv + causticQ * float2(0.18, 0.07)) - 0.5) / 0.14);
+                    float rB = 1.0 - saturate(abs(CloudSeaNoise(cUv * 1.29 - causticQ * float2(0.09, 0.20) + 31.7) - 0.5) / 0.14);
+                    float caustic = step(1.22, rA + rB) * upMask;
+                    color = lerp(color, color + float3(0.24, 0.42, 0.44), caustic * _CausticStrength);
+                }
+
+                // 4 档水柱深度微散射：越深越柔和混入水青色调
+                if (_DepthFogStrength > 0.001)
+                {
+                    float waterRef = abs(_PixelartWaterY) > 1e-4 ? _PixelartWaterY : -0.4;
+                    float depthUnder = saturate((waterRef - ws.y - 0.35) / 3.2);
+                    float depthBand = floor(depthUnder * 3.99) / 3.0;
+                    color = lerp(color, _DepthFogColor.rgb, depthBand * _DepthFogStrength);
+                }
+
                 return half4(color, 1.0);
             }
             ENDHLSL

@@ -139,7 +139,7 @@ namespace CheckersBrawl.EditorTools
         /// </summary>
         static readonly HashSet<string> SwayingPlantNames = new HashSet<string>
         {
-            "Cloud_Seaweed", "Cloud_Plant",
+            "Cloud_Seaweed", "Cloud_Plant", "Cloud_Kelp", "Cloud_KelpStem", "Cloud_AlgaeRed",
         };
 
         /// <summary>
@@ -599,14 +599,34 @@ namespace CheckersBrawl.EditorTools
             mat.SetFloat(MaterialProps.Wrap, 0.25f);
             mat.SetFloat("_TwoSidedLight", 0f);
             mat.SetFloat("_SwayAmplitude", 0f);
+            mat.SetFloat("_SwaySpeed", 1.2f);
+            mat.SetFloat("_SwayFps", 0f);
+            if (!outlined)
+                mat.SetFloat("_PlantGradEnable", 0f);
+            mat.SetFloat("_CausticStrength", outlined ? 0.12f : 0.22f);
+            mat.SetFloat("_DepthFogStrength", outlined ? 0.10f : 0.22f);
             if (outlined)
-                mat.SetFloat(MaterialProps.OutlinePriority, 160f);
+                mat.SetFloat(MaterialProps.OutlinePriority, 120f);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
 
             if (SwayingPlantNames.Contains(sourceName))
             {
                 mat.SetFloat("_TwoSidedLight", 1f);
-                mat.SetFloat("_SwayAmplitude", 0.10f);
+                if (!outlined)
+                    mat.SetFloat("_PlantGradEnable", 1f);
+                mat.SetFloat("_SwaySpeed", 1.45f);
+                mat.SetFloat("_SwayFps", 12f);
+                mat.SetFloat("_CausticStrength", 0.16f);
+                mat.SetFloat("_DepthFogStrength", 0.20f);
+
+                float amp = 0.13f;
+                if (sourceName == "Cloud_Kelp")
+                    amp = 0.16f;
+                else if (sourceName == "Cloud_KelpStem")
+                    amp = 0.11f;
+                else if (sourceName == "Cloud_AlgaeRed")
+                    amp = 0.09f;
+                mat.SetFloat("_SwayAmplitude", amp);
             }
             if (sourceName.StartsWith(FinMaterialPrefix, System.StringComparison.Ordinal))
                 mat.SetFloat("_TwoSidedLight", 1f);
