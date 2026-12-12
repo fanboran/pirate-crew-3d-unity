@@ -606,7 +606,7 @@ namespace CheckersBrawl.EditorTools
             mat.SetFloat("_CausticStrength", outlined ? 0.12f : 0.22f);
             mat.SetFloat("_DepthFogStrength", outlined ? 0.10f : 0.22f);
             if (outlined)
-                mat.SetFloat(MaterialProps.OutlinePriority, 120f);
+                mat.SetFloat(MaterialProps.OutlinePriority, 160f);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
 
             if (SwayingPlantNames.Contains(sourceName))

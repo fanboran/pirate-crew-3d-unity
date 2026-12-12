@@ -37,7 +37,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaUnderwaterOutlined"
         _DepthFogStrength ("深水雾散射强度", Range(0.0, 0.5)) = 0.10
 
         [Header(Outline)]
-        _OutlinePriority ("像素块归属优先级（描边用）", Range(0, 255)) = 120
+        _OutlinePriority ("像素块归属优先级（描边用）", Range(0, 255)) = 160
     }
 
     SubShader

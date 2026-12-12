@@ -28,7 +28,7 @@ Material:
     - _BandCut: 0.5
     - _CausticStrength: 0.12
     - _DepthFogStrength: 0.1
-    - _OutlinePriority: 120
+    - _OutlinePriority: 160
     - _ShadowStep: 0.5
     - _SwayAmplitude: 0
     - _SwayFps: 0
