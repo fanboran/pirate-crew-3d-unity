@@ -80,7 +80,7 @@ namespace CheckersBrawl.Tests
         public void GrantMapReward_RewardCarriesActiveCrew()
         {
             CrewManagementApi.Recruit("gunner");
-            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 列兵下阵
+            CrewManagementApi.SetActiveRoster(new[] { "gunner" });   // 初始棋子下阵
 
             CrewRewardPayload reward = CrewManagementApi.GrantMapReward("wreck_hymn", stars: 3, totalStars: 3);
 
@@ -91,7 +91,7 @@ namespace CheckersBrawl.Tests
         [Test]
         public void GrantMapReward_UnlocksCrewsAtStarThreshold()
         {
-            // 累计 3 星（门槛口径 = 星数）：炮手（门槛 3）入列，狙击手（门槛 5）仍锁。
+            // 累计 3 星（门槛口径 = 星数）：第 2 槽（门槛 3）入列，第 3 槽（门槛 5）仍锁。
             CrewRewardPayload reward = CrewManagementApi.GrantMapReward("wreck_hymn", stars: 2, totalStars: 3);
 
             Assert.That(reward.UnlockedCrewIds, Is.EqualTo(new[] { "gunner" }));

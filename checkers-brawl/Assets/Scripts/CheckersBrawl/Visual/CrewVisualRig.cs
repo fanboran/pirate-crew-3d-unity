@@ -30,10 +30,10 @@ namespace CheckersBrawl.Visual
         /// <summary>标准躯干圆台（上 r0.052 / 下 r0.095 / h0.200）。</summary>
         public Mesh TorsoStandard;
 
-        /// <summary>加宽躯干圆台（炮手，下 r0.115）。</summary>
+        /// <summary>加宽躯干圆台（下 r0.115）。</summary>
         public Mesh TorsoWide;
 
-        /// <summary>收窄躯干圆台（狙击手，下 r0.080）。</summary>
+        /// <summary>收窄躯干圆台（下 r0.080）。</summary>
         public Mesh TorsoNarrow;
 
         /// <summary>胸腔圆台（骷髅，上 r0.045 / 下 r0.070 / h0.185）。</summary>
@@ -45,10 +45,10 @@ namespace CheckersBrawl.Visual
         /// <summary>标准头巾（顶 r0.055 / 底 r0.082 / h0.045）。</summary>
         public Mesh BandanaStandard;
 
-        /// <summary>紧头巾（炮手，h0.040）。</summary>
+        /// <summary>紧头巾（h0.040）。</summary>
         public Mesh BandanaTight;
 
-        /// <summary>低头巾（狙击手，h0.035）。</summary>
+        /// <summary>低头巾（h0.035）。</summary>
         public Mesh BandanaLow;
 
         /// <summary>三角帽（指挥官专属自定义网格）。</summary>
@@ -66,7 +66,7 @@ namespace CheckersBrawl.Visual
         /// <summary>胡须球簇（大胡子，合并单网格）。</summary>
         public Mesh Beard;
 
-        /// <summary>乱发球簇（纵火狂）。</summary>
+        /// <summary>乱发球簇。</summary>
         public Mesh HairClump;
 
         /// <summary>按角色取共享材质（索引 = <see cref="CrewMaterialRole"/>）。</summary>

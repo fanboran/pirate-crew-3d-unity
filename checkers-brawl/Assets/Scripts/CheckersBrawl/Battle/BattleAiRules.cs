@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CheckersBrawl.Battle
+{
+    /// <summary>
+    /// AI 回合抛射规划（纯 C# 静态规则，无头可测）。
+    ///
+    /// 【职责】借助与玩家完全同源的 <see cref="BallisticAimRules"/> 与
+    /// <see cref="BattlePhysicsWorld.SimulateStep"/> 前向模拟，筛选不伤及己方且贴近目标的合法抛射初速，
+    /// 彻底解决 AI 回合只会直接跳过的问题。
+    /// </summary>
+    public static class BattleAiRules
+    {
+        const int MaxSimulateSteps = 150;
+
+        /// <summary>
+        /// 为 AI 单位规划一次安全抛投初速。成功返回 true 与推荐初速向量。
+        /// </summary>
+        public static bool TryPlanThrow(
+            Vector3 shooterPivotPosition,
+            int shooterCrewId,
+            IReadOnlyList<Vector3> enemyPositions,
+            IReadOnlyList<Vector3> allyPositions,
+            BattlePhysicsWorld physicsWorld,
+            float blastRadiusWorld,
+            float maxSpeed,
+            float gravityY,
+            out Vector3 bestVelocity)
+        {
+            bestVelocity = Vector3.zero;
+            if (enemyPositions == null || enemyPositions.Count == 0 || physicsWorld == null)
+                return false;
+
+            Vector3 origin = StandardThrowRules.ThrowOrigin(shooterPivotPosition);
+            float safeSelfRadius = Mathf.Max(1.0f, blastRadiusWorld * 1.15f);
+            float maxHitDist = Mathf.Max(2.5f, blastRadiusWorld * 1.6f);
+            Vector3 halfExtents = new Vector3(0.22f, 0.22f, 0.22f);
+            float dt = LevelGeometry.FrameSeconds;
+
+            float bestScore = float.NegativeInfinity;
+            bool found = false;
+
+            // 试探中等与偏高速两档初速，避开高台边角并保留抛物线可读性
+            float[] speedFactors = { 0.72f, 0.92f, 0.55f };
+
+            for (int e = 0; e < enemyPositions.Count; e++)
+            {
+                Vector3 target = enemyPositions[e];
+                for (int s = 0; s < speedFactors.Length; s++)
+                {
+                    float speed = Mathf.Clamp(maxSpeed * speedFactors[s], 4f, maxSpeed);
+                    Vector3 candidateVel;
+                    if (!BallisticAimRules.TrySolveVelocity(origin, target, speed, gravityY, out candidateVel))
+                    {
+                        Vector3 reachable = BallisticAimRules.ClampToReachable(
+                            origin, target, speed, gravityY, out _);
+                        if (!BallisticAimRules.TrySolveVelocity(origin, reachable, speed, gravityY, out candidateVel))
+                            continue;
+                    }
+
+                    if (!SimulateImpactPoint(
+                        physicsWorld, origin, candidateVel, halfExtents, gravityY, dt, shooterCrewId,
+                        out Vector3 impactPoint))
+                    {
+                        continue;
+                    }
+
+                    // 绝不炸伤自己或队友
+                    if (Vector3.Distance(impactPoint, shooterPivotPosition) < safeSelfRadius)
+                        continue;
+                    bool hitsAlly = false;
+                    if (allyPositions != null)
+                    {
+                        for (int a = 0; a < allyPositions.Count; a++)
+                        {
+                            if (Vector3.Distance(impactPoint, allyPositions[a]) < safeSelfRadius)
+                            {
+                                hitsAlly = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hitsAlly)
+                        continue;
+
+                    // 计算离最近敌人的命中距离
+                    float minEnemyDist = float.MaxValue;
+                    for (int k = 0; k < enemyPositions.Count; k++)
+                    {
+                        float d = Vector3.Distance(impactPoint, enemyPositions[k]);
+                        if (d < minEnemyDist)
+                            minEnemyDist = d;
+                    }
+
+                    if (minEnemyDist > maxHitDist)
+                        continue;
+
+                    float score = -minEnemyDist;
+                    if (!found || score > bestScore)
+                    {
+                        bestScore = score;
+                        bestVelocity = candidateVel;
+                        found = true;
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        static bool SimulateImpactPoint(
+            BattlePhysicsWorld world,
+            Vector3 origin,
+            Vector3 velocity,
+            Vector3 halfExtents,
+            float gravityY,
+            float dt,
+            int ignoreCrewId,
+            out Vector3 impactPoint)
+        {
+            Vector3 pos = origin;
+            Vector3 vel = velocity;
+            impactPoint = origin;
+
+            for (int step = 0; step < MaxSimulateSteps; step++)
+            {
+                if (world.SimulateStep(
+                    ref pos, ref vel, halfExtents, gravityY, dt,
+                    ignoreCrewId, stopOnContact: true, friction: 0.3f, bounce: 0.2f,
+                    out BallisticHit hit))
+                {
+                    if (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds)
+                        return false;
+                    impactPoint = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : pos;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}

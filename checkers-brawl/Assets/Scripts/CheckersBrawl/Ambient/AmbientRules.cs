@@ -77,16 +77,20 @@ namespace CheckersBrawl.Ambient
 
         /// <summary>
         /// 水层装饰（灯笼 / 燕尾旗绳 / 近岸浮标）是否允许在该关出现。
-        ///
-        /// 【为什么按关关掉】这三件都是"站在水面里"的装饰：灯柱 1.8 m、旗绳挂在两根水中的
-        /// 桩上、浮标贴水面。第 1 关云端漫步的可玩面在 y 2.5–8.5 的云台上，水面在 −0.4，
-        /// 它们只从云缝里露出来——实拍读作"悬空的路牌 / 空中的绳"（地图审计）。
-        /// 水面观感由海面本体承担，不靠这几件水层道具。
-        /// 未知关卡默认允许（新关先给全套氛围，确认不合适再进本表）。
+        /// 只允许早期 50×17 沙滩原型关（levelNumber &lt;= 0）启用，现代 Blender 关卡全部关闭。
         /// </summary>
         public static bool WaterDecorAllowedForLevel(int levelNumber)
         {
-            return levelNumber != 1;
+            return levelNumber <= 0;
+        }
+
+        /// <summary>
+        /// 旧版 50×17 矩形海岸时代的程序化活物（沙滩螃蟹 / 海鸥 / 旧鱼群 / 远景剪影鸟）开关。
+        /// 现代 Blender 关卡已有独立生态与视觉口径，默认全部关闭，避免云端浮空或海盗期杂物混入。
+        /// </summary>
+        public static bool LegacyShoreLifeAllowedForLevel(int levelNumber)
+        {
+            return levelNumber <= 0;
         }
 
         /// <summary>

@@ -48,10 +48,9 @@ namespace CheckersBrawl.CrewManagement
     /// 可招募单位名录（真值来源，纯 C# 静态类，无头验证台可断言）。
     ///
     /// 【出处与性质】
-    ///   · 初始 <c>["sailor"]</c>、编成上限 <c>4</c>。
-    ///   · ⚠ <b>原版 Flash 没有单位管理系统</b>（所有单位属性相同，只有美术/初始武器差异，
-    ///     见 <c>docs/项目/归档/参考逆向/参考游戏逆向-海盗军团抢宝藏-静态.md</c> §4.1/§4.2），
-    ///     因此本表全部为<b>提案/待定</b>，实现按「最小可玩闭环」取，不当作已确认设定。
+    ///   · 初始 <c>["sailor"]</c>、编成上限 <c>4</c>；
+    ///   · 遵守 GDD「全部单位高度相似、没有职业体系」，本名录仅保留编成解锁槽位与存档兼容 id，
+    ///     显示名统一为中立棋子代号，不再使用任何海盗职业名称。
     /// </summary>
     public static class CrewRosterCatalog
     {
@@ -67,13 +66,12 @@ namespace CheckersBrawl.CrewManagement
 
         static readonly CrewRosterEntry[] _all =
         {
-            // 解锁关卡列 = gdd.md §5.2「解锁」列（提案/待定）。
-            new CrewRosterEntry("sailor",        "列兵",   0,  "redCrew"),
-            new CrewRosterEntry("gunner",        "炮手",   3,  "redCrewCaptain"),
-            new CrewRosterEntry("sniper",        "狙击手", 5,  "blueCrew"),
-            new CrewRosterEntry("hooker",        "钩子手", 7,  "blueCrewCaptain"),
-            new CrewRosterEntry("arsonist",      "纵火狂", 10, "oldCrew"),
-            new CrewRosterEntry("skeleton",      "骷髅兵", 13, "skeletonCrew"),
+            new CrewRosterEntry("sailor",        "棋子 1号", 0,  "redCrew"),
+            new CrewRosterEntry("gunner",        "棋子 2号", 3,  "redCrewCaptain"),
+            new CrewRosterEntry("sniper",        "棋子 3号", 5,  "blueCrew"),
+            new CrewRosterEntry("hooker",        "棋子 4号", 7,  "blueCrewCaptain"),
+            new CrewRosterEntry("arsonist",      "棋子 5号", 10, "oldCrew"),
+            new CrewRosterEntry("skeleton",      "棋子 6号", 13, "skeletonCrew"),
         };
 
         /// <summary>全部可招募单位（顺序即展示顺序）。</summary>

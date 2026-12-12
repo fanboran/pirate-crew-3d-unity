@@ -427,6 +427,44 @@ namespace CheckersBrawl.EditorTools
                          + "编号是跨物体的全局资源，被扫对象没有持有者可以注入；本条是 PostLine 屏后描边线的唯一发号处。",
             },
 
+            new WhitelistEntry
+            {
+                Path = "UI/ScreenStackLayout.cs",
+                Token = "root.Find",
+                LineAtRegistration = 176,
+                Kind = Kind.Runtime,
+                Reason = "**布局期一次性**：按 `ScreenStacks` 声明在当前屏根下取块节点（块名对不上要立刻报错）；"
+                         + "节点由 Aseprite 导出的固定层级提供，没有持有者可以注入。",
+            },
+            new WhitelistEntry
+            {
+                Path = "UI/UiScreenBuilder.cs",
+                Token = "Card.Find",
+                LineAtRegistration = 797,
+                Kind = Kind.Runtime,
+                Reason = "**弹窗构建期一次性**：确认弹窗的关闭钮按 AseWidgets 导出的固定子节点名取；"
+                         + "弹窗是本方法刚建出来的，层级名是组件契约。",
+            },
+            new WhitelistEntry
+            {
+                Path = "CheckersBrawl/Rendering/Pixelart/PixelartSnapVisual.cs",
+                Token = "transform.Find",
+                LineAtRegistration = 44,
+                Kind = Kind.Runtime,
+                Reason = "**OnEnable 一次性回落**：serialized `visualRoot` 未接线时才在自身子节点找 \"Visual\"，"
+                         + "找到即缓存，不逐帧查找。",
+            },
+            new WhitelistEntry
+            {
+                Path = "CheckersBrawl/Rendering/Pixelart/PixelartSnapVisual.cs",
+                Token = "Camera.main",
+                LineAtRegistration = 74,
+                Kind = Kind.Runtime,
+                Reason = "**待缓存优化（审计 A1）**：`targetCamera` 未接线时 LateUpdate 逐帧回落主相机"
+                         + "（本类逐帧判近裁剪遮挡）；应照 NearClipHider 的 Awake 一次 + 失效重取收口，"
+                         + "先登记保闸门可用。",
+            },
+
             // ---------------- 工具/演示路径 ----------------
 
             new WhitelistEntry
@@ -464,16 +502,6 @@ namespace CheckersBrawl.EditorTools
                 Kind = Kind.Tool,
                 Reason = "俯视小地图出图工具路径：采集前把全场景 renderer 换成平色材质（进程即弃），"
                          + "被换材质的对象没有持有者可以注入。运行时零调用。",
-            },
-            new WhitelistEntry
-            {
-                Path = "CheckersBrawl/Battle/BattleController.cs",
-                Token = "FindFirstObjectByType<global::CheckersBrawl.Ambient.AmbientDirector>",
-                LineAtRegistration = 398,
-                Kind = Kind.Runtime,
-                Reason = "**按关氛围规则**（水层装饰开关）：AmbientDirector 由 BattleSceneSetup "
-                         + "装配在 SceneArt 根上、不在 BattleController 的序列化字段里；这是开局一次性的"
-                         + "规则下发，不是逐帧查找。可选组件缺失时合法跳过。",
             },
             new WhitelistEntry
             {

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Cloud_Starfish
-  m_Shader: {fileID: 4800000, guid: 185f7059822c91346876354379f99015, type: 3}
+  m_Shader: {fileID: 4800000, guid: b7c93e12a40648d29c5e71a8f3d26410, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -26,6 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _BandCut: 0.5
+    - _CausticStrength: 0.12
+    - _DepthFogStrength: 0.1
+    - _OutlinePriority: 160
     - _ShadowStep: 0.5
     - _SwayAmplitude: 0
     - _SwayFps: 0
@@ -34,6 +37,7 @@ Material:
     - _Wrap: 0.25
     m_Colors:
     - _BaseColor: {r: 1, g: 0.254152, b: 0.10702307, a: 1}
+    - _DepthFogColor: {r: 0.10999996, g: 0.45999992, b: 0.56, a: 1}
     - _HighlightColor: {r: 1.04, g: 1.02, b: 0.96, a: 1}
     - _IslandShadowTint: {r: 0.7, g: 0.78, b: 0.95, a: 1}
     - _ShadowColor: {r: 0.68, g: 0.74, b: 0.92, a: 1}

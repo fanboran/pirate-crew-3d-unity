@@ -86,6 +86,12 @@ bool PostLineIsObject(int id)
     return id != POSTLINE_BACKGROUND_ID;
 }
 
+// 水下可描边生物（编号表 w = 1）：外轮廓已提前在水面折射层内贴合绘制，屏后描边趟对其让路。
+bool PostLineIsUnderwater(int id)
+{
+    return PostLineIsObject(id) && _OutlineProps[id].w > 0.5;
+}
+
 // 「不描边」的物体（材质 _NoOutline 开，登记表在编号表 z 位记 1）：与谁相邻都不出剪影线 /
 // 接触线，它所在的正邻对也不出棱线。用在嵌在别的部件里的小点上（鸟的眼睛）：归属开时它靠
 // 高优先级在像素块里赢过头，归属关时按 PostLineSelectedTexel 的例外占住所在的块——再描一圈线

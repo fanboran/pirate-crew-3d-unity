@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.EditorTools.SceneKits;
 using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Rendering.PostLine;
 using CheckersBrawl.Rendering;
 using MaterialProps = CheckersBrawl.Rendering.RenderGlobals.MaterialProps;
 using CheckersBrawl.SceneArt;
@@ -138,7 +139,7 @@ namespace CheckersBrawl.EditorTools
         /// </summary>
         static readonly HashSet<string> SwayingPlantNames = new HashSet<string>
         {
-            "Cloud_Seaweed", "Cloud_Plant",
+            "Cloud_Seaweed", "Cloud_Plant", "Cloud_Kelp", "Cloud_KelpStem", "Cloud_AlgaeRed",
         };
 
         /// <summary>
@@ -167,7 +168,7 @@ namespace CheckersBrawl.EditorTools
             { "Cloud_Glass", 0.25f },
         };
 
-        /// <summary>本烘焙器用到的五支 shader（BuildAll 一次性取齐）。</summary>
+        /// <summary>本烘焙器用到的六支 shader（BuildAll 一次性取齐）。</summary>
         sealed class Shaders
         {
             public Shader ToonLit;
@@ -175,6 +176,7 @@ namespace CheckersBrawl.EditorTools
             public Shader ClearWater;
             public Shader Seabed;
             public Shader Underwater;
+            public Shader UnderwaterOutlined;
         }
 
         /// <summary>烘焙统计（日志收口用；数值只进日志，不作契约）。</summary>
@@ -308,6 +310,7 @@ namespace CheckersBrawl.EditorTools
             shaders.ClearWater = PixelartShaders.Load(CloudSeaPath.ClearWaterShaderName);
             shaders.Seabed = PixelartShaders.Load(CloudSeaPath.SeabedShaderName);
             shaders.Underwater = PixelartShaders.Load(CloudSeaPath.UnderwaterShaderName);
+            shaders.UnderwaterOutlined = PixelartShaders.Load(CloudSeaPath.UnderwaterOutlinedShaderName);
 
             if (shaders.ToonLit == null)
                 problems.Add("物体 shader 摸不到：" + RenderGlobals.ToonLitShaderName + "，不透明件无法换装。");
@@ -323,6 +326,9 @@ namespace CheckersBrawl.EditorTools
             if (shaders.Underwater == null)
                 problems.Add("水下生态 shader 摸不到：" + CloudSeaPath.UnderwaterShaderName
                     + "（Resources/PixelartShaders/CloudSeaUnderwater.shader 未编译或未导入？）。");
+            if (shaders.UnderwaterOutlined == null)
+                problems.Add("水下可描边主生物 shader 摸不到：" + CloudSeaPath.UnderwaterOutlinedShaderName
+                    + "（Resources/PixelartShaders/CloudSeaUnderwaterOutlined.shader 未编译或未导入？）。");
             return shaders;
         }
 
@@ -458,7 +464,10 @@ namespace CheckersBrawl.EditorTools
                     ConfigureSeabed(mat, color, shaders);
                     break;
                 case CloudSeaRoute.Underwater:
-                    ConfigureUnderwater(mat, name, color, shaders);
+                    ConfigureUnderwater(mat, name, color, shaders, outlined: false);
+                    break;
+                case CloudSeaRoute.UnderwaterOutlined:
+                    ConfigureUnderwater(mat, name, color, shaders, outlined: true);
                     break;
                 default:
                     if (transparent)
@@ -480,6 +489,8 @@ namespace CheckersBrawl.EditorTools
                     return shaders.Seabed;
                 case CloudSeaRoute.Underwater:
                     return shaders.Underwater;
+                case CloudSeaRoute.UnderwaterOutlined:
+                    return shaders.UnderwaterOutlined;
                 default:
                     return transparent ? shaders.Transparent : shaders.ToonLit;
             }
@@ -574,9 +585,9 @@ namespace CheckersBrawl.EditorTools
         /// 水下生态材质：固有色 = 源色；两档乘色是口径值，每次重写。会摇曳的植物开薄片
         /// 双面受光与梢部摆幅；鳍 / 眼按名走薄片 / 纯平口径（见 <see cref="FinMaterialPrefix"/>）。
         /// </summary>
-        static void ConfigureUnderwater(Material mat, string sourceName, Color color, Shaders shaders)
+        static void ConfigureUnderwater(Material mat, string sourceName, Color color, Shaders shaders, bool outlined)
         {
-            mat.shader = shaders.Underwater;
+            mat.shader = outlined ? shaders.UnderwaterOutlined : shaders.Underwater;
             color.a = 1f;
             // 固有色同样是从 FBX 拿到的线性值，写 _BaseColor 前编码成 sRGB；
             // 下面的两档乘色是作者 sRGB 口径常量，原样写入，不参与这次编码。
@@ -588,12 +599,34 @@ namespace CheckersBrawl.EditorTools
             mat.SetFloat(MaterialProps.Wrap, 0.25f);
             mat.SetFloat("_TwoSidedLight", 0f);
             mat.SetFloat("_SwayAmplitude", 0f);
+            mat.SetFloat("_SwaySpeed", 1.2f);
+            mat.SetFloat("_SwayFps", 0f);
+            if (!outlined)
+                mat.SetFloat("_PlantGradEnable", 0f);
+            mat.SetFloat("_CausticStrength", outlined ? 0.12f : 0.22f);
+            mat.SetFloat("_DepthFogStrength", outlined ? 0.10f : 0.22f);
+            if (outlined)
+                mat.SetFloat(MaterialProps.OutlinePriority, 160f);
             mat.renderQueue = -1;   // 跟 shader 标签走（Geometry）
 
             if (SwayingPlantNames.Contains(sourceName))
             {
                 mat.SetFloat("_TwoSidedLight", 1f);
-                mat.SetFloat("_SwayAmplitude", 0.10f);
+                if (!outlined)
+                    mat.SetFloat("_PlantGradEnable", 1f);
+                mat.SetFloat("_SwaySpeed", 1.45f);
+                mat.SetFloat("_SwayFps", 12f);
+                mat.SetFloat("_CausticStrength", 0.16f);
+                mat.SetFloat("_DepthFogStrength", 0.20f);
+
+                float amp = 0.13f;
+                if (sourceName == "Cloud_Kelp")
+                    amp = 0.16f;
+                else if (sourceName == "Cloud_KelpStem")
+                    amp = 0.11f;
+                else if (sourceName == "Cloud_AlgaeRed")
+                    amp = 0.09f;
+                mat.SetFloat("_SwayAmplitude", amp);
             }
             if (sourceName.StartsWith(FinMaterialPrefix, System.StringComparison.Ordinal))
                 mat.SetFloat("_TwoSidedLight", 1f);
@@ -623,6 +656,12 @@ namespace CheckersBrawl.EditorTools
             stats.ComponentsAdded += EnsureComponent<CloudSeaWeather>(root);
             stats.ComponentsAdded += EnsureComponent<CloudSeaLife>(root);
             stats.ComponentsAdded += EnsureComponent<SceneSunShadow>(root);
+
+            foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (CloudSeaMaterialRoute.Of(renderer.gameObject.name) == CloudSeaRoute.UnderwaterOutlined)
+                    stats.ComponentsAdded += EnsureComponent<OutlineGroup>(renderer.gameObject);
+            }
 
             BakeBedGrid(root, problems);
             SetBubbleShadows(root);
@@ -862,6 +901,7 @@ namespace CheckersBrawl.EditorTools
             int clearWater = 0;
             int seabed = 0;
             int underwater = 0;
+            int underwaterOutlined = 0;
             foreach (MeshRenderer renderer in prefab.GetComponentsInChildren<MeshRenderer>(true))
             {
                 CloudSeaRoute route = CloudSeaMaterialRoute.Of(renderer.name);
@@ -904,6 +944,14 @@ namespace CheckersBrawl.EditorTools
                                     + "\" 口径不对（" + shaderName + "），应为 " + CloudSeaPath.UnderwaterShaderName + "。");
                             break;
 
+                        case CloudSeaRoute.UnderwaterOutlined:
+                            if (shaderName == CloudSeaPath.UnderwaterOutlinedShaderName)
+                                underwaterOutlined++;
+                            else
+                                problems.Add("水下可描边生物 \"" + renderer.name + "\" 的材质 \"" + mat.name
+                                    + "\" 口径不对（" + shaderName + "），应为 " + CloudSeaPath.UnderwaterOutlinedShaderName + "。");
+                            break;
+
                         default:
                             if (TransparentNames.Contains(mat.name))
                             {
@@ -931,7 +979,7 @@ namespace CheckersBrawl.EditorTools
 
             Debug.Log(LogTag + " 口径复检：" + total + " 个材质槽（物体 shader " + opaque
                 + " / 透明趟 " + transparent + " / 海面 " + clearWater + " / 海床 " + seabed
-                + " / 水下生态 " + underwater + "）。");
+                + " / 水下生态 " + underwater + " / 水下描边生物 " + underwaterOutlined + "）。");
         }
 
         // ------------------------------------------------------------------

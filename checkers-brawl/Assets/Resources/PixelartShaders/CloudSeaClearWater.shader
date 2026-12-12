@@ -72,6 +72,10 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
         _ShadowWaveLength ("影子交界线起伏波长（米）", Range(1.0, 12.0)) = 3.2
         _ShadowWaveSpeed ("影子交界线起伏相速度（米/秒）", Range(0.0, 3.0)) = 0.8
         _ShadowWaveFps ("影子交界线定帧帧率（0 = 连续）", Range(0, 30)) = 12
+
+        [Header(Underwater Outline)]
+        _UwOutlineStrength ("水下生物轮廓强度（0 = 关；随水色反光与岛影同步衰减）", Range(0.0, 1.0)) = 0.56
+        _UwOutlineDepthFade ("水下轮廓深度衰减（越深越柔和融入水体）", Range(0.0, 0.5)) = 0.14
     }
 
     SubShader
@@ -119,6 +123,9 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
             half4 _WaveDirection;
 
             float _ShadowStep;
+
+            float _UwOutlineStrength;
+            float _UwOutlineDepthFade;
         CBUFFER_END
         ENDHLSL
 
@@ -132,6 +139,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
             Cull Back
 
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex   vert
             #pragma fragment frag
 
@@ -143,6 +151,9 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
             #include "CloudSeaCommon.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+
+            float4 _OutlineProps[255];
 
             struct Attributes
             {
@@ -158,6 +169,78 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
+
+            float2 CloudSeaArtTexelUv(float2 artPx, float k)
+            {
+                float stepPx = floor(k + 0.5);
+                float2 texel = floor(artPx) * stepPx + floor(stepPx * 0.5);
+                return (texel + 0.5) * _ScreenSize.zw;
+            }
+
+            int CloudSeaReadOutlineId(float2 uv)
+            {
+                float alpha = SAMPLE_TEXTURE2D(_CameraNormalsTexture, sampler_CameraNormalsTexture, uv).a;
+                return clamp((int)round(alpha * 127.0) + 127, 0, 254);
+            }
+
+            bool CloudSeaIsUnderwaterCreature(int id)
+            {
+                return id != 127 && _OutlineProps[id].w > 0.5;
+            }
+
+            float3 CloudSeaLinearToSrgb(float3 c)
+            {
+                return pow(max(c, 0.0), 1.0 / 2.2);
+            }
+
+            float3 CloudSeaSrgbToLinear(float3 c)
+            {
+                return pow(max(c, 0.0), 2.2);
+            }
+
+            float3 CloudSeaRgbToHsv(float3 c)
+            {
+                float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+                float4 p = lerp(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+                float4 q = lerp(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+                float d = q.x - min(q.w, q.y);
+                float e = 1.0e-5;
+                return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+            }
+
+            float3 CloudSeaHsvToRgb(float3 hsv)
+            {
+                float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+                float3 p = abs(frac(hsv.xxx + K.xyz) * 6.0 - K.www);
+                return hsv.z * lerp(K.xxx, saturate(p - K.xxx), hsv.y);
+            }
+
+            // 折射层内水下生物轮廓色：最短弧向深海青蓝（205°）偏移 26°，
+            // 再将 65% 偏移生物色与 35% 压暗背景混融并按背景/自身明度双向夹逼，
+            // 随后续水色、岛影与水面反光一起合成，杜绝突兀墨线或反光穿透感。
+            float3 CloudSeaUnderwaterOutlineTint(float3 creatureLinear, float3 bgLinear)
+            {
+                float3 objSrgb = CloudSeaLinearToSrgb(creatureLinear);
+                float3 bgSrgb = CloudSeaLinearToSrgb(bgLinear);
+
+                float3 hsv = CloudSeaRgbToHsv(objSrgb);
+                float targetHue = 205.0 / 360.0;
+                float hueDiff = frac(targetHue - hsv.x + 0.5) - 0.5;
+                float shift = 26.0 / 360.0;
+                hsv.x = frac(hsv.x + clamp(hueDiff, -shift, shift));
+                hsv.y = clamp(hsv.y, 0.25, 0.62);
+
+                float bgLum = max(dot(bgSrgb, float3(0.2126, 0.7152, 0.0722)), 0.08);
+                float capObj = max(0.08, hsv.z * 0.78);
+                float minV = min(capObj, max(0.08, 0.48 * bgLum));
+                float maxV = max(minV + 0.01, min(capObj, 0.76 * bgLum));
+                hsv.z = clamp(hsv.z * 0.66, minV, maxV);
+
+                float3 shiftedSrgb = CloudSeaHsvToRgb(hsv);
+                float3 deepBgSrgb = bgSrgb * 0.60;
+                float3 blendedSrgb = lerp(deepBgSrgb, shiftedSrgb, 0.65);
+                return CloudSeaSrgbToLinear(blendedSrgb);
+            }
 
             Varyings vert(Attributes input)
             {
@@ -190,25 +273,69 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
 
                 // ---- 取样板：本艺术像素中心的世界位置（见 CloudSeaCommon.hlsl）----
                 float k = max(_PixelartSamplingScale, 1.0);
-                float2 screenUV = input.positionCS.xy * _ScreenSize.zw;
+                float2 artPx = floor(input.positionCS.xy / k);
                 float3 ws = CloudSeaArtPixelWorld(input.positionWS, input.positionCS.xy);
 
                 // ---- ① 岛影两档：主光阴影图硬切（1 = 阳光，0 = 岛影）----
-                // 在水面上求值：落在水面上的是云岛与飞行物的影子；水下物的影子只落在海床上
-                // （海床 shader 自己收），不会浮到水面上来。
-                // 查点按波高偏移（公式在 CloudSeaCommon.hlsl，海床 / 水下生物共用同一个）：
-                // 影子与水面的交界线随波起伏——水面的波浪不直接画，靠这条线的运动读出来。
                 float sun = CloudSeaSunMask(CloudSeaShadowProbe(ws), _ShadowStep);
 
-                // ---- ② 像素微折射 ----
-                // 公式在 CloudSeaAnim.hlsl。
+                // ---- ② 像素微折射（锁定至整数艺术像素代表纹素）----
                 float2 offsetPixels = CloudSeaRefractOffsetEx(ws.xz, _Time.y, _RefractionPixels, _WobbleCell, _WobbleFps);
-
-                // 深度安全门：折射点的场景深度比水面还近 = 落在前景物体上，回退为不偏移。
-                float2 refractedUV = screenUV + offsetPixels * k * _ScreenSize.zw;
-                float sceneEye = CloudSeaEyeDepth(SampleSceneDepth(refractedUV));
-                float2 sampleUV = sceneEye < input.eyeDepth - 0.05 ? screenUV : refractedUV;
+                float2 refractedArtPx = artPx + offsetPixels;
+                float2 centerUv = CloudSeaArtTexelUv(artPx, k);
+                float2 refractedUV = CloudSeaArtTexelUv(refractedArtPx, k);
+                float sceneEyeRefr = CloudSeaEyeDepth(SampleSceneDepth(refractedUV));
+                bool useCenterFallback = sceneEyeRefr < input.eyeDepth - 0.05;
+                float2 targetArtPx = useCenterFallback ? artPx : refractedArtPx;
+                float2 sampleUV = useCenterFallback ? centerUv : refractedUV;
                 float3 sceneColor = SampleSceneColor(sampleUV).rgb;
+
+                // ---- ②b 水下生物同层外轮廓（紧贴折射后的像素格子，赶在水色/反光/岛影之前合成）----
+                if (_UwOutlineStrength > 0.001)
+                {
+                    float cEye = CloudSeaEyeDepth(SampleSceneDepth(sampleUV));
+                    int cId = CloudSeaReadOutlineId(sampleUV);
+                    if (cEye >= input.eyeDepth - 0.05 && !CloudSeaIsUnderwaterCreature(cId))
+                    {
+                        float2 cardinals[4] = {
+                            float2( 1.0,  0.0),
+                            float2(-1.0,  0.0),
+                            float2( 0.0,  1.0),
+                            float2( 0.0, -1.0)
+                        };
+                        bool foundUw = false;
+                        float bestEye = 1e9;
+                        float2 bestUv = sampleUV;
+
+                        [unroll]
+                        for (int n = 0; n < 4; n++)
+                        {
+                            float2 nUv = CloudSeaArtTexelUv(targetArtPx + cardinals[n], k);
+                            int nId = CloudSeaReadOutlineId(nUv);
+                            if (!CloudSeaIsUnderwaterCreature(nId))
+                                continue;
+                            float nEye = CloudSeaEyeDepth(SampleSceneDepth(nUv));
+                            if (nEye > input.eyeDepth - 0.05 && nEye <= cEye + 0.18)
+                            {
+                                if (!foundUw || nEye < bestEye)
+                                {
+                                    foundUw = true;
+                                    bestEye = nEye;
+                                    bestUv = nUv;
+                                }
+                            }
+                        }
+
+                        if (foundUw)
+                        {
+                            float3 creatureColor = SampleSceneColor(bestUv).rgb;
+                            float3 outlineCol = CloudSeaUnderwaterOutlineTint(creatureColor, sceneColor);
+                            float submerge = max(0.0, bestEye - input.eyeDepth);
+                            float fade = saturate(1.0 - submerge * _UwOutlineDepthFade);
+                            sceneColor = lerp(sceneColor, outlineCol, _UwOutlineStrength * fade);
+                        }
+                    }
+                }
 
                 // ---- ③ 水色：阳光 / 岛影两档硬切，影区更实一点（影子读成一整块深青）----
                 float3 waterTint = lerp(_ShadowWaterColor.rgb, _SunWaterColor.rgb, sun);
@@ -238,7 +365,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaClearWater"
                     color = lerp(color, _SparkleColor.rgb, sparkle * onCrest);
                 }
 
-                // 颜色已自行合成完（水下色 + 水色 + 高光），alpha 置 1 让混合原样落盘。
+                // 颜色已自行合成完（水下色 + 水下轮廓 + 水色 + 高光），alpha 置 1 让混合原样落盘。
                 return half4(color, 1.0);
             }
             ENDHLSL

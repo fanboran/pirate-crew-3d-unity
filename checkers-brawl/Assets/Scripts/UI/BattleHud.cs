@@ -720,11 +720,13 @@ namespace CheckersBrawl.UI
             if (!visible)
                 return;
 
-            // 右列头条：队色职业名 + HP 条。
+            // 左下头条：队伍色 + 编队编号（无职业体系）。
             if (unitNameText != null)
             {
+                int indexInTeam = team != null ? team.IndexOf(selected) : -1;
+                int order = indexInTeam >= 0 ? indexInTeam + 1 : 1;
                 UiTextUtil.SetText(unitNameText,
-                    UiTextRules.CrewNameByBattleSymbol(selected.CrewType));
+                    UiTextRules.CrewUnitLabel(selected.TeamIndex, order));
                 // 【配色冻结】维持既有 TeamText 提亮档；
                 // 任何配色调整先出截图给创始人过目再落。
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selected.TeamIndex));

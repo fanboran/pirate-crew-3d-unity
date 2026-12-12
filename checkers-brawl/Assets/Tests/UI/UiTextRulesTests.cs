@@ -79,7 +79,7 @@ namespace CheckersBrawl.Tests
         }
 
         // ------------------------------------------------------------------
-        // 职业名反查（§4.10 第 9 条）
+        // 无职业单位标识与中立名录断言
         // ------------------------------------------------------------------
 
         [Test]
@@ -89,19 +89,14 @@ namespace CheckersBrawl.Tests
             for (int i = 0; i < all.Count; i++)
             {
                 string name = UiTextRules.CrewNameByBattleSymbol(all[i].BattleSymbol);
-                Assert.AreEqual(all[i].DisplayName, name,
-                    all[i].BattleSymbol + " 应反查为 " + all[i].DisplayName);
+                Assert.AreEqual("单位", name);
                 Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(name));
             }
 
-            // 未知符号回落中文名，不得回显英文（回落值措辞按文件头裁决不锁）。
-            string unknownFallback = UiTextRules.CrewNameByBattleSymbol("someUnknownSymbol");
-            Assert.IsFalse(string.IsNullOrEmpty(unknownFallback), "未知符号应回落中文名而非空串");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(unknownFallback), "未知符号回落值混入英文");
-
-            string nullFallback = UiTextRules.CrewNameByBattleSymbol(null);
-            Assert.IsFalse(string.IsNullOrEmpty(nullFallback), "null 符号应回落中文名而非空串");
-            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(nullFallback), "null 符号回落值混入英文");
+            string unitLabel = UiTextRules.CrewUnitLabel(0, 2);
+            Assert.AreEqual("红方 #2", unitLabel);
+            Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(unitLabel));
+            Assert.AreEqual("蓝方 #1", UiTextRules.CrewUnitLabel(1, 1));
         }
 
         // ------------------------------------------------------------------
@@ -173,9 +168,9 @@ namespace CheckersBrawl.Tests
             Assert.That(stars, Does.Contain("2").And.Contains("3"), "结算「星级」行未吃进星数");
             Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(stars), "结算「星级」行混入英文");
 
-            string unlock = UiTextRules.SettlementUnlock("炮手");
+            string unlock = UiTextRules.SettlementUnlock("棋子 2号");
             Assert.IsFalse(string.IsNullOrEmpty(unlock), "结算「新招募」行为空");
-            Assert.That(unlock, Does.Contain("炮手"), "结算「新招募」行未吃进招募名");
+            Assert.That(unlock, Does.Contain("棋子 2号"), "结算「新招募」行未吃进招募名");
             Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(unlock), "结算「新招募」行混入英文");
         }
 
@@ -186,9 +181,9 @@ namespace CheckersBrawl.Tests
         [Test]
         public void CrewRows_FormatParamsAndStayChinese()
         {
-            string locked = UiTextRules.CrewRowLocked("狙击手", 5);
+            string locked = UiTextRules.CrewRowLocked("棋子 3号", 5);
             Assert.IsFalse(string.IsNullOrEmpty(locked), "未解锁行为空");
-            Assert.That(locked, Does.Contain("狙击手").And.Contains("5"),
+            Assert.That(locked, Does.Contain("棋子 3号").And.Contains("5"),
                 "未解锁行未吃进名字/解锁等级");
             Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(locked), "未解锁行混入英文");
         }

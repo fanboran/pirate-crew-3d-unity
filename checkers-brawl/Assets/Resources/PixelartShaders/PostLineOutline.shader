@@ -206,10 +206,11 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                 for (int s = 0; s < 8; s++)
                 {
                     int idx = neighbors[s];
-                    if (!PostLineNoOutline(ids[4]) && !PostLineNoOutline(ids[idx])
+                    bool neighborUw = PostLineIsUnderwater(ids[idx]);
+                    if (!neighborUw && !PostLineNoOutline(ids[4]) && !PostLineNoOutline(ids[idx])
                         && vp[idx].z - vp[4].z > zThresh)
-                        hasLine = true;                     // 邻居比中心近超过阈值 → 中心在剪影远侧
-                    if (vp[idx].z > maxZ)
+                        hasLine = true;                     // 仅非水下邻居触发水面之上的剪影描边
+                    if (!neighborUw && vp[idx].z > maxZ)
                     {
                         maxZ = vp[idx].z;
                         closestIdx = idx;                   // 记录最近邻（线色的来源）
@@ -222,7 +223,8 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                 //    多邻同时贴着时取扫描序第一枚（与④的 hasLine 累计同一风格，确定性）。
                 bool hasContact = false;
                 float3 contactColor = float3(0.0, 0.0, 0.0);
-                if (objectAware && !hasLine && PostLineIsObject(ids[4]) && !PostLineNoOutline(ids[4]))
+                if (objectAware && !hasLine && PostLineIsObject(ids[4])
+                    && !PostLineNoOutline(ids[4]) && !PostLineIsUnderwater(ids[4]))
                 {
                     float centerPriority = _OutlineProps[ids[4]].x;
                     [unroll]
@@ -230,7 +232,8 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                     {
                         int idx = neighbors[t];
                         int neighborId = ids[idx];
-                        if (!PostLineIsObject(neighborId) || neighborId == ids[4] || PostLineNoOutline(neighborId))
+                        if (!PostLineIsObject(neighborId) || neighborId == ids[4]
+                            || PostLineNoOutline(neighborId) || PostLineIsUnderwater(neighborId))
                             continue;
                         float zNear = vp[idx].z - vp[4].z;
                         if (zNear > zThresh)

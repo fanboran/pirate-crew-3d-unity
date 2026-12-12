@@ -80,6 +80,12 @@ namespace CheckersBrawl.Rendering
         /// </summary>
         public const string TransparentShaderName = "CheckersBrawl/PostLineTransparent";
 
+        /// <summary>
+        /// 像素核爆多簇火球 shader（4 档热力硬色带 + 像素网格式 4x4 Bayer 溶解 + 同步裁剪描边）：
+        /// 走 ForwardLit + DepthOnly + DepthNormals 三 pass，供战斗爆炸火球集群使用。
+        /// </summary>
+        public const string ExplosionShaderName = "CheckersBrawl/PixelExplosionLit";
+
         // ==================== 画布 / 主光 / 水位全局 ====================
 
         /// <summary>主光方向（世界空间，**指向光源**；着色用 <c>saturate(dot(L, N))</c>）。</summary>

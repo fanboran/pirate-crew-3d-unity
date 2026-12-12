@@ -110,9 +110,11 @@ namespace CheckersBrawl.Battle
             _ignoreCrewId = owner != null ? owner.CrewId : int.MinValue;
             _inFlight = !placed;
 
-            // 当前按武器是否走定制接触覆写或标准炸弹统一决定触发与弹跳参数
+            // 按武器数值表配置的触发条件分发，缺失时回落标准炸弹默认触发（接触/静止）。
             ProjectileContactRules.Resolve(stats.Id, out _friction, out _bounce);
-            _effectiveTrigger = StandardBombRules.Trigger;
+            _effectiveTrigger = stats.Trigger != global::CheckersBrawl.Data.WeaponTrigger.None
+                ? stats.Trigger
+                : StandardBombRules.Trigger;
             _stopOnContact = (_effectiveTrigger & global::CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
 
             if (body == null)

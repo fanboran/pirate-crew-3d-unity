@@ -135,6 +135,7 @@ namespace CheckersBrawl.Rendering.PostLine
             if (renderingData.cameraData.renderType == CameraRenderType.Overlay)
                 return;
 
+            OutlineIdRegistry.Tick();
             renderer.EnqueuePass(m_Pass);
         }
 

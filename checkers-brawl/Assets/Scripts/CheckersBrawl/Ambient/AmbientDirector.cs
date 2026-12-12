@@ -236,17 +236,18 @@ namespace CheckersBrawl.Ambient
 
             AmbientRandom rng = new AmbientRandom(seed);
 
-            if (enableGulls)
+            bool legacyShoreLife = AmbientBudget.LegacyShoreLifeAllowedForLevel(_levelNumber);
+
+            if (enableGulls && legacyShoreLife)
                 SpawnGulls(rng);
 
-            if (enableCrabs)
+            if (enableCrabs && legacyShoreLife)
                 SpawnCrabs(rng);
 
-            if (enableFish)
+            if (enableFish && legacyShoreLife)
                 SpawnFish(rng);
 
-            // 水层装饰按关规则（AmbientBudget.WaterDecorAllowedForLevel）：空中关的水面只是
-            // 背景圆盘，灯柱/旗绳/浮标从云缝里露出来读作悬空杂物——不生成，不是隐藏。
+            // 水层装饰按关规则（AmbientBudget.WaterDecorAllowedForLevel）：仅旧沙滩测试场启用。
             bool waterDecor = AmbientBudget.WaterDecorAllowedForLevel(_levelNumber);
 
             if (enableLanterns && waterDecor)
@@ -258,11 +259,11 @@ namespace CheckersBrawl.Ambient
             if (enableCorkFloats && waterDecor)
                 SpawnCorkFloats(rng);
 
-            if (!waterDecor)
+            if (!legacyShoreLife || !waterDecor)
                 global::CheckersBrawl.Core.Log.Info("[AmbientDirector] 关卡 " + _levelNumber
-                    + " 无水岸：灯笼/旗绳/浮标按关规则不生成。");
+                    + " 按规则跳过旧版沙滩活物与水层装饰。");
 
-            if (enableDistantBirds)
+            if (enableDistantBirds && legacyShoreLife)
                 SpawnDistantBirds(rng);
 
             // 现有频道表里唯一带"世界坐标"的爆炸频道（未新增任何频道）。
@@ -660,6 +661,19 @@ namespace CheckersBrawl.Ambient
         public void ApplyLevel(int levelNumber)
         {
             _levelNumber = levelNumber;
+            if (!_built || _lifeRoot == null)
+                return;
+
+            bool legacyAllowed = AmbientBudget.LegacyShoreLifeAllowedForLevel(levelNumber);
+            bool decorAllowed = AmbientBudget.WaterDecorAllowedForLevel(levelNumber);
+            bool hasLegacy = _gulls.Count > 0 || _crabs.Count > 0 || _fishSchool != null || _distantBirds.Count > 0;
+            bool hasDecor = _swayNodes.Count > 0;
+
+            if ((!legacyAllowed && hasLegacy) || (!decorAllowed && hasDecor))
+            {
+                Teardown();
+                Build();
+            }
         }
 
         /// <summary>按关氛围规则的关卡号缓存（-1 = 未知，按默认全套氛围处理）。</summary>

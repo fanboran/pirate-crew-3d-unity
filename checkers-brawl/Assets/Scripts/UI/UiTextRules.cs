@@ -97,29 +97,28 @@ namespace CheckersBrawl.UI
         }
 
         // ------------------------------------------------------------------
-        // 职业名反查（规范 §4.10 第 9 条：CrewType 英文导出符号 → 中文）
+        // 战斗单位标识（无职业体系：统一使用阵营与编号或中立名称）
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 战斗数据层的 <c>CrewType</c>（如 <c>redCrew</c>）→ 中文职业名。
-        /// 通过 <see cref="CrewRosterCatalog.BattleSymbol"/> 反查；查不到回落中文占位名（界面文案待产品名统一）。
+        /// 战斗内单位头条标签：不区分职业，直接以队伍名 + 编队序号标识（如「红方 #1」）。
+        /// </summary>
+        public static string CrewUnitLabel(int teamIndex, int oneBasedOrder)
+        {
+            string team = teamIndex == 0 ? "红方" : "蓝方";
+            int number = oneBasedOrder > 0 ? oneBasedOrder : 1;
+            return team + " #" + number;
+        }
+
+        /// <summary>
+        /// 兼容入口：统一返回中立名称「单位」，不再按早期导出符号映射职业名。
         /// </summary>
         public static string CrewNameByBattleSymbol(string battleSymbol)
         {
-            if (!string.IsNullOrEmpty(battleSymbol))
-            {
-                var all = CrewRosterCatalog.All;
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (string.Equals(all[i].BattleSymbol, battleSymbol, System.StringComparison.Ordinal))
-                        return all[i].DisplayName;
-                }
-            }
-
             return "单位";
         }
 
-        /// <summary>职业 id（sailor 等）→ 中文职业名；查不到回显 id。</summary>
+        /// <summary>单位 id → 显示名；查不到回显 id。</summary>
         public static string CrewNameById(string crewId)
         {
             return CrewRosterCatalog.TryGet(crewId, out CrewRosterEntry entry) ? entry.DisplayName : crewId;

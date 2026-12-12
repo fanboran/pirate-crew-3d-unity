@@ -40,22 +40,28 @@ Material:
     - _BandCut: 0.5
     - _Bands: 3
     - _BumpScale: 1
+    - _CausticStrength: 0.16
     - _Cutoff: 0.5
+    - _DepthFogStrength: 0.2
     - _DitherStrength: 0.21
     - _Metallic: 0
+    - _PlantGradEnable: 1
     - _ShadowStep: 0.5
     - _Smoothness: 0
     - _SnapToPixelGrid: 1
-    - _SwayAmplitude: 0.1
-    - _SwayFps: 0
-    - _SwaySpeed: 1.2
+    - _SwayAmplitude: 0.13
+    - _SwayFps: 12
+    - _SwaySpeed: 1.45
     - _TwoSidedLight: 1
     - _Wrap: 0.25
     m_Colors:
-    - _BaseColor: {r: 0.12477178, g: 0.5840784, b: 0.254152, a: 1}
+    - _BaseColor: {r: 0.14509803, g: 0.43529406, b: 0.32941175, a: 1}
+    - _DepthFogColor: {r: 0.10999996, g: 0.45999992, b: 0.56, a: 1}
     - _HighlightColor: {r: 1.04, g: 1.02, b: 0.96, a: 1}
     - _IslandShadowTint: {r: 0.6399999, g: 0.76, b: 0.86, a: 1}
     - _RimLightColor: {r: 0, g: 0, b: 0, a: 0}
+    - _RootTint: {r: 0.58, g: 0.68, b: 0.65999997, a: 1}
     - _ShadowColor: {r: 0.68, g: 0.74, b: 0.92, a: 1}
     - _SwayDirection: {r: 1, g: 0.35, b: 0, a: 0}
+    - _TipTint: {r: 1.18, g: 1.2, b: 0.92, a: 1}
   m_BuildTextureStacks: []

@@ -362,7 +362,7 @@ namespace CheckersBrawl.EditorTools
             SetRef(so, "body", body);
             SetRef(so, "bodyCollider", collider);
             SetRef(so, "visualAnimator", animator);
-            // 预制体默认符号（运行时由 CrewBase.Initialize 按出战数据覆盖；单一外观档恒红方列兵）。
+            // 预制体默认符号（运行时由 CrewBase.Initialize 按出战数据覆盖；单一外观档恒红方单位）。
             SetString(so, "crewType", "redCrew");
             so.ApplyModifiedPropertiesWithoutUndo();
 

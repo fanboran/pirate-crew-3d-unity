@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
+using CheckersBrawl.Data;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -119,12 +122,11 @@ namespace CheckersBrawl.Battle
                 ContinueTurn();
         }
 
-        /// <summary>§3.2 continueTurn：同一角色继续第 2 个动作（AI 队走自动收尾兜底）。</summary>
+        /// <summary>§3.2 continueTurn：同一角色继续第 2 个动作（AI 队先尝试智能瞄准抛投，无解才收尾）。</summary>
         void ContinueTurn()
         {
             if (_currentTeam.AiControlled && autoResolveAiTurns)
             {
-                // AI 队兜底：选首个存活角色并结束回合，保证循环不卡死。
                 CrewBase pick = _currentTeam.SelectedCharacter ?? _currentTeam.FirstAlive();
                 if (pick == null)
                 {
@@ -134,12 +136,102 @@ namespace CheckersBrawl.Battle
 
                 if (_currentTeam.SelectedCharacter == null)
                     _currentTeam.Select(pick, again: false);
+
+                if (pick.CurrentAction.CanShoot && TryExecuteAiAttack(pick))
+                    return;
+
                 pick.MarkEndGo();
                 EndTeamTurn();
                 return;
             }
 
             // 人类玩家：角色还有动作（canThrow/canShoot 至少一个为 true），等其继续操作，不强制推进。
+        }
+
+        bool TryExecuteAiAttack(CrewBase shooter)
+        {
+            if (battle == null || shooter == null || !shooter.Alive || shooter.Inventory == null)
+                return false;
+
+            // 从背包挑选一把已接通投掷链的可玩武器
+            WeaponId chosenWeapon = default;
+            bool hasWeapon = false;
+            if (shooter.Inventory.TryGetEquipped(out WeaponId eq) && WeaponAvailability.IsPlayable(eq))
+            {
+                chosenWeapon = eq;
+                hasWeapon = true;
+            }
+            else
+            {
+                for (int i = 0; i < shooter.Inventory.Count; i++)
+                {
+                    if (shooter.Inventory.TryGetWeaponAt(i, out WeaponId candidate)
+                        && WeaponAvailability.IsPlayable(candidate)
+                        && shooter.Inventory.EquipFirst(candidate))
+                    {
+                        chosenWeapon = candidate;
+                        hasWeapon = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hasWeapon)
+                return false;
+
+            BattleTeam enemyTeam = battle.GetTeam(1 - _currentTeam.TeamIndex);
+            var enemyPos = new List<Vector3>(6);
+            if (enemyTeam != null)
+            {
+                for (int i = 0; i < enemyTeam.Characters.Count; i++)
+                {
+                    CrewBase c = enemyTeam.Characters[i];
+                    if (c != null && c.Alive)
+                        enemyPos.Add(c.transform.position);
+                }
+            }
+
+            var allyPos = new List<Vector3>(6);
+            for (int i = 0; i < _currentTeam.Characters.Count; i++)
+            {
+                CrewBase c = _currentTeam.Characters[i];
+                if (c != null && c.Alive && c != shooter)
+                    allyPos.Add(c.transform.position);
+            }
+
+            WeaponStats stats = WeaponCatalog.Get(chosenWeapon);
+            float expSize = stats.ExplosionSize > 0f ? stats.ExplosionSize : StandardBombRules.ExplosionSize;
+            float blastRadiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(expSize));
+
+            if (!BattleAiRules.TryPlanThrow(
+                shooter.transform.position,
+                shooter.CrewId,
+                enemyPos,
+                allyPos,
+                battle.PhysicsWorld,
+                blastRadiusWorld,
+                StandardThrowRules.MaxLaunchSpeed,
+                StandardThrowRules.LaunchGravityY,
+                out Vector3 launchVel))
+            {
+                return false;
+            }
+
+            if (!shooter.MarkUseWeapon(out WeaponId used))
+                return false;
+
+            int spawned = battle.SpawnWeaponProjectiles(
+                WeaponCatalog.Get(used),
+                shooter,
+                StandardThrowRules.ThrowOrigin(shooter.transform.position),
+                launchVel);
+
+            if (spawned <= 0)
+                return false;
+
+            battle.NotifyActionSelected(shooter, BattleActionKind.UseWeapon);
+            EventBus.Publish(BattleEvents.ShotReleased, launchVel.magnitude);
+            return true;
         }
 
         /// <summary>§3.2 finishTurn + §3.3 回合交替。</summary>
