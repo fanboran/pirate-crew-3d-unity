@@ -67,9 +67,12 @@ namespace CheckersBrawl.EditorTools
             public TextMeshProUGUI weaponDescText;
             public Button[] weaponButtons;
             public Image[] weaponFrames;
+            public TextMeshProUGUI[] weaponAmmoTexts;
+            public PawnPortraitAnimator weaponPortrait;
             public Button throwSelfButton;
             public Button endGoButton;
             public GameObject operationPanelRoot;
+            public PawnPortraitAnimator operationPortrait;
             public TextMeshProUGUI operationHeaderText;
             public TextMeshProUGUI operationStatusText;
             public TextMeshProUGUI operationHintText;
@@ -224,17 +227,16 @@ namespace CheckersBrawl.EditorTools
                 + (SegmentsPerTeam - 1) * BattleHudZones.SegmentGap;
             barRoot.sizeDelta = new Vector2(barWidth, BattleHudZones.TeamBarHeight);
 
-            // 槽底 = theme disabled 面平涂（暗于 window_face，队色段在其上最跳）。
-            // 去除左右条末端几何图形（保持血条端面干净，队别已由红/蓝色与排位清晰表达）。
+            // 槽底 = theme disabled 面 + 1px 墨边。
             var trough = barRoot.gameObject.AddComponent<Image>();
             trough.sprite = null;
             trough.color = PixelSkin.Theme.Disabled;
             trough.raycastTarget = false;
+            AddPixelBorder(barRoot, 1f, PixelSkin.Ink);
             view.root = barRoot.gameObject;
             view.segmentRoot = barRoot;
 
-            // 段：每单位一段（标准段长 = TeamBarSegmentLength,条总长随人数伸缩）。
-            float innerWidth = barWidth - 2f * BattleHudZones.SegmentInset;
+            // 段：每单位一段，斜角像素条（1px 顶高光亮带 + 1px 底暗内影 + 白色受击残影）。
             view.segments = new BattleHud.UnitSegmentView[SegmentsPerTeam];
             for (int i = 0; i < SegmentsPerTeam; i++)
             {
@@ -247,6 +249,7 @@ namespace CheckersBrawl.EditorTools
 
                 Image ghost = FlatFill("Ghost", segment, UiSkin.DamageGhost);
                 Image fill = FlatFill("Fill", segment, UiSkin.TeamFill(teamIndex));
+                AddBevelShading(fill.rectTransform);
 
                 view.segments[i] = new BattleHud.UnitSegmentView
                 {
@@ -256,9 +259,8 @@ namespace CheckersBrawl.EditorTools
                 };
             }
 
-            // pips：条下一排队色方格（存活 = 队色 / 阵亡 = 「×」+ CanvasGroup 压暗，
-            // 运行时写入），与血条同侧对齐。
-            float pipTop = barTop + BattleHudZones.TeamBarHeight + 6f;
+            // pips：条下一排 8×10 微型棋子轮廓小图标（存活 = 队色微型棋子 / 阵亡 = 「×」+ CanvasGroup 压暗）。
+            float pipTop = barTop + BattleHudZones.TeamBarHeight + 4f;
             RectTransform pipRoot = UiKit.CreateRect("Pips_" + teamName, hudRoot);
             if (mirror)
             {
@@ -272,7 +274,9 @@ namespace CheckersBrawl.EditorTools
                 pipRoot.pivot = new Vector2(1f, 1f);
                 pipRoot.anchoredPosition = new Vector2(-BattleHudZones.TeamBarFromCenter, -pipTop);
             }
-            pipRoot.sizeDelta = new Vector2(SegmentsPerTeam * (BattleHudZones.PipSize + BattleHudZones.PipGap) - BattleHudZones.PipGap, BattleHudZones.PipSize);
+            pipRoot.sizeDelta = new Vector2(
+                SegmentsPerTeam * (BattleHudZones.PipSize + BattleHudZones.PipGap) - BattleHudZones.PipGap,
+                BattleHudZones.PipHeight);
             view.pipRoot = pipRoot;
 
             view.pips = new BattleHud.UnitPipView[SegmentsPerTeam];
@@ -281,12 +285,9 @@ namespace CheckersBrawl.EditorTools
                 RectTransform pip = UiKit.CreateRect("Pip_" + i, pipRoot);
                 pip.anchorMin = pip.anchorMax = new Vector2(0f, 0.5f);
                 pip.pivot = new Vector2(0f, 0.5f);
-                pip.sizeDelta = new Vector2(BattleHudZones.PipSize, BattleHudZones.PipSize);
+                pip.sizeDelta = new Vector2(BattleHudZones.PipSize, BattleHudZones.PipHeight);
                 pip.anchoredPosition = new Vector2(i * (BattleHudZones.PipSize + BattleHudZones.PipGap), 0f);
 
-                // 格底 = 队色平涂方格。死亡压暗走 CanvasGroup（平涂块无烘焙色阶，无乘色禁令顾虑）。
-                // raycastTarget 开 = 本格可点（Button 的射线靶）：点击 → 相机跳到对应单位
-                // （回调由运行时 BattleHud.BuildOneTeamBar 绑定；transition None，反馈走 Punch）。
                 Image frame = pip.gameObject.AddComponent<Image>();
                 frame.sprite = null;
                 frame.color = UiSkin.TeamFill(teamIndex);
@@ -312,8 +313,16 @@ namespace CheckersBrawl.EditorTools
             return view;
         }
 
+        static void AddBevelShading(RectTransform parent)
+        {
+            CreateEdgeStrip("BevelTop", parent, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -1f), Vector2.zero, new Color(1f, 1f, 1f, 0.32f));
+            CreateEdgeStrip("BevelBottom", parent, Vector2.zero, new Vector2(1f, 0f),
+                Vector2.zero, new Vector2(0f, 1f), new Color(0f, 0f, 0f, 0.34f));
+        }
+
         // ------------------------------------------------------------------
-        // 中央回合指示条（紧贴小地图底缘等宽 8px 纯色阵营条：红方回合红 / 蓝方回合蓝，零文字）
+        // 中央斜角回合牌（紧贴小地图底缘等宽 10px 阵营斜角牌 + T01 像素数字）
         // ------------------------------------------------------------------
 
         static void BuildBadge(RectTransform minimapPanel, Result result)
@@ -333,9 +342,14 @@ namespace CheckersBrawl.EditorTools
             result.badgeRing.sprite = null;
             result.badgeRing.color = UiSkin.TeamFill(0);
             result.badgeRing.raycastTarget = false;
+            AddBevelShading(bar);
             AddPixelBorder(bar, 1f, PixelSkin.Ink);
 
-            result.badgeText = null;
+            result.badgeText = UiKit.CreateText("TurnNumber", bar, "T01", UiSkin.Font.Tiny,
+                TextAlignmentOptions.Center, PixelSkin.PaperWhite, font: null);
+            result.badgeText.enableWordWrapping = false;
+            result.badgeText.raycastTarget = false;
+            UiKit.Stretch(result.badgeText.rectTransform);
         }
 
         static void AddPixelBorder(RectTransform parent, float thickness, Color color)
@@ -364,103 +378,150 @@ namespace CheckersBrawl.EditorTools
             img.raycastTarget = false;
         }
 
+        /// <summary>建左侧 36×36 凹槽头像匣（内嵌 32×32 2D 像素棋子动态头像）。</summary>
+        static PawnPortraitAnimator BuildPortraitBox(Transform panel, float x, float y)
+        {
+            float size = BattleHudZones.PortraitBoxSize;
+            RectTransform box = UiKit.CreateRect("PortraitBox", panel);
+            UiKit.PlaceTopLeft(box, x, y, new Vector2(size, size));
+
+            var frame = box.gameObject.AddComponent<Image>();
+            frame.sprite = PixelSkin.Sunken(false);
+            frame.type = Image.Type.Sliced;
+            frame.color = Color.white;
+            frame.raycastTarget = false;
+
+            RectTransform imgRect = UiKit.CreateRect("PortraitImage", box);
+            UiKit.Stretch(imgRect);
+            imgRect.offsetMin = new Vector2(2f, 2f);
+            imgRect.offsetMax = new Vector2(-2f, -2f);
+            var img = imgRect.gameObject.AddComponent<Image>();
+            img.color = Color.white;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+
+            var animator = imgRect.gameObject.AddComponent<PawnPortraitAnimator>();
+            animator.BindImage(img);
+            return animator;
+        }
+
         // ------------------------------------------------------------------
-        // 底部：武器面板（theme 窗体；格区 + 行动行 + 信息行）
+        // 底部：紧凑战术指令坞（296×76，与 OperationPanel 同高零跳变）
         // ------------------------------------------------------------------
 
         static void BuildWeaponPanel(RectTransform hudRoot, TMP_FontAsset body,
             TMP_FontAsset secondary, Result result)
         {
-            // 底部带主体：theme window 直切窗体（标题带「选择武器」），贴底**靠左**
-            // （锚左下，x = Safe——整个武器面板贴屏幕左边缘），
-            // 与左下系统钮共享底边线。
             RectTransform panel = UiKit.CreatePanel("WeaponPanel", hudRoot,
                 new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(BattleHudZones.Safe, BattleHudZones.Safe), new Vector2(BattleHudZones.WeaponPanelWidth, BattleHudZones.WeaponPanelHeight));
+                new Vector2(BattleHudZones.Safe, BattleHudZones.Safe),
+                new Vector2(BattleHudZones.WeaponPanelWidth, BattleHudZones.WeaponPanelHeight));
             result.weaponPanelRoot = panel.gameObject;
             UiKit.EnsureWindow(panel, PixelTone.Frame, UiStrings.BattleWeaponListTitle,
                 body, UiSkin.Font.Body, helpButton: false, closeButton: false);
-            float contentTop = UiKit.WindowContentTopOf(panel);   // 12 号标题 → 23
+            float contentTop = UiKit.WindowContentTopOf(panel);   // 23
             float border = AseLayout.Px(AseLayout.WindowBorder);
+            float rightEdge = BattleHudZones.WeaponPanelWidth - border;
 
-            // ---- 武器文字格区：GridLayoutGroup 6 列（格 64×16、缝 2）——格坐标由布局器排，
-            //      容器只声明自己的位置与格尺寸，不逐格手摆坐标。----
-            // 行数必须 Ceiling：17/6 整除=2 会把容器高声明成 34（实际 3 行占 52），
-            // 下游行动行按错误高度定位 → 整行压在格区第三行上（实拍实锤）。
-            int gridRows = Mathf.CeilToInt((float)WeaponSlots / BattleHudZones.WeaponColumns);
-            float gridWidth = BattleHudZones.WeaponColumns * BattleHudZones.WeaponCell + (BattleHudZones.WeaponColumns - 1) * BattleHudZones.WeaponCellGap;
-            float gridHeight = gridRows * BattleHudZones.WeaponCellHeight + (gridRows - 1) * BattleHudZones.WeaponCellGap;
-            RectTransform weaponGrid = UiKit.CreateRect("WeaponGrid", panel);
-            weaponGrid.pivot = new Vector2(0f, 1f);
-            UiKit.SetAnchored(weaponGrid, new Vector2(0f, 1f), new Vector2(gridWidth, gridHeight),
-                new Vector2(border, -contentTop));
-            UiLayout.Grid(weaponGrid, new Vector2(BattleHudZones.WeaponCell, BattleHudZones.WeaponCellHeight), BattleHudZones.WeaponColumns,
-                (int)BattleHudZones.WeaponCellGap);
+            // ---- 左侧头像匣（36×36，32×32 2D 像素棋子动态头像）----
+            result.weaponPortrait = BuildPortraitBox(panel, border, contentTop + 2f);
+            float contentX = border + BattleHudZones.PortraitBoxSize + 4f;
+
+            // ---- 上排：横排图标武器栏（只激活已拥有且可用武器，每格 28×28）+ 右侧跳跃/结束回合钮 ----
+            float row1Y = contentTop + 1f;
+            float endGoWidth = BattleHudZones.IconButtonWidth;
+            float throwWidth = BattleHudZones.IconButtonWidth;
+            float actionBlockWidth = endGoWidth + 2f + throwWidth;
+            float weaponRowWidth = Mathf.Max(80f, rightEdge - actionBlockWidth - 4f - contentX);
+
+            RectTransform weaponRow = UiKit.CreateRect("WeaponGrid", panel);
+            UiKit.PlaceTopLeft(weaponRow, contentX, row1Y,
+                new Vector2(weaponRowWidth, BattleHudZones.WeaponCellHeight));
+            var hlg = weaponRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = BattleHudZones.WeaponCellGap;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
             var buttons = new Button[WeaponSlots];
             var frames = new Image[WeaponSlots];
+            var ammoTexts = new TextMeshProUGUI[WeaponSlots];
 
             for (int i = 0; i < WeaponSlots; i++)
             {
-                // 武器格走 SketchButton（theme 状态层引擎单一真源）；
-                // GridLayoutGroup 接管格位与尺寸（anchor/pivot 传 0.5 仅为建件默认，会被布局覆写）。
-                // **文字降一号 10**（全 12 号时「整个面板文字都一样大」——
-                // 格名是密集次级信息，降档建层级）；Hint 即原生档，位图字号禁 AutoSize。
-                // 格底四态 + 已装备 sticky 金面由 SketchButton.Sticky 承担（RefreshWeaponPanel）。
-                SketchButton button = SketchButton.Create(weaponGrid, "WeaponCell_" + (WeaponId)i,
+                var id = (WeaponId)i;
+                SketchButton button = SketchButton.Create(weaponRow, "WeaponCell_" + id,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
                     new Vector2(BattleHudZones.WeaponCell, BattleHudZones.WeaponCellHeight),
-                    secondary, UiTextRules.WeaponName((WeaponId)i), UiSkin.Font.Hint);
+                    secondary, string.Empty, UiSkin.Font.Tiny);
+
+                // 自绘像素武器图标占位（运行时由 BattleHud 赋对应 WeaponId 图标）。
+                RectTransform iconRect = UiKit.CreateRect("WeaponIcon", button.transform);
+                iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRect.pivot = new Vector2(0.5f, 0.5f);
+                iconRect.anchoredPosition = new Vector2(0f, 1f);
+                iconRect.sizeDelta = new Vector2(20f, 20f);
+                var iconImg = iconRect.gameObject.AddComponent<Image>();
+                iconImg.color = Color.white;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+
+                // 右下角余弹数角标。
+                TextMeshProUGUI ammo = UiKit.CreateText("Ammo", button.transform, string.Empty,
+                    UiSkin.Font.Tiny, TextAlignmentOptions.BottomRight, PixelSkin.PaperWhite, secondary);
+                ammo.enableWordWrapping = false;
+                ammo.raycastTarget = false;
+                UiKit.Stretch(ammo.rectTransform);
+                ammo.rectTransform.offsetMin = new Vector2(1f, 1f);
+                ammo.rectTransform.offsetMax = new Vector2(-2f, -1f);
 
                 buttons[i] = button;
                 frames[i] = button.image;
+                ammoTexts[i] = ammo;
             }
 
             result.weaponButtons = buttons;
             result.weaponFrames = frames;
+            result.weaponAmmoTexts = ammoTexts;
 
-            // ---- 行动行（格区正下方，高 16）：单位名 + HP 条（左）… 跳跃 / 结束回合（右）。----
-            float rowTop = contentTop + gridHeight + 2f;
-            float rightEdge = BattleHudZones.WeaponPanelWidth - border;
-
-            result.unitNameText = UiKit.CreateText("UnitName", panel, string.Empty, UiSkin.Font.Hud,
-                TextAlignmentOptions.MidlineLeft, PixelSkin.PaperWhite, body);
-            result.unitNameText.enableWordWrapping = false;
-            UiKit.PlaceTopLeft(result.unitNameText.rectTransform, border, rowTop + 4f,
-                new Vector2(64f, 12f));
-
-            result.unitHpBar = BuildUnitHpBar(panel, border + 70f, rowTop + 4f);
-
-            float endGoWidth = BattleHudZones.IconButtonWidth;
-            float throwWidth = UiSkin.Px.ButtonWidth(UiStrings.BattleThrowSelf);
+            // 右侧紧凑行动图标钮（跳跃 + 结束回合）。
+            float actionY = row1Y + Mathf.Floor((BattleHudZones.WeaponCellHeight - BattleHudZones.HudButtonHeight) * 0.5f);
             result.endGoButton = TopLeftIconButton("EndGoButton", panel, "flag_highlight",
-                rightEdge - endGoWidth, rowTop, new Vector2(endGoWidth, BattleHudZones.HudButtonHeight), body);
-            result.throwSelfButton = TopLeftButton("ThrowSelfButton", panel, UiStrings.BattleThrowSelf,
-                rightEdge - endGoWidth - 2f - throwWidth, rowTop,
+                rightEdge - endGoWidth, actionY, new Vector2(endGoWidth, BattleHudZones.HudButtonHeight), body);
+            result.throwSelfButton = TopLeftIconButton("ThrowSelfButton", panel, "tool_move",
+                rightEdge - endGoWidth - 2f - throwWidth, actionY,
                 new Vector2(throwWidth, BattleHudZones.HudButtonHeight), body);
 
-            // ---- 信息行（行动行正下方，高 12）：武器名（金强调）+ 说明（次级暖白，单行截断）。----
-            float infoTop = rowTop + BattleHudZones.HudButtonHeight + 2f;
-            result.weaponNameText = UiKit.CreateText("WeaponName", panel, string.Empty, UiSkin.Font.Hud,
+            // ---- 下排：单位编号 + 斜角 HP 条 + 精简武器名/说明 ----
+            float row2Y = row1Y + BattleHudZones.WeaponCellHeight + 3f;
+
+            result.unitNameText = UiKit.CreateText("UnitName", panel, string.Empty, UiSkin.Font.Hint,
+                TextAlignmentOptions.MidlineLeft, PixelSkin.PaperWhite, body);
+            result.unitNameText.enableWordWrapping = false;
+            UiKit.PlaceTopLeft(result.unitNameText.rectTransform, contentX, row2Y, new Vector2(46f, 12f));
+
+            result.unitHpBar = BuildUnitHpBar(panel, contentX + 48f, row2Y);
+
+            result.weaponNameText = UiKit.CreateText("WeaponName", panel, string.Empty, UiSkin.Font.Hint,
                 TextAlignmentOptions.MidlineLeft, PixelSkin.LightOf(PixelTone.Primary), secondary);
             result.weaponNameText.enableWordWrapping = false;
-            UiKit.PlaceTopLeft(result.weaponNameText.rectTransform, border, infoTop,
-                new Vector2(64f, 12f));
+            UiKit.PlaceTopLeft(result.weaponNameText.rectTransform, contentX + 122f, row2Y, new Vector2(56f, 12f));
 
-            result.weaponDescText = UiKit.CreateText("WeaponDesc", panel, string.Empty, UiSkin.Font.Hint,
+            result.weaponDescText = UiKit.CreateText("WeaponDesc", panel, string.Empty, UiSkin.Font.Tiny,
                 TextAlignmentOptions.MidlineLeft, UiSkin.WithAlpha(PixelSkin.PaperWhite, 0.72f), secondary);
             result.weaponDescText.enableWordWrapping = false;
             result.weaponDescText.overflowMode = TextOverflowModes.Ellipsis;
-            UiKit.PlaceTopLeft(result.weaponDescText.rectTransform, border + 70f, infoTop,
-                new Vector2(BattleHudZones.WeaponPanelWidth - border - (border + 70f), 12f));
+            UiKit.PlaceTopLeft(result.weaponDescText.rectTransform, contentX + 180f, row2Y,
+                new Vector2(Mathf.Max(40f, rightEdge - (contentX + 180f)), 12f));
         }
 
-        /// <summary>当前单位 HP 条：sunken 凹槽（theme textedit 同款）+ 白 ghost + 队色平涂填充。
-        /// 槽 12 高（sunken 边框 3 → 填充带 6）。</summary>
+        /// <summary>当前单位斜角 HP 条：sunken 凹槽 + 白 ghost + 斜角高光队色填充。</summary>
         static BattleHud.HpBarView BuildUnitHpBar(Transform panel, float x, float y)
         {
             RectTransform root = UiKit.CreateRect("UnitHp", panel);
-            UiKit.PlaceTopLeft(root, x, y, new Vector2(96f, 12f));
+            UiKit.PlaceTopLeft(root, x, y, new Vector2(70f, 12f));
 
             var track = root.gameObject.AddComponent<Image>();
             track.sprite = PixelSkin.Sunken(false);   // theme sunken（边框 3）
@@ -476,13 +537,17 @@ namespace CheckersBrawl.EditorTools
                 fill.color = layer == "Ghost" ? UiSkin.DamageGhost : UiSkin.TeamRed;
                 fill.raycastTarget = false;
                 UiKit.Stretch(fill.rectTransform);
-                // 内缩 sunken 边框宽：填充不盖凹槽描边。
                 fill.rectTransform.offsetMin = new Vector2(3f, 3f);
                 fill.rectTransform.offsetMax = new Vector2(-3f, -3f);
                 if (layer == "Ghost")
+                {
                     view.ghost = fill;
+                }
                 else
+                {
+                    AddBevelShading(fill.rectTransform);
                     view.fill = fill;
+                }
             }
             return view;
         }
@@ -642,12 +707,16 @@ namespace CheckersBrawl.EditorTools
             result.opStatusClampedSprite = LoadOperationIcon("op_status_clamped");
             result.opStatusWaterSprite = LoadOperationIcon("op_status_water");
 
-            // ---- 首行：主图标 + 8 格断开渐变长条 + 数值（xx.xm / xx%）+ 状态像素图标 ----
+            // ---- 左侧常驻 36×36 头像匣（切至瞄准蓄力态），右侧原位展示操作读数，消除跳变 ----
+            result.operationPortrait = BuildPortraitBox(panel, border, contentTop + 2f);
+            float contentX = border + BattleHudZones.PortraitBoxSize + 4f;
+
+            // ---- 首行：主图标 + 8 格断开斜角渐变长条 + 数值（xx.xm / xx%）+ 状态像素图标 ----
             float row1Y = contentTop + 1f;
             result.operationPrimaryIcon = CreateOperationIconSlot(panel, "PrimaryIcon",
-                border, row1Y, result.opDistanceSprite);
+                contentX, row1Y, result.opDistanceSprite);
 
-            float gaugeX = border + iconSize + 2f;
+            float gaugeX = contentX + iconSize + 2f;
             float gaugeY = row1Y + Mathf.Floor((BattleHudZones.OperationReadoutRowHeight - BattleHudZones.OperationGaugeSegHeight) * 0.5f);
             int segCount = BattleHudZones.OperationGaugeSegments;
             result.operationGaugeSegments = new Image[segCount];
@@ -665,6 +734,7 @@ namespace CheckersBrawl.EditorTools
                 UiKit.Stretch(cellFill.rectTransform);
                 cellFill.rectTransform.offsetMin = new Vector2(1f, 1f);
                 cellFill.rectTransform.offsetMax = new Vector2(-1f, -1f);
+                AddBevelShading(cellFill.rectTransform);
 
                 AddPixelBorder(cell, 1f, PixelSkin.Ink);
                 result.operationGaugeSegments[i] = cellFill;
@@ -683,14 +753,14 @@ namespace CheckersBrawl.EditorTools
             float textY2 = row2Y + Mathf.Floor((BattleHudZones.HudButtonHeight - BattleHudZones.OperationReadoutRowHeight) * 0.5f);
 
             result.operationSecondaryIcon = CreateOperationIconSlot(panel, "SecondaryIcon",
-                border, iconY2, result.opHeightSprite);
+                contentX, iconY2, result.opHeightSprite);
             result.elevationReadoutText = CreateDynamicReadout(panel, "ElevationReadout",
-                border + iconSize + 2f, textY2, 42f, TextAlignmentOptions.MidlineLeft, secondary);
+                contentX + iconSize + 2f, textY2, 42f, TextAlignmentOptions.MidlineLeft, secondary);
 
             result.operationTertiaryIcon = CreateOperationIconSlot(panel, "TertiaryIcon",
-                border + iconSize + 44f, iconY2, result.opYawSprite);
+                contentX + iconSize + 44f, iconY2, result.opYawSprite);
             result.yawReadoutText = CreateDynamicReadout(panel, "YawReadout",
-                border + 2f * iconSize + 46f, textY2, 36f, TextAlignmentOptions.MidlineLeft, secondary);
+                contentX + 2f * iconSize + 46f, textY2, 36f, TextAlignmentOptions.MidlineLeft, secondary);
 
             float confirmWidth = BattleHudZones.IconButtonWidth;
             float cancelWidth = BattleHudZones.IconButtonWidth;

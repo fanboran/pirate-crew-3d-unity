@@ -83,11 +83,17 @@ namespace CheckersBrawl.EditorTools
             SetRef(so, "weaponDescText", result.weaponDescText);
             SetArray(so.FindProperty("weaponButtons"), result.weaponButtons);
             SetArray(so.FindProperty("weaponFrames"), result.weaponFrames);
+            if (result.weaponAmmoTexts != null)
+                SetArray(so.FindProperty("weaponAmmoTexts"), result.weaponAmmoTexts);
+            if (result.weaponPortrait != null)
+                SetRef(so, "weaponPortrait", result.weaponPortrait);
             SetRef(so, "throwSelfButton", result.throwSelfButton);
             SetRef(so, "endGoButton", result.endGoButton);
 
             // 操作 HUD / 状态钮。
             SetRef(so, "operationPanelRoot", result.operationPanelRoot);
+            if (result.operationPortrait != null)
+                SetRef(so, "operationPortrait", result.operationPortrait);
             SetRef(so, "operationHeaderText", result.operationHeaderText);
             SetRef(so, "operationStatusText", result.operationStatusText);
             SetRef(so, "operationHintText", result.operationHintText);

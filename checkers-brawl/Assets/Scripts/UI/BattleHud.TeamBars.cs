@@ -163,9 +163,14 @@ namespace CheckersBrawl.UI
                         pip.root.SetActive(true);
                         bool alive = crew.Alive;
                         SetPipDimmed(pip.root, !alive);
+                        if (pip.frame != null)
+                        {
+                            pip.frame.sprite = PawnPortraitAnimator.GetOrCreateMiniPawnSprite(teamIndex);
+                            pip.frame.color = Color.white;
+                        }
                         if (pip.label != null)
                         {
-                            // 文字占位：存活 = 空格，阵亡 = 「×」压暗。
+                            // 存活 = 空格（显示微型棋子小图标），阵亡 = 「×」压暗。
                             pip.label.text = alive ? string.Empty : UiStrings.DeadMark;
                             pip.label.color = alive
                                 ? (Color)PixelSkin.PaperWhite
@@ -221,7 +226,7 @@ namespace CheckersBrawl.UI
                 }
             }
 
-            // pips 容器同步按实际人数缩宽（与 BattleHudBuilder 同源=6/2）：
+            // pips 容器同步按实际人数缩宽（与 BattleHudBuilder 同源=8/2）：
             // 红方 pivot(1,1) 贴 -80、蓝方 pivot(0,1) 贴 +80，缩宽后双侧以小地图中轴严格镜像对称。
             if (count > 0 && bar.pipRoot != null)
             {
@@ -239,7 +244,7 @@ namespace CheckersBrawl.UI
     /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
     const float SegmentLength = 33f;
 
-    const float PipSize = 6f;
+    const float PipSize = 8f;
     const float PipGap = 2f;
 
         /// <summary>阵亡 pip 压暗：CanvasGroup alpha（不烘黑图、不给像素件乘色）。</summary>

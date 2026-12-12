@@ -56,13 +56,14 @@ namespace CheckersBrawl.EditorTools
         /// 固定缘不动、向各自外侧伸展（红条 pivot 右 / 蓝条 pivot 左）。</summary>
         public const float TeamBarFromCenter = 80f;
 
-        /// <summary>pip 尺寸 / 间距（血条正下方一排队色方格，阵亡「×」+ 压暗）。</summary>
-        public const float PipSize = 6f;
+        /// <summary>pip 尺寸 / 间距（血条正下方一排 8×10 微型棋子轮廓小图标，阵亡「×」+ 压暗）。</summary>
+        public const float PipSize = 8f;
+        public const float PipHeight = 10f;
         public const float PipGap = 2f;
 
-        /// <summary>小地图正下方紧贴的等宽纯色回合指示条（高 8 与队血条同款，无文字）。</summary>
+        /// <summary>小地图正下方紧贴的等宽斜角回合牌（高 10 容得下 T01 像素数字）。</summary>
         public const float TurnBarGap = 2f;
-        public const float BadgeHeight = 8f;
+        public const float BadgeHeight = 10f;
 
         /// <summary>底部右侧相机图标按钮（「居中」「远景」）：右下角竖排。</summary>
         public const float BottomCameraButtonsFromRight = Safe;
@@ -71,11 +72,13 @@ namespace CheckersBrawl.EditorTools
         public const float BottomCameraButtonWidth = IconButtonWidth;
         public const float IconButtonWidth = 24f;
 
-        /// <summary>操作 HUD 面板：与武器面板共用贴底位（互斥弹出，图标+8格渐变读数槽）。
-        /// 宽 196 = 边框 6 + 内容区 184 + 边框 6；
-        /// 高 70 = 内容顶 23 + 首行(8格条/图标) 16 + 缝 4 + 末行(副参数/确认取消钮) 20 + 底边 6 + 1 余。</summary>
-        public const float OperationPanelWidth = 196f;
-        public const float OperationPanelHeight = 70f;
+        /// <summary>左下头像匣尺寸（36×36 凹槽内嵌 32×32 2D 像素棋子动态头像）。</summary>
+        public const float PortraitBoxSize = 36f;
+
+        /// <summary>操作 HUD 面板：与武器指令坞同宽同高（296×76），切瞄准/跳跃时左下角高度零跳变；
+        /// 左侧常驻 36×36 棋子动态头像（蓄力态），右侧原位展示 8 格斜角能量槽、像素图标读数与确认/取消双钮。</summary>
+        public const float OperationPanelWidth = 296f;
+        public const float OperationPanelHeight = 76f;
         public const int OperationGaugeSegments = 8;
         public const float OperationGaugeSegWidth = 10f;
         public const float OperationGaugeSegHeight = 10f;
@@ -100,25 +103,20 @@ namespace CheckersBrawl.EditorTools
         public const float TurnHintPlateMaxWidth = 300f;
         public const float TurnHintPlateHeight = 24f;
 
-        // ---------------- 底部带：武器面板（theme 窗体） ----------------
+        // ---------------- 底部带：紧凑战术指令坞（theme 窗体） ----------------
 
-        /// <summary>武器面板：贴底**靠左**（锚左下，x = Safe）。窗体几何：边框 6 / 内容顶随标题
-        /// 字高（12 号 → 23）。宽 406 = 6 + 格区 394 + 6；高 124 = 内容顶 23 + 格区 58 +
-        /// 缝 2 + 行动行 20 + 缝 2 + 信息行 12 + 底边 6 + 1 余。</summary>
-        public const float WeaponPanelWidth = 406f;
-        public const float WeaponPanelHeight = 124f;
+        /// <summary>紧凑战术指令坞：贴底**靠左**（锚左下，x = Safe），尺寸 296×76 与操作面板完全齐平。
+        /// 左侧 36×36 棋子动态头像匣，中部横排可用武器 28×28 图标槽，右侧跳跃/结束回合钮，底行精简武器信息。</summary>
+        public const float WeaponPanelWidth = 296f;
+        public const float WeaponPanelHeight = 76f;
 
-        /// <summary>武器文字格尺寸 / 间距 / 列数（6×3 = 18 格，17 武器 + 1 空）。
-        /// 格宽 64 = 最长武器名「降落伞炸弹」5 字 × 10 原生档 = 50 + 余量；格高 18 =
-        /// 10 号字上下各留 4 格（文字降一号建层级——全 12 号
-        /// 「整个面板文字都一样大」）。</summary>
-        public const float WeaponCell = 64f;
-        public const float WeaponCellHeight = 18f;
+        /// <summary>武器图标格尺寸 / 间距 / 单行上限（28×28 图标钮，只显示已拥有且可用武器）。</summary>
+        public const float WeaponCell = 28f;
+        public const float WeaponCellHeight = 28f;
         public const float WeaponCellGap = 2f;
         public const int WeaponColumns = 6;
 
-        /// <summary>HUD 按钮高（20：12 号字上下各留 4 格——「垂直方向按钮大小太小」，
-        /// theme 原生 16 装 12 号字只剩 2 格余量太挤）。</summary>
+        /// <summary>HUD 按钮高（20：12 号字上下各留 4 格）。</summary>
         public const float HudButtonHeight = 20f;
 
         /// <summary>小地图窗**初始**尺寸（136×102 = 4:3 占位；顶部正中）。

@@ -87,12 +87,16 @@ namespace CheckersBrawl.UI
         [SerializeField] Button[] weaponButtons = new Button[17];
         [Tooltip("与 weaponButtons 一一对应的格底（染色 / 选中金）。")]
         [SerializeField] Image[] weaponFrames = new Image[17];
+        [Tooltip("与 weaponButtons 一一对应的余弹数角标（可选）。")]
+        [SerializeField] MaskableGraphic[] weaponAmmoTexts = new MaskableGraphic[17];
+        [SerializeField] PawnPortraitAnimator weaponPortrait;
         [SerializeField] Button throwSelfButton;
         [SerializeField] Button endGoButton;
 
         [Header("操作 HUD（贴底靠左，操作中态；与操作菜单互斥）")]
-        [Tooltip("操作面板根（窗体标题=武器/跳跃；首行=图标+8格渐变槽+主读数+状态图标；末行=副参数+确认/取消钮）。")]
+        [Tooltip("操作面板根（窗体标题=武器/跳跃；左侧常驻棋子头像；右侧图标+8格斜角槽+读数+确认/取消钮）。")]
         [SerializeField] GameObject operationPanelRoot;
+        [SerializeField] PawnPortraitAnimator operationPortrait;
         [SerializeField] MaskableGraphic operationHeaderText;
         [SerializeField] MaskableGraphic operationStatusText;
         [SerializeField] MaskableGraphic operationHintText;
@@ -720,16 +724,22 @@ namespace CheckersBrawl.UI
             if (!visible)
                 return;
 
-            // 左下头条：队伍色 + 编队编号（无职业体系）。
+            // 左下头条：队伍色 + 编队编号（无职业体系）+ 2D 像素棋子动态头像。
             if (unitNameText != null)
             {
                 int indexInTeam = team != null ? team.IndexOf(selected) : -1;
                 int order = indexInTeam >= 0 ? indexInTeam + 1 : 1;
                 UiTextUtil.SetText(unitNameText,
                     UiTextRules.CrewUnitLabel(selected.TeamIndex, order));
-                // 【配色冻结】维持既有 TeamText 提亮档；
-                // 任何配色调整先出截图给创始人过目再落。
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selected.TeamIndex));
+            }
+
+            if (weaponPortrait != null)
+            {
+                bool lowHp = selected.MaxHealth > 0 && selected.Health * 10 <= selected.MaxHealth * 3;
+                weaponPortrait.SetUnit(
+                    selected.TeamIndex,
+                    lowHp ? PawnPortraitState.LowHp : PawnPortraitState.Selected);
             }
 
             RefreshUnitHpBar(selected);
@@ -771,9 +781,31 @@ namespace CheckersBrawl.UI
 
                 var id = (WeaponId)i;
                 bool owned = inventory != null && inventory.Contains(id);
-                // 未拥有 / 未接通投掷链 → 按钮禁用（theme disabled 双层影子字压暗，不烘黑图也不乘色）。
-                // 现阶段只放行普通炸弹与八枚金币，其余武器即使库存里有也不可按。
-                weaponButtons[i].interactable = owned && WeaponAvailability.IsPlayable(id);
+                bool usable = owned && WeaponAvailability.IsPlayable(id);
+
+                // 仅横排展示当前单位实际拥有且可用的武器图标，隐藏其余灰色禁用字格。
+                weaponButtons[i].gameObject.SetActive(usable);
+                weaponButtons[i].interactable = usable;
+
+                if (usable)
+                {
+                    Transform iconTf = weaponButtons[i].transform.Find("WeaponIcon");
+                    if (iconTf != null)
+                    {
+                        var iconImg = iconTf.GetComponent<Image>();
+                        if (iconImg != null)
+                            iconImg.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(id);
+                    }
+
+                    if (weaponAmmoTexts != null && i < weaponAmmoTexts.Length && weaponAmmoTexts[i] != null)
+                    {
+                        int slotIdx = inventory.FirstIndexOf(id);
+                        string ammoLabel = string.Empty;
+                        if (slotIdx >= 0 && !inventory.IsInfiniteAt(slotIdx))
+                            ammoLabel = inventory.UsesRemainingAt(slotIdx).ToString();
+                        UiTextUtil.SetText(weaponAmmoTexts[i], ammoLabel);
+                    }
+                }
 
                 // 格底状态：已装备 = 金面 sticky；其余 = 常态灰面。
                 if (weaponFrames != null && i < weaponFrames.Length && weaponFrames[i] != null)
@@ -851,6 +883,13 @@ namespace CheckersBrawl.UI
             }
             else
                 operationPanelRoot.SetActive(true);
+
+            if (operationPortrait != null)
+            {
+                CrewBase selected = interaction != null ? interaction.SelectedCharacter : null;
+                int teamIdx = selected != null ? selected.TeamIndex : 0;
+                operationPortrait.SetUnit(teamIdx, PawnPortraitState.Aiming);
+            }
 
             _lastReadoutStatus = int.MinValue;
             RefreshOperationHeader();
