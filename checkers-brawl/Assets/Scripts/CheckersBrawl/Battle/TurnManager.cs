@@ -137,7 +137,7 @@ namespace CheckersBrawl.Battle
                 if (_currentTeam.SelectedCharacter == null)
                     _currentTeam.Select(pick, again: false);
 
-                if (pick.CurrentAction.CanUseWeapon && TryExecuteAiAttack(pick))
+                if (pick.CurrentAction.CanShoot && TryExecuteAiAttack(pick))
                     return;
 
                 pick.MarkEndGo();

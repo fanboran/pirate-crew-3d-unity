@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Rendering;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.Rendering.PostLine;
