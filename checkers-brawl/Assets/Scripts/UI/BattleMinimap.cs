@@ -12,7 +12,7 @@ namespace CheckersBrawl.UI
     /// 战斗小地图（UGUI）：**实时顶视相机底图 + 单位点 + 相机取景框**。
     ///
     /// 【底图来源】本关陈设（<see cref="RuntimeSceneArt"/> 实例）整棵子树在
-    /// <see cref="BattleLayers.MinimapWorld"/> 层；本组件在关卡载入后建一台正上方正交相机，
+    /// <see cref="BattleApi.MinimapWorldLayer"/> 层；本组件在关卡载入后建一台正上方正交相机，
     /// 只渲这一层到 RenderTexture。世界→纹素按固定比例
     /// <see cref="MinimapFramingRules.PixelsPerMeter"/> 换算，窗体尺寸随本关竞技场自动伸缩。
     /// 不再读 Resources 下的烘焙 PNG，也不再用高度场画格子。
@@ -26,7 +26,7 @@ namespace CheckersBrawl.UI
     /// 单位/水面/UI 不在小地图层，不会被重复绘制。
     ///
     /// 【架构约定】数据来源全部是同场景 <c>[SerializeField]</c> 引用；单位位置每帧直读，
-    /// 不走 EventBus。本局关卡跨度/关卡号走 <see cref="LevelSourceResolver.Resolve"/>，
+    /// 不走 EventBus。战斗单位经 <see cref="BattleApi"/> 取（只读句柄），本类不认识战斗类。本局关卡跨度/关卡号走 <see cref="LevelSourceResolver.Resolve"/>，
     /// 与 <c>BattleController.Awake</c> 同一解析口。
     /// </summary>
     [DisallowMultipleComponent]
@@ -37,7 +37,7 @@ namespace CheckersBrawl.UI
         // ------------------------------------------------------------------
 
         [Header("场景引用")]
-        [Tooltip("单位根节点（Team0_Red / Team1_Blue 或它们的共同父级）；运行时扫描其下的 CrewBase。")]
+        [Tooltip("单位根节点（Team0_Red / Team1_Blue 或它们的共同父级）；运行时收集其下的单位（经 BattleApi）。")]
         [SerializeField] Transform[] unitRoots = new Transform[0];
         [Tooltip("地形缩略图载体（ugui RawImage）；运行时贴顶视相机渲出的 RenderTexture。")]
         [SerializeField] RawImage topViewImage;
@@ -62,7 +62,7 @@ namespace CheckersBrawl.UI
         // 运行时状态
         // ------------------------------------------------------------------
 
-        CrewBase[] _units = new CrewBase[0];
+        BattleUnitView[] _units = new BattleUnitView[0];
         Image[] _dots = new Image[0];
         float[] _visibility = new float[0];
         bool _built;
@@ -202,7 +202,7 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>
-        /// 建一台正上方正交相机，只渲 <see cref="BattleLayers.MinimapWorld"/> 层到 RenderTexture。
+        /// 建一台正上方正交相机，只渲 <see cref="BattleApi.MinimapWorldLayer"/> 层到 RenderTexture。
         /// 等本关陈设实例化完（<see cref="RuntimeSceneArt.LastLevelNumber"/>）后开始出图；
         /// 之后以 0.5 s 一帧的低频续拍（相机只在这一帧启用），底图能跟上金币/碎屑的移动，
         /// 又不会让第二台相机逐帧重复绘制整套陈设。单位点位/取景框仍逐帧刷新。
@@ -232,7 +232,7 @@ namespace CheckersBrawl.UI
             camera.farClipPlane = 500f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = SeaColor;
-            camera.cullingMask = 1 << BattleLayers.MinimapWorld;
+            camera.cullingMask = 1 << BattleApi.MinimapWorldLayer;
             camera.allowHDR = false;
             camera.allowMSAA = false;
             camera.useOcclusionCulling = false;
@@ -331,20 +331,8 @@ namespace CheckersBrawl.UI
             if (dotLayer == null)
                 return false;
 
-            var found = new List<CrewBase>();
-            for (int i = 0; i < unitRoots.Length; i++)
-            {
-                Transform root = unitRoots[i];
-                if (root == null)
-                    continue;
-
-                CrewBase[] children = root.GetComponentsInChildren<CrewBase>(includeInactive: true);
-                for (int c = 0; c < children.Length; c++)
-                {
-                    if (children[c] != null && !found.Contains(children[c]))
-                        found.Add(children[c]);
-                }
-            }
+            var found = new List<BattleUnitView>();
+            BattleApi.CollectCrewsUnder(unitRoots, found);
 
             if (found.Count == 0)
                 return false;
@@ -401,11 +389,11 @@ namespace CheckersBrawl.UI
             for (int i = 0; i < _units.Length; i++)
             {
                 Image dot = _dots[i];
-                CrewBase crew = _units[i];
+                BattleUnitView crew = _units[i];
                 if (dot == null)
                     continue;
 
-                if (crew == null)
+                if (!crew.IsValid)
                 {
                     dot.enabled = false;
                     continue;
@@ -416,7 +404,7 @@ namespace CheckersBrawl.UI
                     : MinimapRules.AdvanceVisibility(_visibility[i], Time.deltaTime);
                 _visibility[i] = vis;
 
-                Vector3 world = crew.transform.position;
+                Vector3 world = crew.Position;
                 Vector2 normalized = MinimapRules.ClampNormalized(
                     _topView.WorldToNormalized(world.x, world.z));
 

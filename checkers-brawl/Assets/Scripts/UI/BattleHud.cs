@@ -16,7 +16,7 @@ using CheckersBrawl.UI.Skin;
 namespace CheckersBrawl.UI
 {
     /// <summary>
-    /// 战斗 HUD：交互状态由 <see cref="BattleInteractionController"/> 唯一持有。
+    /// 战斗 HUD：战斗状态一律经 <see cref="BattleApi"/> 读（交互状态由战斗侧的交互控制器唯一持有）。
     ///
     /// 【信息架构】
     ///   · **顶栏双队合成血条**：中轴两侧各一条，长随编成人数伸缩（每名单位 = 一段
@@ -33,6 +33,7 @@ namespace CheckersBrawl.UI
     ///
     /// 【架构约定】引用一律 <c>[SerializeField]</c>（<c>BattleUiTheme.WireHud</c> 回写）；
     /// 状态刷新全部 EventBus 事件驱动；皮肤 / 字号 / 颜色一律 <see cref="UiSkin"/> Token。
+    /// 战斗对象只出现在下面三个序列化端口里（装配注入口），其余成员一律不认识战斗类。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed partial class BattleHud : MonoBehaviour
@@ -53,7 +54,7 @@ namespace CheckersBrawl.UI
         // 序列化引用
         // ------------------------------------------------------------------
 
-        [Header("战场引用")]
+        [Header("战场引用（装配注入口：Awake 里交给 BattleApi，此后不再直连）")]
         [SerializeField] BattleController battle;
         [SerializeField] TurnManager turnManager;
         [SerializeField] BattleInteractionController interaction;
@@ -234,8 +235,15 @@ namespace CheckersBrawl.UI
                          + "。修复：跑 CheckersBrawl.EditorTools.BattleLookupWiring.Wire（写 Battle.unity）。");
             }
 
+            BattleApi.Bind(battle, turnManager, interaction);
+
             WireWeaponButtons();
             WireCommandButtons();
+        }
+
+        void OnDestroy()
+        {
+            BattleApi.Unbind(battle, turnManager, interaction);
         }
 
         void OnEnable()
@@ -261,7 +269,7 @@ namespace CheckersBrawl.UI
         void OnDisable()
         {
             // 离场兜底：暂停中直接回主菜单/选关，绝不能把 timeScale=0 带出战斗场景。
-            BattlePause.ForceResume();
+            BattleApi.ForceResume();
             BattleUiBridge.ConfirmDialogOpen = false;
             BattleUiBridge.OpenPauseRequested -= OpenPause;
             BattleUiBridge.ResumePauseRequested -= ClosePause;
@@ -285,7 +293,7 @@ namespace CheckersBrawl.UI
             ApplyCanvasTier();
 
             // 操作读数只在操作中刷新（值变化才写文本）。
-            if (interaction != null && interaction.IsOperationActive)
+            if (BattleApi.Selection.IsOperationActive)
                 RefreshOperationReadout();
         }
 
@@ -377,10 +385,10 @@ namespace CheckersBrawl.UI
 
         void OnWeaponClicked(int weaponId)
         {
-            if (interaction == null)
+            if (!BattleApi.Selection.IsBound)
                 return;
 
-            bool selected = interaction.SelectWeapon((WeaponId)weaponId);
+            bool selected = BattleApi.SelectWeapon(weaponId);
             ButtonFeedback(weaponButtons != null && weaponId >= 0 && weaponId < weaponButtons.Length
                 ? weaponButtons[weaponId]
                 : null, selected);
@@ -390,38 +398,38 @@ namespace CheckersBrawl.UI
 
         void OnThrowSelfClicked()
         {
-            if (interaction == null)
+            if (!BattleApi.Selection.IsBound)
                 return;
 
             ButtonFeedback(throwSelfButton, success: true);
-            interaction.SelectThrowSelf();
+            BattleApi.SelectThrowSelf();
         }
 
         void OnEndGoClicked()
         {
-            if (interaction == null)
+            if (!BattleApi.Selection.IsBound)
                 return;
 
             ButtonFeedback(endGoButton, success: true);
-            interaction.EndGo();
+            BattleApi.EndGo();
         }
 
         void OnConfirmOperationClicked()
         {
-            if (interaction == null)
+            if (!BattleApi.Selection.IsBound)
                 return;
 
             ButtonFeedback(confirmOperationButton, success: true);
-            interaction.ConfirmOperationFromUi();
+            BattleApi.ConfirmOperation();
         }
 
         void OnCancelOperationClicked()
         {
-            if (interaction == null)
+            if (!BattleApi.Selection.IsBound)
                 return;
 
             ButtonFeedback(cancelOperationButton, success: true);
-            interaction.CancelOperation();
+            BattleApi.CancelOperation();
         }
 
         /// <summary>「居中」：显式把画面平滑移回选中单位（无选中则当前回合行动单位）。</summary>
@@ -454,13 +462,13 @@ namespace CheckersBrawl.UI
         // 暂停 / 返回确认 / 结算 / 重开
         // ------------------------------------------------------------------
 
-        /// <summary>进入暂停：timeScale=0 + BattlePause 状态位（冻逐帧计数，见 BattlePause 类注释）。</summary>
+        /// <summary>进入暂停：timeScale=0 + 战斗暂停状态位（逐帧计数同时冻结）。</summary>
         void OpenPause()
         {
-            if (BattlePause.IsPaused || (turnManager != null && battle != null && battle.IsMatchOver))
+            if (BattleApi.IsPaused || BattleApi.IsMatchDecided)
                 return;
 
-            BattlePause.Pause();
+            BattleApi.Pause();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
             OpenModal(pausePanelRoot, pauseCard);
@@ -469,10 +477,10 @@ namespace CheckersBrawl.UI
         /// <summary>解除暂停（按钮 / Esc 矩阵 C2 / P 键经 BattleUiBridge 共用）。</summary>
         public void ClosePause()
         {
-            if (!BattlePause.IsPaused)
+            if (!BattleApi.IsPaused)
                 return;
 
-            BattlePause.Resume();
+            BattleApi.Resume();
             CloseModal(pausePanelRoot);
             AudioService.PlayUi(SfxId.UiClick);
             RefreshWeaponPanel();
@@ -490,7 +498,7 @@ namespace CheckersBrawl.UI
         void RestartBattle()
         {
             AudioService.PlayUi(SfxId.UiClick);
-            BattlePause.ForceResume();
+            BattleApi.ForceResume();
 
             EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
         }
@@ -549,7 +557,7 @@ namespace CheckersBrawl.UI
         {
             BattleUiBridge.ConfirmDialogOpen = false;
             CloseModal(confirmDialogRoot);
-            BattlePause.ForceResume();
+            BattleApi.ForceResume();
             AudioService.PlayUi(SfxId.UiClick);
             EventBus.Publish(SceneEvents.GoBack);
         }
@@ -568,7 +576,7 @@ namespace CheckersBrawl.UI
             _campaignBattle = CampaignApi.HasPendingMap;
 
             // 重开一局经场景重载进来：清掉可能残留的暂停态与旧模态。
-            BattlePause.ForceResume();
+            BattleApi.ForceResume();
             CloseModal(settlementPanelRoot);
             CloseModal(confirmDialogRoot);
             CloseModal(pausePanelRoot);
@@ -627,7 +635,7 @@ namespace CheckersBrawl.UI
             {
                 HideOperationPanel();
                 // 取消操作回浏览 → 操作菜单重新弹出；进入执行则保持收起（等落定 SelectionChanged）。
-                if (interaction != null && interaction.State == InteractionState.SelectedIdle)
+                if (BattleApi.Selection.IsSelectedIdle)
                     RefreshWeaponPanel();
             }
         }
@@ -637,8 +645,8 @@ namespace CheckersBrawl.UI
             UpdateUnitSegment(damaged.TeamIndex, damaged.CrewId, damaged.Health, damaged.MaxHealth);
 
             // 受伤者 = 当前选中单位时同步右列血条（否则只有顶栏段掉血，右列停留在选中时的旧值）。
-            CrewBase selected = interaction != null ? interaction.SelectedCharacter : null;
-            if (selected != null
+            BattleUnitView selected = BattleApi.Selection.Unit;
+            if (selected.IsValid
                 && selected.CrewId == damaged.CrewId
                 && selected.TeamIndex == damaged.TeamIndex)
                 RefreshUnitHpBar(selected);
@@ -669,8 +677,8 @@ namespace CheckersBrawl.UI
 
             if (badgeRing != null)
             {
-                BattleTeam team = turnManager != null ? turnManager.CurrentTeam : null;
-                badgeRing.color = team != null
+                BattleTeamView team = BattleApi.CurrentTeam;
+                badgeRing.color = team.IsBound
                     ? UiSkin.TeamFill(team.TeamIndex)
                     : PixelSkin.Theme.Face;
             }
@@ -693,9 +701,9 @@ namespace CheckersBrawl.UI
         /// <summary>
         /// 右列单位血条刷新（操作菜单与 <see cref="OnCrewDamaged"/> 共用，避免两处各自算比例）。
         /// </summary>
-        void RefreshUnitHpBar(CrewBase unit)
+        void RefreshUnitHpBar(BattleUnitView unit)
         {
-            if (unit == null || unitHpBar == null || unitHpBar.fill == null)
+            if (!unit.IsValid || unitHpBar == null || unitHpBar.fill == null)
                 return;
 
             float ratio = HealthRatio(unit.Health, unit.MaxHealth);
@@ -708,15 +716,14 @@ namespace CheckersBrawl.UI
         /// <summary>操作菜单显示条件：选中·浏览态 &amp;&amp; 角色存活 &amp;&amp; 当前队非 AI。</summary>
         void RefreshWeaponPanel(bool hide = false)
         {
-            CrewBase selected = interaction != null ? interaction.SelectedCharacter : null;
-            BattleTeam team = turnManager != null ? turnManager.CurrentTeam : null;
+            BattleSelectionView selection = BattleApi.Selection;
+            BattleTeamView team = BattleApi.CurrentTeam;
 
             bool visible = !hide
-                && interaction != null
-                && interaction.State == InteractionState.SelectedIdle
-                && selected != null
-                && selected.Alive
-                && team != null
+                && selection.IsSelectedIdle
+                && selection.HasUnit
+                && selection.Unit.Alive
+                && team.IsBound
                 && !team.AiControlled;
 
             SetWeaponPanelVisible(visible);
@@ -727,39 +734,38 @@ namespace CheckersBrawl.UI
             // 左下头条：队伍色 + 编队编号（无职业体系）+ 2D 像素棋子动态头像。
             if (unitNameText != null)
             {
-                int indexInTeam = team != null ? team.IndexOf(selected) : -1;
+                int indexInTeam = team.IndexOf(selection.Unit);
                 int order = indexInTeam >= 0 ? indexInTeam + 1 : 1;
                 UiTextUtil.SetText(unitNameText,
-                    UiTextRules.CrewUnitLabel(selected.TeamIndex, order));
-                UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selected.TeamIndex));
+                    UiTextRules.CrewUnitLabel(selection.Unit.TeamIndex, order));
+                UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selection.Unit.TeamIndex));
             }
 
             if (weaponPortrait != null)
             {
-                bool lowHp = selected.MaxHealth > 0 && selected.Health * 10 <= selected.MaxHealth * 3;
+                bool lowHp = selection.Unit.MaxHealth > 0
+                    && selection.Unit.Health * 10 <= selection.Unit.MaxHealth * 3;
                 weaponPortrait.SetUnit(
-                    selected.TeamIndex,
+                    selection.Unit.TeamIndex,
                     lowHp ? PawnPortraitState.LowHp : PawnPortraitState.Selected);
             }
 
-            RefreshUnitHpBar(selected);
+            RefreshUnitHpBar(selection.Unit);
 
             if (throwSelfButton != null)
-                throwSelfButton.interactable = selected.CurrentAction.CanThrow;
+                throwSelfButton.interactable = selection.Unit.CanThrow;
 
             if (endGoButton != null)
                 endGoButton.interactable = true;
 
             // 已装备的武器名 / 说明（未装备时留空——格子本身已表意）。
             // EquippedIndex 是库存槽位下标，不是武器 id：武器 id 一律经 TryGetEquipped 取。
-            WeaponInventory inventory = selected.Inventory;
-            var equippedId = (WeaponId)(-1);
-            bool equipped = inventory != null && inventory.TryGetEquipped(out equippedId);
+            bool equipped = selection.Unit.TryGetEquippedWeapon(out int equippedId);
 
             if (weaponNameText != null)
             {
                 UiTextUtil.SetText(weaponNameText, equipped
-                    ? UiTextRules.WeaponName(equippedId)
+                    ? UiTextRules.WeaponName((WeaponId)equippedId)
                     : string.Empty);
                 UiTextUtil.SetColor(weaponNameText, equipped
                     ? PixelSkin.LightOf(PixelTone.Primary)
@@ -768,7 +774,7 @@ namespace CheckersBrawl.UI
 
             if (weaponDescText != null)
                 UiTextUtil.SetText(weaponDescText, equipped
-                    ? UiTextRules.WeaponDescription(equippedId)
+                    ? UiTextRules.WeaponDescription((WeaponId)equippedId)
                     : string.Empty);
 
             if (weaponButtons == null)
@@ -779,9 +785,9 @@ namespace CheckersBrawl.UI
                 if (weaponButtons[i] == null)
                     continue;
 
-                var id = (WeaponId)i;
-                bool owned = inventory != null && inventory.Contains(id);
-                bool usable = owned && WeaponAvailability.IsPlayable(id);
+                int id = i;
+                bool owned = selection.Unit.OwnsWeapon(id);
+                bool usable = owned && WeaponAvailability.IsPlayable((WeaponId)id);
 
                 // 仅横排展示当前单位实际拥有且可用的武器图标，隐藏其余灰色禁用字格。
                 weaponButtons[i].gameObject.SetActive(usable);
@@ -794,15 +800,15 @@ namespace CheckersBrawl.UI
                     {
                         var iconImg = iconTf.GetComponent<Image>();
                         if (iconImg != null)
-                            iconImg.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(id);
+                            iconImg.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite((WeaponId)id);
                     }
 
                     if (weaponAmmoTexts != null && i < weaponAmmoTexts.Length && weaponAmmoTexts[i] != null)
                     {
-                        int slotIdx = inventory.FirstIndexOf(id);
+                        int slotIdx = selection.Unit.TryGetWeaponSlot(id, out BattleWeaponSlotView slot) ? slot.Index : -1;
                         string ammoLabel = string.Empty;
-                        if (slotIdx >= 0 && !inventory.IsInfiniteAt(slotIdx))
-                            ammoLabel = inventory.UsesRemainingAt(slotIdx).ToString();
+                        if (slotIdx >= 0 && !slot.Infinite)
+                            ammoLabel = slot.UsesRemaining.ToString();
                         UiTextUtil.SetText(weaponAmmoTexts[i], ammoLabel);
                     }
                 }
@@ -886,8 +892,8 @@ namespace CheckersBrawl.UI
 
             if (operationPortrait != null)
             {
-                CrewBase selected = interaction != null ? interaction.SelectedCharacter : null;
-                int teamIdx = selected != null ? selected.TeamIndex : 0;
+                BattleUnitView selected = BattleApi.Selection.Unit;
+                int teamIdx = selected.TeamIndex;
                 operationPortrait.SetUnit(teamIdx, PawnPortraitState.Aiming);
             }
 
@@ -959,7 +965,7 @@ namespace CheckersBrawl.UI
         /// </summary>
         void RefreshOperationReadout(bool force = false)
         {
-            if (interaction == null || powerReadoutText == null)
+            if (!BattleApi.Selection.IsBound || powerReadoutText == null)
                 return;
 
             bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
@@ -970,11 +976,12 @@ namespace CheckersBrawl.UI
                 RefreshOperationHeader();
             }
 
+            BattleAimView aim = BattleApi.Aim;
             if (isPoint)
             {
-                int distDeci = Mathf.RoundToInt(interaction.AimHorizontalDistance * 10f);
-                int heightDeci = Mathf.RoundToInt(interaction.AimHeightDelta * 10f);
-                int clampedFlag = interaction.AimTargetClamped ? 1 : 0;
+                int distDeci = Mathf.RoundToInt(aim.HorizontalDistance * 10f);
+                int heightDeci = Mathf.RoundToInt(aim.HeightDelta * 10f);
+                int clampedFlag = aim.TargetClamped ? 1 : 0;
 
                 if (force)
                 {
@@ -993,7 +1000,7 @@ namespace CheckersBrawl.UI
                     float maxHoriz = _operationIsWeapon
                         ? (StandardThrowRules.MaxLaunchSpeed * StandardThrowRules.MaxLaunchSpeed / -StandardThrowRules.LaunchGravityY)
                         : JumpRules.MaxHorizontalDistance;
-                    float ratio = clampedFlag != 0 ? 1f : interaction.AimHorizontalDistance / Mathf.Max(0.1f, maxHoriz);
+                    float ratio = clampedFlag != 0 ? 1f : aim.HorizontalDistance / Mathf.Max(0.1f, maxHoriz);
                     UpdateOperationGauge(ratio, clampedRed: clampedFlag != 0);
 
                     UiTextUtil.SetText(powerReadoutText,
@@ -1014,7 +1021,7 @@ namespace CheckersBrawl.UI
             }
             else
             {
-                ThrowParams p = interaction.CurrentParams;
+                ThrowParams p = aim.Params;
                 int yaw = UiTextRules.YawRounded(p.YawDegrees);
                 int elevation = UiTextRules.ElevationRounded(p.ElevationDegrees);
                 int power = UiTextRules.Percent(p.Power);
@@ -1058,11 +1065,11 @@ namespace CheckersBrawl.UI
 
             // 命中状态图标：0=可命中，1=超距红叉，2=途阻黄障，3=落水水滴
             int statusCode = 0;
-            if (isPoint && interaction.AimTargetClamped)
+            if (isPoint && aim.TargetClamped)
                 statusCode = 1;
-            else if (interaction.AimPathObstructed)
+            else if (aim.PathObstructed)
                 statusCode = 2;
-            else if (interaction.AimImpactHit.Kind == BallisticHitKind.Water)
+            else if (aim.ImpactIsWater)
                 statusCode = 3;
 
             if (force || statusCode != _lastReadoutStatus)
