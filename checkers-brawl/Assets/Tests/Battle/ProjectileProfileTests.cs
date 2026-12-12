@@ -97,16 +97,16 @@ namespace CheckersBrawl.Battle.Tests
         {
             ProjectileProfile p = ProjectileProfile.FromStats(Stats(WeaponId.CherryBomb));
 
-            // 口径契约的字面量锁：标准炸弹爆炸直径 100、爆心伤害 50。
+            // 口径契约的字面量锁：标准炸弹爆炸尺寸 30（半径 35px）、爆心伤害 50。
             // 期望值不取自生产常量——常量被改成别的数时本用例要红（改口径必须同步改这里）。
             Assert.IsTrue(p.HasExplosion);
-            Assert.AreEqual(100f, p.ExplosionSize, 1e-6f, "标准炸弹爆炸直径应为 100");
+            Assert.AreEqual(30f, p.ExplosionSize, 1e-6f, "标准炸弹爆炸尺寸应为 30");
             Assert.AreEqual(50f, p.ExplosionMaxDamage, 1e-6f, "标准炸弹爆心伤害应为 50");
 
             // 单源一致性：生产常量与 profile 也必须停在同两个字面量上。
-            Assert.AreEqual(100f, BalanceConfig.Defaults.StandardBombExplosionSize, 1e-6f);
+            Assert.AreEqual(30f, BalanceConfig.Defaults.StandardBombExplosionSize, 1e-6f);
             Assert.AreEqual(50f, BalanceConfig.Defaults.StandardBombDamage, 1e-6f);
-            Assert.AreEqual(100f, StandardBombRules.ExplosionSize, 1e-6f);
+            Assert.AreEqual(30f, StandardBombRules.ExplosionSize, 1e-6f);
             Assert.AreEqual(50f, StandardBombRules.ExplosionMaxDamage, 1e-6f);
         }
 

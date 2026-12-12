@@ -308,5 +308,99 @@ namespace CheckersBrawl.Battle.Tests
                 "水格落点应取 WaterVoidY 哨兵");
             Assert.Less(impact.y, LevelGeometry.WaterSurfaceY, "落点应判为落水（低于水面）");
         }
+
+        // ------------------------------------------------------------------
+        // 射程随起落点高度差变化（往高处打更近、往低处打更远，且严格单调）
+        // ------------------------------------------------------------------
+
+        const float RangeProbeDistance = 500f;
+
+        static Vector3 RangeOrigin => new Vector3(0f, StandardThrowRules.ThrowOriginHeight, 0f);
+
+        /// <summary>往远处一个必超距的目标：夹取后的水平距离即该落点高度下的最大射程。</summary>
+        static float MaxRangeAtHeight(float targetY)
+        {
+            Vector3 clamped = BallisticAimRules.ClampToReachable(
+                RangeOrigin, new Vector3(0f, targetY, RangeProbeDistance),
+                StandardThrowRules.MaxLaunchSpeed, StandardThrowRules.LaunchGravityY, out bool wasClamped);
+            Assert.IsTrue(wasClamped, "探测目标必须超距，否则量到的不是射程边界");
+            return new Vector2(clamped.x - RangeOrigin.x, clamped.z - RangeOrigin.z).magnitude;
+        }
+
+        /// <summary>夹取边界上那一抛按实弹积分格式（半隐式欧拉 + 落点线性插值）落到目标高度台地时的水平距离。
+        /// 地表取「半程之后抬升/下沉到目标高度」的台地：起点一侧保持投掷者所站的平地。</summary>
+        static float SimulatedRangeAtBoundary(float targetY)
+        {
+            Vector3 target = new Vector3(0f, targetY, MaxRangeAtHeight(targetY));
+            Assert.IsTrue(BallisticAimRules.TrySolveVelocity(
+                RangeOrigin, target, StandardThrowRules.MaxLaunchSpeed, StandardThrowRules.LaunchGravityY,
+                out Vector3 velocity), "射程边界上的点必须可解");
+
+            var buffer = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            Assert.IsTrue(ThrowTrajectory.TryPredictUntilImpact(
+                RangeOrigin, velocity, StandardThrowRules.LaunchGravityY,
+                buffer, out _, out Vector3 impact,
+                groundSampler: (x, z) => z >= target.z * 0.5f ? targetY : LevelGeometry.GroundTopY),
+                "射程边界上的抛掷必在兜底步数内落地");
+            return new Vector2(impact.x - RangeOrigin.x, impact.z - RangeOrigin.z).magnitude;
+        }
+
+        [Test]
+        public void Range_SameHeight_MatchesFlatGroundEnvelope()
+        {
+            float v = StandardThrowRules.MaxLaunchSpeed;
+            float g = -StandardThrowRules.LaunchGravityY;
+            float envelope = v / g * Mathf.Sqrt(v * v + 2f * g * StandardThrowRules.ThrowOriginHeight);
+
+            Assert.AreEqual(envelope, MaxRangeAtHeight(LevelGeometry.GroundTopY), 1e-2f,
+                "同高度射程 = 固定初速从投掷手高度平抛的包络");
+        }
+
+        [Test]
+        public void Range_TargetHigher_IsStrictlyShorter()
+        {
+            float flat = MaxRangeAtHeight(0f);
+            Assert.Less(MaxRangeAtHeight(4f), flat - 0.5f, "往高处打射程必须严格变近");
+            Assert.Less(SimulatedRangeAtBoundary(4f), SimulatedRangeAtBoundary(0f), "实弹积分同样变近");
+        }
+
+        [Test]
+        public void Range_TargetLower_IsStrictlyLonger()
+        {
+            float flat = MaxRangeAtHeight(0f);
+            Assert.Greater(MaxRangeAtHeight(-4f), flat + 0.5f, "往低处打射程必须严格变远");
+            Assert.Greater(SimulatedRangeAtBoundary(-4f), SimulatedRangeAtBoundary(0f), "实弹积分同样变远");
+        }
+
+        [Test]
+        public void Range_IsStrictlyMonotonicAcrossHeights()
+        {
+            float previous = MaxRangeAtHeight(-10f);
+            for (float h = -9.5f; h <= 10f; h += 0.5f)
+            {
+                float range = MaxRangeAtHeight(h);
+                Assert.Less(range, previous, $"落点高度 {h} m 的射程必须小于 {h - 0.5f} m");
+                previous = range;
+            }
+        }
+
+        [Test]
+        public void Range_Boundary_SimulatedImpactStaysInside_AndBeyondIsUnreachable()
+        {
+            for (float h = -10f; h <= 10f; h += 1f)
+            {
+                float boundary = MaxRangeAtHeight(h);
+                float simulated = SimulatedRangeAtBoundary(h);
+                Assert.LessOrEqual(simulated, boundary + 1e-2f,
+                    $"落点高度 {h} m：实弹落点不得越过射程边界");
+                Assert.Greater(simulated, boundary - 1.5f,
+                    $"落点高度 {h} m：边界上的抛掷不应显著提前落地（夹取口径与实弹积分分叉）");
+
+                Vector3 beyond = new Vector3(0f, h, boundary + 0.5f);
+                Assert.IsFalse(BallisticAimRules.TrySolveVelocity(
+                    RangeOrigin, beyond, StandardThrowRules.MaxLaunchSpeed, StandardThrowRules.LaunchGravityY, out _),
+                    $"落点高度 {h} m：边界外 0.5 m 必须判超距");
+            }
+        }
     }
 }

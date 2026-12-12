@@ -50,10 +50,19 @@ namespace CheckersBrawl.Tests
         }
 
         [Test]
-        public void StandardBombPlaceholder_MatchDocument()
+        public void StandardBombDamage_MatchDocument()
         {
-            Assert.That(BalanceConfig.Defaults.StandardBombExplosionSize, Is.EqualTo(100f));
             Assert.That(BalanceConfig.Defaults.StandardBombDamage, Is.EqualTo(50f));
+        }
+
+        /// <summary>
+        /// 半径契约的字面量锁：标准炸弹杀伤半径为原值 70px 的一半（35px）。
+        /// 期望值不取自生产常量——常量被改成别的数时本用例要红。
+        /// </summary>
+        [Test]
+        public void StandardBombRadius_IsHalfOfOriginal()
+        {
+            Assert.That(ExplosionResolver.Radius(StandardBombRules.ExplosionSize), Is.EqualTo(35f).Within(1e-4f));
         }
 
         /// <summary>
