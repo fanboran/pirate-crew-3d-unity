@@ -467,16 +467,6 @@ namespace CheckersBrawl.EditorTools
             },
             new WhitelistEntry
             {
-                Path = "CheckersBrawl/Battle/BattleController.cs",
-                Token = "FindFirstObjectByType<global::CheckersBrawl.Ambient.AmbientDirector>",
-                LineAtRegistration = 398,
-                Kind = Kind.Runtime,
-                Reason = "**按关氛围规则**（水层装饰开关）：AmbientDirector 由 BattleSceneSetup "
-                         + "装配在 SceneArt 根上、不在 BattleController 的序列化字段里；这是开局一次性的"
-                         + "规则下发，不是逐帧查找。可选组件缺失时合法跳过。",
-            },
-            new WhitelistEntry
-            {
                 Path = "CheckersBrawl/CrewProbe/CrewProbeController.cs",
                 Token = "FindFirstObjectByType<CrewProbeController>",
                 LineAtRegistration = 677,

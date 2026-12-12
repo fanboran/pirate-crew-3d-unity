@@ -816,8 +816,6 @@ BOTTOM_LIFT = {"Octopus": 0.0, "Anemone": 0.0, "Seahorse": 0.35, "CrabWalk": 0.0
                "Star": 0.01, "StarGold": 0.01}
 
 #: 取消固定单向镜头（45°）锁定：全部底栖生物按 360° 有机随机偏航分布，海马靠加粗体型在各视角读出。
-FACING_YAW = {}
-FACING_JITTER = {}
 
 #: 屏幕占位半径（米）：机位预览按它估「这只生物有多大一块落在可见水面上」（鱼群按实际散布）。
 RADIUS = {"Clownfish": 1.6, "Tang": 1.7, "YellowTang": 1.6, "Bait": 1.7, "Sword": 1.7, "Manta": 2.3,
@@ -857,11 +855,7 @@ def build():
     for (kind, x, y) in BOTTOM:
         obj = _MAKERS[kind](rng.random()).to_object(named(kind))
         obj.location = (x, y, SEA.bed_z(x, y) + BOTTOM_LIFT[kind])
-        if kind in FACING_YAW:
-            obj.rotation_euler = (0.0, 0.0, rng.choice(FACING_YAW[kind])
-                                  + rng.uniform(-1.0, 1.0) * FACING_JITTER[kind])
-        else:
-            obj.rotation_euler = (0.0, 0.0, rng.uniform(0.0, TAU))
+        obj.rotation_euler = (0.0, 0.0, rng.uniform(0.0, TAU))
         obj["radius"] = RADIUS[kind]
         objects.append(obj)
     return objects

@@ -153,7 +153,7 @@ namespace CheckersBrawl.Tests
             Assert.That(_lastCompleted?.MapId, Is.EqualTo(MapA));
             Assert.That(_lastCompleted?.Stars, Is.EqualTo(2));
 
-            // 奖励载荷带编成阵容（初始只有列兵）；累计 2 星还不到炮手的 3 星门槛。
+            // 奖励载荷带编成阵容（初始只有棋子1号）；累计 2 星还不到第 2 槽的 3 星门槛。
             Assert.That(CrewManagementApi.Roster.UnlockedCount, Is.EqualTo(1));
             Assert.That(CampaignApi.LastReward?.CrewIds, Is.EqualTo(new[] { CrewRosterCatalog.InitialCrewId }));
             Assert.That(CampaignApi.HasPendingMap, Is.False, "结算后待结算世界图应清空");
@@ -172,14 +172,14 @@ namespace CheckersBrawl.Tests
         public void MatchFinished_TotalStars_GatesRecruitment()
         {
 
-            // 门槛口径（一代退场执行决策）：炮手 3 星 / 狙击手 5 星（数值沿用，语义 = 累计星数）。
+            // 门槛口径（一代退场执行决策）：第 2 槽 3 星 / 第 3 槽 5 星（数值沿用，语义 = 累计星数）。
             PlayBattle(MapA, CampaignManager.PlayerWinOutcome, 1000, 0);   // +3 星
 
-            Assert.That(CrewManagementApi.IsUnlocked("gunner"), Is.True, "3 星达标 → 炮手入列（gdd §5.2，提案）");
-            Assert.That(CrewManagementApi.IsUnlocked("sniper"), Is.False, "狙击手要 5 星");
+            Assert.That(CrewManagementApi.IsUnlocked("gunner"), Is.True, "3 星达标 → 第 2 槽入列（gdd §5.2，提案）");
+            Assert.That(CrewManagementApi.IsUnlocked("sniper"), Is.False, "第 3 槽要 5 星");
             Assert.That(CampaignApi.LastReward?.UnlockedCrewIds, Is.EqualTo(new[] { "gunner" }));
 
-            // 第二个结算归属 2★（阵亡 1 人）→ 累计 5 星 → 狙击手入列。
+            // 第二个结算归属 2★（阵亡 1 人）→ 累计 5 星 → 第 3 槽入列。
             const string mapB = "atoll_ring";
             PlayBattle(mapB, CampaignManager.PlayerWinOutcome, 1000, 1);
 

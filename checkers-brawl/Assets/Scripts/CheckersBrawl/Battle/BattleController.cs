@@ -417,9 +417,7 @@ namespace CheckersBrawl.Battle
                 _teams[entry.TeamIndex].Add(crew);
             }
 
-            // 把本局关卡号交给氛围层（优先序列化显式注入，缺失时兜底查找一次）。
-            if (ambientDirector == null)
-                ambientDirector = FindFirstObjectByType<global::CheckersBrawl.Ambient.AmbientDirector>();
+            // 把本局关卡号交给氛围层（水层装饰按关规则与日志用）。
             ambientDirector?.ApplyLevel(LevelNumber);
 
             _spawned = true;

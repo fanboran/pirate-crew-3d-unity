@@ -105,8 +105,8 @@ namespace CheckersBrawl.Visual
 
             // 躯干圆台（核心"梯形"）：尺寸见规格 §1.2 / §3 各职业表。
             map[TorsoStandard] = CrewMeshFactory.Frustum(0.052f, 0.095f, 0.200f, 10);
-            map[TorsoWide] = CrewMeshFactory.Frustum(0.052f, 0.115f, 0.200f, 10);      // 炮手
-            map[TorsoNarrow] = CrewMeshFactory.Frustum(0.052f, 0.080f, 0.200f, 10);    // 狙击手
+            map[TorsoWide] = CrewMeshFactory.Frustum(0.052f, 0.115f, 0.200f, 10);      // 加宽
+            map[TorsoNarrow] = CrewMeshFactory.Frustum(0.052f, 0.080f, 0.200f, 10);    // 收窄
             map[TorsoRib] = CrewMeshFactory.Frustum(0.045f, 0.070f, 0.185f, 10);       // 骷髅胸腔
             map[TorsoCaptain] = CrewMeshFactory.Frustum(0.055f, 0.098f, 0.210f, 10);   // 指挥官加长
 
