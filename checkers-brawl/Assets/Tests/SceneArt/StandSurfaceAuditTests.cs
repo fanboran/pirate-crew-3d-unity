@@ -204,6 +204,29 @@ namespace CheckersBrawl.SceneArt.Tests
         }
 
         [Test]
+        public void RoundedLobeApex_IsNotAFlatTop()
+        {
+            // 一颗球顶（半径 1.5）在离实心格 2 m 外、顶恰好等于台面顶高：顶上 0.1 m 内只降 1.7 cm，
+            // 紧邻四点同高——但半米处降了 4 cm，不是成片的平顶。
+            const float radius = 1.5f, ring = 0.5f;
+            var kit = new Soup();
+            kit.Add(FootprintTop(TopY));
+            Vector3 centre = new Vector3(9f, TopY - radius, 7f + 2.8f);
+            Vector3 apex = centre + Vector3.up * radius;
+            float ringY = centre.y + Mathf.Sqrt(radius * radius - ring * ring);
+            for (int k = 0; k < 16; k++)
+            {
+                float a0 = k * Mathf.PI / 8f, a1 = (k + 1) * Mathf.PI / 8f;
+                kit.Add(apex, new Vector3(centre.x + Mathf.Cos(a0) * ring, ringY, centre.z + Mathf.Sin(a0) * ring),
+                    new Vector3(centre.x + Mathf.Cos(a1) * ring, ringY, centre.z + Mathf.Sin(a1) * ring));
+            }
+            Report report = Audit(SingleCellLevel(), kit);
+
+            Assert.That(report.FlatOnlySamples, Is.Zero, "球顶不是假平顶：" + Text(report));
+            Assert.That(report.Passed, Is.True, Text(report));
+        }
+
+        [Test]
         public void BrokenLevel_IsReportedNotThrown()
         {
             Report missing = StandSurfaceAudit.RunSoup(SingleCellLevel(), new List<Vector3>(), new List<int>());
@@ -227,17 +250,19 @@ namespace CheckersBrawl.SceneArt.Tests
         public void PlacedPieceWithOffsetAndYaw_IsAuditedInWorldSpace()
         {
 #if UNITY_EDITOR
-            // 单格岛在 (8..10, 6..8)；套件本地系以自己的台面为原点，摆到 (10, 1, 20) 再转 90°
-            // （绕 Y 转 90°：本地 (x, z) → 世界 (z, −x)），台心要落到世界 (9, 7)。
+            // 单格岛在 (8..10, 6..8)；套件本地系以自己的台面为原点，摆到 (10, 1, 20) 再转 180°
+            // （绕 Y 转 180°：本地 (x, z) → 世界 (−x, −z)），台心要落到世界 (9, 7)。
             LevelAssetPayload level = SingleCellLevel();
             // 结构体：先取出改完再写回（列表索引器的返回值不能直接赋值）。
             BakedPieceEntry piece = level.bakedPieces[0];
             piece.x = 10f;
             piece.y = 1f;
             piece.z = 20f;
-            piece.yawDeg = 90f;
+            piece.yawDeg = 180f;
             level.bakedPieces[0] = piece;
-            Soup kit = Top(new Vector2(12f, -2f), 2f, StandSurfaceAudit.FootReach, TopY - 1f);
+            float r = StandSurfaceAudit.FootReach;
+            Vector2 localCentre = new Vector2(1f, 13f);
+            Soup kit = Top(localCentre - new Vector2(1f + r, 1f + r), 2f + 2f * r, r, TopY - 1f);
 
             GameObject go = kit.ToGameObject(CloudSeaPath.PlatformsObjectName);
             try
