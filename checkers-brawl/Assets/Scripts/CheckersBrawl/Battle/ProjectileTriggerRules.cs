@@ -87,12 +87,19 @@ namespace CheckersBrawl.Battle
         public const int ProximityIgnoreFrames = 10;
 
         /// <summary>
-        /// 解析引爆范围与最大伤害：全部 WeaponId 都是同一颗标准炸弹，伤害结算、预览杀伤圈、
-        /// 震屏衰减与 AI 规划必须读同一份口径；数值表里的原作爆炸列只是数据锚，不参与结算。
+        /// 按武器数值表解析引爆范围与最大伤害：
+        /// 武器自身配置了爆炸参数时使用其数值；无爆炸参数的过渡占位武器回落标准炸弹默认档。
         /// </summary>
         public static void ResolveExplosionParams(
             in WeaponStats stats, out float explosionSize, out float explosionMaxDamage)
         {
+            if (stats.HasExplosion)
+            {
+                explosionSize = stats.ExplosionSize;
+                explosionMaxDamage = stats.ExplosionMaxDamage;
+                return;
+            }
+
             explosionSize = StandardBombRules.ExplosionSize;
             explosionMaxDamage = StandardBombRules.ExplosionMaxDamage;
         }

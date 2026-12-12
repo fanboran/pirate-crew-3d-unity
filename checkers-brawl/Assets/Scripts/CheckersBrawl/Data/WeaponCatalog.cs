@@ -42,10 +42,10 @@ namespace CheckersBrawl.Data
         /// <summary>引爆 / 触发条件。</summary>
         public readonly WeaponTrigger Trigger;
 
-        /// <summary>原作表的爆炸范围大小（0 = 原表为「—」，无爆炸）。仅作数据锚保留，运行时爆炸口径见 StandardBombRules。</summary>
+        /// <summary>爆炸范围大小（0 = 原表为「—」，无爆炸）。本仓取原作值的一半（创始人裁决）。</summary>
         public readonly float ExplosionSize;
 
-        /// <summary>原作表的爆炸中心最大伤害（0 = 无爆炸）。仅作数据锚保留，运行时爆炸口径见 StandardBombRules。</summary>
+        /// <summary>爆炸中心最大伤害（0 = 无爆炸）。</summary>
         public readonly float ExplosionMaxDamage;
 
         /// <summary>true = 限本回合；false = 跨回合常驻。</summary>
@@ -113,6 +113,8 @@ namespace CheckersBrawl.Data
     ///
     /// 【口径】本表为本工程设计值（<b>【提案/待定】</b>：尚无已裁决文档为逐值背书）；
     ///         备注列描述各武器的特殊行为。
+    /// 【爆炸尺寸】<see cref="WeaponStats.ExplosionSize"/> 取原作表同列的一半（创始人裁决），
+    ///         备注列文字仍按原作叙述。
     ///
     /// 【架构】本类刻意不引用任何 UnityEngine 类型：它既能在 Unity 里被
     ///         <c>DataAssetGenerator</c> 写进 ScriptableObject，也能在无头验证台直接断言。
@@ -127,18 +129,18 @@ namespace CheckersBrawl.Data
         {
             new WeaponStats(
                 WeaponId.Cannonball, "cannonball", 10f, 10f, 0.3f, 0f, 0.2f, 0f,
-                WeaponTrigger.OnContact, 100f, 50f, true, 0f, 0, 0, 0f,
+                WeaponTrigger.OnContact, 50f, 50f, true, 0f, 0, 0, 0f,
                 Src + "：保底武器。无重力（weight=0）；撞瓦片/箱/敌人即爆；飞出地图或落水即消失。"
                 + "原表 twangMax 为「—」，§5.1 记其速度由 cannon 决定，故此处记 0。"),
 
             new WeaponStats(
                 WeaponId.CherryBomb, "cherryBomb", 9f, 9f, 0.3f, 1f, 0.2f, 20f,
-                WeaponTrigger.OnContact, 80f, 40f, true, 130f, 0, 0, 0f,
+                WeaponTrigger.OnContact, 40f, 40f, true, 130f, 0, 0, 0f,
                 Src + "：接触即爆；§5.1 速度上限 20；最弱的新手武器。"),
 
             new WeaponStats(
                 WeaponId.Dynamite, "dynamite", 11f, 11f, 1.7f, 1f, 0.2f, 20f,
-                WeaponTrigger.OnRest, 250f, 70f, true, 130f, 0, 0, 0f,
+                WeaponTrigger.OnRest, 125f, 70f, true, 130f, 0, 0, 0f,
                 Src + "：静止时（vx==0 且 |vy|<0.2）引爆；落水后变 unlit，仍按静止判定爆炸（水中下沉不静止）。"),
 
             new WeaponStats(
@@ -149,35 +151,35 @@ namespace CheckersBrawl.Data
 
             new WeaponStats(
                 WeaponId.Banana, "banana", 7f, 7f, 0.5f, 1f, 0.8f, 30f,
-                WeaponTrigger.OnRest | WeaponTrigger.OnClick, 160f, 80f, true, 130f, 0, 0, 0f,
+                WeaponTrigger.OnRest | WeaponTrigger.OnClick, 80f, 80f, true, 130f, 0, 0, 0f,
                 Src + "：静止 或 玩家点击鼠标 或 AI 近距条件均可引爆；会弹跳（bounce=0.8，全表最高）；§5.1 速度上限 30。"
                 + "AI 近距条件：最近敌人距离在增大且 <50px，或 <20px。"),
 
             new WeaponStats(
                 WeaponId.Mine, "mine", 14f, 14f, 1.5f, 1f, 0.2f, 20f,
-                WeaponTrigger.ProximityFuse, 250f, 70f, false, 180f, 0, 0, 0f,
+                WeaponTrigger.ProximityFuse, 125f, 70f, false, 180f, 0, 0, 0f,
                 Src + "：有角色在 60px 内且移动 → 引信 60 帧后引爆；limitedToTurn=false 跨回合常驻；"
                 + "ignoreTime=10；dragRange=180（全表最大）；beepTimes=[0,15,30,38,45,49,53,55,57,59]。"),
 
             new WeaponStats(
                 WeaponId.ParachuteBomb, "parachuteBomb", 11f, 11f, 0.3f, 1f, 0.2f, 30f,
-                WeaponTrigger.OnContact, 160f, 50f, true, 130f, 0, 0, 0f,
+                WeaponTrigger.OnContact, 80f, 50f, true, 130f, 0, 0, 0f,
                 Src + "：接触引爆；空中减速（vy>1 → vy-=2；vx*=0.95）；按住鼠标当扇子：vx ±= 0.2（朝光标反方向）；§5.1 速度上限 30。"),
 
             new WeaponStats(
                 WeaponId.RumBottle, "rumBottle", 14f, 14f, 0.3f, 1f, 0.2f, 30f,
-                WeaponTrigger.OnContact, 80f, 25f, true, 130f, 0, 0, 0f,
+                WeaponTrigger.OnContact, 40f, 25f, true, 130f, 0, 0, 0f,
                 Src + "：接触引爆；落在 FLOOR 时额外生成 2 个 SweepingFlame（向左右蔓延的火）；§5.1 速度上限 30。"),
 
             new WeaponStats(
                 WeaponId.PiecesOfEight, "piecesOfEight", 7f, 7f, 0.3f, 1f, 0.2f, 20f,
-                WeaponTrigger.OnContact, 50f, 25f, true, 130f, 0, 8, 0f,
+                WeaponTrigger.OnContact, 25f, 25f, true, 130f, 0, 8, 0f,
                 Src + "：接触 / 落水引爆；可重复使用 8 次——爆后 owner.equip(同 index) 复位并 weaponLocked=true；"
                 + "AI 用 aiContinue() 从 10 次随机投掷中选优。§8.4 官方文案「You get eight turns with this weapon」。"),
 
             new WeaponStats(
                 WeaponId.GunpowderBarrel, "gunpowderBarrel", 16f, 15f, 0f, 0f, 0f, 0f,
-                WeaponTrigger.OnPlace | WeaponTrigger.OnExplosionHit, 150f, 30f, false, 0f, 2, 0, 0f,
+                WeaponTrigger.OnPlace | WeaponTrigger.OnExplosionHit, 75f, 30f, false, 0f, 2, 0, 0f,
                 Src + "（BoxWeapon）：放置 2 个；limitedToTurn=false 跨回合常驻；AABB 非正圆（l/r=16、top/bottom=15）；"
                 + "被任意 Explosion 命中触发 explode()（caster=null，故不累加施暴者 evilness），可连锁引爆。"),
 
@@ -195,7 +197,7 @@ namespace CheckersBrawl.Data
 
             new WeaponStats(
                 WeaponId.Seagull, "seagull", 0f, 0f, 0f, 0f, 0f, 0f,
-                WeaponTrigger.OnClick, 50f, 50f, true, 0f, 0, 0, 50f,
+                WeaponTrigger.OnClick, 25f, 50f, true, 0f, 0, 0, 50f,
                 Src + "：点击选高度，从 x=-300 以 vx=10 向右飞；再点击投弹，每发 50/50；无重力、hitsTiles=false；"
                 + "可连投多颗；飞出 levelWidth*32+275 且无弹在飞即结束。原表 AABB 各格为「—」。"),
 

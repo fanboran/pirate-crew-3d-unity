@@ -64,9 +64,8 @@ namespace CheckersBrawl.Data
         // 全部 WeaponId 共用的标准小炸弹：爆炸尺寸与爆心伤害。消费方是
         // Combat/StandardBombRules（唯一入口），武器重做定稿后只改这里。
         /// <summary>标准炸弹爆炸尺寸参数：radius = size/2 + ExplosionRadiusPadding。
-        /// 【提案/待定】取值使半径恰为一格（32px = 2 m）：小炸弹的杀伤圈以格为量级，
-        /// 爆心所在格及相邻半格内受击，不越过邻格中线太深。</summary>
-        public const float StandardBombExplosionSize = 24f;
+        /// 【已裁决】半径取原占位档（尺寸 100 → 半径 70px）的一半，即 35px；尺寸按半径公式反推。</summary>
+        public const float StandardBombExplosionSize = 30f;
 
             /// <summary>标准炸弹爆心最大伤害（满血 100 的两发线）。
             /// 【已裁决：当前维持占位档；伤害 50 有逆向 §5.2 樱桃系基准背书，武器重做定稿时再裁】。</summary>
