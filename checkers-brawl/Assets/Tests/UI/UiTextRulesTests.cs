@@ -1,6 +1,5 @@
 using System;
 using NUnit.Framework;
-using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
 using CheckersBrawl.UI;
@@ -8,7 +7,7 @@ using CheckersBrawl.UI;
 namespace CheckersBrawl.Tests
 {
     /// <summary>
-    /// 文案格式化规则与武器/职业中文名的纯逻辑测试（规范 §4.5–§4.7、§4.10）。
+    /// 文案格式化规则与武器中文名、单位标识的纯逻辑测试（规范 §4.5–§4.7、§4.10）。
     /// 全部不碰 GameObject，无头验证台可跑。
     ///
     /// 【文案内容不进测试契约】具体文案字面不做逐条锁定——文案属设计迭代面，
@@ -83,16 +82,8 @@ namespace CheckersBrawl.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void CrewNameByBattleSymbol_MapsExportSymbolsToChinese()
+        public void CrewUnitLabel_UsesTeamAndOrder()
         {
-            var all = CrewRosterCatalog.All;
-            for (int i = 0; i < all.Count; i++)
-            {
-                string name = UiTextRules.CrewNameByBattleSymbol(all[i].BattleSymbol);
-                Assert.AreEqual("单位", name);
-                Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(name));
-            }
-
             string unitLabel = UiTextRules.CrewUnitLabel(0, 2);
             Assert.AreEqual("红方 #2", unitLabel);
             Assert.IsFalse(UiTextRules.ContainsDisallowedEnglish(unitLabel));

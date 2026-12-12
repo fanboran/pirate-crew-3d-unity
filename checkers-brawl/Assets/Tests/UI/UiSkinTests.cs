@@ -40,21 +40,6 @@ namespace CheckersBrawl.Tests.UI
         }
 
         [Test]
-        public void CrewColor_KnownBattleSymbols_NonFallback()
-        {
-            Assert.AreEqual("unit", UiSkin.CrewKey("cabinBoy"));
-            Assert.AreEqual("unit", UiSkin.CrewKey("redCrew"));
-            Assert.AreEqual("unit", UiSkin.CrewKey("__unknown__"));
-
-            Color steel = UiSkin.Rgb(0x8A, 0x97, 0xA8);
-            string[] symbols = { "redCrew", "blueCrew", "gunner", "sniper", "hooker", "arsonist",
-                "skeleton", "redCrewCaptain", "blueCrewCaptain", "cabinBoy", "soldier",
-                "blindCrew", "oldCrew", "rainbowBeard", "skeletonCrew", "bossGuy" };
-            foreach (string symbol in symbols)
-                Assert.AreNotEqual(steel, UiSkin.CrewColor(symbol), "单位符号 {0} 不应落到钢灰兜底色", symbol);
-        }
-
-        [Test]
         public void HintText_MeetsContrastOnWindowFace()
         {
             float ratio = UiSkin.ContrastRatio(UiSkin.HintText, PixelSkin.Theme.Face);

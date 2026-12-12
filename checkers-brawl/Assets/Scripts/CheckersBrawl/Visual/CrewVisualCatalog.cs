@@ -21,7 +21,6 @@ namespace CheckersBrawl.Visual
 
     /// <summary>
     /// 单位视觉调色板与材质角色取色。纯 C# 静态类，无头验证台可断言。
-    /// （职业外观为单一档；战斗符号的 UI 短名映射由 <c>UiSkin.CrewKey</c> 独立承担。）
     /// </summary>
     public static class CrewVisualCatalog
     {

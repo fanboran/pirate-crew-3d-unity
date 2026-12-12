@@ -110,14 +110,6 @@ namespace CheckersBrawl.UI
             return team + " #" + number;
         }
 
-        /// <summary>
-        /// 兼容入口：统一返回中立名称「单位」，不再按早期导出符号映射职业名。
-        /// </summary>
-        public static string CrewNameByBattleSymbol(string battleSymbol)
-        {
-            return "单位";
-        }
-
         /// <summary>单位 id → 显示名；查不到回显 id。</summary>
         public static string CrewNameById(string crewId)
         {
