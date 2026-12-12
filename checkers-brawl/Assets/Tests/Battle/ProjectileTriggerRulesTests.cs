@@ -194,7 +194,7 @@ namespace CheckersBrawl.Battle.Tests
             Assert.AreEqual(0, fuse);
             Assert.IsTrue(ProjectileTriggerRules.ShouldDetonateThisFrame(
                 WeaponCatalog.Get(WeaponId.Mine).Trigger,
-                Ctx(armed: armed, fuse: fuse)));
+                Ctx(fuseArmed: armed, fuseRemaining: fuse)));
         }
     }
 }

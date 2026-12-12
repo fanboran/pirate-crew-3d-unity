@@ -63,7 +63,7 @@ namespace CheckersBrawl.Tests.Battle
         public void BelowWater_ReportsHitWater()
         {
             BattlePhysicsWorld world = FlatWorld(waterY: -1f);
-            var grid = new HeightfieldGrid(4, 4, cellSize: 2f, blockHeight: 0.5f, waterWorldY: -1f);
+            var grid = new HeightfieldGrid(4, 4, blocks: null, blockWorldHeight: 0.5f);
             world.Configure(grid, waterWorldY: -1f, worldWidth: 8f, worldDepth: 8f);
 
             Vector3 half = new Vector3(0.25f, 0.5f, 0.25f);
