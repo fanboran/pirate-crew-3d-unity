@@ -16,16 +16,18 @@ namespace CheckersBrawl.Battle.Tests
     /// </summary>
     public class BattleApiTests
     {
-        [TearDown]
-        public void TearDown()
+        // 复位入口是 internal：测试程序集看不到，走反射（与复位链测试同一写法），无头验证台下同样成立。
+        private static void Reset()
         {
-            BattleApi.ResetStatics();
+            typeof(BattleApi)
+                .GetMethod("ResetStatics", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(null, null);
         }
 
         [Test]
         public void Unbound_QueriesReturnUnboundViewsAndDefaults()
         {
-            BattleApi.ResetStatics();
+            Reset();
 
             Assert.IsFalse(BattleApi.IsBound);
             Assert.IsFalse(BattleApi.IsMatchDecided);
@@ -47,7 +49,7 @@ namespace CheckersBrawl.Battle.Tests
         [Test]
         public void Unbound_ViewsAndCommandsAreInert()
         {
-            BattleApi.ResetStatics();
+            Reset();
 
             BattleUnitView unit = BattleApi.Selection.Unit;
             BattleTeamView team = BattleApi.Team(0);
@@ -74,9 +76,12 @@ namespace CheckersBrawl.Battle.Tests
         [Test]
         public void UnitView_ValueEqualityFollowsSource()
         {
-            var none = new BattleUnitView(null);
+            // 构造器是 internal：拿两个「未绑定」的公开句柄比对（都由空来源构造，应与 default 相等）。
+            BattleUnitView none = BattleApi.Selection.Unit;
+            Assert.IsFalse(none.IsValid);
             Assert.AreEqual(none, default(BattleUnitView));
             Assert.AreEqual(none.GetHashCode(), default(BattleUnitView).GetHashCode());
+            Assert.AreEqual(none, BattleApi.Team(0).UnitAt(0));
         }
 
         [Test]
