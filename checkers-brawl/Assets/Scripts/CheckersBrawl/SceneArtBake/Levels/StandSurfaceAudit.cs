@@ -33,7 +33,7 @@ namespace CheckersBrawl.SceneArtBake
     /// 导入时不开放读写，经 <see cref="MeshUtility.AcquireReadOnlyMeshData"/> 取只读数据。
     ///
     /// 【采样】脚底可达区按 <see cref="ProbeStep"/> 普查；假平顶按 <see cref="EdgeProbeStep"/>
-    /// 普查，并要求相邻四点同高（台缘云瓣的侧面恰好穿过顶高那一线不算平顶）。另把网格顶点
+    /// 普查，并要求周围半米见方同高（成片的平顶才算：台缘云瓣的侧面、瓣顶都不算）。另把网格顶点
     /// 逐个对一遍，不漏采样缝里的尖点。
     ///
     /// 【坐标】全部在关卡世界系：摆位件按 <see cref="BakedPieceEntry"/> 的位置 / 偏航摆到位再取顶面。
@@ -294,17 +294,22 @@ namespace CheckersBrawl.SceneArtBake
                 report.Cells.Add(finding);
             }
 
-            // 顶点逐个对：可达区里高出来的尖点（台缘云瓣探进站面）不靠采样兜。
+            // 顶点逐个对：可达区里高出来的尖顶（台缘云瓣探进站面）不靠采样兜。只记「高」——
+            // 云腹、下垂云絮的顶点就在台面正下方，XZ 落在可达区内，但它们不是任何一点的最高面。
             for (int v = 0; v < surface.Corners.Length; v++)
             {
                 Vector3 vertex = surface.Corners[v];
                 NearestColumn(columns, vertex.x, vertex.z, out Column near, out float distance);
-                if (near == null || distance > FootReach || vertex.y > near.LogicY + CameraFraming.UnitVisualHeight)
+                if (near == null || distance > FootReach || vertex.y <= near.LogicY + ToleranceMeters
+                    || vertex.y > near.LogicY + CameraFraming.UnitVisualHeight)
                     continue;
                 foreach (CellFinding finding in report.Cells)
                 {
-                    if (finding.CellX == near.X && finding.CellY == near.Y)
-                        Absorb(finding, vertex, vertex.y - near.LogicY);
+                    if (finding.CellX == near.X && finding.CellY == near.Y && vertex.y - near.LogicY > finding.WorstRise)
+                    {
+                        finding.WorstRise = vertex.y - near.LogicY;
+                        finding.RiseAt = vertex;
+                    }
                 }
             }
             foreach (CellFinding finding in report.Cells)
@@ -522,20 +527,31 @@ namespace CheckersBrawl.SceneArtBake
             return hit;
         }
 
-        /// <summary>这一点与上下左右四邻的顶面都在同一个高度上（成片，不是云瓣侧面的一线）。</summary>
+        /// <summary>
+        /// 这一点周围半米见方的顶面都在同一个高度上——成片的平顶。只看紧邻四点不够：台缘云瓣
+        /// 是个椭球，瓣顶附近 0.1 m 内也只差几毫米，某个瓣顶碰巧等于另一座台的顶高时会被当成假平顶。
+        /// </summary>
         static bool IsFlatPatch(TopSurface surface, float x, float z, float ceiling, out float top)
         {
             if (!TryTop(surface, x, z, ceiling, out top))
                 return false;
-            for (int i = 0; i < 4; i++)
+            foreach (float step in FlatPatchSteps)
             {
-                float sign = (i & 1) == 0 ? 1f : -1f;
-                float nx = (i & 2) == 0 ? x + sign * EdgeProbeStep : x;
-                float nz = (i & 2) != 0 ? z + sign * EdgeProbeStep : z;
-                if (!TryTop(surface, nx, nz, ceiling, out float near) || Mathf.Abs(near - top) > ToleranceMeters)
+                if (!Level(surface, x + step, z, ceiling, top) || !Level(surface, x - step, z, ceiling, top)
+                    || !Level(surface, x, z + step, ceiling, top) || !Level(surface, x, z - step, ceiling, top)
+                    || !Level(surface, x + step, z + step, ceiling, top) || !Level(surface, x + step, z - step, ceiling, top)
+                    || !Level(surface, x - step, z + step, ceiling, top) || !Level(surface, x - step, z - step, ceiling, top))
                     return false;
             }
             return true;
+        }
+
+        /// <summary>假平顶「成片平整」的检验步长（米）：近一圈 + 半米见方的对角线。</summary>
+        static readonly float[] FlatPatchSteps = { EdgeProbeStep, 0.25f };
+
+        static bool Level(TopSurface surface, float x, float z, float ceiling, float top)
+        {
+            return TryTop(surface, x, z, ceiling, out float near) && Mathf.Abs(near - top) <= ToleranceMeters;
         }
 
         static void NearestColumn(List<Column> columns, float x, float z, out Column nearest, out float distance)
