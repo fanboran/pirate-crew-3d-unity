@@ -148,5 +148,5 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
   连同 `PixelSkinAsset` 的 `windows` 数组一并待清退；新代码禁用。`PressOffset` / `ShadowOffset`
   已随 ×1 终局退役（位移不在贴图里，也不在装配侧）。
 - 旧的逐像素量测图与走查记录保留在 [ui-pixel-ref](../../images/ui-pixel-ref/README.md) 与
-  [交接归档](../../项目/交接/归档/Aseprite观感对齐.md)，只作沿革查证。
+  
 
