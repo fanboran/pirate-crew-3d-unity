@@ -60,8 +60,8 @@ namespace CheckersBrawl.MotifLab
             new Entry(
                 "ink-shanshui",
                 "水墨丹青意境",
-                "宣纸留白与山水云雾",
-                "宣纸淡墨台面 + 有机水墨山崖 + 朱砂方亭 + 统一语言流动云雾"),
+                "Blender斧劈皴奇峰 + 立体体积流云",
+                "宣纸淡墨与青绿丹青皴崖 + 反宇飞檐朱砂观云亭与悬崖迎客松 + 云海同源三层立体体积流云与浮峰"),
             new Entry(
                 "desert-sandsea",
                 "炽沙风蚀台",

@@ -3,10 +3,15 @@ Shader "CheckersBrawl/PixelInkWash"
     Properties
     {
         [Header(Sumie Ink Wash)]
-        _PaperColor ("Rice Paper Lit Color", Color) = (0.93, 0.90, 0.84, 1)
-        _MidInkColor ("Diluted Ink Color", Color) = (0.48, 0.50, 0.52, 1)
-        _DarkInkColor ("Charcoal Brush Color", Color) = (0.14, 0.16, 0.19, 1)
-        _SealAccentColor ("Vermilion Seal Accent", Color) = (0.85, 0.22, 0.16, 1)
+        _PaperColor ("Rice Paper Lit Color", Color) = (0.93, 0.90, 0.83, 1)
+        _MidInkColor ("Diluted Ink Color", Color) = (0.36, 0.45, 0.47, 1)
+        _DarkInkColor ("Charcoal Brush Color", Color) = (0.14, 0.18, 0.21, 1)
+        _QingLvColor ("Mineral Green Tint", Color) = (0.36, 0.55, 0.45, 1)
+        _QingLvBlend ("QingLv Mix", Range(0.0, 1.0)) = 0.0
+        _ToneBias ("Ink Tone Bias", Range(-0.5, 0.5)) = 0.0
+        _MistFadeBottom ("Mist Fade Bottom Y", Float) = -1.6
+        _MistFadeRange ("Mist Fade Range", Float) = 2.6
+        _SealAccentColor ("Vermilion Seal Accent", Color) = (0.80, 0.23, 0.16, 1)
         _SealFactor ("Seal Accent Mix", Range(0.0, 1.0)) = 0.0
 
         [Header(Outline)]
@@ -32,6 +37,11 @@ Shader "CheckersBrawl/PixelInkWash"
             half4 _PaperColor;
             half4 _MidInkColor;
             half4 _DarkInkColor;
+            half4 _QingLvColor;
+            float _QingLvBlend;
+            float _ToneBias;
+            float _MistFadeBottom;
+            float _MistFadeRange;
             half4 _SealAccentColor;
             float _SealFactor;
             half4 _RimLightColor;
@@ -103,33 +113,53 @@ Shader "CheckersBrawl/PixelInkWash"
                 float ndotl = dot(n, lightDir);
 
                 if (_SealFactor > 0.5)
-                    return half4(lerp(_SealAccentColor.rgb * 0.72, _SealAccentColor.rgb, step(0.1, ndotl * shadow)), 1.0);
-
-                // Rice paper flat top lit areas vs vertical axe-cut cunfa brush strokes on cliff walls
-                float washNoise = CloudSeaNoise(ws.xz * 0.55 + ws.y * 0.25);
-                if (n.y > 0.68)
                 {
-                    half3 topCol = (shadow > 0.5)
-                        ? lerp(_PaperColor.rgb, _MidInkColor.rgb, step(0.68, washNoise) * 0.35)
-                        : lerp(_MidInkColor.rgb, _PaperColor.rgb, 0.25);
+                    half3 sealCol = lerp(_SealAccentColor.rgb * 0.72, _SealAccentColor.rgb, step(0.08, ndotl * shadow));
+                    return half4(sealCol, 1.0);
+                }
+
+                // Rice paper flat terrace tops: subtle xuan-paper ink wash pools & clean shadow step
+                float washNoise = CloudSeaNoise(ws.xz * 0.52 + ws.y * 0.22);
+                if (n.y > 0.72)
+                {
+                    half3 paperLit = lerp(_PaperColor.rgb, _MidInkColor.rgb, step(0.72, washNoise) * 0.22);
+                    half3 paperShade = lerp(_PaperColor.rgb, _MidInkColor.rgb, 0.34);
+                    half3 topCol = (shadow > 0.5) ? paperLit : paperShade;
+                    if (_QingLvBlend > 0.05)
+                    {
+                        half3 mossTop = (shadow > 0.5) ? _QingLvColor.rgb : _QingLvColor.rgb * 0.72;
+                        topCol = lerp(topCol, mossTop, _QingLvBlend);
+                    }
                     return half4(topCol, 1.0);
                 }
 
-                // Organic layered mountain ink wash fading softly toward mist-shrouded foothills (no diagonal moire stripes)
-                float mountainWash = CloudSeaNoise(float2(ws.x * 0.55, ws.y * 0.42)) * 0.60
-                                   + CloudSeaNoise(float2(ws.z * 0.65, ws.y * 0.52 + 4.7)) * 0.40;
-                float cliffFade = saturate((ws.y + 1.4) * 0.30);
-                float inkTone = saturate((1.0 - ndotl * 0.45) * 0.50 + mountainWash * 0.50) * cliffFade;
+                // Vertical axe-cut cunfa brush wash + mineral blue-green (QingLv) shoulder tint
+                float verticalBrush = CloudSeaNoise(float2(ws.x * 0.62, ws.y * 0.34)) * 0.58
+                                    + CloudSeaNoise(float2(ws.z * 0.68, ws.y * 0.42 + 4.7)) * 0.42;
+                float mistFade = saturate((ws.y - _MistFadeBottom) / max(0.25, _MistFadeRange));
+                float inkTone = saturate((1.0 - ndotl * 0.48) * 0.48 + verticalBrush * 0.48 + _ToneBias);
                 if (shadow < 0.5)
-                    inkTone = saturate(inkTone + 0.22);
+                    inkTone = saturate(inkTone + 0.20);
+                inkTone *= lerp(0.32, 1.0, mistFade);
 
-                half3 cliffCol = _PaperColor.rgb;
-                if (inkTone > 0.62)
+                // Stepped sumi-e ink bands (no muddy continuous gradients)
+                half3 cliffCol;
+                if (inkTone > 0.68)
                     cliffCol = _DarkInkColor.rgb;
-                else if (inkTone > 0.28)
+                else if (inkTone > 0.42)
                     cliffCol = _MidInkColor.rgb;
+                else if (inkTone > 0.20)
+                    cliffCol = lerp(_PaperColor.rgb, _MidInkColor.rgb, 0.45);
                 else
-                    cliffCol = lerp(_PaperColor.rgb, _MidInkColor.rgb, 0.35);
+                    cliffCol = lerp(_PaperColor.rgb, _MidInkColor.rgb, 0.14);
+
+                // Mineral blue-green (QingLv) wash on mountain shoulders & sunlit upper ridges
+                if (_QingLvBlend > 0.02)
+                {
+                    float qingMask = step(0.35, mistFade) * step(-0.10, ndotl);
+                    half3 qingCol = (shadow > 0.5) ? _QingLvColor.rgb : lerp(_QingLvColor.rgb, _DarkInkColor.rgb, 0.45);
+                    cliffCol = lerp(cliffCol, qingCol, _QingLvBlend * lerp(0.55, 1.0, qingMask));
+                }
 
                 return half4(cliffCol, 1.0);
             }

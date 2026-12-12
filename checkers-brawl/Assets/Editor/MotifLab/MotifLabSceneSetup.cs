@@ -106,8 +106,13 @@ namespace CheckersBrawl.EditorTools
             if (desertModel == null)
                 Debug.LogWarning("[MotifLabSceneSetup] 未找到 Motif_DesertSandsea.fbx，请先导出 Blender 模型。");
 
+            var inkModel = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Art/Models/SceneKit/MotifLab/Motif_InkShanshui.fbx");
+            if (inkModel == null)
+                Debug.LogWarning("[MotifLabSceneSetup] 未找到 Motif_InkShanshui.fbx，请先导出 Blender 模型。");
+
             var host = hostGo.AddComponent<MotifLabHost>();
-            host.Wire(rig, orbit, cam, sun, stageGo.transform, autumnModel, auroraModel, desertModel);
+            host.Wire(rig, orbit, cam, sun, stageGo.transform, autumnModel, auroraModel, desertModel, inkModel);
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
             AssetDatabase.Refresh();
