@@ -185,7 +185,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         }
 
         /// <summary>
-        /// 把 Build Settings 同步成**开发集**（= 发行集 + 仅开发试点场景，见 <see cref="BuildScenes.DevelopmentSet"/>）。
+        /// 把 Build Settings 同步成**开发集**（= 发行集 + 仅开发场景，见 <see cref="BuildScenes.DevelopmentSet"/>）。
         /// 这是给「编辑器里按 Play / 播放器出图」用的列表，保持与装配脚本文档一致。
         /// </summary>
         [MenuItem("CheckersBrawl/Build/同步 Build Settings（开发集）", priority = 210)]
@@ -195,8 +195,8 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         }
 
         /// <summary>
-        /// 把 Build Settings 同步成**发行集**（不含像素化试点场景）。
-        /// 提交发行前的准备动作；之后要跑像素试点出图请再同步回开发集。
+        /// 把 Build Settings 同步成**发行集**（见 <see cref="BuildScenes.ReleaseSet"/>）。
+        /// 提交发行前的准备动作。
         /// </summary>
         [MenuItem("CheckersBrawl/Build/同步 Build Settings（发行集）", priority = 211)]
         public static void MenuSyncBuildSettingsRelease()
