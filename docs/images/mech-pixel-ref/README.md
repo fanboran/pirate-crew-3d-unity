@@ -98,7 +98,7 @@ silver roofs, sharp white cel-shaded specular bands, cool blue hue-shifted shado
 
 ### 机关形体
 - `y2k-heavy-chamfer-case.jpg`：经典机械 Chamfer 的形体口径——深色厚主体 + 亮色宽 45° 切角 + 纯黑夹层
-  + 内凹面板 + 四角沉头螺栓；机械件要有这种厚重感（创始人 2026-11-29 提供）。配套动作口径是红警
+  + 内凹面板 + 四角沉头螺栓；机械件要有这种厚重感（创始人提供）。配套动作口径是红警
   建筑式常规行为（冲压 / 开合碉堡 / 工厂出车），见 [../mech-anim/](../mech-anim/README.md)。
 
 ### 同源笔法
