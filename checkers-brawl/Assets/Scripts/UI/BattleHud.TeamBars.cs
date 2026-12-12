@@ -72,7 +72,7 @@ namespace CheckersBrawl.UI
 
 
         /// <summary>段索引 → 单位（两队各一份）。</summary>
-        readonly Dictionary<int, CrewBase> _crewBySegment = new Dictionary<int, CrewBase>();
+        readonly Dictionary<int, BattleUnitView> _unitBySegment = new Dictionary<int, BattleUnitView>();
 
         /// <summary>双队血条是否接好（段 + pips 全链）。</summary>
         public bool HasTeamBarWiring
@@ -113,36 +113,35 @@ namespace CheckersBrawl.UI
 
         void BuildTeamBars()
         {
-            _crewBySegment.Clear();
+            _unitBySegment.Clear();
 
-            if (battle == null)
+            if (!BattleApi.IsBound)
                 return;
 
-            BuildOneTeamBar(teamBarRed, battle.GetTeam(0), 0);
-            BuildOneTeamBar(teamBarBlue, battle.GetTeam(1), 1);
+            BuildOneTeamBar(teamBarRed, BattleApi.Team(0), 0);
+            BuildOneTeamBar(teamBarBlue, BattleApi.Team(1), 1);
         }
 
-        void BuildOneTeamBar(TeamBarView bar, BattleTeam team, int teamIndex)
+        void BuildOneTeamBar(TeamBarView bar, BattleTeamView team, int teamIndex)
         {
             if (bar == null)
                 return;
 
             int count = 0;
-            if (team != null)
+            if (team.IsBound)
             {
-                var characters = team.Characters;
                 // 分段是装配期按 MaxSegmentsPerTeam 预建的：超编时多出的单位没有段，必须吵醒装配侧。
-                if (characters.Count > MaxSegmentsPerTeam)
-                    Log.Warn("[BattleHud] 队伍人数 " + characters.Count + " 超过血条段数上限 "
+                if (team.UnitCount > MaxSegmentsPerTeam)
+                    Log.Warn("[BattleHud] 队伍人数 " + team.UnitCount + " 超过血条段数上限 "
                              + MaxSegmentsPerTeam + "，多出的单位不会出现在顶栏血条（检查关卡编队或扩段数）。");
-                for (int i = 0; i < characters.Count && count < MaxSegmentsPerTeam; i++)
+                for (int i = 0; i < team.UnitCount && count < MaxSegmentsPerTeam; i++)
                 {
-                    CrewBase crew = characters[i];
-                    if (crew == null)
+                    BattleUnitView crew = team.UnitAt(i);
+                    if (!crew.IsValid)
                         continue;
 
                     int slot = count;
-                    _crewBySegment[SegmentKey(teamIndex, slot)] = crew;
+                    _unitBySegment[SegmentKey(teamIndex, slot)] = crew;
 
                     UnitSegmentView segment = bar.segments != null && slot < bar.segments.Length
                         ? bar.segments[slot]
@@ -264,17 +263,17 @@ namespace CheckersBrawl.UI
         /// 点击血条下的角色方块：**相机跳到对应单位**（发既有 <c>BattleEvents.CameraFocusRequested</c>
         /// 频道，<c>BattleCameraDriver</c> 接管切特写）。
         ///
-        /// 【为什么只对焦、不调 <c>battle.SelectCharacter</c>】选中是瞄准链的状态（本队存活 +
+        /// 【为什么只对焦、不选中该单位】选中是瞄准链的状态（本队存活 +
         /// 行动阶段才有意义）；点敌方或阵亡单位的方块只是"看一眼"，走选中会把对方单位写进
         /// 本队选中状态、污染投掷流程。对焦是无状态的观察动作，两条语义不混。
         /// </summary>
         void OnPipClicked(int teamIndex, int slot)
         {
-            if (!_crewBySegment.TryGetValue(SegmentKey(teamIndex, slot), out CrewBase crew)
-                || crew == null)
+            if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
+                || !crew.IsValid)
                 return;
 
-            EventBus.Publish(BattleEvents.CameraFocusRequested, crew.transform);
+            EventBus.Publish(BattleEvents.CameraFocusRequested, crew.Focus);
 
             TeamBarView bar = teamIndex == 0 ? teamBarRed : teamBarBlue;
             UnitPipView pip = bar != null && bar.pips != null && slot < bar.pips.Length
@@ -287,7 +286,7 @@ namespace CheckersBrawl.UI
         /// <summary>全量刷两队（回合切换时）。</summary>
         void RefreshTeamBars()
         {
-            if (battle == null)
+            if (!BattleApi.IsBound)
                 return;
 
             RefreshOneTeam(teamBarRed, 0);
@@ -301,8 +300,8 @@ namespace CheckersBrawl.UI
 
             for (int slot = 0; slot < MaxSegmentsPerTeam; slot++)
             {
-                if (!_crewBySegment.TryGetValue(SegmentKey(teamIndex, slot), out CrewBase crew)
-                    || crew == null)
+                if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
+                    || !crew.IsValid)
                     continue;
 
                 ApplySegmentHealth(bar, slot, crew.Alive ? crew.Health : 0, crew.MaxHealth);
@@ -320,8 +319,8 @@ namespace CheckersBrawl.UI
 
             for (int slot = 0; slot < MaxSegmentsPerTeam; slot++)
             {
-                if (!_crewBySegment.TryGetValue(SegmentKey(teamIndex, slot), out CrewBase crew)
-                    || crew == null || crew.CrewId != crewId)
+                if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
+                    || !crew.IsValid || crew.CrewId != crewId)
                     continue;
 
                 ApplySegmentHealth(bar, slot, health > 0 ? health : 0, maxHealth);
@@ -352,8 +351,8 @@ namespace CheckersBrawl.UI
 
             for (int slot = 0; slot < MaxSegmentsPerTeam; slot++)
             {
-                if (!_crewBySegment.TryGetValue(SegmentKey(teamIndex, slot), out CrewBase crew)
-                    || crew == null || crew.CrewId != crewId)
+                if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
+                    || !crew.IsValid || crew.CrewId != crewId)
                     continue;
 
                 UnitPipView pip = bar.pips != null && slot < bar.pips.Length ? bar.pips[slot] : null;

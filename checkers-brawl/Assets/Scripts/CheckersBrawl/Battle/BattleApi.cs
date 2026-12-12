@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Core;
+using CheckersBrawl.Data;
+using UnityEngine;
+
+namespace CheckersBrawl.Battle
+{
+    /// <summary>
+    /// 战斗模块的跨模块出口（纯静态外观）：**UI → 玩法** 这一段的唯一查询 / 命令口。
+    ///
+    /// 【架构定位】架构原则「跨模块只走 XxxApi 或事件总线」：战斗 → UI 的通知走
+    /// <see cref="BattleEvents"/>，UI → 战斗的请求走 <see cref="BattleUiBridge"/>，
+    /// 本类补上剩下的一段——界面读战斗状态、发操作钮命令，一律经本类，
+    /// 不再直连 <c>BattleController</c> / <c>TurnManager</c> / <c>BattleInteractionController</c> /
+    /// <c>BattleTeam</c> / <c>CrewBase</c> / <c>BattlePause</c> / <c>BattleLayers</c>。
+    ///
+    /// 【装配注入口】三个战斗对象仍是 <see cref="Bind"/> 显式注入的（场景内序列化接线，
+    /// 不做运行期查找）；未注入时查询返回空句柄 / 默认值、命令返回 false，调用方不必判空。
+    ///
+    /// 【只读句柄】<see cref="BattleUnitView"/> / <see cref="BattleTeamView"/> /
+    /// <see cref="BattleSelectionView"/> / <see cref="BattleAimView"/> 是值类型，内部包着活对象：
+    /// 属性每次现读、不分配，逐帧读到的永远是当前值。
+    ///
+    /// 【静态残留】关闭 Domain Reload 时跨播放存活，由唯一入口 <c>Core/GameEntryPoint</c>
+    /// 调 <see cref="ResetStatics"/> 清空。
+    /// </summary>
+    public static class BattleApi
+    {
+        static BattleController _battle;
+        static TurnManager _turnManager;
+        static BattleInteractionController _interaction;
+
+        /// <summary>
+        /// 注入战斗对象（由持有场景接线的装配持有方在其 Awake 调一次）。
+        /// </summary>
+        public static void Bind(
+            BattleController battle, TurnManager turnManager, BattleInteractionController interaction)
+        {
+            _battle = battle;
+            _turnManager = turnManager;
+            _interaction = interaction;
+        }
+
+        /// <summary>撤出注入（注入方销毁时调；只撤自己注入的那一组，别把后继者的接线拆掉）。</summary>
+        public static void Unbind(
+            BattleController battle, TurnManager turnManager, BattleInteractionController interaction)
+        {
+            if (_battle == battle && _turnManager == turnManager && _interaction == interaction)
+                ResetStatics();
+        }
+
+        /// <summary>
+        /// 句柄有效：只判托管引用，不走 Unity 的 <c>== null</c>（那条路在无头验证台必抛 ECall，
+        /// 门面的降级口径就没法无头断言）。单位与战斗对象在整个战斗场景生命周期内不被销毁，
+        /// 注入方与读取方同随场景卸载，进入播放 / 再次注入时静态引用清空——两者口径一致。
+        /// </summary>
+        internal static bool Exists(UnityEngine.Object target)
+        {
+            return !ReferenceEquals(target, null);
+        }
+
+        /// <summary>
+        /// 关闭 Domain Reload 时静态引用跨播放存活，进入播放前强制清空
+        /// （由唯一入口 <c>Core/GameEntryPoint</c> 调度；序号接在 BattleUiBridge.ResetStatics 之后）。
+        /// </summary>
+        [GameBootstrap(GameBootstrapPhase.ResetStatics, order: 34)]
+        internal static void ResetStatics()
+        {
+            _battle = null;
+            _turnManager = null;
+            _interaction = null;
+        }
+
+        // ------------------------------------------------------------------
+        // 对局 / 回合
+        // ------------------------------------------------------------------
+
+        /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
+        public static bool IsBound => Exists(_battle);
+
+        /// <summary>对局是否已分出胜负（回合管理器与战斗控制器都接上才算）。</summary>
+        public static bool IsMatchDecided => Exists(_turnManager) && Exists(_battle) && _battle.IsMatchOver;
+
+        /// <summary>当前行动方；回合尚未开始时 <see cref="BattleTeamView.IsBound"/> 为 false。</summary>
+        public static BattleTeamView CurrentTeam => new BattleTeamView(Exists(_turnManager) ? _turnManager.CurrentTeam : null);
+
+        /// <summary>按队伍索引取队伍（0 = 红，1 = 蓝）；未注入时返回未绑定句柄。</summary>
+        public static BattleTeamView Team(int teamIndex)
+        {
+            return new BattleTeamView(Exists(_battle) ? _battle.GetTeam(teamIndex) : null);
+        }
+
+        // ------------------------------------------------------------------
+        // 选中与操作 / 瞄准读数
+        // ------------------------------------------------------------------
+
+        /// <summary>当前选中与交互两态。</summary>
+        public static BattleSelectionView Selection => new BattleSelectionView(_interaction);
+
+        /// <summary>当前瞄准读数（操作中逐帧刷新）。</summary>
+        public static BattleAimView Aim => new BattleAimView(_interaction);
+
+        // ------------------------------------------------------------------
+        // 操作钮命令（HUD 的武器格 / 跳跃 / 结束回合 / 发射 / 取消）
+        // ------------------------------------------------------------------
+
+        /// <summary>选中武器格（进入武器操作）；未注入返回 false。</summary>
+        public static bool SelectWeapon(int weaponId)
+        {
+            return Exists(_interaction) && _interaction.SelectWeapon((WeaponId)weaponId);
+        }
+
+        /// <summary>进入「抛自己」操作。</summary>
+        public static void SelectThrowSelf()
+        {
+            if (Exists(_interaction))
+                _interaction.SelectThrowSelf();
+        }
+
+        /// <summary>直接结束本回合。</summary>
+        public static void EndGo()
+        {
+            if (Exists(_interaction))
+                _interaction.EndGo();
+        }
+
+        /// <summary>确认当前操作（发射）。</summary>
+        public static void ConfirmOperation()
+        {
+            if (Exists(_interaction))
+                _interaction.ConfirmOperationFromUi();
+        }
+
+        /// <summary>取消当前操作（回到浏览态）。</summary>
+        public static void CancelOperation()
+        {
+            if (Exists(_interaction))
+                _interaction.CancelOperation();
+        }
+
+        // ------------------------------------------------------------------
+        // 暂停状态位（转发 BattlePause）
+        // ------------------------------------------------------------------
+
+        /// <summary>战斗是否处于暂停（timeScale=0 + 状态位）。</summary>
+        public static bool IsPaused => BattlePause.IsPaused;
+
+        /// <summary>进入暂停。</summary>
+        public static void Pause()
+        {
+            BattlePause.Pause();
+        }
+
+        /// <summary>解除暂停。</summary>
+        public static void Resume()
+        {
+            BattlePause.Resume();
+        }
+
+        /// <summary>无条件解除暂停（离场兜底：暂停态不许带出战斗场景）。</summary>
+        public static void ForceResume()
+        {
+            BattlePause.ForceResume();
+        }
+
+        // ------------------------------------------------------------------
+        // 小地图
+        // ------------------------------------------------------------------
+
+        /// <summary>小地图相机只渲的关卡陈设层号（<see cref="BattleLayers.MinimapWorld"/>）。</summary>
+        public const int MinimapWorldLayer = BattleLayers.MinimapWorld;
+
+        /// <summary>
+        /// 收集若干根节点子树下的全部单位（含未激活；同一单位只收一次，保持场景层级顺序）。
+        /// 结果追加进 <paramref name="into"/>。
+        /// </summary>
+        public static void CollectCrewsUnder(IReadOnlyList<Transform> roots, List<BattleUnitView> into)
+        {
+            if (roots == null || into == null)
+                return;
+
+            for (int i = 0; i < roots.Count; i++)
+            {
+                Transform root = roots[i];
+                if (root == null)
+                    continue;
+
+                CrewBase[] children = root.GetComponentsInChildren<CrewBase>(includeInactive: true);
+                for (int c = 0; c < children.Length; c++)
+                {
+                    var unit = new BattleUnitView(children[c]);
+                    if (unit.IsValid && !into.Contains(unit))
+                        into.Add(unit);
+                }
+            }
+        }
+    }
+
+    /// <summary>一个战斗单位的只读句柄（属性现读；<see cref="IsValid"/> 为 false 时各属性取默认值）。</summary>
+    public readonly struct BattleUnitView : IEquatable<BattleUnitView>
+    {
+        internal readonly CrewBase Source;
+
+        internal BattleUnitView(CrewBase source)
+        {
+            Source = source;
+        }
+
+        /// <summary>句柄指向一个存活的对象。</summary>
+        public bool IsValid => BattleApi.Exists(Source);
+
+        /// <summary>角色 id。</summary>
+        public int CrewId => BattleApi.Exists(Source) ? Source.CrewId : -1;
+
+        /// <summary>所属队伍索引（0 = 红，1 = 蓝）。</summary>
+        public int TeamIndex => BattleApi.Exists(Source) ? Source.TeamIndex : 0;
+
+        /// <summary>当前生命值。</summary>
+        public int Health => BattleApi.Exists(Source) ? Source.Health : 0;
+
+        /// <summary>最大生命值。</summary>
+        public int MaxHealth => BattleApi.Exists(Source) ? Source.MaxHealth : 0;
+
+        /// <summary>是否存活。</summary>
+        public bool Alive => BattleApi.Exists(Source) && Source.Alive;
+
+        /// <summary>世界坐标。</summary>
+        public Vector3 Position => BattleApi.Exists(Source) ? TransformOf(Source).position : Vector3.zero;
+
+        /// <summary>世界变换（相机对焦等只认 UnityEngine 类型的通道用）。</summary>
+        public Transform Focus => BattleApi.Exists(Source) ? TransformOf(Source) : null;
+
+        /// <summary>当前能否「抛自己」。</summary>
+        public bool CanThrow => BattleApi.Exists(Source) && Source.CurrentAction.CanThrow;
+
+        // transform 取用单独成方法：无头验证台在「方法体里含 ECall 调用」时连 JIT 都过不去
+        //（整条方法抛 SecurityException），隔离后只在本方法被真正调用时才会碰到。
+        static Transform TransformOf(CrewBase crew)
+        {
+            return crew.transform;
+        }
+
+        /// <summary>该武器是否在库存里。</summary>
+        public bool OwnsWeapon(int weaponId)
+        {
+            return BattleApi.Exists(Source) && Source.Inventory != null && Source.Inventory.Contains((WeaponId)weaponId);
+        }
+
+        /// <summary>当前装备的武器 id（未装备返回 false）。</summary>
+        public bool TryGetEquippedWeapon(out int weaponId)
+        {
+            weaponId = -1;
+            if (Source == null || Source.Inventory == null)
+                return false;
+
+            bool equipped = Source.Inventory.TryGetEquipped(out WeaponId id);
+            weaponId = (int)id;
+            return equipped;
+        }
+
+        /// <summary>该武器占用的第一个库存槽位（没有返回 false）。</summary>
+        public bool TryGetWeaponSlot(int weaponId, out BattleWeaponSlotView slot)
+        {
+            slot = default;
+            if (Source == null || Source.Inventory == null)
+                return false;
+
+            int index = Source.Inventory.FirstIndexOf((WeaponId)weaponId);
+            if (index < 0)
+                return false;
+
+            slot = new BattleWeaponSlotView(index, Source.Inventory.IsInfiniteAt(index),
+                Source.Inventory.UsesRemainingAt(index));
+            return true;
+        }
+
+        public bool Equals(BattleUnitView other)
+        {
+            return ReferenceEquals(Source, other.Source);
+        }
+
+        public override bool Equals(object obj)
+        {
+            return obj is BattleUnitView other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            return BattleApi.Exists(Source) ? Source.GetInstanceID() : 0;
+        }
+    }
+
+    /// <summary>单位库存里的一个武器槽（只读快照）。</summary>
+    public readonly struct BattleWeaponSlotView
+    {
+        internal BattleWeaponSlotView(int index, bool infinite, int usesRemaining)
+        {
+            Index = index;
+            Infinite = infinite;
+            UsesRemaining = usesRemaining;
+        }
+
+        /// <summary>槽位下标。</summary>
+        public int Index { get; }
+
+        /// <summary>无限武器。</summary>
+        public bool Infinite { get; }
+
+        /// <summary>剩余可用次数（无限武器为 <see cref="int.MaxValue"/>）。</summary>
+        public int UsesRemaining { get; }
+    }
+
+    /// <summary>一支队伍的只读句柄（属性现读）。</summary>
+    public readonly struct BattleTeamView
+    {
+        internal readonly BattleTeam Source;
+
+        internal BattleTeamView(BattleTeam source)
+        {
+            Source = source;
+        }
+
+        /// <summary>句柄指向一支队伍（回合未开始 / 未注入时为 false）。</summary>
+        public bool IsBound => Source != null;
+
+        /// <summary>队伍索引（0 = 红，1 = 蓝）。</summary>
+        public int TeamIndex => Source != null ? Source.TeamIndex : 0;
+
+        /// <summary>是否由 AI 控制（界面只对人类队弹操作菜单）。</summary>
+        public bool AiControlled => Source != null && Source.AiControlled;
+
+        /// <summary>队员数。</summary>
+        public int UnitCount => Source != null ? Source.Characters.Count : 0;
+
+        /// <summary>按编队顺序取队员；越界或空位返回无效句柄。</summary>
+        public BattleUnitView UnitAt(int index)
+        {
+            IReadOnlyList<CrewBase> characters = Source != null ? Source.Characters : null;
+            return characters != null && index >= 0 && index < characters.Count
+                ? new BattleUnitView(characters[index])
+                : default;
+        }
+
+        /// <summary>单位在编队里的下标；不在本队返回 -1。</summary>
+        public int IndexOf(BattleUnitView unit)
+        {
+            return Source != null ? Source.IndexOf(unit.Source) : -1;
+        }
+    }
+
+    /// <summary>当前选中与交互两态的只读句柄（属性现读）。</summary>
+    public readonly struct BattleSelectionView
+    {
+        internal readonly BattleInteractionController Source;
+
+        internal BattleSelectionView(BattleInteractionController source)
+        {
+            Source = source;
+        }
+
+        /// <summary>交互控制器已注入。</summary>
+        public bool IsBound => BattleApi.Exists(Source);
+
+        /// <summary>有选中单位且处于浏览态（操作菜单该弹出）。</summary>
+        public bool IsSelectedIdle => BattleApi.Exists(Source) && Source.State == InteractionState.SelectedIdle;
+
+        /// <summary>操作中（瞄准 / 参数读数该刷新）。</summary>
+        public bool IsOperationActive => BattleApi.Exists(Source) && Source.IsOperationActive;
+
+        /// <summary>有选中单位。</summary>
+        public bool HasUnit => BattleApi.Exists(Source) && Source.SelectedCharacter != null;
+
+        /// <summary>选中单位（无选中 = 无效句柄）。</summary>
+        public BattleUnitView Unit => new BattleUnitView(BattleApi.Exists(Source) ? Source.SelectedCharacter : null);
+    }
+
+    /// <summary>瞄准读数的只读句柄（属性现读；未注入时全为默认值）。</summary>
+    public readonly struct BattleAimView
+    {
+        internal readonly BattleInteractionController Source;
+
+        internal BattleAimView(BattleInteractionController source)
+        {
+            Source = source;
+        }
+
+        /// <summary>瞄准点水平距离（米）。</summary>
+        public float HorizontalDistance => BattleApi.Exists(Source) ? Source.AimHorizontalDistance : 0f;
+
+        /// <summary>瞄准点相对高差（米）。</summary>
+        public float HeightDelta => BattleApi.Exists(Source) ? Source.AimHeightDelta : 0f;
+
+        /// <summary>瞄准点被夹到射程边界。</summary>
+        public bool TargetClamped => BattleApi.Exists(Source) && Source.AimTargetClamped;
+
+        /// <summary>弹道中途被遮挡。</summary>
+        public bool PathObstructed => BattleApi.Exists(Source) && Source.AimPathObstructed;
+
+        /// <summary>预计落点是水面。</summary>
+        public bool ImpactIsWater => BattleApi.Exists(Source) && Source.AimImpactHit.Kind == BallisticHitKind.Water;
+
+        /// <summary>当前角度 / 力度参数（角度·力度模式的读数来源）。</summary>
+        public ThrowParams Params => BattleApi.Exists(Source) ? Source.CurrentParams : default;
+    }
+}

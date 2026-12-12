@@ -46,6 +46,7 @@ namespace CheckersBrawl.Tests
                 "CheckersBrawl.Campaign.CampaignApi.ResetStatics",
                 "CheckersBrawl.CrewManagement.CrewManagementApi.ResetStatics",
                 "CheckersBrawl.Battle.BattlePause.ResetStatics",
+                "CheckersBrawl.Battle.BattleApi.ResetStatics",
                 // Initialize：服务创建 / 事件订阅 / 命令行工具装配
                 "CheckersBrawl.Audio.AudioService.Install",
                 "CheckersBrawl.Campaign.CampaignApi.Install",
