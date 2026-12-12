@@ -60,12 +60,13 @@ namespace CheckersBrawl.Data
             /// <summary>角色 AABB 半高（【提案/待定】）。</summary>
             public const float CharHalfHeight = 8f;
 
-            // ---- 标准炸弹口径（占位数值）----
-            // 全部 WeaponId 共用的标准小炸弹：爆炸尺寸与爆心伤害。消费方是
-            // Combat/StandardBombRules（唯一入口），武器重做定稿后只改这里。
-            /// <summary>标准炸弹爆炸尺寸参数：radius = size/2 + ExplosionRadiusPadding。
-            /// 【已裁决：当前维持占位大覆盖档（尺寸 100→半径 70px），武器重做定稿时再裁】。</summary>
-            public const float StandardBombExplosionSize = 100f;
+        // ---- 标准炸弹口径 ----
+        // 全部 WeaponId 共用的标准小炸弹：爆炸尺寸与爆心伤害。消费方是
+        // Combat/StandardBombRules（唯一入口），武器重做定稿后只改这里。
+        /// <summary>标准炸弹爆炸尺寸参数：radius = size/2 + ExplosionRadiusPadding。
+        /// 【提案/待定】取值使半径恰为一格（32px = 2 m）：小炸弹的杀伤圈以格为量级，
+        /// 爆心所在格及相邻半格内受击，不越过邻格中线太深。</summary>
+        public const float StandardBombExplosionSize = 24f;
 
             /// <summary>标准炸弹爆心最大伤害（满血 100 的两发线）。
             /// 【已裁决：当前维持占位档；伤害 50 有逆向 §5.2 樱桃系基准背书，武器重做定稿时再裁】。</summary>

@@ -147,26 +147,17 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
-        public void ResolveExplosionParams_UsesWeaponCatalogValuesWhenDefined()
+        public void ResolveExplosionParams_EveryWeaponUsesStandardBomb_NotCatalogAnchor()
         {
-            WeaponStats dynamite = WeaponCatalog.Get(WeaponId.Dynamite);
-            ProjectileTriggerRules.ResolveExplosionParams(dynamite, out float size, out float dmg);
-            Assert.AreEqual(dynamite.ExplosionSize, size, 1e-4f);
-            Assert.AreEqual(dynamite.ExplosionMaxDamage, dmg, 1e-4f);
-
-            WeaponStats cherry = WeaponCatalog.Get(WeaponId.CherryBomb);
-            ProjectileTriggerRules.ResolveExplosionParams(cherry, out float cSize, out float cDmg);
-            Assert.AreEqual(cherry.ExplosionSize, cSize, 1e-4f);
-            Assert.AreEqual(cherry.ExplosionMaxDamage, cDmg, 1e-4f);
-        }
-
-        [Test]
-        public void ResolveExplosionParams_FallsBackToStandardBombWhenWeaponHasNoExplosion()
-        {
-            WeaponStats crate = WeaponCatalog.Get(WeaponId.WoodenCrate);
-            ProjectileTriggerRules.ResolveExplosionParams(crate, out float size, out float dmg);
-            Assert.AreEqual(StandardBombRules.ExplosionSize, size, 1e-4f);
-            Assert.AreEqual(StandardBombRules.ExplosionMaxDamage, dmg, 1e-4f);
+            // 数值表的原作爆炸列（炸药 250、地雷 250 等）只是数据锚：实弹结算必须与
+            // 预览杀伤圈、震屏衰减同读标准炸弹，否则实弹命中圈是预览圈的两倍。
+            for (int i = 0; i < WeaponCatalog.All.Count; i++)
+            {
+                WeaponStats stats = WeaponCatalog.All[i];
+                ProjectileTriggerRules.ResolveExplosionParams(stats, out float size, out float dmg);
+                Assert.AreEqual(StandardBombRules.ExplosionSize, size, 1e-4f, stats.Id.ToString());
+                Assert.AreEqual(StandardBombRules.ExplosionMaxDamage, dmg, 1e-4f, stats.Id.ToString());
+            }
         }
 
         [Test]

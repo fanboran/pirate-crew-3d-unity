@@ -10,8 +10,8 @@ namespace CheckersBrawl.Battle
     /// <c>tanθ = (v² ± √(v⁴ − g(g·d² + 2h·v²))) / (g·d)</c>，
     /// 取减号 = 低伸弧（同一点两解时选手感更直接的平抛）。
     ///
-    /// 【超距】判别式为负 = 该速度打不到。调用方用 <see cref="ClampToReachable"/> 沿
-    /// 起点→落点线段二分出最远可达点，HUD 据此把准星变红；不会出现「点了却原地不动」。
+    /// 【超距】判别式为负 = 该速度打不到。调用方用 <see cref="ClampToReachable"/> 在目标高度平面上
+    /// 沿同方向二分出最远可达点（射程随高度差缩放），HUD 据此把准星变红；不会出现「点了却原地不动」。
     ///
     /// 【与拖拽模式的关系】本类只服务落点模式；拖拽模式仍走
     /// <see cref="StandardThrowRules.Advance"/> 的三参数。两种模式最后都汇到同一个
@@ -61,7 +61,12 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 沿起点→落点线段找最远可达点（超距时的兜底）。可达则原样返回，<paramref name="clamped"/>=false。
+        /// 超距兜底：在**目标所在高度平面**上、沿起点→目标的水平方向找最远可解点。
+        /// 可达则原样返回，<paramref name="clamped"/>=false。
+        ///
+        /// 【为什么按高度平面而不是沿连线找】射程随起落点高度差变化（目标越高越近、越低越远）。
+        /// 若沿起点→目标的连线二分，光标离得越远连线越平，夹出的边界点高度越趋近起点高度，
+        /// 高处与低处的射程会被夹成几乎同一个值。固定在目标高度上搜索，边界才是该高度的真实射程。
         /// </summary>
         public static Vector3 ClampToReachable(
             Vector3 origin, Vector3 target, float speed, float gravityY, out bool clamped)
@@ -73,21 +78,41 @@ namespace CheckersBrawl.Battle
             }
 
             clamped = true;
+            float gravity = Mathf.Max(1e-4f, -gravityY);
             Vector3 delta = target - origin;
+            float horizontal = new Vector2(delta.x, delta.z).magnitude;
+
+            // 判别式 v⁴ − g(g·d² + 2h·v²) ≥ 0 对水平距离 d 的上界：d ≤ (v/g)·√(v² − 2g·h)。
+            float lift = speed * speed - 2f * gravity * delta.y;
+            if (horizontal < 1e-4f || lift <= 0f)
+            {
+                // 正上方/正下方，或目标高出弧顶：该高度上没有可解的水平落点，
+                // 退到竖直方向的可达极限（上升不超过 v²/2g）。
+                float maxRise = speed * speed / (2f * gravity);
+                return origin + Vector3.up * Mathf.Clamp(delta.y, -maxRise, maxRise);
+            }
+
+            // 解析上界留一点余量后二分：上界处判别式恰为 0，浮点误差可能判成不可解。
             float low = 0f;
-            float high = 1f;
-            // 24 次二分：1 像素级精度绰绰有余，纯浮点、无分配。
+            float high = speed / gravity * Mathf.Sqrt(lift) * 1.001f;
             for (int i = 0; i < 24; i++)
             {
                 float mid = (low + high) * 0.5f;
-                if (TrySolveVelocity(origin, origin + delta * mid, speed, gravityY, out _))
+                if (TrySolveVelocity(origin, PointOnTargetHeight(origin, delta, horizontal, mid), speed, gravityY, out _))
                     low = mid;
                 else
                     high = mid;
             }
 
-            // low 可能仍是 0（连最小距离都解不出）：给一个安全的近点，调用方据 clamped 提示。
-            return origin + delta * Mathf.Max(low, 0.02f);
+            return PointOnTargetHeight(origin, delta, horizontal, low);
+        }
+
+        /// <summary>沿起点→目标的水平方向走出 <paramref name="distance"/>、高度取目标高度的点。</summary>
+        static Vector3 PointOnTargetHeight(Vector3 origin, Vector3 delta, float horizontal, float distance)
+        {
+            return origin
+                   + new Vector3(delta.x, 0f, delta.z) * (distance / horizontal)
+                   + Vector3.up * delta.y;
         }
 
         /// <summary>

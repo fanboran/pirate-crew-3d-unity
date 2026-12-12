@@ -28,7 +28,7 @@ namespace CheckersBrawl.Combat
         /// <summary>重量：与角色自重同档（有重力、PhysX 质量即此值）。</summary>
         public const float Weight = CrewCatalog.Weight;
 
-        /// <summary>爆炸尺寸参数（<c>radius = size/2 + padding</c>，取保底档 100）。</summary>
+        /// <summary>爆炸尺寸参数（<c>radius = size/2 + padding</c>，px）。半径换算见 <see cref="ExplosionResolver.Radius"/>。</summary>
         public static float ExplosionSize => BalanceConfig.Defaults.StandardBombExplosionSize;
 
         /// <summary>爆心最大伤害（取保底档 50）。</summary>

@@ -42,10 +42,10 @@ namespace CheckersBrawl.Data
         /// <summary>引爆 / 触发条件。</summary>
         public readonly WeaponTrigger Trigger;
 
-        /// <summary>爆炸范围大小（0 = 原表为「—」，无爆炸）。</summary>
+        /// <summary>原作表的爆炸范围大小（0 = 原表为「—」，无爆炸）。仅作数据锚保留，运行时爆炸口径见 StandardBombRules。</summary>
         public readonly float ExplosionSize;
 
-        /// <summary>爆炸中心最大伤害（0 = 无爆炸）。</summary>
+        /// <summary>原作表的爆炸中心最大伤害（0 = 无爆炸）。仅作数据锚保留，运行时爆炸口径见 StandardBombRules。</summary>
         public readonly float ExplosionMaxDamage;
 
         /// <summary>true = 限本回合；false = 跨回合常驻。</summary>

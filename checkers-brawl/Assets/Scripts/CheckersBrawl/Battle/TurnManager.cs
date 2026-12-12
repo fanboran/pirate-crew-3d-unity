@@ -199,9 +199,8 @@ namespace CheckersBrawl.Battle
                     allyPos.Add(c.transform.position);
             }
 
-            WeaponStats stats = WeaponCatalog.Get(chosenWeapon);
-            float expSize = stats.ExplosionSize > 0f ? stats.ExplosionSize : StandardBombRules.ExplosionSize;
-            float blastRadiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(expSize));
+            // 杀伤圈与实弹结算同源（数值表的原作爆炸列只是数据锚）。
+            float blastRadiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(StandardBombRules.ExplosionSize));
 
             if (!BattleAiRules.TryPlanThrow(
                 shooter.transform.position,
