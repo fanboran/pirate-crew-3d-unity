@@ -131,8 +131,11 @@ Shader "CheckersBrawl/PixelCrystal"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
             {
@@ -148,6 +151,7 @@ Shader "CheckersBrawl/PixelCrystal"
                 float3 positionOS  : TEXCOORD0;
                 float3 normalOS    : TEXCOORD1;
                 float4 color       : TEXCOORD2;
+                float3 positionWS  : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -161,7 +165,8 @@ Shader "CheckersBrawl/PixelCrystal"
                 output.positionOS = input.positionOS.xyz;
                 output.normalOS = input.normalOS;
                 output.color = input.color;
-                output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionHCS = TransformWorldToHClip(output.positionWS);
                 return output;
             }
 
@@ -490,7 +495,9 @@ Shader "CheckersBrawl/PixelCrystal"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
                 float3 N = normalize(input.normalOS);
-                float3 V = normalize(_ModelView.xyz);
+                // 实时世界视线与物体空间视线：360° 旋转镜头时触发真实表面高光、内部折射回弹与色散火彩。
+                float3 VwRealtime = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                float3 V = normalize(TransformWorldToObjectDir(VwRealtime));
                 float3 L = normalize(_ModelKey.xyz);
                 float3 L2 = normalize(_ModelFill.xyz);
                 float3 H = normalize(L + V);
@@ -517,45 +524,39 @@ Shader "CheckersBrawl/PixelCrystal"
                 float spec = pow(max(dot(N, H), 0.0), 28.0);
                 float spec2 = pow(max(dot(N, H2), 0.0), 24.0);
 
-                // 大板专用表面宝石光照：不做整块内部折射（2 m 厚度会把环境采样拉爆），
-                // 每个平面晶面按世界法线吃主光/补光/轮廓光；台面单独走抛光渐变。
+                // 大板专用表面宝石光照：吃 URP 真实主光阴影 + 视角动态扫光 + 单步视差内部虚拟晶面 +
+                // 倒角边缘火彩 + 底缘来自下方金币海的暖金反光回弹。
                 if (_SlabMode > 0.5)
                 {
                     float3 Nw = normalize(TransformObjectToWorldNormal(N));
-                    float3 Vw = normalize(TransformObjectToWorldDir(V));
-                    // 台面渐变/侧壁压暗用**物体局部坐标**：多块宝石平台共用同一材质时，
-                    // 每块板都以自己的台面中心为原点，不会因为世界位置不同而花掉。
+                    float3 Vw = VwRealtime;
                     float3 pls = input.positionOS;
-                    // 大板的主光/补光固定在**世界空间**：FBX 物体可能带轴转换旋转，
-                    // 用物体空间光向量会把左右主光打反。
-                    float3 Lw = normalize(float3(-0.55, 0.62, 0.56));
+
+                    // 优先采用 URP 主光方向，与全场阴影投影一致。
+                    Light mainLight = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                    float3 Lw = normalize(mainLight.direction);
                     float3 L2w = normalize(float3(0.55, 0.35, 0.60));
                     float3 Hw = normalize(Lw + Vw);
                     float3 H2w = normalize(L2w + Vw);
 
                     float table = smoothstep(0.86, 0.98, Nw.y);
-                    // 逐面法线抖动：同一条腰围/倒角带上的几何面是共面的，
-                    // 不抖的话整条边会是一条均匀的“瓷砖”。只抖着色法线，
-                    // 轮廓和台面保持不动。
                     float3 T = normalize(cross(Nw, float3(0.0, 1.0, 0.0)) + 1e-4);
                     float3 B = cross(Nw, T);
                     float j1 = hash11(seed * 17.1) - 0.5;
                     float j2 = hash11(seed * 29.3) - 0.5;
-                    // 沿切向/面内法向各抖 ±0.35：相邻腰围面才会一半受光、一半背光。
                     float3 Ns = normalize(Nw + (T * j1 + B * j2) * 0.70 * (1.0 - table));
                     float facetSeed = hash11(seed * 13.7);
                     float lit = saturate(dot(Ns, Lw) + (facetSeed - 0.5) * 0.04);
                     float fill = saturate(dot(Ns, L2w));
                     half3 baseSlab = SlabRamp(band5(lit));
-                    // 补光只抬最暗的面，保留主光的五档对比。
                     baseSlab = lerp(baseSlab, lerp(_MidColor.rgb, _BrightColor.rgb, 0.55),
                                     fill * (1.0 - lit) * 0.18);
 
-                    // 硬阈值镜面：像素风亮面，只有少数晶面闪白。
+                    // 硬阈值镜面：随实时视角与主光触发晶面闪白。
                     float specK = pow(saturate(dot(Ns, Hw)), 42.0);
                     float specF = pow(saturate(dot(Ns, H2w)), 26.0);
-                    float glint = saturate(smoothstep(0.28, 0.52, specK)
-                                           + 0.12 * smoothstep(0.34, 0.60, specF));
+                    float glint = saturate(smoothstep(0.26, 0.50, specK)
+                                           + 0.14 * smoothstep(0.32, 0.58, specF));
                     baseSlab = lerp(baseSlab, _CreamColor.rgb, glint * 0.88);
 
                     // 环境反射带：反射向量落到水平亮带 → 玻璃反光。
@@ -569,41 +570,59 @@ Shader "CheckersBrawl/PixelCrystal"
                     half3 env = lerp(_DeepColor.rgb, _CreamColor.rgb, envBand);
                     env = lerp(env, _BrightColor.rgb, envLow * 0.45);
                     env *= 0.72 + 0.38 * azim;
-                    float fres = pow(1.0 - saturate(dot(Ns, Vw)), 2.6);
-                    baseSlab = lerp(baseSlab, env, 0.12 + 0.40 * fres);
+                    float fresSlab = pow(1.0 - saturate(dot(Ns, Vw)), 2.6);
+                    baseSlab = lerp(baseSlab, env, 0.12 + 0.40 * fresSlab);
 
-                    // 背光轮廓：从相机反方向打一条固定轮廓光，只提掠射边。
-                    float3 Lrw = normalize(float3(-0.25, 0.45, -0.85));
+                    // 背光轮廓：从相机反方向提掠射边。
+                    float3 Lrw = normalize(-Vw * 0.65 + float3(0.0, 0.55, 0.0));
                     float rim = pow(1.0 - saturate(dot(Ns, Vw)), 3.0)
-                                * saturate(dot(Ns, Lrw) + 0.20);
+                                * saturate(dot(Ns, Lrw) + 0.25);
                     baseSlab = lerp(baseSlab, _HotColor.rgb, rim * 0.42);
 
-                    // 台面：一整块纯平抛光面，沿主光方向渐变 + 斜向柔光带。
+                    // 台面：本体色渐变 + 单步视差内部虚拟晶面反射层 + 相机视角动态扫光亮带。
                     float2 lxz = normalize(Lw.xz + 1e-4);
                     float sweep = saturate(dot(pls.xz, lxz) * 0.055 + 0.50);
-                    // 台面是宝石本体色，不是白板：中蓝→亮蓝，只有柔光带才提到米白。
                     half3 tableCol = lerp(_MidColor.rgb, _BrightColor.rgb, sweep);
 
-                    // 台面只保留材质本身的柔光反射，不加任何边圈/分格/色散线。
-                    float2 sheenDir = normalize(float2(-0.72, 0.70));
-                    float sheen = exp(-pow((dot(pls.xz, sheenDir) - 2.2) / 3.2, 2.0));
-                    float sheenCore = exp(-pow((dot(pls.xz, sheenDir) - 2.2) / 1.6, 2.0));
-                    tableCol = lerp(tableCol, _CreamColor.rgb, sheen * 0.20);
-                    tableCol = lerp(tableCol, _CreamColor.rgb, sheenCore * 0.10);
+                    // 单步视差内部虚拟晶面层：沿折射视线在台面下方投射晶面纵深纹理。
+                    float3 refr = refract(-Vw, float3(0.0, 1.0, 0.0), 1.0 / max(_Ior, 1.01));
+                    float2 innerPos = pls.xz + refr.xz * (_SlabThickness * 0.55);
+                    float2 cellA = floor(innerPos * 0.62);
+                    float2 cellB = floor((innerPos + float2(innerPos.y * 0.45, -innerPos.x * 0.45)) * 0.48);
+                    float innerFacet = hash11(dot(cellA, float2(19.3, 47.1)) + dot(cellB, float2(11.7, 29.9)));
+                    float innerBand = step(0.58, innerFacet);
+                    float innerDeep = step(innerFacet, 0.26);
+                    tableCol = lerp(tableCol, _HotColor.rgb, innerBand * 0.16);
+                    tableCol = lerp(tableCol, _DeepColor.rgb, innerDeep * 0.18);
+
+                    // 视角动态扫光亮带：随相机方位角实时滑过抛光台面。
+                    float2 sheenDir = normalize(Lw.xz + Vw.xz + 1e-4);
+                    float sheenPos = dot(pls.xz, sheenDir) - dot(Vw.xz, sheenDir) * 1.4;
+                    float sheen = exp(-pow(sheenPos / 3.0, 2.0));
+                    float sheenCore = exp(-pow(sheenPos / 1.35, 2.0));
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheen * 0.22);
+                    tableCol = lerp(tableCol, _CreamColor.rgb, sheenCore * 0.12);
                     baseSlab = lerp(baseSlab, tableCol, table * 0.92);
 
-                    // 侧壁向下压暗，厚度方向有渐变，不再是一整条平灰。
-                    // 局部坐标：台面 y=0，底 y=-_SlabThickness。
+                    // 侧壁向下压暗 + 底缘来自下方金币海的暖金反光回弹。
                     float sideDepth = saturate((-pls.y) / max(_SlabThickness, 0.01));
-                    baseSlab = lerp(baseSlab, _DeepColor.rgb,
-                                    (1.0 - table) * sideDepth * 0.30);
+                    baseSlab = lerp(baseSlab, _DeepColor.rgb, (1.0 - table) * sideDepth * 0.28);
+                    float goldBounce = (1.0 - table) * smoothstep(0.42, 0.98, sideDepth)
+                                       * saturate(0.45 - Nw.y * 0.55);
+                    baseSlab = lerp(baseSlab, half3(1.0, 0.80, 0.34), goldBounce * 0.36);
 
-                    // 钻石火彩：只给倒角强镜面一点虹彩，侧壁/台面不铺。
-                    float fireGate = smoothstep(0.42, 0.68, specK + specF * 0.55)
+                    // 倒角边缘火彩：随视角与主光在斜倒角晶面迸射七彩棱镜色散。
+                    float fireGate = smoothstep(0.32, 0.62, specK + specF * 0.60 + fresSlab * 0.35)
                                      * (1.0 - table)
-                                     * smoothstep(0.25, 0.55, Nw.y);
+                                     * smoothstep(0.18, 0.62, Nw.y);
                     half3 fire = lerp(_DispPurple.rgb, _DispOrange.rgb, facetSeed);
-                    baseSlab = lerp(baseSlab, fire, fireGate * 0.06);
+                    fire = lerp(fire, _DispYellow.rgb, step(0.68, facetSeed));
+                    baseSlab = lerp(baseSlab, fire, fireGate * 0.24);
+
+                    // URP 真实主光阴影：受影面染为深宝石冷青/冷紫影（取代角色脚底假黑圆片）。
+                    float shadowAtten = saturate(mainLight.shadowAttenuation);
+                    half3 gemShadowCol = baseSlab * half3(0.44, 0.48, 0.66) + _DeepColor.rgb * 0.18;
+                    baseSlab = lerp(gemShadowCol, baseSlab, lerp(0.28, 1.0, shadowAtten));
 
                     return half4(baseSlab, 1.0);
                 }

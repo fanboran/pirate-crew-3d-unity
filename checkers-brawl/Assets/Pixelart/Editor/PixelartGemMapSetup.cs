@@ -107,17 +107,21 @@ namespace CheckersBrawl.EditorTools
             BindCoinIsland(map, gold);
             List<GemTemplate> gemTemplates = BindGemWalls(map);
             InstantiateSlab(root.transform);
-            // 两块浮空侧台：与中央同一切工/材质，只改台面长宽；高度错开，实机自由镜头可绕到背面。
-            InstantiateSidePlatform(root.transform, SideASlabPrefabPath, "GemSlabSideA",
-                new Vector3(-7f, 12f, -8f), 8f, 6f);
-            InstantiateSidePlatform(root.transform, SideBSlabPrefabPath, "GemSlabSideB",
-                new Vector3(7f, 13f, -8f), 6f, 4f);
+            // 四象限空中宝石战斗平台矩阵（围绕 12m 跳跃半径 360° 错落布局，解除单侧偏置）。
+            InstantiateSidePlatform(root.transform, SideASlabPrefabPath, "GemSlabSideSW",
+                new Vector3(-8.5f, 11.5f, -7.5f), 8f, 6f);
+            InstantiateSidePlatform(root.transform, SideBSlabPrefabPath, "GemSlabSideSE",
+                new Vector3(8.5f, 12.5f, -7.5f), 6f, 4f);
+            InstantiateSidePlatform(root.transform, SideASlabPrefabPath, "GemSlabSideNW",
+                new Vector3(-8.5f, 12.0f, 7.5f), 8f, 6f);
+            InstantiateSidePlatform(root.transform, SideBSlabPrefabPath, "GemSlabSideNE",
+                new Vector3(8.5f, 11.0f, 7.5f), 6f, 4f);
             InstantiateWaterRig(root.transform);
-            PlaceCrew(root.transform, EnsureShadow());
+            PlaceCrew(root.transform, shadow: null);
             PlaceProps(root.transform, gold, iron, gemTemplates);
-            SpawnPhysicsCoins(root.transform, gold);
-            SpawnGroundGems(root.transform, gemTemplates);
-            CreateAirCoinPlatform(root.transform, gold, new Vector3(-8f, 14.5f, 5f));
+            CreateCoinSeaAndSeabed(root.transform, gold, gemTemplates);
+            CreateAirCoinPlatform(root.transform, gold, "AirCoinPlatformNW", new Vector3(-11.5f, 14.0f, 1.5f));
+            CreateAirCoinPlatform(root.transform, gold, "AirCoinPlatformSE", new Vector3(11.5f, 13.5f, -1.5f));
             CreateTreasureLights(root.transform);
 
             Light sun = PixelartStageKit.CreateSunAndAmbient(root.transform, castShadows: true);
@@ -127,7 +131,6 @@ namespace CheckersBrawl.EditorTools
             RenderSettings.ambientLight = new Color(0.42f, 0.46f, 0.55f, 1f);
 
             CreateCamera(root.transform, sun);
-            SettlePhysics();
 
             string scenePath = BuildScenes.PathOf(SceneName);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scenePath);
@@ -170,6 +173,7 @@ namespace CheckersBrawl.EditorTools
         static List<GemTemplate> BindGemWalls(GameObject map)
         {
             var templates = new List<GemTemplate>();
+            var walls = new List<Transform>();
             foreach (MeshRenderer r in map.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (!r.gameObject.name.StartsWith("GemWall_"))
@@ -182,10 +186,31 @@ namespace CheckersBrawl.EditorTools
                     mesh = mf.sharedMesh,
                     materials = r.sharedMaterials,
                 });
+                walls.Add(r.transform);
                 var mc = r.gameObject.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
             }
-            Debug.Log(LogTag + " 巨宝石墙 " + templates.Count + " 颗。");
+
+            // 外环 6 切工巨宝石外推至 R = 24~32m 形成 360° 全景背身。
+            for (int i = 0; i < walls.Count; i++)
+            {
+                Transform t = walls[i];
+                float targetRadius = 24.5f + (i % 3) * 3.5f;
+                Vector3 p = t.position;
+                Vector2 flat = new Vector2(p.x, p.z);
+                if (flat.sqrMagnitude < 1e-3f)
+                {
+                    float angle = i * Mathf.PI * 2f / Mathf.Max(1, walls.Count);
+                    flat = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                }
+                else
+                {
+                    flat.Normalize();
+                }
+                t.position = new Vector3(flat.x * targetRadius, p.y, flat.y * targetRadius);
+            }
+
+            Debug.Log(LogTag + " 巨宝石墙 " + templates.Count + " 颗（已外推至 R=24~32m 360° 环景）。");
             return templates;
         }
 
@@ -375,84 +400,7 @@ namespace CheckersBrawl.EditorTools
             for (int i = 0; i < materials.Length; i++)
                 materials[i] = mat;
             mr.sharedMaterials = materials;
-            go.transform.position += new Vector3(0f, groundPos.y - mr.bounds.min.y + 0.005f, 0f);
-            var bc = go.AddComponent<BoxCollider>();
-            bc.center = mesh.bounds.center;
-            bc.size = mesh.bounds.size;
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = 8f * scale;
-        }
-
-        static void AddCoin(Transform parent, Material gold, Vector3 pos, float yaw)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "Coin";
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos;
-            // 同一层内给一点斜度：平躺的币顶面是连续的金色面，加斜度后才读得出是一枚枚币。
-            float tiltX = Mathf.Sin(pos.x * 12.9898f + pos.z * 78.233f) * 0.06f;
-            float tiltZ = Mathf.Cos(pos.x * 39.346f + pos.z * 11.135f) * 0.06f;
-            go.transform.rotation = Quaternion.Euler(tiltX, yaw, tiltZ);
-            go.transform.localScale = new Vector3(0.4f, 0.03f, 0.4f);
-            var old = go.GetComponent<Collider>();
-            if (old != null)
-                Object.DestroyImmediate(old);
-            var mr = go.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = gold;
-            var bc = go.AddComponent<BoxCollider>();
-            bc.size = new Vector3(1f, 2f, 1f);
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = 0.2f;
-        }
-
-        /// <summary>小宝石 = 巨宝石完整网格等比缩到 0.12–0.20 m；父轴心避免绕世界原点甩走。</summary>
-        static void AddTinyGem(Transform parent, GemTemplate gem, Vector3 position,
-            float height, float yaw)
-        {
-            if (gem.mesh == null)
-                return;
-            Bounds local = gem.mesh.bounds;
-            float scale = height / Mathf.Max(local.size.y, 1e-4f);
-            var pivot = new GameObject("TinyGem");
-            pivot.transform.SetParent(parent, false);
-            pivot.transform.position = new Vector3(position.x,
-                position.y + local.extents.y * scale, position.z);
-            pivot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            var go = new GameObject("Mesh");
-            go.transform.SetParent(pivot.transform, false);
-            go.transform.localPosition = -local.center * scale;
-            go.transform.localScale = Vector3.one * scale;
-            var mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = gem.mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = gem.materials;
-            var mc = go.AddComponent<MeshCollider>();
-            mc.sharedMesh = gem.mesh;
-            mc.convex = true;
-            var rb = pivot.AddComponent<Rigidbody>();
-            rb.mass = 0.15f;
-        }
-
-        static Material EnsureShadow()
-        {
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(ShadowMaterialPath);
-            Shader shader = Shader.Find("CheckersBrawl/PostLineTransparent");
-            if (shader == null)
-            {
-                Debug.LogWarning(LogTag + " 找不到 PostLineTransparent shader，单位落地影未生成。");
-                return null;
-            }
-            if (mat == null)
-            {
-                mat = new Material(shader) { name = "GemSlab_Shadow" };
-                AssetDatabase.CreateAsset(mat, ShadowMaterialPath);
-            }
-            mat.shader = shader;
-            mat.SetColor(MaterialProps.BaseColor, new Color(0f, 0f, 0f, 0.45f));
-            mat.SetFloat("_ZTest", 4f);
-            mat.renderQueue = 3000;
-            EditorUtility.SetDirty(mat);
-            return mat;
+            go.transform.position += new Vector3(0f, groundPos.y - mr.bounds.min.y + 0.002f, 0f);
         }
 
         static Material EnsureMetal(string name, Color baseColor, float normalEdgeThreshold)
@@ -487,6 +435,7 @@ namespace CheckersBrawl.EditorTools
                 mat.SetTexture("_DiffuseDitherPalette", dither);
                 mat.SetTextureScale("_DiffuseDitherPalette", new Vector2(16f, 16f));
             }
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -496,93 +445,23 @@ namespace CheckersBrawl.EditorTools
         {
             Mesh ingot = LoadIngotMesh();
 
-            // 全部平放/堆叠，不做单角支撑；两块小锭叠在大锭上。
+            // 仅保留标志性金/铁锭堆叠（静态低 DrawCall；板面/水域散币已整体迁移至 CoinSeaInstanced GPU Instancing）。
             AddIngot(parent, ingot, gold, new Vector3(-3.2f, SlabTop, 0f), 70f, 2.2f);
             AddIngot(parent, ingot, gold, new Vector3(-3.2f, SlabTop + 0.69f, 0f), 40f, 1.9f);
             AddIngot(parent, ingot, gold, new Vector3(0.7f, SlabTop, 2.6f), 15f, 2.2f);
             AddIngot(parent, ingot, iron, new Vector3(3.3f, SlabTop, 0.3f), 25f, 2.2f);
             AddIngot(parent, ingot, iron, new Vector3(3.3f, SlabTop + 0.69f, 0.3f), 60f, 1.9f);
             AddIngot(parent, ingot, iron, new Vector3(0f, SlabTop, -2.6f), 40f, 2.2f);
-
-            // 板面金币堆：2,100 枚，直径 0.4 m。
-            // 用连续锥形堆，不用逐层圆盘：逐层会叠出一圈圈“年轮”，俯视像金币蛋糕。
-            Vector3 heap = new Vector3(0.2f, SlabTop, 0.3f);
-            for (int i = 0; i < 2100; i++)
-            {
-                float u = Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
-                float r = 3.2f * Mathf.Sqrt(u);
-                float a = i * 2.399963f + (u - 0.5f) * 0.35f;
-                float h = Mathf.Repeat(Mathf.Sin(i * 78.233f) * 12345.678f, 1f);
-                float y = 0.032f + (1f - r / 3.2f) * 0.82f + h * 0.055f;
-                Vector3 pos = heap + new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-                AddCoin(parent, gold, pos, (i * 37f) % 360f);
-            }
-            for (int i = 0; i < 300; i++)
-            {
-                float a = i * 2.399963f + 0.7f;
-                float r = 3.2f + 1.5f * Mathf.Sqrt((i + 0.5f) / 300f);
-                Vector3 pos = heap + new Vector3(
-                    Mathf.Cos(a) * r, 0.032f, Mathf.Sin(a) * r);
-                AddCoin(parent, gold, pos, (i * 53f) % 360f);
-            }
-
-            // 板面右侧第二堆：避免 16×10 台面右半空成一块黑板；避开右前单位站位。
-            Vector3 heap2 = new Vector3(5.4f, SlabTop, -2.6f);
-            for (int i = 0; i < 600; i++)
-            {
-                float u = Mathf.Repeat(Mathf.Sin(i * 21.17f + 3.3f) * 27518.31f, 1f);
-                float r = 1.5f * Mathf.Sqrt(u);
-                float a = i * 2.399963f + (u - 0.5f) * 0.30f;
-                float h = Mathf.Repeat(Mathf.Sin(i * 45.31f + 1.7f) * 9876.54f, 1f);
-                float y = 0.032f + (1f - r / 1.5f) * 0.40f + h * 0.04f;
-                Vector3 pos = heap2 + new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-                AddCoin(parent, gold, pos, (i * 43f) % 360f);
-            }
             AddIngot(parent, ingot, gold, new Vector3(5.6f, SlabTop, 3.6f), -30f, 2.0f);
             AddIngot(parent, ingot, iron, new Vector3(5.8f, SlabTop, 1.2f), 20f, 2.0f);
             AddIngot(parent, ingot, iron, new Vector3(4.4f, SlabTop, -3.4f), 60f, 2.0f);
 
-            if (gems.Count > 0)
-            {
-                for (int i = 0; i < 60; i++)
-                {
-                    GemTemplate gem = gems[i % gems.Count];
-                    float a = i * 2.399963f;
-                    float r = 2.0f * Mathf.Sqrt(((i % 60) + 0.5f) / 60f);
-                    Vector3 pos = heap + new Vector3(
-                        Mathf.Cos(a) * r, 0.12f + 0.015f * (i % 5), Mathf.Sin(a) * r);
-                    AddTinyGem(parent, gem, pos, 0.28f + 0.04f * (i % 4), i * 31f);
-                }
-            }
-            Debug.Log(LogTag + " 宝藏：金/铁锭 9、金币 3,000、小宝石 60");
+            Debug.Log(LogTag + " 宝藏：金/铁锭 9（零常驻散币刚体）。");
         }
 
         static void CreateTreasureLights(Transform parent)
         {
-            float y = SlabTop + 3.0f;
-            AddPointLight(parent, new Vector3(3.4f, y, 2.6f),
-                new Color(1f, 0.7836895f, 0f, 1f), 10f, 14f);
-            AddPointLight(parent, new Vector3(-3.8f, y - 0.6f, 2.2f),
-                new Color(0.9150943f, 0.7028508f, 0.5913581f, 1f), 9f, 14f);
-            AddPointLight(parent, new Vector3(0f, y + 1.0f, 0.6f),
-                new Color(1f, 0.92323875f, 0f, 1f), 8f, 16f);
-            AddPointLight(parent, new Vector3(2.6f, y - 1.0f, -2.6f),
-                new Color(1f, 0.55f, 0.2f, 1f), 8f, 12f);
-            AddPointLight(parent, new Vector3(-2.6f, y - 1.0f, -2.0f),
-                new Color(1f, 0.86f, 0.45f, 1f), 7f, 12f);
-            // 金币岛外圈补几盏，币面才有大片闪点，不是一整块暗金。
-            AddPointLight(parent, new Vector3(8.5f, SlabTop + 2.0f, 7.5f),
-                new Color(1f, 0.80f, 0.25f, 1f), 9f, 20f);
-            AddPointLight(parent, new Vector3(-8.5f, SlabTop + 2.0f, -7.0f),
-                new Color(0.92f, 0.72f, 0.58f, 1f), 9f, 20f);
-            AddPointLight(parent, new Vector3(-7.0f, SlabTop + 1.5f, 9.0f),
-                new Color(1f, 0.90f, 0.55f, 1f), 8f, 18f);
-            AddPointLight(parent, new Vector3(10.5f, SlabTop + 1.0f, -9.0f),
-                new Color(1f, 0.84f, 0.40f, 1f), 12f, 24f);
-            AddPointLight(parent, new Vector3(-10.5f, SlabTop + 1.0f, 8.0f),
-                new Color(1f, 0.92f, 0.62f, 1f), 12f, 24f);
-
-            // 只给 PixelMetal（金币岛/锭）的暖色方向补光：巨宝石/单位不吃额外光。
+            // 移除 10 盏冗余无影点光，仅保留 1 盏面向金属与金币的暖色方向补光，配合主太阳真阴影控帧率。
             var fillGo = new GameObject("CoinFillLight");
             fillGo.transform.SetParent(parent, false);
             Vector3 toLight = new Vector3(0.30f, 0.80f, 0.50f).normalized;
@@ -594,93 +473,81 @@ namespace CheckersBrawl.EditorTools
             fill.shadows = LightShadows.None;
         }
 
-        static void AddPointLight(Transform parent, Vector3 position, Color color,
-            float intensity, float range)
-        {
-            var go = new GameObject("TreasureLight");
-            go.transform.SetParent(parent, false);
-            go.transform.position = position;
-            var light = go.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = color;
-            light.intensity = intensity;
-            light.range = range;
-            light.shadows = LightShadows.None;
-        }
-
         // ------------------------------------------------------------------
-        // 表层物理金币
+        // 中低层流动变密度金币碎宝海 + 底层宝石彩色焦散海底
         // ------------------------------------------------------------------
 
-        static void SpawnPhysicsCoins(Transform parent, Material gold)
+        static void CreateCoinSeaAndSeabed(Transform parent, Material gold, List<GemTemplate> gems)
         {
-            if (!File.Exists(SpotsPath))
+            // 1) GPU Instancing 流动变密度金币碎宝海（与 SeaRig 半透明水同高交织，约 2~3 DrawCall）。
+            var seaGo = new GameObject("CoinSeaInstanced");
+            seaGo.transform.SetParent(parent, false);
+            seaGo.transform.localPosition = Vector3.zero;
+
+            Mesh coinMesh = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
+            Mesh gemMesh = gems.Count > 0 ? gems[0].mesh : null;
+            Material gemMat = (gems.Count > 0 && gems[0].materials != null && gems[0].materials.Length > 0)
+                ? gems[0].materials[0]
+                : null;
+            if (gemMat != null)
             {
-                Debug.LogWarning(LogTag + " 缺 " + SpotsPath + "，物理金币未生成。");
-                return;
+                gemMat.enableInstancing = true;
+                EditorUtility.SetDirty(gemMat);
             }
 
-            var json = JsonUtility.FromJson<SpotFile>(File.ReadAllText(SpotsPath));
-            if (json == null || json.coinPhysics == null)
-                return;
+            var coinSea = seaGo.AddComponent<CoinSeaInstanced>();
+            coinSea.Configure(
+                coinMesh, gold, gemMesh, gemMat,
+                seaBaseY: 0.35f, minRadius: 6.5f, maxRadius: 25.5f,
+                coins: 1500, gems: 200);
 
-            for (int i = 0; i < json.coinPhysics.Length; i++)
+            // 2) 底层海底（y = -4.5m）+ 外环巨宝石与空中宝石台解析彩色焦散投影。
+            Shader causticShader = Shader.Find("CheckersBrawl/PixelGemCausticSeabed");
+            if (causticShader != null)
             {
-                CoinSpot spot = json.coinPhysics[i];
-                // Blender Z-up (x, y, z) → Unity (x, z, y)
-                var pos = new Vector3(spot.x, spot.z + 0.04f, spot.y);
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                go.name = "LooseCoin";
-                go.transform.SetParent(parent, false);
-                go.transform.position = pos;
-                float tiltX = Mathf.Sin(i * 12.9898f) * 0.22f;
-                float tiltZ = Mathf.Cos(i * 78.233f) * 0.22f;
-                go.transform.rotation = Quaternion.Euler(tiltX,
-                    spot.yaw * Mathf.Rad2Deg, tiltZ);
-                go.transform.localScale = new Vector3(0.44f, 0.035f, 0.44f);
-                var old = go.GetComponent<Collider>();
-                if (old != null)
-                    Object.DestroyImmediate(old);
-                go.GetComponent<MeshRenderer>().sharedMaterial = gold;
-                var bc = go.AddComponent<BoxCollider>();
-                bc.size = new Vector3(1f, 2f, 1f);
-                var rb = go.AddComponent<Rigidbody>();
-                rb.mass = 0.4f;
+                const string matPath = "Assets/Art/Materials/Crystal/GemCaustic_Seabed.mat";
+                Material seabedMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                if (seabedMat == null)
+                {
+                    seabedMat = new Material(causticShader);
+                    AssetDatabase.CreateAsset(seabedMat, matPath);
+                }
+                else
+                {
+                    seabedMat.shader = causticShader;
+                }
+                seabedMat.SetFloat("_NoOutline", 1f);
+                EditorUtility.SetDirty(seabedMat);
+
+                var bedGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                bedGo.name = "GemCausticSeabed";
+                bedGo.transform.SetParent(parent, false);
+                bedGo.transform.localPosition = new Vector3(0f, -4.5f, 0f);
+                bedGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                bedGo.transform.localScale = new Vector3(96f, 96f, 1f);
+                var col = bedGo.GetComponent<Collider>();
+                if (col != null)
+                    Object.DestroyImmediate(col);
+                var mr = bedGo.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = seabedMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
             }
-            Debug.Log(LogTag + " 物理表层金币 " + json.coinPhysics.Length + " 枚。");
+            else
+            {
+                Debug.LogWarning(LogTag + " 未找到 CheckersBrawl/PixelGemCausticSeabed 着色器。");
+            }
+
+            Debug.Log(LogTag + " 已挂载流动金币海（GPU Instancing 1500 币 + 200 碎宝）与 y=-4.5m 彩色焦散海底。");
         }
 
         /// <summary>
-        /// 岛面碎宝石：从物理金币点里隔点取位，把巨宝石网格等比缩到 0.30–0.45 m，
-        /// 混在金币里。每个都带 Rigidbody + 凸 MeshCollider，和金币一样受重力。
-        /// </summary>
-        static void SpawnGroundGems(Transform parent, List<GemTemplate> gems)
-        {
-            if (gems.Count == 0 || !File.Exists(SpotsPath))
-                return;
-            var json = JsonUtility.FromJson<SpotFile>(File.ReadAllText(SpotsPath));
-            if (json == null || json.coinPhysics == null)
-                return;
-
-            int spawned = 0;
-            for (int i = 0; i < json.coinPhysics.Length && spawned < 120; i += 9)
-            {
-                CoinSpot spot = json.coinPhysics[i];
-                var pos = new Vector3(spot.x, spot.z + 0.10f, spot.y);
-                float height = 0.30f + 0.05f * (i % 4);
-                AddTinyGem(parent, gems[i % gems.Count], pos, height, i * 47f);
-                spawned++;
-            }
-            Debug.Log(LogTag + " 岛面碎宝石 " + spawned + " 颗（Rigidbody + 凸 MeshCollider）。");
-        }
-
-        /// <summary>
-        /// 空中金币平台：一层金币铺成的圆盘 + 外圈散币。圆盘有碰撞面可站，
+        /// 空中金币平台：一层金币铺成的圆盘 + 外圈倾角翻滚散币。圆盘有碰撞面可站，
         /// 金币本身只做视觉；落上单位时由 CoinPlatformFloat 起波并托着单位上下浮。
         /// </summary>
-        static void CreateAirCoinPlatform(Transform parent, Material gold, Vector3 top)
+        static void CreateAirCoinPlatform(Transform parent, Material gold, string platformName, Vector3 top)
         {
-            var platform = new GameObject("AirCoinPlatform");
+            var platform = new GameObject(platformName);
             platform.transform.SetParent(parent, false);
             platform.transform.position = top;
             var body = platform.AddComponent<Rigidbody>();
@@ -698,7 +565,7 @@ namespace CheckersBrawl.EditorTools
                 float r = 1.75f * Mathf.Sqrt((i + 0.5f) / count);
                 var local = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 GameObject coin = CreateCoinVisual(platform.transform, gold, local, i * 47f);
-                coin.AddComponent<SpinningCoin>().Configure(10f + (i % 3) * 2f, 0f);
+                coin.AddComponent<SpinningCoin>().Configure(14f + (i % 3) * 3f, 0f, tilt: 7f);
             }
 
             const int decor = 24;
@@ -709,10 +576,10 @@ namespace CheckersBrawl.EditorTools
                 float h = Mathf.Repeat(Mathf.Sin(i * 12.9898f) * 43758.5453f, 1f);
                 var p = top + new Vector3(Mathf.Cos(a) * r, -0.6f + 1.6f * h, Mathf.Sin(a) * r);
                 GameObject coin = CreateCoinVisual(parent, gold, p, i * 53f);
-                coin.AddComponent<SpinningCoin>().Configure(14f + (i % 4) * 2f, 0.035f);
+                coin.AddComponent<SpinningCoin>().Configure(32f + (i % 4) * 6f, 0.04f, tilt: 42f);
             }
 
-            Debug.Log(LogTag + " 空中金币平台：90 枚成盘 + 24 枚散币。");
+            Debug.Log(LogTag + " 空中金币平台 " + platformName + "：90 枚成盘 + 24 枚倾角翻滚散币。");
         }
 
         static GameObject CreateCoinVisual(Transform parent, Material gold, Vector3 localPosition, float yaw)

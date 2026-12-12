@@ -75,16 +75,19 @@ namespace CheckersBrawl.EditorTools
                 AssetName = "gem_map",
                 DisplayName = "巨宝石金币岛",
                 ContentPrefabName = "GemMapLevel",
-                KeepRootPrefixes = new[] { "GemMap", "GemSlab", "Ingot", "Coin", "LooseCoin", "TinyGem", "AirCoinPlatform" },
+                KeepRootPrefixes = new[]
+                {
+                    "GemMap", "GemSlab", "Ingot", "Coin", "LooseCoin", "TinyGem",
+                    "AirCoin", "AirCoinPlatform", "SeaRig", "CoinSea", "GemCaustic"
+                },
                 AddMotion = false,
-                KeepPhysics = true,
-                // 岛面板顶在 y=9；外围虚空漂浮金币在 y≈2.5–6，按初始高度一刀分开。
+                KeepPhysics = false,
                 PhysicsMinY = 8f,
                 ContentYOffset = 0f,
                 FallbackTopY = 6f,
                 PreferHighestGround = true,
-                GroundIncludes = new[] { "CoinIsland", "GemSlab" },
-                GroundExcludes = new[] { "GemWall", "Ingot", "TinyGem", "Crew", "Sea", "Shadow", "Light", "Camera" },
+                GroundIncludes = new[] { "CoinIsland", "GemSlab", "AirCoinPlatform" },
+                GroundExcludes = new[] { "GemWall", "Ingot", "TinyGem", "AirCoin", "CoinSea", "GemCaustic", "Crew", "Sea", "Shadow", "Light", "Camera" },
             },
             new Definition
             {
@@ -517,7 +520,11 @@ namespace CheckersBrawl.EditorTools
                             continue;
                         doomed.Add(c);
                     }
-                    else if (c is MonoBehaviour && !(d.AddMotion && c is MechDemoMotion))
+                    else if (c is MonoBehaviour
+                        && !(d.AddMotion && c is MechDemoMotion)
+                        && !(c is SpinningCoin)
+                        && !(c is CoinPlatformFloat)
+                        && !(c is CoinSeaInstanced))
                     {
                         doomed.Add(c);
                     }
