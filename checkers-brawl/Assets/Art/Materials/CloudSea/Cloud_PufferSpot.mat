@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Cloud_PufferSpot
-  m_Shader: {fileID: 4800000, guid: 185f7059822c91346876354379f99015, type: 3}
+  m_Shader: {fileID: 4800000, guid: b7c93e12a40648d29c5e71a8f3d26410, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BandCut: 0.5
+    - _OutlinePriority: 160
     - _ShadowStep: 0.5
     - _SwayAmplitude: 0
     - _SwayFps: 0
