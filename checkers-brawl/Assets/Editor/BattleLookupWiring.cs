@@ -85,6 +85,8 @@ namespace CheckersBrawl.EditorTools
             var aim = FindInScene<BattleInteractionController>(scene);
             var battleCamera = FindInScene<BattleCameraDriver>(scene);
             var hud = FindInScene<BattleHud>(scene);
+            var battleCtrl = FindInScene<BattleController>(scene);
+            var ambient = FindInScene<global::CheckersBrawl.Ambient.AmbientDirector>(scene);
 
             if (battleCamera == null)
                 problems.Add("场景里没有 BattleCameraDriver——请先跑 BattleSceneSetup.BuildAll。");
@@ -101,6 +103,12 @@ namespace CheckersBrawl.EditorTools
                 ApplyWires(hud, new[]
                 {
                     new WireAssignment { TargetField = "interaction", Value = aim },
+                }, applied, problems);
+
+            if (battleCtrl != null && ambient != null)
+                ApplyWires(battleCtrl, new[]
+                {
+                    new WireAssignment { TargetField = "ambientDirector", Value = ambient },
                 }, applied, problems);
 
             bool changed = EditorSceneManager.MarkSceneDirty(scene);

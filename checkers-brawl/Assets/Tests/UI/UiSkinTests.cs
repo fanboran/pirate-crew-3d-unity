@@ -42,26 +42,16 @@ namespace CheckersBrawl.Tests.UI
         [Test]
         public void CrewColor_KnownBattleSymbols_NonFallback()
         {
-            // §4.2 导出符号 → 职业短名（UI 独立映射，与 3D 外观侧的单一档无关）。
-            // cabinBoy 若落 unknown 会画成钢灰底+舵轮占位，故逐条锁死映射。
-            Assert.AreEqual("sniper", UiSkin.CrewKey("cabinBoy"));
-            Assert.AreEqual("captain", UiSkin.CrewKey("cabinBoyCaptain"));
-            Assert.AreEqual("gunner", UiSkin.CrewKey("soldier"));
-            Assert.AreEqual("hooker", UiSkin.CrewKey("blindCrew"));
-            Assert.AreEqual("arsonist", UiSkin.CrewKey("oldCrew"));
-            Assert.AreEqual("arsonist", UiSkin.CrewKey("rainbowBeard"));
-            Assert.AreEqual("skeleton", UiSkin.CrewKey("skeletonCrew"));
-            Assert.AreEqual("captain", UiSkin.CrewKey("bossGuy"));
-            Assert.AreEqual("sailor", UiSkin.CrewKey("tribe"));
-            Assert.AreEqual("sailor", UiSkin.CrewKey("__unknown__"), "无法识别回落 sailor（与外观侧同口径）");
+            Assert.AreEqual("unit", UiSkin.CrewKey("cabinBoy"));
+            Assert.AreEqual("unit", UiSkin.CrewKey("redCrew"));
+            Assert.AreEqual("unit", UiSkin.CrewKey("__unknown__"));
 
-            // 已知符号（含 §4.2 全族）不得再出现 unknown 钢灰兜底色。
             Color steel = UiSkin.Rgb(0x8A, 0x97, 0xA8);
             string[] symbols = { "redCrew", "blueCrew", "gunner", "sniper", "hooker", "arsonist",
                 "skeleton", "redCrewCaptain", "blueCrewCaptain", "cabinBoy", "soldier",
                 "blindCrew", "oldCrew", "rainbowBeard", "skeletonCrew", "bossGuy" };
             foreach (string symbol in symbols)
-                Assert.AreNotEqual(steel, UiSkin.CrewColor(symbol), "职业符号 {0} 落到了兜底色", symbol);
+                Assert.AreNotEqual(steel, UiSkin.CrewColor(symbol), "单位符号 {0} 不应落到钢灰兜底色", symbol);
         }
 
         [Test]

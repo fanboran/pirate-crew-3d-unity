@@ -224,90 +224,21 @@ namespace CheckersBrawl.UI.Skin
         }
 
         // ------------------------------------------------------------------
-        // 语义色槽：职业（7 档，与 CrewVisualCatalog.DisplayName 的中文名一一对应）
+        // 单位标记（无职业体系：统一为单一中立标识）
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 战斗符号（CrewBase.CrewType，如 <c>redCrew</c>/<c>blueGunner</c>）→ 职业短名
-        /// （sailor/gunner/sniper/hooker/arsonist/skeleton/captain）。职业色与图标资产
-        /// （<c>Resources/UIIcons/Crew_&lt;短名&gt;</c>）都以短名为键——符号带队伍前后缀
-        /// 的全部归一到同档职业。
-        ///
-        /// 【与 3D 外观侧的关系】职业外观为单一档，此映射只服务
-        /// UI 色槽/图标；
-        /// （§4.2 导出符号 27 个全覆盖：cabinBoy→sniper、soldier→gunner、blindCrew→hooker、
-        /// oldCrew/rainbowBeard→arsonist、skeletonCrew→skeleton、Captain 后缀与 bossGuy→captain、
-        /// tribe→sailor、无法识别回落 sailor）——符号命名空间必须覆盖全部导出符号：漏一个
-        /// （如蓝队 cabinBoy）会落 unknown → 钢灰底+舵轮占位，而 3D 模型解析正确，两侧各说各话。
+        /// 统一单位键：游戏不存在职业分化，任意单位符号一律归一到 <c>"unit"</c>。
         /// </summary>
         public static string CrewKey(string crewType)
         {
-            if (string.IsNullOrEmpty(crewType))
-                return "sailor";
-
-            // 指挥官变体优先（redCrewCaptain / cabinBoyCaptain / bossGuy...）。
-            if (crewType.IndexOf("Captain", System.StringComparison.Ordinal) >= 0)
-                return "captain";
-
-            switch (crewType)
-            {
-                case "redCrew":
-                case "blueCrew":
-                case "sailor":
-                case "redSailor":
-                case "blueSailor":
-                case "tribe":
-                case "tribeChief":
-                    return "sailor";
-                case "gunner":
-                case "redGunner":
-                case "blueGunner":
-                case "soldier":
-                    return "gunner";
-                case "sniper":
-                case "redSniper":
-                case "blueSniper":
-                case "cabinBoy":
-                case "femaleCrew":
-                    return "sniper";
-                case "hooker":
-                case "redHooker":
-                case "blueHooker":
-                case "blindCrew":
-                    return "hooker";
-                case "arsonist":
-                case "redArsonist":
-                case "blueArsonist":
-                case "oldCrew":
-                case "rainbowBeard":
-                    return "arsonist";
-                case "skeleton":
-                case "redSkeleton":
-                case "blueSkeleton":
-                case "skeletonCrew":
-                    return "skeleton";
-                case "bossGuy":
-                case "bossGuyZombie":
-                    return "captain";
-                default:
-                    return "sailor";
-            }
+            return "unit";
         }
 
-        /// <summary>职业语义色（pips / 头像环 / 武器面板头条）。键 = 战斗符号（CrewBase.CrewType）。</summary>
+        /// <summary>单位徽章默认高亮色（阵营色由 <see cref="TeamFill"/> 承担，本色仅用于中性标徽）。</summary>
         public static Color CrewColor(string crewType)
         {
-            switch (CrewKey(crewType))
-            {
-                case "sailor": return Rgb(0x4F, 0xA3, 0xD9);       // 列兵·天蓝
-                case "gunner": return Rgb(0xE8, 0x84, 0x2E);       // 炮手·橙
-                case "sniper": return Rgb(0x3F, 0xBF, 0xA8);       // 狙击手·青
-                case "hooker": return Rgb(0xB0, 0x9A, 0x6A);       // 钩子手·黄铜
-                case "arsonist": return Rgb(0xE0, 0x52, 0x38);     // 纵火狂·火红
-                case "skeleton": return Rgb(0xD9, 0xD4, 0xC5);     // 骷髅·骨白
-                case "captain": return Rgb(0xF2, 0xC1, 0x4E);      // 指挥官·金
-                default: return Rgb(0x8A, 0x97, 0xA8);             // 未知·钢灰
-            }
+            return Rgb(0xF2, 0xC1, 0x4E);
         }
 
         // ------------------------------------------------------------------

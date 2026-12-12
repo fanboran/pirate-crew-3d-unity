@@ -17,9 +17,13 @@ namespace CheckersBrawl.Rendering.Pixelart
         /// <summary>海床 shader（程序沙地 + 焦散；只挂在 <see cref="SeaBedObjectName"/> 上）。</summary>
         public const string SeabedShaderName = "CheckersBrawl/CloudSea/CloudSeaSeabed";
 
-        /// <summary>水下生态 shader（海草 / 珊瑚 / 岩石 / 鱼群 / 大鱼 / 水母 / 蟹 / 海星：平面两档卡通色、
+        /// <summary>水下生态 shader（海草 / 珊瑚 / 岩石 / 诱饵鱼群 / 海葵：平面两档卡通色、
         /// 投影、不描边；肢体形变在顶点着色器里）。</summary>
         public const string UnderwaterShaderName = "CheckersBrawl/CloudSea/CloudSeaUnderwater";
+
+        /// <summary>水下可描边主生物 shader（小丑鱼 / 魔鬼鱼 / 章鱼 / 海龟 / 巨螯蟹 / 海星：
+        /// 继承水下两档着色与蒙皮投影，并补齐蒙皮 DepthOnly/DepthNormals 参与水下色调柔和外轮廓）。</summary>
+        public const string UnderwaterOutlinedShaderName = "CheckersBrawl/CloudSea/CloudSeaUnderwaterOutlined";
 
         /// <summary>涟漪同心环透明 shader。</summary>
         public const string RippleShaderName = "CheckersBrawl/CloudSea/CloudSeaRipple";

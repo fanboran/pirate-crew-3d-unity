@@ -62,7 +62,9 @@ namespace CheckersBrawl.Rendering.PostLine
             RenderGlobals.ToonLitShaderName,
             RenderGlobals.CrystalShaderName,
             RenderGlobals.MetalShaderName,
+            RenderGlobals.ExplosionShaderName,
             Pixelart.CloudSeaPath.SeabedShaderName,
+            Pixelart.CloudSeaPath.UnderwaterOutlinedShaderName,
         };
 
         /// <summary>实验场动态登记的额外不透明参与着色器（如 MotifLab 专用 shader）。</summary>
@@ -103,8 +105,8 @@ namespace CheckersBrawl.Rendering.PostLine
         /// <summary>回收暂存（遍历 s_Ids 时不能边遍历边删）。</summary>
         static readonly List<int> s_Recycle = new List<int>();
 
-        /// <summary>编号表 x = 像素块归属优先级、y = 棱线模式（0 关 / 1 压暗 / 2 提亮）、z = 不描边标记
-        /// （复用同一份数组下发；每次扫描整体重填，缺席编号清零）。</summary>
+        /// <summary>编号表 x = 像素块归属优先级、y = 棱线模式（0 关 / 1 压暗 / 2 提亮）、
+        /// z = 不描边标记、w = 水下生物柔和轮廓标记（1 = HSV 色相偏移 + 背景亮度夹逼，仅外轮廓）。</summary>
         static readonly Vector4[] s_Props = new Vector4[Capacity];
 
         /// <summary>边缘光色表（同上；材质色按线性存——屏后加法混色在线性域）。</summary>
@@ -216,20 +218,23 @@ namespace CheckersBrawl.Rendering.PostLine
                 bool noOutline = primary.HasProperty(RenderGlobals.MaterialProps.NoOutline)
                     && primary.GetFloat(RenderGlobals.MaterialProps.NoOutline) > 0.5f;
 
-                // 编号表：优先级 / 棱线模式 / 不描边标记从主材质读。棱线模式的"自动"档在这里
-                // 落成实档（亮色材质提亮、暗色材质压暗）——描边趟只认 0 / 1 / 2。
+                string shaderName = primary.shader != null ? primary.shader.name : string.Empty;
+                bool isUnderwaterOutlined = shaderName == Pixelart.CloudSeaPath.UnderwaterOutlinedShaderName;
+                bool isExplosion = shaderName == RenderGlobals.ExplosionShaderName;
+
                 float priority = primary.HasProperty(RenderGlobals.MaterialProps.OutlinePriority)
                     ? primary.GetFloat(RenderGlobals.MaterialProps.OutlinePriority)
                     : 128f;
                 float creaseMode = 0f;
-                if (!noOutline && primary.HasProperty(RenderGlobals.MaterialProps.CreaseMode))
+                if (!noOutline && !isUnderwaterOutlined && !isExplosion
+                    && primary.HasProperty(RenderGlobals.MaterialProps.CreaseMode))
                 {
                     creaseMode = primary.GetFloat(RenderGlobals.MaterialProps.CreaseMode);
                     if (creaseMode > 2.5f)
                         creaseMode = Pixelart.PixelartMaterialFactory.CreaseModeFor(
                             primary.GetColor(RenderGlobals.MaterialProps.BaseColor));
                 }
-                s_Props[id] = new Vector4(priority, creaseMode, noOutline ? 1f : 0f, 0f);
+                s_Props[id] = new Vector4(priority, creaseMode, noOutline ? 1f : 0f, isUnderwaterOutlined ? 1f : 0f);
 
                 // 边缘光色表：材质色是 sRGB 语义（shader 里 Unity 会转线性），全局数组不自动转，这里显式转。
                 if (!noOutline && primary.HasProperty(RenderGlobals.MaterialProps.RimLightColor))

@@ -35,13 +35,16 @@ namespace CheckersBrawl.SceneArt.Tests
         }
 
         [Test]
-        public void Of_CreaturesAndBubbles_AreUnderwater()
+        public void Of_CreaturesAndBubbles_FollowOutlineRules()
         {
-            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_Clownfish_0"));
-            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_Sword_1"));
-            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_Jelly_4"));
-            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_CrabWalk_5"));
-            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_StarGold_3"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_Clownfish_0"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_Sword_1"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_Jelly_4"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_CrabWalk_5"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_StarGold_3"));
+            Assert.AreEqual(CloudSeaRoute.UnderwaterOutlined, CloudSeaMaterialRoute.Of("Cloud_Creature_Manta_0"));
+            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_Bait_0"));
+            Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Creature_Anemone_0"));
             Assert.AreEqual(CloudSeaRoute.Underwater, CloudSeaMaterialRoute.Of("Cloud_Bubbles_2"));
         }
 
@@ -102,6 +105,8 @@ namespace CheckersBrawl.SceneArt.Tests
                 CloudSeaMaterialRoute.AssetName("Cloud_Sand", CloudSeaRoute.Seabed, 2));
             Assert.AreEqual("Cloud_Sand_Underwater",
                 CloudSeaMaterialRoute.AssetName("Cloud_Sand", CloudSeaRoute.Underwater, 2));
+            Assert.AreEqual("Cloud_Body_UnderwaterOutlined",
+                CloudSeaMaterialRoute.AssetName("Cloud_Body", CloudSeaRoute.UnderwaterOutlined, 2));
         }
     }
 }

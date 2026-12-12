@@ -121,6 +121,56 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                 return (!continuous && vp[4].z >= vp[idx].z) ? 1.0 : 0.0;
             }
 
+            float3 PostLineLinearToSrgb(float3 c)
+            {
+                return pow(max(c, 0.0), 1.0 / 2.2);
+            }
+
+            float3 PostLineSrgbToLinear(float3 c)
+            {
+                return pow(max(c, 0.0), 2.2);
+            }
+
+            float3 PostLineRgbToHsv(float3 c)
+            {
+                float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+                float4 p = lerp(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+                float4 q = lerp(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+                float d = q.x - min(q.w, q.y);
+                float e = 1.0e-5;
+                return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+            }
+
+            float3 PostLineHsvToRgb(float3 hsv)
+            {
+                float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+                float3 p = abs(frac(hsv.xxx + K.xyz) * 6.0 - K.www);
+                return hsv.z * lerp(K.xxx, saturate(p - K.xxx), hsv.y);
+            }
+
+            // 水下生物轮廓线调色：保留自身明度与固有色特征，按最短弧向深海青蓝（210°）
+            // 偏移 20°~28°，并将饱和度与明度夹逼到与水底背景协调的柔和区间，既不喧宾夺主也绝不发黑。
+            float3 PostLineUnderwaterOutlineColor(float3 objLinear, float3 bgLinear, float depthDelta)
+            {
+                float3 objSrgb = PostLineLinearToSrgb(objLinear);
+                float3 bgSrgb = PostLineLinearToSrgb(bgLinear);
+
+                float3 hsv = PostLineRgbToHsv(objSrgb);
+                float targetHue = 210.0 / 360.0;
+                float hueDiff = frac(targetHue - hsv.x + 0.5) - 0.5;
+                float shiftAmount = lerp(20.0 / 360.0, 28.0 / 360.0, saturate(depthDelta * 0.25));
+                hsv.x = frac(hsv.x + clamp(hueDiff, -shiftAmount, shiftAmount));
+                hsv.y = clamp(hsv.y, 0.28, 0.72);
+
+                float bgLum = max(dot(bgSrgb, float3(0.2126, 0.7152, 0.0722)), 0.08);
+                float capByObj = max(0.06, hsv.z * 0.80);
+                float minV = min(capByObj, max(0.06, 0.42 * bgLum));
+                float maxV = max(minV + 0.01, min(capByObj, 0.78 * bgLum));
+                hsv.z = clamp(hsv.z * 0.68, minV, maxV);
+
+                return PostLineSrgbToLinear(PostLineHsvToRgb(hsv));
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 // 画布像素下标：SV_Position 进片元即目标像素坐标（中心 = 下标 + 0.5）。
@@ -221,16 +271,23 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                 //    画在更近的一侧（视图 z 大者）。已因④出线的邻对以剪影为准，不再走这里。
                 //    多邻同时贴着时取扫描序第一枚（与④的 hasLine 累计同一风格，确定性）。
                 bool hasContact = false;
+                bool contactUnderwater = false;
                 float3 contactColor = float3(0.0, 0.0, 0.0);
+                float3 contactBgColor = float3(0.0, 0.0, 0.0);
                 if (objectAware && !hasLine && PostLineIsObject(ids[4]) && !PostLineNoOutline(ids[4]))
                 {
                     float centerPriority = _OutlineProps[ids[4]].x;
+                    bool centerUw = _OutlineProps[ids[4]].w > 0.5;
                     [unroll]
                     for (int t = 0; t < 8; t++)
                     {
                         int idx = neighbors[t];
                         int neighborId = ids[idx];
                         if (!PostLineIsObject(neighborId) || neighborId == ids[4] || PostLineNoOutline(neighborId))
+                            continue;
+                        bool neighborUw = _OutlineProps[neighborId].w > 0.5;
+                        // 水下生物彼此重叠或贴近不出内部接触线，避免群游与触手互相切碎
+                        if (centerUw && neighborUw)
                             continue;
                         float zNear = vp[idx].z - vp[4].z;
                         if (zNear > zThresh)
@@ -241,7 +298,19 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                         if (centerPriority < neighborPriority || (centerPriority == neighborPriority && vp[4].z >= vp[idx].z))
                         {
                             hasContact = true;              // 中心是"低优先级/更近"一侧 → 画线
-                            contactColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[idx]).rgb;
+                            contactUnderwater = centerUw || neighborUw;
+                            float3 cCenter = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[4]).rgb;
+                            float3 cNeighbor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[idx]).rgb;
+                            if (centerUw && !neighborUw)
+                            {
+                                contactColor = cCenter;
+                                contactBgColor = cNeighbor;
+                            }
+                            else
+                            {
+                                contactColor = cNeighbor;
+                                contactBgColor = cCenter;
+                            }
                             break;
                         }
                     }
@@ -287,17 +356,35 @@ Shader "Hidden/CheckersBrawl/PostLineOutline"
                 float alpha = 0.0;
                 if (hasLine)
                 {
-                    // 线色 = 最近邻像素色 × _LineDarken：线自带物体固有色，不是固定墨色。
+                    // 线色 = 最近邻像素色 × _LineDarken（水下生物改为色相偏移 + 相对背景亮度限幅）：
                     // 颜色一律按画布像素中心取（colorUv）——按全分辨率纹素中心取会被双线性混进邻格颜色。
                     float3 closestColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[closestIdx]).rgb;
-                    result = closestColor * _LineDarken;
-                    alpha = _LineAlpha;
+                    bool lineUnderwater = PostLineIsObject(ids[closestIdx]) && _OutlineProps[ids[closestIdx]].w > 0.5;
+                    if (lineUnderwater)
+                    {
+                        float3 bgColor = SAMPLE_TEXTURE2D(_BlitTexture, sampler_LinearClamp, colorUv[4]).rgb;
+                        result = PostLineUnderwaterOutlineColor(closestColor, bgColor, abs(vp[closestIdx].z - vp[4].z));
+                        alpha = _LineAlpha * 0.82;
+                    }
+                    else
+                    {
+                        result = closestColor * _LineDarken;
+                        alpha = _LineAlpha;
+                    }
                 }
                 else if (hasContact)
                 {
-                    // 接触线色 = 对侧物体色 × _LineDarken：贴着谁，线就带谁的颜色。
-                    result = contactColor * _LineDarken;
-                    alpha = _LineAlpha;
+                    if (contactUnderwater)
+                    {
+                        result = PostLineUnderwaterOutlineColor(contactColor, contactBgColor, 0.5);
+                        alpha = _LineAlpha * 0.78;
+                    }
+                    else
+                    {
+                        // 接触线色 = 对侧物体色 × _LineDarken：贴着谁，线就带谁的颜色。
+                        result = contactColor * _LineDarken;
+                        alpha = _LineAlpha;
+                    }
                 }
                 else if (rimColor.x > 0.0 || rimColor.y > 0.0 || rimColor.z > 0.0)
                 {

@@ -16,6 +16,9 @@ namespace CheckersBrawl.SceneArt.CloudSea
 
         /// <summary>水下生态：平面两档卡通色、投影、不描边、顶点程序形变。</summary>
         Underwater,
+
+        /// <summary>水下主生物：平面两档卡通色、蒙皮投影，并写入 DepthNormals 参与水下色相偏移外轮廓。</summary>
+        UnderwaterOutlined,
     }
 
     /// <summary>
@@ -32,7 +35,8 @@ namespace CheckersBrawl.SceneArt.CloudSea
     {
         /// <summary>
         /// 对象的着色路线。精确名优先于前缀：海床与水面都带 <see cref="CloudSeaPath.SeaBedPrefix"/>，
-        /// 但它们各走各的 shader，其余同前缀对象（海草 / 岩石 / 珊瑚 / 沉积物）才是水下生态。
+        /// 但它们各走各的 shader；主体水下生物走 <see cref="CloudSeaRoute.UnderwaterOutlined"/>，
+        /// 诱饵小鱼群（Bait）与海葵（Anemone）保持无描边。
         /// </summary>
         public static CloudSeaRoute Of(string objectName)
         {
@@ -41,8 +45,18 @@ namespace CheckersBrawl.SceneArt.CloudSea
             if (objectName == CloudSeaPath.SeaBedObjectName)
                 return CloudSeaRoute.Seabed;
 
+            if (StartsWith(objectName, CloudSeaPath.CreaturePrefix))
+            {
+                if (objectName.IndexOf("_Bait", System.StringComparison.Ordinal) >= 0
+                    || objectName.IndexOf("_Anemone", System.StringComparison.Ordinal) >= 0)
+                {
+                    return CloudSeaRoute.Underwater;
+                }
+
+                return CloudSeaRoute.UnderwaterOutlined;
+            }
+
             if (StartsWith(objectName, CloudSeaPath.SeaBedPrefix)
-                || StartsWith(objectName, CloudSeaPath.CreaturePrefix)
                 || StartsWith(objectName, CloudSeaPath.BubblePrefix))
             {
                 return CloudSeaRoute.Underwater;

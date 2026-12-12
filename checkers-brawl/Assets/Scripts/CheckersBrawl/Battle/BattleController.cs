@@ -50,6 +50,7 @@ namespace CheckersBrawl.Battle
         [SerializeField] TurnManager turnManager;
         [SerializeField] BattleInteractionController interaction;
         [SerializeField] BattleCameraDriver battleCamera;
+        [SerializeField] global::CheckersBrawl.Ambient.AmbientDirector ambientDirector;
 
         [Header("武器弹体（可选 Prefab；为空时程序化构建，无需重新装配既有场景）")]
         [Tooltip("标准小炸弹 Prefab（机械风格）；为空时用图元 + 颜色兜底构建。")]
@@ -416,9 +417,10 @@ namespace CheckersBrawl.Battle
                 _teams[entry.TeamIndex].Add(crew);
             }
 
-            // 把本局关卡号交给氛围层（水层装饰按关规则与日志用）。
-            FindFirstObjectByType<global::CheckersBrawl.Ambient.AmbientDirector>()
-                ?.ApplyLevel(LevelNumber);
+            // 把本局关卡号交给氛围层（优先序列化显式注入，缺失时兜底查找一次）。
+            if (ambientDirector == null)
+                ambientDirector = FindFirstObjectByType<global::CheckersBrawl.Ambient.AmbientDirector>();
+            ambientDirector?.ApplyLevel(LevelNumber);
 
             _spawned = true;
         }
@@ -560,7 +562,7 @@ namespace CheckersBrawl.Battle
             Vector3 worldCenter, float size, float maxDamage, CrewBase caster, WeaponProjectile source)
         {
             float radiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
-            BattleExplosionFx.Spawn(worldCenter, radiusWorld);
+            BattleExplosionFx.Spawn(worldCenter, radiusWorld, PhysicsWorld);
             int overlapCount = OverlapSphereScratch(
                 ref _explosionOverlapScratch, worldCenter, radiusWorld, crewLayerMask);
             Collider[] overlaps = _explosionOverlapScratch;
