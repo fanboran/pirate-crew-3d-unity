@@ -70,7 +70,6 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             // 主菜单调试场景清单可达的非外壳场景
             SceneNames.UIShowcase,
             SceneNames.WaterLab,
-            SceneNames.PosterStudio,
             SceneNames.MotifLab,
             SceneNames.PixelartPilot,
             SceneNames.PixelartCharCamDebug,
@@ -87,11 +86,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
 
         /// <summary>
         /// 登记在 <see cref="SceneNames"/>、但不进发行集的场景（发行档校验对它们豁免，Build Settings 仍登记）。
-        /// 当前为空：主菜单调试场景清单在正式包里同样可达，清单能点到的场景不许摘出发行集；
-        /// 只有运行时确实没有入口的场景才可以登记到这里。
+        /// 准则：运行时确实没有入口、且是**生产工具**的场景才可以登记到这里。主菜单调试场景清单在正式包里
+        /// 同样可达，清单能点到的场景不许摘出发行集——摘掉的场景不会出现在清单里（清单行取自包内场景表）。
         /// </summary>
         static readonly string[] _editorOnlyDeclaredSceneNames =
         {
+            SceneNames.PosterStudio,   // 海报流水线的摄影棚，出图工具而非可玩实验场
         };
 
         /// <summary>仅开发场景集 = <see cref="_editorOnlyDeclaredSceneNames"/>（发行包不含；Build Settings 的期望内容 = 发行集 + 本集）。</summary>

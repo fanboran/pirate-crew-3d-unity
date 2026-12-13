@@ -199,8 +199,7 @@ P="F:/VSCode/pirate-crew-3d-unity/checkers-brawl"
 - 五个外壳场景（Bootstrapper / MainMenu / Battle / CrewManagement / LevelSelect）不进清单：
   它们是流程节点不是可跳目的地（Battle 要带待战关卡）。
 - 入口在任何构建（含正式包）里都有：「调试场景」钮与清单窗由 `MainMenuController.Awake` 运行时追加，
-  **不进 Prefab**。场景行取自播放器自己的场景登记表，所以清单能点到的场景都必须在
-  `BuildScenes` 发行集里；进了非外壳场景按 Esc 回主菜单（`DebugSceneExit`）。
+  **不进 Prefab**。场景行取自播放器自己的场景登记表，清单行与包内场景一一对应；进了非外壳场景按 Esc 回主菜单（`DebugSceneExit`）。
 - 「调试面板」钮只在编辑器 / 开发构建存在：它是原来的调试菜单启动器（组件实摆 / 新建精灵 / 菜单栏 / 陈列廊）。
 - 重烘主菜单：菜单 `CheckersBrawl/Scenes/重烘主菜单`，或无头
   `-executeMethod CheckersBrawl.EditorTools.SceneSetup.RebakeMainMenu`（只重建 MainMenu 场景 + prefab，

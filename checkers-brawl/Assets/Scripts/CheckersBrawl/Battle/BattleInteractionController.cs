@@ -123,8 +123,21 @@ namespace CheckersBrawl.Battle
 
         /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
         public float CurrentBlastRadiusMeters => _opIsWeapon
-            ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(StandardBombRules.ExplosionSize))
+            ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()))
             : 0.65f;
+
+        /// <summary>
+        /// 预览圈与实弹结算同源：取所选武器的爆炸尺寸，无爆炸的武器回落标准炸弹
+        /// （判据见 <see cref="ProjectileTriggerRules.ResolveExplosionParams"/>）。
+        /// </summary>
+        float SelectedExplosionSize()
+        {
+            if (!WeaponCatalog.TryGet(_opWeapon, out WeaponStats stats))
+                return StandardBombRules.ExplosionSize;
+
+            ProjectileTriggerRules.ResolveExplosionParams(stats, out float size, out _);
+            return size;
+        }
 
         /// <summary>操作中是否占用 W/S/A/D 作为模组输入（此时平移让位给方向键与中键）。</summary>
         public bool ConsumesWasdForOperation =>
