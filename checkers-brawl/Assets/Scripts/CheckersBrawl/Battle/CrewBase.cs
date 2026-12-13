@@ -70,9 +70,16 @@ namespace CheckersBrawl.Battle
         // ---- 落地翻滚 / 落水演出（规则全在 RollRules，这里只存推进状态）----
         Transform _rollPivot;                // 视觉滚动枢轴（Awake 运行时包在 Visual 与 Body 之间）
         Quaternion _rollRotation = Quaternion.identity;
+        Quaternion _prevRollRotation = Quaternion.identity;
         float _rollAngle;                    // 标量滚动角（度；语义见 RollRules 类头）
         float _groundDampPendingSeconds;     // 接地阻尼的步进余数
         bool _groundContactQueued;           // OnCollision* 队列的"法线朝上接触"，下一物理步消费
+        bool _isGrounded;                    // 最近一个物理步是否接地
+        bool _jumpActive;                    // 主动跳跃飞行中（不走旧脚底狂转，落地直落不乱弹）
+        float _jumpGraceSeconds;             // 起跳离地保护窗口，防首帧脚底残余接触误判落地
+        bool _blastKnockbackActive;          // 被爆炸轰飞中（交由视觉层绕质心翻滚 + 倒地弹起）
+        float _knockbackGraceSeconds;        // 被炸离地保护窗口
+        float _lastImpactDownSpeed;          // 最近一次落地前的竖直下落速度（正值，供果冻压扁）
         Vector3 _preStepVelocity;            // 本物理步步前速度（反弹用它近似碰撞前 vy）
         bool _drownPerforming;               // 落水死亡旋转下沉演出进行中
         float _drownSpinSpeed;               // 演出角速度（度/秒，落水瞬间定格）
@@ -83,6 +90,24 @@ namespace CheckersBrawl.Battle
 
         /// <summary>"法线朝上"的接触判定阈：normal.y ≥ 0.5（约 ≤60° 斜面按地面处理，提案）。</summary>
         const float GroundNormalMinUp = 0.5f;
+
+        /// <summary>起跳/被炸离地保护时长（秒），避免首物理帧仍挨着地面立即误触发落地。</summary>
+        const float LaunchGroundGraceSeconds = 0.06f;
+
+        /// <summary>被炸飞判定进入「趴地停顿」的接地最大水平速度阈值（m/s）。</summary>
+        const float KnockbackSettleHorizontalSpeed = 1.6f;
+
+        /// <summary>是否处于接地状态（供表现层判断空中/地面）。</summary>
+        public bool IsGrounded => _isGrounded;
+
+        /// <summary>当前刚体世界速度（表现层只读）。</summary>
+        public Vector3 CurrentVelocity => body != null ? body.velocity : Vector3.zero;
+
+        /// <summary>是否处于主动跳跃飞行中。</summary>
+        public bool IsJumping => _jumpActive;
+
+        /// <summary>是否处于被爆炸轰飞过程中。</summary>
+        public bool IsBlastKnockback => _blastKnockbackActive;
 
         /// <summary>角色运行时唯一 id（由 BattleController 分配）。</summary>
         public int CrewId => _crewId;
@@ -262,7 +287,15 @@ namespace CheckersBrawl.Battle
 
             // 翻滚/演出状态复位（战斗重建时不得残留上一场的滚动角与落水演出）。
             _drownPerforming = false;
+            _jumpActive = false;
+            _jumpGraceSeconds = 0f;
+            _blastKnockbackActive = false;
+            _knockbackGraceSeconds = 0f;
+            _isGrounded = false;
+            _lastImpactDownSpeed = 0f;
             SnapRollUpright();
+            if (visualAnimator != null)
+                visualAnimator.ResetMotionState();
 
             transform.position = entry.WorldPosition;
             _simPosition = entry.WorldPosition;
@@ -410,18 +443,36 @@ namespace CheckersBrawl.Battle
             _weaponFired = false;
             _inventory.Unequip();
             _inventory.EnsureFallbackWeapon();
+            _jumpActive = false;
+            _jumpGraceSeconds = 0f;
+            _blastKnockbackActive = false;
+            _knockbackGraceSeconds = 0f;
             // 瞄准保护：单位成为当前行动者时滚动角必须已归零。
             // 原版靠落地接触阻尼自然收敛；这里在回合边界主动补一个保证（空中被开回合的边角情况也归零）。
             SnapRollUpright();
+            if (visualAnimator != null)
+                visualAnimator.ResetMotionState();
         }
 
-        /// <summary>§3.4 抛自己：thrown=true、canThrow=false（回合继续）。</summary>
+        /// <summary>§3.4 抛自己（主动跳跃）：thrown=true、canThrow=false（回合继续）。</summary>
         public void MarkThrowSelf()
         {
             _action = TurnRules.ApplyThrowSelf(_action);
             _thrown = true;
+            _jumpActive = true;
+            _jumpGraceSeconds = LaunchGroundGraceSeconds;
+            _blastKnockbackActive = false;
+            _knockbackGraceSeconds = 0f;
+            _isGrounded = false;
+            _lastImpactDownSpeed = 0f;
+            SnapRollUpright();
             if (visualAnimator != null)
-                visualAnimator.NotifyThrow();
+            {
+                Vector3 launchVel = UseDeterministicPhysics
+                    ? _simVelocity
+                    : (body != null ? body.velocity : _preStepVelocity);
+                visualAnimator.NotifyJumpLaunch(launchVel);
+            }
         }
 
         /// <summary>§3.4 用武器：结束回合。返回被消耗的武器 id。</summary>
@@ -506,13 +557,28 @@ namespace CheckersBrawl.Battle
             {
                 _simPosition = transform.position;
                 _simVelocity += worldDeltaVelocity;
-                return;
+            }
+            else
+            {
+                if (body == null || body.isKinematic)
+                    return;
+
+                body.WakeUp();
+                body.AddForce(worldDeltaVelocity * body.mass, ForceMode.Impulse);
             }
 
-            if (body == null || body.isKinematic)
-                return;
-
-            body.AddForce(worldDeltaVelocity * body.mass, ForceMode.Impulse);
+            if (CrewMotionFeelRules.ShouldTriggerBlastKnockback(worldDeltaVelocity))
+            {
+                _blastKnockbackActive = true;
+                _knockbackGraceSeconds = LaunchGroundGraceSeconds;
+                _jumpActive = false;
+                _jumpGraceSeconds = 0f;
+                _isGrounded = false;
+                _lastImpactDownSpeed = 0f;
+                SnapRollUpright();
+                if (visualAnimator != null)
+                    visualAnimator.NotifyBlastKnockback(worldDeltaVelocity);
+            }
         }
 
         /// <summary>是否处于可见运动（供 TurnManager 的 inactivity 判定）。
@@ -534,10 +600,13 @@ namespace CheckersBrawl.Battle
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 物理与翻滚推进（每个物理步）：
+        /// 物理步推进：
         ///   · 绑定 <see cref="BattleController"/> 时走 <see cref="CrewPhysicsRules.SimulateStep"/> 确定性步进
         ///     与边界/落水判定；未绑定时保留 PhysX 兜底。
-        ///   · 视觉翻滚：恒转（48°/s × 水平速度）+ 接地阻尼（每 0.04s ×0.5，&lt;1° 归零）。
+        ///   · 主动跳跃与被炸击飞期间不走旧 48°/s 脚底狂转，交由 <see cref="CrewVisualAnimator"/>
+        ///     在渲染帧丝滑驱动（跳跃抛物线姿态 / 绕质心翻滚与倒地弹起）；
+        ///   · 地面线性摩擦与落水演出照常按 <see cref="RollRules"/> 推进；
+        ///   · 视觉旋转只写 <c>_prevRollRotation → _rollRotation</c>，由 <see cref="Update"/> 帧间插值。
         /// </summary>
         void FixedUpdate()
         {
@@ -585,24 +654,39 @@ namespace CheckersBrawl.Battle
                     return;
                 }
 
+                // 确定性步进的接地判定来自 SimulateStep，不走 PhysX 碰撞回调。
+                _isGrounded = groundedDet;
+                if (_jumpGraceSeconds > 0f)
+                    _jumpGraceSeconds = Mathf.Max(0f, _jumpGraceSeconds - dt);
+                if (_knockbackGraceSeconds > 0f)
+                    _knockbackGraceSeconds = Mathf.Max(0f, _knockbackGraceSeconds - dt);
+                _prevRollRotation = _rollRotation;
+
                 if (enableRolling && _rollPivot != null)
                     UpdateRollVisual(_simVelocity, groundedDet, dt, applyPhysXFriction: false);
                 return;
             }
 
-            // PhysX 兜底路径（孤立测试无 BattleController）
+            // PhysX 兜底路径（孤立测试无 BattleController）：
+            // 消费上一步 OnCollision* 队列的"法线朝上接触"（物理步之后触发，故滞后一步，物理语义足够）。
             bool grounded = _groundContactQueued;
             _groundContactQueued = false;
+            _isGrounded = grounded;
+
+            if (_jumpGraceSeconds > 0f)
+                _jumpGraceSeconds = Mathf.Max(0f, _jumpGraceSeconds - dt);
+            if (_knockbackGraceSeconds > 0f)
+                _knockbackGraceSeconds = Mathf.Max(0f, _knockbackGraceSeconds - dt);
+
+            _prevRollRotation = _rollRotation;
 
             if (body != null && !body.isKinematic)
-                _preStepVelocity = body.velocity;   // 物理步步前速度；反弹用它近似碰撞前 vy
-
-            if (!enableRolling || _rollPivot == null)
-                return;
+                _preStepVelocity = body.velocity;   // 物理步步前速度；反弹与落地压扁用它近似碰撞前 vy
 
             if (_drownPerforming)
             {
-                AdvanceDrownPerformance();
+                if (enableRolling && _rollPivot != null)
+                    AdvanceDrownPerformance();
                 return;
             }
 
@@ -617,32 +701,62 @@ namespace CheckersBrawl.Battle
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
             float horizontalSpeed = flat.magnitude;
 
-            // 1) 恒转（前滚翻：轴 = up × 水平速度）。
-            if (horizontalSpeed > 1e-4f)
+            // 主动跳跃落地判定：离地保护期过后一旦接地，立刻结束跳跃态并通知视觉层做果冻缓冲。
+            if (_jumpActive && _jumpGraceSeconds <= 0f && grounded)
             {
-                _rollAngle = RollRules.AdvanceRollAngle(_rollAngle, horizontalSpeed, dt);
-                Vector3 axis = RollRules.RollAxis(velocity);
-                if (axis.sqrMagnitude > 0.5f)
-                {
-                    float deltaDegrees = RollRules.SpinDegreesPerSecond(horizontalSpeed) * dt;
-                    _rollRotation = Quaternion.AngleAxis(deltaDegrees, axis) * _rollRotation;
-                }
+                _jumpActive = false;
+                float impactSpeed = Mathf.Max(_lastImpactDownSpeed, Mathf.Max(0f, -_preStepVelocity.y));
+                _lastImpactDownSpeed = 0f;
+                if (visualAnimator != null)
+                    visualAnimator.NotifyJumpLand(impactSpeed);
             }
 
-            // 2) 接地阻尼（角减半时视觉旋转同步朝直立收敛一半）。
-            if (grounded && _rollAngle > 0f)
+            // 被炸击飞落地稳定判定：离地保护期过后接地且水平速度衰减到阈值以下，进入「倒地 → 弹起」。
+            if (_blastKnockbackActive && _knockbackGraceSeconds <= 0f && grounded
+                && horizontalSpeed <= KnockbackSettleHorizontalSpeed && Mathf.Abs(velocity.y) <= 0.6f)
             {
-                float before = _rollAngle;
-                _rollAngle = RollRules.DampGroundAngle(
-                    _rollAngle, dt, ref _groundDampPendingSeconds);
-                if (_rollAngle <= 0f)
+                _blastKnockbackActive = false;
+                float impactSpeed = Mathf.Max(_lastImpactDownSpeed, Mathf.Max(0f, -_preStepVelocity.y));
+                _lastImpactDownSpeed = 0f;
+                if (visualAnimator != null)
+                    visualAnimator.NotifyBlastGrounded(impactSpeed);
+            }
+
+            if (!enableRolling || _rollPivot == null)
+                return;
+
+            // 主动跳跃 / 落地缓冲 / 被炸击飞与倒地弹起姿态由 CrewVisualAnimator 在 Update() 每帧丝滑驱动，跳过旧脚底狂转。
+            bool customVisualMotion = _jumpActive || _blastKnockbackActive
+                || (visualAnimator != null && visualAnimator.OwnsBodyMotion);
+            if (!customVisualMotion)
+            {
+                // 1) 恒转（前滚翻：轴 = up × 水平速度）。
+                if (horizontalSpeed > 1e-4f)
                 {
-                    _rollRotation = Quaternion.identity;
+                    _rollAngle = RollRules.AdvanceRollAngle(_rollAngle, horizontalSpeed, dt);
+                    Vector3 axis = RollRules.RollAxis(velocity);
+                    if (axis.sqrMagnitude > 0.5f)
+                    {
+                        float deltaDegrees = RollRules.SpinDegreesPerSecond(horizontalSpeed) * dt;
+                        _rollRotation = Quaternion.AngleAxis(deltaDegrees, axis) * _rollRotation;
+                    }
                 }
-                else if (before > 1e-5f)
+
+                // 2) 接地阻尼（角减半时视觉旋转同步朝直立收敛一半）。
+                if (grounded && _rollAngle > 0f)
                 {
-                    float keep = Mathf.Clamp01(Mathf.Abs(_rollAngle / before));
-                    _rollRotation = Quaternion.Slerp(Quaternion.identity, _rollRotation, keep);
+                    float before = _rollAngle;
+                    _rollAngle = RollRules.DampGroundAngle(
+                        _rollAngle, dt, ref _groundDampPendingSeconds);
+                    if (_rollAngle <= 0f)
+                    {
+                        _rollRotation = Quaternion.identity;
+                    }
+                    else if (before > 1e-5f)
+                    {
+                        float keep = Mathf.Clamp01(Mathf.Abs(_rollAngle / before));
+                        _rollRotation = Quaternion.Slerp(Quaternion.identity, _rollRotation, keep);
+                    }
                 }
             }
 
@@ -653,9 +767,21 @@ namespace CheckersBrawl.Battle
                 if (after < horizontalSpeed)
                     body.velocity = flat * (after / horizontalSpeed) + Vector3.up * velocity.y;
             }
+        }
 
-            if (_rollPivot.localRotation != _rollRotation)
-                _rollPivot.localRotation = _rollRotation;
+        void Update()
+        {
+            // 物理帧间插值写视觉滚动 Pivot，消除 50Hz FixedUpdate 与高刷渲染帧不同步的低帧阶跃。
+            if (!enableRolling || _rollPivot == null)
+                return;
+
+            float fixedDt = Time.fixedDeltaTime;
+            float alpha = fixedDt > 1e-5f
+                ? Mathf.Clamp01((Time.time - Time.fixedTime) / fixedDt)
+                : 1f;
+            Quaternion interpolated = Quaternion.Slerp(_prevRollRotation, _rollRotation, alpha);
+            if (_rollPivot.localRotation != interpolated)
+                _rollPivot.localRotation = interpolated;
         }
 
         void OnCollisionEnter(Collision collision)
@@ -670,9 +796,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 接触结算：任一接触点法线朝上即视为"接地"（供阻尼/摩擦），并在<b>开始接触</b>时施加
-        /// 落地反弹 <c>vy → -0.2·vy</c>（参考 Solid.as:263-276；用步前速度近似碰撞前 vy，
-        /// 因为 OnCollision 回调时 PhysX 已把法向速度清零）。持续接触不重复反弹（提案取舍：原版
-        /// 逐接触帧翻转的微震荡在 Unity 里表现为贴地稳定，观感一致且不会阻碍刚体入睡）。
+        /// 落地反弹 <c>vy → -0.2·vy</c>（主动跳跃落地跳过反弹，保持「点哪落哪」并交给视觉果冻缓冲）。
         /// </summary>
         void HandleRollContact(Collision collision, bool isNewContact)
         {
@@ -694,9 +818,17 @@ namespace CheckersBrawl.Battle
 
             if (isNewContact && _preStepVelocity.y < -1e-4f)
             {
-                float upSpeed = RollRules.LandBounceUpSpeed(-_preStepVelocity.y);
-                Vector3 v = body.velocity;
-                body.velocity = new Vector3(v.x, upSpeed, v.z);
+                float downSpeed = -_preStepVelocity.y;
+                if (downSpeed > _lastImpactDownSpeed)
+                    _lastImpactDownSpeed = downSpeed;
+
+                // 主动跳跃落地不施加物理二次弹跳，稳稳停在目标点并由视觉层做果冻压扁回弹。
+                if (enableRolling && !_jumpActive)
+                {
+                    float upSpeed = RollRules.LandBounceUpSpeed(downSpeed);
+                    Vector3 v = body.velocity;
+                    body.velocity = new Vector3(v.x, upSpeed, v.z);
+                }
             }
         }
 
@@ -710,6 +842,8 @@ namespace CheckersBrawl.Battle
                 return;
 
             _drownPerforming = true;
+            _jumpActive = false;
+            _blastKnockbackActive = false;
             Vector3 velocity = UseDeterministicPhysics
                 ? _simVelocity
                 : (body != null ? body.velocity : Vector3.zero);
@@ -742,9 +876,6 @@ namespace CheckersBrawl.Battle
             float deltaDegrees = _drownSpinSpeed * dt;
             if (deltaDegrees > 0f)
                 _rollRotation = Quaternion.AngleAxis(deltaDegrees, _drownSpinAxis) * _rollRotation;
-
-            if (_rollPivot != null)
-                _rollPivot.localRotation = _rollRotation;
         }
 
         /// <summary>
@@ -756,6 +887,7 @@ namespace CheckersBrawl.Battle
             _rollAngle = 0f;
             _groundDampPendingSeconds = 0f;
             _rollRotation = Quaternion.identity;
+            _prevRollRotation = Quaternion.identity;
             if (_rollPivot != null)
                 _rollPivot.localRotation = Quaternion.identity;
         }

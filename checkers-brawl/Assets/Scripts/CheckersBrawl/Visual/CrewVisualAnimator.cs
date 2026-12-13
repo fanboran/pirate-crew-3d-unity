@@ -6,20 +6,31 @@ namespace CheckersBrawl.Visual
     /// <summary>
     /// 角色视觉动画驱动（代码驱动，**不依赖 Animator 资产/AnimatorController**）。
     ///
-    /// 【职责】读 <see cref="CrewBase"/> 的状态位（存活 / 移动 / 落水标记）与外部显式通知
-    /// （投掷、受击），按 <see cref="CrewAnimationRules"/> 的时长/曲线写 <see cref="CrewVisualRig"/>
-    /// 的部件 Transform。所有位移/旋转都作用在 <c>Visual</c> 子层级上，**不改 Rigidbody/根 Transform**，
+    /// 【职责】读 <see cref="CrewBase"/> 的状态位（存活 / 移动 / 落水标记 / 速度）与外部显式通知
+    /// （跳跃、落地、被炸击飞、投掷、受击），按 <see cref="CrewAnimationRules"/> 与
+    /// <see cref="CrewMotionFeelRules"/> 的时长/曲线写 <see cref="CrewVisualRig"/> 的部件 Transform。
+    /// 所有位移/旋转/软体缩放都作用在 <c>Visual</c> 子层级上，**不改 Rigidbody/根 Transform**，
     /// 因此不会影响战斗/AI/弹道判定（docs/设计/美术.md 纪律）。
     ///
-    /// 【为什么不新增 EventBus 事件】投掷/受击由 <see cref="CrewBase"/> 直接方法调用通知本组件
-    /// （同一 GameObject 内的强关系，不该伪装成松耦合；见 AGENTS.md 事件契约节）。
+    /// 【丝滑表现】跳跃姿态、体积守恒果冻弹簧、头球惯性滞后以及「被炸飞 → 倒地 → 一个猛子弹起」
+    /// 均在渲染帧 <c>Update()</c> 以 <c>Time.deltaTime</c> 连续推进，不锁死在物理步频，消除低帧感。
     ///
-    /// 【淡出说明】描边 shader 的本体 Pass 是不透明（ZWrite On、无 Blend），没有 alpha 通道
-    /// （shader 冻结不改），因此"淡出"用**整体收拢缩放**近似，不是真正的 alpha 渐隐。
+    /// 【淡出说明】描边 shader 的本体 Pass 是不透明（ZWrite On、无 Blend），没有 alpha 通道，
+    /// 因此"淡出"用**整体收拢缩放**近似，不是真正的 alpha 渐隐。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CrewVisualAnimator : MonoBehaviour
     {
+        enum MotionMode
+        {
+            None = 0,
+            JumpAir = 1,
+            JumpLand = 2,
+            KnockbackAir = 3,
+            KnockedDown = 4,
+            BounceUp = 5,
+        }
+
         [Header("引用")]
         [Tooltip("留空则在 Awake 时从子节点抓 CrewVisualRig。")]
         [SerializeField] CrewVisualRig rig;
@@ -30,7 +41,7 @@ namespace CheckersBrawl.Visual
         [Tooltip("死亡倒地方向：+1 后倒 / −1 前扑。")]
         [SerializeField] float deathFallSign = 1f;
 
-        // 状态
+        // 基础状态
         CrewVisualState _baseState = CrewVisualState.Idle;
         CrewVisualState _throwPhase = CrewVisualState.Idle;
         bool _throwActive;
@@ -44,6 +55,25 @@ namespace CheckersBrawl.Visual
         /// <summary>溺亡表现已到终点（收尾时长走完）：之后整段停写 Transform（见 ApplyPose/ApplyDrown）。</summary>
         bool _drownSettled;
         float _time;
+
+        // 跳跃与被炸倒弹起状态机
+        MotionMode _motionMode = MotionMode.None;
+        float _motionElapsed;
+        float _facingYawDegrees;
+        float _currentPitchDegrees;
+        Vector3 _smoothedVelocity;
+
+        // 被炸飞与倒地参数
+        float _knockbackRollAngle;
+        float _knockdownStartTilt;
+        float _knockdownTargetTilt;
+        float _knockdownSign = 1f;
+
+        // 软体果冻二阶弹簧 + 头球惯性滞后弹簧
+        float _squashScaleY = 1f;
+        float _squashScaleVel;
+        float _headLagY;
+        float _headLagVel;
 
         // 部件基准（Awake 记录，动画在此之上叠加）
         Vector3 _headBasePosition;
@@ -59,6 +89,9 @@ namespace CheckersBrawl.Visual
         /// <summary>当前表现状态（调试/测试可见）。</summary>
         public CrewVisualState CurrentState => ResolveState();
 
+        /// <summary>当前是否由本动画器接管整身姿态（跳跃/落地缓冲/被炸倒弹起期间抑制旧 RollRules 旋转）。</summary>
+        public bool OwnsBodyMotion => _motionMode != MotionMode.None;
+
         /// <summary>绑定装配根（编辑器/测试注入用）。</summary>
         public void Bind(CrewVisualRig visualRig, CrewBase owner)
         {
@@ -73,8 +106,6 @@ namespace CheckersBrawl.Visual
                 rig = GetComponentInChildren<CrewVisualRig>(true);
             if (crew == null)
                 crew = GetComponent<CrewBase>();
-            // 白闪 binder 由 prefab 静态挂载（RequireComponent(CrewBase)），Awake 即可拿到；
-            // 抓不到也不报警——ApplyHitFlash 里会惰性兜底（覆盖手工组装/时序边角）。
             if (_outlineBinder == null)
                 _outlineBinder = GetComponent<UnitOutlineBinder>();
 
@@ -114,13 +145,117 @@ namespace CheckersBrawl.Visual
             _throwPhase = CrewVisualState.ThrowCharge;
         }
 
-        /// <summary>受击表现（后仰 + 白闪）。</summary>
+        /// <summary>受击表现（后仰 + 白闪；若正处于被炸飞/弹起状态，保留白闪而不打断动作流）。</summary>
         public void NotifyHit()
         {
             if (_dead)
                 return;
             _hitActive = true;
             _hitElapsed = 0f;
+        }
+
+        /// <summary>主动跳跃起跳通知：进入丝滑抛物线跳跃态并注入起跳拉伸果冻冲量。</summary>
+        public void NotifyJumpLaunch(Vector3 launchVelocity)
+        {
+            if (_dead)
+                return;
+
+            _motionMode = MotionMode.JumpAir;
+            _motionElapsed = 0f;
+            _throwActive = false;
+            _smoothedVelocity = launchVelocity;
+
+            if (TryGetHorizontalYaw(launchVelocity, out float yaw))
+                _facingYawDegrees = yaw;
+
+            _currentPitchDegrees = CrewMotionFeelRules.JumpAirPitchDegrees(
+                launchVelocity.y,
+                new Vector2(launchVelocity.x, launchVelocity.z).magnitude) * 0.5f;
+
+            // 起跳瞬间纵向拉长 + 头球微滞后下沉，给出利落的弹簧起势。
+            _squashScaleY = Mathf.Clamp(
+                1f + CrewMotionFeelRules.JumpTakeoffStretch,
+                CrewMotionFeelRules.MinScaleY,
+                CrewMotionFeelRules.MaxScaleY);
+            _squashScaleVel = CrewMotionFeelRules.JumpTakeoffStretchVelocity;
+            _headLagVel -= 1.4f;
+        }
+
+        /// <summary>主动跳跃落地通知：进入果冻压扁回弹缓冲态。</summary>
+        public void NotifyJumpLand(float impactDownSpeed)
+        {
+            if (_dead)
+                return;
+
+            _motionMode = MotionMode.JumpLand;
+            _motionElapsed = 0f;
+
+            CrewMotionFeelRules.ComputeLandSquashImpulse(
+                impactDownSpeed,
+                out float landScaleY,
+                out float landScaleVel);
+            _squashScaleY = Mathf.Min(_squashScaleY, landScaleY);
+            _squashScaleVel = Mathf.Min(_squashScaleVel, landScaleVel);
+
+            float impactStrength = CrewMotionFeelRules.LandImpactStrength(impactDownSpeed);
+            _headLagVel -= 1.8f * impactStrength;
+        }
+
+        /// <summary>被爆炸轰飞通知：进入绕质心翻滚态，落地稳定后衔接倒地停顿与猛子弹起。</summary>
+        public void NotifyBlastKnockback(Vector3 blastVelocity)
+        {
+            if (_dead)
+                return;
+
+            _motionMode = MotionMode.KnockbackAir;
+            _motionElapsed = 0f;
+            _throwActive = false;
+            _smoothedVelocity = blastVelocity;
+
+            if (TryGetHorizontalYaw(blastVelocity, out float yaw))
+                _facingYawDegrees = yaw;
+
+            // 沿轰飞方向后仰甩出（绕局部 X 轴负角为前翻，正角为后仰倒；用正角翻滚顺着冲击势能）。
+            _knockbackRollAngle = 22f;
+            _squashScaleY = Mathf.Clamp(1.14f, CrewMotionFeelRules.MinScaleY, CrewMotionFeelRules.MaxScaleY);
+            _squashScaleVel = 1.6f;
+            _headLagVel -= 1.2f;
+        }
+
+        /// <summary>被炸飞落地稳定通知：进入短暂贴地倒地停顿，随后自动触发一个猛子弹起。</summary>
+        public void NotifyBlastGrounded(float impactDownSpeed)
+        {
+            if (_dead)
+                return;
+
+            _motionMode = MotionMode.KnockedDown;
+            _motionElapsed = 0f;
+
+            float normAngle = RollRules.NormalizeAngle180(_knockbackRollAngle);
+            _knockdownSign = normAngle >= 0f ? 1f : -1f;
+            _knockdownStartTilt = normAngle;
+            _knockdownTargetTilt = _knockdownSign * CrewMotionFeelRules.KnockedDownTiltDegrees;
+
+            CrewMotionFeelRules.ComputeLandSquashImpulse(
+                Mathf.Max(impactDownSpeed, 5.5f),
+                out float landScaleY,
+                out float landScaleVel);
+            _squashScaleY = Mathf.Min(_squashScaleY, landScaleY);
+            _squashScaleVel = Mathf.Min(_squashScaleVel, landScaleVel);
+            _headLagVel -= 1.5f;
+        }
+
+        /// <summary>复位跳跃/被炸倒运动状态（战斗重建与回合切换保护）。</summary>
+        public void ResetMotionState()
+        {
+            _motionMode = MotionMode.None;
+            _motionElapsed = 0f;
+            _currentPitchDegrees = 0f;
+            _knockbackRollAngle = 0f;
+            _squashScaleY = 1f;
+            _squashScaleVel = 0f;
+            _headLagY = 0f;
+            _headLagVel = 0f;
         }
 
         /// <summary>立即进入死亡/落水表现（CrewBase.Kill 后由 Died 事件或轮询触发）。</summary>
@@ -132,6 +267,7 @@ namespace CheckersBrawl.Visual
             _drownSettled = false;
             _throwActive = false;
             _hitActive = false;
+            _motionMode = MotionMode.None;
         }
 
         // ------------------------------------------------------------------
@@ -153,6 +289,7 @@ namespace CheckersBrawl.Visual
                 _deadElapsed += dt;
 
             AdvanceOverlays(dt);
+            AdvanceMotion(dt);
 
             CrewVisualState state = ResolveState();
             _baseState = state;
@@ -187,10 +324,175 @@ namespace CheckersBrawl.Visual
             }
         }
 
+        void AdvanceMotion(float dt)
+        {
+            if (_dead || dt <= 0f)
+                return;
+
+            Vector3 rawVelocity = crew != null ? crew.CurrentVelocity : Vector3.zero;
+            float velLerp = 1f - Mathf.Exp(-22f * dt);
+            _smoothedVelocity = Vector3.Lerp(_smoothedVelocity, rawVelocity, velLerp);
+
+            // 推进当前运动状态机与软体弹簧目标值。
+            float targetScaleY = 1f;
+            float targetHeadLagY = 0f;
+
+            switch (_motionMode)
+            {
+                case MotionMode.JumpAir:
+                {
+                    _motionElapsed += dt;
+                    float horizSpeed = new Vector2(_smoothedVelocity.x, _smoothedVelocity.z).magnitude;
+                    if (TryGetHorizontalYaw(_smoothedVelocity, out float yaw))
+                    {
+                        _facingYawDegrees = Mathf.MoveTowardsAngle(
+                            _facingYawDegrees, yaw, CrewMotionFeelRules.FacingTurnDegreesPerSecond * dt);
+                    }
+
+                    float targetPitch = CrewMotionFeelRules.JumpAirPitchDegrees(_smoothedVelocity.y, horizSpeed);
+                    _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, targetPitch, 1f - Mathf.Exp(-18f * dt));
+
+                    targetScaleY = CrewMotionFeelRules.JumpAirTargetScaleY(_smoothedVelocity.y, horizSpeed);
+                    // 上升时头微压紧，下落时头微上滞拉出轻盈感。
+                    targetHeadLagY = Mathf.Clamp(
+                        -_smoothedVelocity.y * 0.008f,
+                        -CrewMotionFeelRules.HeadMaxLagOffsetY * 0.6f,
+                        CrewMotionFeelRules.HeadMaxLagOffsetY * 0.7f);
+
+                    // 兜底：若跳跃超时且刚体已完全静止（例如卡在特殊几何体），平滑收尾。
+                    if (_motionElapsed > 3.5f && crew != null && !crew.IsMoving())
+                        NotifyJumpLand(0f);
+                    break;
+                }
+
+                case MotionMode.JumpLand:
+                {
+                    _motionElapsed += dt;
+                    _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, 0f, 1f - Mathf.Exp(-22f * dt));
+                    targetScaleY = 1f;
+                    targetHeadLagY = 0f;
+
+                    if (_motionElapsed >= CrewMotionFeelRules.JumpLandDuration)
+                    {
+                        _motionMode = MotionMode.None;
+                        _currentPitchDegrees = 0f;
+                    }
+                    break;
+                }
+
+                case MotionMode.KnockbackAir:
+                {
+                    _motionElapsed += dt;
+                    float speed = _smoothedVelocity.magnitude;
+                    if (TryGetHorizontalYaw(_smoothedVelocity, out float yaw))
+                    {
+                        _facingYawDegrees = Mathf.MoveTowardsAngle(
+                            _facingYawDegrees, yaw, CrewMotionFeelRules.FacingTurnDegreesPerSecond * dt);
+                    }
+
+                    float spinDeg = CrewMotionFeelRules.KnockbackSpinDegreesPerSecond(speed);
+                    _knockbackRollAngle += spinDeg * dt;
+
+                    targetScaleY = 1f + Mathf.Clamp01(speed / 16f) * 0.12f;
+                    targetHeadLagY = 0f;
+
+                    // 兜底：若被炸飞超过上限时长且速度归零仍未收到落地回调，自动转倒地弹起。
+                    if (_motionElapsed > 3.5f && crew != null && !crew.IsMoving())
+                        NotifyBlastGrounded(4f);
+                    break;
+                }
+
+                case MotionMode.KnockedDown:
+                {
+                    _motionElapsed += dt;
+                    targetScaleY = 1f;
+                    targetHeadLagY = 0f;
+
+                    if (_motionElapsed >= CrewMotionFeelRules.KnockedDownHoldSeconds)
+                    {
+                        _motionMode = MotionMode.BounceUp;
+                        _motionElapsed = 0f;
+                    }
+                    break;
+                }
+
+                case MotionMode.BounceUp:
+                {
+                    _motionElapsed += dt;
+                    CrewMotionFeelRules.SampleBounceUpPose(
+                        _motionElapsed,
+                        Mathf.Abs(_knockdownTargetTilt),
+                        out _,
+                        out _,
+                        out float bounceScaleY);
+                    _squashScaleY = bounceScaleY;
+                    _squashScaleVel = 0f;
+                    targetScaleY = bounceScaleY;
+                    targetHeadLagY = (bounceScaleY - 1f) * 0.12f;
+
+                    if (_motionElapsed >= CrewMotionFeelRules.BounceUpDuration)
+                    {
+                        _motionMode = MotionMode.None;
+                        _currentPitchDegrees = 0f;
+                        _knockbackRollAngle = 0f;
+                        _squashScaleY = 1f;
+                        _squashScaleVel = 0f;
+                    }
+                    break;
+                }
+
+                default:
+                {
+                    _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, 0f, 1f - Mathf.Exp(-18f * dt));
+                    if (_throwActive)
+                    {
+                        targetScaleY = _throwPhase == CrewVisualState.ThrowCharge ? 0.93f
+                            : _throwPhase == CrewVisualState.ThrowRelease ? 1.07f
+                            : 1f;
+                    }
+                    break;
+                }
+            }
+
+            if (_motionMode != MotionMode.BounceUp)
+            {
+                CrewMotionFeelRules.StepSpring(
+                    ref _squashScaleY,
+                    ref _squashScaleVel,
+                    targetScaleY,
+                    CrewMotionFeelRules.SquashSpringOmega,
+                    CrewMotionFeelRules.SquashSpringDampingRatio,
+                    dt);
+                _squashScaleY = Mathf.Clamp(_squashScaleY, CrewMotionFeelRules.MinScaleY, CrewMotionFeelRules.MaxScaleY);
+            }
+
+            CrewMotionFeelRules.StepSpring(
+                ref _headLagY,
+                ref _headLagVel,
+                targetHeadLagY,
+                CrewMotionFeelRules.HeadSpringOmega,
+                CrewMotionFeelRules.HeadSpringDampingRatio,
+                dt);
+            _headLagY = Mathf.Clamp(
+                _headLagY,
+                -CrewMotionFeelRules.HeadMaxLagOffsetY,
+                CrewMotionFeelRules.HeadMaxLagOffsetY);
+        }
+
         CrewVisualState ResolveState()
         {
             if (_dead)
                 return _drown ? CrewVisualState.Drown : CrewVisualState.Death;
+
+            switch (_motionMode)
+            {
+                case MotionMode.KnockbackAir: return CrewVisualState.KnockbackAir;
+                case MotionMode.KnockedDown: return CrewVisualState.KnockedDown;
+                case MotionMode.BounceUp: return CrewVisualState.BounceUp;
+                case MotionMode.JumpAir: return CrewVisualState.JumpAir;
+                case MotionMode.JumpLand: return CrewVisualState.JumpLand;
+            }
+
             if (_hitActive)
                 return CrewVisualState.Hit;
             if (_throwActive)
@@ -203,8 +505,6 @@ namespace CheckersBrawl.Visual
         void ApplyPose(CrewVisualState state)
         {
             // 溺亡收尾走完后表现已到终点（收拢缩放到底、Body 沉在水下）：整段停写。
-            // 【必须连 ResetPose 一起停】复位会把 Body 拉回基准姿势——只停 ApplyDrown 不停复位，
-            // 沉底的单位每帧都会弹回基准位再沉一次。
             if (_drownSettled && state == CrewVisualState.Drown)
                 return;
 
@@ -230,6 +530,21 @@ namespace CheckersBrawl.Visual
                 case CrewVisualState.Hit:
                     ApplyHit();
                     break;
+                case CrewVisualState.JumpAir:
+                    ApplyJumpAir();
+                    break;
+                case CrewVisualState.JumpLand:
+                    ApplyJumpLand();
+                    break;
+                case CrewVisualState.KnockbackAir:
+                    ApplyKnockbackAir();
+                    break;
+                case CrewVisualState.KnockedDown:
+                    ApplyKnockedDown();
+                    break;
+                case CrewVisualState.BounceUp:
+                    ApplyBounceUp();
+                    break;
                 case CrewVisualState.Death:
                     ApplyDeath();
                     break;
@@ -238,7 +553,7 @@ namespace CheckersBrawl.Visual
                     break;
             }
 
-            // 受击白闪（可叠加在待机/移动上；走 binder 的 MPB，不抢材质资产）。
+            // 受击白闪（可叠加在待机/移动/被炸飞上；走 binder 的 MPB，不抢材质资产）。
             ApplyHitFlash();
         }
 
@@ -270,19 +585,132 @@ namespace CheckersBrawl.Visual
                 rig.HeldR.gameObject.SetActive(true);
         }
 
-        void ApplyIdle(int professionIndex)
+        void ApplySquashAndHeadSpring(float scaleY, float extraHeadOffsetY = 0f)
         {
+            Vector3 squash = CrewMotionFeelRules.VolumePreservingScale(scaleY);
+
             if (rig.TorsoPivot != null)
-            {
-                Vector3 scale = _torsoBaseScale;
-                scale.y *= CrewAnimationRules.BreathTorsoScaleY(_time, professionIndex);
-                rig.TorsoPivot.localScale = scale;
-            }
+                rig.TorsoPivot.localScale = Vector3.Scale(_torsoBaseScale, squash);
+
             if (rig.HeadPivot != null)
             {
+                Vector3 headComp = CrewMotionFeelRules.CompensatedHeadScale(squash);
+                rig.HeadPivot.localScale = Vector3.Scale(_headBaseScale, headComp);
+
                 Vector3 p = _headBasePosition;
-                p.y += CrewAnimationRules.BreathHeadOffsetY(_time, professionIndex);
+                p.y += _headLagY + extraHeadOffsetY;
                 rig.HeadPivot.localPosition = p;
+            }
+        }
+
+        void ApplyJumpAir()
+        {
+            if (rig.Body != null)
+            {
+                // 朝向飞行方向 + 随竖直速度丝滑俯仰（不绕脚底狂转）。
+                Quaternion yawRot = Quaternion.Euler(0f, _facingYawDegrees, 0f);
+                Quaternion pitchRot = Quaternion.Euler(_currentPitchDegrees, 0f, 0f);
+                rig.Body.localRotation = yawRot * pitchRot;
+            }
+
+            ApplySquashAndHeadSpring(_squashScaleY);
+        }
+
+        void ApplyJumpLand()
+        {
+            if (rig.Body != null)
+            {
+                Quaternion yawRot = Quaternion.Euler(0f, _facingYawDegrees, 0f);
+                Quaternion pitchRot = Quaternion.Euler(_currentPitchDegrees, 0f, 0f);
+                rig.Body.localRotation = yawRot * pitchRot;
+            }
+
+            ApplySquashAndHeadSpring(_squashScaleY);
+        }
+
+        void ApplyKnockbackAir()
+        {
+            if (rig.Body != null)
+            {
+                Quaternion rot = Quaternion.Euler(0f, _facingYawDegrees, 0f)
+                    * Quaternion.Euler(_knockbackRollAngle, 0f, 0f);
+                rig.Body.localRotation = rot;
+                // 绕质心翻滚补偿位移，避免脚底枢轴甩圆规。
+                rig.Body.localPosition = _bodyBasePosition + CrewMotionFeelRules.CenterPivotOffset(rot);
+            }
+
+            ApplySquashAndHeadSpring(_squashScaleY);
+        }
+
+        void ApplyKnockedDown()
+        {
+            if (rig.Body != null)
+            {
+                // 前半段迅速拍平到贴地倾角，后半段稳定停顿，清晰传达「被炸倒了」。
+                float settleT = CrewAnimationRules.SmoothStep(
+                    _motionElapsed / Mathf.Max(0.05f, CrewMotionFeelRules.KnockedDownHoldSeconds * 0.45f));
+                float tilt = Mathf.Lerp(_knockdownStartTilt, _knockdownTargetTilt, settleT);
+
+                rig.Body.localRotation = Quaternion.Euler(0f, _facingYawDegrees, 0f)
+                    * Quaternion.Euler(tilt, 0f, 0f);
+                Vector3 p = _bodyBasePosition;
+                p.y += CrewMotionFeelRules.KnockedDownLiftY(tilt);
+                rig.Body.localPosition = p;
+            }
+
+            ApplySquashAndHeadSpring(_squashScaleY);
+        }
+
+        void ApplyBounceUp()
+        {
+            CrewMotionFeelRules.SampleBounceUpPose(
+                _motionElapsed,
+                Mathf.Abs(_knockdownTargetTilt),
+                out float tiltAbs,
+                out float hopY,
+                out float scaleY);
+
+            float tilt = _knockdownSign * tiltAbs;
+
+            if (rig.Body != null)
+            {
+                rig.Body.localRotation = Quaternion.Euler(0f, _facingYawDegrees, 0f)
+                    * Quaternion.Euler(tilt, 0f, 0f);
+                Vector3 p = _bodyBasePosition;
+                p.y += hopY;
+                rig.Body.localPosition = p;
+            }
+
+            ApplySquashAndHeadSpring(scaleY);
+        }
+
+        void ApplyIdle(int professionIndex)
+        {
+            if (rig.Body != null)
+                rig.Body.localRotation = Quaternion.Euler(0f, _facingYawDegrees, 0f);
+
+            float breathScaleY = CrewAnimationRules.BreathTorsoScaleY(_time, professionIndex);
+            float combinedScaleY = breathScaleY * _squashScaleY;
+            float breathHeadOffset = CrewAnimationRules.BreathHeadOffsetY(_time, professionIndex);
+
+            if (Mathf.Abs(_squashScaleY - 1f) > 1e-3f || Mathf.Abs(_headLagY) > 1e-4f)
+            {
+                ApplySquashAndHeadSpring(combinedScaleY, breathHeadOffset);
+            }
+            else
+            {
+                if (rig.TorsoPivot != null)
+                {
+                    Vector3 scale = _torsoBaseScale;
+                    scale.y *= breathScaleY;
+                    rig.TorsoPivot.localScale = scale;
+                }
+                if (rig.HeadPivot != null)
+                {
+                    Vector3 p = _headBasePosition;
+                    p.y += breathHeadOffset;
+                    rig.HeadPivot.localPosition = p;
+                }
             }
 
             float swing = CrewAnimationRules.BreathArmSwing(_time, professionIndex);
@@ -312,11 +740,17 @@ namespace CheckersBrawl.Visual
 
         void ApplyThrow(CrewVisualState phase)
         {
+            if (rig.Body != null)
+                rig.Body.localRotation = Quaternion.Euler(0f, _facingYawDegrees, 0f);
+
             if (rig.TorsoPivot != null)
             {
                 float lean = CrewAnimationRules.ThrowLeanDegrees(phase, PhaseElapsed(phase));
                 rig.TorsoPivot.localRotation = Quaternion.Euler(-lean, 0f, 0f);
             }
+
+            if (Mathf.Abs(_squashScaleY - 1f) > 1e-3f)
+                ApplySquashAndHeadSpring(_squashScaleY);
 
             float arm = CrewAnimationRules.ThrowArmDegrees(phase, PhaseElapsed(phase));
             SetArmRotation(rig.ArmRPivot, arm);
@@ -387,9 +821,6 @@ namespace CheckersBrawl.Visual
                 float scale = CrewAnimationRules.FadeScale(fadeElapsed, total * 0.5f);
                 rig.Body.localScale = _bodyBaseScale * scale;
 
-                // 表现终点 = 收尾时长走完（前半下沉+摇摆，后半收拢缩放；收尾值 0.15 已缩到不可辨）。
-                // 置位后 ApplyPose 整段停写——_deadElapsed 会无限增长，不停写的话此后仍每帧写
-                // Transform（且下沉位移无界，Body 一直往深处掉）。
                 if (_deadElapsed >= total)
                     _drownSettled = true;
             }
@@ -397,16 +828,25 @@ namespace CheckersBrawl.Visual
 
         void ApplyHitFlash()
         {
-            // 已在 Awake 缓存；此兜底只在缓存未命中时扫一次，命中后不再逐帧 GetComponent。
             if (_outlineBinder == null)
                 _outlineBinder = GetComponent<UnitOutlineBinder>();
             if (_outlineBinder == null)
                 return;
 
-            // 受击期间按规则给闪白强度，其余时刻复位为 0；
-            // binder.SetColorFlash 内部做"值未变则不置脏"，每帧调用无额外开销。
             float strength = _hitActive ? CrewAnimationRules.HitFlashStrength(_hitElapsed) : 0f;
             _outlineBinder.SetColorFlash(strength);
+        }
+
+        static bool TryGetHorizontalYaw(Vector3 velocity, out float yawDegrees)
+        {
+            float sqr = velocity.x * velocity.x + velocity.z * velocity.z;
+            if (sqr < 0.04f)
+            {
+                yawDegrees = 0f;
+                return false;
+            }
+            yawDegrees = Mathf.Atan2(velocity.x, velocity.z) * Mathf.Rad2Deg;
+            return true;
         }
 
         static void SetArmRotation(Transform pivot, float degrees)
