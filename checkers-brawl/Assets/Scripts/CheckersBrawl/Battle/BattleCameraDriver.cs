@@ -59,8 +59,8 @@ namespace CheckersBrawl.Battle
         [Tooltip("聚焦平滑速度（1/s）。默认 6 → 90% 到位约 0.384s，贴合回合节奏。")]
         [SerializeField] float focusLerpPerSecond = 6f;
 
-        [Tooltip("环绕方位角的平滑速度（1/s）：自由/环绕两态拖拽转方位共用。")]
-        [SerializeField] float orbitSmoothingPerSecond = 10f;
+        [Tooltip("环绕方位角的平滑速度（1/s）：自由/环绕两态拖拽转方位共用，柔和阻尼防晕眩。")]
+        [SerializeField] float orbitSmoothingPerSecond = CameraOrbitFeel.SmoothingPerSecond;
 
         [Tooltip("取景档平滑速度（1/s）：近景⇄远景两档切换的指数逼近速率（【提案/待定】）。")]
         [SerializeField] float orthoSmoothingPerSecond = 8f;
@@ -221,9 +221,14 @@ namespace CheckersBrawl.Battle
         /// <summary>当前是否处于「远景模式」俯瞰。</summary>
         public bool OverviewActive => _overviewMode;
 
+        /// <summary>当前生效的视野倍率（默认中间态 = 1.5×，远景 = [2.4, 3.4]）。</summary>
+        public float CurrentOrthoScaleMultiplier => _overviewMultiplier;
+
         bool _overviewMode;
         bool _autoOverviewApplied;
-        float _overviewMultiplier = 1f;
+        float _overviewMultiplier = CameraFraming.DefaultOrthoScaleMultiplier;
+        bool _captureOrthoLocked;
+        float _captureOrthoScale = 1f;
 
         /// <summary>当前跟随状态（调试/测试用）。</summary>
         public CameraFollowState FollowState => _followState;
@@ -288,6 +293,15 @@ namespace CheckersBrawl.Battle
             _goalPosition = focusWorldPoint;
             _targetOrthoSize = Mathf.Max(1f, orthoSize);
             _cleanInitialized = true;
+
+            float refHalfHeight = PixelScaleContract.ReferenceVisibleMeters * 0.5f;
+            _captureOrthoScale = refHalfHeight > 0f
+                ? Mathf.Max(1f, _targetOrthoSize / refHalfHeight)
+                : 1f;
+            _captureOrthoLocked = true;
+            _overviewMultiplier = _captureOrthoScale;
+            if (pixelRig != null)
+                pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
         }
 
         /// <summary>
@@ -330,6 +344,10 @@ namespace CheckersBrawl.Battle
             // 像素化 rig 与主相机同物体（BattleSceneSetup 装配）；未注入时一次性兜底取同物体组件。
             if (pixelRig == null && mainCamera != null)
                 pixelRig = mainCamera.GetComponent<PixelartCameraRig>();
+
+            _overviewMultiplier = CameraFraming.DefaultOrthoScaleMultiplier;
+            if (pixelRig != null)
+                pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
 
             // 【全工程唯一瞬切点】对局开局从烘焙机位反推初始位姿（相机行为契约 #7 的唯一例外）：
             // 烘焙位置 = 场地中心 + 方位 0 / 俯角 30° 的基准偏移。
@@ -421,7 +439,7 @@ namespace CheckersBrawl.Battle
             // 暂停中冻结相机输入（交互操作契约 E2）：保持位姿，恢复后继续。
             bool cameraInputAllowed = !BattlePause.IsPaused;
             if (cameraInputAllowed && InteractionRules.CameraAcceptsOrbit(state))
-                ApplyOrbitInput(intent);
+                ApplyOrbitInput(intent, unscaledDt);
             // 取景档输入不设入口：恒定一档（禁多镜头距离裁决），Tab 无相机职责
             //（docs/设计/操作与交互.md §恒定取景）；操作中的"取景冻结"由恒定一档天然成立。
             // Executing：跟随态，不接受任何相机输入。操作中：焦点锁定选中单位附近，
@@ -493,7 +511,9 @@ namespace CheckersBrawl.Battle
                 _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize,
                     CameraFeelRules.ApproachAlpha(orthoSmoothingPerSecond, Time.deltaTime));
 
-            float targetOverview = _overviewMode ? ComputeOverviewScale() : 1f;
+            float targetOverview = _captureOrthoLocked
+                ? _captureOrthoScale
+                : (_overviewMode ? ComputeOverviewScale() : CameraFraming.DefaultOrthoScaleMultiplier);
             if (!Mathf.Approximately(_overviewMultiplier, targetOverview))
             {
                 _overviewMultiplier = Mathf.Lerp(_overviewMultiplier, targetOverview,
@@ -537,7 +557,7 @@ namespace CheckersBrawl.Battle
         /// <summary>
         /// 把一帧取景写到主相机。**全工程只有这里写主相机的 transform**——
         /// 【距离不写（禁多镜头距离）】ortho 由 rig 的
-        /// <c>deriveOrthographicSize</c> 模式按「画布高 × 1/36 米」自反推（2× 下可见 15 米），
+        /// <c>deriveOrthographicSize</c> 模式按「画布高 × 1/36 米 × 视野倍率」自反推，
         /// 本驱动只管位置/朝向；取景/聚焦/全景的距离语义在 <see cref="CameraFraming"/> 恒定。
         /// </summary>
         void ApplyFrame(in CameraFrame frame)
@@ -553,15 +573,15 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 拖拽转方位（自由镜头与选中**共用**，创始人裁决「以焦点为锚拖动旋转、俯仰角不变」）：
-        /// 右键拖拽（超过阈值）只加方位角目标；俯角目标恒基准 30°；焦点不动——
+        /// 右键拖拽（超过阈值）只加经防晕眩限幅的方位角目标；俯角目标恒基准 30°；焦点不动——
         /// 焦点 = 上次显式引导点（开局为场地中心，血条方块 / 居中按钮可平滑引导）。
         /// 现实值由 <see cref="SmoothManualCamera"/> 指数平滑逼近（两态手感一致）。
         /// </summary>
-        void ApplyOrbitInput(in BattleIntentFrame intent)
+        void ApplyOrbitInput(in BattleIntentFrame intent, float deltaTime)
         {
             _targetPitch = CameraFraming.BasePitchDegrees;
             if (intent.OrbitDragHeld)
-                _targetYaw += intent.LookYawDelta;
+                _targetYaw += CameraOrbitFeel.ClampOrbitYawDelta(intent.LookYawDelta, deltaTime);
         }
 
         /// <summary>
@@ -916,9 +936,10 @@ namespace CheckersBrawl.Battle
         {
             _overviewMode = false;
             _autoOverviewApplied = false;
-            _overviewMultiplier = 1f;
+            _captureOrthoLocked = false;
+            _overviewMultiplier = CameraFraming.DefaultOrthoScaleMultiplier;
             if (pixelRig != null)
-                pixelRig.SetOrthoScaleMultiplier(1f);
+                pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
             EventBus.Publish(BattleEvents.CameraOverviewChanged, false);
         }
 
@@ -964,9 +985,8 @@ namespace CheckersBrawl.Battle
         {
             BattlePlan plan = battle != null ? battle.Plan : null;
             if (plan == null)
-                return 2.2f;
-            float needHeight = Mathf.Max(plan.WorldWidth / 24f, plan.WorldDepth / 14f);
-            return Mathf.Clamp(needHeight, 2.0f, 3.2f);
+                return CameraFraming.OverviewScaleFallback;
+            return CameraFraming.ComputeOverviewScale(plan.WorldWidth, plan.WorldDepth);
         }
 
         void OnTurnEnded(int teamNumber)

@@ -62,15 +62,30 @@ namespace CheckersBrawl.Battle
         public const float BaseDistance = 30f;
 
         /// <summary>
-        /// **取景 / 逻辑档 OrthoSize = 11.25**（相机行为契约的"恒定一档"读数、HUD 与测试锚定）。
-        ///
-        /// 【不是渲染真值】实际画面可见高度以渲染 rig 为准：画布 ×
-        /// <c>PixelScaleContract.ArtPixelMeters</c>(1/36)——默认 2× 档下 960×540 画布 = **15 米**
-        /// （正交半高 7.5），3× / 4× 档为 10 / 7.5 米。
-        /// 本常量保留为取景意图/逻辑量，驱动不把它写进相机；出图"特写"是从画面裁切，
-        /// 不改变相机可见范围。
+        /// 战斗默认中间态视野的逻辑正交半高（11.25 m，对应可见高度 22.5 m）。
+        /// 相对像素管线基准 15 m（1080p、2× 画布 960×540、每艺术像素 1/36 m）为
+        /// <see cref="DefaultOrthoScaleMultiplier"/>（1.5×）倍率；运行期由
+        /// <c>BattleCameraDriver</c> 通过 <c>PixelartCameraRig.SetOrthoScaleMultiplier</c> 下发。
         /// </summary>
         public const float CloseUpOrthoSize = 11.25f;
+
+        /// <summary>
+        /// 战斗默认中间态视野倍率（相对 <c>PixelScaleContract.ReferenceVisibleMeters</c> = 15 m）：
+        /// 1.5× ⇒ 1080p 2× 画布下默认可见 22.5 m（正交半高 11.25 m），位于 15 m 近景与远景俯瞰之间。
+        /// </summary>
+        public const float DefaultOrthoScaleMultiplier = 1.5f;
+
+        /// <summary>战斗默认中间态可见高度（米）：15 × 1.5 = 22.5 m。</summary>
+        public const float DefaultVisibleMeters = CloseUpOrthoSize * 2f;
+
+        /// <summary>远景俯瞰倍率下界（相对基准 15 m）：2.4× = 36 m，相对默认中间态 1.5× 至少拉开 1.6×。</summary>
+        public const float OverviewScaleMin = 2.4f;
+
+        /// <summary>远景俯瞰倍率上界（相对基准 15 m）：3.4× = 51 m。</summary>
+        public const float OverviewScaleMax = 3.4f;
+
+        /// <summary>无战场跨度数据时的远景俯瞰回退倍率（2.6× = 39 m）。</summary>
+        public const float OverviewScaleFallback = 2.6f;
 
         /// <summary>全场档 OrthoSize：纵向 2×17=34 m 覆盖样板关 30 m 全场（装配脚本的基准取景）。</summary>
         public const int FullFieldOrthoSize = 17;
@@ -148,6 +163,19 @@ namespace CheckersBrawl.Battle
         public static int PanoramaOrthoSizeForSpan(float spanUnits)
         {
             return Mathf.RoundToInt(CloseUpOrthoSize);
+        }
+
+        /// <summary>
+        /// 根据战场世界宽高计算「远景俯瞰」相对基准 15 m 的视野倍率，
+        /// 钳在 [<see cref="OverviewScaleMin"/>, <see cref="OverviewScaleMax"/>]，
+        /// 保证始终比默认中间态（<see cref="DefaultOrthoScaleMultiplier"/>）明显拉开。
+        /// </summary>
+        public static float ComputeOverviewScale(float worldWidth, float worldDepth)
+        {
+            if (worldWidth <= 0f || worldDepth <= 0f)
+                return OverviewScaleFallback;
+            float needHeight = Mathf.Max(worldWidth / 24f, worldDepth / 14f);
+            return Mathf.Clamp(needHeight, OverviewScaleMin, OverviewScaleMax);
         }
 
         /// <summary>
