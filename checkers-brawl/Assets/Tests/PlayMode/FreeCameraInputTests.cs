@@ -219,6 +219,8 @@ namespace CheckersBrawl.Tests
 
             SetState(InteractionState.OperationActive, selected);
             Vector3 startGoal = _driver.GoalPosition;
+            Assert.AreEqual(CameraFraming.DefaultOrthoScaleMultiplier, _driver.CurrentOrthoScaleMultiplier, 0.05f,
+                "战斗默认视野应处于中间态倍率（1.5× = 22.5m）");
             float baseOrtho = Camera.main.orthographicSize;
 
             yield return InjectFor(new BattleIntentFrame { PanVertical = 1f }, 10);

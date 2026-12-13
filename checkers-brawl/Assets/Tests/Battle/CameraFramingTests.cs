@@ -282,5 +282,55 @@ namespace CheckersBrawl.Battle.Tests
             Assert.Greater(CameraFraming.MinFarClipForOrthoSize(60f),
                 CameraFraming.MinFarClipForOrthoSize(7f), "档位越松，需求量越大");
         }
+
+        // ------------------------------------------------------------------
+        // 默认中间态视野与远景倍率
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void IntermediateDefaultView_AndOverviewScale_AreWellOrdered()
+        {
+            Assert.AreEqual(1.5f, CameraFraming.DefaultOrthoScaleMultiplier, 1e-4f,
+                "战斗默认视野倍率 = 1.5×（相对基准 15m）");
+            Assert.AreEqual(22.5f, CameraFraming.DefaultVisibleMeters, 1e-4f,
+                "战斗默认可见高度 = 22.5m（位于 15m 近景与远景之间）");
+
+            float smallMap = CameraFraming.ComputeOverviewScale(24f, 14f);
+            float largeMap = CameraFraming.ComputeOverviewScale(120f, 80f);
+            float fallback = CameraFraming.ComputeOverviewScale(0f, 0f);
+
+            Assert.AreEqual(CameraFraming.OverviewScaleMin, smallMap, 1e-4f, "小图远景夹在下界 2.4×");
+            Assert.AreEqual(CameraFraming.OverviewScaleMax, largeMap, 1e-4f, "大图远景夹在上界 3.4×");
+            Assert.AreEqual(CameraFraming.OverviewScaleFallback, fallback, 1e-4f, "非法跨度回退到 2.6×");
+            Assert.Greater(smallMap, CameraFraming.DefaultOrthoScaleMultiplier * 1.5f,
+                "即使最小远景也应相对默认中间态明显拉开（> 1.5× 中间态）");
+        }
+
+        // ------------------------------------------------------------------
+        // 防晕眩旋转手感与角速度限幅
+        // ------------------------------------------------------------------
+
+        [Test]
+        public void OrbitFeel_ClampOrbitYawDelta_EnforcesAntiNauseaCaps()
+        {
+            Assert.AreEqual(0.14f, CameraOrbitFeel.LookDegreesPerPixel, 1e-4f, "灵敏度下调至 0.14°/px 防晕眩");
+            Assert.AreEqual(8f, CameraOrbitFeel.DragThresholdPixels, 1e-4f, "拖拽死区 8px 过滤误触微晃");
+            Assert.AreEqual(6.5f, CameraOrbitFeel.SmoothingPerSecond, 1e-4f, "柔和阻尼 6.5/s 滤除高频手抖");
+
+            // 60fps 下小幅拖动（1.2°）应原样透传。
+            float dt60 = 1f / 60f;
+            Assert.AreEqual(1.2f, CameraOrbitFeel.ClampOrbitYawDelta(1.2f, dt60), 1e-4f);
+
+            // 60fps 下猛甩鼠标（25°）应被 180°/s 限幅到 3°。
+            Assert.AreEqual(3f, CameraOrbitFeel.ClampOrbitYawDelta(25f, dt60), 1e-3f);
+            Assert.AreEqual(-3f, CameraOrbitFeel.ClampOrbitYawDelta(-25f, dt60), 1e-3f);
+
+            // 卡顿帧（dt = 0.5s）猛甩（90°）应被单帧硬顶 18° 兜住。
+            Assert.AreEqual(CameraOrbitFeel.MaxOrbitStepDegrees,
+                CameraOrbitFeel.ClampOrbitYawDelta(90f, 0.5f), 1e-4f);
+
+            Assert.AreEqual(0f, CameraOrbitFeel.ClampOrbitYawDelta(float.NaN, dt60));
+            Assert.AreEqual(0f, CameraOrbitFeel.ClampOrbitYawDelta(float.PositiveInfinity, dt60));
+        }
     }
 }
