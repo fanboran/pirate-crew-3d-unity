@@ -30,6 +30,21 @@ namespace CheckersBrawl.Visual
 
         /// <summary>落水：下沉 + 摇晃 + 淡出。</summary>
         Drown = 7,
+
+        /// <summary>主动跳跃空中：丝滑抛物线姿态 + 软体拉伸（不走风火轮滚翻）。</summary>
+        JumpAir = 8,
+
+        /// <summary>主动跳跃落地：果冻压扁缓冲 + 弹性回稳。</summary>
+        JumpLand = 9,
+
+        /// <summary>被爆炸轰飞空中：绕质心失衡翻滚。</summary>
+        KnockbackAir = 10,
+
+        /// <summary>被炸倒贴地：短暂倒地停顿 + 落地压扁。</summary>
+        KnockedDown = 11,
+
+        /// <summary>被炸倒后一个猛子弹起（鲤鱼打挺回正）。</summary>
+        BounceUp = 12,
     }
 
     /// <summary>
@@ -308,6 +323,9 @@ namespace CheckersBrawl.Visual
                 case CrewVisualState.Hit: return HitTotalSeconds;
                 case CrewVisualState.Death: return DeathTotalSeconds;
                 case CrewVisualState.Drown: return DrownSecondsMax;
+                case CrewVisualState.JumpLand: return CrewMotionFeelRules.JumpLandDuration;
+                case CrewVisualState.KnockedDown: return CrewMotionFeelRules.KnockedDownHoldSeconds;
+                case CrewVisualState.BounceUp: return CrewMotionFeelRules.BounceUpDuration;
                 default: return 0f;
             }
         }
