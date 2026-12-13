@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
@@ -61,18 +60,9 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             string outDir = Path.Combine(repo, "external", "build", "webgl");
             Directory.CreateDirectory(outDir);
 
-            // 浏览器平台不支持的实验场从清单里摘掉：清单行取自包内场景表，摘掉后主菜单里自然少一行，
-            // 不会出现点了进不去。WaterLab 的焦散 / 浮游 / GI 走 compute shader，WebGL 不支持。
-            var names = new List<string>();
-            foreach (string name in BuildScenes.ReleaseSet())
-            {
-                if (name == CheckersBrawl.Core.SceneNames.WaterLab)
-                    continue;
-                names.Add(name);
-            }
-
-            var scenes = new string[names.Count];
-            for (int i = 0; i < names.Count; i++)
+            string[] names = BuildScenes.ReleaseSet();
+            var scenes = new string[names.Length];
+            for (int i = 0; i < names.Length; i++)
                 scenes[i] = BuildScenes.PathOf(names[i]);
 
             var options = new BuildPlayerOptions
