@@ -28,7 +28,7 @@ namespace CheckersBrawl.Tests.UI
         public void DesignHeight_ReproducesWireframeTops()
         {
             // 自然值 = 设计高下各件的落点（与改造前构建器里的硬编码逐值相同）。
-            CollectionAssert.AreEqual(new[] { 44, 104, 160, 185, 438, 460, 488 },
+            CollectionAssert.AreEqual(new[] { 132, 157, 178, 201, 348, 368, 396 },
                 Solve(ScreenStackId.LevelSelect, ScreenStackRules.DesignHeight).Tops);
             CollectionAssert.AreEqual(new[] { 44, 104, 179, 376, 444 },
                 Solve(ScreenStackId.CrewManagement, ScreenStackRules.DesignHeight).Tops);
@@ -110,10 +110,8 @@ namespace CheckersBrawl.Tests.UI
         }
 
         [Test]
-        public void TallerCanvas_SurplusSplitsAroundTheList([Values] ScreenStackId id)
+        public void TallerCanvas_KeepsLevelSelectionCenteredAndOtherListsAnchored([Values] ScreenStackId id)
         {
-            // 画布比设计高还高（窗口比例更方）：余量平分到弹性块上下两侧——列表上半份、列表下半份，
-            // 列表自身不跟着长高，上面的块不动，下面的块随画布下移。
             ScreenStack stack = ScreenStacks.For(id);
             const int Surplus = 100;
             ScreenStackRules.Solved design = Solve(id, ScreenStackRules.DesignHeight);
@@ -123,7 +121,8 @@ namespace CheckersBrawl.Tests.UI
             Assert.AreEqual(design.Heights[flex], tall.Heights[flex], id + "：列表窗不跟着长高");
             for (int i = 0; i < stack.Blocks.Count; i++)
             {
-                int expected = design.Tops[i] + (i < flex ? 0 : i == flex ? Surplus / 2 : Surplus);
+                int expected = design.Tops[i] + (id == ScreenStackId.LevelSelect ? Surplus / 2 :
+                    i < flex ? 0 : i == flex ? Surplus / 2 : Surplus);
                 Assert.AreEqual(expected, tall.Tops[i], id + "：" + stack.Blocks[i].Name);
             }
         }

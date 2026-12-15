@@ -470,13 +470,7 @@ namespace CheckersBrawl.EditorTools
                 }
                 Canvas.ForceUpdateCanvases();
                 foreach (var layout in UnityEngine.Object.FindObjectsOfType<CheckersBrawl.UI.ScreenStackLayout>())
-                {
-                    var root = (RectTransform)layout.transform;
-                    var canvas = root.GetComponentInParent<Canvas>().rootCanvas;
-                    var viewport = ((RectTransform)canvas.transform).rect;
-                    CheckersBrawl.UI.ScreenStackLayout.Arrange(root, CheckersBrawl.UI.ScreenStackId.LevelSelect,
-                        Mathf.RoundToInt(viewport.width), Mathf.RoundToInt(viewport.height), true);
-                }
+                    layout.ApplyNow();
                 foreach (var list in UnityEngine.Object.FindObjectsOfType<CheckersBrawl.UI.Controls.UiScrollList>())
                     list.Refresh();
                 Canvas.ForceUpdateCanvases();

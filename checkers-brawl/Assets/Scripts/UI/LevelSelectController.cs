@@ -27,6 +27,7 @@ namespace CheckersBrawl.UI
     {
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
+        ScreenStackLayout _layout;
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI titleText;
@@ -125,7 +126,7 @@ namespace CheckersBrawl.UI
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, _modalStack);
 
             // 整屏纵排栈：画布矮于设计高时按 ScreenStackRules 收紧间距、收缩列表，按钮行始终够得着。
-            ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.LevelSelect);
+            _layout = ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.LevelSelect);
 
             ApplyStaticTexts();
 
@@ -315,7 +316,7 @@ namespace CheckersBrawl.UI
             if (headerText == null)
                 return;
 
-            // 页头报的关数必须与列表行数一致（列表 = 全部关卡资产）。
+            // 地图数独立于同一地图提供的模式和战后操作。
             headerText.text = string.Format(UiStrings.LevelSelectHeaderFormat,
                 LevelAssetLibrary.Levels.Count);
 
@@ -341,6 +342,8 @@ namespace CheckersBrawl.UI
                 int number = entry.LevelNumber;
                 AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button));
             }
+            if (_layout != null)
+                _layout.SetListRows(index);
         }
 
         void AddRow(int index, string label, System.Action<Button> action)
@@ -362,6 +365,9 @@ namespace CheckersBrawl.UI
         {
             var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
             bool fresh = run == null || run.RunComplete;
+            if (chapterNameText != null)
+                chapterNameText.text = fresh ? "选择模式" : run.HasPendingLoot ? "战利品" :
+                    run.WorkshopPending ? "整备" : run.HasPendingRoute ? "下一站" : "准备出战";
             if (fixedArenaHintText != null)
                 fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
                     : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";

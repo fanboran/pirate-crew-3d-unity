@@ -37,6 +37,13 @@ namespace CheckersBrawl.UI
         int _lastWidth = int.MinValue;
         int _lastHeight = int.MinValue;
         bool _bound;
+        int _listRows;
+
+        public void SetListRows(int rows)
+        {
+            _listRows = Mathf.Max(ScreenStackRules.ListMinRows, rows);
+            ApplyNow();
+        }
 
         /// <summary>
         /// 给栈根挂落位件并立刻按当前画布落一次位（重复调用安全）。<paramref name="root"/> 上的直接子节点
@@ -131,7 +138,7 @@ namespace CheckersBrawl.UI
             _bound = true;
         }
 
-        void ApplyNow()
+        public void ApplyNow()
         {
             if (!_bound || _viewport == null)
                 return;
@@ -157,7 +164,7 @@ namespace CheckersBrawl.UI
         void Apply(int viewportWidth, int viewportHeight)
         {
             ScreenStack stack = ScreenStacks.For(id);
-            Layout(stack, _blocks, _texts, viewportWidth, viewportHeight, _heights, _tops, _gaps, measureText: true);
+            Layout(stack, _blocks, _texts, viewportWidth, viewportHeight, _heights, _tops, _gaps, measureText: true, listRows: _listRows);
 
             for (int i = 0; i < _texts.Count; i++)
                 _lastTexts[i] = _texts[i] != null ? _texts[i].text : null;
@@ -185,7 +192,7 @@ namespace CheckersBrawl.UI
 
         /// <summary>求解并写到节点上。缓冲数组由调用方给（运行期复用，不逐次分配）。</summary>
         static void Layout(ScreenStack stack, List<RectTransform> blocks, List<TextMeshProUGUI> texts,
-            int viewportWidth, int viewportHeight, int[] heights, int[] tops, int[] gaps, bool measureText)
+            int viewportWidth, int viewportHeight, int[] heights, int[] tops, int[] gaps, bool measureText, int listRows = 0)
         {
             int count = stack.Blocks.Count;
             int maxWidth = viewportWidth - 2 * ScreenStackRules.EdgeCompact;
@@ -194,7 +201,9 @@ namespace CheckersBrawl.UI
             {
                 ScreenStack.Block block = stack.Blocks[i];
                 RectTransform rect = blocks[i];
-                heights[i] = block.Height;
+                heights[i] = block.IsFlex && listRows > 0
+                    ? Mathf.Min(block.Height, ScreenStackRules.ListMinPanelHeight(listRows))
+                    : block.Height;
                 if (rect == null)
                     continue;
 

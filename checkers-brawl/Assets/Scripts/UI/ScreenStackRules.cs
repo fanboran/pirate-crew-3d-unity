@@ -23,7 +23,7 @@ namespace CheckersBrawl.UI
     /// 【规则】一条栈自然铺开的高度 = 各块自然高 + 各间距，间距与自然落点以设计高
     /// （<see cref="DesignHeight"/>）为准。画布高 <see cref="Solve(ScreenStack, int)"/> 之后只有三种情形，
     /// 按先后次序各让一步，彼此连续、不跳：
-    ///   ① 装得下且有余 → 余量平分到弹性块上下两侧（没有弹性块 = 顶、底边距）；
+    ///   ① 装得下且有余 → 选关页整组居中，其它页面余量平分到弹性块上下两侧；
     ///   ② 装不下 → **间距先让**：每条间距按各自「自然值 − 下限」的可收紧量等比收紧；
     ///   ③ 间距到底仍不够 → **弹性块收缩**（列表窗变矮，内容滚动），收缩到下限后**整栈贴底**：
     ///      底边距保持下限，顶部被顶出画布 <see cref="Solved.Overflow"/> 格——底部的按钮行永远够得着。
@@ -171,9 +171,10 @@ namespace CheckersBrawl.UI
             int overflow = 0;
             if (delta >= 0)
             {
-                // 余量平分到弹性块上下两侧（没有弹性块 = 顶、底边距）；奇数格给下方。
-                int above = stack.FlexIndex >= 0 ? stack.FlexIndex : 0;
-                int below = stack.FlexIndex >= 0 ? stack.FlexIndex + 1 : count;
+                // 选关信息与操作保持为一组，空白空间留给画布上下边缘。
+                bool centered = stack.FlexIndex < 0 || ReferenceEquals(stack, ScreenStacks.LevelSelect);
+                int above = centered ? 0 : stack.FlexIndex;
+                int below = centered ? count : stack.FlexIndex + 1;
                 gaps[above] += delta / 2;
                 gaps[below] += delta - delta / 2;
             }
@@ -244,14 +245,14 @@ namespace CheckersBrawl.UI
     {
         /// <summary>选关屏：标题 / 页头 / 章节名 / 关卡列表（弹性）/ 出战提示 / 按钮行 / 状态行。</summary>
         public static ScreenStack LevelSelect { get; } = ScreenStack.Define(
-            bottomGap: 40, bottomGapCompact: ScreenStackRules.EdgeCompact,
-            ScreenStack.Block.Fixed("Title", 300, 15, 44, ScreenStackRules.EdgeCompact),
-            ScreenStack.Block.Fixed("HeaderText", 567, 15, 45, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("ChapterNameText", 400, 15, 41, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Flex("LevelList", 334, 240, ScreenStackRules.ListMinPanelHeight(), 10,
-                ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("FixedArenaHint", 567, 12, 13, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("BottomActions", 0, UiSkin.Px.Button, 10, 4),
+            bottomGap: 12, bottomGapCompact: ScreenStackRules.EdgeCompact,
+            ScreenStack.Block.Fixed("Title", 300, 15, 12, ScreenStackRules.EdgeCompact),
+            ScreenStack.Block.Fixed("HeaderText", 567, 15, 10, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Fixed("ChapterNameText", 400, 15, 6, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Flex("LevelList", 334, ScreenStackRules.ListMinPanelHeight(6),
+                ScreenStackRules.ListMinPanelHeight(), 8, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Fixed("FixedArenaHint", 567, 12, 10, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Fixed("BottomActions", 0, UiSkin.Px.Button, 8, 4),
             ScreenStack.Block.Fixed("StatusText", 567, 12, 4, 4));
 
         /// <summary>单位管理屏：标题 / 概况 / 名册（弹性）/ 状态行 / 按钮行。</summary>
