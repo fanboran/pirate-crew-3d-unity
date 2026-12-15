@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CheckersBrawl.Core;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
 using CheckersBrawl.Visual;
@@ -97,6 +98,8 @@ namespace CheckersBrawl.Battle
         bool _matchFinished;
         float _waterWorldY;
         int _nextCrewId;
+        IReadOnlyList<int> _runBinding;
+        List<CrewBase> _runTeam;
 
         /// <summary>进战斗前的全局物理口径（OnDestroy 还原，避免全局设置泄漏到菜单/其它场景）。</summary>
         Vector3 _previousGravity;
@@ -193,6 +196,14 @@ namespace CheckersBrawl.Battle
                 _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
             ApplyPhysicsConvention();
             SpawnTeams();
+            bool preview = CommandLineOptions.Has(ToolFlags.RoguelikeBattle);
+            if (RoguelikeRunApi.BattleRequested || preview)
+            {
+                _runTeam = _allCrews.FindAll(crew => crew.TeamIndex == CrewCatalog.RedTeamIndex);
+                _runBinding = RoguelikeRunApi.BeginBattle(_runTeam.Count, _teams[1].AiControlled, preview);
+                if (_runBinding == null)
+                    Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
+            }
         }
 
         void Start()
@@ -231,6 +242,7 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            RoguelikeRunApi.AbortBattle(_runBinding);
             // 物理口径是本局临时覆写：退出战斗时还原，避免菜单/其它场景继续吃 -30 m/s² 与 25 Hz。
             if (!_physicsConventionApplied)
                 return;
@@ -885,6 +897,13 @@ namespace CheckersBrawl.Battle
             int score = 0;
             if (_teams[1].AiControlled)
                 score = ScoreRules.LevelScore(_teams[0].AverageHealth, _teams[0].TotalTurnsTaken, LevelNumber);
+
+            if (_runBinding != null)
+            {
+                var fallen = _runTeam.ConvertAll(crew => crew == null || !crew.Alive);
+                if (RoguelikeRunApi.FinishBattle(_runBinding, outcome == MatchOutcome.Team0Win, fallen))
+                    Debug.Log($"肉鸽结算 {outcome}，剩余复活额度 {RoguelikeRunApi.LastBattle.ReviveQuotaAfter}，路线门 {RoguelikeRunApi.Run.RouteDoors.Count}");
+            }
 
             EventBus.Publish(BattleEvents.MatchFinished, new MatchFinishedPayload(
                 (int)outcome, score, _teams[1].AiControlled));

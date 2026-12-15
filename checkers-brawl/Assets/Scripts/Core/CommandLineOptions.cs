@@ -178,6 +178,9 @@ namespace CheckersBrawl.Core
         /// </summary>
         public const string BootBattle = "-bootBattle";
 
+        /// <summary>按单人战斗实际红队人数试跑一场肉鸽结算。</summary>
+        public const string RoguelikeBattle = "-roguelikeBattle";
+
         /// <summary>自动评审出图输出目录：<c>-artReviewOut &lt;绝对目录&gt;</c>（内置播放器）。</summary>
         public const string ArtReviewOut = "-artReviewOut";
 
