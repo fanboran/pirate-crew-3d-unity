@@ -22,13 +22,13 @@ namespace CheckersBrawl.EditorTools
     ///     见 <see cref="EnsureMinimapContent"/>；
     ///   · **武器面板**：窗体化（标题带「选择武器」），格宽 64（「降落伞炸弹」5 字不溢格），
     ///     底行 = 行动行（名 / HP / 跳跃 / 结束回合）+ 单行名/说明；
-    ///   · **顶栏血条 / pips / 徽章**：血条 = theme 暗底平涂槽 +
-    ///     队色平涂段 + 白 ghost；pips = 队色平涂方格；徽章 = theme button_selected 金面钮；
+    ///   · **顶栏血条 / 徽章**：血条 = theme 暗底平涂槽 +
+    ///     队色平涂段 + 白 ghost；分段可点击定位；回合条平涂当前队色；
     ///   · 模式钮 / 武器格选中态 = <see cref="UiKit.ApplyThemeButton"/> sticky 金面四态
     ///     （金面本身就是选中表达，与菜单系统同源）。
     ///
     /// 【皮肤】全部走 <see cref="UiKit"/> / <see cref="PixelSkin"/>。烘焙像素件**禁止乘色**；
-    /// 平涂色块（血条段 / pips / ghost / 槽底）是无烘焙色阶的素面 quad，<c>Image.color</c>
+    /// 平涂色块（血条段 / ghost / 槽底）是无烘焙色阶的素面 quad，<c>Image.color</c>
     /// 取 theme / <see cref="UiSkin"/> 令牌色不属于乘色禁令（同 <see cref="UiKit.CreateDimOverlay"/>
     /// 先例）。文字信息架构走文字表达（图标换文字）。
     /// </summary>
@@ -37,7 +37,7 @@ namespace CheckersBrawl.EditorTools
         /// <summary>武器槽位（= WeaponCatalog.Count，索引 = WeaponId 枚举值）。</summary>
         const int WeaponSlots = 17;
 
-        /// <summary>每队血条段数 / pip 数（与 BattleHud.MaxSegmentsPerTeam 一致）。</summary>
+        /// <summary>每队血条段数（与 BattleHud.MaxSegmentsPerTeam 一致）。</summary>
         const int SegmentsPerTeam = 6;
 
         /// <summary>小地图面板名（必须与 HudMinimapSceneSetup.MinimapPanelName 一致，且为 Canvas 直接子节点）。</summary>
@@ -59,7 +59,6 @@ namespace CheckersBrawl.EditorTools
             public BattleHud.TeamBarView teamBarRed;
             public BattleHud.TeamBarView teamBarBlue;
             public Image badgeRing;
-            public TextMeshProUGUI badgeText;
             public GameObject weaponPanelRoot;
             public TextMeshProUGUI unitNameText;
             public BattleHud.HpBarView unitHpBar;
@@ -187,7 +186,7 @@ namespace CheckersBrawl.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 顶栏：双队合成血条 + pips
+        // 顶栏：双队合成血条
         // ------------------------------------------------------------------
 
         static void BuildTeamBars(RectTransform hudRoot, Result result)
@@ -196,7 +195,7 @@ namespace CheckersBrawl.EditorTools
             result.teamBarBlue = BuildOneTeamBar(hudRoot, "Blue", teamIndex: 1, mirror: true);
         }
 
-        /// <summary>建一队的血条 + pips（红蓝以屏幕中轴镜像等长；条中心距屏顶 8）。
+        /// <summary>建一队的血条（红蓝以屏幕中轴镜像等长；条中心距屏顶 8）。
         /// 槽 = theme 最暗面平涂（#202125），段 = 队色平涂 + 白 ghost 双层，段间 1 格缝露槽。</summary>
         static BattleHud.TeamBarView BuildOneTeamBar(RectTransform hudRoot, string teamName,
             int teamIndex, bool mirror)
@@ -236,7 +235,7 @@ namespace CheckersBrawl.EditorTools
             view.root = barRoot.gameObject;
             view.segmentRoot = barRoot;
 
-            // 段：每单位一段，斜角像素条（1px 顶高光亮带 + 1px 底暗内影 + 白色受击残影）。
+            // 段：每单位一段，平涂队色，白色残影显示损失量。
             view.segments = new BattleHud.UnitSegmentView[SegmentsPerTeam];
             for (int i = 0; i < SegmentsPerTeam; i++)
             {
@@ -247,66 +246,22 @@ namespace CheckersBrawl.EditorTools
                 segment.sizeDelta = new Vector2(segmentWidth, BattleHudZones.TeamBarHeight - 2f);   // 上下各让 1 露槽
                 segment.anchoredPosition = new Vector2(x, 0f);
 
+                // 点击区覆盖整段，血量下降时仍可定位。
+                var hit = segment.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+                var button = segment.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+
                 Image ghost = FlatFill("Ghost", segment, UiSkin.DamageGhost);
                 Image fill = FlatFill("Fill", segment, UiSkin.TeamFill(teamIndex));
-                AddBevelShading(fill.rectTransform);
 
                 view.segments[i] = new BattleHud.UnitSegmentView
                 {
                     root = segment.gameObject,
+                    button = button,
                     fill = fill,
                     ghost = ghost,
-                };
-            }
-
-            // pips：条下一排 8×10 微型棋子轮廓小图标（存活 = 队色微型棋子 / 阵亡 = 「×」+ CanvasGroup 压暗）。
-            float pipTop = barTop + BattleHudZones.TeamBarHeight + 4f;
-            RectTransform pipRoot = UiKit.CreateRect("Pips_" + teamName, hudRoot);
-            if (mirror)
-            {
-                pipRoot.anchorMin = pipRoot.anchorMax = new Vector2(0.5f, 1f);
-                pipRoot.pivot = new Vector2(0f, 1f);
-                pipRoot.anchoredPosition = new Vector2(BattleHudZones.TeamBarFromCenter, -pipTop);
-            }
-            else
-            {
-                pipRoot.anchorMin = pipRoot.anchorMax = new Vector2(0.5f, 1f);
-                pipRoot.pivot = new Vector2(1f, 1f);
-                pipRoot.anchoredPosition = new Vector2(-BattleHudZones.TeamBarFromCenter, -pipTop);
-            }
-            pipRoot.sizeDelta = new Vector2(
-                SegmentsPerTeam * (BattleHudZones.PipSize + BattleHudZones.PipGap) - BattleHudZones.PipGap,
-                BattleHudZones.PipHeight);
-            view.pipRoot = pipRoot;
-
-            view.pips = new BattleHud.UnitPipView[SegmentsPerTeam];
-            for (int i = 0; i < SegmentsPerTeam; i++)
-            {
-                RectTransform pip = UiKit.CreateRect("Pip_" + i, pipRoot);
-                pip.anchorMin = pip.anchorMax = new Vector2(0f, 0.5f);
-                pip.pivot = new Vector2(0f, 0.5f);
-                pip.sizeDelta = new Vector2(BattleHudZones.PipSize, BattleHudZones.PipHeight);
-                pip.anchoredPosition = new Vector2(i * (BattleHudZones.PipSize + BattleHudZones.PipGap), 0f);
-
-                Image frame = pip.gameObject.AddComponent<Image>();
-                frame.sprite = null;
-                frame.color = UiSkin.TeamFill(teamIndex);
-                frame.raycastTarget = true;
-                var pipButton = pip.gameObject.AddComponent<Button>();
-                pipButton.transition = Selectable.Transition.None;
-                pip.gameObject.AddComponent<CanvasGroup>();
-
-                TextMeshProUGUI label = UiKit.CreateText("Label", pip, string.Empty,
-                    UiSkin.Font.Tiny, TextAlignmentOptions.Center, PixelSkin.PaperWhite, font: null);
-                label.enableWordWrapping = false;
-                UiKit.Stretch(label.rectTransform);
-
-                view.pips[i] = new BattleHud.UnitPipView
-                {
-                    root = pip.gameObject,
-                    label = label,
-                    frame = frame,
-                    button = pipButton,
                 };
             }
 
@@ -322,7 +277,7 @@ namespace CheckersBrawl.EditorTools
         }
 
         // ------------------------------------------------------------------
-        // 中央斜角回合牌（紧贴小地图底缘等宽 10px 阵营斜角牌 + T01 像素数字）
+        // 小地图下方等宽阵营色条
         // ------------------------------------------------------------------
 
         static void BuildBadge(RectTransform minimapPanel, Result result)
@@ -342,14 +297,7 @@ namespace CheckersBrawl.EditorTools
             result.badgeRing.sprite = null;
             result.badgeRing.color = UiSkin.TeamFill(0);
             result.badgeRing.raycastTarget = false;
-            AddBevelShading(bar);
             AddPixelBorder(bar, 1f, PixelSkin.Ink);
-
-            result.badgeText = UiKit.CreateText("TurnNumber", bar, "T01", UiSkin.Font.Tiny,
-                TextAlignmentOptions.Center, PixelSkin.PaperWhite, font: null);
-            result.badgeText.enableWordWrapping = false;
-            result.badgeText.raycastTarget = false;
-            UiKit.Stretch(result.badgeText.rectTransform);
         }
 
         static void AddPixelBorder(RectTransform parent, float thickness, Color color)
@@ -494,7 +442,7 @@ namespace CheckersBrawl.EditorTools
                 rightEdge - endGoWidth - 2f - throwWidth, actionY,
                 new Vector2(throwWidth, BattleHudZones.HudButtonHeight), body);
 
-            // ---- 下排：单位编号 + 斜角 HP 条 + 精简武器名/说明 ----
+            // ---- 下排：单位编号 + 平涂 HP 条 + 精简武器名/说明 ----
             float row2Y = row1Y + BattleHudZones.WeaponCellHeight + 3f;
 
             result.unitNameText = UiKit.CreateText("UnitName", panel, string.Empty, UiSkin.Font.Hint,
@@ -517,7 +465,7 @@ namespace CheckersBrawl.EditorTools
                 new Vector2(Mathf.Max(40f, rightEdge - (contentX + 180f)), 12f));
         }
 
-        /// <summary>当前单位斜角 HP 条：sunken 凹槽 + 白 ghost + 斜角高光队色填充。</summary>
+        /// <summary>当前单位平涂 HP 条：sunken 凹槽 + 白 ghost + 队色填充。</summary>
         static BattleHud.HpBarView BuildUnitHpBar(Transform panel, float x, float y)
         {
             RectTransform root = UiKit.CreateRect("UnitHp", panel);
@@ -545,7 +493,6 @@ namespace CheckersBrawl.EditorTools
                 }
                 else
                 {
-                    AddBevelShading(fill.rectTransform);
                     view.fill = fill;
                 }
             }

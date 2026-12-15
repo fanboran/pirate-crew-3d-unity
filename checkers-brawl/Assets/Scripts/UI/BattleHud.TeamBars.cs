@@ -17,7 +17,7 @@ namespace CheckersBrawl.UI
 {
     /// <summary>
     /// 战斗 HUD 的**顶栏双队血条**分区（<see cref="BattleHud"/> 的 partial 之一）：
-    /// 视图子结构（TeamBarView/UnitSegmentView/UnitPipView）、装配自检、运行时段/pip 刷新、
+    /// 视图子结构（TeamBarView/UnitSegmentView）、装配自检、运行时分段 刷新、
     /// 单位头顶血条挂接与 28 帧血量比例口径。
     /// </summary>
     public sealed partial class BattleHud
@@ -32,15 +32,13 @@ namespace CheckersBrawl.UI
         // 视图子结构（装配脚本按字段名回写）
         // ------------------------------------------------------------------
 
-        /// <summary>顶栏一队的合成血条（段容器 + pip 容器）。</summary>
+        /// <summary>顶栏一队的合成血条（按单位分段）。</summary>
         [Serializable]
         public sealed class TeamBarView
         {
             public GameObject root;
             public RectTransform segmentRoot;
-            public RectTransform pipRoot;
             public UnitSegmentView[] segments = new UnitSegmentView[MaxSegmentsPerTeam];
-            public UnitPipView[] pips = new UnitPipView[MaxSegmentsPerTeam];
         }
 
         /// <summary>一名单位的血条段（fill + 白色残影 ghost）。</summary>
@@ -50,31 +48,14 @@ namespace CheckersBrawl.UI
             public GameObject root;
             public Image fill;
             public Image ghost;
-        }
-
-        /// <summary>一名单位的 pip（文字占位：存活空格 / 阵亡「×」+ 彩色格底）。</summary>
-        [Serializable]
-        public sealed class UnitPipView
-        {
-            public GameObject root;
-            public TextMeshProUGUI label;
-            public Image frame;
-
-            /// <summary>
-            /// 点击跳转（装配器建 Button 写进场景；运行时 <see cref="BuildOneTeamBar"/> 绑回调）。
-            /// 点击 = 相机对焦该单位。
-            /// </summary>
             public Button button;
-
-            /// <summary>阵亡标记（写入阵亡文案时同步置位；幂等判断判位不比对文案）。</summary>
-            public bool isDead;
         }
 
 
         /// <summary>段索引 → 单位（两队各一份）。</summary>
         readonly Dictionary<int, BattleUnitView> _unitBySegment = new Dictionary<int, BattleUnitView>();
 
-        /// <summary>双队血条是否接好（段 + pips 全链）。</summary>
+        /// <summary>双队血条是否接好（填充、残影与点击定位）。</summary>
         public bool HasTeamBarWiring
         {
             get
@@ -85,21 +66,15 @@ namespace CheckersBrawl.UI
 
         static bool TeamBarWired(TeamBarView bar)
         {
-            if (bar == null || bar.root == null || bar.segmentRoot == null || bar.pipRoot == null)
+            if (bar == null || bar.root == null || bar.segmentRoot == null)
                 return false;
             if (bar.segments == null || bar.segments.Length != MaxSegmentsPerTeam)
-                return false;
-            if (bar.pips == null || bar.pips.Length != MaxSegmentsPerTeam)
                 return false;
 
             for (int i = 0; i < MaxSegmentsPerTeam; i++)
             {
                 UnitSegmentView segment = bar.segments[i];
-                if (segment == null || segment.root == null || segment.fill == null || segment.ghost == null)
-                    return false;
-                UnitPipView pip = bar.pips[i];
-                if (pip == null || pip.root == null || pip.label == null || pip.frame == null
-                    || pip.button == null)
+                if (segment == null || segment.root == null || segment.fill == null || segment.ghost == null || segment.button == null)
                     return false;
             }
             return true;
@@ -108,7 +83,7 @@ namespace CheckersBrawl.UI
 
 
         // ------------------------------------------------------------------
-        // 顶栏双队血条（段 = 存活单位；pip = 单位状态方块）
+        // 顶栏双队血条（每名单位一段）
         // ------------------------------------------------------------------
 
         void BuildTeamBars()
@@ -156,50 +131,25 @@ namespace CheckersBrawl.UI
                                 crew.Alive ? HealthRatio(crew.Health, crew.MaxHealth) : 0f);
                     }
 
-                    UnitPipView pip = bar.pips != null && slot < bar.pips.Length ? bar.pips[slot] : null;
-                    if (pip != null && pip.root != null)
-                    {
-                        pip.root.SetActive(true);
-                        bool alive = crew.Alive;
-                        SetPipDimmed(pip.root, !alive);
-                        if (pip.frame != null)
-                        {
-                            pip.frame.sprite = PawnPortraitAnimator.GetOrCreateMiniPawnSprite(teamIndex);
-                            pip.frame.color = Color.white;
-                        }
-                        if (pip.label != null)
-                        {
-                            // 存活 = 空格（显示微型棋子小图标），阵亡 = 「×」压暗。
-                            pip.label.text = alive ? string.Empty : UiStrings.DeadMark;
-                            pip.label.color = alive
-                                ? (Color)PixelSkin.PaperWhite
-                                : UiSkin.WithAlpha(UiSkin.DeadGray, 0.9f);
-                            pip.isDead = !alive;
-                        }
-                    }
-
                     // 点击跳转：BuildTeamBars 可能随战斗重启多次进入，先清后绑保幂等
                     //（lambda 序列化不进场景，监听只能运行时挂——装配器只负责建 Button 组件）。
-                    if (pip != null && pip.button != null)
+                    if (segment != null && segment.button != null)
                     {
                         int capturedSlot = slot;
-                        pip.button.onClick.RemoveAllListeners();
-                        pip.button.onClick.AddListener(() => OnPipClicked(teamIndex, capturedSlot));
+                        segment.button.onClick.RemoveAllListeners();
+                        segment.button.onClick.AddListener(() => OnSegmentClicked(teamIndex, capturedSlot));
                     }
 
                     count++;
                 }
             }
 
-            // 隐藏多余段 / pips。
+            // 隐藏多余段。
             for (int i = count; i < MaxSegmentsPerTeam; i++)
             {
                 if (bar.segments != null && i < bar.segments.Length && bar.segments[i] != null
                     && bar.segments[i].root != null)
                     bar.segments[i].root.SetActive(false);
-                if (bar.pips != null && i < bar.pips.Length && bar.pips[i] != null
-                    && bar.pips[i].root != null)
-                    bar.pips[i].root.SetActive(false);
             }
 
             // 段按实际人数重排：每单位一段**标准段长**,条总长 = 两端 inset + n×段长
@@ -225,13 +175,6 @@ namespace CheckersBrawl.UI
                 }
             }
 
-            // pips 容器同步按实际人数缩宽（与 BattleHudBuilder 同源=8/2）：
-            // 红方 pivot(1,1) 贴 -80、蓝方 pivot(0,1) 贴 +80，缩宽后双侧以小地图中轴严格镜像对称。
-            if (count > 0 && bar.pipRoot != null)
-            {
-                float pipWidth = count * PipSize + (count - 1) * PipGap;
-                bar.pipRoot.sizeDelta = new Vector2(pipWidth, bar.pipRoot.sizeDelta.y);
-            }
         }
 
     /// <summary>段间距 / 段区**两端**内边距（画布像素；与 BattleHudBuilder 同源=1——
@@ -243,31 +186,10 @@ namespace CheckersBrawl.UI
     /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
     const float SegmentLength = 33f;
 
-    const float PipSize = 8f;
-    const float PipGap = 2f;
-
-        /// <summary>阵亡 pip 压暗：CanvasGroup alpha（不烘黑图、不给像素件乘色）。</summary>
-        static void SetPipDimmed(GameObject pipRoot, bool dimmed)
-        {
-            if (pipRoot == null)
-                return;
-
-            var group = pipRoot.GetComponent<CanvasGroup>();
-            if (group != null)
-                group.alpha = dimmed ? 0.55f : 1f;
-        }
-
         static int SegmentKey(int teamIndex, int slot) => teamIndex * 100 + slot;
 
-        /// <summary>
-        /// 点击血条下的角色方块：**相机跳到对应单位**（发既有 <c>BattleEvents.CameraFocusRequested</c>
-        /// 频道，<c>BattleCameraDriver</c> 接管切特写）。
-        ///
-        /// 【为什么只对焦、不选中该单位】选中是瞄准链的状态（本队存活 +
-        /// 行动阶段才有意义）；点敌方或阵亡单位的方块只是"看一眼"，走选中会把对方单位写进
-        /// 本队选中状态、污染投掷流程。对焦是无状态的观察动作，两条语义不混。
-        /// </summary>
-        void OnPipClicked(int teamIndex, int slot)
+        /// <summary>点血条分段只移动相机，保持当前选择。</summary>
+        void OnSegmentClicked(int teamIndex, int slot)
         {
             if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
                 || !crew.IsValid)
@@ -275,12 +197,6 @@ namespace CheckersBrawl.UI
 
             EventBus.Publish(BattleEvents.CameraFocusRequested, crew.Focus);
 
-            TeamBarView bar = teamIndex == 0 ? teamBarRed : teamBarBlue;
-            UnitPipView pip = bar != null && bar.pips != null && slot < bar.pips.Length
-                ? bar.pips[slot]
-                : null;
-            if (_motion != null && pip != null && pip.frame != null)
-                _motion.Punch(pip.frame, UiMotionRules.PunchSeconds);   // 点击反馈（像素件不做变色过渡）
         }
 
         /// <summary>全量刷两队（回合切换时）。</summary>
@@ -305,8 +221,6 @@ namespace CheckersBrawl.UI
                     continue;
 
                 ApplySegmentHealth(bar, slot, crew.Alive ? crew.Health : 0, crew.MaxHealth);
-                if (!crew.Alive)
-                    MarkPipDead(teamIndex, crew.CrewId);   // 幂等（已死跳过）
             }
         }
 
@@ -343,38 +257,6 @@ namespace CheckersBrawl.UI
                 segment.fill.rectTransform.anchorMax = new Vector2(ratio, 1f);
         }
 
-        void MarkPipDead(int teamIndex, int crewId)
-        {
-            TeamBarView bar = teamIndex == 0 ? teamBarRed : teamBarBlue;
-            if (bar == null)
-                return;
-
-            for (int slot = 0; slot < MaxSegmentsPerTeam; slot++)
-            {
-                if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
-                    || !crew.IsValid || crew.CrewId != crewId)
-                    continue;
-
-                UnitPipView pip = bar.pips != null && slot < bar.pips.Length ? bar.pips[slot] : null;
-                if (pip == null)
-                    return;
-
-                bool alreadyDead = pip.isDead;
-                if (alreadyDead)
-                    return;
-
-                SetPipDimmed(pip.root, true);
-                if (pip.label != null)
-                {
-                    pip.label.text = UiStrings.DeadMark;
-                    pip.label.color = UiSkin.WithAlpha(UiSkin.DeadGray, 0.9f);
-                    pip.isDead = true;
-                }
-                if (_motion != null && pip.frame != null)
-                    _motion.Punch(pip.frame, UiMotionRules.PunchSeconds);
-                return;
-            }
-        }
 
         // 血量读数只走顶栏合成血条；不在单位头顶挂世界空间血条（非像素件）。
 

@@ -20,7 +20,7 @@ namespace CheckersBrawl.UI
 
     /// <summary>
     /// 战斗 HUD 2D 像素棋子动态头像驱动器（32×32 点阵，严格对应现有球头+圆台 3D 棋子模型轮廓，
-    /// 不改动任何 3D 模型），同时提供顶栏 8×10 微型棋子轮廓 pip 与 20×20 像素武器图标的程序化生成与缓存。
+    /// 不改动任何 3D 模型），同时提供20×20 像素武器图标的程序化生成与缓存。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PawnPortraitAnimator : MonoBehaviour
@@ -39,7 +39,6 @@ namespace CheckersBrawl.UI
         PawnPortraitState _lastDrawnState = (PawnPortraitState)(-1);
 
         static readonly Dictionary<int, Sprite> s_PortraitCache = new Dictionary<int, Sprite>();
-        static readonly Dictionary<int, Sprite> s_MiniPawnCache = new Dictionary<int, Sprite>();
         static readonly Dictionary<WeaponId, Sprite> s_WeaponIconCache = new Dictionary<WeaponId, Sprite>();
 
         static readonly Color32 Ink = new Color32(22, 20, 28, 255);
@@ -258,66 +257,6 @@ namespace CheckersBrawl.UI
             Sprite sprite = Sprite.Create(
                 tex, new Rect(0, 0, PortraitSize, PortraitSize), new Vector2(0.5f, 0.5f), 1f);
             s_PortraitCache[key] = sprite;
-            return sprite;
-        }
-
-        // ------------------------------------------------------------------
-        // 顶栏 8×10 微型棋子轮廓 pip 图标
-        // ------------------------------------------------------------------
-
-        public static Sprite GetOrCreateMiniPawnSprite(int teamIndex)
-        {
-            if (s_MiniPawnCache.TryGetValue(teamIndex, out Sprite cached) && cached != null)
-                return cached;
-
-            const int w = 8;
-            const int h = 10;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
-            {
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-                name = $"MiniPawnPip_T{teamIndex}",
-            };
-
-            var pixels = new Color32[w * h];
-            Color team = UiSkin.TeamFill(teamIndex);
-            Color32 main = (Color32)team;
-            Color32 hi = (Color32)Color.Lerp(team, Color.white, 0.35f);
-            Color32 clear = new Color32(0, 0, 0, 0);
-            for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = clear;
-
-            // 8×10 棋子点阵（球头 + 梯形底座 + 1px 墨边）
-            string[] rows =
-            {
-                "..KKKK..",
-                ".KHHKK..",
-                ".KHHHHK.",
-                "..KKKK..",
-                "..KMMK..",
-                ".KHHMMK.",
-                ".KHHMMK.",
-                "KHHMMMMK",
-                "KMMMMMMK",
-                "KKKKKKKK",
-            };
-
-            for (int r = 0; r < h; r++)
-            {
-                string line = rows[h - 1 - r];
-                for (int c = 0; c < w; c++)
-                {
-                    char ch = line[c];
-                    if (ch == 'K') pixels[r * w + c] = Ink;
-                    else if (ch == 'H') pixels[r * w + c] = hi;
-                    else if (ch == 'M') pixels[r * w + c] = main;
-                }
-            }
-
-            tex.SetPixels32(pixels);
-            tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 1f);
-            s_MiniPawnCache[teamIndex] = sprite;
             return sprite;
         }
 

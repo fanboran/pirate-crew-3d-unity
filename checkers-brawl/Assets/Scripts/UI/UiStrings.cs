@@ -171,9 +171,6 @@ namespace CheckersBrawl.UI
         /// <summary>电脑回合提示。</summary>
         public const string BattleTurnAi = "电脑回合，行动中……";
 
-        /// <summary>中央回合条文案（极简：回合 + 数字）。</summary>
-        public const string BattleTurnNumberFormat = "回合 {0}";
-
         /// <summary>抛自己按钮（r12 用户裁决：对外文案叫"跳跃"，机制仍是抛出自己）。</summary>
         public const string BattleThrowSelf = "跳跃";
 

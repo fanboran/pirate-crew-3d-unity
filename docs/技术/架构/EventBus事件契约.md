@@ -134,7 +134,7 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | `BattleEvents.MatchFinished` | `MatchFinishedPayload` | `BattleController` | HUD / 相机 / `AudioService` / `CampaignApi`（结算） |
 | `BattleEvents.ProjectileDetonated` | `ProjectileDetonatedPayload` | `WeaponProjectile` | 表现层（相机震屏、音频、环境层 `AmbientDirector`） |
 | `BattleEvents.ShotReleased` | `float` 初速（m/s，米制口径；旧载荷为拖拽像素距离，随弹弓退役） | `BattleInteractionController` | 音频层（发射音，音高按初速映射） |
-| `BattleEvents.CameraFocusRequested` | `Transform` 目标 | `UI/BattleHud.TeamBars`（点击血条方块跳对应单位，唯一发布方） | 相机（`BattleCameraDriver`，自由/选中态平滑移焦） |
+| `BattleEvents.CameraFocusRequested` | `Transform` 目标 | `UI/BattleHud.TeamBars`（点击血条分段跳对应单位，唯一发布方） | 相机（`BattleCameraDriver`，自由/选中态平滑移焦） |
 | `BattleEvents.CameraCenterRequested` | 无载荷 | `UI/BattleHud`（「居中」按钮） | 相机（`BattleCameraDriver`：选中单位 > 当前回合行动单位，平滑不瞬跳） |
 | `BattleEvents.CameraOverviewToggleRequested` | 无载荷 | `UI/BattleHud`（「远景」按钮）/ `BattleInteractionController`（V 键） | 相机（`BattleCameraDriver`：在标准视图与广域远景间平滑切换） |
 | `BattleEvents.CameraOverviewChanged` | `bool` 是否开启远景 | `BattleCameraDriver` | `UI/BattleHud`（「远景」按钮 sticky 状态同步） |

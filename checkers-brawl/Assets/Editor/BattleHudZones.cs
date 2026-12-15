@@ -32,7 +32,7 @@ namespace CheckersBrawl.EditorTools
         /// <summary>顶部带垂直中心**距屏顶**的像素（血条的锚顶偏移）。</summary>
         public const float TopBandFromTop = 8f;
 
-        // ---------------- 顶栏：双队血条 + pips（theme 平涂） ----------------
+        // ---------------- 顶栏：双队分段血条（theme 平涂） ----------------
 
         /// <summary>队血条**标准段长**（每单位一段，段宽即此值）：以基准宽的三分之一
         /// 为一个标准血条，几个单位就是几段加起来。条总长随编成人数伸缩
@@ -56,14 +56,9 @@ namespace CheckersBrawl.EditorTools
         /// 固定缘不动、向各自外侧伸展（红条 pivot 右 / 蓝条 pivot 左）。</summary>
         public const float TeamBarFromCenter = 80f;
 
-        /// <summary>pip 尺寸 / 间距（血条正下方一排 8×10 微型棋子轮廓小图标，阵亡「×」+ 压暗）。</summary>
-        public const float PipSize = 8f;
-        public const float PipHeight = 10f;
-        public const float PipGap = 2f;
-
-        /// <summary>小地图正下方紧贴的等宽斜角回合牌（高 10 容得下 T01 像素数字）。</summary>
+        /// <summary>小地图正下方紧贴的等宽阵营色条。</summary>
         public const float TurnBarGap = 2f;
-        public const float BadgeHeight = 10f;
+        public const float BadgeHeight = 8f;
 
         /// <summary>底部右侧相机图标按钮（「居中」「远景」）：右下角竖排。</summary>
         public const float BottomCameraButtonsFromRight = Safe;

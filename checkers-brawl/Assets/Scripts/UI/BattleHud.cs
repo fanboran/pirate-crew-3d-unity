@@ -20,9 +20,8 @@ namespace CheckersBrawl.UI
     ///
     /// 【信息架构】
     ///   · **顶栏双队合成血条**：中轴两侧各一条，长随编成人数伸缩（每名单位 = 一段
-    ///     标准段，受击只掉自己那段，白色 damage ghost 残影延迟回落），条下一排小方格
-    ///     pips（存活空格 / 阵亡「×」）；
-    ///   · **中央回合徽章**：theme 金面钮 + 数字，回合切换弹跳；
+    ///     标准段，受击只掉自己那段，白色 damage ghost 残影延迟回落），点击分段定位对应单位；
+    ///   · **中央回合徽章**：平涂当前队色，回合切换弹跳；
     ///   · **操作菜单**（选中·浏览态弹出，贴底靠左）：17 武器各占一格
     ///     文字钮，跳跃 / 结束回合为文字按钮；
     ///   · **操作 HUD**（操作中弹出，与操作菜单互斥同位）：方向/仰角/力度三读数 + 发射/取消钮；
@@ -65,7 +64,6 @@ namespace CheckersBrawl.UI
 
         [Header("回合徽章（中央，底色随行动阵营变红/蓝）")]
         [SerializeField] Image badgeRing;
-        [SerializeField] MaskableGraphic badgeText;
 
         /// <summary>右下操作提示裸字（纯指示，不接点击）：矮画布下降级隐藏，给底部面板让位。</summary>
         [SerializeField] MaskableGraphic sideHint;
@@ -154,8 +152,6 @@ namespace CheckersBrawl.UI
         /// <summary>这一局是否战役局（结算面板按它决定显示哪些行）。</summary>
         bool _campaignBattle;
 
-        /// <summary>对局第 N 手（每次 TurnStarted 频道触发递增；原版 §3 无回合上限）。</summary>
-        int _turnNumber;
 
         UiMotion _motion;
         CanvasGroup _panelGroup;
@@ -569,7 +565,6 @@ namespace CheckersBrawl.UI
         void OnBattleStarted(BattleStartedPayload payload)
         {
             // 载荷（关卡/队伍数）不进 HUD，只用“一局开始”这个时机重建面板。
-            _turnNumber = 0;
             RefreshBadge();
 
             // BattleStarted 时仍有待结算关卡 = 这一局从选关进来（结算面板要显示星级/招募）。
@@ -590,7 +585,6 @@ namespace CheckersBrawl.UI
         void OnTurnStarted(TurnStartedPayload payload)
         {
             // 行动角色/镜头目标由相机层消费，HUD 只刷新回合徽章与队伍条。
-            _turnNumber++;
             RefreshBadge(punch: true);
             RefreshTeamBars();
             RefreshWeaponPanel(hide: true);
@@ -655,7 +649,6 @@ namespace CheckersBrawl.UI
         void OnCrewDied(CrewDiedPayload died)
         {
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
-            MarkPipDead(died.TeamIndex, died.CrewId);
         }
 
         void OnMatchFinished(MatchFinishedPayload finished)
@@ -666,15 +659,11 @@ namespace CheckersBrawl.UI
         }
 
         // ------------------------------------------------------------------
-        // 回合徽章（数字 + 当前回合方阵营色）
+        // 回合徽章（当前回合方阵营色）
         // ------------------------------------------------------------------
 
         void RefreshBadge(bool punch = false)
         {
-            if (badgeText != null)
-                UiTextUtil.SetText(badgeText, string.Format(
-                    UiStrings.BattleTurnNumberFormat, Mathf.Max(1, _turnNumber)));
-
             if (badgeRing != null)
             {
                 BattleTeamView team = BattleApi.CurrentTeam;

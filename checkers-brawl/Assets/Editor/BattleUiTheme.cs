@@ -72,7 +72,6 @@ namespace CheckersBrawl.EditorTools
             SetTeamBar(so.FindProperty("teamBarRed"), result.teamBarRed);
             SetTeamBar(so.FindProperty("teamBarBlue"), result.teamBarBlue);
             SetRef(so, "badgeRing", result.badgeRing);
-            SetRef(so, "badgeText", result.badgeText);
             SetRef(so, "sideHint", result.sideHintText);
 
             // 武器面板。
@@ -175,7 +174,6 @@ namespace CheckersBrawl.EditorTools
 
             SetRelative(property, "root", view.root);
             SetRelative(property, "segmentRoot", view.segmentRoot);
-            SetRelative(property, "pipRoot", view.pipRoot);
 
             SerializedProperty segments = property.FindPropertyRelative("segments");
             if (segments != null && view.segments != null)
@@ -187,20 +185,7 @@ namespace CheckersBrawl.EditorTools
                     SetRelative(element, "root", view.segments[i].root);
                     SetRelative(element, "fill", view.segments[i].fill);
                     SetRelative(element, "ghost", view.segments[i].ghost);
-                }
-            }
-
-            SerializedProperty pips = property.FindPropertyRelative("pips");
-            if (pips != null && view.pips != null)
-            {
-                pips.arraySize = view.pips.Length;
-                for (int i = 0; i < view.pips.Length; i++)
-                {
-                    SerializedProperty element = pips.GetArrayElementAtIndex(i);
-                    SetRelative(element, "root", view.pips[i].root);
-                    SetRelative(element, "label", view.pips[i].label);
-                    SetRelative(element, "frame", view.pips[i].frame);
-                    SetRelative(element, "button", view.pips[i].button);
+                    SetRelative(element, "button", view.segments[i].button);
                 }
             }
         }
