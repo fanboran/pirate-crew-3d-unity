@@ -116,6 +116,8 @@ namespace CheckersBrawl.Roguelike
 
             LastBattle = _run.ResolveVictory(ids);
             _run.PrepareNextRoute();
+            if (_run.RunComplete)
+                _run.ClearPendingLoot();
             if (_preview)
                 return true;
 
@@ -132,6 +134,43 @@ namespace CheckersBrawl.Roguelike
 
         /// <summary>当前是否有活跃的肉鸽局（<see cref="StartNewRun"/> 后或访问 <see cref="Run"/> 后为真）。</summary>
         public static bool HasActiveRun => _run != null;
+        public static bool HasPlayerRun => _run != null && !_preview;
+
+        static bool CanChoose => HasPlayerRun && !_run.RunComplete && LastBattle != null
+            && !BattleRequested && _activePieceIds == null;
+
+        /// <summary>每次胜利只分配一件急救备件，挂载失败时保留本次选择。</summary>
+        public static bool TryClaimFirstAid(int pieceId)
+        {
+            if (!CanChoose || !_run.HasPendingLoot || !_run.TryAttachItem(pieceId, AttachmentId.FirstAidKit))
+                return false;
+            _run.ClearPendingLoot();
+            return true;
+        }
+
+        public static bool TrySkipLoot()
+        {
+            if (!CanChoose || !_run.HasPendingLoot)
+                return false;
+            _run.ClearPendingLoot();
+            return true;
+        }
+
+        public static bool TryChooseDoor(RouteDoor door)
+        {
+            if (!CanChoose || _run.HasPendingLoot || !_run.HasPendingRoute)
+                return false;
+            for (int i = 0; i < _run.RouteDoors.Count; i++)
+                if (ReferenceEquals(door, _run.RouteDoors[i]))
+                    return _run.TrySelectDoor(i);
+            return false;
+        }
+
+        public static bool TryWorkshopResupply()
+        {
+            return CanChoose && !_run.HasPendingLoot && _run.WorkshopPending
+                && _run.ApplyWorkshopOption(WorkshopOption.ReviveAndResupply).Success;
+        }
 
         /// <summary>当前肉鸽局状态（懒创建默认开局）。</summary>
         public static RoguelikeRunState Run

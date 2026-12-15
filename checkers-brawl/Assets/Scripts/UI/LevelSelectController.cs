@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CheckersBrawl.Campaign;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Core;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Battle.Levels;
@@ -333,24 +334,103 @@ namespace CheckersBrawl.UI
             UiTextUtil.WarnIfMissing(bodyFont, "选关列表");
             RuntimeUiBuilder.ClearChildren(levelListContainer);
 
-            List<LevelListRow> rows = BuildLevelList();
-            for (int i = 0; i < rows.Count; i++)
+            int index = 0;
+            AddRunRows(ref index);
+            foreach (var entry in BuildLevelList())
             {
-                LevelListRow entry = rows[i];
-                // 【list_item 口径】行 = theme list_item：整行即命中区（面三态就是它的按钮皮），
-                // 行内不挂文字按钮（自创件）——单击行 = 进该关。
-                RectTransform row = RuntimeUiBuilder.CreateRow(levelListContainer, i, RowHeight);
-                Button rowButton = RuntimeUiBuilder.RowButton(row);
-
-                TextMeshProUGUI text = RuntimeUiBuilder.CreateText("Label", row, entry.Label, UiSkin.Font.Body,
-                    TextAlignmentOptions.Left,
-                    RuntimeUiBuilder.ListItemTextColor(ListItemState.Normal), bodyFont);
-
-                int levelNumber = entry.LevelNumber;
-                rowButton.onClick.AddListener(() => OnLevelClicked(levelNumber, rowButton));
-
-                RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
+                int number = entry.LevelNumber;
+                AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button));
             }
+        }
+
+        void AddRow(int index, string label, System.Action<Button> action)
+        {
+            RectTransform row = RuntimeUiBuilder.CreateRow(levelListContainer, index, RowHeight);
+            Button button = RuntimeUiBuilder.RowButton(row);
+            TextMeshProUGUI text = RuntimeUiBuilder.CreateText("Label", row, label, UiSkin.Font.Body,
+                TextAlignmentOptions.Left, RuntimeUiBuilder.ListItemTextColor(ListItemState.Normal), bodyFont);
+            button.onClick.AddListener(() =>
+            {
+                if (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading)
+                    return;
+                action(button);
+            });
+            RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
+        }
+
+        void AddRunRows(ref int index)
+        {
+            var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
+            bool fresh = run == null || run.RunComplete;
+            if (fixedArenaHintText != null)
+                fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
+                    : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
+
+            if (!fresh && run.HasPendingLoot)
+            {
+                if (listTitleText != null) listTitleText.text = "分配急救备件";
+                for (int i = 0; i < run.PieceCount; i++)
+                {
+                    var piece = run.Pieces[i];
+                    if (piece.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece)
+                        continue;
+                    int id = piece.Id;
+                    AddRow(index++, $"棋子 {id}    携带 {piece.Attachments.Count} / {RoguelikeRules.MaxAttachmentsPerPiece}    阵亡时免扣一次额度",
+                        button => Choose(button, RoguelikeRunApi.TryClaimFirstAid(id)));
+                }
+                AddRow(index++, "放弃备件", button => Choose(button, RoguelikeRunApi.TrySkipLoot()));
+                return;
+            }
+
+            if (!fresh && run.WorkshopPending)
+            {
+                if (listTitleText != null) listTitleText.text = "整备工坊";
+                AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}",
+                    button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()));
+                return;
+            }
+
+            if (!fresh && run.HasPendingRoute)
+            {
+                if (listTitleText != null) listTitleText.text = "选择路线";
+                // 样板地图共用同一战斗配置，等价的战斗门只展示一次。
+                bool battleShown = false;
+                foreach (var door in run.RouteDoors)
+                {
+                    if (!door.IsWorkshop && battleShown) continue;
+                    if (!door.IsWorkshop) battleShown = true;
+                    string title = door.IsWorkshop ? "整备工坊" :
+                        $"前往第 {door.TargetChapter} 章   第 {door.TargetLevel} 关";
+                    AddRow(index++, title, button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)));
+                }
+                return;
+            }
+
+            if (listTitleText != null) listTitleText.text = UiStrings.LevelListTitle;
+            int count = fresh ? RoguelikeRules.InitialPieceCount : run.PieceCount;
+            foreach (var level in LevelAssetLibrary.Levels)
+            {
+                if (!PendingLevel.FitsSquad(level, count))
+                    continue;
+                string title = fresh ? "开始闯关" : "继续闯关";
+                AddRow(index++, title + "    " + level.displayName, button =>
+                {
+                    if (fresh)
+                        RoguelikeRunApi.StartNewRun(System.Environment.TickCount);
+                    bool started = PendingLevel.TryEnterRunBattle(level.levelNumber);
+                    RuntimeUiBuilder.ButtonFeedback(button, started, _motion);
+                    if (!started && statusText != null)
+                        statusText.text = "无法进入关卡，请重试。";
+                });
+                break;
+            }
+        }
+
+        void Choose(Button button, bool success)
+        {
+            RuntimeUiBuilder.ButtonFeedback(button, success, _motion);
+            if (success)
+                Refresh();
         }
 
         /// <summary>

@@ -569,6 +569,11 @@ namespace CheckersBrawl.UI
 
             // BattleStarted 时仍有待结算关卡 = 这一局从选关进来（结算面板要显示星级/招募）。
             _campaignBattle = CampaignApi.HasPendingMap;
+            if (BattleApi.IsPlayerRunBattle)
+            {
+                if (pauseRestartButton != null) pauseRestartButton.gameObject.SetActive(false);
+                if (settlementRestartButton != null) settlementRestartButton.gameObject.SetActive(false);
+            }
 
             // 重开一局经场景重载进来：清掉可能残留的暂停态与旧模态。
             BattleApi.ForceResume();

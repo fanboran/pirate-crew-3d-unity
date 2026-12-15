@@ -99,6 +99,7 @@ namespace CheckersBrawl.Battle
         float _waterWorldY;
         int _nextCrewId;
         IReadOnlyList<int> _runBinding;
+        public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
         List<CrewBase> _runTeam;
 
         /// <summary>进战斗前的全局物理口径（OnDestroy 还原，避免全局设置泄漏到菜单/其它场景）。</summary>
@@ -386,9 +387,13 @@ namespace CheckersBrawl.Battle
                 return;
             }
 
+            int redSlots = RoguelikeRunApi.BattleRequested && _teams[1].AiControlled
+                ? RoguelikeRunApi.Run.PieceCount : int.MaxValue;
             for (int i = 0; i < _plan.Entries.Count; i++)
             {
                 SpawnPlanEntry entry = _plan.Entries[i];
+                if (entry.TeamIndex == CrewCatalog.RedTeamIndex && redSlots-- <= 0)
+                    continue;
                 Transform root = entry.TeamIndex == 0 ? team0Root : team1Root;
                 if (root == null)
                     root = transform;

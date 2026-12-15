@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using CheckersBrawl.Campaign;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Core;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Audio;
@@ -65,6 +66,21 @@ namespace CheckersBrawl.UI
                 string line = SettlementRowText(rows[i], input, settlement, reward);
                 if (line != null)
                     lines.Add(line);
+            }
+
+            if (BattleApi.IsPlayerRunBattle && RoguelikeRunApi.LastBattle != null)
+            {
+                var result = RoguelikeRunApi.LastBattle;
+                var run = RoguelikeRunApi.Run;
+                lines.Clear();
+                lines.Add($"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关");
+                lines.Add($"复活额度  {result.ReviveQuotaAfter}     消耗  {result.ReviveQuotaSpent}");
+                if (result.FirstAidKitUsedPieceIds.Count > 0)
+                    lines.Add($"急救备件生效  {result.FirstAidKitUsedPieceIds.Count}");
+                if (result.PermanentDeathPieceIds.Count > 0)
+                    lines.Add($"永久减员  {result.PermanentDeathPieceIds.Count}");
+                var label = settlementBackButton != null ? RuntimeUiBuilder.GetButtonLabel(settlementBackButton) : null;
+                if (label != null) label.text = run.RunComplete ? "返回选关" : "领取奖励";
             }
 
             if (settlementLinesText != null)

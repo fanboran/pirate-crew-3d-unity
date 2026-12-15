@@ -51,6 +51,7 @@ set -u
 usage() {
   cat <<'EOF'
 用法:
+  bash tools/scene-review/capture.sh --level-select       # 选关入口 → temp/scene-review/level-select/LevelSelect.png
   bash tools/scene-review/capture.sh                      # 基准图 → temp/scene-review/canonical/battle.png
   bash tools/scene-review/capture.sh <名字> [KEY=VALUE...] # 变体图（名字必给，目录带参数名标记）
 放大（管线内缩放，与游戏同一套）: PC3D_CAPTURE_ZOOM=<1..4> | PC3D_CAPTURE_VISIBLE=<米，3.75..15> | PC3D_CAPTURE_ORTHO=<半高，1.875..7.5>
@@ -67,7 +68,12 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PROJ="${PC3D_PROJ:-$ROOT/checkers-brawl}"
 UNITY="${PC3D_UNITY:-F:/Unity/2022.3.62f1/Editor/Unity.exe}"
 
-if [ $# -eq 0 ]; then
+if [ "$#" -eq 1 ] && [ "$1" = "--level-select" ]; then
+  NAME="level-select"
+  OUT="temp/scene-review/level-select"
+  LOG="$TEMP/pc3d-capture-level-select.log"
+  MODE="选关"
+elif [ $# -eq 0 ]; then
   # ---------------- 基准图（唯一默认） ----------------
   NAME="canonical"
   MODE="基准"
@@ -170,6 +176,18 @@ if [ -f "$LOCK" ] && tasklist 2>/dev/null | grep -qi "Unity.exe"; then
   echo "❌ 拒绝执行：检测到 Unity.exe 正在运行，Temp/UnityLockfile 被占用。" >&2
   echo "   先等编辑器 / 无头实例退出再跑。" >&2
   exit 3
+fi
+
+if [ "$MODE" = "选关" ]; then
+  mkdir -p "$ROOT/$OUT"
+  export PC3D_UI_CAPTURE_DIR="$(cygpath -m "$ROOT/$OUT")"
+  rm -f "$ROOT/$OUT/LevelSelect.png"
+  "$UNITY" -batchmode -projectPath "$PROJ" \
+    -executeMethod CheckersBrawl.EditorTools.UiPixelScreenCapture.CaptureLevelSelect -logFile "$LOG" || exit 1
+  [ -s "$ROOT/$OUT/LevelSelect.png" ] || exit 1
+  if grep -q 'Shader error' "$LOG"; then exit 4; fi
+  echo "$PC3D_UI_CAPTURE_DIR/LevelSelect.png"
+  exit 0
 fi
 
 rm -rf "$ROOT/$OUT"

@@ -152,12 +152,12 @@ namespace CheckersBrawl.UI
         public const string LevelStatusNewCrewFormat = "新单位已加入名册：{0}";
 
         /// <summary>选关状态：出战加载说明（与实际行为一致：选哪关加载哪关）【AI 提案/待定】。</summary>
-        public const string LevelStatusFixedArena = "提示：出战会加载所选关卡的竞技场，结算记到该关。";
+        public const string LevelStatusFixedArena = "闯关可继承小队和备件，自由对战独立结算。";
 
         // —— 大海域页签 ——
 
         /// <summary>选关页章节名。</summary>
-        public const string LevelTabWorldSeas = "出海";
+        public const string LevelTabWorldSeas = "对战";
 
         /// <summary>选关页页头（列表按关卡号升序；{0} = 关数）。</summary>
         public const string LevelSelectHeaderFormat = "共 {0} 关";

@@ -93,6 +93,33 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void TwoBattles_RewardFollowsPieceAndProtectsQuotaOnce()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, new bool[4]));
+            RouteDoor door = null;
+            foreach (var option in run.RouteDoors)
+                if (!option.IsWorkshop) door = option;
+            Assert.NotNull(door);
+            Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(door));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimFirstAid(-1));
+            Assert.IsTrue(RoguelikeRunApi.TryClaimFirstAid(first[0]));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimFirstAid(first[1]));
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(door));
+            Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(door));
+            run.TrySwapPieces(0, 2);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var second = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(second, true, new[] { true, false, true, false }));
+            Assert.AreEqual(9, run.ReviveQuota);
+            CollectionAssert.AreEqual(new[] { first[0] }, RoguelikeRunApi.LastBattle.FirstAidKitUsedPieceIds);
+            Assert.IsEmpty(run.GetAttachmentsAtSlot(2));
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopResupply());
+        }
+
+        [Test]
         public void Request_LevelMismatchCannotLeakIntoRetry()
         {
             RoguelikeRunApi.StartNewRun();

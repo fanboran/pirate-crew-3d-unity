@@ -28,11 +28,26 @@ namespace CheckersBrawl.Battle.Levels
             return true;
         }
 
+        /// <summary>关卡提供已有出生位。减员可空位，超员时保留编成并等待匹配的关卡。</summary>
+        public static bool FitsSquad(LevelAssetPayload level, int pieceCount)
+        {
+            if (level?.units == null || pieceCount <= 0)
+                return false;
+            int red = 0, blue = 0;
+            foreach (var unit in level.units)
+            {
+                if (unit.teamIndex == 0) red++;
+                if (unit.teamIndex == 1) blue++;
+            }
+            return red >= pieceCount && blue > 0;
+        }
+
         /// <summary>编成确认入口。仅对本次切场保留预约，进场后由战斗控制器持有结算凭据。</summary>
         public static bool TryEnterRunBattle(int levelNumber)
         {
             var loader = SceneLoader.Instance;
-            if (loader == null || loader.IsLoading || !LevelAssetLibrary.TryGetLevel(levelNumber, out _)
+            if (loader == null || loader.IsLoading || !LevelAssetLibrary.TryGetLevel(levelNumber, out var level)
+                || !RoguelikeRunApi.HasPlayerRun || !FitsSquad(level, RoguelikeRunApi.Run.PieceCount)
                 || !RoguelikeRunApi.RequestBattle(levelNumber))
                 return false;
 

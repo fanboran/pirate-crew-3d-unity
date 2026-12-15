@@ -39,7 +39,11 @@ namespace CheckersBrawl.EditorTools
         /// <summary>主菜单。</summary>
         public static void CaptureMainMenu() => Start(SceneNames.MainMenu);
         /// <summary>选关。</summary>
-        public static void CaptureLevelSelect() => Start(SceneNames.LevelSelect);
+        public static void CaptureLevelSelect()
+        {
+            SessionState.SetBool(AutoQuitKey, Application.isBatchMode);
+            Start(SceneNames.LevelSelect);
+        }
         /// <summary>单位管理。</summary>
         public static void CaptureCrewManagement() => Start(SceneNames.CrewManagement);
         /// <summary>战斗 HUD。</summary>
@@ -132,7 +136,7 @@ namespace CheckersBrawl.EditorTools
                 overlay = sceneName.Substring(cut + 1);
                 baseScene = sceneName.Substring(0, cut);
             }
-            string dir = Path.GetFullPath(CaptureDir);
+            string dir = Path.GetFullPath(Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_DIR") ?? CaptureDir);
             SessionState.SetString(SceneKey, baseScene);
             SessionState.SetString(OverlayKey, overlay ?? "");
             SessionState.SetString(PathKey, Path.Combine(dir,
