@@ -174,7 +174,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 单个地形块的世界高度 = 8px = <b>0.5 m</b>（可玩性优先的竖直压缩）。
-        /// 全工程块高语义的单一来源：站位高度场与视图层的方块尺寸都取它。
+        /// 全工程块高语义的单一来源：地图数据参考格高与视图层的方块尺寸都取它（碰撞由平台模型提供）。
         /// </summary>
         public static float BlockWorldHeight => PixelsToUnits(8f);
 
@@ -241,8 +241,8 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 世界坐标 → **格号**（向下取整的栅格索引）。供地形查询（地表高度、水陆、簇归属）使用；
-        /// 越界不报错，由调用方用 <c>grid.IndexOf</c> 判空。
+        /// 世界坐标 → **地图数据格号**（向下取整的栅格索引）：供出战计划等按采样格索引的换算使用；
+        /// 运行时地形碰撞由平台模型 MeshCollider 查询，不再经过采样格。
         /// </summary>
         public static int WorldToTileIndex(float units)
         {
@@ -337,9 +337,9 @@ namespace CheckersBrawl.Battle
         static readonly IReadOnlyList<WeaponStack> EmptyWeapons = new WeaponStack[0];
 
         /// <summary>
-        /// 米尺寸 → 运行时地形采样格数（四舍五入）。
-        /// 采样格只是运行时地形数据的粒度（<see cref="SampleCellSize"/> 米/格），不是对外概念；
-        /// 资产与玩法数值一律用米。
+        /// 米尺寸 → 地图数据参考采样格数（四舍五入）。
+        /// 采样格只是地图数据 / 出战计划的索引粒度（<see cref="SampleCellSize"/> 米/格），不是对外概念；
+        /// 资产与玩法数值一律用米，运行时碰撞不读采样格。
         /// </summary>
         public static int CellCount(float meters)
         {

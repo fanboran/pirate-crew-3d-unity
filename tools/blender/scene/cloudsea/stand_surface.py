@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
-"""stand_surface —— 云端漫步「可站面」的唯一定义（纯 Python，不 import bpy）。
+"""stand_surface —— 云端漫步旧「可站面」建模辅助 / 现关卡数据投影参考（纯 Python，不 import bpy）。
 
-单位脚下有两张面：逻辑高度场（关卡资产按 2 m 格栅格化的实心格，每格一个顶高）与
-云台网格的顶面。两者对不齐就是「脚悬空」或「陷进云面」。本模块把两边共用的事实收在一处：
+【现状】运行时碰撞已改由平台模型 MeshCollider 提供：可站面在内容 prefab 上用
+TerrainSurfaceMarker 显式声明（TerrainSurfaceRules 生成 Terrain 层代理），不再读取本模块的
+逻辑轮廓 / 实心格 / 站面外廓。本模块目前只被 tools/level-design/rebuild_cloudsea_terrain.py
+用来投影关卡地图数据（terrain.islands 的 16 边形轮廓）与早期建模参考，不参与碰撞。
 
+以下为旧建模口径留档：
   · 逻辑轮廓：每座云台一条 16 边形，半径 = min(半宽 x, 半宽 z) × INSET；
-  · 实心格：格心落在轮廓内的整格（栅格化语义与 TerrainShapeRasterizer 相同）；
-  · 站面外廓 = 实心格 ⊕ 脚底外伸圆（半径 FOOT_REACH）。单位是 1×1 碰撞箱的刚体，重心只要
-    还在实心格内就站得住，箱体可以转任意朝向——所以脚底最远到格角外 0.707 m。
-    云台顶面必须**精确等于顶高**地盖住整片站面外廓（Blender 侧 mod_clouds 据此建台面，
-    Unity 侧 StandSurfaceAudit 据此巡检）。
+  · 参考采样格：格心落在轮廓内的整格；
+  · 旧站面外廓 = 参考采样格 ⊕ 脚底外伸圆（半径 FOOT_REACH）；现役单位碰撞体半径 0.30 m，
+    运行时站位由平台模型 MeshCollider 射线决定。
 
 【坐标】本模块一律用 Unity 世界 XZ：Blender 本地 (x, y) + (ARENA_CX, ARENA_CZ)。
 关卡脚本与 Blender 建模都从这一份算格子，不再各抄一套。
@@ -23,7 +24,7 @@ NGON = 16                       # 逻辑轮廓边数
 INSET = 0.92                    # 逻辑轮廓半径 / 视觉半宽
 BLOCK = 0.5                     # 块高（= LevelGeometry.BlockWorldHeight）
 
-FOOT_REACH = math.sqrt(0.5)     # 1×1 碰撞箱的外接圆半径：脚底离重心最远这么远
+FOOT_REACH = math.sqrt(0.5)     # 旧 1×1 碰撞箱的外接圆半径（历史建模参考；现役单位胶囊半径 0.30 m）
 UNIT_HEIGHT = 2.0321            # 单位造型总高（米）：脚底以上这么高之内不该有别的面；再往上是头顶外的邻台
 TOP_TOLERANCE = 0.021           # 顶面与逻辑顶高允许的偏差（米）：站面上雨水洼的设计高度 +0.020 再高 1 mm，且不到一个艺术像素（2.8 cm）
 EPS = 1e-6
@@ -41,7 +42,7 @@ def outline_points(cx, cy, half_x, half_y):
 
 
 def point_in_ring(x, z, ring):
-    """偶奇包含（ring = [x0, z0, x1, z1, …]）。与 TerrainShapeRasterizer 同式。"""
+    """偶奇包含（ring = [x0, z0, x1, z1, …]）。地图数据轮廓点包含判定。"""
     inside = False
     count = len(ring) // 2
     j = count - 1
@@ -108,7 +109,7 @@ def footprint_ray(x, z, cells, angle):
     return 0.5 * (lo + hi)
 
 
-OUTLINE_SAGITTA = 0.05         # 台面内接多边形的连线离真实外廓的最大距离（米）：Unity 侧 StandSurfaceAudit.EdgeSlack 同值
+OUTLINE_SAGITTA = 0.05         # 台面内接多边形的连线离真实外廓的最大距离（米）：旧站面巡检已删除，仅保留为建模参考
 
 
 def outline_angles(cells, cx, cz, sagitta=OUTLINE_SAGITTA):

@@ -1,19 +1,20 @@
 # -*- coding: utf-8 -*-
-"""rebuild_cloudsea_terrain —— 「云端漫步」7 座云台 → 关卡 1 的可站面与出生点（只改 golden JSON）。
+"""rebuild_cloudsea_terrain —— 「云端漫步」7 座云台 → 关卡 1 的地图布局数据与出生点（只改 golden JSON）。
 
 真源是 tools/blender/scene/cloudsea/cloudsea_common.py 的 PLATFORMS（Blender 本地系）。
 本脚本把它投影成 cloud_walk 的 terrain.islands，并把 7 名单位重摆到 South / North 云台：
 
   · 坐标：Blender(x, y) → Unity 世界 (20 + x, 15 + y)；top_z 即世界顶高 Y，必须是块高的整数倍。
-  · 轮廓：16 边形，半径 = min(half_x, half_y) × 0.92，只是逻辑侧的选格线；实心格 = 格心在轮廓内
-    的整格。云台台面反过来贴着实心格建（实心格 ⊕ 脚底外伸，见 tools/blender/scene/cloudsea/
-    stand_surface.py），所以这里改了轮廓就得重出 FBX，再跑 Unity 侧站面巡检。
-  · 出生点两条口径都要过：所在 2 m 格实心（BuildBattlePlan 按 floor(x/2) 取格，定站面高度）
-    + 点在轮廓内（LevelAssetRules 内容门禁）。任一不满足即报错退出、不写文件。
+  · 轮廓：16 边形，半径 = min(half_x, half_y) × 0.92，只作地图数据里的布局 / 校验参考；
+    运行时碰撞与站位高度由平台模型 MeshCollider 提供（内容 prefab 上的 TerrainSurfaceMarker
+    显式声明可站面），不再读取这里的轮廓 / 实心格，也不要求轮廓与台面建面精确对齐。
+  · 出生点两条口径都要过：所在 2 m 地图数据格顶面非 0（参考高度校验）+ 点在轮廓内
+    （LevelAssetRules 内容门禁）。任一不满足即报错退出、不写文件；实际落地高度由运行时
+    平台模型射线决定。
 
 PLATFORMS 按字面量解析而非 import：cloudsea_common 顶层 import bpy，系统 Python 下不可导入；
-解析字面量同样只有一份数字来源。轮廓 / 实心格的算法与常数从 stand_surface 取（纯 Python，
-Blender 建模同一份），这里不再自抄一套栅格语义。
+解析字面量同样只有一份数字来源。轮廓 / 采样格的算法与常数从 stand_surface 取（纯 Python，
+旧建模辅助同一份），这里不再自抄一套参考栅格语义。
 
 流程：本脚本改 golden → batchmode MigrateAll（golden→asset）→ WriteGoldenFromAssets
 （asset→golden，C# 权威格式拉直）。空投池 / 武器 / bakedPieces 等其余字段不动。
@@ -37,7 +38,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COMMON = os.path.join(ROOT, "tools", "blender", "scene", "cloudsea", "cloudsea_common.py")
 sys.path.insert(0, os.path.dirname(COMMON))
-import stand_surface as SS       # noqa: E402  逻辑轮廓 / 实心格 / 站面外廓的唯一定义（纯 Python）
+import stand_surface as SS       # noqa: E402  地图数据轮廓 / 采样格参考的同一份纯 Python 实现
 GOLDEN = os.path.join(ROOT, "checkers-brawl", "Assets", "Data", "Levels", "_golden",
                       "cloud_walk.json")
 WORK_DIR = os.path.join(ROOT, "external", "cloudsea-work")
@@ -54,11 +55,11 @@ EPS = 1e-6
 OUTLINE_TOL = 2e-3           # 轮廓中心/半径复核容差（顶点四舍五入到 3 位小数）
 
 SPAWN_RADIUS_MAX = 2.2                # 出生点离云台中心的上限（米）
-SPAWN_SPACING_MIN = math.sqrt(2.0)    # 1×1 m 碰撞箱任意朝向都不相交的最小中心距（米）
+SPAWN_SPACING_MIN = math.sqrt(2.0)    # 出生点最小中心距下界（米；远大于现役单位碰撞体直径 0.6 m）
 
 #: teamIndex → (云台名, 世界偏移 (dx, dz))，偏移顺序对应该队在 units 里的出场顺序。
 #: 前排朝向对方（红在南朝 -Z，蓝在北朝 +Z），队长（各队末位）站后排。
-#: 偏移取值让每人独占一个实心格，且不落在格边界上。
+#: 偏移取值让每人独占一个地图数据采样格，且不落在格边界上。
 SPAWN_LAYOUT = {
     0: ("South", [(-1.0, -1.5), (1.0, -1.5), (-1.0, 1.5), (1.0, 1.5)]),
     1: ("North", [(-1.5, 1.5), (1.5, 1.5), (0.0, -2.0)]),
@@ -145,7 +146,7 @@ def place_units(units, by_name):
 
 
 # ---------------------------------------------------------------------------
-# 栅格语义（与 TerrainShapeRasterizer 同式，实现在 stand_surface）
+# 地图数据参考栅格语义（实现在 stand_surface；运行时碰撞不读这里）
 # ---------------------------------------------------------------------------
 
 def point_in_island(x, z, island):
@@ -185,16 +186,10 @@ def solid_cells(island, cols, rows):
                if point_in_island((col + 0.5) * CELL, (row + 0.5) * CELL, island))
 
 
-def raster_signature(heights):
-    """LevelAssetTests.LevelSignature 的 raster 段（改完 golden 后冻结值要跟着重算）。"""
-    solid = total = digest = 0
-    for i, height in enumerate(heights):
-        blocks = round(height / BLOCK)
-        if blocks > 0:
-            solid += 1
-        total += blocks
-        digest = (digest + blocks * ((i + 1) % 4294967291)) % 4294967291
-    return "solid%d/total%d/digest%d" % (solid, total, digest)
+def terrain_signature(islands):
+    """LevelAssetTests.LevelSignature 的 terrain 段（改完 golden 后冻结值要跟着重算）。"""
+    total = sum(float(island["topY"]) for island in islands)
+    return "%d/%s" % (len(islands), ("%g" % total))
 
 
 def ring_center_radius(ring):
@@ -252,7 +247,7 @@ def verify(data, original, platforms):
                 or any(v < 0.0 or v > size_z for v in ring[1::2]):
             problems.append("%s 有轮廓顶点落在场地外（LevelAssetRules 会报红）" % p.name)
         if solid_cells(island, cols, rows) == 0:
-            problems.append("%s 一个实心格都没有（格中心全落在轮廓外）" % p.name)
+            problems.append("%s 轮廓内没有任何采样格心（全落在轮廓外）" % p.name)
 
     spots = []
     for i, unit in enumerate(data["units"]):
@@ -269,7 +264,7 @@ def verify(data, original, platforms):
             continue
         top = heights[col + row * cols]
         if top <= 0.0:
-            problems.append("%s 所在格 (%d,%d) 顶面为 0，不是实心格" % (tag, col, row))
+            problems.append("%s 所在格 (%d,%d) 顶面为 0（无地面参考）" % (tag, col, row))
         elif abs(top - p.top_z) > EPS:
             problems.append("%s 所在格顶高 %s ≠ %s 云台的 %s" % (tag, top, p.name, p.top_z))
         if not any(float(isl["topY"]) > 0.0 and point_in_island(x, z, isl) for isl in islands):
@@ -291,7 +286,7 @@ def report(data, original, platforms):
     print("云台 → terrain.islands（%d 座）" % len(islands))
     for p, island in zip(platforms, islands):
         ox, oz, radius = ring_center_radius(island["outline"])
-        print("  %-9s Blender(%6.1f,%6.1f) → 世界中心(%6.2f,%6.2f)  半径 %.3f  顶高 %.1f  实心格 %d"
+        print("  %-9s Blender(%6.1f,%6.1f) → 世界中心(%6.2f,%6.2f)  半径 %.3f  顶高 %.1f  覆盖采样格 %d"
               % (p.name, p.cx, p.cy, ox, oz, radius, float(island["topY"]),
                  solid_cells(island, cols, rows)))
 
@@ -306,14 +301,12 @@ def report(data, original, platforms):
         print("  #%d %-16s team%d %-5s 世界(%6.2f,%6.2f)  距云台心 %.3f  格(%d,%d) 格顶 %s"
               % (i, unit["typeName"], unit["teamIndex"], p.name, x, z,
                  math.hypot(x - wx, z - wz), col, row, heights[col + row * cols]))
-    print("最小中心距 %.3f m（下限 %.3f m）；出生点全部在实心格且在轮廓内"
+    print("最小中心距 %.3f m（下限 %.3f m）；出生点所在格顶面非 0 且在轮廓内"
           % (min(math.dist(a, b) for a, b in itertools.combinations(spots, 2)), SPAWN_SPACING_MIN))
 
-    before, _, _ = to_heights(original["terrain"]["islands"], float(original["sizeX"]),
-                              float(original["sizeZ"]))
-    print("栅格摘要（LevelAssetTests 口径）")
-    print("  改前 raster=%s" % raster_signature(before))
-    print("  改后 raster=%s" % raster_signature(heights))
+    print("地图数据摘要（LevelAssetTests 冻结签名 terrain 段）")
+    print("  改前 terrain=%s" % terrain_signature(original["terrain"]["islands"]))
+    print("  改后 terrain=%s" % terrain_signature(data["terrain"]["islands"]))
     print("  改后 units=%s" % ";".join(
         "%s/%d/%s/%s/%d" % (u["typeName"], u["teamIndex"], num(u["x"]), num(u["z"]), u["luck"])
         for u in data["units"]))

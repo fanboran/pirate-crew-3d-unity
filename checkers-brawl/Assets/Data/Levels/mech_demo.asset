@@ -46,8 +46,8 @@ MonoBehaviour:
         count: 1
     - typeName: redCrew
       teamIndex: 0
-      x: 43.5
-      z: 15.89
+      x: 12
+      z: 7.5
       luck: 5
       initialWeapons:
       - id: 0

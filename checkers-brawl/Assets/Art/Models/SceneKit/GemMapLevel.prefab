@@ -98783,6 +98783,7 @@ GameObject:
   - component: {fileID: 1007623942060616533}
   - component: {fileID: 3488452132277805878}
   - component: {fileID: 257315697139106151}
+  - component: {fileID: 2109264460653807908}
   m_Layer: 0
   m_Name: AirCoinPlatform
   m_TagString: Untagged
@@ -185033,6 +185034,7 @@ GameObject:
   - component: {fileID: 6773848699225403328}
   - component: {fileID: 9033718149254582810}
   - component: {fileID: 1575781563248336367}
+  - component: {fileID: 2234171105712843644}
   m_Layer: 0
   m_Name: GemSlabSideB
   m_TagString: Untagged
@@ -258650,6 +258652,7 @@ GameObject:
   - component: {fileID: 5675557343597570762}
   - component: {fileID: 2066585404622954614}
   - component: {fileID: 4581354597148944633}
+  - component: {fileID: 3469595945196666966}
   m_Layer: 0
   m_Name: CoinIslandCoins
   m_TagString: Untagged
@@ -435859,6 +435862,7 @@ GameObject:
   - component: {fileID: 6268147028317157563}
   - component: {fileID: 6635657030574711564}
   - component: {fileID: 5693625999968091541}
+  - component: {fileID: 6856253885377801679}
   m_Layer: 0
   m_Name: GemSlabSideA
   m_TagString: Untagged
@@ -445442,6 +445446,7 @@ GameObject:
   - component: {fileID: 6910304734363616046}
   - component: {fileID: 5131890937042652389}
   - component: {fileID: 7340315902910369034}
+  - component: {fileID: 5838328365349280899}
   m_Layer: 0
   m_Name: CoinIslandCore
   m_TagString: Untagged
@@ -514600,6 +514605,7 @@ GameObject:
   - component: {fileID: 7402881060255847262}
   - component: {fileID: 6297263483566605228}
   - component: {fileID: 2861600333949131612}
+  - component: {fileID: 4039291188354437972}
   m_Layer: 0
   m_Name: GemSlab
   m_TagString: Untagged
@@ -619515,3 +619521,87 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &2109264460653807908
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1372405479422563275}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &3469595945196666966
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3727012565284387926}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &5838328365349280899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6491665708320145909}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &4039291188354437972
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7553407803874258950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &6856253885377801679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6323822095126763591}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &2234171105712843644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2652562054846000756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0

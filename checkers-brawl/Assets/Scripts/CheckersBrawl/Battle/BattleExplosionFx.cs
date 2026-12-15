@@ -123,7 +123,7 @@ namespace CheckersBrawl.Battle
             Spawn(worldCenter, radiusWorld, null);
         }
 
-        /// <summary>在世界点生成基于地形高度场与障碍物的物理像素核爆表现。</summary>
+        /// <summary>在世界点生成基于平台模型碰撞与障碍物的物理像素核爆表现。</summary>
         public static void Spawn(Vector3 worldCenter, float radiusWorld, BattlePhysicsWorld physicsWorld)
         {
             if (!Application.isPlaying)

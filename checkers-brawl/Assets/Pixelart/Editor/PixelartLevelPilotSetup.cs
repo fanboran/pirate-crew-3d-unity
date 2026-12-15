@@ -170,7 +170,7 @@ namespace CheckersBrawl.EditorTools
                 instance.transform.rotation = Quaternion.Euler(0f, placement.YawDegrees, 0f);
 
                 PixelartStageKit.SwapMaterials(instance, materialMap, LogTag, deriveMissing: false);
-                TerrainSurfaceRules.EnsureColliders(instance, level);
+                TerrainSurfaceRules.EnsureColliders(instance);
 
                 if (content == null)
                     content = instance;

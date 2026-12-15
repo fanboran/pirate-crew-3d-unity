@@ -229,7 +229,7 @@ namespace CheckersBrawl.Battle.Tests
             // L2 巨宝石金币岛：66×58 大岛，红蓝各 2 人交替布阵；地形为整块宝石台地。
             "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redCrew/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redCrew/0/28.98172/31.53579/5|air=Dynamite:10|terrain=1/6|pieces=1/gem_mapLevel",
             // L3 机械标准件示范：52×26 平甲板展示场，红蓝各 2 人对角布阵。
-            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/43.5/15.89/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
+            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/12/7.5/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
             // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
             "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_animLevel",
         };

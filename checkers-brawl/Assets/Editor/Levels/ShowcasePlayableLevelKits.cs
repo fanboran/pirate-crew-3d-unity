@@ -1,4 +1,5 @@
 using System;
+using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.EditorTools.SceneKits;
 using UnityEditor;
 using UnityEngine;
@@ -50,10 +51,16 @@ namespace CheckersBrawl.EditorTools
     {
         public static void RequirePrefab(string path)
         {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null)
             {
                 throw new InvalidOperationException("缺内容 prefab " + path
-                    + "（先重烘展示场场景件）");
+                    + "（内容 prefab 是仓库资产；缺件时需先从源头重新生成）");
+            }
+            if (prefab.GetComponentInChildren<TerrainSurfaceMarker>(true) == null)
+            {
+                throw new InvalidOperationException("内容 prefab " + path
+                    + " 未声明任何可站面（在平台对象上挂 TerrainSurfaceMarker 后再烘套件）");
             }
         }
     }

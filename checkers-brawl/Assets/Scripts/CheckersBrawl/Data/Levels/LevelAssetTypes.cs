@@ -14,7 +14,7 @@ namespace CheckersBrawl.Data.Levels
     /// 这条判据必须在无头环境也能算；把字段放在纯 C# 载荷上，SO 只是它的宿主，
     /// 于是 YAML/JSON 读写器、校验器、对拍测试全部不需要 Unity 运行时。
     ///
-    /// 【坐标口径】**一切数值全米**（Unity 单位即米）：尺幅、出生点、水位、高度场都是米，
+    /// 【坐标口径】**一切数值全米**（Unity 单位即米）：尺幅、出生点、水位、地图数据都是米，
     /// 与 <c>LevelGeometry</c> 的尺度口径同源，没有"格"这一对外概念。
     /// </summary>
     public static class LevelAssetSchema
@@ -85,10 +85,9 @@ namespace CheckersBrawl.Data.Levels
     ///
     /// 【逐格高度（类体素，v4）】「可见面是曲面」的岛，把曲面按
     /// <see cref="LevelAssetSchema.RasterCellSize"/>（2 m）采样进 <see cref="heights"/>——
-    /// 烘焙期一次采样（见 SceneArt 侧采样器），运行时栅格化优先逐格值、无则回退 <see cref="topY"/> 平顶。
-    /// 它**只进逻辑/碰撞高度场**（站立/弹道/遮蔽/视线判定）；视觉零改动（穹顶平滑壳照旧，不离散成台阶）。
-    /// 折回块表示后（÷ <see cref="TerrainShape.blockWorldHeight"/> 四舍五入）是 0.5 m 档的台阶——
-    /// 判定场从平顶变台阶属预期语义变化（创始人裁决口径）。
+    /// 烘焙期一次采样（见 SceneArt 侧采样器），仅作地图数据的布局 / 校验参考，不参与运行时碰撞
+    /// （战斗碰撞与站位高度由运行时平台模型的 MeshCollider 提供，可站面由内容 prefab 上的
+    /// <c>TerrainSurfaceMarker</c> 显式声明）。视觉零改动（穹顶平滑壳照旧，不离散成台阶）。
     /// </summary>
     [Serializable]
     public struct TerrainIsland

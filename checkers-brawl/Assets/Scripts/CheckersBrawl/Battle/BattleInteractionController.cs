@@ -465,7 +465,7 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 落点选择式：指针射线投到 3D 高度场/障碍物取目标点，按固定初速反解弧线；
+        /// 落点选择式：指针射线投到三维平台模型碰撞代理/障碍物取目标点，按固定初速反解弧线；
         /// 左键落点即投出（Enter / 屏幕确认钮同一条执行路径）。
         /// </summary>
         void HandlePointAimOperation()
@@ -590,7 +590,7 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 屏幕指针 → 世界落点：使用三维 <see cref="BattlePhysicsWorld.Raycast"/> 遍历高度场格柱顶/崖面、
+        /// 屏幕指针 → 世界落点：使用三维 <see cref="BattlePhysicsWorld.Raycast"/> 遍历平台模型表面/崖面、
         /// 障碍盒与水面精确求交，解决 30° 俯视高台穿模问题；再夹进竞技场矩形。
         /// </summary>
         bool TryResolveAimTarget(Vector2 screenPosition, out Vector3 point)

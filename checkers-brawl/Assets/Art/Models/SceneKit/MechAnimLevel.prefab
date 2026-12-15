@@ -860,6 +860,7 @@ GameObject:
   - component: {fileID: 3758477667089658483}
   - component: {fileID: 1058374565936489237}
   - component: {fileID: 1978594633452246497}
+  - component: {fileID: 5852799826225298896}
   m_Layer: 0
   m_Name: Prop_Tile_1
   m_TagString: Untagged
@@ -3577,6 +3578,7 @@ GameObject:
   - component: {fileID: 5794734851053276917}
   - component: {fileID: 466487014073498604}
   - component: {fileID: 3893611107299032702}
+  - component: {fileID: 3615319762897991864}
   m_Layer: 0
   m_Name: Prop_Tile_0
   m_TagString: Untagged
@@ -3924,6 +3926,7 @@ GameObject:
   - component: {fileID: 123819873210634143}
   - component: {fileID: 1477449479157403802}
   - component: {fileID: 929439734488549623}
+  - component: {fileID: 4035107322466275146}
   m_Layer: 0
   m_Name: Anim_Stage
   m_TagString: Untagged
@@ -5238,3 +5241,45 @@ MeshRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4035107322466275146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6941836854152414128}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &3615319762897991864
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6543168240637904651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0
+--- !u!114 &5852799826225298896
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935666769862089744}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13f7c6f3274402a54fe04212c3d4ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  collisionMesh: {fileID: 0}
+  surfaceType: 0

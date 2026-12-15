@@ -10,6 +10,7 @@ using CheckersBrawl.SceneArt.CloudSea;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using CheckersBrawl.Battle.Terrain;
 
 namespace CheckersBrawl.EditorTools
 {
@@ -661,6 +662,18 @@ namespace CheckersBrawl.EditorTools
             {
                 if (CloudSeaMaterialRoute.Of(renderer.gameObject.name) == CloudSeaRoute.UnderwaterOutlined)
                     stats.ComponentsAdded += EnsureComponent<OutlineGroup>(renderer.gameObject);
+            }
+
+            // 可站面声明：运行时按 prefab 上的 TerrainSurfaceMarker 生成平台碰撞代理。
+            MeshRenderer platforms = FindRendererByName(root, CloudSeaPath.PlatformsObjectName);
+            if (platforms == null)
+            {
+                problems.Add("找不到平台网格 " + CloudSeaPath.PlatformsObjectName
+                    + "——关卡将没有可站面碰撞代理。");
+            }
+            else
+            {
+                stats.ComponentsAdded += EnsureComponent<TerrainSurfaceMarker>(platforms.gameObject);
             }
 
             BakeBedGrid(root, problems);
