@@ -17,11 +17,11 @@ namespace CheckersBrawl.Battle
     /// <summary>
     /// 弹体运行参数（纯 C#，不引用 MonoBehaviour / GameObject）。
     ///
-    /// 【单一弹体】全部 <see cref="WeaponId"/> 都映射到同一份<b>标准小炸弹</b>参数
+    /// 【单一弹体】全部 <see cref="WeaponId"/> 都走同一条<b>标准抛掷弹</b>路径
     /// （<see cref="StandardBombRules"/>：抛出 → 重力弹道 → 撞地/静止 → 爆炸结算）。
-    /// <see cref="FromStats"/> 的入参 <paramref name="stats"/> 只是数据锚
-    /// （寿命投影仍消费 <c>LimitedToTurn</c> 等目录字段），物理/尺寸/爆炸数值一律取标准口径，
-    /// 不按武器分叉——「点哪把都是它」由此在参数层成立。
+    /// <see cref="FromStats"/> 的入参 <paramref name="stats"/> 提供寿命投影（<c>LimitedToTurn</c> 等）、
+    /// 爆炸参数（按武器数值表解析，无爆炸数据的占位武器回落标准炸弹）；物理/尺寸取标准口径，
+    /// 不按武器分叉。
     ///
     /// 【投影字段（无运行时消费者，保留待武器重做）】
     ///   弹跳/摩擦投影族（PhysicsMaterial 三件 + 撞地积分两件）留待武器重做时重立，
@@ -29,8 +29,9 @@ namespace CheckersBrawl.Battle
     ///   TwangMax、IsPersistent / IsPlaceable / PlaceableCount / ReuseCount、HitsTiles、
     ///   HasExplosion / ExplosionSize / ExplosionMaxDamage 目前没有运行时读点
     ///   （物理材质未接线、弹跳摩擦走 <see cref="ProjectileContactRules"/> 按武器 id 直查、
-    ///   爆炸数值走 <see cref="StandardBombRules"/>）——它们是武器重做 schema 的承载位
-    ///   （每武器覆写/常驻/放置的接线面，见 docs/项目/待办/武器系统重做.md），<b>不删</b>；
+    ///   爆炸数值走 <see cref="ProjectileTriggerRules.ResolveExplosionParams"/>）——
+    ///   它们是武器重做 schema 的承载位（每武器覆写/常驻/放置的接线面，见
+    ///   docs/项目/待办/武器系统重做.md），<b>不删</b>；
     ///   运行时现役消费的字段只有 Mass / GravityScale / UsesGravity 与 ColliderWidth/Height/Depth、Shape。
     ///
     /// 【职责边界】本结构只把标准口径翻译成「PhysX 需要什么」：
@@ -82,13 +83,13 @@ namespace CheckersBrawl.Battle
         /// <summary>是否参与地形碰撞（标准炸弹恒 true）。</summary>
         public readonly bool HitsTiles;
 
-        /// <summary>是否带爆炸（标准炸弹恒 true）。</summary>
+        /// <summary>是否带爆炸（标准抛掷弹路径恒 true：无爆炸数据的武器也会回落标准炸弹口径）。</summary>
         public readonly bool HasExplosion;
 
-        /// <summary>爆炸 size（radius = size/2 + padding，标准口径）。</summary>
+        /// <summary>爆炸 size（按武器数值表解析；无爆炸数据的占位武器回落标准炸弹；radius = size/2 + padding）。</summary>
         public readonly float ExplosionSize;
 
-        /// <summary>爆炸中心最大伤害（标准口径）。</summary>
+        /// <summary>爆炸中心最大伤害（按武器数值表解析；无爆炸数据的占位武器回落标准炸弹）。</summary>
         public readonly float ExplosionMaxDamage;
 
         /// <summary>外观图元（标准炸弹恒球体）。</summary>
@@ -131,8 +132,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 由 <see cref="WeaponStats"/> 推导弹体运行参数（纯函数，全工程唯一入口）。
-        /// 物理/尺寸/爆炸全部取 <see cref="StandardBombRules"/> 标准口径；
-        /// <paramref name="stats"/> 只贡献寿命投影（<c>LimitedToTurn</c>/<c>MaxReuses</c> 数据锚）。
+        /// 物理/尺寸取 <see cref="StandardBombRules"/> 标准口径；爆炸参数按武器数值表解析
+        /// （无爆炸数据的占位武器回落标准炸弹，与实弹引爆同源）；
+        /// <paramref name="stats"/> 同时提供寿命投影（<c>LimitedToTurn</c>/<c>MaxReuses</c> 数据锚）。
         /// </summary>
         public static ProjectileProfile FromStats(WeaponStats stats)
         {
@@ -149,6 +151,8 @@ namespace CheckersBrawl.Battle
             }
 
             float mass = StandardBombRules.Weight;
+            ProjectileTriggerRules.ResolveExplosionParams(
+                stats, out float explosionSize, out float explosionMaxDamage);
 
             return new ProjectileProfile(
                 stats.Id,
@@ -165,8 +169,8 @@ namespace CheckersBrawl.Battle
                 stats.MaxReuses > 0 ? stats.MaxReuses : 1,
                 hitsTiles: true,
                 hasExplosion: true,
-                StandardBombRules.ExplosionSize,
-                StandardBombRules.ExplosionMaxDamage,
+                explosionSize,
+                explosionMaxDamage,
                 ProjectileShape.Sphere);
         }
 

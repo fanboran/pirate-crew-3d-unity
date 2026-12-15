@@ -7,9 +7,11 @@ namespace CheckersBrawl.Battle.Tests
     /// <summary>
     /// <see cref="ProjectileProfile"/> 参数推导测试。
     ///
-    /// 【单一弹体口径】全部 <see cref="WeaponId"/> 都映射到同一份标准小炸弹 profile
-    /// （<see cref="StandardBombRules"/> 单一规则源，数值单源 <see cref="BalanceConfig.Defaults"/>）。
-    /// 本文件逐条断言「任意武器 → 同一份标准参数」，以及 px→世界单位换算（1 单位 = 16px）。
+    /// 【单一弹体口径】全部 <see cref="WeaponId"/> 共用同一份标准抛掷弹物理/尺寸参数
+    /// （<see cref="StandardBombRules"/> 单一规则源，数值单源 <see cref="BalanceConfig.Defaults"/>）；
+    /// 爆炸参数按武器数值表解析，无爆炸数据的占位武器回落标准炸弹。
+    /// 本文件逐条断言「任意武器 → 同一份标准物理参数 + 逐武器爆炸参数」，
+    /// 以及 px→世界单位换算（1 单位 = 16px）。
     /// </summary>
     [TestFixture]
     public class ProjectileProfileTests
@@ -30,7 +32,7 @@ namespace CheckersBrawl.Battle.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void AnyWeapon_YieldsIdenticalStandardProfile()
+        public void AnyWeapon_YieldsIdenticalStandardPhysicalProfile()
         {
             ProjectileProfile reference = ProjectileProfile.FromStats(Stats(WeaponId.CherryBomb));
 
@@ -46,10 +48,40 @@ namespace CheckersBrawl.Battle.Tests
                 Assert.AreEqual(reference.UsesGravity, p.UsesGravity, id.ToString());
                 Assert.AreEqual(reference.GravityScale, p.GravityScale, 1e-6f, id.ToString());
                 Assert.AreEqual(reference.TwangMax, p.TwangMax, 1e-6f, id.ToString());
-                Assert.AreEqual(reference.HasExplosion, p.HasExplosion, id.ToString());
-                Assert.AreEqual(reference.ExplosionSize, p.ExplosionSize, 1e-6f, id.ToString());
-                Assert.AreEqual(reference.ExplosionMaxDamage, p.ExplosionMaxDamage, 1e-6f, id.ToString());
+                Assert.IsTrue(p.HasExplosion, id.ToString());
                 Assert.AreEqual(ProjectileShape.Sphere, p.Shape, id.ToString());
+            }
+        }
+
+        [Test]
+        public void ExplosionParams_FollowWeaponCatalog_WithStandardFallback()
+        {
+            // 保留逐武器差异：profile 的爆炸参数与实弹结算走同一个解析入口，不再全部固定为标准炸弹。
+            ProjectileProfile cherry = ProjectileProfile.FromStats(Stats(WeaponId.CherryBomb));
+            Assert.AreEqual(20f, cherry.ExplosionSize, 1e-6f);
+            Assert.AreEqual(40f, cherry.ExplosionMaxDamage, 1e-6f);
+
+            ProjectileProfile dynamite = ProjectileProfile.FromStats(Stats(WeaponId.Dynamite));
+            Assert.AreEqual(105f, dynamite.ExplosionSize, 1e-6f);
+            Assert.AreEqual(70f, dynamite.ExplosionMaxDamage, 1e-6f);
+
+            ProjectileProfile barrel = ProjectileProfile.FromStats(Stats(WeaponId.GunpowderBarrel));
+            Assert.AreEqual(55f, barrel.ExplosionSize, 1e-6f);
+            Assert.AreEqual(30f, barrel.ExplosionMaxDamage, 1e-6f);
+
+            // 无爆炸数据的占位武器回落标准炸弹口径。
+            ProjectileProfile crate = ProjectileProfile.FromStats(Stats(WeaponId.WoodenCrate));
+            Assert.AreEqual(StandardBombRules.ExplosionSize, crate.ExplosionSize, 1e-6f);
+            Assert.AreEqual(StandardBombRules.ExplosionMaxDamage, crate.ExplosionMaxDamage, 1e-6f);
+
+            foreach (WeaponId id in AllWeaponIds)
+            {
+                WeaponStats stats = Stats(id);
+                ProjectileTriggerRules.ResolveExplosionParams(
+                    stats, out float expectedSize, out float expectedDamage);
+                ProjectileProfile p = ProjectileProfile.FromStats(stats);
+                Assert.AreEqual(expectedSize, p.ExplosionSize, 1e-6f, id.ToString());
+                Assert.AreEqual(expectedDamage, p.ExplosionMaxDamage, 1e-6f, id.ToString());
             }
         }
 
@@ -95,7 +127,8 @@ namespace CheckersBrawl.Battle.Tests
         [Test]
         public void StandardExplosion_ValuesComeFromBalanceDefaults()
         {
-            ProjectileProfile p = ProjectileProfile.FromStats(Stats(WeaponId.CherryBomb));
+            // 无爆炸数据的占位武器回落标准炸弹，用来锁标准口径的单源值。
+            ProjectileProfile p = ProjectileProfile.FromStats(Stats(WeaponId.WoodenCrate));
 
             // 口径契约的字面量锁：标准炸弹爆炸尺寸 30（半径 35px）、爆心伤害 50。
             // 期望值不取自生产常量——常量被改成别的数时本用例要红（改口径必须同步改这里）。
