@@ -469,6 +469,17 @@ namespace CheckersBrawl.EditorTools
                     root.planeDistance = 10f;
                 }
                 Canvas.ForceUpdateCanvases();
+                foreach (var layout in UnityEngine.Object.FindObjectsOfType<CheckersBrawl.UI.ScreenStackLayout>())
+                {
+                    var root = (RectTransform)layout.transform;
+                    var canvas = root.GetComponentInParent<Canvas>().rootCanvas;
+                    var viewport = ((RectTransform)canvas.transform).rect;
+                    CheckersBrawl.UI.ScreenStackLayout.Arrange(root, CheckersBrawl.UI.ScreenStackId.LevelSelect,
+                        Mathf.RoundToInt(viewport.width), Mathf.RoundToInt(viewport.height), true);
+                }
+                foreach (var list in UnityEngine.Object.FindObjectsOfType<CheckersBrawl.UI.Controls.UiScrollList>())
+                    list.Refresh();
+                Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture.active = target;
                 frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);

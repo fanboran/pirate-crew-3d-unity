@@ -95,6 +95,8 @@ namespace CheckersBrawl.UI.Controls
         /// <summary>重新绑定滚动视图（AseView 反序列化自恢复后调用）。</summary>
         internal void Rebind(IAseScrollView owner)
         {
+            // 隐藏的预制体滚动条首次挂入视口前尚未执行 Awake。
+            Hydrate();
             _delegate = owner;
         }
 
