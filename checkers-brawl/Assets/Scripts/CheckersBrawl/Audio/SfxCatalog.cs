@@ -144,7 +144,7 @@ namespace CheckersBrawl.Audio
                 "弹性音高下坠（正弦 420→130 Hz，tau≈0.05s）+ 3 ms 高频点击（噪声高通 2000 Hz）"),
 
             new SfxRecipe(SfxId.StoneRoll, AudioCategory.Sfx, 1.40d, false, SpatialMode.ThreeD, 0.55f, 6f, 80f,
-                "无事件（boulder 滚动在 WeaponProjectile 内部结算）；公开 API 手动触发",
+                "无现役触发点（武器重做后全部武器统一为标准炸弹弹体，无 boulder 滚动状态）；保留配方，公开 API 手动触发",
                 "低频隆隆（低通 420 Hz + 900 Hz 双层噪声）+ 4/7 Hz 摩擦调制 + 70 Hz 次低音抖动"),
 
             new SfxRecipe(SfxId.CrewDown, AudioCategory.Sfx, 0.70d, false, SpatialMode.TwoD, 0.62f, 4f, 60f,
@@ -174,11 +174,11 @@ namespace CheckersBrawl.Audio
 
             // ================= 反馈 =================
             new SfxRecipe(SfxId.UnitSelect, AudioCategory.Sfx, 0.16d, false, SpatialMode.TwoD, 0.55f, 0f, 0f,
-                "无事件（选角在 BattleInteractionController 内部）；公开 API PlayUi 手动触发",
+                "battle_selection_changed（Selected=true → 选中单位时 2D 播放）",
                 "两音上行：正弦 1046.5 Hz（C6）40 ms → 1567.98 Hz（G6）50 ms，5 ms 起音"),
 
             new SfxRecipe(SfxId.WeaponSwitch, AudioCategory.Sfx, 0.22d, false, SpatialMode.TwoD, 0.60f, 0f, 0f,
-                "ai_decided（载荷含 WeaponSlotIndex → 槽位变化时播放）",
+                "battle_operation_changed（Active && IsWeapon → 进入武器操作时 2D 播放）",
                 "机械点击（噪声高通 2500 Hz，6 ms）+ 木扣（三角 520 Hz，tau≈0.03s）+ 70 ms 后第二下低音确认"),
 
             new SfxRecipe(SfxId.TurnStart, AudioCategory.Sfx, 0.70d, false, SpatialMode.TwoD, 0.62f, 0f, 0f,
@@ -190,7 +190,7 @@ namespace CheckersBrawl.Audio
                 "两音下行 G4→C4（MIDI 67/60），三角波，慢起音 12 ms，尾部混响 20%"),
 
             new SfxRecipe(SfxId.DangerWarning, AudioCategory.Sfx, 0.60d, false, SpatialMode.TwoD, 0.66f, 0f, 0f,
-                "无事件（危险判定在投掷/移动规则内）；公开 API PlayUi 手动触发",
+                "落水瞄准危险态（BattleApi.Selection.IsOperationActive && BattleApi.Aim.ImpactIsWater 上升沿 → 2D 播放）",
                 "急促双音警笛：440/660 Hz 方波交替 3 次（每次 90 ms），25 Hz 振幅调制，小幅噪声粗糙化"),
 
             // ================= UI =================

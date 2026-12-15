@@ -33,6 +33,8 @@ namespace CheckersBrawl.Tests.Audio
         static readonly Event[] NonPortedSubscriptions =
         {
             BattleEvents.TurnEnded,             // 回合结束 → SfxId.TurnEnd（合成，Game-2 无对应源）
+            BattleEvents.SelectionChanged,      // 选中单位 → SfxId.UnitSelect（合成，Game-2 无对应源）
+            BattleEvents.OperationChanged,      // 进入武器操作 → SfxId.WeaponSwitch（合成，Game-2 无对应源）
             SceneEvents.SceneLoadStarted,       // 离开战斗场景 → 停底床/停音乐（清理，不出声）
         };
 

@@ -1,3 +1,4 @@
+using CheckersBrawl.Battle;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
 
@@ -117,6 +118,47 @@ namespace CheckersBrawl.Audio
         {
             SfxRecipe recipe = SfxCatalog.Get(SfxForDetonation(weapon));
             return SpatialAudioRules.IsAudible(distance, recipe.MaxDistance);
+        }
+
+        /// <summary>
+        /// 选中状态变化 → 播放决策：只有「成为当前选中」（Selected = true）才播
+        /// <see cref="SfxId.UnitSelect"/>；换人时旧单位的取消事件不播。
+        /// </summary>
+        public static bool TrySfxForSelectionChanged(SelectionChangedPayload payload, out SfxId id)
+        {
+            if (payload.Selected)
+            {
+                id = SfxId.UnitSelect;
+                return true;
+            }
+
+            id = SfxId.UnitSelect;
+            return false;
+        }
+
+        /// <summary>
+        /// 操作模组变化 → 播放决策：进入武器操作（Active &amp;&amp; IsWeapon）时播
+        /// <see cref="SfxId.WeaponSwitch"/>；取消/执行结束与「抛自己」不播。
+        /// </summary>
+        public static bool TrySfxForOperationChanged(OperationChangedPayload payload, out SfxId id)
+        {
+            if (payload.Active && payload.IsWeapon)
+            {
+                id = SfxId.WeaponSwitch;
+                return true;
+            }
+
+            id = SfxId.WeaponSwitch;
+            return false;
+        }
+
+        /// <summary>
+        /// 落水危险提示的边沿判定：从「非落水瞄准」进入「落水瞄准」才响一次，
+        /// 持续停在落水落点上不重复刷屏；退出瞄准/移回陆地后状态复位，可再次触发。
+        /// </summary>
+        public static bool ShouldTriggerDangerWarning(bool wasWaterDanger, bool isWaterDanger)
+        {
+            return isWaterDanger && !wasWaterDanger;
         }
     }
 }
