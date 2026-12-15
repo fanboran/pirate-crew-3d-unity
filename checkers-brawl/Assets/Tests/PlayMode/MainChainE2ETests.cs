@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Campaign;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Core;
@@ -165,8 +167,72 @@ namespace CheckersBrawl.Tests
         }
 
         // ------------------------------------------------------------------
-        // 用例 2：结算 → 进度落盘（桥接说明见方法内注释与类头断点①②）
+        // 闯关：跨场景保留编成和战利品
         // ------------------------------------------------------------------
+
+        [UnityTest]
+        public IEnumerator RunBattle_ReturnToSelectionAndCarryFirstAidIntoSecondBattle()
+        {
+            EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+
+            var run = RoguelikeRunApi.StartNewRun(7);
+            try
+            {
+                int level = 0;
+                foreach (var candidate in LevelAssetLibrary.Levels)
+                    if (PendingLevel.FitsSquad(candidate, run.PieceCount))
+                    {
+                        level = candidate.levelNumber;
+                        break;
+                    }
+                Assert.Greater(level, 0);
+                Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                Assert.IsTrue(battle.IsPlayerRunBattle);
+                Assert.AreEqual(run.PieceCount, battle.GetTeam(0).Characters.Count);
+                yield return KillTeamOne(battle);
+                yield return WaitForTrue(() => _finishedPayload != null, "第一场未结算");
+                Assert.IsTrue(run.HasPendingLoot);
+                EventBus.Publish(SceneEvents.GoBack);
+                yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+
+                int protectedId = run.Pieces[0].Id;
+                Assert.IsTrue(RoguelikeRunApi.TryClaimFirstAid(protectedId));
+                RouteDoor next = null;
+                foreach (var door in run.RouteDoors)
+                    if (!door.IsWorkshop) next = door;
+                Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(next));
+                Assert.AreEqual(2, run.CurrentLevel);
+                Assert.IsTrue(run.TrySwapPieces(0, 1));
+                _finishedPayload = null;
+                Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                Assert.IsTrue(battle.IsPlayerRunBattle);
+                var protectedCrew = battle.GetTeam(0).Characters[1];
+                protectedCrew.SubtractHealth(protectedCrew.Health);
+                yield return KillTeamOne(battle);
+                yield return WaitForTrue(() => _finishedPayload != null, "第二场未结算");
+                CollectionAssert.AreEqual(new[] { protectedId }, RoguelikeRunApi.LastBattle.FirstAidKitUsedPieceIds);
+                Assert.AreEqual(RoguelikeRules.InitialReviveQuota, run.ReviveQuota);
+                Assert.IsEmpty(run.GetAttachmentsAtSlot(1));
+                Assert.IsFalse(SaveManager.Instance.SlotExists(CampaignApi.ProgressSlot));
+            }
+            finally
+            {
+                RoguelikeRunApi.Reset();
+                PendingLevel.ClearPending();
+            }
+        }
 
         [UnityTest]
         public IEnumerator BattleSettlement_WritesProgressSlot()

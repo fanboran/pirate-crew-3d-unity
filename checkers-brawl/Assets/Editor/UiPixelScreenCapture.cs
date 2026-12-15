@@ -442,6 +442,54 @@ namespace CheckersBrawl.EditorTools
                 EditorApplication.update += CaptureStep;
         }
 
+        // 批处理模式没有可供 ScreenCapture 读取的游戏窗口，直接渲染运行中的根画布。
+        static void CaptureMenuCanvas(string path)
+        {
+            var camera = new GameObject("MenuCaptureCamera").AddComponent<Camera>();
+            var target = RenderTexture.GetTemporary(1920, 1080, 24);
+            var previous = RenderTexture.active;
+            var frame = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var canvases = new List<Canvas>();
+            try
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = target.height * 0.5f;
+                camera.nearClipPlane = 0.01f;
+                camera.farClipPlane = 100f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                camera.targetTexture = target;
+                foreach (var root in UnityEngine.Object.FindObjectsOfType<Canvas>())
+                {
+                    if (!root.isRootCanvas || root.renderMode != RenderMode.ScreenSpaceOverlay)
+                        continue;
+                    canvases.Add(root);
+                    root.worldCamera = camera;
+                    root.renderMode = RenderMode.ScreenSpaceCamera;
+                    root.planeDistance = 10f;
+                }
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                frame.Apply();
+                File.WriteAllBytes(path, frame.EncodeToPNG());
+            }
+            finally
+            {
+                foreach (var root in canvases)
+                {
+                    root.renderMode = RenderMode.ScreenSpaceOverlay;
+                    root.worldCamera = null;
+                }
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(frame);
+                UnityEngine.Object.Destroy(camera.gameObject);
+            }
+        }
+
         static void CaptureStep()
         {
             string sceneName = SessionState.GetString(SceneKey, "");
@@ -613,7 +661,10 @@ namespace CheckersBrawl.EditorTools
                         // 「画布空间相位 = 0」，这两项靠肉眼看不出来，落成数字才可复核。
                         try { FontProbeDumper.DumpSceneTexts(); FontProbeDumper.DumpSliders(); FontProbeDumper.DumpControlStates(); }
                         catch (Exception e) { Debug.LogError("[UiPixelScreenCapture] 文本度量转储失败：" + e.Message); }
-                        ScreenCapture.CaptureScreenshot(path);
+                        if (Application.isBatchMode && sceneName == SceneNames.LevelSelect)
+                            CaptureMenuCanvas(path);
+                        else
+                            ScreenCapture.CaptureScreenshot(path);
                         SessionState.SetInt(StateKey, 3);
                         SessionState.SetInt(WaitKey, 0);
                     }
