@@ -395,7 +395,7 @@ namespace CheckersBrawl.EditorTools
                     }
                     if (nearCrew) continue;
 
-                    Vector3 origin = actor.transform.position;
+                    Vector3 origin = actor.PhysicsCenter;
                     Vector3 jumpTarget = groundTarget + Vector3.up * actor.WorldHalfExtents.y;
                     jumpTarget = JumpRules.ClampTarget(origin, jumpTarget, out _);
                     Vector3 vel = JumpRules.LaunchVelocity(origin, jumpTarget);

@@ -136,7 +136,7 @@ namespace CheckersBrawl.Battle
                 CrewBase crew = _allCrews[i];
                 if (crew == null || !crew.Alive)
                     continue;
-                Vector3 center = crew.transform.position;
+                Vector3 center = crew.PhysicsCenter;
                 Vector3 half = crew.WorldHalfExtents;
                 _physicsWorld.AddObstacle(new PhysicsObstacle(
                     crew.CrewId, center - half, center + half, isCrew: true));
@@ -413,19 +413,22 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 单位枢轴离地高度 = 预制体碰撞箱的**世界半高**（脚底贴地）。
-        /// 方块兜底 CrewBase 根缩放 y=1 → 0.5；Crew 视觉预制体根缩放 y=0.5 → 0.25。
+        /// 单位枢轴离地高度 = 预制体碰撞体底面到根原点的距离（脚底贴地）。
+        /// 公式 = (碰撞体半高 − 碰撞体中心局部 Y) × 根缩放 Y：
+        /// 方块兜底 CrewBase（center 0、半高 0.5）→ 0.5；
+        /// Crew 视觉预制体（高 2.0321、center y 0.76605）→ 0.25。
         /// 固定用 <see cref="LevelGeometry.UnitPivotHeight"/>（0.5）会让 Crew 单位悬空
         /// 0.25 m（实拍：脚底与云面之间一条缝）。
         /// </summary>
         static float UnitPivotHeightFor(CrewBase prefab)
         {
+            float scaleY = Mathf.Abs(prefab.transform.localScale.y);
             BoxCollider box = prefab.GetComponent<BoxCollider>();
             if (box != null)
-                return Mathf.Max(0.01f, box.size.y * prefab.transform.localScale.y * 0.5f);
+                return Mathf.Max(0.01f, (box.size.y * 0.5f - box.center.y) * scaleY);
             CapsuleCollider capsule = prefab.GetComponent<CapsuleCollider>();
             if (capsule != null)
-                return Mathf.Max(0.01f, capsule.height * prefab.transform.localScale.y * 0.5f);
+                return Mathf.Max(0.01f, (capsule.height * 0.5f - capsule.center.y) * scaleY);
             return LevelGeometry.UnitPivotHeight;
         }
 

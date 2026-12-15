@@ -201,10 +201,10 @@ namespace CheckersBrawl.Battle
         public const float SelectionRadiusWorld = SelectionRadiusPixels / PixelsPerUnit;
 
         /// <summary>
-        /// 单位枢轴离地高度：Flash 的 <c>py = (cellY+0.5)*32 + 16 - bottomExtent</c> 里那半格偏移
+        /// 纯数据/兜底站位离地高度：Flash 的 <c>py = (cellY+0.5)*32 + 16 - bottomExtent</c> 里那半格偏移
         /// （§4.3）。它是**格内偏移**（半格 = 16px），故随格世界尺寸一起放大：16px / 16px每单位
-        /// = 0.5 m。角色碰撞箱半高（RootScale 0.5→1.0 × BoxCollider 1）同为 0.5，
-        /// 脚底因此贴地。
+        /// = 0.5 m。运行时实际出生高度由 <c>BattleController.UnitPivotHeightFor</c> 按预制体碰撞体
+        /// 底面到根原点的距离读取（Crew 视觉预制体现为 0.25m）。
         /// </summary>
         public static float UnitPivotHeight => PixelsToUnits(16f - CrewCatalog.BottomExtent);
 

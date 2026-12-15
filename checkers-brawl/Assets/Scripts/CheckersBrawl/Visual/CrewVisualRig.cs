@@ -85,10 +85,10 @@ namespace CheckersBrawl.Visual
     /// <summary>
     /// 角色视觉装配根（挂在单位的 <c>Visual</c> 子节点上），持有动画层需要的部件引用。
     ///
-    /// 【层级与枢轴】（坐标口径见 docs/技术/3D空间模型对齐.md：脚底 y=0、枢轴 y=0.25）
+    /// 【层级与枢轴】（坐标口径见 docs/技术/3D空间模型对齐.md：脚底 y=0、根枢轴 y=0.25）
     /// <code>
-    /// 单位根（BoxCollider 1×1×1，scale 0.375/0.5/0.375 → 世界 AABB 0.375×0.5×0.375）
-    /// └ Visual（本组件；localPos (0,-0.5,0)、localScale (2.6667,2,2.6667)）
+    /// 单位根（scale = 1；CapsuleCollider 半径 0.30 / 高 2.0321 / center y=0.76605，底面贴脚底）
+    /// └ Visual（本组件；localPos (0,-0.25,0)、localScale (1,1,1)）
     ///    └ Body（脚底枢轴，用于整体倒地）
     ///       ├ TorsoPivot（腰线 y=腿高，用于呼吸缩放/前倾）
     ///       │  ├ Torso / Belt / 配件
@@ -97,11 +97,9 @@ namespace CheckersBrawl.Visual
     ///       └ LegPivotL/R（胯 ±0.035, y=0）
     /// </code>
     ///
-    /// 【为什么 Visual 用非均匀缩放】单位根是 0.375/0.5/0.375 的非均匀缩放（碰撞盒契约），
-    /// 若把角色零件直接挂根下会被压扁；Visual 用 (1/0.375, 1/0.5, 1/0.375) 抵消，
-    /// 使正常数矩阵 = 单位阵，零件按米建模（1 m = 32px）。对角缩放矩阵相乘抵消后
-    /// 再叠旋转**不会产生剪切**，所以动画可以在 Visual 以下任意节点安全旋转。
-    /// 矩阵口径逆推：world = pivot + (localPos + localScale * partPos)，故 Visual.localPos.y = −0.5。
+    /// 【为什么 Visual 用单位缩放】单位根缩放恒 1，零件按米建模（1 m = 32px），
+    /// Visual 只需下移 0.25m 抵消根枢轴离脚底的高度（world = pivot + localPos + partPos）。
+    /// 根与 Visual 都是均匀缩放，动画在 Visual 以下任意节点旋转不会产生剪切。
     ///
     /// 【与描边链路的关系】零件共用本路径物体材质（PostLineToonLit），描边由 PostLine
     /// 在屏后按像素块统一出线；<c>UnitOutlineBinder</c> 只收集部件写阵营色 <c>_BaseColor</c>
@@ -264,9 +262,9 @@ namespace CheckersBrawl.Visual
             if (visualRoot == null || assets == null)
                 return null;
 
-            // Visual 抵消单位根的非均匀缩放（见类头矩阵口径）。
-            visualRoot.localPosition = new Vector3(0f, -0.5f, 0f);
-            visualRoot.localScale = new Vector3(1f / 0.375f, 1f / 0.5f, 1f / 0.375f);
+            // 根缩放恒 1；Visual 下移根枢轴离脚底的高度，使脚底落在根原点下方 0.25m。
+            visualRoot.localPosition = new Vector3(0f, -CrewMeshLibrary.RootOriginAboveFeet, 0f);
+            visualRoot.localScale = Vector3.one;
             visualRoot.localRotation = Quaternion.identity;
 
             var rig = visualRoot.gameObject.GetComponent<CrewVisualRig>();

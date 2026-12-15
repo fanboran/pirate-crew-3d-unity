@@ -82,7 +82,7 @@ namespace CheckersBrawl.Rendering.Pixelart
                 cameraTransform.rotation,
                 PixelScaleContract.ArtPixelMeters);
 
-            // 世界偏移换到视觉根父空间：父节点可能是非均匀缩放（单位根的 0.375/0.5/0.375），
+            // 世界偏移换到视觉根父空间：父节点可能有缩放/旋转，
             // 必须走 InverseTransformVector，不能用局部常量除。
             Transform parent = visualRoot.parent;
             VisualRootOffset = parent != null ? parent.InverseTransformVector(offset) : offset;

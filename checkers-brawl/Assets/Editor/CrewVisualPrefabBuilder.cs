@@ -38,8 +38,9 @@ namespace CheckersBrawl.EditorTools
     /// 【预制体结构】
     /// <code>
     /// Crew（根）
-    /// ├ Transform.scale = (0.375, 0.5, 0.375)   ← 与 CrewBase.prefab 一致
-    /// ├ BoxCollider size=(1,1,1)                  ← 世界 AABB 0.375×0.5×0.375（碰撞契约不变）
+    /// ├ Transform.scale = (1, 1, 1)               ← 世界米制
+    /// ├ CapsuleCollider radius=0.30 / height=2.0321 / center y=0.76605
+    /// │                                             ← 与视觉同径同高的圆柱形碰撞体（直径 0.60 = 身体直径，高 = 总身高）
     /// ├ Rigidbody mass=1 drag=0 angularDrag=0.05 useGravity=on
     /// ├ CrewBase / UnitOutlineBinder / CrewVisualAnimator / PixelartSnapVisual
     /// └ Visual（CrewVisualRig）
@@ -57,10 +58,10 @@ namespace CheckersBrawl.EditorTools
     ///   由 <c>BattleController.crewVisualPrefab</c> 单字段接线选择，
     ///   未命中/未接线时回落 CrewBase.prefab（对方块外观做兜底，不破坏既有场景）。
     ///
-    /// 【坐标口径】单位根是 0.375/0.5/0.375 的非均匀缩放，Visual 用 (1/0.375, 1/0.5, 1/0.375) 抵消，
-    ///   于是 **Visual 局部 1 单位 = 世界 1 单位、XZ 不畸变**；又因 Visual.localPosition.y = −0.5 而
-    ///   rootScale.y = 0.5，得 `worldY = visualLocalY − 0.25` → 以"脚底 = 0、总高 = 2.0321"的口径看，
-    ///   **Visual 局部 y 就等于脚底起算的世界 y**，故本文件里的尺寸常量可直接用世界值。
+    /// 【坐标口径】单位根缩放恒 1（世界米制），根枢轴在脚底上方 0.25m；
+    ///   Visual.localPosition.y = −0.25、localScale = 1，故 **Visual 局部 y 就是脚底起算的世界 y**
+    ///   （脚底 = 0、总高 = 2.0321）。碰撞体中心在根局部 y = 总高/2 − 0.25 = 0.76605，
+    ///   底面落在脚底、顶面落在头顶；本文件里的尺寸常量直接是米。
     ///
     /// 【幂等】
     ///   · 网格资产存在则**就地刷新**（<c>ApplyToMesh</c>，不换 GUID、不丢引用）；
@@ -77,8 +78,8 @@ namespace CheckersBrawl.EditorTools
         const string CrewMaterialFolder = "Assets/Art/Materials/Crew";
         const string CrewPrefabFolder = "Assets/Prefabs/CheckersBrawl/Crew";
 
-        /// <summary>单位根缩放：与 CrewBase.prefab 一致，使 BoxCollider(1,1,1) 的世界 AABB = 0.375×0.5×0.375。</summary>
-        static readonly Vector3 UnitRootScale = new Vector3(12f / 32f, 16f / 32f, 12f / 32f);
+        /// <summary>单位根缩放恒 1：碰撞体与 Visual 都直接按米尺寸建模。</summary>
+        static readonly Vector3 UnitRootScale = Vector3.one;
 
 
         // ------------------------------------------------------------------
@@ -140,6 +141,9 @@ namespace CheckersBrawl.EditorTools
             report.AppendLine("  Head 圆球: r " + CrewMeshLibrary.HeadSphereRadius.ToString("0.00000")
                 + " / 球心 y " + CrewMeshLibrary.HeadSphereCenterY.ToString("0.00000")
                 + "（" + CrewMeshLibrary.HeadSegments + "×" + CrewMeshLibrary.HeadRings + "）");
+            report.AppendLine("  碰撞体: CapsuleCollider r " + CrewMeshLibrary.ColliderRadius.ToString("0.00000")
+                + " / h " + CrewMeshLibrary.TotalHeight.ToString("0.00000")
+                + " / centerY " + CrewMeshLibrary.ColliderCenterY.ToString("0.00000"));
 
             GameObject crew = BuildCrewPrefab(assetSet, addOns, out int renderers, out int triangles);
             int failures = 0;
@@ -294,8 +298,13 @@ namespace CheckersBrawl.EditorTools
             var root = new GameObject(CrewPrefabName);
             root.transform.localScale = UnitRootScale;
 
-            var collider = root.AddComponent<BoxCollider>();
-            collider.size = Vector3.one;      // §4.1：AABB 12×16px → 世界 0.375×0.5×0.375
+            // 圆柱形单位碰撞体（Unity 无内置圆柱碰撞体，用同径同高的 CapsuleCollider）：
+            // 半径 = 身体半径 0.30（直径 0.60）、总高 = 身高 2.0321，底面贴脚底、顶面到头顶。
+            var collider = root.AddComponent<CapsuleCollider>();
+            collider.direction = 1; // Y 轴
+            collider.radius = CrewMeshLibrary.ColliderRadius;
+            collider.height = CrewMeshLibrary.TotalHeight;
+            collider.center = new Vector3(0f, CrewMeshLibrary.ColliderCenterY, 0f);
 
             var body = root.AddComponent<Rigidbody>();
             body.mass = 1f;                   // §4.1 weight = 1

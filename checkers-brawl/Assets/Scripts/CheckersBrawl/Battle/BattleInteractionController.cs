@@ -420,9 +420,11 @@ namespace CheckersBrawl.Battle
 
         Vector3 OperationLaunchOrigin(CrewBase crew)
         {
+            // 武器从手高（根枢轴 + ThrowOriginHeight）出手；跳跃按碰撞体中心走确定性步进，
+            // 预览起点与 CrewPhysicsRules 的模拟中心必须同源，否则落点会偏高半个身高。
             return _opIsWeapon
                 ? StandardThrowRules.ThrowOrigin(crew.transform.position)
-                : crew.transform.position;
+                : crew.PhysicsCenter;
         }
 
         Vector3 OperationBodyHalfExtents(CrewBase crew)

@@ -163,6 +163,27 @@ namespace CheckersBrawl.Battle
         /// <summary>碰撞体引用。</summary>
         public Collider BodyCollider => bodyCollider;
 
+        /// <summary>碰撞体中心相对单位根（transform.position）的世界偏移；圆柱碰撞体中心在根上方。</summary>
+        public Vector3 ColliderCenterOffset
+        {
+            get
+            {
+                if (bodyCollider == null)
+                    return Vector3.zero;
+                Vector3 localCenter;
+                if (bodyCollider is BoxCollider box)
+                    localCenter = box.center;
+                else if (bodyCollider is CapsuleCollider capsule)
+                    localCenter = capsule.center;
+                else
+                    return Vector3.zero;
+                return bodyCollider.transform.TransformPoint(localCenter) - transform.position;
+            }
+        }
+
+        /// <summary>确定性物理/障碍盒使用的碰撞体中心（世界坐标）。</summary>
+        public Vector3 PhysicsCenter => transform.position + ColliderCenterOffset;
+
         /// <summary>单位碰撞体世界空间半尺寸（供确定性物理扫掠与预览障碍检测共用）。</summary>
         public Vector3 WorldHalfExtents
         {
@@ -236,9 +257,8 @@ namespace CheckersBrawl.Battle
     /// 的读写无感知）。
     ///
     /// 【为什么不能取 Visual localScale 的逐分量倒数】那会把装配器侧的补偿二次抵消：
-    /// 预制体链条 = 根(0.375,0.5,0.375) × Visual(2.667,2,2.667) = (1,1,1)（视觉世界缩放恒
-    /// 均匀），倒数层一插，Body 子树落回 (0.375,0.5,0.375)——身高凭空减半
-    /// （身高被凭空减半的运行时根因，实测 lossyScale 日志定案）。
+    /// 预制体链条 = 根(1,1,1) × Visual(1,1,1) = (1,1,1)（视觉世界缩放恒均匀），
+    /// 倒数层在这里是单位缩放的恒等操作，Body 子树世界缩放不被二次缩放。
     /// </summary>
     void CreateRollPivot()
     {
@@ -298,7 +318,7 @@ namespace CheckersBrawl.Battle
                 visualAnimator.ResetMotionState();
 
             transform.position = entry.WorldPosition;
-            _simPosition = entry.WorldPosition;
+            _simPosition = PhysicsCenter;
             _simVelocity = Vector3.zero;
             gameObject.name = entry.TypeName + "_T" + entry.TeamIndex + "_" + crewId;
 
@@ -313,7 +333,7 @@ namespace CheckersBrawl.Battle
         public void AttachBattle(BattleController battle)
         {
             _battle = battle;
-            _simPosition = transform.position;
+            _simPosition = PhysicsCenter;
             _simVelocity = Vector3.zero;
             ApplyBodyMode();
         }
@@ -532,7 +552,7 @@ namespace CheckersBrawl.Battle
 
             if (UseDeterministicPhysics)
             {
-                _simPosition = transform.position;
+                _simPosition = PhysicsCenter;
                 _simVelocity = worldVelocity;
                 _preStepVelocity = worldVelocity;
                 return;
@@ -555,7 +575,7 @@ namespace CheckersBrawl.Battle
         {
             if (UseDeterministicPhysics)
             {
-                _simPosition = transform.position;
+                _simPosition = PhysicsCenter;
                 _simVelocity += worldDeltaVelocity;
             }
             else
@@ -623,7 +643,8 @@ namespace CheckersBrawl.Battle
                 if (!_alive)
                     return;
 
-                _simPosition = transform.position;
+                Vector3 centerOffset = ColliderCenterOffset;
+                _simPosition = transform.position + centerOffset;
                 _preStepVelocity = _simVelocity;
 
                 CrewPhysicsRules.SimulateStep(
@@ -637,9 +658,10 @@ namespace CheckersBrawl.Battle
                     out bool hitWater,
                     out bool outOfBounds);
 
+                Vector3 rootPosition = _simPosition - centerOffset;
                 if (body != null)
-                    body.MovePosition(_simPosition);
-                transform.position = _simPosition;
+                    body.MovePosition(rootPosition);
+                transform.position = rootPosition;
 
                 if (hitWater)
                 {
@@ -862,9 +884,10 @@ namespace CheckersBrawl.Battle
                 _simVelocity *= RollRules.WaterDampFactor(dt);
                 _simVelocity.y = Mathf.Min(_simVelocity.y, -RollRules.WaterSinkSpeedUnitsPerSecond);
                 _simPosition += _simVelocity * dt;
+                Vector3 rootPosition = _simPosition - ColliderCenterOffset;
                 if (body != null)
-                    body.MovePosition(_simPosition);
-                transform.position = _simPosition;
+                    body.MovePosition(rootPosition);
+                transform.position = rootPosition;
             }
             else if (body != null && !body.isKinematic)
             {

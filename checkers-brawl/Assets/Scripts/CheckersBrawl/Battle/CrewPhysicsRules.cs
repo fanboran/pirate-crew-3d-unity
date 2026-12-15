@@ -16,6 +16,9 @@ namespace CheckersBrawl.Battle
         /// <summary>静止贴地探测深度（米）：下方该距离内有支撑且速度近零时保持静止不飘移。</summary>
         public const float GroundProbeDepth = 0.03f;
 
+        /// <summary>静止贴地探测起点的抬升量（米）：避开盒扫从接触面起步被 PhysX 判成初始重叠而漏检。</summary>
+        public const float GroundProbeLift = 0.01f;
+
         /// <summary>出界宽松边距（米），与 <see cref="WeaponProjectile"/> 保持一致。</summary>
         public const float DefaultOutOfBoundsMargin = 4f;
 
@@ -124,15 +127,21 @@ namespace CheckersBrawl.Battle
                 velocity = Vector3.zero;
         }
 
-        /// <summary>检测脚下极短距离内是否存在地形或非自身障碍支撑。</summary>
+        /// <summary>
+        /// 检测脚下极短距离内是否存在地形或非自身障碍支撑。
+        /// 探测起点先抬高 <see cref="GroundProbeLift"/>：贴地静止时碰撞体底面与地表重合，
+        /// PhysX BoxCast 从接触面起步可能把起始接触判成重叠而返回 false（高个子碰撞体浮点误差下必现），
+        /// 先抬一点再向下扫，才能稳定命中脚下的地面。
+        /// </summary>
         public static bool HasGroundSupport(
             BattlePhysicsWorld world, Vector3 position, Vector3 halfExtents, int selfCrewId)
         {
             if (world == null)
                 return false;
 
+            Vector3 probeStart = position + Vector3.up * GroundProbeLift;
             Vector3 probeEnd = position + Vector3.down * GroundProbeDepth;
-            if (!world.SweepStep(position, probeEnd, halfExtents, selfCrewId, out BallisticHit hit))
+            if (!world.SweepStep(probeStart, probeEnd, halfExtents, selfCrewId, out BallisticHit hit))
                 return false;
 
             return hit.Kind == BallisticHitKind.Floor

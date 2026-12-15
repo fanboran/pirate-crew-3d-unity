@@ -72,6 +72,16 @@ namespace CheckersBrawl.Visual
         /// （相机侧镜像 <c>CameraFraming.UnitVisualHeight</c> 同源）。</summary>
         public const float TotalHeight = HeadSphereCenterY + HeadSphereRadius;
 
+        /// <summary>单位根原点离脚底的高度（米）：根枢轴在脚底上方 0.25m（出生枢轴/脚底对齐口径）。</summary>
+        public const float RootOriginAboveFeet = 0.25f;
+
+        /// <summary>碰撞圆柱半径（米）= 身体圆台半径 0.30（直径 0.60，与身体同径）。</summary>
+        public const float ColliderRadius = BodyBottomRadius;
+
+        /// <summary>碰撞体中心在根坐标的 Y（米）：总高一半减根原点离脚底高度 = 0.76605；
+        /// 碰撞体底面落在脚底、顶面落在头顶。</summary>
+        public const float ColliderCenterY = TotalHeight * 0.5f - RootOriginAboveFeet;
+
         /// <summary>圆台柱侧壁分段 = 16（三角面 = 侧壁 32 + 上下盖 32 = 64）。底缘弦长 6.9 px@1:2 特写。</summary>
         public const int BodySides = 16;
 

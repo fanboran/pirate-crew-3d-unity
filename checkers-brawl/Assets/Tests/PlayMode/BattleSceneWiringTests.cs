@@ -241,6 +241,16 @@ namespace CheckersBrawl.Tests
                     "单位 " + i + " 应落在自己格位的 Z 域内（物理滑移半格界）");
                 // 高度只校验"在地面之上"：站位 y = UnitPivotHeight，重力/碰撞在 1~2 帧内可能微调。
                 Assert.Greater(actual.y, LevelGeometry.GroundTopY - 0.01f, "单位 " + i + " 不应沉到地面之下");
+
+                // 碰撞体契约：与身体同直径（r=0.30）、与身高同高的圆柱形碰撞体。
+                var capsule = crews[i].GetComponent<CapsuleCollider>();
+                Assert.IsNotNull(capsule, "Crew 单位应使用圆柱形碰撞体（CapsuleCollider）");
+                Assert.AreEqual(CheckersBrawl.Visual.CrewMeshLibrary.BodyBottomRadius, capsule.radius, 1e-4f,
+                    "碰撞体半径应等于身体半径（直径 0.60m）");
+                Assert.AreEqual(CheckersBrawl.Visual.CrewMeshLibrary.TotalHeight, capsule.height, 1e-4f,
+                    "碰撞体高度应等于单位总身高（2.0321m）");
+                Assert.AreEqual(CheckersBrawl.Visual.CrewMeshLibrary.ColliderCenterY, capsule.center.y, 1e-4f,
+                    "碰撞体中心应让底面贴脚底、顶面到头顶");
             }
 
             // ---- 水位：全局常量 WaterSurfaceY（不由关卡 waterTileY 推出）----
