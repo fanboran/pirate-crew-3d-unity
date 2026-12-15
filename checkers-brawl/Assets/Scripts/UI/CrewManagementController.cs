@@ -68,7 +68,7 @@ namespace CheckersBrawl.UI
 
             SetButtonLabel(levelSelectButton, UiStrings.CrewLevelSelect);
             SetButtonLabel(saveButton, UiStrings.CrewSave);
-            SetButtonLabel(backButton, UiStrings.BackToMainMenu);
+            SetButtonLabel(backButton, UiStrings.Back);
         }
 
         /// <summary>把按钮可见标签写成指定文案（走 SketchButton 的可见层，避开影子层）。</summary>

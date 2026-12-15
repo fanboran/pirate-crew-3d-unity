@@ -61,6 +61,8 @@ namespace CheckersBrawl.UI
 
         /// <summary>设置页的待保存瞄准方式（关面板时统一落盘）。</summary>
         AimMode _pendingAimMode = AimSettingsStore.DefaultMode;
+        bool _settingsSaveFailed;
+        bool _pixelScaleSavePending;
 
         [Header("分辨率（真接线）")]
         [Tooltip("分辨率循环钮：点击在 跟随系统 → 各可选分辨率 间循环；真源 VideoSettingsService。")]
@@ -515,14 +517,26 @@ namespace CheckersBrawl.UI
         /// 按钮返回、窗控钮 ×、Esc 三条关闭路径共用（浮层栈的出栈回调）。</summary>
         void SaveSettingsOnClose()
         {
-            AudioService.SaveVolumes();
-            if (VideoSettingsService.Instance != null)
-                VideoSettingsService.Instance.SaveSettings();
-            AimSettingsStore.TrySave(_pendingAimMode);
-            AimSettings.Invalidate();
+            bool saved = SaveSlot9.TryUpdate(SaveManager.Instance, "游戏设置", WriteMenuSettings);
+            _settingsSaveFailed = !saved;
+            if (saved)
+            {
+                _pixelScaleSavePending = false;
+                AimSettings.Invalidate();
+            }
 
             if (statusText != null)
-                statusText.text = UiStrings.MainStatusSettingsSaved;
+                statusText.text = saved ? UiStrings.MainStatusSettingsSaved : UiStrings.MainStatusSettingsSaveFailed;
+        }
+
+        void WriteMenuSettings(SaveData data)
+        {
+            AudioService.WriteVolumesTo(data);
+            if (VideoSettingsService.Instance != null)
+                VideoSettingsService.Instance.WriteTo(data);
+            AimSettingsStore.WriteTo(data, _pendingAimMode);
+            if (_pixelScaleSavePending)
+                PixelScaleStore.WriteTo(data, PixelScaleService.AppliedUnit);
         }
 
         void RestoreDefaults()
@@ -763,9 +777,10 @@ namespace CheckersBrawl.UI
 
             RefreshVideoChips();
 
-            _pendingAimMode = AimSettingsStore.TryLoad(out AimMode loaded)
-                ? loaded
-                : AimSettingsStore.DefaultMode;
+            if (!_settingsSaveFailed)
+                _pendingAimMode = AimSettingsStore.TryLoad(out AimMode loaded)
+                    ? loaded
+                    : AimSettingsStore.DefaultMode;
             RefreshAimChips();
             RefreshPixelScaleChips();
         }

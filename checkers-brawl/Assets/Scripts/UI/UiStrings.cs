@@ -70,6 +70,7 @@ namespace CheckersBrawl.UI
 
         /// <summary>主菜单状态：设置已保存。</summary>
         public const string MainStatusSettingsSaved = "设置已保存。";
+        public const string MainStatusSettingsSaveFailed = "设置保存失败，请重新打开设置并关闭以重试。";
 
         // —— 调试场景清单（开发构建；主菜单「调试场景」）——
 

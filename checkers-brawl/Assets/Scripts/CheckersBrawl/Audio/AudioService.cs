@@ -594,10 +594,17 @@ namespace CheckersBrawl.Audio
             _instance.ApplyMusicVolume();
         }
 
-        /// <summary>把当前音量落盘（设置面板「应用」用）。</summary>
+        /// <summary>单独保存当前音量。</summary>
         public static bool SaveVolumes()
         {
             return _instance != null && AudioSettingsStore.TrySaveFrom(_instance._mixer);
+        }
+
+        /// <summary>将当前音量合入设置面板的一次提交。</summary>
+        public static void WriteVolumesTo(SaveData data)
+        {
+            if (_instance != null)
+                AudioSettingsStore.WriteTo(data, _instance._mixer);
         }
 
         /// <summary>停止一次性播放池（Awake 未完成时为 no-op）。</summary>

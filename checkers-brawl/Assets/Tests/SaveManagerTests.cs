@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using CheckersBrawl.Core;
+using CheckersBrawl.Settings;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -505,6 +506,45 @@ namespace CheckersBrawl.Tests
         // ------------------------------------------------------------------
         // 写槽守卫
         // ------------------------------------------------------------------
+
+        [Test]
+        public void SettingsCommit_MergesOnceWithoutLoadNotification()
+        {
+            Assert.IsTrue(SaveSlot9.TryUpdate(_manager, "设置", data => PixelScaleStore.WriteTo(data, 3)));
+            int writes = 0, loads = 0;
+            _manager.SaveCompleted += slot => { if (slot == SaveSlot9.Slot) writes++; };
+            _manager.LoadCompleted += _ => loads++;
+
+            Assert.IsTrue(SaveSlot9.TryUpdate(_manager, "设置", data =>
+            {
+                VideoSettingsStore.WriteTo(data, true, VideoSettingsStore.QualityHigh);
+                data.SetData("audio.master", "0.5");
+            }));
+
+            Assert.AreEqual(1, writes);
+            Assert.AreEqual(0, loads);
+            var saved = _io.LoadSlot(SaveSlot9.Slot);
+            Assert.AreEqual("0.5", saved.GetData("audio.master"));
+            Assert.IsNotNull(saved.GetData(VideoSettingsStore.FullscreenKey));
+            int scale = 0;
+            Assert.IsTrue(PixelScaleStore.TryReadFrom(saved, ref scale));
+            Assert.AreEqual(3, scale);
+        }
+
+        [Test]
+        public void SettingsCommit_RefusesUnreadableSlotAndCanRetry()
+        {
+            string path = _io.GetSlotPath(SaveSlot9.Slot);
+            const string future = "{\"SchemaVersion\":999}";
+            File.WriteAllText(path, future);
+            LogAssert.Expect(LogType.Error, new Regex("拒绝读取"));
+            Assert.IsFalse(SaveSlot9.TryUpdate(_manager, "设置", _ => Assert.Fail("不可修改未读出的槽位")));
+            Assert.AreEqual(future, File.ReadAllText(path));
+
+            File.Delete(path);
+            Assert.IsTrue(SaveSlot9.TryUpdate(_manager, "设置", data => data.SetData("retry", "ok")));
+            Assert.AreEqual("ok", _io.LoadSlot(SaveSlot9.Slot).GetData("retry"));
+        }
 
         [Test]
         public void SaveManager_SaveToSlot_NewerSchemaOnDisk_RefusesOverwrite()

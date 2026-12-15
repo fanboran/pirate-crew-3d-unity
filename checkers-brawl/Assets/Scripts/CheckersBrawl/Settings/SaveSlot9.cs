@@ -1,3 +1,4 @@
+using System;
 using CheckersBrawl.Core;
 
 namespace CheckersBrawl.Settings
@@ -18,10 +19,7 @@ namespace CheckersBrawl.Settings
         /// <summary>设置槽编号（音频 / 视频 / 像素档共用）。</summary>
         public const int Slot = 9;
 
-        /// <summary>
-        /// 读槽并返回可改写的存档数据；槽不存在或读取失败时返回新空档。
-        /// 调用方只需往返回对象里写自己的键，再交给 <see cref="Save"/>。
-        /// </summary>
+        /// <summary>仅用于初始化控件和服务。读取失败时以默认值显示。</summary>
         public static SaveData LoadOrNew(SaveManager save, bool quiet)
         {
             if (save == null || !save.SlotExists(Slot))
@@ -29,6 +27,20 @@ namespace CheckersBrawl.Settings
 
             SaveData data = quiet ? save.TryLoadSlotQuiet(Slot) : save.LoadFromSlot(Slot);
             return data ?? new SaveData();
+        }
+
+        /// <summary>一次操作只提交一次。已有存档无法读取时保留原文件，等待重试。</summary>
+        public static bool TryUpdate(SaveManager save, string displayName, Action<SaveData> update)
+        {
+            if (save == null || update == null)
+                return false;
+
+            SaveData data = save.SlotExists(Slot) ? save.TryLoadSlotQuiet(Slot) : new SaveData();
+            if (data == null)
+                return false;
+
+            update(data);
+            return Save(save, data, displayName);
         }
 
         /// <summary>写回槽 9（保留 data 里其它模块的键）。displayName 由各模块沿用原有槽位名。</summary>

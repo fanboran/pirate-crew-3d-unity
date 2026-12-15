@@ -107,9 +107,7 @@ namespace CheckersBrawl.Settings
             if (save == null)
                 return false;
 
-            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
-            WriteTo(data, scale);
-            return SaveSlot9.Save(save, data, SettingsDisplayName);
+            return SaveSlot9.TryUpdate(save, SettingsDisplayName, data => WriteTo(data, scale));
         }
     }
 }

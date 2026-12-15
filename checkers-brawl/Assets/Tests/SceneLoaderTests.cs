@@ -65,6 +65,27 @@ namespace CheckersBrawl.Tests
             Assert.DoesNotThrow(() => _loader.GoBack());
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GoBack_RejectedRequestPreservesHistory(bool loading)
+        {
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var stack = (System.Collections.Generic.Stack<string>)typeof(SceneLoader)
+                .GetField("_sceneStack", flags).GetValue(_loader);
+            stack.Push(SceneNames.MainMenu);
+            stack.Push("MissingSceneForReturnTest");
+            typeof(SceneLoader).GetField("_isLoading", flags).SetValue(_loader, loading);
+            if (!loading)
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("场景不存在"));
+
+            _loader.GoBack();
+
+            Assert.AreEqual(2, _loader.StackDepth);
+            Assert.AreEqual("MissingSceneForReturnTest", stack.Peek());
+            Assert.AreEqual(loading, _loader.IsLoading);
+        }
+
         [Test]
         public void ClearStack_OnEmptyStack_DoesNotThrow()
         {

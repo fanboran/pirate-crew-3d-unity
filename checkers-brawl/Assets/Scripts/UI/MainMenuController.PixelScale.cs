@@ -229,7 +229,7 @@ namespace CheckersBrawl.UI
         /// <summary>应用一个档位：立即重应用 + 落盘 + 刷新选项块。恢复默认也走这里。</summary>
         void ApplyPixelScale(int scale)
         {
-            PixelScaleService.ApplyAndSave(scale);
+            _pixelScaleSavePending = !PixelScaleService.ApplyAndSave(scale);
             RefreshPixelScaleChips();
         }
 

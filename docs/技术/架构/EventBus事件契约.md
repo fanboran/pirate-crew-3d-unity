@@ -87,7 +87,7 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | 载荷类型 | **无**（非泛型 `Event` 频道） |
 | 发布方 | 业务侧（`UI/BattleHud` 退出确认弹窗——Esc 矩阵 C5 / 暂停面板返回钮触发、结算返回钮触发、`UI/LevelSelectController` 返回按钮；战斗 HUD 底部无返回钮，暂停走 P，返回走 Esc → 退出确认） |
 | 订阅方 | `Core/SceneLoader.OnGoBackRequest` |
-| 备注 | 走 `SceneLoader` 的返回栈；栈空时 `GoBack()` 只告警、不抛异常（M1 有测试锁定） |
+| 备注 | 队伍管理等页面按历史返回。加载成功后、完成事件发出前提交历史。空栈只告警，过渡中、目标无效或加载失败均保留原栈。 |
 
 ### 1.3 场景流转生命周期（`SceneLoader` 广播）
 

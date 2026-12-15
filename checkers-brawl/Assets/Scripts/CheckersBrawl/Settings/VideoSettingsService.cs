@@ -128,16 +128,13 @@ namespace CheckersBrawl.Settings
         /// <summary>把当前设置落盘（与音频设置同槽读改写，互不覆盖）。返回是否写入成功。</summary>
         public bool SaveSettings()
         {
-            SaveManager save = SaveManager.Instance;
-            if (save == null)
-                return false;
+            return SaveSlot9.TryUpdate(SaveManager.Instance, VideoSettingsStore.SettingsDisplayName, WriteTo);
+        }
 
-            // 读改写：保留同槽里音频设置的键。合并读走静默通道（D14），不广播 LoadCompleted。
-            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
-
+        public void WriteTo(SaveData data)
+        {
             VideoSettingsStore.WriteTo(data, Fullscreen, QualityIndex);
             VideoSettingsStore.WriteDisplayTo(data, ResolutionWidth, ResolutionHeight);
-            return SaveSlot9.Save(save, data, VideoSettingsStore.SettingsDisplayName);
         }
 
         void ApplyFullscreen()

@@ -859,7 +859,7 @@ namespace CheckersBrawl.UI
             Button[] crewButtons = CreateStackButtonRow(canvas, stack["BottomActions"].Name, bodyFont,
                 (UiStrings.CrewLevelSelect, ButtonSize(UiStrings.CrewLevelSelect)),
                 (UiStrings.CrewSave, ButtonSize(UiStrings.CrewSave)),
-                (UiStrings.BackToMainMenu, ButtonSize(UiStrings.BackToMainMenu)));
+                (UiStrings.Back, ButtonSize(UiStrings.Back)));
 
             ScreenStackLayout.Arrange((RectTransform)canvas, ScreenStackId.CrewManagement,
                 ScreenStackRules.DesignWidth, ScreenStackRules.DesignHeight, measureText: false);

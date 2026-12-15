@@ -105,7 +105,7 @@ namespace CheckersBrawl.Core
                 return;
             }
 
-            string previousScene = _sceneStack.Pop();
+            string previousScene = _sceneStack.Peek();
             RequestSceneChange(previousScene, true, pushCurrent: false);
         }
 
@@ -149,17 +149,9 @@ namespace CheckersBrawl.Core
 
             _isLoading = true;
 
-            // 进入 Bootstrapper = 重新走一遍启动装配（会话重启）：旧会话攒下的返回栈到此作废，
-            // 不清掉的话上一局的历史会跨重启残留，GoBack 会把用户带回早已失效的场景。
-            if (sceneName == SceneNames.Bootstrapper)
-                _sceneStack.Clear();
-
-            var current = SceneManager.GetActiveScene();
-            if (pushCurrent && ShouldRecordReturnPoint(current.name, sceneName))
-                _sceneStack.Push(current.name);
-
+            string source = SceneManager.GetActiveScene().name;
             RaiseSceneLoadStarted(sceneName);
-            StartCoroutine(LoadRoutine(sceneName, transition));
+            StartCoroutine(LoadRoutine(sceneName, transition, source, pushCurrent));
         }
 
         /// <summary>清空场景栈。</summary>
@@ -269,7 +261,7 @@ namespace CheckersBrawl.Core
                 _loadingBarFill.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
         }
 
-        IEnumerator LoadRoutine(string sceneName, bool transition)
+        IEnumerator LoadRoutine(string sceneName, bool transition, string source, bool pushCurrent)
         {
             // 1. 淡出至全黑，随后显示加载条（黑屏本身不再是无反馈的等待）
             if (transition)
@@ -280,7 +272,15 @@ namespace CheckersBrawl.Core
             }
 
             // 2. 异步加载（allowSceneActivation 默认 true，不需要门控）
-            AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+            AsyncOperation operation = null;
+            try
+            {
+                operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogException(error);
+            }
             if (operation == null)
             {
                 ShowLoadingBar(false);
@@ -300,6 +300,14 @@ namespace CheckersBrawl.Core
 
             SetLoadingProgress(1f);
             ShowLoadingBar(false);
+
+            // 加载完成后再提交历史，拒绝和失败的请求保持原栈。
+            if (sceneName == SceneNames.Bootstrapper)
+                _sceneStack.Clear();
+            else if (pushCurrent && ShouldRecordReturnPoint(source, sceneName))
+                _sceneStack.Push(source);
+            else if (!pushCurrent && _sceneStack.Count > 0 && _sceneStack.Peek() == sceneName)
+                _sceneStack.Pop();
 
             RaiseSceneLoadCompleted(sceneName);
 

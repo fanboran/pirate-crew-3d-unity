@@ -111,9 +111,7 @@ namespace CheckersBrawl.Audio
             if (save == null || mixer == null)
                 return false;
 
-            SaveData data = SaveSlot9.LoadOrNew(save, quiet: true);
-            WriteTo(data, mixer);
-            return SaveSlot9.Save(save, data, SettingsDisplayName);
+            return SaveSlot9.TryUpdate(save, SettingsDisplayName, data => WriteTo(data, mixer));
         }
 
         /// <summary>四类默认音量的便捷写入（首次启动/重置设置用；环境/音乐出厂偏低，见上）。</summary>
