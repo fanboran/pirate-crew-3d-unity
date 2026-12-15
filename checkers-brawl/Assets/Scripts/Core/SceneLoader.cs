@@ -127,31 +127,39 @@ namespace CheckersBrawl.Core
             return currentSceneName != targetSceneName;
         }
 
-        void RequestSceneChange(string sceneName, bool transition, bool pushCurrent)
+        /// <summary>返回是否接受切场。接受后在目标 Awake 执行完或加载失败时通知发起方。</summary>
+        public bool TryChangeScene(string sceneName, System.Action<bool> onLoaded)
+        {
+            return RequestSceneChange(sceneName, true, true, onLoaded);
+        }
+
+        bool RequestSceneChange(string sceneName, bool transition, bool pushCurrent,
+            System.Action<bool> onLoaded = null)
         {
             if (_isLoading)
             {
                 global::CheckersBrawl.Core.Log.Warn("[SceneLoader] 正在加载中，忽略请求: " + sceneName);
-                return;
+                return false;
             }
 
             if (string.IsNullOrEmpty(sceneName))
             {
                 global::CheckersBrawl.Core.Log.Error("[SceneLoader] 场景名为空");
-                return;
+                return false;
             }
 
             if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
                 global::CheckersBrawl.Core.Log.Error("[SceneLoader] 场景不存在或未加入 Build Settings: " + sceneName);
-                return;
+                return false;
             }
 
             _isLoading = true;
 
             string source = SceneManager.GetActiveScene().name;
             RaiseSceneLoadStarted(sceneName);
-            StartCoroutine(LoadRoutine(sceneName, transition, source, pushCurrent));
+            StartCoroutine(LoadRoutine(sceneName, transition, source, pushCurrent, onLoaded));
+            return true;
         }
 
         /// <summary>清空场景栈。</summary>
@@ -261,7 +269,14 @@ namespace CheckersBrawl.Core
                 _loadingBarFill.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
         }
 
-        IEnumerator LoadRoutine(string sceneName, bool transition, string source, bool pushCurrent)
+        static void NotifyLoadResult(System.Action<bool> onLoaded, bool success)
+        {
+            try { onLoaded?.Invoke(success); }
+            catch (System.Exception error) { Debug.LogException(error); }
+        }
+
+        IEnumerator LoadRoutine(string sceneName, bool transition, string source, bool pushCurrent,
+            System.Action<bool> onLoaded)
         {
             // 1. 淡出至全黑，随后显示加载条（黑屏本身不再是无反馈的等待）
             if (transition)
@@ -283,6 +298,7 @@ namespace CheckersBrawl.Core
             }
             if (operation == null)
             {
+                NotifyLoadResult(onLoaded, false);
                 ShowLoadingBar(false);
                 global::CheckersBrawl.Core.Log.Error("[SceneLoader] 场景加载失败: " + sceneName);
                 if (transition)
@@ -309,6 +325,7 @@ namespace CheckersBrawl.Core
             else if (!pushCurrent && _sceneStack.Count > 0 && _sceneStack.Peek() == sceneName)
                 _sceneStack.Pop();
 
+            NotifyLoadResult(onLoaded, true);
             RaiseSceneLoadCompleted(sceneName);
 
             // 3. 淡入并收尾

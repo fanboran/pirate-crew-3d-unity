@@ -21,7 +21,8 @@ namespace CheckersBrawl.Roguelike
 
         static RoguelikeRunState _run;
         static RoguelikeUnlockState _unlocks;
-        static bool _battleRequested;
+        static int _requestedLevel;
+        static IReadOnlyList<int> _requestedPieces;
         static bool _preview;
         static IReadOnlyList<int> _activePieceIds;
 
@@ -30,41 +31,61 @@ namespace CheckersBrawl.Roguelike
         static bool CanEnterBattle => _run != null && !_run.RunComplete && !_run.HasPendingLoot
             && !_run.HasPendingRoute && !_run.WorkshopPending && _run.PieceCount > 0;
 
-        /// <summary>编成确认后显式申领下一场单人战斗。读取 Run 本身不会接管普通关卡。</summary>
-        public static bool RequestBattle()
+        static IReadOnlyList<int> CapturePieces()
         {
-            if (!CanEnterBattle || _activePieceIds != null || _battleRequested)
+            var ids = new int[_run.PieceCount];
+            for (int i = 0; i < ids.Length; i++)
+                ids[i] = _run.Pieces[i].Id;
+            return System.Array.AsReadOnly(ids);
+        }
+
+        /// <summary>冻结目标关与本局的槽位顺序。换局统一通过 AbandonRun 清理预约。</summary>
+        public static bool RequestBattle(int levelNumber)
+        {
+            if (levelNumber <= 0 || !CanEnterBattle || _activePieceIds != null || BattleRequested)
                 return false;
-            _battleRequested = true;
+            _requestedLevel = levelNumber;
+            _requestedPieces = CapturePieces();
             return true;
         }
 
-        public static bool BattleRequested => _battleRequested;
+        public static bool BattleRequested => _requestedPieces != null;
 
-        /// <summary>按红队生成顺序冻结棋子身份。返回值同时作为本场唯一凭据。</summary>
-        public static IReadOnlyList<int> BeginBattle(int redCount, bool singlePlayer, bool preview)
+        public static void CancelRequest()
         {
-            bool requested = _battleRequested;
-            _battleRequested = false;
+            _requestedPieces = null;
+            _requestedLevel = 0;
+        }
+
+        /// <summary>凭据只可使用一次，进入错误关卡或编成已变时作废。</summary>
+        public static IReadOnlyList<int> BeginBattle(int levelNumber, int redCount, bool singlePlayer, bool preview)
+        {
+            var pieces = _requestedPieces;
+            int target = _requestedLevel;
+            CancelRequest();
             if (!singlePlayer || redCount <= 0 || redCount > RoguelikeRules.MaxPieceCount
                 || _activePieceIds != null)
                 return null;
 
-            if (!requested)
+            if (pieces == null)
             {
                 if (!preview || (_run != null && !_preview))
                     return null;
                 _preview = true;
                 _run = new RoguelikeRunState(DefaultSeed, RoguelikeRules.InitialReviveQuota, redCount);
+                pieces = CapturePieces();
             }
-            if (!CanEnterBattle || redCount != _run.PieceCount)
-                return null;
+            else
+            {
+                if (target != levelNumber || !CanEnterBattle || redCount != pieces.Count || redCount != _run.PieceCount)
+                    return null;
+                for (int i = 0; i < redCount; i++)
+                    if (_run.Pieces[i].Id != pieces[i])
+                        return null;
+            }
 
             LastBattle = null;
-            var ids = new int[redCount];
-            for (int i = 0; i < redCount; i++)
-                ids[i] = _run.Pieces[i].Id;
-            _activePieceIds = System.Array.AsReadOnly(ids);
+            _activePieceIds = pieces;
             return _activePieceIds;
         }
 
@@ -148,7 +169,7 @@ namespace CheckersBrawl.Roguelike
         public static void AbandonRun()
         {
             _preview = false;
-            _battleRequested = false;
+            CancelRequest();
             _activePieceIds = null;
             LastBattle = null;
             _run = null;

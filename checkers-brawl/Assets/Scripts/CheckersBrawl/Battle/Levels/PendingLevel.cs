@@ -1,4 +1,5 @@
 using CheckersBrawl.Core;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Data;
 using CheckersBrawl.Data.Levels;
 
@@ -22,8 +23,33 @@ namespace CheckersBrawl.Battle.Levels
         {
             if (!LevelAssetLibrary.TryGetLevel(levelNumber, out _))
                 return false;
+            RoguelikeRunApi.CancelRequest();
             _levelNumber = levelNumber;
             return true;
+        }
+
+        /// <summary>编成确认入口。仅对本次切场保留预约，进场后由战斗控制器持有结算凭据。</summary>
+        public static bool TryEnterRunBattle(int levelNumber)
+        {
+            var loader = SceneLoader.Instance;
+            if (loader == null || loader.IsLoading || !LevelAssetLibrary.TryGetLevel(levelNumber, out _)
+                || !RoguelikeRunApi.RequestBattle(levelNumber))
+                return false;
+
+            int previous = _levelNumber;
+            _levelNumber = levelNumber;
+            if (loader.TryChangeScene(SceneNames.Battle, FinishLoad))
+                return true;
+
+            FinishLoad(false);
+            return false;
+
+            void FinishLoad(bool loaded)
+            {
+                RoguelikeRunApi.CancelRequest();
+                if (!loaded)
+                    _levelNumber = previous;
+            }
         }
 
         /// <summary>取待战关卡号；返回 false 表示本局不是选关页/命令行点进来的。</summary>
@@ -35,7 +61,11 @@ namespace CheckersBrawl.Battle.Levels
         }
 
         /// <summary>清掉待战关卡（静态复位与测试域隔离用）。</summary>
-        public static void ClearPending() => _levelNumber = 0;
+        public static void ClearPending()
+        {
+            RoguelikeRunApi.CancelRequest();
+            _levelNumber = 0;
+        }
 
         /// <summary>
         /// 关闭 Domain Reload 时静态字段不会自动清空，进入播放前强制重置

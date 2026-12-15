@@ -187,7 +187,10 @@ namespace CheckersBrawl.Battle
         void Awake()
         {
             if (!BuildLevelSource())
+            {
+                RoguelikeRunApi.CancelRequest();
                 return;
+            }
 
             RebuildSceneArt();
             Physics.SyncTransforms();
@@ -200,7 +203,7 @@ namespace CheckersBrawl.Battle
             if (RoguelikeRunApi.BattleRequested || preview)
             {
                 _runTeam = _allCrews.FindAll(crew => crew.TeamIndex == CrewCatalog.RedTeamIndex);
-                _runBinding = RoguelikeRunApi.BeginBattle(_runTeam.Count, _teams[1].AiControlled, preview);
+                _runBinding = RoguelikeRunApi.BeginBattle(LevelNumber, _runTeam.Count, _teams[1].AiControlled, preview);
                 if (_runBinding == null)
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }

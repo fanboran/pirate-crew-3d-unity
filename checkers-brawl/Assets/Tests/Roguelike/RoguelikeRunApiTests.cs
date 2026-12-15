@@ -24,10 +24,10 @@ namespace CheckersBrawl.Roguelike.Tests
         [Test]
         public void Preview_RestartsWithoutGrantingUnlocks()
         {
-            var first = RoguelikeRunApi.BeginBattle(2, true, true);
+            var first = RoguelikeRunApi.BeginBattle(7, 2, true, true);
             Assert.That(RoguelikeRunApi.FinishBattle(first, true, new[] { true, false }), Is.True);
             Assert.That(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.ClearFirstLevel), Is.False);
-            var next = RoguelikeRunApi.BeginBattle(3, true, true);
+            var next = RoguelikeRunApi.BeginBattle(7, 3, true, true);
             Assert.That(next.Count, Is.EqualTo(3));
             Assert.That(RoguelikeRunApi.LastBattle, Is.Null);
             Assert.That(RoguelikeRunApi.Run.ReviveQuota, Is.EqualTo(RoguelikeRules.InitialReviveQuota));
@@ -39,11 +39,11 @@ namespace CheckersBrawl.Roguelike.Tests
             var run = RoguelikeRunApi.StartNewRun();
             for (int i = 0; i < RoguelikeRules.TotalBattleLevels; i++)
             {
-                Assert.That(RoguelikeRunApi.RequestBattle(), Is.True);
-                var binding = RoguelikeRunApi.BeginBattle(run.PieceCount, true, false);
+                Assert.That(RoguelikeRunApi.RequestBattle(7), Is.True);
+                var binding = RoguelikeRunApi.BeginBattle(7, run.PieceCount, true, false);
                 Assert.That(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]), Is.True);
                 run.ClearPendingLoot();
-                Assert.That(RoguelikeRunApi.RequestBattle(), Is.False);
+                Assert.That(RoguelikeRunApi.RequestBattle(7), Is.False);
                 if (run.RunComplete)
                     break;
                 int door = 0;
@@ -63,8 +63,8 @@ namespace CheckersBrawl.Roguelike.Tests
             var run = RoguelikeRunApi.StartNewRun();
             run.TrySwapPieces(0, 2);
             int victim = run.Pieces[0].Id;
-            Assert.That(RoguelikeRunApi.RequestBattle(), Is.True);
-            var binding = RoguelikeRunApi.BeginBattle(4, true, false);
+            Assert.That(RoguelikeRunApi.RequestBattle(7), Is.True);
+            var binding = RoguelikeRunApi.BeginBattle(7, 4, true, false);
             run.TrySwapPieces(0, 2);
             var fallen = new[] { true, false, false, false };
             Assert.That(RoguelikeRunApi.FinishBattle(binding, true, fallen), Is.True);
@@ -72,7 +72,7 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.That(RoguelikeRunApi.LastBattle.RevivedPieceIds, Is.EqualTo(new[] { victim }));
             Assert.That(run.ReviveQuota, Is.EqualTo(9));
             Assert.That(run.HasPendingLoot && run.HasPendingRoute, Is.True);
-            Assert.That(RoguelikeRunApi.RequestBattle(), Is.False);
+            Assert.That(RoguelikeRunApi.RequestBattle(7), Is.False);
             Assert.That(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.ClearFirstLevel), Is.True);
             Assert.That(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.FirstReviveSpent), Is.True);
         }
@@ -81,35 +81,71 @@ namespace CheckersBrawl.Roguelike.Tests
         public void OrdinaryBattle_HotSeat_AndMismatchedRoster_LeaveRunAlone()
         {
             var run = RoguelikeRunApi.Run;
-            Assert.That(RoguelikeRunApi.BeginBattle(4, true, false), Is.Null);
-            RoguelikeRunApi.RequestBattle();
-            Assert.That(RoguelikeRunApi.BeginBattle(4, false, false), Is.Null);
+            Assert.That(RoguelikeRunApi.BeginBattle(7, 4, true, false), Is.Null);
+            RoguelikeRunApi.RequestBattle(7);
+            Assert.That(RoguelikeRunApi.BeginBattle(7, 4, false, false), Is.Null);
             Assert.That(RoguelikeRunApi.BattleRequested, Is.False);
-            RoguelikeRunApi.RequestBattle();
-            Assert.That(RoguelikeRunApi.BeginBattle(3, true, false), Is.Null);
-            Assert.That(RoguelikeRunApi.BeginBattle(3, true, true), Is.Null);
+            RoguelikeRunApi.RequestBattle(7);
+            Assert.That(RoguelikeRunApi.BeginBattle(7, 3, true, false), Is.Null);
+            Assert.That(RoguelikeRunApi.BeginBattle(7, 3, true, true), Is.Null);
             Assert.That(RoguelikeRunApi.Run, Is.SameAs(run));
             Assert.That(RoguelikeRunApi.LastBattle, Is.Null);
         }
 
         [Test]
+        public void Request_LevelMismatchCannotLeakIntoRetry()
+        {
+            RoguelikeRunApi.StartNewRun();
+            Assert.IsFalse(RoguelikeRunApi.RequestBattle(0));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(7));
+            Assert.IsFalse(RoguelikeRunApi.RequestBattle(8));
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(8, 4, true, false));
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(7, 4, true, false));
+            Assert.IsNull(RoguelikeRunApi.LastBattle);
+        }
+
+        [Test]
+        public void Request_ReorderedPiecesRequireFreshConfirmation()
+        {
+            var run = RoguelikeRunApi.StartNewRun();
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(7));
+            run.TrySwapPieces(0, 2);
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(7, 4, true, false));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(7));
+            var binding = RoguelikeRunApi.BeginBattle(7, 4, true, false);
+            Assert.AreEqual(run.Pieces[0].Id, binding[0]);
+        }
+
+        [Test]
+        public void Request_CancelOrNewRunLeavesSameLevelOrdinary()
+        {
+            RoguelikeRunApi.StartNewRun();
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(7));
+            RoguelikeRunApi.CancelRequest();
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(7, 4, true, false));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(7));
+            RoguelikeRunApi.StartNewRun();
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(7, 4, true, false));
+        }
+
+        [Test]
         public void CancelAndReplace_RejectStaleResults()
         {
-            var old = RoguelikeRunApi.BeginBattle(3, true, true);
+            var old = RoguelikeRunApi.BeginBattle(7, 3, true, true);
             Assert.That(old.Count, Is.EqualTo(3));
             RoguelikeRunApi.AbortBattle(old);
             Assert.That(RoguelikeRunApi.FinishBattle(old, false, new bool[3]), Is.False);
-            RoguelikeRunApi.RequestBattle();
-            var retry = RoguelikeRunApi.BeginBattle(3, true, false);
+            RoguelikeRunApi.RequestBattle(7);
+            var retry = RoguelikeRunApi.BeginBattle(7, 3, true, false);
             var run = RoguelikeRunApi.StartNewRun();
             Assert.That(RoguelikeRunApi.FinishBattle(retry, false, new bool[3]), Is.False);
-            RoguelikeRunApi.RequestBattle();
-            var current = RoguelikeRunApi.BeginBattle(4, true, false);
+            RoguelikeRunApi.RequestBattle(7);
+            var current = RoguelikeRunApi.BeginBattle(7, 4, true, false);
             RoguelikeRunApi.AbortBattle(retry);
             Assert.That(RoguelikeRunApi.FinishBattle(current, false, new bool[4]), Is.True);
             Assert.That(run.RunFailed && run.RunComplete, Is.True);
             Assert.That(run.HasPendingLoot || run.HasPendingRoute, Is.False);
-            Assert.That(RoguelikeRunApi.RequestBattle(), Is.False);
+            Assert.That(RoguelikeRunApi.RequestBattle(7), Is.False);
         }
 
         [Test]
