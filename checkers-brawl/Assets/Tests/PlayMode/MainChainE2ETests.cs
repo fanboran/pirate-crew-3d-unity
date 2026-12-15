@@ -78,6 +78,7 @@ namespace CheckersBrawl.Tests
 
             // ---- 存档隔离：换临时存档根（先取原值供 TearDown 还原）----
             _originalSaveRoot = SaveManager.Instance.SaveRootPath;
+            RoguelikeRunApi.Reset();
             _tempSaveRoot = Path.Combine(Path.GetTempPath(), "pc3d-e2e-" + Guid.NewGuid().ToString("N"));
             SaveManager.Instance.SaveRootPath = _tempSaveRoot;
 
@@ -226,6 +227,11 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(RoguelikeRules.InitialReviveQuota, run.ReviveQuota);
                 Assert.IsEmpty(run.GetAttachmentsAtSlot(1));
                 Assert.IsFalse(SaveManager.Instance.SlotExists(CampaignApi.ProgressSlot));
+                Assert.IsTrue(SaveManager.Instance.SlotExists(RoguelikeUnlockStore.Slot));
+                RoguelikeRunApi.Reset();
+                RoguelikeUnlockStore.Install();
+                Assert.IsTrue(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.ClearFirstLevel));
+                Assert.IsFalse(RoguelikeRunApi.HasActiveRun);
             }
             finally
             {

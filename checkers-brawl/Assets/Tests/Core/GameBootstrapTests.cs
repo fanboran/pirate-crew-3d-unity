@@ -50,6 +50,7 @@ namespace CheckersBrawl.Tests
                 // Initialize：服务创建 / 事件订阅 / 命令行工具装配
                 "CheckersBrawl.Audio.AudioService.Install",
                 "CheckersBrawl.Campaign.CampaignApi.Install",
+                "CheckersBrawl.Roguelike.RoguelikeUnlockStore.Install",
                 "CheckersBrawl.ArtReview.PlayerArtCapture.Install",
                 "CheckersBrawl.SceneKitPilot.SceneKitPilotCapture.Install",
             };

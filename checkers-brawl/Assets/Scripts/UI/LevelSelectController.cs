@@ -166,6 +166,8 @@ namespace CheckersBrawl.UI
         {
             ShowLastSettlement();
             Refresh();
+            if (!RoguelikeUnlockStore.TryFlush(SaveManager.Instance) && statusText != null)
+                statusText.text = "解锁进度尚未保存，请检查存储空间或存档版本。";
         }
 
         void OnDestroy()

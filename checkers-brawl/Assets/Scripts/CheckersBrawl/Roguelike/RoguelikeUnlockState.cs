@@ -176,6 +176,14 @@ namespace CheckersBrawl.Roguelike
 
         public IReadOnlyCollection<RoguelikeMilestone> AchievedMilestones => _milestones;
 
+        internal void MergeFrom(RoguelikeUnlockState other)
+        {
+            _weapons.UnionWith(other._weapons);
+            _frames.UnionWith(other._frames);
+            _attachments.UnionWith(other._attachments);
+            _milestones.UnionWith(other._milestones);
+        }
+
         public int UnlockCount => _weapons.Count + _frames.Count + _attachments.Count;
 
         public bool IsUnlocked(RoguelikeWeaponId id)

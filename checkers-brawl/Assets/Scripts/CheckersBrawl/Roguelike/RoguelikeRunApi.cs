@@ -11,8 +11,7 @@ namespace CheckersBrawl.Roguelike
     /// <see cref="ResetStatics"/> 清空静态残留；<see cref="Run"/> / <see cref="Unlocks"/>
     /// 为懒初始化，未显式开局时访问 <see cref="Run"/> 会创建一局默认状态。
     ///
-    /// 【持久化】局外解锁通过 <see cref="SaveUnlocks"/> / <see cref="TryLoadUnlocks"/>
-    /// 以纯字符串编解码，调用方负责把字符串写进既有存档容器。
+    /// 【持久化】正式对局在结算后通过 <see cref="RoguelikeUnlockStore"/> 合并写入解锁进度。
     /// </summary>
     public static class RoguelikeRunApi
     {
@@ -24,6 +23,7 @@ namespace CheckersBrawl.Roguelike
         static int _requestedLevel;
         static IReadOnlyList<int> _requestedPieces;
         static bool _preview;
+        public static bool HasUnsavedUnlocks { get; internal set; }
         static IReadOnlyList<int> _activePieceIds;
 
         public static BattleResolution LastBattle { get; private set; }
@@ -221,6 +221,7 @@ namespace CheckersBrawl.Roguelike
                 return false;
 
             _unlocks = decoded;
+            HasUnsavedUnlocks = false;
             return true;
         }
 
@@ -233,7 +234,11 @@ namespace CheckersBrawl.Roguelike
         /// <summary>记录一个局外里程碑并发放解锁包。</summary>
         public static bool TryRecordMilestone(RoguelikeMilestone milestone, out RoguelikeMilestoneResult result)
         {
-            return Unlocks.TryRecordMilestone(milestone, out result);
+            if (!Unlocks.TryRecordMilestone(milestone, out result))
+                return false;
+            if (!result.AlreadyAchieved)
+                HasUnsavedUnlocks = true;
+            return true;
         }
 
         /// <summary>清空全部静态状态（测试隔离 / 重开档）。</summary>
@@ -241,6 +246,7 @@ namespace CheckersBrawl.Roguelike
         {
             AbandonRun();
             _unlocks = null;
+            HasUnsavedUnlocks = false;
         }
 
         /// <summary>

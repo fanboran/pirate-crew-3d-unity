@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using CheckersBrawl.Core;
 using CheckersBrawl.Settings;
+using CheckersBrawl.Roguelike;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -506,6 +507,89 @@ namespace CheckersBrawl.Tests
         // ------------------------------------------------------------------
         // 写槽守卫
         // ------------------------------------------------------------------
+
+        [Test]
+        public void UnlockProgress_TwoMilestonesCommitOnceAndSurviveReset()
+        {
+            RoguelikeRunApi.Reset();
+            try
+            {
+                int writes = 0, reads = 0;
+                _manager.SaveCompleted += _ => writes++;
+                _manager.LoadCompleted += _ => reads++;
+                Assert.IsTrue(RoguelikeUnlockStore.TryRestore(_manager));
+                Assert.IsFalse(_manager.SlotExists(RoguelikeUnlockStore.Slot));
+                RoguelikeRunApi.StartNewRun();
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+                var binding = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new[] { true, false, false, false }));
+                Assert.IsTrue(RoguelikeRunApi.HasUnsavedUnlocks);
+                Assert.IsTrue(RoguelikeUnlockStore.TryFlush(_manager));
+
+                RoguelikeRunApi.Reset();
+                Assert.IsTrue(RoguelikeUnlockStore.TryRestore(_manager));
+                Assert.IsFalse(RoguelikeRunApi.HasActiveRun);
+                Assert.IsTrue(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.ClearFirstLevel));
+                Assert.IsTrue(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.FirstReviveSpent));
+                Assert.IsTrue(RoguelikeRunApi.Unlocks.IsUnlocked(RoguelikeWeaponId.HeavyAnchor));
+                RoguelikeRunApi.TryRecordMilestone(RoguelikeMilestone.ClearFirstLevel, out var duplicate);
+                Assert.IsTrue(duplicate.AlreadyAchieved);
+                Assert.IsTrue(RoguelikeUnlockStore.TryFlush(_manager));
+                Assert.AreEqual(1, writes);
+                Assert.AreEqual(0, reads);
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
+
+        [TestCase("v999;milestones=1")]
+        [TestCase("v1;weapons=999;frames=;attachments=;milestones=")]
+        [TestCase("v1;weapons=")]
+        [TestCase("invalid")]
+        public void UnlockProgress_ProtectsUnknownPayloadAndRetriesByUnion(string invalid)
+        {
+            RoguelikeRunApi.Reset();
+            try
+            {
+                const int slot = RoguelikeUnlockStore.Slot;
+                var data = new SaveData();
+                data.SetData("other", "keep");
+                data.SetData(RoguelikeUnlockStore.Key, invalid);
+                Assert.IsTrue(_manager.SaveToSlot(slot, data));
+                byte[] before = File.ReadAllBytes(_io.GetSlotPath(slot));
+                Assert.IsFalse(RoguelikeUnlockStore.TryRestore(_manager));
+                RoguelikeRunApi.TryRecordMilestone(RoguelikeMilestone.FirstReviveSpent, out _);
+                Assert.IsFalse(RoguelikeUnlockStore.TryFlush(_manager));
+                Assert.IsTrue(RoguelikeRunApi.HasUnsavedUnlocks);
+                CollectionAssert.AreEqual(before, File.ReadAllBytes(_io.GetSlotPath(slot)));
+
+                var previous = RoguelikeUnlockState.CreateDefault();
+                previous.TryRecordMilestone(RoguelikeMilestone.ClearFirstLevel, out _);
+                data.SetData(RoguelikeUnlockStore.Key, RoguelikeUnlockCodec.Encode(previous));
+                Assert.IsTrue(_manager.SaveToSlot(slot, data));
+                Assert.IsTrue(RoguelikeUnlockStore.TryFlush(_manager));
+                Assert.IsFalse(RoguelikeRunApi.HasUnsavedUnlocks);
+                var saved = _io.LoadSlot(slot);
+                Assert.AreEqual("keep", saved.GetData("other"));
+                Assert.IsTrue(RoguelikeUnlockCodec.TryDecode(saved.GetData(RoguelikeUnlockStore.Key), out var state));
+                Assert.IsTrue(state.HasMilestone(RoguelikeMilestone.ClearFirstLevel));
+                Assert.IsTrue(state.HasMilestone(RoguelikeMilestone.FirstReviveSpent));
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
+
+        [Test]
+        public void UnlockProgress_PreviewNeverCreatesSlot()
+        {
+            RoguelikeRunApi.Reset();
+            try
+            {
+                var binding = RoguelikeRunApi.BeginBattle(1, 4, true, true);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[4]));
+                Assert.IsTrue(RoguelikeUnlockStore.TryFlush(_manager));
+                Assert.IsFalse(_manager.SlotExists(RoguelikeUnlockStore.Slot));
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
 
         [Test]
         public void SettingsCommit_MergesOnceWithoutLoadNotification()

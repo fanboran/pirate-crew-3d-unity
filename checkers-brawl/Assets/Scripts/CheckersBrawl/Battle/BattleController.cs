@@ -910,7 +910,11 @@ namespace CheckersBrawl.Battle
             {
                 var fallen = _runTeam.ConvertAll(crew => crew == null || !crew.Alive);
                 if (RoguelikeRunApi.FinishBattle(_runBinding, outcome == MatchOutcome.Team0Win, fallen))
+                {
+                    if (IsPlayerRunBattle && !RoguelikeUnlockStore.TryFlush(SaveManager.Instance))
+                        Log.Warn("[闯关] 解锁进度尚未保存，返回选关时重试。");
                     Debug.Log($"肉鸽结算 {outcome}，剩余复活额度 {RoguelikeRunApi.LastBattle.ReviveQuotaAfter}，路线门 {RoguelikeRunApi.Run.RouteDoors.Count}");
+                }
             }
 
             EventBus.Publish(BattleEvents.MatchFinished, new MatchFinishedPayload(

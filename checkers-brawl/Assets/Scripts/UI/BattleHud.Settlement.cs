@@ -75,6 +75,8 @@ namespace CheckersBrawl.UI
                 lines.Clear();
                 lines.Add($"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关");
                 lines.Add($"复活额度  {result.ReviveQuotaAfter}     消耗  {result.ReviveQuotaSpent}");
+                if (RoguelikeRunApi.HasUnsavedUnlocks)
+                    lines.Add("解锁进度未保存，返回选关时重试。");
                 if (result.FirstAidKitUsedPieceIds.Count > 0)
                     lines.Add($"急救备件生效  {result.FirstAidKitUsedPieceIds.Count}");
                 if (result.PermanentDeathPieceIds.Count > 0)
