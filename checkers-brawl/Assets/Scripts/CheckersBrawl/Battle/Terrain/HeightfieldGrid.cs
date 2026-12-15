@@ -37,9 +37,11 @@ namespace CheckersBrawl.Battle.Terrain
     ///     <c>z = (cellY + 0.5) × SampleCellSize</c>
     ///     与 <see cref="SurfaceWorldY(int,int)"/> 同时命中同一格。
     ///   · <b>每格块高</b> = 簇基准（行号给出）+ 局部 1 块（栅格只说"这格是陆地"）。
-        ///   · <b>{ 有地面 / 是水 } 的两种构造形态</b>：① <b>列式栅格</b>（<c>blocks</c> 全图铺底、
-        ///     0 = 基础地面）——**关卡资产走的就是这一种**，
-        ///     资产里都只有这一份形态（见 <c>docs/技术/架构/关卡数据资产.md</c>）；
+        ///   · <b>{ 有地面 / 是水 } 的两种构造形态</b>：① <b>列式栅格</b>——
+        ///     **关卡资产走的就是这一种**（见 <c>docs/技术/架构/关卡数据资产.md</c>）：
+        ///     资产把零高度格当水（<c>LevelRasterFromAsset</c> 传地面掩码），无地面格
+        ///     <see cref="IsGroundAt"/> 为 false、无碰撞柱；旧的无掩码构造（<c>blocks</c> 全图铺底、
+        ///     0 = 基础地面）保留给兜底/合成地形，语义逐值不变；
         ///     ② <b>平台簇模式</b>（构造函数收 <see cref="PlatformMap"/>，逐格带簇归属、
         ///     <c>Cluster &lt; 0</c> 的水格无地面无碰撞）——现有内容已无生产者，保留只为合成/兜底地形与既有 AI 用例逐值不变。
         ///     为兼容旧查询，<see cref="SurfaceWorldY(int,int)"/> 对**场内水格**仍报基础地面高度，
@@ -87,16 +89,35 @@ namespace CheckersBrawl.Battle.Terrain
         /// 传 null 视为全 0（平坦地面）。</param>
         /// <param name="blockWorldHeight">单块世界高度（&lt;= 0 时用 <see cref="LevelGeometry.BlockWorldHeight"/>）。</param>
         public HeightfieldGrid(int widthTiles, int depthTiles, int[] blocks, float blockWorldHeight)
-            : this(widthTiles, depthTiles, blocks, blockWorldHeight, null)
+            : this(widthTiles, depthTiles, blocks, blockWorldHeight, (PlatformMap)null)
         {
         }
 
         /// <summary>
         /// 构造地形网格（平台簇模式）：地面/水由 <paramref name="platforms"/> 决定。
-        /// 水格块高强制归零；列式地形传 <c>null</c>。
+        /// 水格块高强制归零；列式地形传 <c>(PlatformMap)null</c>。
         /// </summary>
         public HeightfieldGrid(int widthTiles, int depthTiles, int[] blocks, float blockWorldHeight,
             PlatformMap platforms)
+            : this(widthTiles, depthTiles, blocks, blockWorldHeight, platforms, null)
+        {
+        }
+
+        /// <summary>
+        /// 构造列式地形网格，带逐格**地面掩码**（<paramref name="groundMask"/>）：
+        /// <c>false</c> 的格是水/虚空，无地面、无碰撞柱、游戏性查询返回
+        /// <see cref="WaterVoidY"/>；<c>true</c> 且 <c>blocks</c> 为 0 的格同样按无地面处理
+        /// （碰撞层不为 0 块建柱）。传 <c>null</c> 保留旧语义（全图有基础地面，0 块 = 地面高 0）。
+        /// 关卡资产走本重载：资产里高度 0 的格是水（见 <c>LevelRasterFromAsset</c>）。
+        /// </summary>
+        public HeightfieldGrid(int widthTiles, int depthTiles, int[] blocks, float blockWorldHeight,
+            bool[] groundMask)
+            : this(widthTiles, depthTiles, blocks, blockWorldHeight, null, groundMask)
+        {
+        }
+
+        HeightfieldGrid(int widthTiles, int depthTiles, int[] blocks, float blockWorldHeight,
+            PlatformMap platforms, bool[] groundMask)
         {
             WidthCells = Mathf.Max(1, widthTiles);
             DepthCells = Mathf.Max(1, depthTiles);
@@ -142,9 +163,18 @@ namespace CheckersBrawl.Battle.Terrain
                     continue;
                 }
 
-                // 列式地形：全图有基础地面，blocks = 抬升块数。
-                _ground[i] = true;
-                _blocks[i] = blocks != null && i < blocks.Length && blocks[i] > 0 ? blocks[i] : 0;
+                // 列式地形：旧口径全图有基础地面；带掩码时按掩码分水陆，零块格无碰撞柱。
+                int count = blocks != null && i < blocks.Length && blocks[i] > 0 ? blocks[i] : 0;
+                if (groundMask != null)
+                {
+                    _blocks[i] = count;
+                    _ground[i] = groundMask[i] && count > 0;
+                }
+                else
+                {
+                    _ground[i] = true;
+                    _blocks[i] = count;
+                }
             }
         }
 
@@ -168,7 +198,8 @@ namespace CheckersBrawl.Battle.Terrain
 
         /// <summary>
         /// 该格是否有地面（可站、有碰撞）。平台簇模式下 = 「属于某簇且块高 &gt; 0」，
-        /// 故平台被炸空（块归零）后该格变为水；列式地形恒为 true。
+        /// 故平台被炸空（块归零）后该格变为水；带地面掩码的列式地形按掩码（零块格无地面）；
+        /// 旧的无掩码列式地形恒为 true。
         /// </summary>
         public bool IsGroundAt(int cellX, int cellY)
         {
@@ -231,12 +262,22 @@ namespace CheckersBrawl.Battle.Terrain
         /// 【基准高度】用户裁决「每个悬浮平台有不同基准高度」→ <see cref="PlatformClusterInfo.BaseHeight"/>
         /// 在构造时被折进块高（见构造函数的换算注释），故本函数、<see cref="BlocksAt"/>、
         /// 碰撞方块与视觉壳**共用同一个口径**，不存在"视觉浮起来、碰撞还在地面"的错位。
-        /// 【兼容口径】平台模式的水格（块 0）这里返回基础地面 <see cref="LevelGeometry.GroundTopY"/>；
-        /// 需要"水格无地表"的**游戏性**查询请用 <see cref="SurfaceWorldYAtWorld"/>。
+        /// 【兼容口径】平台模式 / 带掩码列式地形的水格（块 0）这里返回基础地面
+        /// <see cref="LevelGeometry.GroundTopY"/>；需要"水格无地表"的**游戏性**查询请用
+        /// <see cref="SurfaceWorldYAtWorld"/>。
         /// </summary>
         public float SurfaceWorldY(int cellX, int cellY)
         {
             return LevelGeometry.GroundTopY + BlocksAt(cellX, cellY) * BlockWorldHeight;
+        }
+
+        /// <summary>
+        /// 该格碰撞柱顶面的世界 Y（与 <see cref="SurfaceWorldY"/> 同口径，单源给碰撞层与对齐校验用）；
+        /// 无实心块（无碰撞柱）的格返回 <see cref="float.NegativeInfinity"/>。
+        /// </summary>
+        public float CollisionTopWorldY(int cellX, int cellY)
+        {
+            return BlocksAt(cellX, cellY) > 0 ? SurfaceWorldY(cellX, cellY) : float.NegativeInfinity;
         }
 
         /// <summary>
@@ -248,8 +289,8 @@ namespace CheckersBrawl.Battle.Terrain
         public static float WaterVoidY => LevelGeometry.WaterSurfaceY - LevelGeometry.SampleCellSize * 0.5f;
 
         /// <summary>
-        /// 世界 XZ 处的**游戏性**地表世界 Y：平台模式的水格返回 <see cref="WaterVoidY"/>（落水哨兵）；
-        /// 越出竞技场返回基础地面（与既有口径一致）。
+        /// 世界 XZ 处的**游戏性**地表世界 Y：无地面的水格（平台模式水格 / 带掩码列式地形的水格）
+        /// 返回 <see cref="WaterVoidY"/>（落水哨兵）；越出竞技场返回基础地面（与既有口径一致）。
         /// </summary>
         public float SurfaceWorldYAtWorld(float worldX, float worldZ)
         {
@@ -258,7 +299,7 @@ namespace CheckersBrawl.Battle.Terrain
             int index = IndexOf(gx, gy);
             if (index < 0)
                 return LevelGeometry.GroundTopY;
-            if (_platformMode && !IsGroundAt(gx, gy))
+            if (!IsGroundAt(gx, gy))
                 return WaterVoidY;
             return SurfaceWorldY(gx, gy);
         }

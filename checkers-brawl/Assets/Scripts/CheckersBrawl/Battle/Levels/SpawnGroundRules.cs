@@ -17,6 +17,16 @@ namespace CheckersBrawl.Battle.Levels
     public static class SpawnGroundRules
     {
         /// <summary>
+        /// 出生点所在的 2 m 采样格是否可站：运行时按 <c>floor(x/cell)</c> 取格，
+        /// 该格必须既有地面又有碰撞柱。格心落在轮廓外（只有轮廓覆盖到出生点）时这里为 false，
+        /// 单位开局会直接坠落。
+        /// </summary>
+        public static bool IsStandableSpawnCell(HeightfieldGrid terrain, int cellX, int cellY)
+        {
+            return terrain != null && terrain.IsGroundAt(cellX, cellY) && terrain.BlocksAt(cellX, cellY) > 0;
+        }
+
+        /// <summary>
         /// 出生站面世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，由调用方叠加）。
         /// </summary>
         /// <param name="payload">关卡资产载荷（可为 null）。</param>
