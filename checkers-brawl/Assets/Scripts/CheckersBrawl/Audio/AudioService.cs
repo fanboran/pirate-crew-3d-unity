@@ -21,8 +21,8 @@ namespace CheckersBrawl.Audio
     /// 【触发方式（两条并存）】
     ///   ① **EventBus 订阅**（只订阅现有频道，不新增、不改他人文件；订阅表见
     ///      <see cref="SubscribedChannels"/>，可被测试断言）：
-    ///      BattleEvents.BattleStarted / TurnStarted / TurnEnded / ShotReleased /
-    ///      ProjectileDetonated / CrewDamaged / CrewDied /
+    ///      BattleEvents.BattleStarted / TurnStarted / TurnEnded / SelectionChanged /
+    ///      OperationChanged / ShotReleased / ProjectileDetonated / CrewDamaged / CrewDied /
     ///      MatchFinished / SceneEvents.SceneLoadStarted。
     ///   ② **公开静态 API**（给没有事件的场合手动接线）：
     ///      <see cref="PlaySfx"/>（3D）、<see cref="PlaySfx2D"/>、<see cref="PlayUi"/>、
@@ -38,6 +38,8 @@ namespace CheckersBrawl.Audio
     ///
     /// 【音量总线】Master × (Sfx | Ambient | Music)，见 <see cref="VolumeMixer"/>；
     /// 持久化走 <see cref="AudioSettingsStore"/>（复用 Core/SaveManager 的键值 API）。
+    /// 总线之上再叠主限幅 <see cref="AudioLimiter"/> 与爆炸触发的环境/音乐闪避
+    /// <see cref="AudioDucker"/>，统一经 <see cref="AudioBusRules.Gain"/> 组合。
     ///
     /// 【播放闸门】同音效 50 ms 去抖 + 每分类并发上限，见 <see cref="PlaybackGate"/>。
     ///
@@ -92,6 +94,8 @@ namespace CheckersBrawl.Audio
             BattleEvents.BattleStarted,
             BattleEvents.TurnStarted,
             BattleEvents.TurnEnded,
+            BattleEvents.SelectionChanged,
+            BattleEvents.OperationChanged,
             BattleEvents.ShotReleased,
             BattleEvents.ProjectileDetonated,
             BattleEvents.CrewDamaged,
@@ -119,6 +123,8 @@ namespace CheckersBrawl.Audio
 
         readonly VolumeMixer _mixer = new VolumeMixer();
         readonly PlaybackGate _gate = new PlaybackGate();
+        readonly AudioLimiter _limiter = new AudioLimiter();
+        readonly AudioDucker _ducker = new AudioDucker();
 
         /// <summary>按 id 缓存的剪辑组：搬运素材的多个变奏都放这里，播放时随机取一个。</summary>
         readonly Dictionary<SfxId, AudioClip[]> _clips = new Dictionary<SfxId, AudioClip[]>();
@@ -140,6 +146,18 @@ namespace CheckersBrawl.Audio
         AudioSource[] _loopPool;
         AudioSource _musicSource;
         int _voiceCursor;
+
+        /// <summary>当前音乐的基础参数（总线增益/闪避/限幅变化时按它重算音量）。</summary>
+        bool _musicPlaying;
+        AudioCategory _musicCategory;
+        float _musicDefaultVolume;
+
+        /// <summary>上次写入循环/音乐源的动态增益缓存（闪避或限幅释放后据此刷新）。</summary>
+        float _lastDuckGain = 1f;
+        float _lastLimiterGain = 1f;
+
+        /// <summary>落水危险提示的上升沿锁存（持续停在落水落点上不重复响）。</summary>
+        bool _dangerWarningLatched;
 
         /// <summary>循环源池耗尽的告警是否已发过（全忙拒绝起播只告警一次，不刷屏）。</summary>
         bool _loopExhaustedWarned;
@@ -236,6 +254,21 @@ namespace CheckersBrawl.Audio
         /// </summary>
         void Update()
         {
+            double now = Now;
+            UpdateDangerWarning();
+
+            // 闪避/限幅是时间驱动包络：即便没有环境底床也要在 Update 里推进释放，
+            // 增益有变化才重写循环/音乐音量（避免逐帧无谓地碰 AudioSource.volume）。
+            float duckGain = _ducker.GainFor(AudioCategory.Ambient, now);
+            float limiterGain = _limiter.AdvanceTo(now);
+            if (duckGain != _lastDuckGain || limiterGain != _lastLimiterGain)
+            {
+                _lastDuckGain = duckGain;
+                _lastLimiterGain = limiterGain;
+                ApplyLoopVolumes();
+                ApplyMusicVolume();
+            }
+
             if (!_bedActive)
                 return;
 
@@ -245,6 +278,19 @@ namespace CheckersBrawl.Audio
             _nextAmbientUpdateTime = Time.unscaledTime + AmbientUpdateIntervalSeconds;
             RetryPendingBedLayers();
             RefreshAmbientDistance();
+        }
+
+        /// <summary>
+        /// 落水危险提示：操作中（瞄准/跳向）的预计落点为水面时响一次警笛，按上升沿触发。
+        /// 数据来源是 BattleApi 的公开只读瞄准视图，不需要战斗侧新增事件或改动。
+        /// </summary>
+        void UpdateDangerWarning()
+        {
+            bool waterDanger = BattleApi.Selection.IsOperationActive && BattleApi.Aim.ImpactIsWater;
+            if (AudioEventMapper.ShouldTriggerDangerWarning(_dangerWarningLatched, waterDanger))
+                PlaySfx2D(SfxId.DangerWarning);
+
+            _dangerWarningLatched = waterDanger;
         }
 
         void BuildSources()
@@ -319,6 +365,12 @@ namespace CheckersBrawl.Audio
                 case var c when ReferenceEquals(c, BattleEvents.TurnEnded):
                     handler = OnTurnEnded;
                     break;
+                case var c when ReferenceEquals(c, BattleEvents.SelectionChanged):
+                    handler = OnSelectionChanged;
+                    break;
+                case var c when ReferenceEquals(c, BattleEvents.OperationChanged):
+                    handler = OnOperationChanged;
+                    break;
                 case var c when ReferenceEquals(c, BattleEvents.ShotReleased):
                     handler = OnShotReleased;
                     break;
@@ -354,6 +406,11 @@ namespace CheckersBrawl.Audio
         void OnBattleStarted(object payload)
         {
             _gate.Reset();
+            _limiter.Reset();
+            _ducker.Reset();
+            _lastDuckGain = 1f;
+            _lastLimiterGain = 1f;
+            _dangerWarningLatched = false;
             StopMusic();
             StartAmbientBedInternal();
         }
@@ -366,6 +423,24 @@ namespace CheckersBrawl.Audio
         void OnTurnEnded(object payload)
         {
             PlaySfx2D(SfxId.TurnEnd);
+        }
+
+        void OnSelectionChanged(object payload)
+        {
+            if (payload is SelectionChangedPayload selection
+                && AudioEventMapper.TrySfxForSelectionChanged(selection, out SfxId id))
+            {
+                PlaySfx2D(id);
+            }
+        }
+
+        void OnOperationChanged(object payload)
+        {
+            if (payload is OperationChangedPayload operation
+                && AudioEventMapper.TrySfxForOperationChanged(operation, out SfxId id))
+            {
+                PlaySfx2D(id);
+            }
         }
 
         void OnShotReleased(object payload)
@@ -411,6 +486,11 @@ namespace CheckersBrawl.Audio
             StopAmbientBedInternal();
             StopMusic();
             _gate.Reset();
+            _limiter.Reset();
+            _ducker.Reset();
+            _lastDuckGain = 1f;
+            _lastLimiterGain = 1f;
+            _dangerWarningLatched = false;
 
             // 新场景的监听器配置可能变化（没带 AudioListener / 后补）：复位判定与告警，
             // 让下一个探测窗重新扫场，不把上一场景的结论跨场景带过去。
@@ -495,6 +575,7 @@ namespace CheckersBrawl.Audio
                 return;
             _instance._mixer.SetVolume(category, volume);
             _instance.ApplyLoopVolumes();
+            _instance.ApplyMusicVolume();
         }
 
         /// <summary>读取某分类音量（服务不可用时返回默认值）。</summary>
@@ -510,6 +591,7 @@ namespace CheckersBrawl.Audio
                 return;
             _instance._mixer.SetMuted(category, muted);
             _instance.ApplyLoopVolumes();
+            _instance.ApplyMusicVolume();
         }
 
         /// <summary>把当前音量落盘（设置面板「应用」用）。</summary>
@@ -547,19 +629,29 @@ namespace CheckersBrawl.Audio
                 return false;
 
             SfxRecipe recipe = SfxCatalog.Get(id);
+            double now = Now;
 
-            float gain = _mixer.EffectiveGain(recipe.Category) * recipe.DefaultVolume
+            float gain = AudioBusRules.Gain(_mixer, recipe.Category, _ducker, now)
+                         * recipe.DefaultVolume
                          * (volumeScale < 0f ? 0f : volumeScale);
             if (gain <= 0f)
                 return false;
 
             // 整型 key 直存闸门字典，替代 id.ToString()（受击/爆炸高频路径避免装箱+字符串分配）。
-            if (!_gate.TryAcquire((int)id, recipe.Category, Now, recipe.DurationSeconds))
+            if (!_gate.TryAcquire((int)id, recipe.Category, now, recipe.DurationSeconds))
                 return false;
 
             AudioClip clip = ResolveClip(id);
             if (clip == null)
                 return false;
+
+            // 高优先级冲击（爆炸）触发环境/音乐闪避；放在闸门与剪辑解析之后，
+            // 被去抖/缺资产的请求不会误压背景。
+            if (AudioDuckRules.TriggersDuck(id))
+            {
+                _ducker.Trigger(now);
+                RefreshDynamicsVolumes(now);
+            }
 
             AudioSource source = NextVoiceSource();
             ApplySpatial(source, recipe, position, force2D);
@@ -576,11 +668,33 @@ namespace CheckersBrawl.Audio
                 out float finalPitch,
                 out float finalVolume);
 
+            // 限幅在变奏之后：抖动后的最终音量也不得越过主总线上限。
+            finalVolume = _limiter.Process(finalVolume, now);
+            RefreshDynamicsVolumes(now);
+
             source.pitch = finalPitch;
             source.clip = clip;
             source.volume = finalVolume;
             source.Play();
             return true;
+        }
+
+        /// <summary>
+        /// 统一的分类总线增益 = 混音器分类增益（含 Master 与静音）× 闪避增益。
+        /// 所有播放入口（一次性音效/循环/音乐）都从这里取，避免各自为政。
+        /// </summary>
+        float BusGain(AudioCategory category, double nowSeconds)
+        {
+            return AudioBusRules.Gain(_mixer, category, _ducker, nowSeconds);
+        }
+
+        /// <summary>把当前动态增益写回循环层与音乐层，并同步缓存供 Update 比较。</summary>
+        void RefreshDynamicsVolumes(double nowSeconds)
+        {
+            _lastDuckGain = _ducker.GainFor(AudioCategory.Ambient, nowSeconds);
+            _lastLimiterGain = _limiter.CurrentGain;
+            ApplyLoopVolumes();
+            ApplyMusicVolume();
         }
 
         /// <summary>
@@ -654,8 +768,9 @@ namespace CheckersBrawl.Audio
         float LoopGain(SfxRecipe recipe, float weight)
         {
             float distanceGain = AmbientBedRules.IsBedLayer(recipe.Id) ? _ambientDistanceGain : 1f;
+            float busGain = BusGain(recipe.Category, Now) * _limiter.CurrentGain;
             return AmbientBedRules.LayerVolume(
-                recipe.DefaultVolume, _mixer.EffectiveGain(recipe.Category), weight, distanceGain);
+                recipe.DefaultVolume, busGain, weight, distanceGain);
         }
 
         /// <summary>按当前层权重/总线音量/镜头距离重算全部循环源音量（调参或镜头移动后调用）。</summary>
@@ -702,7 +817,7 @@ namespace CheckersBrawl.Audio
                 return false;
 
             SfxRecipe recipe = SfxCatalog.Get(id);
-            float gain = _mixer.EffectiveGain(recipe.Category) * recipe.DefaultVolume;
+            float gain = BusGain(recipe.Category, Now) * recipe.DefaultVolume * _limiter.CurrentGain;
             if (gain <= 0f)
                 return false;
 
@@ -714,14 +829,31 @@ namespace CheckersBrawl.Audio
             _musicSource.spatialBlend = 0f;
             _musicSource.loop = recipe.Loop;
             _musicSource.clip = clip;
-            _musicSource.volume = gain;
+            _musicSource.volume = gain > 1f ? 1f : gain;
             _musicSource.pitch = 1f;
             _musicSource.Play();
+
+            _musicPlaying = true;
+            _musicCategory = recipe.Category;
+            _musicDefaultVolume = recipe.DefaultVolume;
             return true;
+        }
+
+        /// <summary>按当前总线/闪避/限幅重算正在播放的音乐音量（滑条/静音/动态变化后调用）。</summary>
+        void ApplyMusicVolume()
+        {
+            if (!_musicPlaying || _musicSource == null)
+                return;
+
+            float gain = BusGain(_musicCategory, Now) * _musicDefaultVolume * _limiter.CurrentGain;
+            if (gain < 0f) gain = 0f;
+            if (gain > 1f) gain = 1f;
+            _musicSource.volume = gain;
         }
 
         void StopMusicInternal()
         {
+            _musicPlaying = false;
             if (_musicSource == null)
                 return;
             _musicSource.Stop();
@@ -840,7 +972,7 @@ namespace CheckersBrawl.Audio
                     yield break;
 
                 SfxId variant = AudioEventMapper.SeagullVariantForRoll((float)_ambientRng.NextDouble());
-                if (_mixer.EffectiveGain(AudioCategory.Ambient) > 0f)
+                if (BusGain(AudioCategory.Ambient, Now) > 0f)
                 {
                     PlayInternal(variant, Vector3.zero,
                         _bedMix.BirdVolumeScale * _ambientDistanceGain, 1f);
