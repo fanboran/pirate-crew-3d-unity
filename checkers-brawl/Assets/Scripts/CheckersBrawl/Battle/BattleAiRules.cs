@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Data;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -13,6 +15,17 @@ namespace CheckersBrawl.Battle
     public static class BattleAiRules
     {
         const int MaxSimulateSteps = 150;
+
+        /// <summary>
+        /// AI 安全/命中评估用的爆炸半径（米）：与实弹结算共用
+        /// <see cref="ProjectileTriggerRules.ResolveExplosionParams"/>（逐武器爆炸参数，无爆炸占位武器回落标准炸弹），
+        /// 再按 px→世界单位换算。
+        /// </summary>
+        public static float BlastRadiusWorld(in WeaponStats stats)
+        {
+            ProjectileTriggerRules.ResolveExplosionParams(stats, out float explosionSize, out _);
+            return LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(explosionSize));
+        }
 
         /// <summary>
         /// 为 AI 单位规划一次安全抛投初速。成功返回 true 与推荐初速向量。

@@ -1,3 +1,4 @@
+using CheckersBrawl.Data;
 using NUnit.Framework;
 
 namespace CheckersBrawl.Combat.Tests
@@ -38,6 +39,64 @@ namespace CheckersBrawl.Combat.Tests
         {
             // 250/2 + 20 = 145（dynamite）
             Assert.AreEqual(145f, ExplosionResolver.Radius(250f), Eps);
+        }
+
+        [Test]
+        public void StandardBomb_Radius_Is35_HalfOfOriginal70()
+        {
+            // 裁决：爆炸半径取原值一半，尺寸按 radius = size/2 + 20 反推 → size 30、radius 35。
+            Assert.AreEqual(30f, StandardBombRules.ExplosionSize, Eps);
+            Assert.AreEqual(35f, ExplosionResolver.Radius(StandardBombRules.ExplosionSize), Eps);
+        }
+
+        [Test]
+        public void StandardBomb_HitBoundary_Is35_WithLinearFalloff()
+        {
+            // d = 17.5 = radius/2 → falloff = 0.5、damage = 25；d = 35 命中但 falloff = 0；d > 35 不命中。
+            var half = ExplosionResolver.Resolve(
+                StandardBombRules.ExplosionSize, StandardBombRules.ExplosionMaxDamage,
+                0f, 0f, new[] { T(17.5f, 0f) });
+            var edge = ExplosionResolver.Resolve(
+                StandardBombRules.ExplosionSize, StandardBombRules.ExplosionMaxDamage,
+                0f, 0f, new[] { T(35f, 0f) });
+            var beyond = ExplosionResolver.Resolve(
+                StandardBombRules.ExplosionSize, StandardBombRules.ExplosionMaxDamage,
+                0f, 0f, new[] { T(35.001f, 0f) });
+
+            Assert.AreEqual(1, half.HitCount);
+            Assert.AreEqual(0.5f, half.Hits[0].Falloff, Eps);
+            Assert.AreEqual(25f, half.Hits[0].Damage, Eps);
+
+            Assert.AreEqual(1, edge.HitCount, "d == radius 仍算命中（falloff = 0）");
+            Assert.AreEqual(0f, edge.Hits[0].Falloff, Eps);
+            Assert.AreEqual(0f, edge.Hits[0].Damage, Eps);
+
+            Assert.AreEqual(0, beyond.HitCount, "超出 35px 半径不得命中");
+            Assert.AreEqual(0f, beyond.EvilnessGain, Eps);
+        }
+
+        [Test]
+        public void WeaponCatalog_ExplosionRadii_AreHalfOfOriginalValues()
+        {
+            // 逐武器核对：目录尺寸反推后的半径恰为原作值的一半（无残留全尺寸旧值）。
+            AssertWeaponRadius(WeaponId.Cannonball, 35f);     // 70 / 2
+            AssertWeaponRadius(WeaponId.CherryBomb, 30f);     // 60 / 2
+            AssertWeaponRadius(WeaponId.Dynamite, 72.5f);     // 145 / 2
+            AssertWeaponRadius(WeaponId.Banana, 50f);         // 100 / 2
+            AssertWeaponRadius(WeaponId.Mine, 72.5f);         // 145 / 2
+            AssertWeaponRadius(WeaponId.ParachuteBomb, 50f);  // 100 / 2
+            AssertWeaponRadius(WeaponId.RumBottle, 30f);      // 60 / 2
+            AssertWeaponRadius(WeaponId.PiecesOfEight, 22.5f); // 45 / 2
+            AssertWeaponRadius(WeaponId.GunpowderBarrel, 47.5f); // 95 / 2
+            AssertWeaponRadius(WeaponId.Seagull, 22.5f);      // 45 / 2
+        }
+
+        static void AssertWeaponRadius(WeaponId id, float expectedRadius)
+        {
+            WeaponStats stats = WeaponCatalog.Get(id);
+            Assert.IsTrue(stats.HasExplosion, id + " 应有爆炸参数");
+            Assert.AreEqual(expectedRadius, ExplosionResolver.Radius(stats.ExplosionSize), Eps,
+                id + " 的爆炸半径应为原作值的一半");
         }
 
         [Test]

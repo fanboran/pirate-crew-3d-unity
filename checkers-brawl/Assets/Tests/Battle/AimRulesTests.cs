@@ -1,6 +1,9 @@
 using NUnit.Framework;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Data;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle.Tests
@@ -189,6 +192,94 @@ namespace CheckersBrawl.Battle.Tests
             Assert.Greater(p.ElevationDegrees, 0f);
             Assert.Greater(p.Power, 0f);
             Assert.LessOrEqual(p.Power, 1f);
+        }
+
+        [Test]
+        public void Ballistic_Solver_FeedsPreviewTrajectory_AcrossTargetHeights()
+        {
+            // 反解初速交给与实体预览/实弹同一积分器：目标高度不同的三种落点都能落到对应地表附近。
+            Vector3 origin = StandardThrowRules.ThrowOrigin(Vector3.zero);
+            const float targetZ = 12f;
+            var buffer = new Vector3[StandardThrowRules.PreviewMaxSteps];
+
+            foreach (float targetY in new[] { 0f, 0.5f, 1f })
+            {
+                Vector3 target = new Vector3(0f, targetY, targetZ);
+                Assert.IsTrue(BallisticAimRules.TrySolveVelocity(
+                    origin, target, StandardThrowRules.MaxLaunchSpeed,
+                    StandardThrowRules.LaunchGravityY, out Vector3 velocity),
+                    $"目标高度 {targetY} m 应可解");
+
+                bool landed = ThrowTrajectory.TryPredictUntilImpact(
+                    origin, velocity, StandardThrowRules.LaunchGravityY, buffer,
+                    out _, out Vector3 impact,
+                    groundSampler: (x, z) => z >= targetZ - 1f ? targetY : LevelGeometry.GroundTopY);
+
+                Assert.IsTrue(landed, $"目标高度 {targetY} m 的抛掷应落地");
+                Assert.AreEqual(targetY, impact.y, 1e-3f, "落点应贴在目标高度地表");
+                float horizontalError = new Vector2(impact.x - target.x, impact.z - target.z).magnitude;
+                Assert.Less(horizontalError, 2f,
+                    $"目标高度 {targetY} m：反解初速经同一积分器应落在目标附近（离散化误差内）");
+            }
+        }
+
+        [Test]
+        public void BattleAiRules_BlastRadius_FollowsWeaponExplosionParams()
+        {
+            // 逐武器生效（尺寸减半口径）：cherryBomb 20→30px、dynamite 105→72.5px；
+            // 无爆炸占位武器回落标准炸弹 30→35px。均按 1 单位 = 16px 换算为米。
+            Assert.AreEqual(1.875f,
+                BattleAiRules.BlastRadiusWorld(WeaponCatalog.Get(WeaponId.CherryBomb)), 1e-4f);
+            Assert.AreEqual(4.53125f,
+                BattleAiRules.BlastRadiusWorld(WeaponCatalog.Get(WeaponId.Dynamite)), 1e-4f);
+            Assert.AreEqual(2.1875f,
+                BattleAiRules.BlastRadiusWorld(WeaponCatalog.Get(WeaponId.WoodenCrate)), 1e-4f);
+
+            foreach (WeaponStats stats in WeaponCatalog.All)
+            {
+                ProjectileTriggerRules.ResolveExplosionParams(stats, out float size, out _);
+                float expected = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
+                Assert.AreEqual(expected, BattleAiRules.BlastRadiusWorld(stats), 1e-5f,
+                    stats.DisplayName + " 的 AI 安全半径必须与实弹解析同源");
+            }
+        }
+
+        [Test]
+        public void BattleAiRules_PlannedThrow_ReproducesImpactThroughPreviewSimulation()
+        {
+            // AI 规划与预览/实弹共用 BallisticAimRules + BattlePhysicsWorld：同一世界下模拟落点一致且满足安全距离。
+            var world = new BattlePhysicsWorld();
+            world.Configure(HeightfieldGrid.Flat(20, 20), LevelGeometry.WaterSurfaceY, 40f, 40f);
+
+            Vector3 shooterPivot = new Vector3(5f, 0f, 5f);
+            const int shooterCrewId = 1;
+            Vector3 enemy = new Vector3(5f, 0f, 15f);
+            float blastRadiusWorld = LevelGeometry.PixelsToUnits(
+                ExplosionResolver.Radius(StandardBombRules.ExplosionSize));
+
+            Assert.IsTrue(BattleAiRules.TryPlanThrow(
+                shooterPivot, shooterCrewId,
+                new[] { enemy }, null, world,
+                blastRadiusWorld,
+                StandardThrowRules.MaxLaunchSpeed, StandardThrowRules.LaunchGravityY,
+                out Vector3 planVelocity), "平地目标应有安全解");
+
+            var buffer = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            bool landed = ThrowTrajectory.Simulate(
+                world, StandardThrowRules.ThrowOrigin(shooterPivot), planVelocity,
+                new Vector3(0.22f, 0.22f, 0.22f),
+                StandardThrowRules.LaunchGravityY, stopOnContact: true,
+                friction: 0.3f, bounce: 0.2f, maxBounces: 0,
+                ignoreObstacleId: shooterCrewId, buffer, out _, out BallisticHit hit, out _);
+
+            Assert.IsTrue(landed, "AI 规划的初速应在预览同一物理世界中落地");
+            Vector3 impact = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            float safeSelfRadius = Mathf.Max(1.0f, blastRadiusWorld * 1.15f);
+            float maxHitDist = Mathf.Max(2.5f, blastRadiusWorld * 1.6f);
+            Assert.GreaterOrEqual(Vector3.Distance(impact, shooterPivot), safeSelfRadius,
+                "AI 规划不得落进自伤安全半径");
+            Assert.LessOrEqual(Vector3.Distance(impact, enemy), maxHitDist,
+                "AI 规划落点必须在目标杀伤评估距离内");
         }
 
         // ------------------------------------------------------------------

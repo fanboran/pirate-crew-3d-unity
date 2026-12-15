@@ -313,6 +313,38 @@ namespace CheckersBrawl.Battle.Tests
         // 射程随起落点高度差变化（往高处打更近、往低处打更远，且严格单调）
         // ------------------------------------------------------------------
 
+        [Test]
+        public void SameLaunch_HeightDrop_LandsFartherThanSameHeight_LandsFartherThanRise()
+        {
+            // 同一点、同一初速仰角：起落高度差 -4 / 0 / +4 m 经真实积分 + 地面采样器落地。
+            // 起点侧保持基础地面，远处（z >= 6 m）台地取目标高度，路径先越过台面再落地。
+            Vector3 origin = StandardThrowRules.ThrowOrigin(Vector3.zero);
+            var p = new ThrowParams(0f, 45f, 1f);
+            Vector3 velocity = StandardThrowRules.LaunchVelocity(p);
+            var buffer = new Vector3[StandardThrowRules.PreviewMaxSteps];
+
+            float highToLow = SimulatedTerraceRange(origin, velocity, origin.y - 4f, buffer);
+            float sameHeight = SimulatedTerraceRange(origin, velocity, origin.y, buffer);
+            float lowToHigh = SimulatedTerraceRange(origin, velocity, origin.y + 4f, buffer);
+
+            Assert.Greater(highToLow, sameHeight + 0.5f, "高打低水平射程必须大于同高");
+            Assert.Greater(sameHeight, lowToHigh + 0.5f, "同高水平射程必须大于低打高");
+        }
+
+        static float SimulatedTerraceRange(
+            Vector3 origin, Vector3 initialVelocity, float terraceY, Vector3[] buffer)
+        {
+            bool landed = ThrowTrajectory.TryPredictUntilImpact(
+                origin, initialVelocity, StandardThrowRules.LaunchGravityY,
+                buffer, out int count, out Vector3 impact,
+                groundSampler: (x, z) => z >= 6f ? terraceY : LevelGeometry.GroundTopY);
+
+            Assert.IsTrue(landed, $"台地 y={terraceY} 应在兜底步数内落地");
+            Assert.Greater(count, 1);
+            Assert.AreEqual(terraceY, impact.y, 1e-3f, "落点应贴在采样台地");
+            return new Vector2(impact.x - origin.x, impact.z - origin.z).magnitude;
+        }
+
         const float RangeProbeDistance = 500f;
 
         static Vector3 RangeOrigin => new Vector3(0f, StandardThrowRules.ThrowOriginHeight, 0f);

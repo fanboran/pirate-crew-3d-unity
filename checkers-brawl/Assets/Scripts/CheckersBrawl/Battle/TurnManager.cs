@@ -200,8 +200,7 @@ namespace CheckersBrawl.Battle
             }
 
             WeaponStats stats = WeaponCatalog.Get(chosenWeapon);
-            float expSize = stats.ExplosionSize > 0f ? stats.ExplosionSize : StandardBombRules.ExplosionSize;
-            float blastRadiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(StandardBombRules.ExplosionSize));
+            float blastRadiusWorld = BattleAiRules.BlastRadiusWorld(stats);
 
             if (!BattleAiRules.TryPlanThrow(
                 shooter.transform.position,
