@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Combat;
+using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
 using UnityEngine;
 
@@ -1135,7 +1136,7 @@ namespace CheckersBrawl.Battle
             if (!enableShake)
                 return;
 
-            float radiusWorld = ExplosionRadiusWorld();
+            float radiusWorld = ExplosionRadiusWorld(detonated.Weapon);
             float distance = Vector3.Distance(_cleanPosition, detonated.Position);
             ShakeProfile profile = CameraFeelRules.ExplosionShake(
                 distance, radiusWorld,
@@ -1147,20 +1148,20 @@ namespace CheckersBrawl.Battle
         /// <summary>爆炸在观感范围内（震屏衰减不为 0）。用于决定是否施加顿帧。</summary>
         bool IsImpactVisible(ProjectileDetonatedPayload detonated)
         {
-            float radiusWorld = ExplosionRadiusWorld();
+            float radiusWorld = ExplosionRadiusWorld(detonated.Weapon);
             float distance = Vector3.Distance(_cleanPosition, detonated.Position);
             return CameraFeelRules.ShakeFalloff(distance, radiusWorld) >= CameraFeelRules.MinShakeFalloff;
         }
 
         /// <summary>
-        /// 爆炸半径（米）：<b>单源</b> <see cref="StandardBombRules.ExplosionSize"/>——
-        /// 与伤害结算（<c>WeaponProjectile.Detonate → BattleController.ResolveExplosion</c> 的
-        /// <c>PixelsToUnits(Radius(size))</c>）同一份 size、同一条换算式，震屏/顿帧的衰减圈
-        /// 才与真实命中圈自洽（每武器目录的 ExplosionSize 只是数据锚，不参与表现衰减——
-        /// 运行时所有爆炸都是标准口径，「点哪把都是它」）。
+        /// 爆炸半径（米）：按引爆武器解析爆炸参数（无爆炸数据的占位武器回落标准炸弹），
+        /// 与实弹结算共用 <see cref="ProjectileTriggerRules.ResolveExplosionParams"/> 和
+        /// <see cref="BattleAiRules.BlastRadiusWorld"/>，震屏/顿帧的衰减圈与真实命中圈自洽。
         /// </summary>
-        static float ExplosionRadiusWorld()
+        static float ExplosionRadiusWorld(WeaponId weapon)
         {
+            if (WeaponCatalog.TryGet(weapon, out WeaponStats stats))
+                return BattleAiRules.BlastRadiusWorld(stats);
             return LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(StandardBombRules.ExplosionSize));
         }
 
