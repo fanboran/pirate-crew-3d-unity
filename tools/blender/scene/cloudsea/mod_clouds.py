@@ -4,12 +4,10 @@
 【主题红线】只有云与自然物（云台/云瓣/云絮/云瀑/雨水洼），没有任何人造物。
 
 【口径】
-    · 布局真源 = cloudsea_common.PLATFORMS（7 座：中心/顶高/半宽）。台面 z **精确等于**
-      top_z，形状 = **站面外廓**（stand_surface：逻辑实心格 ⊕ 脚底外伸）——单位踩的是
-      2 m 格柱、脚底能伸到格角外 0.707 m，台面要整片盖住它，否则脚悬空；台面也只盖到
-      它为止，再往外就是缓圆 / 鼓瓣带，免得看着能站、踩上去掉下去。台缘（鼓瓣带）跟着
-      站面外廓走；除雨水洼（≤ +0.02 m）外不许有顶点探进站面外廓
-      （build() 末尾逐台自检，打印 TOPZ / TOPCLEAR / STANDFLAT）。
+    · 布局真源 = cloudsea_common.PLATFORMS（7 座：中心/顶高/半宽）。台面外廓与
+      half_x/half_y 对齐；顶面 z **精确等于** top_z（中央 80% 绝对平，到台缘只缓降
+      几厘米，可站立）；任一台外廓内，除雨水洼（≤ +0.02 m）外不许有顶点高出台面
+      （build() 末尾逐台自检，打印 TOPZ / TOPCLEAR）。
     · 云台 = 倒圆顶云腹胚（台缘外鼓成鼓瓣带，往下收成腹底）+ 台缘云瓣 6-10 个
       + 腹壁云瓣 + 台缘外分离云絮 2-4 个 + 腹底下垂云絮（主絮 3 团越往下越小、
       副絮 0-2 团，顺风偏移，最低离水面约半米）。
@@ -39,7 +37,6 @@ if _SCENE_DIR not in sys.path:
 
 import kit_common as K          # noqa: E402  Mesher 图元 + 材质/收工
 import cloudsea_common as H     # noqa: E402  PLATFORMS / WATERFALL 布局真源
-import stand_surface as SS      # noqa: E402  站面外廓（实心格 ⊕ 脚底外伸）
 
 TAU = math.pi * 2.0
 
@@ -54,14 +51,15 @@ WIND_XY = (0.92, -0.38)
 SLOT_ORDER = ("Cloud_White", "Cloud_Warm", "Cloud_Shade", "Cloud_Deep",
               "Cloud_Blue", "Cloud_Mist", "Cloud_Sea", "Cloud_SeaDeep", "Cloud_Water")
 
-#: 三角面预算（自检口径）：台缘上沿蓬松瓣与饱满云腹的合法开销。台面要贴着站面外廓的格角圆弧，
-#: 比原来的椭圆多一圈密排顶点；台缘外侧各环与云腹相应抽稀，净增有限。
-TRI_BUDGET = 26000
+#: 三角面预算（自检口径）：台缘上沿蓬松瓣与饱满云腹的合法开销
+TRI_BUDGET = 25000
 
 # ---------------------------------------------------------------------------
 # 各台建型参数（近景台加密）：胚体分段 / 台缘云瓣 / 腹壁云瓣 / 分离云絮 / 下垂云絮
 # ---------------------------------------------------------------------------
 
+_SEGS = {"Hero": 36, "North": 26, "West": 26, "East": 26, "South": 26,
+         "NW_Islet": 22, "SE_Islet": 22}
 _RIM = {"Hero": 10, "North": 9, "West": 9, "East": 9, "South": 9,
         "NW_Islet": 7, "SE_Islet": 7}
 _BELLY = {"Hero": 7, "North": 5, "West": 4, "East": 5, "South": 5,
@@ -84,209 +82,27 @@ _PUDDLES = [
 _SPILL_GAP = math.radians(30.0)
 
 # ---------------------------------------------------------------------------
-# 云台胚剖面
-#   顶心 → 站面外廓（绝对平）→ 缓圆 → 台缘 → 鼓瓣带 → 收到腹底
-#   每环 = (站面外廓的半径比例, 设计椭圆的半径比例, 相对深度 dz, 谐波鼓瓣幅度, 跟随站面外廓的权重)
-#   · 权重 1：这一环是站面外廓的等比缩放——台缘与鼓瓣带贴着台面长，台面鼓到哪、台缘跟到哪；
-#   · 权重 < 1：往设计椭圆（半宽 half_x / half_y）过渡——云腹的收形不随台面变。
+# 云台胚剖面（径向比例, 相对深度 dz, 谐波鼓瓣幅度）
+#   顶心 → 平带（0.80 内绝对平）→ 缓圆 → 台缘（≈hx/hy）→ 鼓瓣带 → 倒圆顶收到腹底
 # ---------------------------------------------------------------------------
 
-_RING = [
-    (1.043, 0.96, -0.006, 0.10, 1.00),   # 缓圆起点（几厘米）
-    (1.120, 1.03, -0.035, 0.35, 1.00),   # 台缘
-    (1.185, 1.09, -0.110, 1.00, 1.00),   # 鼓瓣带（顶缘外扩）
-    (1.152, 1.06, -0.200, 1.00, 1.00),
-    (1.120, 1.03, -0.300, 0.95, 0.75),
-    (1.043, 0.96, -0.410, 0.90, 0.50),
-    (0.935, 0.86, -0.530, 0.85, 0.25),
-    (0.783, 0.72, -0.650, 0.80, 0.00),
-    (0.609, 0.56, -0.770, 0.75, 0.00),
-    (0.413, 0.38, -0.875, 0.65, 0.00),
-    (0.196, 0.18, -0.955, 0.50, 0.00),
+_PROFILE = [
+    (0.00,  0.000, 0.00),   # 顶心
+    (0.45,  0.000, 0.00),
+    (0.92,  0.000, 0.00),   # 平带覆盖逻辑可站轮廓（16 边形半径 = half × 0.92）
+    (0.96, -0.006, 0.10),   # 缓圆起点（几厘米）
+    (1.03, -0.035, 0.35),   # 台缘（≈half_x/half_y）
+    (1.09, -0.110, 1.00),   # 鼓瓣带（顶缘外扩）
+    (1.06, -0.200, 1.00),
+    (1.03, -0.300, 0.95),
+    (0.96, -0.410, 0.90),
+    (0.86, -0.530, 0.85),
+    (0.72, -0.650, 0.80),
+    (0.56, -0.770, 0.75),
+    (0.38, -0.875, 0.65),
+    (0.18, -0.955, 0.50),
+    (0.00, -1.000, 0.00),   # 腹底心
 ]
-_RING_CREST = 2            # 鼓瓣带顶那一环：台缘件（瓣 / 絮 / 云瀑唇口）的摆放基准
-_FLAT_RING = -1            # 台面本身（站面外廓的内接多边形）
-_TOP_RINGS = ((24, 0.4), (48, 0.75))   # 台面内圈：(顶点数, 外廓半径比例)，由内向外
-
-#: 逐台的站面外廓（build() 开头按 PLATFORMS 填；台缘件与净空检查都查它）。
-_tops = {}
-
-
-def _ellipse_radius(hx, hy, angle):
-    """设计椭圆 (hx, hy) 在方位 angle 上的半径。"""
-    ca, sa = math.cos(angle), math.sin(angle)
-    return math.hypot(hx * ca, hy * sa)
-
-
-def _ray_polygon(points, angle):
-    """从原点沿方位 angle 的射线与多边形 points [(x, y), …] 的交点距离。"""
-    ca, sa = math.cos(angle), math.sin(angle)
-    best = None
-    n = len(points)
-    for i in range(n):
-        (ax, ay), (bx, by) = points[i], points[(i + 1) % n]
-        det = ca * (by - ay) - sa * (bx - ax)
-        if abs(det) < 1e-12:
-            continue
-        t = (ax * (by - ay) - ay * (bx - ax)) / det
-        u = (ax * sa - ay * ca) / det
-        if 0.0 <= u <= 1.0 and t > 0.0 and (best is None or t > best):
-            best = t                                   # 取最外面的交点（台心在环内）
-    if best is None or best <= 0.0:
-        raise ValueError("射线 (%.3f rad) 与台缘环不相交" % angle)
-    return best
-
-
-class _Top(object):
-    """一座云台的站面外廓，以及由它长出来的台体。
-
-    外廓 = 这座台的逻辑实心格 ⊕ 脚底外伸圆（stand_surface，与关卡资产同一份栅格语义）。
-    台面是外廓的内接多边形，方位角取自 stand_surface.outline_angles（格角圆弧处密、直边处疏）。
-    台缘各环 = 台面多边形沿逐顶点外法线**等距外推**（环带宽度处处一致；绕台心等比放大会在
-    外廓尖角处把环带挤成一条线，台面多边形的小削进量就被放大成一整档下降），
-    云腹各环回到设计椭圆（半宽 half_x / half_y）。
-    """
-
-    _SAMPLES = 72           # 半径表按这么多方位取样（邻台净空 / 腹壁云瓣用）
-
-    def __init__(self, ent):
-        name, cx, cy, top, hx, hy, depth = ent
-        self.name = name
-        self.hx, self.hy, self.top, self.depth = hx, hy, top, depth
-        self.cells = SS.solid_cells(cx, cy, hx, hy)
-        self.wx, self.wz = SS.ARENA_CX + cx, SS.ARENA_CZ + cy      # 云台中心（Unity 世界 XZ）
-        self.angles = SS.outline_angles(self.cells, self.wx, self.wz)
-        self._rays = {}                                             # 方位 → 外廓半径（二分求，按方位缓存）
-        self._polygons = {}                                         # 环号 → 顶点表
-        self._table = None                                          # 取样方位 → 各环半径
-        self._coarse = None
-        self.flat = [self.footprint(a) for a in self.angles]       # 台面各顶点离台心的距离
-        self.band = 0.17 * sum(self.flat) / len(self.flat)         # 鼓瓣带的基准宽度（平均外廓半径的 17%）
-
-    def footprint(self, angle):
-        key = round(angle % TAU, 9)
-        radius = self._rays.get(key)
-        if radius is None:
-            radius = self._rays[key] = SS.footprint_ray(self.wx, self.wz, self.cells, angle)
-        return radius
-
-    def flat_polygon(self):
-        """(台面多边形顶点 [(x, y)], 逐顶点的外推方向)（本地 Blender x/y）。
-
-        外推方向是斜接矢量：顶点沿它走 d 米，正好落在两条相邻边各自外移 d 米后的交点上——
-        外推出来的环才是台面多边形的**等距**折线（环带宽度处处 d）。台阶凹角处两条等距线
-        的交点伸进凹口，台缘环带因此把凹口填成浅涡，而不是留一个方口。
-        """
-        points, normals = [], []
-        n = len(self.angles)
-        for a, r in zip(self.angles, self.flat):
-            points.append((math.cos(a) * r, math.sin(a) * r))
-        for i in range(n):
-            (ax, ay), (bx, by), (cx_, cy_) = points[i - 1], points[i], points[(i + 1) % n]
-            n1 = (by - ay, ax - bx)                              # 逆时针多边形：右手侧朝外
-            n2 = (cy_ - by, bx - cx_)
-            u1 = (n1[0] / math.hypot(*n1), n1[1] / math.hypot(*n1))
-            u2 = (n2[0] / math.hypot(*n2), n2[1] / math.hypot(*n2))
-            cos_half = 1.0 + u1[0] * u2[0] + u1[1] * u2[1]      # = 2 cos²(转角/2)，尖到折回时趋近 0
-            if cos_half < 0.25:                                # 近乎折回的尖角：退回单位角平分线，不让斜接飞出去
-                vx, vy = u1[0] + u2[0], u1[1] + u2[1]
-                length = math.hypot(vx, vy)
-                normals.append((vx / length, vy / length))
-            else:
-                normals.append(((u1[0] + u2[0]) / cos_half, (u1[1] + u2[1]) / cos_half))
-        return points, normals
-
-    def ring_polygon(self, k):
-        """第 k 环（跟着站面外廓走的环）的顶点表 [(x, y)]（本地；不含鼓瓣与后倾）。"""
-        if k not in self._polygons:
-            points, normals = self.flat_polygon()
-            scale, _rad, dz, _amp, follow = _RING[k]
-            self._polygons[k] = [
-                self.clear_of_lower(k, (p[0] + n[0] * (scale - 1.0) / 0.185 * self.band,
-                                        p[1] + n[1] * (scale - 1.0) / 0.185 * self.band))
-                for p, n in zip(points, normals)]
-        return self._polygons[k]
-
-    def clear_of_lower(self, k, point):
-        """台缘顶点若伸进**更矮的**邻台的站面外廓、且这一环还没高过矮台上的单位头顶，就把它收回到
-        矮台站面外廓之外——高台不得悬在矮台站上方切进单位的头。环更高时不算（头顶外的悬挑）。
-        环多边形与加了鼓瓣的网格顶点各查一次（鼓瓣会把顶点往外推）。"""
-        z = self.top + _RING[k][2] * self.depth
-        others = [o for o in _tops.values()
-                  if o is not self and o.top < self.top and z < o.top + SS.UNIT_HEIGHT]
-        if not others:
-            return point
-        inside = lambda q: any(SS.in_footprint(q[0] + self.wx, q[1] + self.wz, o.cells) for o in others)
-        if not inside(point):
-            return point
-        lo, hi = 0.0, 1.0                                   # 沿台心方向缩回，二分找刚好在外面的位置
-        for _ in range(14):
-            mid = 0.5 * (lo + hi)
-            if inside((point[0] * mid, point[1] * mid)):
-                hi = mid
-            else:
-                lo = mid
-        return (point[0] * lo * 0.97, point[1] * lo * 0.97)
-
-    def ring(self, angle, k):
-        """第 k 环在方位 angle 上的半径（本地米；不含鼓瓣与后倾）。"""
-        _scale, rad, _dz, _amp, follow = _RING[k]
-        if follow <= 0.0:
-            return _ellipse_radius(self.hx, self.hy, angle) * rad
-        radius = _ray_polygon(self.ring_polygon(k), angle)
-        if follow >= 1.0:
-            return radius
-        return follow * radius + (1.0 - follow) * _ellipse_radius(self.hx, self.hy, angle) * rad
-
-    def radius(self, angle, frac):
-        """台体在方位 angle、相对深度 frac（0 = 台面，1 = 腹底）上的半径（各环之间线性）。"""
-        index = int(round((angle % TAU) / TAU * self._SAMPLES)) % self._SAMPLES
-        if self._table is None:
-            self._table = [[self.ring(a * TAU / self._SAMPLES, k) for k in range(len(_RING))]
-                           for a in range(self._SAMPLES)]
-        radii = [self.footprint(angle)] + self._table[index]
-        frac = max(0.0, min(1.0, frac))
-        depth0, radius0 = 0.0, radii[0]
-        for k, ring in enumerate(_RING):
-            depth1 = -ring[2]
-            if frac <= depth1:
-                t = (frac - depth0) / max(depth1 - depth0, 1e-9)
-                return radius0 + (radii[k + 1] - radius0) * t
-            depth0, radius0 = depth1, radii[k + 1]
-        t = (frac - depth0) / max(1.0 - depth0, 1e-9)
-        return radius0 * (1.0 - t)
-
-    def extent(self, frac):
-        """台体在相对深度 frac 上的外接半宽 (x, y)（邻台净空检查用；按 _SAMPLES 个方位取样）。"""
-        return (
-            max(abs(math.cos(a * TAU / self._SAMPLES)) * self.radius(a * TAU / self._SAMPLES, frac)
-                for a in range(self._SAMPLES)),
-            max(abs(math.sin(a * TAU / self._SAMPLES)) * self.radius(a * TAU / self._SAMPLES, frac)
-                for a in range(self._SAMPLES)))
-
-    def coarse_angles(self):
-        """云腹用的稀疏角度表：每 15° 取台面角度表里最接近的一个（首角同为 0°，升序）。"""
-        if self._coarse is None:
-            out, used = [], -1.0
-            for k in range(24):
-                target = k * TAU / 24.0
-                near = min(self.angles,
-                           key=lambda a: min((a - target) % TAU, (target - a) % TAU))
-                if near > used:
-                    out.append(near)
-                    used = near
-            self._coarse = out
-        return self._coarse
-
-
-def _ring_radius(ent, angle, k):
-    """台缘件（瓣 / 絮 / 云瀑）离台心的摆放半径。
-
-    设计值 = 设计椭圆在该方位的半径 × k。站面外廓比设计椭圆鼓出去的方位，改按鼓瓣带顶
-    同比外推——件骑在台缘外侧，不被台体埋掉，也不探进站面。
-    """
-    return max(_ellipse_radius(ent[4], ent[5], angle) * k,
-               _tops[ent[0]].ring(angle, _RING_CREST) * k / 1.09)
 
 
 def _h01(seed, idx, salt):
@@ -310,6 +126,20 @@ def _sgn(seed, idx, salt):
 def _ang_dist(a, b):
     d = (a - b) % TAU
     return min(d, TAU - d)
+
+
+def _profile_rad(frac):
+    """按相对深度 frac（0=台顶 →1=腹底）线性插值剖面半径（跳过零跨度的平带段）。"""
+    f = max(0.0, min(frac, 1.0))
+    n = len(_PROFILE)
+    for i in range(n - 1):
+        f0, f1 = -_PROFILE[i][1], -_PROFILE[i + 1][1]
+        if f1 - f0 <= 1e-9:
+            continue
+        if f <= f1 or i == n - 2:
+            t = min(1.0, max(0.0, (f - f0) / (f1 - f0)))
+            return _PROFILE[i][0] + (_PROFILE[i + 1][0] - _PROFILE[i][0]) * t
+    return 0.0
 
 
 def _depth(top, hx, hy):
@@ -354,41 +184,12 @@ def _puff(m, center, rx, ry, rz, seg, rings, mat="Cloud_White", rot=0.0):
     m.add(verts, faces, at=center, rz=rot, scale=(rx, ry, rz), mat=mat, smooth=True)
 
 
-def _stitch(faces, up, up_xy, lo, lo_xy):
-    """把顶点数不同的上下两环缝成三角带。
-
-    两环都从 0° 方向起、按环序同向绕一圈；沿两环的索引同向推进，每一步走较短的那条对角线。
-    不按方位角推进：外廓的台阶凹角处，相邻顶点绕台心的方位角会互换，按角度走会把带子缝叉。
-    """
-    n, m = len(up), len(lo)
-    i = j = 0
-    while i < n or j < m:
-        if i >= n:
-            faces.append((lo[j], lo[(j + 1) % m], up[0]))
-            j += 1
-        elif j >= m:
-            faces.append((lo[0], up[(i + 1) % n], up[i]))
-            i += 1
-        else:
-            du = up_xy[(i + 1) % n]
-            dl = lo_xy[(j + 1) % m]
-            if ((du[0] - lo_xy[j][0]) ** 2 + (du[1] - lo_xy[j][1]) ** 2
-                    <= (dl[0] - up_xy[i][0]) ** 2 + (dl[1] - up_xy[i][1]) ** 2):
-                faces.append((lo[j], up[(i + 1) % n], up[i]))
-                i += 1
-            else:
-                faces.append((lo[j], lo[(j + 1) % m], up[i]))
-                j += 1
-
-
-def _mound(m, seed, ent):
+def _mound(m, seed, cx, cy, top, hx, hy, depth, seg):
     """一座云台的倒圆顶胚（单封闭网格）。返回实测最高点 z（应精确 == top）。
 
-    台面绝对平（无抖动/无鼓瓣）、形状 = 站面外廓；鼓瓣谐波与径向抖动只作用在台缘以下；
+    顶面三圈绝对平（无抖动/无鼓瓣）；鼓瓣谐波与径向抖动只作用在台缘以下；
     腹部顺风向轻微后倾。
     """
-    nm, cx, cy, top, hx, hy, depth = ent
-    geom = _tops[nm]
     a1 = 0.050 + 0.025 * _h01(seed, 1, 21)
     a2 = 0.028 + 0.014 * _h01(seed, 2, 22)
     n1 = 4 + int(_h01(seed, 3, 23) * 2.99)
@@ -399,80 +200,38 @@ def _mound(m, seed, ent):
     la = math.atan2(WIND_XY[1], WIND_XY[0]) + 0.5 * _sgn(seed, 8, 28)
     lx, ly = lean * math.cos(la), lean * math.sin(la)
 
-    def bump_of(k, angle, j):
-        amp = 0.0 if k < 0 else _RING[k][3]
-        bump = 1.0 + amp * (a1 * math.cos(n1 * angle + p1) + a2 * math.cos(n2 * angle + p2))
-        if amp > 0.0:                                    # 台面不抖，顶面保平
-            bump *= 1.0 + 0.024 * _sgn(seed, k * 53 + j, 29)
-        return bump
-
-    # 各环顶点 (x, y)：台面 = 站面外廓的内接多边形（密，贴合格角圆弧），内里垫两圈等比缩小的
-    # 同形环——台面的暖白 / 冷白云斑逐面着色，顶心直接扇到外廓会把云斑拉成放射楔形；
-    # 台缘各环 = 台面多边形的等距外推、每三个取一个（环带宽、谐波鼓瓣低频，不需要那么密）；
-    # 云腹 = 稀疏的设计椭圆。
-    loops = []
-    for count, frac in _TOP_RINGS:
-        loops.append([(math.cos(a) * frac * geom.footprint(a),
-                       math.sin(a) * frac * geom.footprint(a), _FLAT_RING)
-                      for a in (k * TAU / count for k in range(count))])
-    loops.append([(math.cos(a) * geom.footprint(a), math.sin(a) * geom.footprint(a), _FLAT_RING)
-                  for a in geom.angles])
-    last_follow = max(k for k, ring in enumerate(_RING) if ring[4] > 0.0)
-    for k in range(last_follow + 1):
-        follow = _RING[k][4]
-        loop = []
-        ring = geom.ring_polygon(k)
-        for x, y in (ring if k == 0 else ring[0::3]):
-            # 紧贴台面的第一圈保持全密度：抽稀后的弦会在外廓尖角处削回台面边缘；
-            # 更外侧的环带宽、谐波鼓瓣低频，每三个取一个就够。
-            angle = math.atan2(y, x)
-            radius = math.hypot(x, y)
-            if follow < 1.0:                             # 往设计椭圆过渡
-                radius = follow * radius + (1.0 - follow) * _ellipse_radius(hx, hy, angle) * _RING[k][1]
-            loop.append((math.cos(angle) * radius, math.sin(angle) * radius, k))
-        loops.append(loop)
-    for k in range(last_follow + 1, len(_RING)):
-        loop = []
-        for a in geom.coarse_angles():
-            radius = geom.ring(a, k)
-            loop.append((math.cos(a) * radius, math.sin(a) * radius, k))
-        loops.append(loop)
-
-    verts = [(cx, cy, top)]                               # 顶心
-    rings, rings_xy = [], []
-    for loop in loops:
-        first = loop[0][2]
-        dz = 0.0 if first < 0 else _RING[first][2]
-        fn = -dz                                         # 相对深度 0..1
-        ring, xy = [], []
-        for j, (x, y, k) in enumerate(loop):
-            angle = math.atan2(y, x)
-            radius = math.hypot(x, y) * bump_of(k, angle, j)
-            px, py = math.cos(angle) * radius, math.sin(angle) * radius
-            if first >= 0 and _RING[first][4] > 0.0:
-                px, py = geom.clear_of_lower(first, (px, py))
-            xy.append((px, py))
+    verts, rings = [], []
+    for ri, (rad, dz, amp) in enumerate(_PROFILE):
+        fn = -dz                                            # 相对深度 0..1
+        if rad <= 1e-6:                                     # 极点（顶心/腹底）
+            rings.append([len(verts)])
+            verts.append((cx + lx * fn * fn, cy + ly * fn * fn, top + dz * depth))
+            continue
+        ring = []
+        for k in range(seg):
+            a = TAU * k / seg
+            bump = 1.0 + amp * (a1 * math.cos(n1 * a + p1) + a2 * math.cos(n2 * a + p2))
+            if amp > 0.0:                                   # 平带不抖，顶面保平
+                bump *= 1.0 + 0.024 * _sgn(seed, ri * 53 + k, 29)
             ring.append(len(verts))
-            verts.append((cx + lx * fn * fn + px, cy + ly * fn * fn + py, top + dz * depth))
+            verts.append((cx + lx * fn * fn + math.cos(a) * hx * rad * bump,
+                          cy + ly * fn * fn + math.sin(a) * hy * rad * bump,
+                          top + dz * depth))
         rings.append(ring)
-        rings_xy.append(xy)
-    rings.append([len(verts)])                           # 腹底心
-    verts.append((cx + lx, cy + ly, top - depth))
 
     faces = []
-    count = len(rings[0])
-    for k in range(count):                               # 顶心扇（+Z）
-        faces.append((0, rings[0][k], rings[0][(k + 1) % count]))
-    for b, (up, lo) in enumerate(zip(rings, rings[1:])):
-        if len(lo) == 1:                                 # 下极点扇（−Z）
-            for k in range(len(up)):
-                faces.append((lo[0], up[(k + 1) % len(up)], up[k]))
-        elif len(up) == len(lo):                         # 侧壁四边环（朝外；上下环顶点一一对应）
-            for k in range(len(up)):
-                j = (k + 1) % len(up)
+    for ri in range(len(rings) - 1):
+        up, lo = rings[ri], rings[ri + 1]
+        if len(up) == 1:                                    # 上极点扇（+Z）
+            for k in range(seg):
+                faces.append((up[0], lo[k], lo[(k + 1) % seg]))
+        elif len(lo) == 1:                                  # 下极点扇（−Z）
+            for k in range(seg):
+                faces.append((lo[0], up[(k + 1) % seg], up[k]))
+        else:                                               # 侧壁四边环（朝外）
+            for k in range(seg):
+                j = (k + 1) % seg
                 faces.append((lo[k], lo[j], up[j], up[k]))
-        else:                                            # 密环接稀环：缝三角带
-            _stitch(faces, up, rings_xy[b], lo, rings_xy[b + 1])
     m.add(verts, faces, mat="Cloud_White", smooth=True)
     return max(v[2] for v in verts)
 
@@ -540,15 +299,15 @@ def _catmull(pts, u):
 # 摆放：瓣 / 絮（逐槽位均匀分布，遇邻台让位）
 # ---------------------------------------------------------------------------
 
-def _body_extent(o, z):
-    """邻台 o 在高度 z 处的外接半宽 (x, y)：高于台面按台面外廓，低于腹底 None。"""
+def _body_k(o, z):
+    """邻台 o 在高度 z 处的外廓径向比例（含鼓瓣）：高于台面按台面外廓，低于腹底 None。"""
     top, depth = o[3], o[6]
     if z >= top:
-        return _tops[o[0]].extent(0.0)
+        return 1.10
     frac = (top - z) / depth
     if frac > 1.0:
         return None
-    return _tops[o[0]].extent(frac)
+    return _profile_rad(frac) * 1.10
 
 
 def _clear(self_name, px, py, z_lo, z_hi, r, plats, pad=0.30):
@@ -556,13 +315,13 @@ def _clear(self_name, px, py, z_lo, z_hi, r, plats, pad=0.30):
     for o in plats:
         if o[0] == self_name:
             continue
-        _nm, cx, cy, top, _hx, _hy, _d = o
+        _nm, cx, cy, top, hx, hy, _d = o
         for z in (z_lo, 0.5 * (z_lo + z_hi), z_hi):
-            half = _body_extent(o, z)
-            if half is None:
+            k = _body_k(o, z)
+            if k is None:
                 continue
             ext = (0.0 if z >= top else 0.9) + r + pad
-            ex, ey = half[0] * 1.10 + ext, half[1] * 1.10 + ext
+            ex, ey = hx * k + ext, hy * k + ext
             if ((px - cx) / ex) ** 2 + ((py - cy) / ey) ** 2 < 1.0:
                 return False
     return True
@@ -584,9 +343,8 @@ def _rim_lobes(m, seed, ent, plats, n_target, gap_az=None):
             rz = r * 0.72
             cz = top - rz - 0.08 - 0.12 * _h01(seed, j, 64) - (1.0 - shrink) * 0.6
             k = 1.06 + 0.34 * r / min(hx, hy)
-            d = _ring_radius(ent, a, k)
-            px = cx + math.cos(a) * d
-            py = cy + math.sin(a) * d
+            px = cx + math.cos(a) * hx * k
+            py = cy + math.sin(a) * hy * k
             if not _clear(nm, px, py, cz - rz, cz + rz, r, plats):
                 continue
             # 切向拉长：rot=a 后局部 y 沿台缘环向，云瓣读作被风吹开的层片而不是圆球。
@@ -599,8 +357,8 @@ def _rim_lobes(m, seed, ent, plats, n_target, gap_az=None):
 def _top_rim_lobes(m, seed, ent, plats, gap_az=None):
     """台缘上沿的蓬松云瓣：在台缘外侧立起一圈小云团，打破“平白盘 + 球串”的剪影。
 
-    瓣心压到 1.30× 台缘以外（站面外廓鼓出去的方位同比外推，见 _ring_radius），内缘留在
-    站面外廓之外——不挡站面；瓣顶可略高于台面，云台边缘因此有起伏的白边。
+    瓣心压到 1.30× 台缘以外，内缘恒在 1.05× 可站立外廓之外——不挡站面、不触发
+    越顶自检；瓣顶可略高于台面，云台边缘因此有起伏的白边。
     """
     nm, cx, cy, top, hx, hy, _depth_ = ent
     base_r = min(max(min(hx, hy) * 0.20, 0.30), 0.55)
@@ -613,9 +371,8 @@ def _top_rim_lobes(m, seed, ent, plats, gap_az=None):
         r = base_r * (0.75 + 0.45 * h)
         rz = r * (0.62 + 0.16 * h)
         k = 1.30 + 0.10 * _h01(seed, j, 80)
-        d = _ring_radius(ent, a, k)
-        px = cx + math.cos(a) * d
-        py = cy + math.sin(a) * d
+        px = cx + math.cos(a) * hx * k
+        py = cy + math.sin(a) * hy * k
         cz = top - 0.03 + rz * 0.5
         if not _clear(nm, px, py, cz - rz, cz + rz, r, plats):
             continue
@@ -635,14 +392,13 @@ def _belly_lobes(m, seed, ent, plats, n_target, gap_az=None):
         r = base_r * (0.80 + 0.40 * h)
         rz = r * 0.80
         zc = min(top - (0.36 + 0.30 * _h01(seed, j, 53)) * depth, top - 0.15 - rz)
-        frac = (top - zc) / depth
+        body = _profile_rad((top - zc) / depth)
         for off in (0.0, 0.30, -0.30):
             a = a_nom + off * TAU / n_target
             if gap_az is not None and _ang_dist(a, gap_az) < _SPILL_GAP:
                 continue
-            d = _tops[nm].radius(a, frac) + 0.22 * r
-            px = cx + math.cos(a) * d
-            py = cy + math.sin(a) * d
+            px = cx + math.cos(a) * (hx * body + 0.22 * r)
+            py = cy + math.sin(a) * (hy * body + 0.22 * r)
             if not _clear(nm, px, py, zc - rz, zc + rz, r, plats):
                 continue
             _puff(m, (px, py, zc), r, r * (0.85 + 0.25 * _h01(seed, j, 54)), rz, 10, 5)
@@ -667,9 +423,8 @@ def _puffs(m, seed, ent, plats, n_target, gap_az=None):
             a = a_nom + off * TAU / n_target
             if gap_az is not None and _ang_dist(a, gap_az) < _SPILL_GAP:
                 continue
-            d = max(_ellipse_radius(hx, hy, a) * 1.09, _tops[nm].ring(a, _RING_CREST)) + d_out
-            px = cx + math.cos(a) * d
-            py = cy + math.sin(a) * d
+            px = cx + math.cos(a) * (hx * 1.09 + d_out)
+            py = cy + math.sin(a) * (hy * 1.09 + d_out)
             if not _clear(nm, px, py, cz - rz, cz + rz, r, plats):
                 continue
             _puff(m, (px, py, cz), r, r * (0.85 + 0.25 * _h01(seed, j, 74)), rz, 10, 5)
@@ -731,8 +486,7 @@ def _waterfall(m, ent):
     ca, sa = math.cos(a0), math.sin(a0)
 
     def rim(k, z):
-        d = _ring_radius(ent, a0, k)
-        return (ecx + ca * d, ecy + sa * d, z)
+        return (ecx + ca * ehx * k, ecy + sa * ehy * k, z)
 
     c2 = rim(1.24, etop - 1.50)
     ctrl = [rim(1.04, etop - 0.30),                         # 唇口（压在台缘上）
@@ -927,64 +681,19 @@ def _merge(obj_a, obj_b, name):
 
 
 def _check_tops(objs, plats):
-    """越顶自检：站面外廓内（实心格 ⊕ 脚底外伸），从台面到单位头顶这一层，除雨水洼
-    （≤ +0.021 m）外不得有顶点——那会把脚埋进去。头顶再往上是邻台悬过来的云腹，不算。"""
+    """越顶自检：任一台外廓（×1.05）内，除雨水洼（≤ +0.021 m）外不得有顶点高出台面。"""
     bad_total = 0
-    for ent in plats:
-        nm, cx, cy, top, hx, hy, _d = ent
-        cells = _tops[nm].cells
-        near = max(_tops[nm].flat) + 0.05           # 离台心这么远以外不可能在站面外廓内
-        near2 = near * near
+    for (nm, cx, cy, top, hx, hy, _d) in plats:
+        ex, ey = hx * 1.05, hy * 1.05
         bad = 0
         for obj in objs:
             for v in obj.data.vertices:
                 x, y, z = v.co
-                if top + SS.TOP_TOLERANCE < z < top + SS.UNIT_HEIGHT \
-                        and (x - cx) ** 2 + (y - cy) ** 2 <= near2 \
-                        and SS.in_footprint(x + SS.ARENA_CX, y + SS.ARENA_CZ, cells):
+                if z > top + 0.021 and ((x - cx) / ex) ** 2 + ((y - cy) / ey) ** 2 <= 1.0:
                     bad += 1
         bad_total += bad
         print("TOPCLEAR %-9s 越顶顶点=%d %s" % (nm, bad, "OK" if bad == 0 else "违规!"),
               flush=True)
-    return bad_total
-
-
-def _check_stand(objs, plats):
-    """站面自检：每座台的脚底可达区（实心格 ⊕ 脚底外伸）逐点从单位头顶向下取最高面，
-    必须落在台面 ± 站面容差内，且处处有面。Unity 侧 StandSurfaceAudit 对导入后的网格做同一件事。"""
-    step, reach = 0.1, SS.FOOT_REACH
-    bad_total = 0
-    for ent in plats:
-        nm, cx, cy, top, hx, hy, _d = ent
-        cells = _tops[nm].cells
-        n = int(SS.CELL / step)
-        lowest, highest, miss = float("inf"), float("-inf"), 0
-        for x0, z0 in cells:
-            lx, lz = x0 - SS.ARENA_CX, z0 - SS.ARENA_CZ
-            for i in range(2 * n + 2):
-                px = lx - reach + i * step
-                for j in range(2 * n + 2):
-                    pz = lz - reach + j * step
-                    dx = max(lx - px, 0.0, px - (lx + SS.CELL))
-                    dz = max(lz - pz, 0.0, pz - (lz + SS.CELL))
-                    if dx * dx + dz * dz > reach * reach:
-                        continue
-                    z = None
-                    for obj in objs:
-                        hit, at, _normal, _index = obj.ray_cast(
-                            (px, pz, top + SS.UNIT_HEIGHT), (0.0, 0.0, -1.0))
-                        if hit and (z is None or at.z > z):
-                            z = at.z
-                    if z is None:
-                        miss += 1
-                        continue
-                    lowest, highest = min(lowest, z), max(highest, z)
-        ok = miss == 0 and lowest >= top - SS.TOP_TOLERANCE and highest <= top + SS.TOP_TOLERANCE
-        bad_total += 0 if ok else 1
-        print("STANDFLAT %-9s 最低=%+.3f 最高=%+.3f 无面点=%d %s"
-              % (nm, (lowest if lowest < float("inf") else float("nan")) - top,
-                 (highest if highest > float("-inf") else float("nan")) - top, miss,
-                 "OK" if ok else "违规!"), flush=True)
     return bad_total
 
 
@@ -993,9 +702,6 @@ def build():
     plats = [(nm, cx, cy, top, hx, hy, _depth(top, hx, hy))
              for (nm, cx, cy, top, hx, hy, _role) in H.PLATFORMS]
     by_name = {p[0]: p for p in plats}
-    _tops.clear()                                          # 站面外廓：台体 / 台缘件 / 自检都查它
-    for ent in plats:
-        _tops[ent[0]] = _Top(ent)
     east = by_name["East"]
     spill_az = math.atan2(H.WATERFALL[1][1] - east[2], H.WATERFALL[1][0] - east[1])
 
@@ -1007,7 +713,7 @@ def build():
         seed = 770123 + i * 97
         gap = spill_az if nm == "East" else None
         f0 = len(m_base.faces)
-        zmax = _mound(m_base, seed, ent)
+        zmax = _mound(m_base, seed, cx, cy, top, hx, hy, depth, _SEGS[nm])
         n_rim = _rim_lobes(m_base, seed + 1, ent, plats, _RIM[nm], gap)
         f_top = len(m_base.faces)
         n_top = _top_rim_lobes(m_base, seed + 5, ent, plats, gap)
@@ -1020,8 +726,8 @@ def build():
         for span in _wisps(m_base, seed + 4, ent, _WISPS[nm]):
             groups.append(("wisp",) + span)
         topz.append((nm, top, zmax))
-        print("PIECE %-9s cells=%d depth=%.2f rim=%d belly=%d puffs=%d tails=%d+%d"
-              % ((nm, len(_tops[nm].cells), depth, n_rim, n_bel, n_puf) + _WISPS[nm]), flush=True)
+        print("PIECE %-9s depth=%.2f rim=%d belly=%d puffs=%d tails=%d+%d"
+              % ((nm, depth, n_rim, n_bel, n_puf) + _WISPS[nm]), flush=True)
     for j, (pn, ox, oy, rx, ry) in enumerate(_PUDDLES):
         ent = by_name[pn]
         _puddle(m_pud, 880077 + j * 13, ent[1] + ox, ent[2] + oy, ent[3], rx, ry)
@@ -1046,7 +752,6 @@ def build():
         ok = "OK" if abs(zmax - top) < 1e-4 else "偏差!"
         print("TOPZ %-9s 期望=%.2f 实测=%.4f %s" % (nm, top, zmax, ok), flush=True)
     _check_tops([plats_obj, fall_obj], plats)
-    _check_stand([plats_obj, fall_obj], plats)
     total = sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
                 for o in (plats_obj, fall_obj))
     print("BUDGET Cloud_* 总三角面=%d（上限 %d）%s"
