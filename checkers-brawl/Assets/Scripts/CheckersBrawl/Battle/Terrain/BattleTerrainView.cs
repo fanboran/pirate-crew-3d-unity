@@ -115,13 +115,14 @@ namespace CheckersBrawl.Battle.Terrain
             if (height < 0.01f)
                 height = 0.01f;   // 防御：0 高度会让 PhysX 产生退化碰撞体
 
-            // 1 格 = LevelGeometry.SampleCellSize 米。
+            // 1 格 = LevelGeometry.SampleCellSize 米；顶面高度与逻辑高度场同一口径。
             float size = LevelGeometry.SampleCellSize;
+            float top = grid.CollisionTopWorldY(gx, gy);
             go.transform.localScale = new Vector3(size, height, size);
             Vector2 center = LevelGeometry.TileCenterWorld(gx, gy);
             go.transform.localPosition = new Vector3(
                 center.x,
-                LevelGeometry.GroundTopY + height * 0.5f,
+                top - height * 0.5f,
                 center.y);
         }
 

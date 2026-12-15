@@ -12,7 +12,8 @@ namespace CheckersBrawl.Battle.Levels
     /// 【唯一形态】资产里只有岛形轮廓（形状即数据）；采样高度数组由
     /// <see cref="TerrainShapeRasterizer"/> 现算（采样粒度 = <see cref="LevelGeometry.SampleCellSize"/> 米），
     /// 再按 <see cref="LevelGeometry.BlockWorldHeight"/> 米/块折回整数块表示。
-    /// 但两者产出的是同一个 <see cref="HeightfieldGrid"/> 列式形态，AI/站位/小地图共用一套查询。
+    /// 两者产出的是同一个 <see cref="HeightfieldGrid"/> 列式形态；资产高度为 0 的格是水/无地面，
+    /// 经地面掩码传入网格（不做碰撞柱、落水查询返回虚空哨兵），AI/站位/小地图/碰撞共用一套查询。
     ///
     /// 【坏数据怎么办】地形不自洽时返回 <see cref="HeightfieldGrid.Flat"/> 并把问题交给
     /// `LevelAssetValidator` 报红——运行时静默兜底、门禁吵闹，是这里的取舍
@@ -34,12 +35,16 @@ namespace CheckersBrawl.Battle.Levels
 
             List<float> heights = TerrainShapeRasterizer.ToHeights(payload.terrain, payload.sizeX, payload.sizeZ);
             var blocks = new int[heights.Count];
+            var groundMask = new bool[heights.Count];
             for (int i = 0; i < blocks.Length; i++)
+            {
                 blocks[i] = BlockCount(heights[i], blockHeight);
+                groundMask[i] = heights[i] > 0f;
+            }
 
             return new HeightfieldGrid(
                 LevelGeometry.CellCount(payload.sizeX), LevelGeometry.CellCount(payload.sizeZ),
-                blocks, blockHeight);
+                blocks, blockHeight, groundMask);
         }
 
         /// <summary>实心采样格数（校验器用）。</summary>
@@ -58,12 +63,15 @@ namespace CheckersBrawl.Battle.Levels
             return n;
         }
 
-        /// <summary>地面高度（米）→ 运行时整数块数（0 = 无地面）。</summary>
+        /// <summary>
+        /// 地面高度（米）→ 运行时整数块数（0 = 无地面）。任何正高度至少折成 1 块，
+        /// 避免碰撞层因零块跳过建柱而与可视地面脱节（量化偏差由对齐契约检查）。
+        /// </summary>
         static int BlockCount(float heightMeters, float blockWorldHeight)
         {
             if (heightMeters <= 0f || blockWorldHeight <= 0f)
                 return 0;
-            return Mathf.RoundToInt(heightMeters / blockWorldHeight);
+            return Mathf.Max(1, Mathf.RoundToInt(heightMeters / blockWorldHeight));
         }
     }
 }

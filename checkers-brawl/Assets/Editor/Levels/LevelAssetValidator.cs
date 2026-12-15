@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data;
 using CheckersBrawl.SceneArt;
 using UnityEditor;
@@ -114,6 +115,8 @@ namespace CheckersBrawl.EditorTools
                     LevelAssetYaml.WriteLevel(payload, name, LevelAssetYaml.GuidFor(LevelScriptPath)));
 
                 Collect(errors, warnings, path, LevelAssetRules.Problems(payload));
+                // 出生落地投影：运行时按 floor(x/cell) 取格定站面，格心必须在轮廓内且实心。
+                Collect(errors, warnings, path, TerrainAlignmentRules.SpawnProjectionProblems(payload));
 
                 if (catalog != null && !Contains(catalog.Levels, asset))
                     errors.Add(path + " 没有登记进 " + CatalogPath);
