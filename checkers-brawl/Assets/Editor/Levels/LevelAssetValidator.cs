@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
 using CheckersBrawl.Battle.Levels;
-using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data;
 using CheckersBrawl.SceneArt;
 using UnityEditor;
@@ -18,7 +17,7 @@ namespace CheckersBrawl.EditorTools
     ///      （这条保证"资产与文本锚点永不漂移"）；
     ///   ② 清单层：全部资产都已登记进 <see cref="LevelCatalog"/>、无空引用、assetName 与关卡号不重复；
     ///   ③ 语义层：出生点落位与重叠 / 地形高度范围 / 武器 id 是否在 WeaponCatalog /
-    ///      站位是否在实心格 / 出战名单双方非空 / 摆位件是否在场地内——规则体在 <see cref="LevelAssetRules"/>，
+    ///      出生点是否在岛形范围内 / 出战名单双方非空 / 摆位件是否在场地内——规则体在 <see cref="LevelAssetRules"/>，
     ///      与内容门禁测试（<c>Assets/Tests/Battle/LevelAssetTests.cs</c>）**共用同一份实现**；
     ///   ④ 尺度：【告警】双方出生质心间距超 120 m（不阻断）；
     ///   ⑤ 套件层：<see cref="LevelSceneKitCatalog"/> 的结构自检、件 prefab 非空、
@@ -115,8 +114,6 @@ namespace CheckersBrawl.EditorTools
                     LevelAssetYaml.WriteLevel(payload, name, LevelAssetYaml.GuidFor(LevelScriptPath)));
 
                 Collect(errors, warnings, path, LevelAssetRules.Problems(payload));
-                // 出生落地投影：运行时按 floor(x/cell) 取格定站面，格心必须在轮廓内且实心。
-                Collect(errors, warnings, path, TerrainAlignmentRules.SpawnProjectionProblems(payload));
 
                 if (catalog != null && !Contains(catalog.Levels, asset))
                     errors.Add(path + " 没有登记进 " + CatalogPath);

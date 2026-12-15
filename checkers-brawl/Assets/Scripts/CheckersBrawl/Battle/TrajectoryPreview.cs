@@ -199,9 +199,9 @@ namespace CheckersBrawl.Battle
         bool _sigBlocked;
         BallisticHitKind _sigHitKind;
         Color? _sigRingColorOverride;
-        HeightfieldGrid _sigTerrain;
+        ITerrainCollision _sigTerrain;
 
-        HeightfieldGrid _samplerTerrain;
+        ITerrainCollision _samplerTerrain;
         BattlePhysicsWorld _fallbackWorld;
 
         // 高可读像素珠配色（全不依赖白底冲淡，外圈统一 1 px 深墨衬底）
@@ -231,8 +231,8 @@ namespace CheckersBrawl.Battle
             EnsureVisuals();
         }
 
-        /// <summary>兼容简化入口：按默认炸弹半径与高度场刷新轨迹预览。</summary>
-        public void Show(Vector3 originWorld, Vector3 velocity, HeightfieldGrid terrain = null)
+        /// <summary>兼容简化入口：按默认炸弹半径与地形碰撞刷新轨迹预览。</summary>
+        public void Show(Vector3 originWorld, Vector3 velocity, ITerrainCollision terrain = null)
         {
             BattlePhysicsWorld world = ResolveFallbackWorld(terrain);
             Show(originWorld, velocity, new PreviewOptions
@@ -309,7 +309,7 @@ namespace CheckersBrawl.Battle
             _lastDrawLeadIn = options.DrawOriginLeadIn;
             _lastRingColorOverride = options.RingColorOverride;
 
-            HeightfieldGrid terrain = options.PhysicsWorld != null ? options.PhysicsWorld.Terrain : null;
+            ITerrainCollision terrain = options.PhysicsWorld != null ? options.PhysicsWorld.TerrainCollision : null;
             float unitNow = ScreenArtPixelWorldSize();
 
             bool dirty = !_hasSignature
@@ -477,11 +477,9 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 按地形取地表采样器；地形引用变化时才重建 delegate（战斗内每帧调用不分配）。
-        /// 水格由 <see cref="HeightfieldGrid.SurfaceWorldYAtWorld"/> 返回
-        /// <see cref="HeightfieldGrid.WaterVoidY"/>，预览据此表现落水。
+        /// 按地形取地表采样器；地形引用变化时才重建 fallback world。
         /// </summary>
-        BattlePhysicsWorld ResolveFallbackWorld(HeightfieldGrid terrain)
+        BattlePhysicsWorld ResolveFallbackWorld(ITerrainCollision terrain)
         {
             if (terrain == null)
                 return null;
@@ -489,11 +487,7 @@ namespace CheckersBrawl.Battle
             {
                 _samplerTerrain = terrain;
                 _fallbackWorld = _fallbackWorld ?? new BattlePhysicsWorld();
-                _fallbackWorld.Configure(
-                    terrain,
-                    LevelGeometry.WaterSurfaceY,
-                    terrain.WidthCells * LevelGeometry.SampleCellSize,
-                    terrain.DepthCells * LevelGeometry.SampleCellSize);
+                _fallbackWorld.Configure(terrain, LevelGeometry.WaterSurfaceY, 0f, 0f);
             }
             return _fallbackWorld;
         }
@@ -900,7 +894,7 @@ namespace CheckersBrawl.Battle
         // 落点贴地像素范围环（爆炸杀伤圈 / 跳跃着陆脚圈）
         // ------------------------------------------------------------------
 
-        void RebuildBlastRing(Vector3 impact, float radiusMeters, HeightfieldGrid terrain)
+        void RebuildBlastRing(Vector3 impact, float radiusMeters, ITerrainCollision terrain)
         {
             if (_blastRingMesh == null)
                 return;
@@ -967,15 +961,16 @@ namespace CheckersBrawl.Battle
             _blastRingMesh.SetTriangles(_triangles, 0, t, 0, true);
         }
 
-        static Vector3 SampleRingPoint(Vector3 impact, float radius, float angleRad, HeightfieldGrid terrain)
+        static Vector3 SampleRingPoint(Vector3 impact, float radius, float angleRad, ITerrainCollision terrain)
         {
             float wx = impact.x + Mathf.Cos(angleRad) * radius;
             float wz = impact.z + Mathf.Sin(angleRad) * radius;
             float wy = impact.y;
             if (terrain != null)
             {
-                float surf = terrain.SurfaceWorldYAtWorld(wx, wz);
-                if (surf > LevelGeometry.WaterSurfaceY && Mathf.Abs(surf - impact.y) <= 1.6f)
+                float fromY = Mathf.Max(terrain.MaxHeight, impact.y) + 5f;
+                if (terrain.SampleTopY(wx, wz, fromY, out float surf)
+                    && surf > LevelGeometry.WaterSurfaceY && Mathf.Abs(surf - impact.y) <= 1.6f)
                     wy = surf;
             }
             return new Vector3(wx, wy + ImpactMarkerLift, wz);

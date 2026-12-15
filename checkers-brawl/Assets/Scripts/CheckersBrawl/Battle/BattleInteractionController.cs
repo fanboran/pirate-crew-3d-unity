@@ -646,9 +646,10 @@ namespace CheckersBrawl.Battle
 
         float TerrainHeightAt(float x, float z)
         {
-            return battle != null && battle.Terrain != null
-                ? battle.Terrain.SurfaceWorldYAtWorld(x, z)
-                : 0f;
+            if (battle == null || battle.PhysicsWorld == null)
+                return 0f;
+            float surf = battle.PhysicsWorld.SampleSurfaceY(x, z, out _, out bool isVoid);
+            return isVoid ? 0f : surf;
         }
 
         void ClampToArena(ref Vector3 point)

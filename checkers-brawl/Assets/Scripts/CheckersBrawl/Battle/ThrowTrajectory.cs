@@ -48,9 +48,8 @@ namespace CheckersBrawl.Battle
         ///
         /// 【地表高度】（掉血未生效 ③a）默认 <paramref name="groundY"/> 是平地口径；
         /// 传入 <paramref name="groundSampler"/> 后每一步按世界 XZ 查**真实地表**，
-        /// 抬升岛面/云场/水格（<see cref="HeightfieldGrid.SurfaceWorldYAtWorld"/> 对水格
-        /// 返回 <see cref="HeightfieldGrid.WaterVoidY"/>）都能落到正确高度——预览落点不会
-        /// 与实弹（PhysX 真实地形碰撞）分叉。采样器作为参数注入，本方法仍是纯函数。
+        /// 抬升岛面/云场/水格都能落到正确高度——预览落点不会与实弹（PhysX 地形碰撞）分叉。
+        /// 采样器作为参数注入，本方法仍是纯函数。
         ///
         /// 步数上限 <paramref name="maxSteps"/> 兜底（默认
         /// <see cref="StandardThrowRules.PreviewMaxSteps"/> = 300 步 = 12 s）；

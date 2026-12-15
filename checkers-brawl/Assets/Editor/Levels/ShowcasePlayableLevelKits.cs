@@ -6,9 +6,9 @@ using UnityEngine;
 namespace CheckersBrawl.EditorTools
 {
     /// <summary>
-    /// 三张展示场的可玩套件登记。内容 prefab 由
-    /// <see cref="ShowcasePlayableLevelBuilder"/> 自动生成；本类只把「关卡号 + 件 id → prefab」
-    /// 登记进套件注册表，让运行时 <c>RuntimeSceneArt</c> 能实例化它们。
+    /// 三张展示场的可玩套件登记。内容 prefab 由展示场场景烘焙管线生成；
+    /// 本类只把「关卡号 + 件 id → prefab」登记进套件注册表，让运行时
+    /// <c>RuntimeSceneArt</c> 能实例化它们。
     /// </summary>
     [SceneKitBaker("gem_map", 2, new[] { 1 },
         modelPath: "Assets/Art/Models/SceneKit/GemMap.prefab",
@@ -53,7 +53,7 @@ namespace CheckersBrawl.EditorTools
             if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
             {
                 throw new InvalidOperationException("缺内容 prefab " + path
-                    + "（先跑 CheckersBrawl/关卡/生成展示场可玩关卡（自动））");
+                    + "（先重烘展示场场景件）");
             }
         }
     }

@@ -719,19 +719,11 @@ namespace CheckersBrawl.Battle
         {
             isWater = false;
             isVoid = false;
-            if (_physicsWorld == null || _physicsWorld.Terrain == null)
+            if (_physicsWorld == null || _physicsWorld.TerrainCollision == null)
                 return _center.y;
 
-            float surf = _physicsWorld.Terrain.SurfaceWorldYAtWorld(wx, wz);
-            if (surf <= HeightfieldGrid.WaterVoidY + 0.05f)
-            {
-                isWater = true;
-                isVoid = true;
-                return WaterY();
-            }
-            if (surf <= WaterY() + 0.02f)
-                isWater = true;
-            return surf;
+            float surf = _physicsWorld.SampleSurfaceY(wx, wz, out isWater, out isVoid);
+            return isVoid ? WaterY() : surf;
         }
 
         void OnDestroy()

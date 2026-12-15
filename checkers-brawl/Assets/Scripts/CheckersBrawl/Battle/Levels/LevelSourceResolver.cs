@@ -1,11 +1,10 @@
 using CheckersBrawl.Data;
-using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.Battle.Levels
 {
     /// <summary>
-    /// 本局关卡来源的**解析结果**：出战计划、地形栅格、水位、图幅全部已算好。
+    /// 本局关卡来源的**解析结果**：出战计划、水位、图幅全部已算好。
     /// 消费方（<c>BattleController</c>）只读这里的数据，不判断"这局是什么内容种类"——
     /// 关卡=唯一概念（创始人裁决），本局来源永远是某个关卡资产。
     /// </summary>
@@ -16,9 +15,6 @@ namespace CheckersBrawl.Battle.Levels
 
         /// <summary>出战计划（单位 / 格子尺寸 / 水位）。</summary>
         public readonly BattlePlan Plan;
-
-        /// <summary>逻辑高度场（AI / 站位 / 小地图共用）。</summary>
-        public readonly HeightfieldGrid Terrain;
 
         /// <summary>水面世界 Y（低于即落水，§4.4）。</summary>
         public readonly float WaterWorldY;
@@ -33,12 +29,11 @@ namespace CheckersBrawl.Battle.Levels
         public readonly string Notice;
 
         public LevelSource(
-            LevelAssetPayload asset, BattlePlan plan, HeightfieldGrid terrain, float waterWorldY,
+            LevelAssetPayload asset, BattlePlan plan, float waterWorldY,
             float spanX, float spanZ, string notice)
         {
             Asset = asset;
             Plan = plan;
-            Terrain = terrain;
             WaterWorldY = waterWorldY;
             SpanX = spanX;
             SpanZ = spanZ;
@@ -118,17 +113,15 @@ namespace CheckersBrawl.Battle.Levels
             return FromLevel(FallbackLevelNumber, fallback, notice);
         }
 
-        /// <summary>由关卡资产构出本局来源（出战计划 / 栅格 / 水位 / 图幅）。</summary>
+        /// <summary>由关卡资产构出本局来源（出战计划 / 水位 / 图幅）。</summary>
         public static LevelSource FromLevel(int levelNumber, LevelAssetPayload asset, string notice)
         {
             if (asset == null)
                 return null;
 
             BattlePlan plan = LevelGeometry.BuildBattlePlan(asset.ToLevelData());
-            HeightfieldGrid terrain = LevelRasterFromAsset.Build(asset);
-
             return new LevelSource(
-                asset, plan, terrain, plan.WaterWorldY,
+                asset, plan, plan.WaterWorldY,
                 plan.WorldWidth, plan.WorldDepth,
                 notice);
         }

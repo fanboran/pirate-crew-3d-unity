@@ -214,26 +214,24 @@ namespace CheckersBrawl.Battle.Tests
 
         /// <summary>
         /// 关卡（现存样板关）骨架：关卡号|资产名|显示名|尺幅（米）|waterWorldY
-        /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖高度场（实心格数/块高总和/加权摘要）‖烘焙件。
+        /// ‖编成（符号/队/世界 x/世界 z/luck）‖军火‖地图岛形（岛数/顶高总和/加权摘要）‖烘焙件。
         /// 数值出处：各关设计文档 docs/设计/关卡/NN-*.md。
         /// 现役关卡的关卡号按升序排列；**库里每一关都必须在表内**——新增关卡不登记签名即判红，
         /// 否则"冻结快照"会随新关加入而悄悄失去覆盖。
         ///
-        /// 【为什么高度场仍报"格/块"】资产的岛形地形按采样粒度栅格化后折回**米高度**，
-        /// 这里按 `blockWorldHeight` 折回运行时块数再算摘要——摘要以块数表达，
-        /// 地形有任何改动都会体现为摘要变化（不是靠人肉看米数对不对）。
+        /// 地图岛形摘要按岛数与顶面和表达，岛形数据有任何改动都会体现为摘要变化。
         /// </summary>
         static readonly string[] FrozenLevelSignatures =
         {
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
-            "1|cloud_walk|云端漫步|40x30|-0.4||units=redCrew/0/23/23.5/5;redCrew/0/25/23.5/5;redCrew/0/23/26.5/5;redCrewCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|raster=solid60/total603/digest87276|pieces=1/CloudField",
+            "1|cloud_walk|云端漫步|40x30|-0.4||units=redCrew/0/23/23.5/5;redCrew/0/25/23.5/5;redCrew/0/23/26.5/5;redCrewCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|terrain=7/35.5|pieces=1/CloudField",
             // L2 巨宝石金币岛：66×58 大岛，红蓝各 2 人交替布阵；地形为整块宝石台地。
-            "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redCrew/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redCrew/0/28.98172/31.53579/5|air=Dynamite:10|raster=solid957/total11089/digest5261860|pieces=1/gem_mapLevel",
+            "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redCrew/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redCrew/0/28.98172/31.53579/5|air=Dynamite:10|terrain=1/6|pieces=1/gem_mapLevel",
             // L3 机械标准件示范：52×26 平甲板展示场，红蓝各 2 人对角布阵。
-            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/43.5/15.89/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|raster=solid338/total338/digest57291|pieces=1/mech_demoLevel",
+            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/43.5/15.89/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
             // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
-            "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|raster=solid252/total252/digest31878|pieces=1/mech_animLevel",
+            "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_animLevel",
         };
 
         /// <summary>
@@ -317,13 +315,12 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
-        public void LevelSourceResolver_TerrainAndWaterComeFromSource()
+        public void LevelSourceResolver_PlanAndWaterComeFromSource()
         {
             LevelSource level = LevelSourceResolver.Resolve(1, 0);
-            Assert.That(level.Terrain, Is.Not.Null);
-            Assert.That(level.Terrain.BlocksAt(8, 6), Is.GreaterThan(0), "L1 首个出生点那一格必须是实心");
-            Assert.That(level.Terrain.WidthCells, Is.EqualTo(ShowcaseLevels.WidthCells));
-            Assert.That(level.Terrain.DepthCells, Is.EqualTo(ShowcaseLevels.DepthCells));
+            Assert.That(level.Plan, Is.Not.Null);
+            Assert.That(level.Plan.WidthCells, Is.EqualTo(ShowcaseLevels.WidthCells));
+            Assert.That(level.Plan.DepthCells, Is.EqualTo(ShowcaseLevels.DepthCells));
             Assert.That(level.WaterWorldY, Is.EqualTo(LevelGeometry.WaterSurfaceY));
         }
 
@@ -361,24 +358,14 @@ namespace CheckersBrawl.Battle.Tests
                   .Append(Number(u.x)).Append('/').Append(Number(u.z)).Append('/').Append(u.luck);
             }
 
-            // 岛形栅格化回米高度再折回运行时块数（÷ blockWorldHeight）：摘要以块数表达
-            // = 地形零漂移的证据（与冻结快照对账）。
-            int solid = 0, total = 0;
-            long digest = 0;
-            List<float> heights = TerrainShapeRasterizer.ToHeights(p.terrain, p.sizeX, p.sizeZ);
-            for (int i = 0; i < heights.Count; i++)
-            {
-                int blocks = (int)System.Math.Round(heights[i] / p.terrain.blockWorldHeight);
-                if (blocks > 0)
-                    solid++;
-                total += blocks;
-                digest = (digest + (long)blocks * ((i + 1) % 4294967291L)) % 4294967291L;
-            }
+            // 地形数据摘要：岛数量与逐岛顶高，供冻结快照对账（不再依赖已删除的栅格化高度场）。
+            int islandCount = p.terrain.islands != null ? p.terrain.islands.Count : 0;
+            float topSum = 0f;
+            for (int i = 0; i < islandCount; i++)
+                topSum += p.terrain.islands[i].topY;
 
             sb.Append("|air=").Append(Stacks(p.airdropPool))
-              .Append("|raster=solid").Append(solid)
-              .Append("/total").Append(total)
-              .Append("/digest").Append(digest)
+              .Append("|terrain=").Append(islandCount).Append('/').Append(Number(topSum))
               .Append("|pieces=");
 
             for (int i = 0; i < p.bakedPieces.Count; i++)
@@ -440,6 +427,31 @@ namespace CheckersBrawl.Battle.Tests
 
         static string LevelScriptGuid() =>
             LevelAssetYaml.GuidFor("Assets/Scripts/CheckersBrawl/Data/Levels/LevelDefinition.cs");
+
+        static bool PointInIsland(float x, float z, TerrainIsland island)
+        {
+            if (island.outline == null || !PointInPolygon(x, z, island.outline))
+                return false;
+            if (island.holes != null && island.holes.Count >= 6 && PointInPolygon(x, z, island.holes))
+                return false;
+            return true;
+        }
+
+        static bool PointInPolygon(float x, float z, List<float> ring)
+        {
+            bool inside = false;
+            int count = ring.Count / 2;
+            int j = count - 1;
+            for (int i = 0; i < count; i++)
+            {
+                float xi = ring[i * 2], zi = ring[i * 2 + 1];
+                float xj = ring[j * 2], zj = ring[j * 2 + 1];
+                if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi)
+                    inside = !inside;
+                j = i;
+            }
+            return inside;
+        }
 
         // ------------------------------------------------------------------
         // ④ 逐格高度（v4 类体素）：读写往返 / 缺席语义 / 校验器
@@ -598,9 +610,9 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(again.terrain.IsWellFormed, Is.True);
 
             // 洞内无地面、环带内实心（even-odd 判定吃扁平环）。
-            Assert.That(TerrainShapeRasterizer.PointInIsland(4f, 3f, again.terrain.islands[0]),
+            Assert.That(PointInIsland(4f, 3f, again.terrain.islands[0]),
                 Is.False, "洞内点不算岛内");
-            Assert.That(TerrainShapeRasterizer.PointInIsland(1f, 1f, again.terrain.islands[0]),
+            Assert.That(PointInIsland(1f, 1f, again.terrain.islands[0]),
                 Is.True, "环带点仍是岛内");
 
             // 资产 YAML 同样携带扁平洞（「资产 == golden JSON」门禁的载体侧）。

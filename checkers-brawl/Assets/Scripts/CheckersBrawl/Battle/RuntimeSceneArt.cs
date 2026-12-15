@@ -113,7 +113,7 @@ namespace CheckersBrawl.Battle
                     continue;
                 }
 
-                InstantiatePiece(prefab, placement);
+                InstantiatePiece(prefab, placement, levelNumber);
                 instantiated++;
             }
 
@@ -144,7 +144,7 @@ namespace CheckersBrawl.Battle
         // 烘焙件实例化
         // ------------------------------------------------------------------
 
-        void InstantiatePiece(GameObject prefab, in ShowcasePiecePlacement placement)
+        void InstantiatePiece(GameObject prefab, in ShowcasePiecePlacement placement, int levelNumber)
         {
             // 【yaw 与预制自带旋转复合，不许替换】Instantiate 的显式旋转重载会**覆盖**预制根节点
             // 自带的旋转——Blender 总装 FBX 件的根上挂着轴向约定转换（+90°X，Blender Z-up→
@@ -156,6 +156,7 @@ namespace CheckersBrawl.Battle
             GameObject instance = Instantiate(prefab, placement.Position, rotation, Root);
             instance.name = placement.InstanceName;
             SetLayerRecursively(instance, BattleLayers.MinimapWorld);
+            Terrain.TerrainSurfaceRules.EnsureColliders(instance, levelNumber);
             _instances.Add(instance);
         }
 

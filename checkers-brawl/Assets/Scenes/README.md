@@ -126,7 +126,7 @@ P="F:/VSCode/pirate-crew-3d-unity/checkers-brawl"
 `Main Camera` / `Directional Light` / `GlobalVolume` / `EventSystem` /
 `BattleCanvas`(HUD 全树，含 `BattleHud`、`BattleMinimap`) /
 `BattleController` / `TurnManager` / `BattleInteraction` / `BattleCameraDriver` / `TrajectoryPreview` /
-`Team0_Red` / `Team1_Blue` / `Terrain`(BattleTerrainView) /
+`Team0_Red` / `Team1_Blue` /
 `SceneArt`(+ 子 `Ambient`：RuntimeSceneArt + AmbientDirector)。
 
 ### (b) 按关卡参数摆放的几何（1 个根）
@@ -139,7 +139,7 @@ P="F:/VSCode/pirate-crew-3d-unity/checkers-brawl"
 
 | 容器 | 生成者与时机 |
 | --- | --- |
-| `Terrain` | `BattleController` 建关卡源时调 `BattleTerrainView.RenderCollidersOnly`：按逻辑高度场给每个实心采样格建一个隐形碰撞块，只做物理地面，不渲染 |
+| `SceneArt` 下平台网格 | 运行时 `RuntimeSceneArt` 实例化关卡陈设后，`TerrainSurfaceRules.EnsureColliders` 给可站面网格挂子物体 `TerrainCollider`（MeshCollider，`Terrain` 层），物理几何直接等于平台模型 |
 | `SceneArt` | 开局 `BattleController.RebuildSceneArt` → `RuntimeSceneArt.RebuildFor(关卡号)`：按关卡资产的摆位表取 pieceId，经套件清单（`LevelSceneKitCatalog`）查到 prefab 实例化 |
 | `Team0_Red` / `Team1_Blue` | `BattleController.SpawnTeams` 按关卡出生表实例化单位 |
 | `BattleController` 下 | 弹体在发射时实例化 |

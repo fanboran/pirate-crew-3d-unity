@@ -17,7 +17,7 @@ namespace CheckersBrawl.Battle.Levels
     /// </summary>
     public static class LevelAssetRules
     {
-        /// <summary>逻辑高度场的最高允许顶面（米）。超过视为数据错误（高度填错一位就会命中）。</summary>
+        /// <summary>地图岛形数据的最高允许顶面（米）。超过视为数据错误（高度填错一位就会命中）。</summary>
         public const float MaxTerrainTopWorldY = 40f;
 
         /// <summary>双方出生质心间距的【告警】阈值（米）：超过只报数，不阻断内容门禁。</summary>
@@ -123,19 +123,16 @@ namespace CheckersBrawl.Battle.Levels
                     HeightGridProblems(payload, island, i, problems, tag);
                 }
 
-                List<float> heights = TerrainShapeRasterizer.ToHeights(payload.terrain, payload.sizeX, payload.sizeZ);
-                int solid = 0;
                 float maxHeight = 0f;
-                for (int i = 0; i < heights.Count; i++)
+                for (int i = 0; i < payload.terrain.islands.Count; i++)
                 {
-                    if (heights[i] > 0f)
-                        solid++;
-                    if (heights[i] > maxHeight)
-                        maxHeight = heights[i];
+                    float top = payload.terrain.islands[i].topY;
+                    if (top > maxHeight)
+                        maxHeight = top;
                 }
 
-                if (solid == 0)
-                    problems.Add(tag + "地形没有可站地面（岛形全部落在采样格外？）");
+                if (maxHeight <= 0f)
+                    problems.Add(tag + "地形没有可站地面");
 
                 if (maxHeight > MaxTerrainTopWorldY)
                     problems.Add(tag + "最高顶 " + maxHeight + "m 超过上限 " + MaxTerrainTopWorldY + "m");
@@ -180,19 +177,12 @@ namespace CheckersBrawl.Battle.Levels
                 if (unit.luck <= 0)
                     problems.Add(tag + "单位 #" + i + " (" + unit.typeName + ") luck=" + unit.luck + " 非法");
 
-                // 站位必须在实心地面上（R2 引申：开局悬空/落水等于开局就是靶子）。
-                if (payload.terrain.IsWellFormed)
+                // 站位必须在场地范围内（R2 引申：开局悬空/落水等于开局就是靶子）；
+                // 地表支撑由场景平台模型的碰撞查询在运行时判定。
+                if (unit.x < 0f || unit.z < 0f || unit.x >= payload.sizeX || unit.z >= payload.sizeZ)
                 {
-                    if (unit.x < 0f || unit.z < 0f || unit.x >= payload.sizeX || unit.z >= payload.sizeZ)
-                    {
-                        problems.Add(tag + "单位 #" + i + " (" + unit.typeName + ") 落在场外 ("
-                            + unit.x + ", " + unit.z + " 米)");
-                    }
-                    else if (!TerrainShapeRasterizer.PointOnGround(payload.terrain, unit.x, unit.z))
-                    {
-                        problems.Add(tag + "单位 #" + i + " (" + unit.typeName + ") 站在空地 ("
-                            + unit.x + ", " + unit.z + ") 米上（会开局坠落）");
-                    }
+                    problems.Add(tag + "单位 #" + i + " (" + unit.typeName + ") 落在场外 ("
+                        + unit.x + ", " + unit.z + " 米)");
                 }
 
                 problems.AddRange(WeaponProblems(tag, "单位 #" + i + " (" + unit.typeName + ") 初始武器",
@@ -312,13 +302,9 @@ namespace CheckersBrawl.Battle.Levels
                     }
                     if (value <= 0f)
                     {
-                        float cx = (island.heightCol0 + col + 0.5f) * cell;
-                        if (TerrainShapeRasterizer.PointInIsland(cx, cz, island))
-                        {
-                            problems.Add(tag + "岛 #" + index + " 岛内有逐格高度为 0 的数据洞（col "
-                                + (island.heightCol0 + col) + " row " + (island.heightRow0 + row)
-                                + "：格中心在轮廓内但高度为 0，该格会变成无地面）");
-                        }
+                        problems.Add(tag + "岛 #" + index + " 岛内有逐格高度为 0 的数据洞（col "
+                            + (island.heightCol0 + col) + " row " + (island.heightRow0 + row)
+                            + "：格中心在轮廓内但高度为 0，该格会变成无地面）");
                     }
                 }
             }

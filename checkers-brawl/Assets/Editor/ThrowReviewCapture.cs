@@ -374,10 +374,11 @@ namespace CheckersBrawl.EditorTools
                 {
                     Vector3 dir = Quaternion.Euler(0f, deg, 0f) * baseDir;
                     Vector3 probe = actor.transform.position + dir * d;
-                    float sy = battle.Terrain != null
-                        ? battle.Terrain.SurfaceWorldYAtWorld(probe.x, probe.z)
-                        : LevelGeometry.GroundTopY;
-                    if (sy <= LevelGeometry.WaterSurfaceY + 0.4f)
+                    float sy = LevelGeometry.GroundTopY;
+                    bool isVoid = false;
+                    if (battle.PhysicsWorld != null)
+                        sy = battle.PhysicsWorld.SampleSurfaceY(probe.x, probe.z, out _, out isVoid);
+                    if (isVoid || sy <= LevelGeometry.WaterSurfaceY + 0.4f)
                         continue;
 
                     Vector3 groundTarget = new Vector3(probe.x, sy, probe.z);

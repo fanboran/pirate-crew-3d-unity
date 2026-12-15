@@ -249,7 +249,8 @@ namespace CheckersBrawl.Battle.Tests
         {
             // AI 规划与预览/实弹共用 BallisticAimRules + BattlePhysicsWorld：同一世界下模拟落点一致且满足安全距离。
             var world = new BattlePhysicsWorld();
-            world.Configure(HeightfieldGrid.Flat(20, 20), LevelGeometry.WaterSurfaceY, 40f, 40f);
+            world.Configure(new FlatPlaneTerrain(LevelGeometry.GroundTopY),
+                LevelGeometry.WaterSurfaceY, 40f, 40f);
 
             Vector3 shooterPivot = new Vector3(5f, 0f, 5f);
             const int shooterCrewId = 1;

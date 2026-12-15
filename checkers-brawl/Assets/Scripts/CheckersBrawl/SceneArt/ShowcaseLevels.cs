@@ -3,7 +3,6 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Data;
 using UnityEngine;
-using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data.Levels;
 
 namespace CheckersBrawl.SceneArt
@@ -45,14 +44,13 @@ namespace CheckersBrawl.SceneArt
     }
 
     /// <summary>关卡数据层的**读口**（数据本身在关卡资产里，不在代码里）：编成 / luck / 武器池 /
-    /// 逻辑高度场 / 烘焙件摆位全部来自 <see cref="LevelDefinition"/> 资产（`Assets/Data/Levels/*.asset`，
+    /// 地图岛形 / 烘焙件摆位全部来自 <see cref="LevelDefinition"/> 资产（`Assets/Data/Levels/*.asset`，
     /// 文本锚点 = `_golden/*.json`）。改数据请改 golden JSON 再跑迁移器，见
     /// <c>docs/技术/架构/关卡数据资产.md</c>；各关的设计依据在 `docs/设计/关卡/` 的各关文档。
     ///
-    /// 【架构口径】高度场是**不可见的逻辑地形**，只承担两件玩家看不见的事：
-    ///   1) 单位站位高度——<c>BattleController.SpawnTeams</c> 用 <c>HeightfieldGrid.SurfaceWorldY</c>；
-    ///   2) AI 落点评估——<c>AiTerrain</c> 按采样格判实心/落水。
-    /// 渲染层由套件 prefab 按摆位表实例化（RuntimeSceneArt），与逻辑层共用同一份高度场资产对齐。
+    /// 【架构口径】战斗碰撞、射线、预览落点与站位高度全部来自运行时加载的平台模型
+    /// （<c>RuntimeSceneArt</c> 按摆位表实例化后由 <c>TerrainSurfaceRules</c> 挂 MeshCollider 代理），
+    /// 地图资产里的岛形只作布局/校验参考。
     ///
     /// 【尺度】数值全米：块高 0.5 m、水面 y = −0.4 m；运行时地形按 2 m 采样
     /// （<see cref="LevelGeometry.SampleCellSize"/>，只是数据粒度）。
@@ -74,16 +72,6 @@ namespace CheckersBrawl.SceneArt
             if (!LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload))
                 return null;
             return payload.ToLevelData();
-        }
-
-        /// <summary>
-        /// 样板关的逻辑地形（唯一栅格语义；读资产里的高度场）。
-        /// 资产栅格不自洽时返回全平网格——由内容门禁把坏数据拦在构建期。
-        /// </summary>
-        public static HeightfieldGrid BuildLogicGrid(int levelNumber)
-        {
-            LevelAssetLibrary.TryGetLevel(levelNumber, out LevelAssetPayload payload);
-            return LevelRasterFromAsset.Build(payload);
         }
 
         /// <summary>

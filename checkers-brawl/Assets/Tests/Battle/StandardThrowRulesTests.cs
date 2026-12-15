@@ -296,16 +296,17 @@ namespace CheckersBrawl.Battle.Tests
             Vector3 v0 = StandardThrowRules.LaunchVelocity(p);
             var buffer = new Vector3[StandardThrowRules.PreviewMaxSteps];
 
+            float waterVoidY = LevelGeometry.WaterSurfaceY - LevelGeometry.SampleCellSize * 0.5f;
             bool landed = ThrowTrajectory.TryPredictUntilImpact(
                 origin, v0, StandardThrowRules.LaunchGravityY,
                 buffer, out _, out Vector3 impact,
                 groundSampler: (x, z) =>
-                    z >= 20f ? HeightfieldGrid.WaterVoidY : LevelGeometry.GroundTopY);
+                    z >= 20f ? waterVoidY : LevelGeometry.GroundTopY);
 
             Assert.IsTrue(landed, "落水格同样应在兜底步数内终止");
             Assert.Greater(impact.z, 20f, "应飞入水格后才落水");
-            Assert.AreEqual(HeightfieldGrid.WaterVoidY, impact.y, 1e-3f,
-                "水格落点应取 WaterVoidY 哨兵");
+            Assert.AreEqual(waterVoidY, impact.y, 1e-3f,
+                "水格落点应取水面以下哨兵");
             Assert.Less(impact.y, LevelGeometry.WaterSurfaceY, "落点应判为落水（低于水面）");
         }
 

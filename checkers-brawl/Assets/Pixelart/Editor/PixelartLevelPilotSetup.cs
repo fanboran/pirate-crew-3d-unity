@@ -10,6 +10,7 @@ using UnityEngine;
 using CheckersBrawl.EditorTools.BuildSystem;
 using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data.Levels;
+// Terrain 命名空间保留给 TerrainSurfaceRules（平台碰撞代理）。
 
 namespace CheckersBrawl.EditorTools
 {
@@ -28,8 +29,8 @@ namespace CheckersBrawl.EditorTools
     ///   <item>烘焙陈设（云场等件）：摆位读关卡资产的摆位表
     ///         （<see cref="ShowcaseLevels.BakedPlacements"/>），与主战斗场景 <c>RuntimeSceneArt</c>
     ///         读的是同一张表；</item>
-    ///   <item>单位：格坐标与阵营读关卡资产的出生表（`units`），站位高度用逻辑高度场的
-    ///         <c>SurfaceWorldY</c>（与 <c>BattleTerrainView</c> 同一口径）；</item>
+    ///   <item>单位：格坐标与阵营读关卡资产的出生表（`units`），站位高度由平台模型
+    ///         碰撞射线查询得到；</item>
     ///   <item>镜头口径在 <see cref="PixelartLevelScene"/>（本文件不写任何机位数字）。</item>
     /// </list>
     ///
@@ -104,11 +105,10 @@ namespace CheckersBrawl.EditorTools
                 return false;
             }
 
-            HeightfieldGrid grid = LevelRasterFromAsset.Build(payload);
             List<ShowcasePiecePlacement> placements = ShowcaseLevels.BakedPlacements(level);
             Debug.Log(LogTag + " 关卡 " + level + "「" + payload.displayName + "」："
-                + payload.sizeX + "m × " + payload.sizeZ + "m、块高 " + grid.BlockWorldHeight
-                + "、出生 " + payload.units.Count + " 人、烘焙件 " + placements.Count + " 件；"
+                + payload.sizeX + "m × " + payload.sizeZ + "m、出生 " + payload.units.Count
+                + " 人、烘焙件 " + placements.Count + " 件；"
                 + "构图中心 " + view.Target.ToString("0.##") + "（" + view.SceneName + "）。");
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -170,27 +170,30 @@ namespace CheckersBrawl.EditorTools
                 instance.transform.rotation = Quaternion.Euler(0f, placement.YawDegrees, 0f);
 
                 PixelartStageKit.SwapMaterials(instance, materialMap, LogTag, deriveMissing: false);
+                TerrainSurfaceRules.EnsureColliders(instance, level);
 
                 if (content == null)
                     content = instance;
             }
 
-            // ---------------- 单位（关卡出生表 + 逻辑高度场）----------------
+            Physics.SyncTransforms();
+
+            // ---------------- 单位（关卡出生表 + 实际平台模型支撑面）----------------
             int placed = 0;
             for (int i = 0; i < payload.units.Count; i++)
             {
                 LevelUnit unit = payload.units[i];
-                int cellX = LevelGeometry.WorldToTileIndex(unit.x);
-                int cellZ = LevelGeometry.WorldToTileIndex(unit.z);
-                int blocks = grid.BlocksAt(cellX, cellZ);
-                if (blocks <= 0)
+                bool hitGround = Physics.Raycast(
+                    new Vector3(unit.x, 60f, unit.z), Vector3.down, out RaycastHit groundHit,
+                    200f, BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore);
+                if (!hitGround)
                 {
-                    Debug.LogError(LogTag + " 出生点 (" + unit.x + "m," + unit.z + "m) 是空格"
-                        + "（" + unit.typeName + "）——高度场里没有可站的面，角色会悬在空中。");
+                    Debug.LogError(LogTag + " 出生点 (" + unit.x + "m," + unit.z + "m) 下方打不到平台表面"
+                        + "（" + unit.typeName + "）——角色会悬在空中。");
                     continue;
                 }
 
-                float feetY = grid.SurfaceWorldY(cellX, cellZ);
+                float feetY = groundHit.point.y;
                 var feet = new Vector3(unit.x, feetY, unit.z);
 
                 // 朝向场地心（"对峙"读法；两件式造型本身回转对称，这一项只影响姿态语义）。
@@ -240,7 +243,7 @@ namespace CheckersBrawl.EditorTools
             PixelartStageKit.AttachDebugOrbit(camGo, target);
 
             AssertFraming(view, payload, content, root.transform);
-            AssertCrewsStandOnGround(view, payload, grid, root.transform);
+            AssertCrewsStandOnGround(view, payload, root.transform);
             // 材质口径收口：场景里所有物体材质统一走本路径的物体 shader
             // （细节见 PixelartStageKit 类头）。
             PixelartStageKit.AssertObjectShaderOnly(root, LogTag);
@@ -339,58 +342,24 @@ namespace CheckersBrawl.EditorTools
         }
 
         /// <summary>
-        /// 站位不变式：每个出生点在**可见几何**上真的踩得到东西。
-        ///
-        /// 【为什么用射线查而不是只查高度场】高度场是逻辑栅格，场地是另一份几何（云场/岛壳各由
-        /// 不同管线产出）。"逻辑上实心、可见几何上没有那一块"出图后的表现是"角色悬空站在场地外"，
-        /// 很容易被当成渲染问题查半天；这里直接对碰撞体打一条向下的射线验一遍。
-        ///
-        /// 【Δy 报警不是装饰】高度场给的高度与几何面不一致时，角色会悬空或陷进去——
-        /// 那是**关卡数据问题**，该报出来而不是悄悄贴到几何上。
-        /// 全 miss 则更像"编辑器批处理下物理查询不可用"，与"几何对不上"分开报。
+        /// 站位不变式：每个出生点在实际平台模型的碰撞代理上真的踩得到东西。
+        /// 地表高度直接取自模型表面射线。
         /// </summary>
         static void AssertCrewsStandOnGround(PixelartLevelScene.View view, LevelAssetPayload payload,
-            HeightfieldGrid grid, Transform sceneRoot)
+            Transform sceneRoot)
         {
-            // 【先看这一关的内容有没有碰撞体】云场件每朵云带双 BoxCollider（可查），
-            // 纯渲染壳（如合并网格）没有任何碰撞体（碰撞由逻辑高度场/隐形方块负责）。
-            // 没有碰撞体时射线必然全 miss——那是"本件查不了"，不是"内容有问题"，
-            // 混在一起报会把一次查询能力的限制伪装成内容缺陷（上一轮就这么误报过一关）。
-            int colliders = sceneRoot.GetComponentsInChildren<Collider>(true).Length;
-            if (colliders == 0)
-            {
-                Debug.Log(LogTag + " 关卡 " + view.LevelNumber + " 的场地件不含碰撞体（纯渲染壳）——"
-                    + "站位只能用逻辑高度场核对，射线查支撑面这一项本关跳过。");
-                return;
-            }
-
             Physics.SyncTransforms();
 
             int supported = 0;
             int unsupported = 0;
-            float worst = 0f;
             for (int i = 0; i < payload.units.Count; i++)
             {
                 LevelUnit unit = payload.units[i];
-                int cellX = LevelGeometry.WorldToTileIndex(unit.x);
-                int cellZ = LevelGeometry.WorldToTileIndex(unit.z);
-                float feetY = grid.SurfaceWorldY(cellX, cellZ);
-                var origin = new Vector3(unit.x, feetY + 0.5f, unit.z);
-
-                RaycastHit hit;
-                if (Physics.Raycast(origin, Vector3.down, out hit, 2f))
+                var origin = new Vector3(unit.x, 60f, unit.z);
+                if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 200f,
+                        BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore))
                 {
                     supported++;
-                    float delta = hit.point.y - feetY;
-                    worst = Mathf.Max(worst, Mathf.Abs(delta));
-                    if (Mathf.Abs(delta) > 0.35f)
-                    {
-                        Debug.LogWarning(LogTag + " 关卡 " + view.LevelNumber + " 出生点 ("
-                            + unit.x + "m," + unit.z + "m) 的场地表面在 y="
-                            + hit.point.y.ToString("0.###") + "，而逻辑高度场给的是 y="
-                            + feetY.ToString("0.###") + "（差 " + delta.ToString("0.###") + "m）——"
-                            + "角色会悬空或陷进去；这是**关卡数据与几何的偏差**，不是渲染问题。");
-                    }
                 }
                 else
                 {
@@ -403,12 +372,12 @@ namespace CheckersBrawl.EditorTools
             if (supported == 0)
             {
                 Debug.LogError(LogTag + " 关卡 " + view.LevelNumber + " 的所有向下射线都没打到东西——"
-                    + "这更像「编辑器批处理下物理查询不可用」而不是内容缺陷（几何问题一般是零散几处）。");
+                    + "检查平台模型的 MeshCollider 代理是否生成。");
             }
             else
             {
                 Debug.Log(LogTag + " 关卡 " + view.LevelNumber + " 站位不变式：" + supported + "/"
-                    + payload.units.Count + " 个出生点打到支撑面，最大偏差 " + worst.ToString("0.###") + "m"
+                    + payload.units.Count + " 个出生点打到支撑面"
                     + (unsupported > 0 ? "，" + unsupported + " 个没打到（见上面逐条告警）" : "") + "。");
             }
         }

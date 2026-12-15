@@ -8,6 +8,12 @@ namespace CheckersBrawl.Battle
     /// </summary>
     public static class BattleLayers
     {
+        /// <summary>地形碰撞代理层（8）：平台模型生成的 MeshCollider，供战斗物理查询使用。</summary>
+        public const int Terrain = 8;
+
+        /// <summary>地形碰撞代理层掩码。</summary>
+        public const int TerrainMask = 1 << Terrain;
+
         /// <summary>小地图可见的关卡陈设层（30）。</summary>
         public const int MinimapWorld = 30;
     }

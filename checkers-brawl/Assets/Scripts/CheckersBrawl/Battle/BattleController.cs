@@ -58,10 +58,6 @@ namespace CheckersBrawl.Battle
         [Tooltip("八枚金币的大号金币 Prefab；为空时回落 projectilePrefab / 图元兜底。")]
         [SerializeField] GameObject piecesOfEightPrefab;
 
-        [Header("瓦片地形（可选；为空时竞技场保持平坦地面）")]
-        [Tooltip("地形视图；由 BattleSceneSetup 装配。为空时地形系统仍会建网格（供 AI 查询），但不渲染碰撞块。")]
-        [SerializeField] BattleTerrainView terrainView;
-
         [Header("场景美术（可选）")]
         [Tooltip("关卡无关的静态陈设装配器：开局按实际关卡号重建船/岛/道具的合并网格。"
                  + "由 BattleSceneSetup 装配；为空时场景保持无静态陈设（地形与玩法不受影响）。")]
@@ -115,9 +111,6 @@ namespace CheckersBrawl.Battle
 
         /// <summary>出战计划（组装结果）。</summary>
         public BattlePlan Plan => _plan;
-
-        /// <summary>瓦片地形网格（纯 C#；平坦竞技场时也非 null，只是全部 0 块）。AI 的落点/放置查询用它。</summary>
-        public HeightfieldGrid Terrain { get; private set; }
 
         /// <summary>确定性 3D 物理与射线世界（预览、实弹、瞄准拾取同源）。</summary>
         public BattlePhysicsWorld PhysicsWorld
@@ -194,6 +187,10 @@ namespace CheckersBrawl.Battle
                 return;
 
             RebuildSceneArt();
+            Physics.SyncTransforms();
+            _physicsWorld.Configure(
+                new SceneTerrainCollision(BattleLayers.TerrainMask),
+                _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
             ApplyPhysicsConvention();
             SpawnTeams();
         }
@@ -285,9 +282,8 @@ namespace CheckersBrawl.Battle
         /// （全仓唯一的内容来源判定处；重构前这段分叉散在本类的 BuildPlan / BuildTerrain /
         /// RebuildSceneArt / SetupBattleEnvironment 四处，战斗根类同时是内容路由器）。
         ///
-        /// 解析结果把出战计划、逻辑高度场、水位、图幅、氛围档全部算好，本方法只做两件本地事：
-        /// 取出计划/地形（供 <see cref="Plan"/> / <see cref="Terrain"/> 查询），以及给非世界图路径
-        /// 建碰撞层（<c>BattleTerrainView</c> 只建隐形 BoxCollider，不建格子渲染层）。
+        /// 解析结果把出战计划、水位、图幅、氛围档算好；地形碰撞由场景平台模型在
+        /// <see cref="RebuildSceneArt"/> 实例化后生成（见 <see cref="TerrainSurfaceRules"/>）。
         /// </summary>
         /// <returns>取到关卡内容返回 true；资产缺失（构建配置错误）返回 false 并报错。</returns>
         bool BuildLevelSource()
@@ -304,23 +300,15 @@ namespace CheckersBrawl.Battle
                 global::CheckersBrawl.Core.Log.Warn(_source.Notice);
 
             _plan = _source.Plan;
-            Terrain = _source.Terrain;
             _waterWorldY = _source.WaterWorldY;
-            _physicsWorld.Configure(Terrain, _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
-
             _teams[0] = new BattleTeam(1, aiControlled: false);
             _teams[1] = new BattleTeam(2, aiControlled: team1IsAi);
-
-            // 地形只有碰撞层，视觉由烘焙件负责。
-            if (terrainView != null)
-                terrainView.RenderCollidersOnly(Terrain);
-
             return true;
         }
 
         /// <summary>
-        /// 按关卡号重建静态陈设：<see cref="RuntimeSceneArt"/> 走烘焙 prefab 装配（云朵/岛壳/危险虚线）。
-        /// 只做表现：不触碰地形协议。
+        /// 按关卡号重建静态陈设：<see cref="RuntimeSceneArt"/> 走烘焙 prefab 装配，并在可站面
+        /// 模型上生成地形碰撞代理（MeshCollider）。
         /// </summary>
         void RebuildSceneArt()
         {
@@ -442,20 +430,14 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 出生站面的世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，调用方叠加）。
-        /// 优先级整块在 <see cref="Levels.SpawnGroundRules"/>（纯 C#，无头可测）：
-        ///
-        ///   ① 数据优先——岛带逐格高度（v4 类体素）时光栅化后的 <see cref="Terrain"/> 即站面
-        ///      （blockWorldHeight 量化台阶属预期语义）；
-        ///   ② 平顶兜底——逻辑高度场平顶；③ 基础地面。
+        /// 出生站面的世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，调用方叠加）：
+        /// 直接在场景平台模型的碰撞代理上向下采样；没有命中时落回基础地面。
         /// </summary>
         float SpawnGroundWorldY(in SpawnPlanEntry entry)
         {
-            return Levels.SpawnGroundRules.GroundWorldY(
-                _source != null ? _source.Asset : null,
-                Terrain,
-                entry.WorldPosition.x, entry.WorldPosition.z,
-                entry.CellX, entry.CellY);
+            float surface = _physicsWorld.SampleSurfaceY(
+                entry.WorldPosition.x, entry.WorldPosition.z, out _, out bool isVoid);
+            return isVoid ? LevelGeometry.GroundTopY : surface;
         }
 
         /// <summary>取队伍（teamIndex 0/1）。</summary>

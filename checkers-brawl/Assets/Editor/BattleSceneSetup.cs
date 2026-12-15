@@ -30,7 +30,7 @@ namespace CheckersBrawl.EditorTools
     ///
     /// 【对应章节】
     ///   §3.2（回合开始/推进的落位规则）、§3.3（胜负）、§3.4（两阶段操作 + end go）、
-    ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台关由逐格平台提供，
+    ///   §4.3（按关卡数据生成出战单位）、§4.4（落水即死 → 可站面必须高于水面；平台碰撞由关卡模型提供，
     ///   不铺整块 y=0 地面）。
     ///
     /// 【幂等】
@@ -81,8 +81,6 @@ namespace CheckersBrawl.EditorTools
         /// <summary>兜底方块复用角色布料材质（PostLineToonLit）；正常单位走 Crew.prefab，不显示它。</summary>
         const string FallbackMaterialPath = "Assets/Art/Materials/Crew/CrewTeamCloth.mat";
         static readonly string BattleScenePath = BuildSystem.BuildScenes.PathOf(SceneNames.Battle);
-        /// <summary>地形块父节点名（BattleTerrainView 挂在其下）。</summary>
-        const string TerrainRootName = "Terrain";
 
         /// <summary>场景美术陈设根节点名（陈设由 RuntimeSceneArt 运行时装配）。</summary>
         const string SceneArtRootName = "SceneArt";
@@ -246,18 +244,14 @@ namespace CheckersBrawl.EditorTools
             // 地面 = XZ 水平面（顶面 y = 0，角色脚底贴它）；水 = 地面下方一点的水平面。
             // 落水即死因此对 X / Z 任一方向掉出竞技场都成立（§4.4 全局规则）。
             //
-            // 【场景烘成关卡无关：不建带碰撞的大地面（运行时装配）】可站面**全部**由逐格平台提供
-            // （运行时由 BattleController 经 LevelSourceResolver 取逻辑高度场），平台之间是水；
+            // 【场景烘成关卡无关：不建带碰撞的大地面（运行时装配）】可站面**全部**由关卡平台模型提供
+            // （运行时由 RuntimeSceneArt 实例化并给平台网格挂碰撞代理），平台之间是水；
             // 若仍铺一块顶面 y=0 的整块 Ground，从平台间隙掉落的单位会被它接在 y=0（水面之上），
             // 永远触发不了"落水即死"（§4.4）——这是玩法 bug。故**任何关卡**都不建大地面。
             Transform ground = null;
             Transform water = CreateWaterAnchor(worldWidth, worldDepth, waterWorldY);
 
-            // 瓦片地形（纯碰撞层）。地形由 BattleController 在运行时按逻辑高度场生成，
-            // 这里只创建承载视图的根节点。
-            BattleTerrainView terrainView = CreateTerrainView();
-
-            // 场景美术陈设根节点：运行时的陈设实例挂在它下面。
+            // 场景美术陈设根节点：运行时的陈设实例挂在它下面（地形碰撞由平台模型生成）。
             var sceneArt = new GameObject(SceneArtRootName);
             Undo.RegisterCreatedObjectUndo(sceneArt, "创建场景美术根节点");
 
@@ -296,7 +290,7 @@ namespace CheckersBrawl.EditorTools
 
             BattleHud hud = BuildHud(battle, turnManager, aimController);
 
-            WireBattleController(battle, crewPrefab, team0Root, team1Root, water, turnManager, aimController, battleCamera, terrainView, runtimeSceneArt);
+            WireBattleController(battle, crewPrefab, team0Root, team1Root, water, turnManager, aimController, battleCamera, runtimeSceneArt);
             WireTurnManager(turnManager, battle);
             WireAimController(aimController, camera, battle, battleCamera, trajectory);
             WireBattleCamera(battleCamera, battle, aimController, camera);
@@ -404,23 +398,6 @@ namespace CheckersBrawl.EditorTools
             return water.transform;
         }
 
-        /// <summary>
-        /// 瓦片地形视图：根节点 + <see cref="BattleTerrainView"/>（**纯碰撞层**——隐形 BoxCollider，
-        /// 视觉由烘焙 prefab 承担）。具体地形块由运行时
-        /// <c>BattleController.BuildTerrain → RenderCollidersOnly</c> 生成。
-        /// </summary>
-        static BattleTerrainView CreateTerrainView()
-        {
-            var go = new GameObject(TerrainRootName);
-            Undo.RegisterCreatedObjectUndo(go, "创建地形根节点");
-            var view = go.AddComponent<BattleTerrainView>();
-
-            var so = new SerializedObject(view);
-            so.FindProperty("blockRoot").objectReferenceValue = go.transform;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            return view;
-        }
-
         // ------------------------------------------------------------------
         // 场景美术：运行时装配器接线
         // ------------------------------------------------------------------
@@ -521,7 +498,7 @@ namespace CheckersBrawl.EditorTools
             BattleController battle, GameObject crewPrefab,
             Transform team0Root, Transform team1Root, Transform waterPlane,
             TurnManager turnManager, BattleInteractionController aimController, BattleCameraDriver battleCamera,
-            BattleTerrainView terrainView, RuntimeSceneArt runtimeSceneArt)
+            RuntimeSceneArt runtimeSceneArt)
         {
             var prefabComponent = crewPrefab != null ? crewPrefab.GetComponent<CrewBase>() : null;
             if (prefabComponent == null)
@@ -535,7 +512,6 @@ namespace CheckersBrawl.EditorTools
             SetRef(so, "turnManager", turnManager);
             SetRef(so, "interaction", aimController);
             SetRef(so, "battleCamera", battleCamera);
-            SetRef(so, "terrainView", terrainView);
             SetRef(so, "sceneArt", runtimeSceneArt);
             SetRef(so, "projectilePrefab",
                 AssetDatabase.LoadAssetAtPath<GameObject>(ProjectileBombPrefabPath));

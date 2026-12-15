@@ -26,8 +26,7 @@ namespace CheckersBrawl.Rendering.Pixelart
     /// 【内容从哪来（不许自己编）】各行的装配器读**它那一侧的权威数据**，本表只管取景：
     /// <list type="bullet">
     ///   <item>可玩行（`PixelartLevelPilotSetup`）：关卡资产的烘焙摆位（`ShowcaseLevels.BakedPlacements`，
-    ///         与主战斗场景 `RuntimeSceneArt` 同一张表）、出生表与逻辑高度场
-    ///         （`units` + `HeightfieldGrid.SurfaceWorldY`）。</item>
+    ///         与主战斗场景 `RuntimeSceneArt` 同一张表）与出生表（`units`），单位落地由平台模型射线确定。</item>
     ///   <item>美术试点行（290/291 机械两场）：由该行自己的装配器直接摆内容，不读关卡摆位表。</item>
     /// </list>
     ///

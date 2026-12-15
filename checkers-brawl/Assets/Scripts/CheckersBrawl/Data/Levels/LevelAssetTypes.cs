@@ -27,7 +27,7 @@ namespace CheckersBrawl.Data.Levels
         public const int Version = 4;
 
         /// <summary>
-        /// 逻辑高度场的**采样间隔**（米/采样格，= <c>LevelGeometry.SampleCellSize</c>）。
+        /// 地图采样间隔（米/采样格，= <c>LevelGeometry.SampleCellSize</c>），仅作地图数据与网格参考。
         /// 它只是运行时地形的数据采样粒度（不对玩家与资产暴露）；资产里的栅格尺幅用米写，
         /// 采样格数由本常量推出，故读写两侧不可能各自漂移。
         /// </summary>
@@ -57,12 +57,11 @@ namespace CheckersBrawl.Data.Levels
     /// 俯视外轮廓多边形（+ 可选内洞）；顶点全部是米制世界坐标。
     ///
     /// 【为什么是形状不是网格】场地设计是环形范围内的有机岛群，矩形采样数组表达不了；
-    /// 资产直接记录岛形，运行时按需要栅格化（见 <c>TerrainShapeRasterizer</c>），
-    /// 采样数组只存在于运行时内部（<c>HeightfieldGrid</c>），不进资产、不进文档概念。
+    /// 资产直接记录岛形作为地图布局数据与出生点/校验参考，战斗碰撞由运行时加载的平台模型
+    /// MeshCollider 提供，不再栅格化高度场。
     ///
     /// 【全米】顶点、高度全是米（Unity 单位即米）；<see cref="blockWorldHeight"/> =
-    /// 运行时地形的单块世界高度（现行 0.5 = <c>LevelGeometry.BlockWorldHeight</c>），
-    /// 只用于把米高度折回运行时的整数块表示，存进资产是为了让资产自解释。
+    /// 地图块高参考值（现行 0.5 = <c>LevelGeometry.BlockWorldHeight</c>）。
     /// </summary>
     [Serializable]
     public struct TerrainShape
@@ -109,8 +108,7 @@ namespace CheckersBrawl.Data.Levels
         public List<float> holes;
 
         /// <summary>
-        /// 逐格高度网格的起始列（全场栅格索引，格口径与 <c>TerrainShapeRasterizer</c> 同一套：
-        /// 格 <c>col</c> 覆盖世界 <c>[col·cell, (col+1)·cell)</c>）。
+        /// 地图数据中逐格高度网格的起始列（格 <c>col</c> 覆盖世界 <c>[col·cell, (col+1)·cell)</c>）。
         /// </summary>
         public int heightCol0;
 
@@ -172,7 +170,7 @@ namespace CheckersBrawl.Data.Levels
 
     /// <summary>
     /// 单场战斗的数据快照资产载荷（样板关 / 任何"非世界图"战斗场）：出战名单、武器、luck、
-    /// 逻辑高度场、场景外观件摆位。字段与运行时 <see cref="LevelData"/> 逐条对应。
+    /// 地图岛形、场景外观件摆位。字段与运行时 <see cref="LevelData"/> 逐条对应。
     /// </summary>
     [Serializable]
     public class LevelAssetPayload
@@ -218,7 +216,7 @@ namespace CheckersBrawl.Data.Levels
         /// <summary>双方出战单位（顺序 = 关卡数据出现顺序，运行时按此实例化）。</summary>
         public List<LevelUnit> units = new List<LevelUnit>();
 
-        /// <summary>逻辑高度场（唯一栅格语义）。</summary>
+        /// <summary>地图岛形数据（碰撞由场景平台模型提供）。</summary>
         public TerrainShape terrain;
 
         /// <summary>烘焙陈设摆位表（几何在 prefab 里，本表只记"件 id + 摆位"）。</summary>

@@ -103,13 +103,13 @@ namespace CheckersBrawl.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/PosterTitleLettersEn.fbx", Origin = "handmade",
                 Source = "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
 
-            // ---- SceneKit：展示场可玩套件（ShowcasePlayableLevelBuilder 按套件登记生成）----
+            // ---- SceneKit：展示场可玩套件（展示场烘焙管线生成；套件登记在 ShowcasePlayableLevelKits）----
             new UpstreamEntry { PathInModels = "SceneKit/GemMapLevel.prefab", Origin = "generated",
-                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：gem_map；上游 GemMap.prefab）" },
+                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：gem_map；上游 GemMap.prefab）" },
             new UpstreamEntry { PathInModels = "SceneKit/MechDemoLevel.prefab", Origin = "generated",
-                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_demo；上游 MechDemo.fbx）" },
+                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：mech_demo；上游 MechDemo.fbx）" },
             new UpstreamEntry { PathInModels = "SceneKit/MechAnimLevel.prefab", Origin = "generated",
-                Source = "ShowcasePlayableLevelBuilder（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
+                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
         };
 
         [MenuItem("CheckersBrawl/烘焙/场景资产总清单")]
