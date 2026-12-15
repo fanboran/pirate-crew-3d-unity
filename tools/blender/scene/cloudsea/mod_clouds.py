@@ -236,7 +236,7 @@ def _mound(m, seed, cx, cy, top, hx, hy, depth, seg):
     return max(v[2] for v in verts)
 
 
-def _revolve(m, rows, seg, at, sxy, mat, smooth, rot=0.0, poles=(False, False)):
+def _revolve(m, uvs, rows, seg, at, sxy, mat, smooth, rot=0.0, poles=(False, False)):
     """小旋转体（雨水洼湿圈/水透镜用）：rows=[(r_unit, z_m)]，poles=下/上极点 (r, z)。"""
     verts, rings, faces = [], [], []
     if poles[0]:
@@ -265,17 +265,20 @@ def _revolve(m, rows, seg, at, sxy, mat, smooth, rot=0.0, poles=(False, False)):
             for k in range(seg):
                 j = (k + 1) % seg
                 faces.append((lo[k], lo[j], up[j], up[k]))
+    # 透镜局部坐标随椭圆旋转，保留世界朝向，半径独立于水洼尺寸。
+    c, s = math.cos(rot), math.sin(rot)
+    uvs.extend((0.5 + 0.5 * (x*c - y*s), 0.5 + 0.5 * (x*s + y*c)) for x, y, _ in verts)
     m.add(verts, faces, at=at, rz=rot, scale=(sxy[0], sxy[1], 1.0),
           mat=mat, smooth=smooth)
 
 
-def _puddle(m, seed, px, py, top, rx, ry):
+def _puddle(m, uvs, seed, px, py, top, rx, ry):
     """雨水洼：Cloud_Mist 湿圈（浅色薄环带，不做深蓝眼圈）+ Cloud_Water 薄透镜（顶 +0.02 m）。"""
     seg = 12
     rot = 0.7 * _sgn(seed, 1, 43)
-    _revolve(m, [(0.98, 0.003), (1.16, 0.005), (1.16, 0.009), (0.98, 0.011)],
+    _revolve(m, uvs, [(0.98, 0.003), (1.16, 0.005), (1.16, 0.009), (0.98, 0.011)],
              seg, (px, py, top), (rx, ry), "Cloud_Mist", smooth=False, rot=rot)
-    _revolve(m, [(0.50, 0.006), (0.80, 0.009), (0.95, 0.014)],
+    _revolve(m, uvs, [(0.50, 0.006), (0.80, 0.009), (0.95, 0.014)],
              seg, (px, py, top), (rx, ry), "Cloud_Water", smooth=False, rot=rot,
              poles=((0.0, 0.004), (0.0, 0.020)))
 
@@ -706,6 +709,7 @@ def build():
     spill_az = math.atan2(H.WATERFALL[1][1] - east[2], H.WATERFALL[1][0] - east[1])
 
     m_base = K.Mesher()                                     # 胚 + 瓣 + 絮（收工后分层重涂）
+    puddle_uvs = []
     m_pud = K.Mesher()                                      # 雨水洼（自带 Water/Shade 槽）
     groups, topz = [], []
     for i, ent in enumerate(plats):
@@ -730,7 +734,7 @@ def build():
               % ((nm, depth, n_rim, n_bel, n_puf) + _WISPS[nm]), flush=True)
     for j, (pn, ox, oy, rx, ry) in enumerate(_PUDDLES):
         ent = by_name[pn]
-        _puddle(m_pud, 880077 + j * 13, ent[1] + ox, ent[2] + oy, ent[3], rx, ry)
+        _puddle(m_pud, puddle_uvs, 880077 + j * 13, ent[1] + ox, ent[2] + oy, ent[3], rx, ry)
 
     n_faces = len(m_base.faces)
     obj_base = m_base.to_object("Cloud_Platforms_base")
@@ -740,6 +744,14 @@ def build():
     _paint_platforms(obj_base, groups)
     obj_pud = m_pud.to_object("Cloud_Platforms_puddles")
     plats_obj = _merge(obj_base, obj_pud, "Cloud_Platforms")
+    # 合并顺序为云台、水洼。只为后者写局部坐标，其余面保持零值。
+    mesh = plats_obj.data
+    start = len(obj_base.data.vertices)
+    assert len(mesh.vertices) == start + len(puddle_uvs)
+    layer = mesh.uv_layers.new(name="PuddleLocal")
+    for loop in mesh.loops:
+        index = loop.vertex_index - start
+        layer.data[loop.index].uv = puddle_uvs[index] if index >= 0 else (0.0, 0.0)
     for o in (obj_base, obj_pud):
         bpy.data.objects.remove(o, do_unlink=True)
 

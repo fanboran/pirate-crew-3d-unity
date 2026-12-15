@@ -18,6 +18,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
 {
     Properties
     {
+        _PuddleDetail ("云台雨水洼", Float) = 0
         _MainTex ("贴图（保留槽位；当前不参与颜色）", 2D) = "white" {}
         _Color ("乘色 rgba（a = 不透明度；深浅水色在这里分档）", Color) = (0.31, 0.83, 0.85, 0.60)
         _WaveStrength ("水波明度幅度（±；量化块间，0 = 全平）", Range(0, 0.5)) = 0.22
@@ -56,7 +57,10 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "CloudSeaCommon.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
+                float _PuddleDetail;
                 half4 _Color;
                 float _WaveStrength;
                 float _WaveSpeed;
@@ -67,6 +71,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
             struct AttributesForward
             {
                 float4 positionOS : POSITION;
+                float2 uv : TEXCOORD0;
                 float4 color      : COLOR;
             };
 
@@ -75,6 +80,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
                 float4 positionCS : SV_POSITION;
                 float4 color      : COLOR;
                 float3 positionWS : TEXCOORD0;
+                float2 pool : TEXCOORD1;
             };
 
             float WaveBandForward(float3 positionWS, float phase)
@@ -93,6 +99,7 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(positionWS);
                 output.color = input.color;
+                output.pool = input.uv * 2.0 - 1.0;
                 output.positionWS = positionWS;
                 return output;
             }
@@ -105,6 +112,30 @@ Shader "CheckersBrawl/CloudSea/CloudSeaWater"
 
                 float band = WaveBandForward(input.positionWS, _Time.y * _WaveSpeed);
                 tint.rgb *= lerp(1.0 - _WaveStrength, 1.0 + _WaveStrength, band);
+                // Blender 透镜以中心为原点，最外圈半径 0.95。未写 UV 的面落在范围外。
+                float2 delta = CloudSeaArtPixelCentre(input.positionCS.xy) - input.positionCS.xy;
+                float2 p = input.pool + ddx(input.pool) * delta.x + ddy(input.pool) * delta.y;
+                if (_PuddleDetail > 0.5 && dot(p, p) < 1.0)
+                {
+                    float2 right = normalize(UNITY_MATRIX_V[0].xz);
+                    float2 q = float2(dot(p, right), dot(p, float2(-right.y, right.x)));
+                    float r = length(q);
+                    float phase = _Time.y * _WaveSpeed + dot(input.positionWS.xz, float2(0.53, 0.31));
+                    float swell = sin(phase * 1.4 + q.x * 5.0);
+                    float shelf = length(q + float2(0.08, 0.19)) + 0.035 * swell;
+                    half3 shade = lerp(half3(0.04, 0.35, 0.54), half3(0.10, 0.65, 0.72), step(0.64, shelf));
+                    shade = lerp(shade, half3(0.42, 0.89, 0.84), step(0.83, shelf));
+                    tint.rgb = lerp(tint.rgb, shade, 0.82);
+                    tint.a = max(tint.a, 0.78);
+                    // 反光沿视平线断开，短弧只出现在迎光半边。
+                    float rim = step(0.84, r) * step(0.16, q.y + q.x * 0.45 + 0.16 * swell);
+                    float row = floor(q.y * 7.0);
+                    float drift = sin(row * 13.7 + phase);
+                    float stripeDistance = abs(frac(q.y * 7.0 + 0.18 * swell) - 0.5);
+                    float glint = step(stripeDistance, 0.115) * step(abs(q.x - 0.55 * drift), 0.14 + 0.09 * swell)
+                        * step(0.18, cos(row * 3.8 + phase)) * step(r, 0.79);
+                    tint = lerp(tint, half4(0.94, 1.0, 0.96, 0.96), max(rim, glint));
+                }
                 return tint;
             }
             ENDHLSL

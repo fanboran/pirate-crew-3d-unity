@@ -214,6 +214,8 @@ namespace CheckersBrawl.SceneArt.CloudSea
                             name = source.name + " (CloudSeaWater)"
                         };
                         instance.SetColor(ColorId, ResolveSourceColor(source, kind));
+                        if (kind == CloudSeaWaterMaterial.SlotKind.Shallow)
+                            instance.SetFloat("_PuddleDetail", 1f);
                         instance.SetFloat(WaveStrengthId, waveStrength);
                         instance.SetFloat(WaveSpeedId, waveSpeed);
                         byKind[(int)kind] = instance;
