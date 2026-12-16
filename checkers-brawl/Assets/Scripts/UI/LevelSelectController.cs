@@ -507,7 +507,8 @@ namespace CheckersBrawl.UI
             }
             if (chapterNameText != null)
                 chapterNameText.text = fresh ? "点选或拖动棋子换位" : run.HasPendingLoot ? (_chosenLoot.HasValue
-                    ? $"点选棋子装备{RoguelikeCatalog.GetAttachment(_chosenLoot.Value).DisplayName}" : "先选战利品，再点选棋子") :
+                    ? $"点选棋子装备{RoguelikeCatalog.GetAttachment(_chosenLoot.Value).DisplayName}" : RoguelikeRunApi.CanClaimDiceSet
+                        ? "骰组直接领取，挂件需选择棋子" : "先选战利品，再点选棋子") :
                     run.WorkshopPending ? "整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
             if (fixedArenaHintText != null)
                 fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena

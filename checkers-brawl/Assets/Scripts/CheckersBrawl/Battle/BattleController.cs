@@ -224,8 +224,11 @@ namespace CheckersBrawl.Battle
                 _runBinding = RoguelikeRunApi.BeginBattle(LevelNumber, _runTeam.Count, _teams[1].AiControlled, preview);
                 if (IsPlayerRunBattle)
                     for (int i = 0; i < _runTeam.Count; i++)
+                    {
+                        _runTeam[i].Inventory.ApplyRunLoadout();
                         if (RoguelikeRunApi.Run.TryGetAttachmentBonusesAtSlot(i, out var bonus))
                             _runTeam[i].SetRunBonuses(bonus.MaxHealthBonus, bonus.ExtraJumps > 0, bonus.ReducesKnockback);
+                    }
                 if (_runBinding == null)
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }

@@ -61,6 +61,13 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        internal void ApplyRunLoadout()
+        {
+            Unequip();
+            _slots.RemoveAll(slot => slot.Id == WeaponId.PiecesOfEight);
+            EnsureFallbackWeapon();
+        }
+
         /// <summary>槽位数量（无限武器算 1）。</summary>
         public int Count => _slots.Count;
 

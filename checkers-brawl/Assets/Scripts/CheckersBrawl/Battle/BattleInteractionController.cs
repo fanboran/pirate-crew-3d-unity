@@ -705,6 +705,7 @@ namespace CheckersBrawl.Battle
         void ExecuteModule(Action<CrewBase, WeaponId, DieRoll?> spawnWeaponAction, Vector3 reportedVelocity)
         {
             CrewBase crew = _selected;
+            DieRoll? result = null;
 
             if (_opIsWeapon)
             {
@@ -717,6 +718,7 @@ namespace CheckersBrawl.Battle
                     }
                     _die = null;
                     crew.CommitThrowAction();
+                    result = roll;
                     spawnWeaponAction(crew, _opWeapon, roll);
                 }
                 else if (crew.MarkUseWeapon(out WeaponId used))
@@ -738,7 +740,7 @@ namespace CheckersBrawl.Battle
 
             _state = InteractionRules.Advance(_state, InteractionTrigger.ConfirmOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
-                crew.CrewId, _opIsWeapon, _opWeapon, active: false, _opModule));
+                crew.CrewId, _opIsWeapon, _opWeapon, active: false, _opModule, result));
         }
 
         /// <summary>屏幕确认钮入口（HUD 调用；与回车同一条执行路径）。</summary>

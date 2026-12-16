@@ -1,5 +1,6 @@
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using UnityEngine;
 using CheckersBrawl.Events;
 using Event = CheckersBrawl.Events.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
@@ -171,10 +172,14 @@ namespace CheckersBrawl.Battle
         /// </summary>
         public readonly OperationModuleKind Module;
 
+        /// <summary>仅在确认掷骰时有值。</summary>
+        public readonly DieRoll? Roll;
+
         public OperationChangedPayload(
             int crewId, bool isWeapon, WeaponId weaponId, bool active,
-            OperationModuleKind module = OperationModuleKind.StandardThrow)
+            OperationModuleKind module = OperationModuleKind.StandardThrow, DieRoll? roll = null)
         {
+            Roll = roll;
             CrewId = crewId;
             IsWeapon = isWeapon;
             WeaponId = weaponId;

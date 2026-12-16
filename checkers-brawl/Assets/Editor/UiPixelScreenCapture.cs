@@ -121,7 +121,30 @@ namespace CheckersBrawl.EditorTools
                 if (!input.SelectUnit(battle.GetTeam(0).Characters[0])) return false;
                 SessionState.SetInt(DiceStage, 5);
             }
-            else return elapsed >= 30;
+            else if (stage == 5)
+            {
+                if (elapsed < 30) return false;
+                ScreenCapture.CaptureScreenshot(path);
+                SessionState.SetInt(DiceStage, 6);
+            }
+            else if (stage == 6)
+            {
+                if (elapsed < 10) return false;
+                var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
+                if (!CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D4)) throw new InvalidOperationException("未能选中 D4");
+                input.CancelOperation();
+                if (CheckersBrawl.Battle.BattleApi.DiceCount(DieKind.D4) != 1 || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D20))
+                    throw new InvalidOperationException("取消选骰后库存异常");
+                var choice = CheckersBrawl.Battle.BattleApi.SelectedDie;
+                input.ConfirmOperationFromUi();
+                input.ConfirmOperationFromUi();
+                if (!RoguelikeRunApi.Run.TryGetWeapon(choice.InstanceId, out var bag)
+                    || bag.AmmoRemaining != 6 || bag.DiceCount(DieKind.D20) != 0)
+                    throw new InvalidOperationException("重复确认扣次异常");
+                SessionState.SetString(PathKey, Path.Combine(Path.GetDirectoryName(path), "roll.png"));
+                SessionState.SetInt(DiceStage, 7);
+            }
+            else return elapsed >= 5;
             SessionState.SetInt(SettledFrameKey, Time.frameCount);
             return false;
         }

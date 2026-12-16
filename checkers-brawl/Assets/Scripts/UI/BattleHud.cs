@@ -288,6 +288,8 @@ namespace CheckersBrawl.UI
         void Update()
         {
             ApplyCanvasTier();
+            if (_rollPanel != null && _rollPanel.gameObject.activeSelf && Time.unscaledTime >= _rollUntil)
+                _rollPanel.gameObject.SetActive(false);
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
@@ -620,6 +622,7 @@ namespace CheckersBrawl.UI
         void OnOperationChanged(OperationChangedPayload payload)
         {
             // 操作名进窗体标题带：跳跃 = 「跳跃」，武器 = 武器名。
+            if (payload.Roll is DieRoll result) ShowRoll(result);
             _operationIsWeapon = payload.IsWeapon;
             _operationLabel = payload.Active
                 ? (payload.IsWeapon ? UiTextRules.WeaponName(payload.WeaponId) : UiStrings.BattleThrowSelf)
@@ -711,6 +714,29 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>操作菜单显示条件：选中·浏览态 &amp;&amp; 角色存活 &amp;&amp; 当前队非 AI。</summary>
+        RectTransform _rollPanel;
+        TMPro.TextMeshProUGUI _rollText;
+        float _rollUntil;
+
+        void ShowRoll(DieRoll roll)
+        {
+            if (weaponPanelRoot == null) return;
+            if (_rollPanel == null)
+            {
+                _rollPanel = UiKit.CreatePanel("DiceResult", weaponPanelRoot.transform.parent,
+                    Vector2.zero, Vector2.zero, new Vector2(6, 8), new Vector2(156, 26));
+                _rollPanel.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+                _rollText = UiKit.CreateText("Result", _rollPanel, "", UiSkin.Font.Body,
+                    TMPro.TextAlignmentOptions.Center, Color.white, null);
+                UiKit.Stretch(_rollText.rectTransform);
+            }
+            string bonus = roll.IsOne ? "  落空" : roll.IsMaximum ? "  满点 ×2" : "";
+            _rollText.color = roll.IsMaximum ? new Color32(225, 184, 95, 255) : Color.white;
+            _rollText.text = $"{DieLabel(roll.Kind)}   掷出 {roll.Value}{bonus}";
+            _rollPanel.gameObject.SetActive(true);
+            _rollUntil = Time.unscaledTime + 1.6f;
+        }
+
         readonly SketchButton[] _diceButtons = new SketchButton[(int)DieKind.Percentile + 1];
 
         static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
