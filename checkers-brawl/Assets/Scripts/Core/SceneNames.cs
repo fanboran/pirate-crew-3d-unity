@@ -79,6 +79,9 @@ namespace CheckersBrawl.Core
         /// <summary>千嶂飞练：可直接进入战斗的独立关卡场景。</summary>
         public const string PixelartInkPass = "PixelartInkPass";
 
+        /// <summary>鸣沙悬日的独立关卡场景。</summary>
+        public const string PixelartSandRift = "PixelartSandRift";
+
         /// <summary>机械标准件示范场景。</summary>
         public const string PixelartMechDemo = "PixelartMechDemo";
 
