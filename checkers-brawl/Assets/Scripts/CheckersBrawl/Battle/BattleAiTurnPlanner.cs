@@ -13,10 +13,10 @@ namespace CheckersBrawl.Battle
         public readonly int CrewId;
         public readonly Vector3 Pivot, Center, HalfExtents;
         public readonly WeaponInventory Inventory;
-        public readonly bool CanJump, CanShoot;
+        public readonly bool CanJump, CanShoot, HasCrown;
 
         public BattleAiActor(int crewId, Vector3 pivot, Vector3 center, Vector3 halfExtents,
-            WeaponInventory inventory, bool canJump, bool canShoot)
+            WeaponInventory inventory, bool canJump, bool canShoot, bool hasCrown = false)
         {
             CrewId = crewId;
             Pivot = pivot;
@@ -25,6 +25,7 @@ namespace CheckersBrawl.Battle
             Inventory = inventory;
             CanJump = canJump;
             CanShoot = canShoot;
+            HasCrown = hasCrown;
         }
     }
 
@@ -34,15 +35,21 @@ namespace CheckersBrawl.Battle
         public readonly int CrewId;
         public readonly WeaponId Weapon;
         public readonly Vector3 Velocity, LandingCenter;
+        public readonly int TargetIndex;
 
-        internal BattleAiPlan(BattleAiActionKind kind, int id, WeaponId weapon, Vector3 velocity, Vector3 landingCenter)
+        internal BattleAiPlan(BattleAiActionKind kind, int id, WeaponId weapon, Vector3 velocity, Vector3 landingCenter,
+            int targetIndex = -1)
         {
             Kind = kind;
             CrewId = id;
             Weapon = weapon;
             Velocity = velocity;
             LandingCenter = landingCenter;
+            TargetIndex = targetIndex;
         }
+
+        public static BattleAiPlan Reposition(int crewId, Vector3 velocity, Vector3 landingCenter)
+            => new BattleAiPlan(BattleAiActionKind.Jump, crewId, default, velocity, landingCenter);
     }
 
     /// <summary>比较原地攻击与一跳后同一棋子的兑现机会。补给和回合执行仍由 TurnManager 决定。</summary>
@@ -67,6 +74,10 @@ namespace CheckersBrawl.Battle
         const float MaxRepositionFlight = 1.18f;
 
         readonly List<Vector3> _otherAllies = new List<Vector3>(8);
+        readonly List<Vector3> _visibleEnemyPivots = new List<Vector3>(8);
+        readonly List<float> _weights = new List<float>(8);
+        IReadOnlyList<BattleAiTarget> _targetInfo;
+        BattleAiObjective _objective;
         readonly List<LandingCandidate> _candidates = new List<LandingCandidate>(32);
         readonly List<MoveCandidate> _verifiedMoves = new List<MoveCandidate>(40);
         readonly List<ActorSituation> _situations = new List<ActorSituation>(8);
@@ -144,6 +155,33 @@ namespace CheckersBrawl.Battle
         public bool TryPlan(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
             BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, out BattleAiPlan plan)
         {
+            _targetInfo = null;
+            _objective = default;
+            return TryPlanCore(actors, enemies, world, lockedCrewId, allowReposition, null, out plan);
+        }
+
+        public bool TryPlan(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<BattleAiTarget> enemies,
+            BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, in BattleAiObjective objective,
+            BattleAiPlan? reachableSupply, out BattleAiPlan plan)
+        {
+            _targetInfo = enemies;
+            _objective = objective;
+            _visibleEnemyPivots.Clear();
+            _weights.Clear();
+            if (enemies != null)
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    _visibleEnemyPivots.Add(enemies[i].Pivot);
+                    _weights.Add(BattleAiCombatPreference.TargetWeight(enemies[i], objective));
+                }
+            return TryPlanCore(actors, _visibleEnemyPivots, world, lockedCrewId,
+                allowReposition, reachableSupply, out plan);
+        }
+
+        bool TryPlanCore(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
+            BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, BattleAiPlan? reachableSupply,
+            out BattleAiPlan plan)
+        {
             plan = default;
             LastSpeculativeTrajectoryCount = LastSpeculativePhysicsSteps = LastRepositionProbes = 0;
             if (actors == null || enemies == null || enemies.Count == 0 || world == null) return false;
@@ -165,11 +203,11 @@ namespace CheckersBrawl.Battle
                     : BattleAiTacticalTerrain.At(world, a.Center, a.HalfExtents, enemies);
                 _situations.Add(new ActorSituation(a, danger, shot));
                 if (!shot.CanFire) continue;
-                float value = CombatValue(shot, danger);
+                float value = CombatValue(shot, danger, a);
                 if (hasDirect && value <= bestValue) continue;
                 hasDirect = true;
                 bestValue = value;
-                plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, shot.Weapon, shot.Velocity, default);
+                plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, shot.Weapon, shot.Velocity, default, shot.Target);
             }
 
             if (!allowReposition || world.TerrainCollision == null)
@@ -182,7 +220,8 @@ namespace CheckersBrawl.Battle
             {
                 var current = _situations[i];
                 BattleAiActor actor = current.Actor;
-                if (!actor.CanJump || (hasDirect && current.Exposure.Value < DangerThreshold))
+                float caution = BattleAiCombatPreference.RiskWeight(actor, _objective);
+                if (!actor.CanJump || (hasDirect && current.Exposure.Value * caution < DangerThreshold))
                     continue;
                 float currentRange = TargetRange(actor.Center, enemies, out var nearest);
                 GatherLandings(actor, nearest, enemies, world, current.Exposure);
@@ -246,8 +285,9 @@ namespace CheckersBrawl.Battle
                 remainingSteps -= thisStepBudget - unusedSteps;
                 if (!after.CanFire) continue;
                 // 若另一位安全棋子也能开炮，撤走受威胁队员仍有全队收益；伤害显著占优时仍选直接炮。
-                float rescue = RescuingTeammateValue * (current.Exposure.Value - move.Exposure.Value);
-                float value = CombatValue(after, move.Exposure) - RepositionCost(move.Flight) + rescue +
+                float rescue = RescuingTeammateValue * (current.Exposure.Value - move.Exposure.Value) *
+                    BattleAiCombatPreference.RiskWeight(actor, _objective);
+                float value = CombatValue(after, move.Exposure, actor) - RepositionCost(move.Flight) + rescue +
                     Mathf.Clamp(move.PositionValue, -2f, 2f) * .28f;
                 if (value <= bestValue + MoveAdvantage) continue;
                 bestValue = value;
@@ -257,6 +297,12 @@ namespace CheckersBrawl.Battle
             LastSpeculativeTrajectoryCount = SpeculativeTrajectoryLimit - remaining;
             LastSpeculativePhysicsSteps = SpeculativeStepLimit - remainingSteps;
 
+            if (TryChooseSupply(actors, enemies, world, lockedCrewId, reachableSupply,
+                    hasDirect || movedWithShot ? bestValue : bestFallback, out var supply))
+            {
+                plan = supply;
+                return true;
+            }
             if (hasDirect || movedWithShot) return true;
             if (float.IsNegativeInfinity(bestFallback)) return false;
             plan = fallback;
@@ -280,11 +326,38 @@ namespace CheckersBrawl.Battle
             return 2.8f + (flight + settleDelay) * 2.5f;
         }
 
-        static float CombatValue(in Shot shot, in BattleAiTacticalTerrain.Exposure danger)
+        float CombatValue(in Shot shot, in BattleAiTacticalTerrain.Exposure danger, in BattleAiActor actor)
         {
             // 若这发正好把主要威胁向缺地处推开，可抵掉部分留边成本；没有把估值兑现成必死。
             float suppress = shot.Target == danger.ThreatIndex ? .45f * shot.RingOut : 0f;
-            return shot.Attack - ExpectedLossAtEdge * danger.Value * (1f - suppress);
+            return shot.Attack - ExpectedLossAtEdge * danger.Value * (1f - suppress) *
+                BattleAiCombatPreference.RiskWeight(actor, _objective);
+        }
+
+        bool TryChooseSupply(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
+            BattlePhysicsWorld world, int? lockedCrewId, BattleAiPlan? reachableSupply, float rivalValue,
+            out BattleAiPlan plan)
+        {
+            plan = default;
+            if (lockedCrewId.HasValue || !reachableSupply.HasValue || reachableSupply.Value.Kind != BattleAiActionKind.Jump)
+                return false;
+            var supply = reachableSupply.Value;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                BattleAiActor actor = actors[i];
+                if (actor.CrewId != supply.CrewId || !actor.CanJump || !actor.CanShoot || actor.Inventory == null)
+                    continue;
+                // 用箱子的真实同一棋路线，但只看抵达处的虚实与敌距，不看未来奖品。
+                var here = BattleAiTacticalTerrain.At(world, actor.Center, actor.HalfExtents, enemies);
+                var there = BattleAiTacticalTerrain.At(world, supply.LandingCenter, actor.HalfExtents, enemies);
+                float score = BattleAiCombatPreference.SupplyValue(actor, _objective, here.Value, there.Value,
+                    TargetRange(supply.LandingCenter, enemies, out _));
+                if (score <= rivalValue + MoveAdvantage)
+                    return false;
+                plan = supply;
+                return true;
+            }
+            return false;
         }
 
         static bool Eligible(in BattleAiActor actor, int? lockedCrewId)
@@ -292,7 +365,7 @@ namespace CheckersBrawl.Battle
             if (!actor.CanShoot || actor.Inventory == null || (lockedCrewId.HasValue && actor.CrewId != lockedCrewId.Value))
                 return false;
             for (int i = 0; i < actor.Inventory.Count; i++)
-                if (actor.Inventory.TryGetWeaponAt(i, out var id) && WeaponAvailability.IsPlayable(id))
+                if (actor.Inventory.TryGetWeaponAt(i, out var id) && BattleAiRules.CanPlanThrow(id))
                     return true;
             return false;
         }
@@ -311,17 +384,21 @@ namespace CheckersBrawl.Battle
             _checkedWeapons.Clear();
             for (int i = 0; i < actor.Inventory.Count && budget > 0 && stepBudget > 0; i++)
             {
-                if (!actor.Inventory.TryGetWeaponAt(i, out var id) || !WeaponAvailability.IsPlayable(id)
+                if (!actor.Inventory.TryGetWeaponAt(i, out var id) || !BattleAiRules.CanPlanThrow(id)
                     || !_checkedWeapons.Add(id))
                     continue;
                 WeaponStats stats = WeaponCatalog.Get(id);
                 if (!BattleAiRules.TryPlanThrow(pivot, actor.CrewId, enemies, _otherAllies, world, stats,
-                        ref budget, ref stepBudget, out var velocity, out var quality, out var impact, out var target))
+                        _targetInfo != null ? _weights : null, ref budget, ref stepBudget,
+                        out var velocity, out var quality, out var impact, out var target))
                     continue;
 
                 ProjectileTriggerRules.ResolveExplosionParams(stats, out _, out float damage);
                 float ring = BattleAiTacticalTerrain.RingOutOpportunity(world, impact, enemies[target], quality);
-                float score = quality * damage + 13f * ring;
+                float score = _targetInfo != null
+                    ? BattleAiCombatPreference.ShotValue(_targetInfo[target], _objective,
+                        quality * damage, ring, actor.Inventory.CountUses(id))
+                    : quality * damage + 13f * ring;
                 if (score > best.Attack)
                     best = new Shot(id, velocity, score, target, ring);
             }
@@ -335,7 +412,8 @@ namespace CheckersBrawl.Battle
             Vector3 heading = nearest - actor.Center;
             heading.y = 0f;
             heading = heading.sqrMagnitude > .001f ? heading.normalized : Vector3.forward;
-            bool lookingForRetreat = danger.ThreatIndex >= 0 && danger.Value >= DangerThreshold;
+            bool lookingForRetreat = danger.ThreatIndex >= 0 &&
+                danger.Value * BattleAiCombatPreference.RiskWeight(actor, _objective) >= DangerThreshold;
 
             for (int i = 0; i < Spokes.Length; i++)
             {
