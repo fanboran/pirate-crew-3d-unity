@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace CheckersBrawl.Audio
 {
     /// <summary>只读已导入的正式片段。不读取外部磁盘、不拷贝、不生成素材。</summary>
-    internal static class AudioClipLookup
+    public static class AudioClipLookup
     {
         // 保留现有正式录音的文件命名契约。变奏是否存在由加载结果决定。
-        internal static int VariantCount(SfxId id)
+        public static int VariantCount(SfxId id)
         {
             switch (id)
             {
@@ -24,7 +24,7 @@ namespace CheckersBrawl.Audio
             }
         }
 
-        internal static T[] Load<T>(SfxId id, System.Func<string, T> readClip) where T : class
+        public static T[] Load<T>(SfxId id, System.Func<string, T> readClip) where T : class
         {
             string stem = SfxCatalog.AssetLoadPrefix + SfxCatalog.AssetFileName(id);
             T main = readClip(stem);
