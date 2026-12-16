@@ -176,6 +176,8 @@ namespace CheckersBrawl.Tests
             int frame = 0, beatAt = 0, blueActions = 0, shots = 0, jumpActions = 0, redThrows = 0;
             int redStart = red.TotalTurnsTaken, blueStart = blue.TotalTurnsTaken;
             int sinceClick = -1, remoteBlast = -1, exits = 0;
+            int redBanana = -1, redReceipts = 0;
+            ThrowEndKind? result = null;
             bool releasePending = false;
             float reportedSpeed = 0f;
             using var evidence = new UncutTurnEvidence(run, world, battle, canvas);
@@ -201,6 +203,19 @@ namespace CheckersBrawl.Tests
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.ThrowSelf) jumpActions++;
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) redThrows++;
                 Mark("action", $"{p.Kind} {evidence.Describe(p.TeamIndex, p.CrewId)}");
+            }
+            void Preparing(int id) => Mark("ai_preparing", $"unit={id}");
+            void Receipt(ThrowFeedbackPayload p)
+            {
+                Mark("receipt", $"token={p.Token} team={p.TeamIndex} unit={p.CrewId} item={p.Weapon} " +
+                    $"end={p.End} removed={p.Damage} pushed_only={p.PushOnlyCount} victim={p.VictimId}");
+                if (p.TeamIndex != 0 || p.Weapon != WeaponId.Banana) return;
+                if (p.End == ThrowEndKind.InFlight) redBanana = p.Token;
+                else if (p.Token == redBanana)
+                {
+                    redReceipts++;
+                    result = p.End;
+                }
             }
             void Turn(TurnStartedPayload p) => Mark("turn", $"team={p.TeamNumber - 1} used_turns={p.TotalTurnsTaken}");
             void Shot(float speed)
@@ -234,6 +249,9 @@ namespace CheckersBrawl.Tests
             }
 
             EventBus.Subscribe(BattleEvents.ActionSelected, Action);
+            EventBus.Subscribe(BattleEvents.AiActionPreparing, Preparing);
+            EventBus.Subscribe(BattleEvents.ThrowBegan, Receipt);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, Receipt);
             EventBus.Subscribe(BattleEvents.TurnStarted, Turn);
             EventBus.Subscribe(BattleEvents.ShotReleased, Shot);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, Impact);
@@ -261,6 +279,7 @@ namespace CheckersBrawl.Tests
                         battle.AllProjectiles.FirstOrDefault(p => p != null && p.WeaponId == item && p.IsInFlight)
                         is WeaponProjectile flying)
                     {
+                        Assert.IsTrue(BattleApi.CanClickDetonateBanana, "录制点按前须确有当前玩家可用的引爆动作。");
                         Vector2 at = RemoteBoardPoint(world, evidence.Project(flying.transform.position));
                         Assert.IsFalse(HitsUi(at)); // ReviewExecutingPointer 不应越过正常 UGUI 判定。
                         input.ReviewExecutingPointer = new BattleIntentFrame
@@ -363,7 +382,14 @@ namespace CheckersBrawl.Tests
                     yield return null;
                 }
                 Assert.IsTrue(completed, $"36 游戏秒内未自然完成一轮：{beat}, blue={blueActions}, releases={shots}。");
-                if (remote) Assert.That(sinceClick, Is.GreaterThanOrEqualTo(0), "未取得自然飞行中的有效点击窗口。");
+                Assert.That(redBanana, Is.GreaterThanOrEqualTo(0), "没有收到红棋实际投出香蕉的起点。");
+                Assert.AreEqual(1, redReceipts, "该发香蕉须有且只有一条真实结论。");
+                if (remote)
+                {
+                    Assert.That(sinceClick, Is.GreaterThanOrEqualTo(0), "未取得自然飞行中的有效点击窗口。");
+                    Assert.That(remoteBlast, Is.GreaterThan(sinceClick), "须独立见证输入之后的实际引爆。");
+                    Assert.AreEqual(ThrowEndKind.Burst, result, "实际结论与点按的香蕉不对应。");
+                }
                 clock.Finish(frame);
                 Mark("complete", $"frames={frame + 1} blue_actions={blueActions} releases={shots} " +
                     $"remote_queued_frame={sinceClick} same_item_blast_frame={remoteBlast} " +
@@ -372,6 +398,9 @@ namespace CheckersBrawl.Tests
             finally
             {
                 EventBus.Unsubscribe(BattleEvents.ActionSelected, Action);
+                EventBus.Unsubscribe(BattleEvents.AiActionPreparing, Preparing);
+                EventBus.Unsubscribe(BattleEvents.ThrowBegan, Receipt);
+                EventBus.Unsubscribe(BattleEvents.ThrowResolved, Receipt);
                 EventBus.Unsubscribe(BattleEvents.TurnStarted, Turn);
                 EventBus.Unsubscribe(BattleEvents.ShotReleased, Shot);
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, Impact);
