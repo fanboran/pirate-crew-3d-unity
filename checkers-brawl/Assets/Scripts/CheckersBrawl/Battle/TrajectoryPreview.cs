@@ -303,7 +303,16 @@ namespace CheckersBrawl.Battle
                 return BallisticHit.None;
             }
 
-            Vector3 impact = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            // 跳跃时弧线、流光和落脚圈共用脚底基准，碰撞与外部查询仍保留棋子中心。
+            if (options.Jump)
+            {
+                Vector3 offset = Vector3.up * options.HalfExtents.y;
+                originWorld -= offset;
+                for (int i = 0; i < count; i++)
+                    _samples[i] -= offset;
+                _samples[count - 1] = hit.SurfacePoint;
+            }
+            Vector3 impact = options.Jump || hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
             bool changedLanding = _sampleCount != count || _lastImpact != impact;
             _sampleCount = count;
             _visible = true;

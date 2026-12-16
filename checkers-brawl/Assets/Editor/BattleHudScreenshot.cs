@@ -568,7 +568,7 @@ namespace CheckersBrawl.EditorTools
             if (JumpCapture)
             {
                 _jumpUnit = unit;
-                driver.ApplyCaptureYaw(0f, focus + Vector3.up * 0.3f);
+                driver.ApplyCaptureYaw(0f, unit.PhysicsCenter + JumpOffset * 0.5f);
             }
             Debug.Log("[BattleHudScreenshot] 基准构图锚：行动单位 " + unit.name
                 + " @ (" + focus.x.ToString("F2") + ", " + focus.z.ToString("F2") + ")");
@@ -894,6 +894,7 @@ namespace CheckersBrawl.EditorTools
         // PC3D_CAPTURE_FRAMES        帧数（> 0 开启；静帧只留第一张，抓完转序列帧）
         // PC3D_CAPTURE_FPS           采样率（默认 12；缩放动画默认 20）
         // PC3D_CAPTURE_ZOOM_ANIM     峰值倍数（只在序列模式有效；前半升、后半降，ease-in-out）
+        static readonly Vector3 JumpOffset = Vector3.right * 2f;
         static CrewBase _jumpUnit;
         static BattleInteractionController _jumpInteraction;
         static AimMode _previousJumpMode;
@@ -1004,7 +1005,7 @@ namespace CheckersBrawl.EditorTools
                     AimSettings.SetCached(AimMode.Point);
                     if (!_jumpInteraction.SelectUnit(_jumpUnit) || !_jumpInteraction.SelectThrowSelf())
                         throw new System.InvalidOperationException("跳跃样例无法进入瞄准状态");
-                    _jumpInteraction.ReviewPointAimWorldTarget = _jumpUnit.transform.position + Vector3.right * 2f;
+                    _jumpInteraction.ReviewPointAimWorldTarget = _jumpUnit.transform.position + JumpOffset;
                 }
                 else if (_seqIndex == Mathf.Clamp(Mathf.RoundToInt(SeqFps * 0.4f), 2, SeqFrames - 1))
                 {
@@ -1012,6 +1013,10 @@ namespace CheckersBrawl.EditorTools
                     Debug.Log($"[BattleHudScreenshot] 跳跃预计落点 {hit.Kind} {hit.Point:F4}");
                     _jumpInteraction.ConfirmOperationFromUi();
                     _jumpInteraction.ReviewPointAimWorldTarget = null;
+                }
+                else if (_seqIndex == SeqFrames - 1)
+                {
+                    Debug.Log($"[BattleHudScreenshot] 跳跃最终位置 {_jumpUnit.PhysicsCenter:F4} 接地 {_jumpUnit.IsGrounded}");
                 }
             }
             else if (Time.time < _seqNextTime)
