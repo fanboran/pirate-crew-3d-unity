@@ -226,6 +226,7 @@ namespace CheckersBrawl.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redCrew/0/23/23.5/5;redCrew/0/25/23.5/5;redCrew/0/23/26.5/5;redCrewCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|terrain=7/35.5|pieces=1/CloudField",
+            "5|sunfall|熔日天炉|64x64|-0.4||units=redCrew/0/40.556/18.565/5;redCrew/0/45.916/32.905/5;redCrew/0/52.732/27.262/5;redCrewCaptain/0/38.725/11.572/5;soldier/1/25.049/29.971/5;oldCrew/1/12.625/35.281/5;cabinBoy/1/22.716/51.735/5;soldierCaptain/1/25.933/39.693/5|air=Dynamite:10|terrain=51/202.51|pieces=1/Sunfall",
         };
 
         /// <summary>

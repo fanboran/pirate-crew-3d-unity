@@ -17,7 +17,7 @@ namespace CheckersBrawl.Tests
     public class PixelartLevelSceneTests
     {
         /// <summary>可玩段的登记号（号 = 关卡号）。</summary>
-        static readonly int[] PlayableLevels = { 1 };
+        static readonly int[] PlayableLevels = { 1, 5 };
 
         // ------------------------------------------------------------------
         // TryGet：号段语义
@@ -61,11 +61,11 @@ namespace CheckersBrawl.Tests
         [Test]
         public void TryGet_OutOfRegistryLevel_ReturnsFalse()
         {
-            // 3/4/5 = 尚未登记的关卡号（美术试点走 201–203 号段）；
+            // 3/4 = 尚未登记的关卡号（美术试点走 201–203 号段）；
             // 6 = 尚未登记；100/101 = 世界图号段（世界图待重做）；
             // 0/-1 = 非法号。查不到就返回 false（"未知关卡号返回 false（不静默兜底到别的关）"），
             // PlayerArtCapture.Install 依赖它走回落分支并打 error 日志。
-            foreach (int level in new[] { 0, 2, 3, 4, 5, 6, 100, 101, 201, 202, 203, -1 })
+            foreach (int level in new[] { 0, 2, 3, 4, 6, 100, 101, 201, 202, 203, -1 })
             {
                 Assert.That(PixelartLevelScene.TryGet(level, out _), Is.False,
                     "关卡 " + level + " 不应在取景表里");
@@ -141,7 +141,7 @@ namespace CheckersBrawl.Tests
                     "可玩关卡 " + level + " 应能按可玩段查到");
             }
 
-            foreach (int level in new[] { 2, 3, 4, 5, 6, 100, 101, 201, 202, 203 })
+            foreach (int level in new[] { 2, 3, 4, 6, 100, 101, 201, 202, 203 })
             {
                 Assert.That(PixelartLevelScene.TryGetPlayable(level, out _), Is.False,
                     "没有可玩试点行的关卡号在可玩段里应查不到");

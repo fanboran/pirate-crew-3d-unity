@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   levels:
     - {fileID: 11400000, guid: 812a920da0a19bd2f271f16e90218a5f, type: 2}
+    - {fileID: 11400000, guid: d6f80bf3bb8347fc3386043f1dbb771e, type: 2}

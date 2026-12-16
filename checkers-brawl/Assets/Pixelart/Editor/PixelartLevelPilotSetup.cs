@@ -93,6 +93,7 @@ namespace CheckersBrawl.EditorTools
         static bool BuildOne(PixelartLevelScene.View view)
         {
             int level = view.LevelNumber;
+            if (level == SceneKits.SunfallBaker.Number) return SceneKits.SunfallBaker.BuildScene();
 
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);
