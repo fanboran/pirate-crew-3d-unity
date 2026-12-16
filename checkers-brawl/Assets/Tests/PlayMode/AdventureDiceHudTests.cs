@@ -236,6 +236,10 @@ namespace CheckersBrawl.Tests
                 Assert.That(BattleApi.SelectedDie.Second, Is.EqualTo(DieKind.D6));
                 yield return Until(() => Find<Button>(field, "ConfirmOperationButton").IsInteractable() &&
                     Ready((RectTransform)Find<Button>(field, "ConfirmOperationButton").transform.parent), "双骰真瞄准未就绪");
+                var red = battle.GetTeam(0);
+                var blue = battle.GetTeam(1);
+                int firstRedTurn = red.TotalTurnsTaken;
+                int previousBlueTurn = blue.TotalTurnsTaken;
                 Click(Find<Button>(field, "ConfirmOperationButton"));
                 Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair - 2), "真实双骰确认恰扣两颗");
                 RectTransform receipt = Find<RectTransform>(field, "DiceResult");
@@ -246,10 +250,14 @@ namespace CheckersBrawl.Tests
                 NativeSprite(secondFace, 20, canvas, field);
                 SeparateColumn(secondFace, receipt.Find("SecondResult").GetComponent<TMP_Text>());
 
-                yield return Until(() => !battle.IsMatchOver && battle.CurrentTeam == battle.GetTeam(0)
-                    && !battle.IsAnythingActive() && input.State == InteractionState.FreeCamera, "实战未返回红方", 35f);
-                actor = battle.GetTeam(0).FirstAlive();
-                Assert.IsTrue(input.SelectUnit(actor));
+                // 上一回合的弹体落定即回自由镜头；直到正式换队前仍不能再选棋。
+                yield return Until(() => !battle.IsMatchOver && battle.CurrentTeam == red
+                    && red.TotalTurnsTaken == firstRedTurn + 1 && blue.TotalTurnsTaken == previousBlueTurn + 1
+                    && !red.IsTurnComplete && !battle.IsAnythingActive()
+                    && input.State == InteractionState.FreeCamera, "实战未完成红→蓝→红交接", 35f);
+                Debug.Log($"[DiceUI] 真实交接：红方第 {firstRedTurn} → 蓝方第 {blue.TotalTurnsTaken} → 红方第 {red.TotalTurnsTaken} 回合");
+                actor = red.FirstAlive();
+                Assert.IsTrue(input.SelectUnit(actor), "红方得到新回合后须通过真实选棋守卫");
                 yield return Until(() => Ready(panel), "下回合库存未展开");
                 if (BattleApi.CurrentDiceSet.InstanceId != pair)
                     Click(Find<Button>(panel, "DiceSet2"));
