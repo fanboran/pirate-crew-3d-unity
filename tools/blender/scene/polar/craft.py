@@ -11,6 +11,7 @@ PALETTE = {
     'Wall':'70CCF2', 'Deep':'346DB7', 'Keel':'223B7A', 'Glass':'48ECE2',
     'Azure':'3665A9',
     'Light':'FFE284', 'Core':'50FFE2', 'Dawn':'EA6074', 'Dusk':'728FF2',
+    'FarNight':'182A53', 'FarCold':'225084', 'FarBlue':'4486BA', 'FarLip':'83CBED',
     'Cloud':'839DD6', 'Shade':'4054A2', 'Wake':'65C0D4', 'Sky':'0C1635',
 }
 MATS = {}

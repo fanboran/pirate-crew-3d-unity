@@ -132,6 +132,8 @@ namespace CheckersBrawl.EditorTools
                 Shot("meridian",new Vector3(-20.25f,13.55f,11.25f),26,10,8.5f);
                 Shot("village",new Vector3(-22.75f,7.6f,-4.6f),28,-9,9.2f);
                 Shot("arena",new Vector3(-3.5f,3.9f,-10.15f),30,7,7.5f);
+                Shot("wind",new Vector3(11.7f,7.75f,13.4f),29,14,4.8f);
+                Shot("workshop",new Vector3(-9.9f,5.43f,-9.1f),31,-17,5.46f);
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
                 Shot("rift",new Vector3(.75f,5.4f,0),37,-25,24.6f);
                 Shot("drift",new Vector3(2.1f,2f,1.5f),31,-9,8.5f);

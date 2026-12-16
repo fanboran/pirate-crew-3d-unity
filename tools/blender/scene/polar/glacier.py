@@ -176,6 +176,9 @@ def drift():
             a=tau*(k+j*.1)/6
             x=cos(a)*r.uniform(21,29)
             y=sin(a)*r.uniform(14,19)
-            shard.gem((x,y,r.uniform(-4.1,-2.2)),r.uniform(.26,.82),r.uniform(.5,1.55),
-                      'Deep' if j%3 else 'Wall',lean=(r.uniform(-.35,.35),.22),n=5)
+            # 冰川剥落的侧片被冰流磨扁，背光，远看不能当作新落点。
+            radius = r.uniform(.21,.84)
+            shard.lathe((x,y,r.uniform(-5.6,-2.4)),[
+                (-.48,radius*.53,'Keel',(.11,.07,0)),(-.13,radius,'Deep'),
+                (.08,radius*.91,'Deep'),(.14,radius*.78,'FarBlue')],5,r.random())
         shard.finish('Calves_'+str(k))

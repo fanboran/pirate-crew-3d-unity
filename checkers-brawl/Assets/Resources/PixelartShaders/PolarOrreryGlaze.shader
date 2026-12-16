@@ -244,7 +244,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                     - SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv - off,0).r;
                 float d = pressure + (bayer-.5)*.055;
                 float darkEdge = .34*step(.27,d) + .29*step(.095,grad) + .10*step(.78,d);
-                c = lerp(c,_SnowShadowColor.rgb, darkEdge * step(.05,pressure));
+                c = lerp(c,_SnowShadowColor.rgb * half3(.66,.72,.87), darkEdge * step(.05,pressure));
                 float lip = step(.032,d)*step(d,.26) + step(grad,-.24)*.6;
                 return lerp(c,_SparkColor.rgb, saturate(lip)*.89);
             }

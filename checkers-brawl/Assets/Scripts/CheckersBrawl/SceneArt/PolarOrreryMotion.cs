@@ -8,7 +8,7 @@ namespace CheckersBrawl.SceneArt
     [DisallowMultipleComponent]
     public sealed class PolarOrreryMotion : MonoBehaviour
     {
-        public enum Element { Mist, Ice, Pennon, Meridian, Ecliptic, Orbit, Heart, Beacon, Ray, FinL, FinR }
+        public enum Element { Mist, Ice, Pennon, Meridian, Ecliptic, Orbit, Heart, Beacon, Ray, FinL, FinR, Distant }
 
         [Serializable]
         public struct Body
@@ -48,6 +48,7 @@ namespace CheckersBrawl.SceneArt
                 sky.SetPropertyBlock(_block);
             }
             float t = seconds;
+            Vector3 far = Quaternion.Euler(0,cameraYaw,0) * Vector3.forward;
             var shift = new Vector3(3.8f * Mathf.Sin(.24f*t), .44f * Mathf.Sin(.67f*t),
                 1.08f * Mathf.Cos(.34f*t));
             float bank = Mathf.Sin(.54f*t) * 6f;
@@ -61,6 +62,11 @@ namespace CheckersBrawl.SceneArt
                 Quaternion q = b.rotation;
                 switch (b.element)
                 {
+                    case Element.Distant:
+                        // 地平线在棋盘外。只画相机对岸；切换时位于正侧方、取景框以外。
+                        bool enabled = Vector3.Dot(b.origin,far) > 0f;
+                        if (b.node.gameObject.activeSelf != enabled) b.node.gameObject.SetActive(enabled);
+                        continue;
                     case Element.Mist:
                         p.x += Mathf.Sin(t * .12f + i*1.3f) * 1.2f;
                         p.y += Mathf.Cos(t * .36f + i) * .12f;

@@ -72,6 +72,14 @@ namespace CheckersBrawl.EditorTools
                         r.receiveShadows = false;
                         continue;
                     }
+                    if (id.StartsWith("Horizon_"))
+                    {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        r.receiveShadows = false;
+                        bodies.Add(new PolarOrreryMotion.Body { node = r.transform,
+                            origin = r.transform.localPosition, rotation = r.transform.localRotation, element = Element.Distant });
+                        continue;
+                    }
                     if (id.StartsWith("Powder_"))
                     {
                         r.shadowCastingMode = ShadowCastingMode.Off;
@@ -139,6 +147,10 @@ namespace CheckersBrawl.EditorTools
                     m.renderQueue = (int)RenderQueue.Transparent - 80;
                     m.SetFloat("_Intensity",1.66f);
                     m.SetFloat("_FlowSpeed",.65f);
+                    break;
+                case "FarLip": case "FarBlue": case "FarCold": case "FarNight":
+                    m = NewMaterial("CheckersBrawl/PolarOrreryIcefall");
+                    m.SetColor("_BaseColor",c);
                     break;
                 case "SeaGlass": case "Lake":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
@@ -225,7 +237,7 @@ namespace CheckersBrawl.EditorTools
             main.prewarm = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(16,22);
             main.startSpeed = new ParticleSystem.MinMaxCurve(.85f,1.14f);
-            main.startSize = new ParticleSystem.MinMaxCurve(.065f,.145f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.085f,.182f);
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(.59f,.94f,1,.72f),Color.white);
             main.maxParticles = 1980;
             var breeze = snow.noise;
@@ -248,7 +260,7 @@ namespace CheckersBrawl.EditorTools
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
-            r.sharedMaterial = Persist(PixelartMaterialFactory.CreateTransparentUnlit("Polar_Flake",Color.white,true), "Flake");
+            r.sharedMaterial = Persist(NewMaterial("CheckersBrawl/PolarOrreryFlurry"), "Flake");
             return snow;
         }
     }

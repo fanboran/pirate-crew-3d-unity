@@ -72,6 +72,11 @@ def snowhouse(name):
         offset=p+d*1.97+Z*1.12
         side=Z.cross(d)
         f.lathe(offset,[(-.14,.43,'Deep'),(.13,.38,'Wall'),(.16,.24,'Light')],8,U=side,W=Z)
+        glass=offset+d*.19
+        f.band(glass,.33,.12,.115,'Deep',n=8,U=side,W=Z)
+        f.band(glass,.395,.14,.17,'Snow',a=10,b=170,n=9,U=side,W=Z)
+        for shaft in (Z,side):
+            f.tube([glass-shaft*.27,glass+shaft*.27],.037,'Keel',5,d)
     f.finish('Bastion_SnowHouse',p)
 
 
@@ -98,6 +103,18 @@ def chalet(name):
     portal(f,front,u,n,1.08,1.65)
     f.lathe(front+Z*2.25,[(.0,.39,'Deep'),(.05,.34,'Keel'),(.11,.27,'Light')],4,U=u,W=Z)
     f.band(front+Z*2.25+n*.12,.33,.08,.12,'Snow',U=u,W=Z,n=4)
+    # 折屋檐的冰纹与两侧透出琥珀色的长窗。
+    for s in (-1,1):
+        side = u*s
+        peak = p + n*1.675
+        f.tube([peak + u*(s*x)+Z*h for x,h in [(.03,3.85),(.79,2.56),(1.75,1.31),(2.27,1.16)]],
+                [.09,.089,.101,.062],'Rime',6,n)
+        for i in range(5):
+            b=peak+u*(s*(.67+i*.25))+Z*(2.28-i*.34)
+            f.lathe(b,[(-.18-.064*sin(i*5),.012,'Glass'),(.024,.079,'Rime')],5)
+        w = front + side*.93 + Z*.65
+        f.lathe(w,[(-.13,.25,'Keel'),(.022,.27,'Wall'),(.098,.2,'Light')],8,U=u,W=Z)
+        f.tube([w+Z*.19+n*.11,w-Z*.19+n*.11],.031,'Deep',5,n)
     chimney=p+u*.78-n*.74
     f.lathe(chimney,[(2,.29,'Deep'),(3.76,.29,'Wall'),(3.87,.42,'Cornice'),
                      (4.01,.35,'Snow'),(4.05,.20,'Keel')],6)
@@ -114,7 +131,11 @@ def steeple(name):
         f.lathe(b,[(-.45,r,'Deep'),(.53*h,.98*r,'Wall'),(.59*h,1.14*r,'Rime'),
                    (.64*h,1.13*r,'Snow'),(.93*h,.21*r,'Glass'),(h,.036,'Snow')],6)
     portal(f,p+n*.57,u,n,.78,1.33)
-    f.gem(p+Z*4.18,.34,.74,'Core')
+    f.band(p+Z*4.30,.26,.09,.14,'Cornice',n=12,U=u,W=Z)
+    for sign in (-1,1):
+        q=p+u*sign*.66+n*.22
+        f.lathe(q+Z*1.51,[(-.28,.125,'Deep'),(.22,.17,'Deep'),(.27,.145,'Light')],8,U=u,W=Z)
+        f.tube([q+n*.3+Z*1.36,q+n*.3+Z*1.64],.024,'Deep',5,n)
     f.finish('Bastion_CrystalChapel',p)
 
 
@@ -134,7 +155,8 @@ def lantern(name):
     f.finish('Bastion_IceLookout',p)
     core=Form()
     c=p+Z*2.88
-    core.gem(c,.83,1.15,'Light')
+    core.lathe(c,[(-.5,.31,'Deep'),(-.43,.43,'Deep'),(.32,.39,'Light'),
+                  (.39,.5,'Deep'),(.47,.37,'Snow')],8)
     core.finish('Beacon_Lantern',c)
 
 

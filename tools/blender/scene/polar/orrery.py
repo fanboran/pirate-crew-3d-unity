@@ -47,8 +47,7 @@ def chart():
     ink.fleck(p+Z*.055,.59,.43,pi/2,'Snow')
     ink.fleck(p+Z*.057,.59,.26,0,'Snow')
     ink.finish('Compass',p,open_face=True)
-    for name,scale,b in [('Dawn',.75,.4),('Dusk',.75,-.4),('WinterStar',1.66,.0),
-                          ('Transit',.73,0),('Key',.65,0)]:
+    for name,scale,b in [('WinterStar',1.66,.0)]:
         star=Form()
         p=anchor(name)
         if snowpack.top(name)=='Snow': p.z+=.062
@@ -76,7 +75,7 @@ def sphere():
         stand.tube([v-Y*.31 for v in stem],[.20,.14,.11,.095,.125],'Rime',6,Y)
         stand.lathe(pivot+a*3.95,[(-.47,.36,'Glass'),(-.22,.48,'Deep'),(.27,.48,'Wall'),
                                 (.38,.32,'Rime'),(.53,.23,'Core')],8,U=Z,W=X)
-        stand.gem(pivot+a*3.96+Z*.85,.44,1.48)
+        stand.lathe(pivot+a*3.96,[(.35,.24,'Deep'),(.56,.28,'Glass'),(.61,.33,'Snow'),(.72,.29,'Rime')],10)
     stand.finish('Bastion_Atlas',base)
     rim=Form()
     rim.band(pivot,3.52,.38,.5,'Deep',U=X,W=Z,n=100)
@@ -88,7 +87,7 @@ def sphere():
         if i%4==0:
             rim.lathe(pivot+a*3.55, [(-.24,.28,'Rime'),(.25,.27,'Glass'),(.41,.2,'Snow')],6,U=X,W=Z)
         else: rim.tube([pivot+a*3.37-Y*.26,pivot+a*3.61-Y*.26],.044,'Snow',5,Y)
-    rim.gem(pivot+Z*4.09,.67,1.48,'Rime')
+    rim.band(pivot+Z*3.99,.48,.20,.2,'Rime',U=X,W=Z,n=18)
     rim.finish('Tropic',pivot)
     for name,r,theta,angle in [('Ecliptic',3.02,24,15),('Equator',2.58,64,-35),('Orbit',2.14,132,54)]:
         ring=Form()
@@ -98,16 +97,33 @@ def sphere():
         ring.band(pivot,r-.13,.07,.08,'Snow',U=u,W=v,n=76)
         for j in range(2):
             center=pivot+u*r*(-1 if j else 1)
-            ring.gem(center,.68,.87,'Core' if j else 'Glass',n=8)
+            ring.lathe(center, [(-.34,.06,'Deep'),(-.19,.28,'Wall'),(0,.33,'Glass'),
+                                (.23,.25,'Core' if j else 'Glass'),(.33,.09,'Snow')],10)
             ring.band(center,.44,.063,.084,'Rime',n=20)
         ring.finish('Spin_'+name,pivot)
     heart=Form()
-    heart.gem(pivot,2.18,3.72,'Core',n=8)
-    heart.band(pivot,1.35,.18,.16,'Rime')
-    heart.band(pivot+Z*.52,1.06,.1,.075,'Snow')
-    for i in range(4):
-        d=V((cos(i*pi/2),sin(i*pi/2),0))
-        heart.gem(pivot+d*1.43,.36,.7,'Snow')
+    # 刻着星表的天球仪。以错纬逐段切色而非反复镶钻；平行小圈、极轴和月轮一起转。
+    for j in range(17):
+        angle=(j/16-.5)*(pi-.05)
+        r=1.19*cos(angle)
+        row=heart.loop(pivot+V((r*cos(i*tau/28),r*sin(i*tau/28),1.19*sin(angle))) for i in range(28))
+        def face(i):
+            q=sin(.62*i+j*.74)+cos(.91*i-j*.5)+.66*sin(1.1*i+j*2.62)
+            if j in (1,2,15,16): return 'Snow'
+            if q>.84: return 'Cornice' if q>1.37 else 'Glass'
+            return 'Deep' if j<8 else 'Wall'
+        if j==0:heart.face(row[::-1],'Deep')
+        else:heart.skin(prev,row,face)
+        prev=row
+    heart.face(row,'Snow')
+    heart.band(pivot,1.23,.11,.073,'Light')
+    for z in (-.60,.60): heart.band(pivot+Z*z,1.068,.057,.047,'Rime',n=36)
+    for a in (0,pi*.5):
+        heart.band(pivot,1.22,.067,.068,'Rime',U=X*cos(a)+Y*sin(a),W=Z,n=36)
+    heart.tube([pivot-Z*1.55,pivot+Z*1.55],.089,'Light',8)
+    heart.band(pivot,1.78,.079,.074,'Glass',U=X,W=(Y*.76+Z*.65),n=32)
+    moon=pivot+X*1.78
+    heart.lathe(moon,[(-.28,.06,'Deep'),(-.18,.21,'Wall'),(.04,.26,'Rime'),(.21,.18,'Snow'),(.26,.05,'Snow')],9)
     heart.finish('Heart',pivot)
 
 
@@ -120,7 +136,7 @@ def lodestones():
         p+=Z*h
         m=Form()
         m.lathe(p,[(-.43,.25,'Deep'),(.12,.31,'Glass'),(.25,.26,'Snow'),(1.88,.071,'Rime')],8)
-        m.gem(p+Z*1.95,.23,.4,'Rime')
+        m.lathe(p,[(1.83,.09,'Deep'),(1.9,.145,'Wall'),(2.02,.116,'Snow')],8)
         m.finish('PennonPole_'+name,p)
         cloth=Form()
         start=p+Z*1.65

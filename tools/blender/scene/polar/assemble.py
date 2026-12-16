@@ -19,6 +19,9 @@ import glacier
 import orrery
 import frost
 import snow_houses
+import masonry
+import vignettes
+import horizon
 
 
 def sky():
@@ -116,6 +119,9 @@ def main():
     orrery.build()
     frost.clocks()
     snow_houses.build()
+    vignettes.build()
+    masonry.build()
+    horizon.build()
     ray()
     sky()
     objects=list(bpy.context.scene.objects)
