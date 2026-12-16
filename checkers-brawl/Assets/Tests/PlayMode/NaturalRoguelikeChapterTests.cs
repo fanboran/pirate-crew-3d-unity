@@ -44,7 +44,9 @@ namespace CheckersBrawl.Tests
             _fullRun = TestContext.CurrentContext.Test.MethodName == nameof(PlayerInput_FullRunReportsNaturalOutcomeAndRestarts);
             bool concede = TestContext.CurrentContext.Test.MethodName ==
                 nameof(PlayerInput_ConcedeRequiresConfirmationAndRestartsWithoutOldOffers);
-            string optIn = concede ? EnableConcede : _fullRun ? EnableFullRun : Enable;
+            bool polarOpening = TestContext.CurrentContext.Test.MethodName ==
+                nameof(PlayerInput_PolarEliteOpeningComparesFirstBlueReply);
+            string optIn = polarOpening ? EnablePolarOpening : concede ? EnableConcede : _fullRun ? EnableFullRun : Enable;
             if (Environment.GetEnvironmentVariable(optIn) != "1")
                 Assert.Ignore(optIn + "=1 才执行自然冒险长测。");
 

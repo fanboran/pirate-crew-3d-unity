@@ -33,7 +33,8 @@ namespace CheckersBrawl.Tests
         {
             if (!Application.isBatchMode || (Environment.GetEnvironmentVariable(EnableFullRun) != "1"
                 && Environment.GetEnvironmentVariable(EnableConcede) != "1"
-                && Environment.GetEnvironmentVariable(Enable) != "1")) return;
+                && Environment.GetEnvironmentVariable(Enable) != "1"
+                && Environment.GetEnvironmentVariable(EnablePolarOpening) != "1")) return;
             var save = SaveManager.Instance;
             if (save == null) return;
             _fullRunStartupSaveRoot = Path.Combine(Path.GetTempPath(), "pc3d-full-run-boot-" + Guid.NewGuid().ToString("N"));
