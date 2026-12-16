@@ -9,6 +9,95 @@ namespace CheckersBrawl.Roguelike.Tests
     public class RoguelikeAmmoTests
     {
         [Test]
+        public void Workshop_RestoresBothMissingDiceWithoutDuplicatingOthers()
+        {
+            var run = new RoguelikeRunState();
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            run.TryGetWeapon(id, out var bag);
+            Assert.That(run.TryPlayDie(id, 2, DieKind.D12, out _), Is.True);
+            Assert.That(run.TryPlayDie(id, 2, DieKind.Percentile, out _), Is.True);
+            var result = run.ApplyWorkshopOption(WorkshopOption.ReviveAndResupply);
+            Assert.That(result.ResuppliedWeaponCount, Is.EqualTo(1));
+            foreach (DieKind kind in System.Enum.GetValues(typeof(DieKind)))
+                Assert.That(bag.DiceCount(kind), Is.EqualTo(1), kind.ToString());
+        }
+
+        [Test]
+        public void GamblerDice_ConsumesThenRejectsDuplicate_AndResuppliesMissingDie()
+        {
+            var run = new RoguelikeRunState();
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            run.TryGetWeapon(id, out WeaponInstanceState bag);
+            Assert.That(bag.DiceCount(DieKind.D20), Is.EqualTo(1));
+
+            Assert.That(run.TryPlayDie(id, 2, DieKind.D20, out _), Is.True);
+            Assert.That(bag.DiceCount(DieKind.D20), Is.EqualTo(0));
+            Assert.That(run.TryPlayDie(id, 2, DieKind.D20, out _), Is.False);
+            Assert.That(bag.DiceCount(DieKind.D20), Is.EqualTo(0));
+
+            run.ResolveVictory(new int[0]);
+            Assert.That(bag.AmmoRemaining, Is.EqualTo(6));
+            Assert.That(bag.DiceCount(DieKind.D20), Is.Zero);
+            Assert.That(run.TryResupplyTotalAmmo(id, 1), Is.True);
+            Assert.That(bag.DiceCount(DieKind.D20), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void GamblerDice_InstancesAreIndependent_AndRejectInvalidDieKind()
+        {
+            var run = new RoguelikeRunState();
+
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int firstId);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int secondId);
+            run.TryGetWeapon(firstId, out WeaponInstanceState firstBag);
+            run.TryGetWeapon(secondId, out WeaponInstanceState secondBag);
+
+            Assert.That(run.TryPlayDie(firstId, 2, DieKind.D20, out _), Is.True);
+            Assert.That(firstBag.DiceCount(DieKind.D20), Is.EqualTo(0));
+            Assert.That(secondBag.DiceCount(DieKind.D20), Is.EqualTo(1));
+
+            Assert.That(run.TryPlayDie(secondId, 2, (DieKind)(-1), out _), Is.False);
+            Assert.That(secondBag.DiceCount(DieKind.D20), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Dice_FreeChoiceStillRequiresStock_AndLastDieRemovesSet()
+        {
+            var run = new RoguelikeRunState();
+            RemoveAllFrames(run);
+            Assert.That(run.TryAddFrame(BreakFrameId.PerpetualCore, 1, out _), Is.True);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            Assert.That(run.TryPlayDie(run.Weapons[0].InstanceId, 1, DieKind.D4, out _), Is.False);
+            Assert.That(run.TryPlayDie(id, 1, DieKind.D4, out var free), Is.True);
+            Assert.That(free.FreeByRule, Is.True);
+            Assert.That(free.AmmoRemainingAfter, Is.EqualTo(7));
+            Assert.That(run.TryFireWeapon(id, 3), Is.True);
+            Assert.That(run.TryPlayDie(id, 1, DieKind.D4, out _), Is.False);
+            for (int i = 1; i <= (int)DieKind.Percentile; i++)
+            {
+                Assert.That(run.TryPlayDie(id, 3, (DieKind)i, out var spent), Is.True);
+                Assert.That(spent.WeaponDestroyed, Is.EqualTo(i == (int)DieKind.Percentile));
+            }
+            Assert.That(run.TryGetWeapon(id, out _), Is.False);
+        }
+
+        [Test]
+        public void Dice_ResupplyBalancesCopies_AndRejectsOverflow()
+        {
+            var run = new RoguelikeRunState();
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            run.TryGetWeapon(id, out var bag);
+            Assert.That(run.TryResupplyTotalAmmo(id, 14), Is.True);
+            for (int i = 0; i < 3; ++i)
+                Assert.That(run.TryPlayDie(id, 2, DieKind.Percentile, out _), Is.True);
+            Assert.That(run.TryResupplyTotalAmmo(id, 4), Is.True);
+            Assert.That(bag.DiceCount(DieKind.Percentile), Is.EqualTo(3));
+            Assert.That(bag.DiceCount(DieKind.D4), Is.EqualTo(4));
+            Assert.That(run.TryResupplyTotalAmmo(id, int.MaxValue), Is.False);
+            Assert.That(bag.AmmoRemaining, Is.EqualTo(22));
+        }
+
+        [Test]
         public void InfiniteAmmo_NeverDecrements_AndWeaponStays()
         {
             RoguelikeRunState run = new RoguelikeRunState();

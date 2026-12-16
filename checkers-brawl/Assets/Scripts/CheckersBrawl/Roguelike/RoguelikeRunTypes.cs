@@ -69,6 +69,9 @@ namespace CheckersBrawl.Roguelike
         public bool IsTeamWide => Definition.IsTeamWide;
     }
 
+    /// <summary>骰盒内的排列顺序。百分骰作为一对领取和消耗。</summary>
+    public enum DieKind { D4, D6, D8, D10, D12, D20, Percentile }
+
     /// <summary>
     /// 一件局内武器实例（共享武器框或棋子专属武器物件）及其弹药与已解锁构筑分支。
     ///
@@ -86,9 +89,13 @@ namespace CheckersBrawl.Roguelike
             InstanceId = instanceId;
             WeaponId = weaponId;
             OwnerPieceId = ownerPieceId;
-            AmmoRemaining = RoguelikeCatalog.GetWeapon(weaponId).AmmoKind == AmmoKind.Infinite
-                ? -1
-                : RoguelikeCatalog.GetWeapon(weaponId).AmmoCount;
+            if (weaponId == RoguelikeWeaponId.GamblerDice)
+            {
+                _dice = new int[(int)DieKind.Percentile + 1];
+                RefillDice(MaxAmmo);
+            }
+            else
+                _remaining = IsInfinite ? -1 : MaxAmmo;
         }
 
         /// <summary>武器实例稳定 id。</summary>
@@ -107,7 +114,82 @@ namespace CheckersBrawl.Roguelike
         public int MaxAmmo => Definition.AmmoCount;
 
         /// <summary>当前剩余（无限弹药为 -1）。</summary>
-        public int AmmoRemaining { get; internal set; }
+        public int AmmoRemaining
+        {
+            get
+            {
+                if (_dice == null) return _remaining;
+                int total = 0;
+                foreach (int count in _dice) total += count;
+                return total;
+            }
+        }
+
+        readonly int[] _dice;
+        int _remaining;
+
+        public int DiceCount(DieKind kind)
+        {
+            int index = (int)kind;
+            return _dice != null && index >= 0 && index < _dice.Length ? _dice[index] : 0;
+        }
+
+        internal bool TrySpend(DieKind? choice, bool free)
+        {
+            if (_dice == null)
+            {
+                if (choice.HasValue || _remaining == 0) return false;
+                if (!free && !IsInfinite) _remaining--;
+                return true;
+            }
+
+            for (int i = 0; i < _dice.Length; i++)
+            {
+                if ((choice.HasValue && (int)choice.Value != i) || _dice[i] == 0) continue;
+                if (!free) _dice[i]--;
+                return true;
+            }
+            return false;
+        }
+
+        internal bool TryResupply(int amount)
+        {
+            if (AmmoKind != AmmoKind.Total || amount <= 0 || amount > int.MaxValue - AmmoRemaining)
+                return false;
+            if (_dice == null) _remaining += amount;
+            else RefillDice(amount);
+            return true;
+        }
+
+        // 先补最少的种类。同量按盒内顺序分配，整批补给与逐颗补给结果一致。
+        void RefillDice(int amount)
+        {
+            while (amount > 0)
+            {
+                int min = int.MaxValue;
+                foreach (int count in _dice) min = System.Math.Min(min, count);
+                int width = 0, next = int.MaxValue;
+                foreach (int count in _dice)
+                    if (count == min) width++;
+                    else next = System.Math.Min(next, count);
+
+                int step = System.Math.Max(1, System.Math.Min(next - min, amount / width));
+                for (int i = 0; i < _dice.Length && amount > 0; i++)
+                    if (_dice[i] == min)
+                    {
+                        _dice[i] += step;
+                        amount -= step;
+                    }
+            }
+        }
+
+        internal int RestorePerBattle(int amount)
+        {
+            if (AmmoKind != AmmoKind.PerBattle || amount <= 0) return 0;
+            int added = System.Math.Min(amount, MaxAmmo - _remaining);
+            _remaining += added;
+            return added;
+        }
 
         /// <summary>挂载棋子 id；0 表示共享武器框，可被任意棋子使用。</summary>
         public int OwnerPieceId { get; internal set; }

@@ -191,11 +191,8 @@ namespace CheckersBrawl.Roguelike
                     for (int i = 0; i < _weapons.Count; i++)
                     {
                         WeaponInstanceState weapon = _weapons[i];
-                        if (weapon.AmmoKind != AmmoKind.Total)
-                            continue;
-
-                        weapon.AmmoRemaining += RoguelikeRules.WorkshopTotalAmmoBonus;
-                        resupplied++;
+                        if (weapon.TryResupply(RoguelikeRules.WorkshopTotalAmmoBonus))
+                            resupplied++;
                     }
 
                     result = new WorkshopResult(true, option, string.Empty, 0, resupplied, ReviveQuota);

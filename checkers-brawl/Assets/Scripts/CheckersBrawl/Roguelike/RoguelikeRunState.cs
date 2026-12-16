@@ -728,6 +728,16 @@ namespace CheckersBrawl.Roguelike
         /// <summary>出手一次并返回结算报告。</summary>
         public bool TryFireWeapon(int weaponInstanceId, int firingSlot, out FireReport report)
         {
+            return TrySpendFromSlot(weaponInstanceId, firingSlot, null, out report);
+        }
+
+        public bool TryPlayDie(int weaponInstanceId, int firingSlot, DieKind die, out FireReport report)
+        {
+            return TrySpendFromSlot(weaponInstanceId, firingSlot, die, out report);
+        }
+
+        bool TrySpendFromSlot(int weaponInstanceId, int firingSlot, DieKind? die, out FireReport report)
+        {
             report = default;
             if (!TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon))
                 return false;
@@ -738,26 +748,14 @@ namespace CheckersBrawl.Roguelike
                 return false;
 
             bool infinite = weapon.AmmoKind == AmmoKind.Infinite;
-            if (!infinite && weapon.AmmoRemaining <= 0)
+            TryGetSlotEffects(firingSlot, out SlotEffects effects);
+            bool freeByRule = effects.NoAmmoConsume;
+            if (!weapon.TrySpend(die, freeByRule))
                 return false;
 
-            TryGetSlotEffects(firingSlot, out SlotEffects effects);
-
-            bool freeByRule = effects.NoAmmoConsume;
-            bool consumed = false;
-            bool destroyed = false;
-
-            if (!infinite && !freeByRule)
-            {
-                weapon.AmmoRemaining--;
-                consumed = true;
-
-                if (weapon.AmmoKind == AmmoKind.Total && weapon.AmmoRemaining <= 0)
-                {
-                    destroyed = true;
-                    _weapons.Remove(weapon);
-                }
-            }
+            bool consumed = !infinite && !freeByRule;
+            bool destroyed = weapon.AmmoKind == AmmoKind.Total && weapon.AmmoRemaining == 0;
+            if (destroyed) _weapons.Remove(weapon);
 
             int restored = 0;
             if (effects.NeighborReloadAmount > 0 && _pieces.Count > 0)
@@ -783,34 +781,14 @@ namespace CheckersBrawl.Roguelike
         /// <summary>补充总数限量武器余量（补给 / 敌人掉落）。非总数限量或非法输入返回 false。</summary>
         public bool TryResupplyTotalAmmo(int weaponInstanceId, int amount)
         {
-            if (amount <= 0)
-                return false;
-            if (!TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon))
-                return false;
-            if (weapon.AmmoKind != AmmoKind.Total)
-                return false;
-
-            weapon.AmmoRemaining += amount;
-            return true;
+            return TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon) && weapon.TryResupply(amount);
         }
 
         /// <summary>恢复某把每关限量武器的弹药（不超过上限）；返回实际恢复的发数。</summary>
         public int RestorePerBattleAmmo(int weaponInstanceId, int amount)
         {
-            if (amount <= 0)
-                return 0;
-            if (!TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon))
-                return 0;
-            if (weapon.AmmoKind != AmmoKind.PerBattle)
-                return 0;
-
-            int room = weapon.MaxAmmo - weapon.AmmoRemaining;
-            if (room <= 0)
-                return 0;
-
-            int added = amount < room ? amount : room;
-            weapon.AmmoRemaining += added;
-            return added;
+            return TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon)
+                ? weapon.RestorePerBattle(amount) : 0;
         }
 
         int RestoreOwnedPerBattleAmmo(int ownerPieceId, int amount)
@@ -822,16 +800,8 @@ namespace CheckersBrawl.Roguelike
             for (int i = 0; i < _weapons.Count; i++)
             {
                 WeaponInstanceState weapon = _weapons[i];
-                if (weapon.OwnerPieceId != ownerPieceId || weapon.AmmoKind != AmmoKind.PerBattle)
-                    continue;
-
-                int room = weapon.MaxAmmo - weapon.AmmoRemaining;
-                if (room <= 0)
-                    continue;
-
-                int added = amount < room ? amount : room;
-                weapon.AmmoRemaining += added;
-                total += added;
+                if (weapon.OwnerPieceId == ownerPieceId)
+                    total += weapon.RestorePerBattle(amount);
             }
 
             return total;
@@ -946,7 +916,7 @@ namespace CheckersBrawl.Roguelike
             {
                 WeaponInstanceState weapon = _weapons[i];
                 if (weapon.AmmoKind == AmmoKind.PerBattle)
-                    weapon.AmmoRemaining = weapon.MaxAmmo;
+                    weapon.RestorePerBattle(weapon.MaxAmmo);
             }
 
             HasPendingLoot = true;
