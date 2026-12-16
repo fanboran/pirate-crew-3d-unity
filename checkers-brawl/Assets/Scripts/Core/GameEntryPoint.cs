@@ -1,3 +1,7 @@
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.IO;
+#endif
 using UnityEngine;
 
 namespace CheckersBrawl.Core
@@ -52,6 +56,10 @@ namespace CheckersBrawl.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Enter()
         {
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            // Quit 是异步退出请求；这里同步切断，不进入 Reset/Initialize 或建保存服务。
+            if (!AdventureWinQaGuard.TryPrepare()) return;
+#endif
             ResetStatics();
             CommandLineOptions.Parse();
             bool hostCreated = Bootstrapper.EnsureInstalled();
@@ -80,4 +88,62 @@ namespace CheckersBrawl.Core
             GameBootstrap.RunPhase(GameBootstrapPhase.ResetStatics);
         }
     }
+
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    /// <summary>只在独立 Windows QA 包执行的前置守卫；普通 Player 中不存在。</summary>
+    public static class AdventureWinQaGuard
+    {
+        const string Prefix = "[AdventureWinQA]";
+        const string Flag = "-duelAdventureProbe";
+        const int GuardExit = 45;
+        static bool _quitRequested;
+
+        public static string SaveRoot { get; private set; }
+        internal static bool AllowsBootstrap => !_quitRequested && SaveRoot != null;
+
+        internal static bool TryPrepare()
+        {
+            if (_quitRequested || AllowsBootstrap) return AllowsBootstrap;
+            try
+            {
+                if (!CommandLineOptions.Has(Flag) || !LocalDuel.IsMenuProbe ||
+                    !LocalDuel.TryGet(out string key, out int level) || level != 1 ||
+                    !key.StartsWith("check-adventure-", StringComparison.Ordinal) ||
+                    key.Length == "check-adventure-".Length || CommandLineOptions.Has("-nographics"))
+                    throw new InvalidOperationException("requires batch, graphics, -duelProbe -duelFromMenu -duelAdventureProbe -bootBattle 1 and a check-adventure key");
+
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (string.IsNullOrWhiteSpace(local)) throw new InvalidOperationException("missing LocalApplicationData");
+                string baseDir = Path.GetFullPath(Path.Combine(local, "CheckersBrawl", "Duels"));
+                string root = Path.GetFullPath(LocalDuel.Folder(key));
+                if (!string.Equals(Path.GetDirectoryName(root), baseDir, StringComparison.OrdinalIgnoreCase) ||
+                    !Path.GetFileName(root).StartsWith("match-" + key + "-", StringComparison.Ordinal) ||
+                    Directory.Exists(root) || File.Exists(root) || Reparse(baseDir) || Reparse(Path.GetDirectoryName(baseDir)))
+                    throw new InvalidOperationException("isolated check root is not a fresh local directory");
+
+                SaveRoot = Path.Combine(root, "saves");
+                Debug.Log($"{Prefix} guard=isolated_before_save output={root}");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Reject("refused_before_save", e.Message);
+                return false;
+            }
+        }
+
+        static bool Reparse(string path) => Directory.Exists(path) &&
+            (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
+        public static void Reject(string stage, string reason)
+        {
+            if (_quitRequested) return;
+            // 先撤销资格，再给 Unity 机会关闭 Player；帧末前场景对象 Awake/Start 也不能补装服务。
+            _quitRequested = true;
+            string line = $"{Prefix} {stage} reason={reason}";
+            Debug.LogError(line);
+            Application.Quit(GuardExit);
+        }
+    }
+#endif
 }

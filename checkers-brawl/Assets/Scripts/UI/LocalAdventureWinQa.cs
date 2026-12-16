@@ -25,9 +25,8 @@ namespace CheckersBrawl.UI
     [Preserve]
     internal sealed class LocalAdventureWinQa : MonoBehaviour
     {
-        const string Flag = "-duelAdventureProbe";
         const string Prefix = "[AdventureWinQA]";
-        const int GuardExit = 45, ProbeExit = 46;
+        const int ProbeExit = 46;
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly FieldInfo Intent = typeof(BattleInteractionController).GetField("_intent", Private);
         static readonly MethodInfo Pick = typeof(BattleInteractionController).GetMethod("PickTeamCharacter", Private);
@@ -35,62 +34,24 @@ namespace CheckersBrawl.UI
         static readonly MethodInfo Point = typeof(BattleInteractionController).GetMethod("HandlePointAimOperation", Private);
         static readonly MethodInfo Surface = typeof(BattleInteractionController).GetMethod("TryPickPointAimSurface", Private);
 
-        static string _saveRoot;
         readonly List<RaycastResult> _hits = new();
         bool _failed;
         string _stage;
         string _targetError;
         float _deadline;
 
-        [Preserve, GameBootstrap(GameBootstrapPhase.ResetStatics, order: -400)]
-        static void Prepare()
-        {
-            // QA 玩家包连缺参也不能走默认存档。此阶段在 SaveManager.Awake 和第一个场景之前。
-            try
-            {
-                if (!CommandLineOptions.Has(Flag) || !LocalDuel.IsMenuProbe ||
-                    !LocalDuel.TryGet(out string key, out int level) || level != 1 ||
-                    !key.StartsWith("check-adventure-", StringComparison.Ordinal) ||
-                    key.Length == "check-adventure-".Length || CommandLineOptions.Has("-nographics"))
-                    throw new InvalidOperationException("requires batch, graphics, -duelProbe -duelFromMenu -duelAdventureProbe -bootBattle 1 and a check-adventure key");
-
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                if (string.IsNullOrWhiteSpace(local)) throw new InvalidOperationException("missing LocalApplicationData");
-                string baseDir = Path.GetFullPath(Path.Combine(local, "CheckersBrawl", "Duels"));
-                string root = Path.GetFullPath(LocalDuel.Folder(key));
-                if (!string.Equals(Path.GetDirectoryName(root), baseDir, StringComparison.OrdinalIgnoreCase) ||
-                    !Path.GetFileName(root).StartsWith("match-" + key + "-", StringComparison.Ordinal) ||
-                    Directory.Exists(root) || File.Exists(root) || Reparse(baseDir) || Reparse(Path.GetDirectoryName(baseDir)))
-                    throw new InvalidOperationException("isolated check root is not a fresh local directory");
-
-                _saveRoot = Path.Combine(root, "saves");
-                Debug.Log($"{Prefix} guard=isolated_before_save output={root}");
-            }
-            catch (Exception e) { Abort("refused_before_save", e.Message); }
-        }
-
-        static bool Reparse(string path) => Directory.Exists(path) &&
-            (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
-
-        static void Abort(string stage, string reason)
-        {
-            string line = $"{Prefix} {stage} reason={reason}";
-            Console.Error.WriteLine(line);
-            Debug.LogError(line);
-            // Application.Quit 等到本帧结束，不能阻止 GameEntryPoint 接着创建 SaveManager。
-            Environment.Exit(GuardExit);
-        }
-
         [Preserve, GameBootstrap(GameBootstrapPhase.Initialize, order: 91)]
         static void Install()
         {
             var loader = SceneLoader.Instance;
             var oldMenu = loader != null ? loader.GetComponent<LocalDuelMenuProbe>() : null;
-            if (_saveRoot == null || SaveManager.Instance == null || oldMenu == null ||
-                !string.Equals(SaveManager.Instance.SaveRootPath, _saveRoot, StringComparison.OrdinalIgnoreCase) ||
-                !Directory.Exists(_saveRoot))
+            string saveRoot = AdventureWinQaGuard.SaveRoot;
+            if (saveRoot == null || SaveManager.Instance == null || oldMenu == null ||
+                !string.Equals(SaveManager.Instance.SaveRootPath, saveRoot, StringComparison.OrdinalIgnoreCase) ||
+                !Directory.Exists(saveRoot))
             {
-                Abort("installation_refused", "isolated root was not installed or stock menu probe did not load");
+                if (oldMenu != null) oldMenu.enabled = false;
+                AdventureWinQaGuard.Reject("installation_refused", "isolated root was not installed or stock menu probe did not load");
                 return;
             }
             // 正式 free-battle 探针的 Initialize 90 已完成，场景还未开始，它没有收到 Start。
