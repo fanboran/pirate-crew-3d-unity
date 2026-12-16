@@ -35,7 +35,7 @@ namespace CheckersBrawl.Tests
             readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
             readonly HashSet<int> _crowned;
             readonly CrewBase _guard;
-            readonly bool _guardOpening, _shotFirst;
+            readonly bool _guardOpening, _shotFirst, _rearSupport;
             BattlePhysicsWorld _world;
             Camera _camera;
             readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
@@ -55,12 +55,14 @@ namespace CheckersBrawl.Tests
             bool CanTry(CrewBase unit, WeaponId weapon, bool jump = false) =>
                 !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
-            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false, bool shotFirst = false)
+            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false,
+                bool shotFirst = false, bool rearSupport = false)
             {
                 _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
                 _guard = guard;
                 _guardOpening = guardOpening;
                 _shotFirst = shotFirst;
+                _rearSupport = rearSupport;
             }
 
             public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
@@ -472,16 +474,82 @@ namespace CheckersBrawl.Tests
                             continue;
                         safe.Add((aim.Point, hit.Point, width, risk, (before - risk) * 9f + width - radius * .05f));
                     }
-                // At most eight trial throws, and only from the two most promising real landing points.
-                // The actual choice is made again on the landed pawn and current viewport.
-                foreach (var candidate in safe.OrderByDescending(c => c.Rank).Take(2))
+                // Existing landings only. No new jump search or additional trial throws.
+                var finalists = safe.OrderByDescending(c => c.Rank).Take(_rearSupport ? 4 : 2)
+                    .Select(c => (Move: c, Back: _rearSupport ? VisibleRearSupport(c.Landing, half, seen) : default))
+                    .OrderByDescending(c => c.Back.Rank).Take(2).ToArray();
+                if (finalists.Length == 0) return false;
+
+                Command PickOpening(int index, bool shotWindow)
                 {
-                    if (!HasVisibleCannonWindow(_guard, candidate.Landing, seen)) continue;
-                    chosen = new Command(_guard, candidate.Point, default, jump: true, guardOpening: true,
-                        tactic: $"首轮护冠：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}，有同棋可用炮窗");
+                    var (candidate, back) = finalists[index];
+                    string rear = !_rearSupport ? "" : back.Rank == 0 ? "，后侧连续承接未确认" :
+                        $"，可见来向后的连续宽面样本 {back.Weak}/{back.Strong}（不是安全保证）";
+                    return new Command(_guard, candidate.Point, default, jump: true, guardOpening: true,
+                        tactic: $"首轮护冠：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}" +
+                            rear + (shotWindow ? "，有同棋可用炮窗" : "，先护冠，落稳再找角度"));
+                }
+
+                for (int i = 0; i < finalists.Length && finalists[i].Back.Rank == finalists[0].Back.Rank; i++)
+                {
+                    if (!HasVisibleCannonWindow(_guard, finalists[i].Move.Landing, seen)) continue;
+                    chosen = PickOpening(i, true);
                     return true;
                 }
-                return false;
+                if (finalists[0].Back.Rank == 0) return false;
+                chosen = PickOpening(0, false);
+                return true;
+            }
+
+            readonly struct RearSupport
+            {
+                public readonly int Weak, Strong;
+                // More than one consecutive wide slice before calling it a rear platform.
+                public int Rank => (Weak >= 2 ? 8 + Weak : 0) + (Strong >= 2 ? Strong : 0);
+                public RearSupport(int weak, int strong) { Weak = weak; Strong = strong; }
+            }
+
+            RearSupport VisibleRearSupport(Vector3 landing, Vector3 half, IReadOnlyList<CrewBase> seen)
+            {
+                // A player can inspect the ice behind a landing relative to a visible blue pawn.
+                // This is not a guessed blast center, future path or promise of surviving a hit.
+                int weak = 0, strong = 0, count = 0;
+                float foot = landing.y - half.y;
+                foreach (var enemy in seen.OrderBy(f => Flat(f.PhysicsCenter - landing).sqrMagnitude).Take(2))
+                {
+                    Vector3 away = Flat(landing - enemy.PhysicsCenter);
+                    if (away.sqrMagnitude > 35f * 35f) break;
+                    away.Normalize();
+                    Vector3 sideways = .90f * Vector3.Cross(Vector3.up, away);
+                    int run = 0, longest = 0;
+                    float previous = float.NaN;
+                    bool Dry(Vector3 p, out float y)
+                    {
+                        y = default;
+                        if (!Floor(p, out var top) || top.y > foot + 1.15f || top.y < foot - 2.75f ||
+                            !Pick(_guard, top, out var surface) || surface.Water || surface.Normal.y < .65f ||
+                            Vector3.Distance(top, surface.Point) > .4f) return false;
+                        y = surface.Point.y;
+                        return true;
+                    }
+                    for (int i = 0; i < 5; i++)
+                    {
+                        Vector3 at = landing + away * (7.25f + 1.50f * i);
+                        if (!Dry(at, out var y) || !Dry(at - sideways, out var left) ||
+                            !Dry(at + sideways, out var right) || Mathf.Abs(left - y) > .5f ||
+                            Mathf.Abs(right - y) > .5f)
+                        {
+                            run = 0;
+                            continue;
+                        }
+                        run = run > 0 && Mathf.Abs(previous - y) <= .5f ? run + 1 : 1;
+                        previous = y;
+                        longest = Mathf.Max(longest, run);
+                    }
+                    weak = count++ == 0 ? longest : Mathf.Min(weak, longest);
+                    strong = Mathf.Max(strong, longest);
+                }
+                return new RearSupport(count > 1 ? weak : 0, strong);
             }
 
             int SameLevelClearance(Vector3 center, Vector3 half)

@@ -246,8 +246,13 @@ namespace CheckersBrawl.Tests
             // blue countermove and live crown position, not the floor preview, as evidence.
             bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
-            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst) : null;
+            bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
+            var tactical = _tacticalPolicy
+                ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport)
+                : null;
             if (shotFirst) trace.Log("战术对照：实攻优先，落地后按同棋当前视图重选");
+            if (rearSupport && tactical != null)
+                trace.Log("护冠对照：查看身后的可见宽面，只测试玩家可尝试的判断，不保证接住真实击退");
             bool checkedLoadout = false;
             int refocusTurn = -1;
             int scoutTurn = -1;
