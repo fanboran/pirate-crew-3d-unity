@@ -6,6 +6,7 @@ from mathutils import Vector as V
 
 # 源材质名保存 sRGB 令牌。着色路由见 PolarOrreryBaker。
 PALETTE = {
+    'Powder':'F5FCFF', 'Lake':'399CDF', 'SeaGlass':'44D9EE',
     'Snow':'F0FAFF', 'Cornice':'B9E9FA', 'Rime':'D4F1FB',
     'Wall':'70CCF2', 'Deep':'346DB7', 'Keel':'223B7A', 'Glass':'48ECE2',
     'Azure':'3665A9',

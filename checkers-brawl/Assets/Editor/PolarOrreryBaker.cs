@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
 using CheckersBrawl.EditorTools.SceneKits;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.Rendering.PostLine;
@@ -48,6 +49,7 @@ namespace CheckersBrawl.EditorTools
                 var converted = new Dictionary<string, Material>();
                 Renderer sky = null;
                 int count = 0;
+                var blankets = new List<MeshRenderer>();
                 foreach (var r in instance.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     string id = r.name;
@@ -70,6 +72,11 @@ namespace CheckersBrawl.EditorTools
                         r.receiveShadows = false;
                         continue;
                     }
+                    if (id.StartsWith("Powder_"))
+                    {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        blankets.Add(r);
+                    }
                     if (id.StartsWith("Shelf_")) count++;
                     if (id.StartsWith("Shelf_") || id.StartsWith("Bastion_") || id == "Tropic")
                         r.gameObject.AddComponent<TerrainSurfaceMarker>();
@@ -85,6 +92,10 @@ namespace CheckersBrawl.EditorTools
                             rotation = r.transform.localRotation, element = element });
                 }
                 if (sky == null || count == 0) throw new InvalidDataException("星幕后景或冰架缺失");
+                if (blankets.Count == 0 || !LevelAssetLibrary.TryGetLevel(Number, out var level))
+                    throw new InvalidDataException("积雪表皮或关卡尺寸缺失");
+                instance.AddComponent<PolarOrrerySnow>().Bind(blankets.ToArray(),
+                    new Vector2(level.sizeX,level.sizeZ));
                 var snow = MakeSnow(instance.transform);
                 instance.AddComponent<PolarOrreryMotion>().Bind(bodies.ToArray(), sky, snow);
                 instance.AddComponent<SceneSunShadow>();
@@ -129,13 +140,22 @@ namespace CheckersBrawl.EditorTools
                     m.SetFloat("_Intensity",1.66f);
                     m.SetFloat("_FlowSpeed",.65f);
                     break;
-                case "Snow": case "Cornice": case "Rime":
+                case "SeaGlass": case "Lake":
+                    m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
+                    m.SetColor("_BaseColor",c);
+                    m.SetColor("_ShadeColor",key == "Lake" ? Hex("305099") : Hex("1375AD"));
+                    m.SetColor("_SubsurfaceColor",key == "Lake" ? Hex("79E7F6") : Hex("B1FEEF"));
+                    m.SetColor("_CrackColor",Hex("F1FEFF"));
+                    m.SetFloat("_SnowBlend",.45f);
+                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    break;
+                case "Powder": case "Snow": case "Cornice": case "Rime":
                 case "Wall": case "Deep": case "Glass": case "Keel":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
-                    bool powder = key == "Snow" || key == "Rime" || key == "Cornice";
+                    bool powder = key == "Powder" || key == "Snow" || key == "Rime" || key == "Cornice";
                     bool deep = key == "Deep" || key == "Keel";
                     bool crystal = key == "Glass";
-                    m.SetFloat("_SnowBlend", powder ? .93f : crystal ? .32f : deep ? 0f : .16f);
+                    m.SetFloat("_SnowBlend", key == "Powder" ? 1f : powder ? .93f : crystal ? .32f : deep ? 0f : .16f);
                     m.SetColor("_SnowColor", key == "Snow" ? Hex("F5FCFF") : c);
                     m.SetColor("_SnowShadowColor", Hex("729ADC"));
                     m.SetColor("_BaseColor", powder ? Hex("65C5F8") : c);
@@ -192,7 +212,7 @@ namespace CheckersBrawl.EditorTools
         {
             var go = new GameObject("DiamondDust");
             go.transform.SetParent(parent,false);
-            go.transform.localPosition = new Vector3(2,12,0);
+            go.transform.localPosition = new Vector3(2,17,0);
             go.transform.localRotation = Quaternion.Euler(90,0,0);
             var snow = go.AddComponent<ParticleSystem>();
             snow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -203,11 +223,17 @@ namespace CheckersBrawl.EditorTools
             main.duration = 20;
             main.loop = true;
             main.prewarm = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(12,17);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(16,22);
             main.startSpeed = new ParticleSystem.MinMaxCurve(.85f,1.14f);
-            main.startSize = new ParticleSystem.MinMaxCurve(.038f,.092f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.065f,.145f);
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(.59f,.94f,1,.72f),Color.white);
-            main.maxParticles = 850;
+            main.maxParticles = 1980;
+            var breeze = snow.noise;
+            breeze.enabled = true;
+            breeze.strength = .26f;
+            breeze.frequency = .44f;
+            breeze.scrollSpeed = .31f;
+            breeze.quality = ParticleSystemNoiseQuality.Low;
             var shape = snow.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(61,45,.2f);
@@ -218,7 +244,7 @@ namespace CheckersBrawl.EditorTools
             drift.y = 0;
             drift.z = .16f;
             var emission = snow.emission;
-            emission.rateOverTime = 43;
+            emission.rateOverTime = 96;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;

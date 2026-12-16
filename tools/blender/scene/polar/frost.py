@@ -3,6 +3,7 @@ from math import cos,sin,tau,pi,radians
 from craft import Form, X, Y, Z, V
 from orrery import anchor
 from charted_ice import FLOES
+import snowpack
 
 
 def crystals(name,x,y,angle,scale,height=0):
@@ -24,6 +25,7 @@ def crystals(name,x,y,angle,scale,height=0):
 
 def traces(name,points):
     ground=anchor(name)
+    if snowpack.top(name)=='Snow': ground.z+=.062
     m=Form()
     pts=[ground+V((x,y,.028)) for x,y in points]
     for i,p in enumerate(pts):

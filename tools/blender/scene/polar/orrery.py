@@ -2,6 +2,7 @@
 from math import cos,sin,radians,pi,tau
 from craft import Form,V,X,Y,Z
 from charted_ice import FLOES
+import snowpack
 
 
 def anchor(label,du=0,dv=0):
@@ -50,6 +51,7 @@ def chart():
                           ('Transit',.73,0),('Key',.65,0)]:
         star=Form()
         p=anchor(name)
+        if snowpack.top(name)=='Snow': p.z+=.062
         rose(star,p+Z*.012,scale,b,'Cornice','Wall')
         star.finish('Inlay_'+name,p,open_face=True)
 

@@ -4,6 +4,7 @@ from random import Random
 
 from craft import Form, V, X, Y, Z
 from charted_ice import FLOES, coast
+import snowpack
 
 # 故意留出两端不同的弱侧。高的冰塔挡抛物线，矮的冰坎可以翻上去。
 SERACS = {
@@ -74,7 +75,8 @@ def shelf(label,spec):
             core.skin(prev,row,tone)
         prev=row
     # 裂岸有回折；按非凸多边形切耳，保留实打实的缺口。
-    core.face(row,'Snow')
+    core.face(row,snowpack.top(label))
+    snowpack.blanket(label,p,ring)
     # 视觉与碰撞同源，局部矮坎和高台都保留平顶。
     for dx,dz,h,w,yaw in SERACS.get(label,[]):
         at=p+V((dx,dz,0))
@@ -124,6 +126,7 @@ def shelf(label,spec):
         falls.finish('Cascade_'+label,p)
     # 丝状风痕沿盛行风向卷成小窝，边缘露出青蓝色老冰。
     inks=Form()
+    if snowpack.top(label)=='Snow': p.z += .062
     for i,d in enumerate(ring):
         if i%4!=2: continue
         n=len(ring)

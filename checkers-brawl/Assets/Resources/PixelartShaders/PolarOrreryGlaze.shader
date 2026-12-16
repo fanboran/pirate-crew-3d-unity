@@ -13,6 +13,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
         _SparkColor ("Ice Specular Color", Color) = (1.0, 1.0, 1.0, 1)
         _SnowBlend ("Snow Top Blend (0=DeepIce 1=SnowCrust)", Range(0.0, 1.0)) = 0.35
 
+        [NoScaleOffset] _PressureMask ("Compacted Snow", 2D) = "black" {}
         [Header(Outline)]
         _RimLightColor ("Rim Light Color", Color) = (0.48, 0.96, 0.92, 0.72)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 128
@@ -46,6 +47,22 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             float _CreaseMode;
             float _NoOutline;
         CBUFFER_END
+
+        TEXTURE2D(_PressureMask);
+        SAMPLER(sampler_PressureMask);
+        // 原雪面在碰撞面上方 8 mm；薄雪、压实和挤到两旁的雪脊由同一深度图驱动。
+        float3 SnowSurface(float3 p, float2 uv)
+        {
+            float3 pos = TransformObjectToWorld(p);
+            UNITY_BRANCH
+            if (_SnowBlend > .98)
+            {
+                float d = SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv,0).r;
+                float ridge = saturate(1 - abs(d - .28) * 4.2);
+                pos.y += .062 * (1.0 - d) + .045 * ridge;
+            }
+            return pos;
+        }
         ENDHLSL
 
         Pass
@@ -71,6 +88,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float2 uv         : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -80,6 +98,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 float3 positionWS  : TEXCOORD0;
                 float3 normalWS    : TEXCOORD1;
                 float3 pivotWS     : TEXCOORD2;
+                float2 uv          : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -90,7 +109,8 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionWS = SnowSurface(input.positionOS.xyz, input.uv);
+                output.uv = input.uv;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.positionHCS = TransformWorldToHClip(output.positionWS);
                 output.pivotWS = TransformObjectToWorld(float3(0, 0, 0));
@@ -183,6 +203,52 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 return ice;
             }
 
+            // 两种无雪表皮：漂移的冷色反光只在上层，交错压裂的接缝在下面。
+            // 只算当前格与相邻 8 格，冰板上的裂痕始终固定在地面，不跟光跑。
+            half3 FrozenPlate(float3 ws,float3 view,float lit,float bayer)
+            {
+                float2 xz = ws.xz;
+                float2 drift = CloudSeaNoise2(xz * .64);
+                float2 grid = xz * float2(.29,.43) + drift*.14 + .07*view.xz;
+                float first = 10, second = 10, slab = 0;
+                [unroll] for (int j=-1; j<=1; ++j)
+                [unroll] for (int i=-1; i<=1; ++i)
+                {
+                    float2 neighbour = float2(i,j);
+                    float2 h = CloudSeaHash22(floor(grid) + neighbour);
+                    float2 r = neighbour + .11 + .78*h - frac(grid);
+                    float d = dot(r,r);
+                    second = min(second, max(first,d));
+                    slab = d < first ? h.x : slab;
+                    first = min(first,d);
+                }
+                float crack = sqrt(second) - sqrt(first);
+                float seam = step(crack,.015 + drift.x * .010) * step(.23,drift.y);
+                float inner = step(crack,.044) - seam;
+                float t = _Time.y * .14;
+                float shine = CloudSeaNoise(float2(xz.x*.23 - xz.y*.16 + t, xz.y*.48 + view.z*.46));
+                float shade = saturate(.11 + .78 * lit + (slab-.55)*.25);
+                half3 c = lerp(_ShadeColor.rgb,_BaseColor.rgb,shade);
+                c = lerp(c, _SubsurfaceColor.rgb,.26*step(.51,shine) + .18*step(.66,shine));
+                float crease = abs(frac(xz.x*.41 + xz.y*1.52 + drift.x*.24) - .5);
+                float glitter = step(crease,.079) * step(.60,shine) * step(.19,drift.y);
+                c = lerp(c, _ShadeColor.rgb, .14 * inner);
+                return lerp(c, _CrackColor.rgb, .51*seam + .43*glitter);
+            }
+
+            half3 Tread(half3 c, float2 uv, float bayer)
+            {
+                float pressure = SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv,0).r;
+                float2 off = float2(.95/768, .84/528);
+                float grad = SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv + off,0).r
+                    - SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv - off,0).r;
+                float d = pressure + (bayer-.5)*.055;
+                float darkEdge = .34*step(.27,d) + .29*step(.095,grad) + .10*step(.78,d);
+                c = lerp(c,_SnowShadowColor.rgb, darkEdge * step(.05,pressure));
+                float lip = step(.032,d)*step(d,.26) + step(grad,-.24)*.6;
+                return lerp(c,_SparkColor.rgb, saturate(lip)*.89);
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -198,8 +264,13 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 float crust = step(.59,_SnowBlend) * step(.51,n.y);
                 half3 result;
                 UNITY_BRANCH
-                if (crust > .5)
+                if (_SnowBlend > .39 && _SnowBlend < .52 && n.y > .9)
+                    result = FrozenPlate(ws,view,lit,bayer);
+                else if (crust > .5)
+                {
                     result = SnowCap(ws,lit,bayer);
+                    if (_SnowBlend > .98) result = Tread(result,input.uv,bayer);
+                }
                 else
                     result = IceFace(ws,input.pivotWS,n,view,lit,bayer);
                 float2 glintPos = lerp(float2(ws.x*.79 + ws.z*.60, ws.y), ws.xz, crust);
@@ -209,10 +280,69 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             ENDHLSL
         }
 
-        // 与 PixelGlacierIce 的 UnityPerMaterial 布局一致，复用同一套影子和 PostLine 数据。
+        // 纯雪表皮不投影，实心的雪架沿用母格的投影 pass。深度和法线用实际挤压后的位置。
         UsePass "CheckersBrawl/PixelGlacierIce/ShadowCaster"
-        UsePass "CheckersBrawl/PixelGlacierIce/DepthOnly"
-        UsePass "CheckersBrawl/PixelGlacierIce/DepthNormals"
+        HLSLINCLUDE
+        struct SurfaceIn
+        {
+            float3 p : POSITION;
+            float3 n : NORMAL;
+            float2 uv : TEXCOORD0;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+        struct SurfaceOut
+        {
+            float4 h : SV_POSITION;
+            float3 n : TEXCOORD0;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+            UNITY_VERTEX_OUTPUT_STEREO
+        };
+        SurfaceOut DepthVert(SurfaceIn v)
+        {
+            SurfaceOut o;
+            UNITY_SETUP_INSTANCE_ID(v);
+            UNITY_TRANSFER_INSTANCE_ID(v,o);
+            UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+            o.h = TransformWorldToHClip(SnowSurface(v.p,v.uv));
+            o.n = TransformObjectToWorldNormal(v.n);
+            return o;
+        }
+        ENDHLSL
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On
+            ColorMask 0
+            Cull Back
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex DepthVert
+            #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
+            half4 DepthFrag(SurfaceOut input) : SV_Target { return 0; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+            ZTest LEqual
+            Cull Back
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex DepthVert
+            #pragma fragment NormalsFrag
+            #pragma multi_compile_instancing
+            float _OutlineId;
+            half4 NormalsFrag(SurfaceOut input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                return half4(normalize(input.n),_OutlineId / 127.0);
+            }
+            ENDHLSL
+        }
     }
     Fallback Off
 }

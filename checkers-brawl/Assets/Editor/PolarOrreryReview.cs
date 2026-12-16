@@ -135,6 +135,24 @@ namespace CheckersBrawl.EditorTools
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
                 Shot("rift",new Vector3(.75f,5.4f,0),37,-25,24.6f);
                 Shot("drift",new Vector3(2.1f,2f,1.5f),31,-9,8.5f);
+                var snow = motion.GetComponent<PolarOrrerySnow>();
+                // 用定长接地点复核材质，不给普通实拍加假脚印。先验冰面，再验雪面、腾空与拖行。
+                if (snow.ReviewContact(-1,c+new Vector3(-2.6f,3.5f,-12f),.4f,true) != 0)
+                    throw new InvalidDataException("湖冰不应写入雪印");
+                Vector3 contact = c+new Vector3(6.5f,2.5f,-13.9f);
+                int first = snow.ReviewContact(-1,contact,.4f,true);
+                if (first == 0 || snow.ReviewContact(-1,contact + Vector3.up,.4f,false) != first)
+                    throw new InvalidDataException("雪面着地或腾空记号错误");
+                int last = first;
+                for (int step=0; step<=20; ++step)
+                {
+                    float u = step/20f;
+                    var path = new Vector3(2+u*2.35f,0,.15f+.54f*u*u);
+                    last = snow.ReviewContact(-1,contact+path,.4f,true);
+                }
+                if (last <= first*2) throw new InvalidDataException("未形成滑痕");
+                Debug.Log($"{Log} 雪壳接触采样 {first}→{last}，冰面和跳跃间隙未写入。");
+                Shot("snow-test",new Vector3(8.55f,2.6f,-13f),40,9,3.9f);
             }
             finally
             {
