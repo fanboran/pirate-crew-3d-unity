@@ -106,6 +106,11 @@ namespace CheckersBrawl.UI
                 guide.rectTransform.offsetMax = new Vector2(-3f, -padding);
             }
             string text = _guideFeedback.Text(stage, warning, coins, now);
+            if (stage == BattleGuideStage.PickRed && _round == 1 && BattleApi.Objective.GuardFirst && team.UnitCount > 0)
+            {
+                int pieceId = BattleApi.RunPieceId(team.UnitAt(0));
+                text = BattleGuideRules.ProtectOpening(pieceId > 0 ? pieceId : 1);
+            }
             guide.text = small ? BattleGuideRules.ShortGuide(stage, warning, coins, text) : text;
             // Actual TMP font metrics bound the card, including Latin key labels.
             // The bottom guide grows by lines; it doesn't squeeze or truncate the words.

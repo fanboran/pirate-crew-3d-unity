@@ -132,6 +132,18 @@ namespace CheckersBrawl.Tests
             yield return Wait(() => !battle.IsAnythingActive() && battle.AllCrews.All(c => c != null && c.Alive && c.IsGrounded),
                 "不能用未停稳或阵亡的初始棋位对照");
 
+            var hint = typeof(BattleHud).GetField("sideHint", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.GetValue(hud) as TMPro.TMP_Text;
+            Assert.IsNotNull(hint);
+            yield return Wait(() => hint.isActiveAndEnabled && hint.text.Contains("红#1 戴冠，出局即败"),
+                "红冠首轮必须显示真实棋号、失败条件和可选的换位顺序");
+            StringAssert.Contains("左键选红棋", hint.text);
+            StringAssert.Contains("可先跳到宽台再出手", hint.text);
+            hint.ForceMeshUpdate();
+            Assert.That(hint.textBounds.size.x, Is.LessThanOrEqualTo(hint.rectTransform.rect.width + .6f));
+            Assert.That(hint.textBounds.size.y, Is.LessThanOrEqualTo(hint.rectTransform.rect.height + .6f));
+            if (!retreat) yield return DemoCapture.Observe("polar-crown-opening");
+
             openings.Add(battle.AllCrews.Select(c => $"{c.TeamIndex}:{c.CrewId}:{c.Health}:" +
                 $"{c.transform.position.x:F2},{c.transform.position.y:F2},{c.transform.position.z:F2}:" +
                 string.Join(",", Enumerable.Range(0, c.Inventory.Count).Select(i =>
