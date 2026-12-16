@@ -271,10 +271,37 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(input.SelectUnit(actor), "红方得到新回合后须通过真实选棋守卫");
                 yield return Until(() => Ready(panel), "下回合库存未展开");
                 if (BattleApi.CurrentDiceSet.InstanceId != pair)
+                {
                     Click(Find<Button>(panel, "DiceSet2"));
-                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
+                    Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
+                    yield return null; // 两次点击不共享一个输入帧。
+                }
+
+                Button oldFace = null;
+                yield return PageTo(panel, "Die_D6", b => oldFace = b);
+                var oldPointer = Hit(oldFace);
+                ExecuteEvents.ExecuteHierarchy(oldPointer.pointerCurrentRaycast.gameObject, oldPointer, ExecuteEvents.pointerEnterHandler);
+                yield return Until(() => Find<RectTransform>(canvas.transform, "BattleWeaponTooltip")?.gameObject.activeInHierarchy == true,
+                    "切组前必须已看见 D6 用法");
+                var oldTip = Find<RectTransform>(canvas.transform, "BattleWeaponTooltip");
+                Assert.That(oldTip.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo("D6 · 赌徒骰组"));
+
+                int switchFrame = Time.frameCount;
                 Click(Find<Button>(panel, "DiceSet2"));
                 Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(last));
+                Assert.IsFalse(oldTip.gameObject.activeSelf, "换组当帧收掉已不可用的说明");
+                Assert.IsFalse(oldFace.isActiveAndEnabled && oldFace.IsInteractable(), "旧格不能继续接收输入");
+                Assert.AreNotSame(oldFace.gameObject, EventSystem.current.currentSelectedGameObject);
+                var oldHits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(oldPointer, oldHits);
+                Assert.IsFalse(oldHits.Any(hit => ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit.gameObject) == oldFace.gameObject),
+                    "隐藏格不能继续占真实射线");
+                die = Find<Button>(panel, "Die_D4");
+                ObserveRackHit(die, "组签点击当帧");
+                yield return null;
+                Assert.That(Time.frameCount, Is.EqualTo(switchFrame + 1), "只允许等到下一次真实输入帧");
+                Assert.AreSame(die.gameObject, ObserveRackHit(die, "下一输入帧"), "下一输入帧不能漏到 Plate");
+                Hit(die); // 末页缩短至末骰；下一输入帧必须真的可点，不等它最终就绪。
                 yield return PageTo(panel, "Die_D4", b => die = b);
                 yield return Hover(die, canvas, field, "D4 · 赌徒骰组", "改投单颗", "确认扣1颗", "骰组连同升级消失");
                 Click(die);
@@ -445,6 +472,23 @@ namespace CheckersBrawl.Tests
                 Assert.That(p.x, Is.InRange(bounds.rect.xMin - .6f, bounds.rect.xMax + .6f), rect.name + " 横向裁切");
                 Assert.That(p.y, Is.InRange(bounds.rect.yMin - .6f, bounds.rect.yMax + .6f), rect.name + " 纵向裁切");
             }
+        }
+
+        static GameObject ObserveRackHit(Button button, string moment)
+        {
+            Assert.NotNull(button);
+            var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
+            var rect = (RectTransform)button.transform;
+            var point = RectTransformUtility.WorldToScreenPoint(
+                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
+                rect.TransformPoint(rect.rect.center));
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+            // 诊断不 ForceUpdateCanvases，避免强制预构建提前改变实际下一输入帧。
+            var hit = hits.FirstOrDefault().gameObject;
+            var owner = hit == null ? null : ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
+            Debug.Log($"[DiceUI] {moment} f{Time.frameCount} active={button.isActiveAndEnabled} hit={hit?.name} owner={owner?.name}");
+            return owner;
         }
 
         static PointerEventData Hit(Button button)
