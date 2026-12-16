@@ -205,6 +205,8 @@ namespace CheckersBrawl.UI
                 debugScenesBackButton = debug.Panel.BackButton;
                 debugScenesList = debug.Panel.List;
                 ScreenStackLayout.Ensure((RectTransform)debug.Panel.Root.transform, ScreenStackId.DebugScenes);
+#else
+                if (crewButton != null) crewButton.gameObject.SetActive(false);
 #endif
                 MainMenuLanding.Mount(menuRect, battleButton, settingsButton, quitButton,
                     debugScenesButton, developmentCrew, versionText, statusText);
