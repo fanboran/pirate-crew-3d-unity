@@ -69,6 +69,9 @@ namespace CheckersBrawl.Core
         /// <summary>熔日天炉的独立取景场景；对局从正式关卡入口加载。</summary>
         public const string PixelartSunfall = "PixelartSunfall";
 
+        /// <summary>极夜星仪的独立取景场景；对局从正式关卡入口加载。</summary>
+        public const string PixelartPolarOrrery = "PixelartPolarOrrery";
+
         /// <summary>零号交换机：直接进入战斗的独立关卡场景。</summary>
         public const string PixelartSwitchyard = "PixelartSwitchyard";
 

@@ -94,6 +94,11 @@ namespace CheckersBrawl.EditorTools
         {
             int level = view.LevelNumber;
             if (level == SceneKits.SunfallBaker.Number) return SceneKits.SunfallBaker.BuildScene();
+            if (level == PolarOrreryBaker.Number)
+            {
+                PolarOrreryReview.Build();
+                return true;
+            }
             if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartSwitchyard)
                 return SwitchyardBaker.BuildScene();
 

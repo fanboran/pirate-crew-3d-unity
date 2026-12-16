@@ -15,4 +15,5 @@ MonoBehaviour:
   kits:
   - {fileID: 11400000, guid: 9e3ef663f222a2d4da3e839322ee459d, type: 2}
   - {fileID: 11400000, guid: 137d891484341e04aa377103cc520ca3, type: 2}
+  - {fileID: 11400000, guid: ed799b36c3068364a8091633e164d2e7, type: 2}
   - {fileID: 11400000, guid: ea3fe0f48b5144a4ead123fdc7fda67e, type: 2}

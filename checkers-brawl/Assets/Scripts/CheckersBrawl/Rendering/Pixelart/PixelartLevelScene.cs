@@ -119,6 +119,7 @@ namespace CheckersBrawl.Rendering.Pixelart
             // ---------------- 可玩关卡试点（号 = 关卡号）----------------
             new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f)),
             new View(5, "PixelartSunfall", Kind.Playable, new Vector3(32f, 3.35f, 32f)),
+            new View(6, "PixelartPolarOrrery", Kind.Playable, new Vector3(46f, 6f, 37f)),
             new View(7, "PixelartSwitchyard", Kind.Playable, new Vector3(32f, 4.5f, 32f)),
 
             // ---------------- 美术试点 / 历史实验（号段 201–299）----------------
