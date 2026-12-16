@@ -55,9 +55,10 @@ namespace CheckersBrawl.Battle
         public readonly WeaponId Weapon;
         public readonly Vector3 Velocity, LandingCenter, FieldAim;
         public readonly int TargetIndex;
+        public readonly bool IsDetour;
 
         internal BattleAiPlan(BattleAiActionKind kind, int id, WeaponId weapon, Vector3 velocity, Vector3 landingCenter,
-            int targetIndex = -1, Vector3 fieldAim = default)
+            int targetIndex = -1, Vector3 fieldAim = default, bool isDetour = false)
         {
             Kind = kind;
             CrewId = id;
@@ -66,6 +67,7 @@ namespace CheckersBrawl.Battle
             LandingCenter = landingCenter;
             TargetIndex = targetIndex;
             FieldAim = fieldAim;
+            IsDetour = isDetour;
         }
 
         public static BattleAiPlan Reposition(int crewId, Vector3 velocity, Vector3 landingCenter)
@@ -73,7 +75,7 @@ namespace CheckersBrawl.Battle
     }
 
     /// <summary>比较原地攻击与一跳后同一棋子的兑现机会。补给和回合执行仍由 TurnManager 决定。</summary>
-    public sealed class BattleAiTurnPlanner
+    public sealed partial class BattleAiTurnPlanner
     {
         static readonly float[] Spokes = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         static readonly float[] Rings = { .20f, .43f, .67f, .92f };
@@ -212,6 +214,7 @@ namespace CheckersBrawl.Battle
         {
             plan = default;
             LastSpeculativeTrajectoryCount = LastSpeculativePhysicsSteps = LastRepositionProbes = 0;
+            ResetDetourCounters(world);
             if (actors == null || enemies == null || enemies.Count == 0 || world == null) return false;
 
             _situations.Clear();
@@ -300,7 +303,9 @@ namespace CheckersBrawl.Battle
                     bool usefulAdvance = progress >= MinProgress && moveLength >= 3f &&
                         positionValue > 0f && safetyGain >= -.18f;
                     bool necessaryRetreat = safetyGain >= .40f && after.Value <= .20f && progress >= -6f;
-                    if (!hasDirect && (usefulAdvance || necessaryRetreat) && priority > bestFallback)
+                    // 不能把上次为绕路特意离开的原位再记成无炮推进。
+                    if (!hasDirect && (usefulAdvance || necessaryRetreat) && priority > bestFallback &&
+                        (necessaryRetreat || !ReturnsToDetourOrigin(actor.CrewId, landing)))
                     {
                         bestFallback = priority;
                         fallback = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, velocity, landing);
@@ -313,8 +318,11 @@ namespace CheckersBrawl.Battle
             int remainingSteps = SpeculativeStepLimit;
             int followUps = 0;
             bool movedWithShot = false;
+            bool mayNeedDetour = !hasDirect && float.IsNegativeInfinity(bestFallback);
+            int reserveShots = mayNeedDetour ? 18 : 0;
+            int reserveSteps = mayNeedDetour ? 520 : 0;
             for (int i = 0; i < _verifiedMoves.Count && followUps < FollowUpsPerTurn &&
-                remaining > 0 && remainingSteps > 0; i++)
+                remaining > reserveShots && remainingSteps > reserveSteps; i++)
             {
                 MoveCandidate move = _verifiedMoves[i];
                 var current = _situations[move.Situation];
@@ -326,8 +334,8 @@ namespace CheckersBrawl.Battle
                 followUps++;
                 LookUpAllies(actors, actor.CrewId);
                 Vector3 nextPivot = move.Landing + (actor.Pivot - actor.Center);
-                int thisBudget = Mathf.Min(remaining, TrajectoriesPerFollowUp);
-                int thisStepBudget = Mathf.Min(remainingSteps, StepsPerFollowUp);
+                int thisBudget = Mathf.Min(remaining - reserveShots, TrajectoriesPerFollowUp);
+                int thisStepBudget = Mathf.Min(remainingSteps - reserveSteps, StepsPerFollowUp);
                 int unused = thisBudget, unusedSteps = thisStepBudget;
                 Shot after = BestShot(actor, nextPivot, enemies, world, ref unused, ref unusedSteps);
                 remaining -= thisBudget - unused;
@@ -343,16 +351,25 @@ namespace CheckersBrawl.Battle
                 movedWithShot = true;
                 plan = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, move.Velocity, move.Landing);
             }
+            bool supplied = TryChooseSupply(actors, enemies, world, lockedCrewId, reachableSupply,
+                hasDirect || movedWithShot ? bestValue : bestFallback, out var supply);
+            BattleAiPlan detour = default;
+            bool detourFound = mayNeedDetour && !movedWithShot && !supplied &&
+                TryFindDetour(actors, enemies, world, ref remaining, ref remainingSteps, out detour);
             LastSpeculativeTrajectoryCount = SpeculativeTrajectoryLimit - remaining;
             LastSpeculativePhysicsSteps = SpeculativeStepLimit - remainingSteps;
 
-            if (TryChooseSupply(actors, enemies, world, lockedCrewId, reachableSupply,
-                    hasDirect || movedWithShot ? bestValue : bestFallback, out var supply))
+            if (supplied)
             {
                 plan = supply;
                 return true;
             }
             if (hasDirect || movedWithShot) return true;
+            if (detourFound)
+            {
+                plan = detour;
+                return true;
+            }
             if (float.IsNegativeInfinity(bestFallback)) return false;
             plan = fallback;
             return true;
