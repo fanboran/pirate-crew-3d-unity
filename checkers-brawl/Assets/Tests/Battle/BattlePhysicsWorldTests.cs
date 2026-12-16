@@ -182,6 +182,49 @@ namespace CheckersBrawl.Battle.Tests
             Assert.Greater(position.y, 3f);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SideContactSeparatesAndPreservesFall(bool crew)
+        {
+            var world = new BattlePhysicsWorld();
+            world.Configure(MakePlatforms(), LevelGeometry.WaterSurfaceY, 20f, 20f);
+            if (crew)
+                world.AddObstacle(new PhysicsObstacle(7, new Vector3(6.5f, .5f, 5f),
+                    new Vector3(7.5f, 2.5f, 6f), isCrew: true));
+            // 同样的 -Z 垂直面：先测纯地形，再测立在低台的棋子，碰撞后还有约 .015s。
+            var p = new Vector3(7f, 1.6f, crew ? 4.70f : 7.70f);
+            var v = new Vector3(.65f, .95f, 2f);
+            var half = Vector3.one * .25f;
+            Assert.IsTrue(DropStep(world, ref p, ref v, half, WeaponCatalog.Get(WeaponId.Banana), out var hit));
+            Assert.AreEqual(crew ? BallisticHitKind.Obstacle : BallisticHitKind.Wall, hit.Kind);
+            Assert.Less(Vector3.Dot(Vector3.forward, hit.Normal), -.99f);
+            Assert.That(Vector3.Dot(v, hit.Normal), Is.EqualTo(.8f).Within(Eps),
+                "法向必须离开侧面，不能反射后再乘带负号的旧一维系数");
+            Assert.Less(p.z, hit.Point.z);
+            Assert.That(v.x, Is.EqualTo(.65f).Within(Eps), "侧碰不应反转沿墙的切向分量");
+            Assert.That(v.y, Is.EqualTo(-.25f).Within(Eps), "碰侧壁不应靠连续反弹抵消重力");
+        }
+
+        [TestCase(.5333333f, 0f)]
+        [TestCase(-4f, 4.16f)]
+        public void CrewTopSettlesSubstepChatterButAllowsRealBounces(float before, float expected)
+        {
+            var world = OnFlatGround();
+            world.AddObstacle(new PhysicsObstacle(7, new Vector3(3f, .5f, 3f),
+                new Vector3(5f, 2.5f, 5f), isCrew: true));
+            var p = new Vector3(4f, 2.763f, 4f);
+            var v = Vector3.up * before;
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            Assert.IsTrue(DropStep(world, ref p, ref v, Vector3.one * .25f, stats, out var hit));
+            Assert.AreEqual(BallisticHitKind.Obstacle, hit.Kind);
+            Assert.AreEqual(7, hit.ObstacleId);
+            Assert.AreEqual(Vector3.up, hit.Normal);
+            Assert.That(v.y, Is.EqualTo(expected).Within(Eps));
+            WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
+            Assert.AreEqual(expected == 0f, ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                new TriggerContext(true, false, false, vx, vy)));
+        }
+
         static BattlePhysicsWorld OnFlatGround()
         {
             var world = new BattlePhysicsWorld();
