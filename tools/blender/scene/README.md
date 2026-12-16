@@ -47,6 +47,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 
 - Blender 的 `GP_` 材质槽和 `prop-index.json` 记录归属、枢轴及同名颜色。`key` 是策划资源对应关系，不自动注册玩法；地面件枢轴在底沿，投掷件枢轴在包围盒中心。每个 FBX、材质和预制体均可单独使用。
 - Unity 菜单「CheckersBrawl → 道具图鉴 → 重建材质、预制体和图鉴」生成 `Art/Materials/GameplayProps/` 与 `Prefabs/CheckersBrawl/GameplayProps/` 中的 PostLine 资产及 `Scenes/Lab/GameplayPropGallery.unity`。关卡注册、原有弹体、骰子、武器清单和战后菜单均不因这个装配器改变。
+- 开新批先从战斗入口盘点已接通的模型。炸弹、金币、骰子等已有件只要实战读形达标就复用；缺项或同机位暴露问题才补做。已接入件换造型时保留玩法键、枢轴和单位，在 Unity 实际落地或挂载位置复核，不能拿图鉴摆正来代替。
 - 无头图鉴用带图形的 Unity 调 `CheckersBrawl.EditorTools.GameplayPropGallery.BuildAndCapture`；`PC3D_PROPS_OUT` 可指定本地出图目录。全图、按组原战斗像素密度图、近景是同一批预制体。先用同一战斗像素密度核轮廓和待领／触发能否分辨，再放大检查表面和接缝；两种问题不要用同一个旋钮解决。批量切换离屏尺寸时先以该目标同步相机画布，近景正确不等于更大视口的全图有效。
 - 空投试案是触达后抽卡的入口：待领与触发仅表达姿态和空环，不预示卡牌内容，不进入「打开捡装备」。同接口可用不同地貌的色材和轮廓，不要求所有关共用方箱；保留箱形件只作美术对照。
 - 要编辑原造型，可重建本机临时区的 `gameplay-props-source.blend`；版本化来源是无头脚本与 FBX。Blender `preview_gameplay_props.py` 可做模型巡检，但不替代 Unity 的同机位像素验收。
