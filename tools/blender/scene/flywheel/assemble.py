@@ -11,6 +11,7 @@ import style_tokens as ST
 from layout import ASSETS, ROOT, WATER, decks, export_level
 import decks as flooring
 import plant
+import chassis
 
 
 def control():
@@ -37,28 +38,7 @@ def control():
 
 
 def utility():
-    """动力回路从飞轮座下送至冲床和输送机。跨水处管子下沉，给棋子留出跃入跃出的净空。"""
-    conduits=surface()
-    for a,b in [('Hammer','Operator'),('Bed','Gallery'),('Gallery','Dies'),
-                ('Kiln','Gauge'),('Gauge','Scanner'),('Elbow','Chiller'),('Winch','Pack')]:
-        left,right=decks[a],decks[b]
-        z0=left.top-1.32
-        z1=right.top-1.32
-        x0,y0,x1,y1=left.x,left.y,right.x,right.y
-        dx,dy=x1-x0,y1-y0
-        span=hypot(dx,dy)
-        ux,uy=dx/span,dy/span
-        for k in (-1,1):
-            q=Vector((x0-uy*k*.47,y0+ux*k*.47,z0))
-            r=Vector((x1-uy*k*.47,y1+ux*k*.47,z1))
-            low=min(z0,z1)-.45
-            path=[q,q.lerp(r,.28),q.lerp(r,.37),q.lerp(r,.63),q.lerp(r,.72),r]
-            path[2].z=path[3].z=low
-            conduits.tube(path,.22,seg=18,mat=tin if k<0 else orange)
-            for t in (.42,.58):
-                s=q.lerp(r,t);s.z=low
-                pipe(conduits,s-Vector((ux,uy,0))*.09,s+Vector((ux,uy,0))*.09,.30,steel)
-    emit(conduits,'Services')
+    """机身外壳以外的陈设。箱位、机脚、检修板都由工位接口决定。"""
     control()
     M2.part_floodlight('Stop_Inspection',(-19.6,8.69,5.75))
     M2.part_floodlight('Stop_NightShift',(12.8,24.57,5.50),yaw=pi*.31)
@@ -107,6 +87,7 @@ def sea():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     export_level()
+    chassis.make()
     flooring.make()
     plant.flywheel()
     plant.crane()

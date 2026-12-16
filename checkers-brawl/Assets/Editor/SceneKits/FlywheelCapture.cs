@@ -21,7 +21,12 @@ namespace CheckersBrawl.EditorTools
         static int _frames, _motionCursor, _lastMotionFrame;
         const int FrameCount = 65;
         static float FrameStep => MechDemoRig.PressPeriod / FrameCount;
-        static bool _recording;
+        static bool _recording, _checkingTravel;
+        static CrewBase _rider;
+        static Vector3 _stop;
+        static int _steps;
+        const float StepDuration=.04f;
+        const int StepFrames=39;
         static double _timeout;
         static string Folder => Environment.GetEnvironmentVariable("PC3D_FLYWHEEL_OUT")
             ?? Path.GetFullPath(Path.Combine(Application.dataPath, "../../temp/scene-review/flywheel"));
@@ -48,7 +53,8 @@ namespace CheckersBrawl.EditorTools
         static void Arm()
         {
             _timeout = EditorApplication.timeSinceStartup + 160;
-            _frames = _motionCursor = 0;
+            _frames = _motionCursor = _steps = 0;
+            _checkingTravel=false;
             _lastMotionFrame = -1;
             _recording = Environment.GetEnvironmentVariable("PC3D_FLYWHEEL_CLIP")=="1";
             EditorApplication.update -= Tick;
@@ -73,6 +79,11 @@ namespace CheckersBrawl.EditorTools
                 Directory.CreateDirectory(Folder);
                 var center = new Vector3(level.sizeX/2f,0,level.sizeZ/2f);
                 var main = Camera.main;
+                if (_checkingTravel)
+                {
+                    FixedStepRun(main,center);
+                    return;
+                }
                 if (_recording)
                 {
                     if (_lastMotionFrame==Time.frameCount) return;
@@ -113,6 +124,13 @@ namespace CheckersBrawl.EditorTools
                 Shot(main,center,"assembly",0,-3,3.3f,30,45,7.5f,1920,1080);
                 Shot(main,center,"crane",18f,12,6.7f,30,45,7.5f,1920,1080);
                 Shot(main,center,"delivery",4,-15,3f,30,45,7.5f,1920,1080);
+                Shot(main,center,"elbow",10.9f,-2.8f,3.20f,54f,42f,6.13f,1920,1080);
+                Shot(main,center,"throat",-9.8f,2.9f,4.9f,43,55,5.57f,1920,1080);
+                Shot(main,center,"joint",-2.18f,8.8f,4.35f,47,67,5.54f,1920,1080);
+                Shot(main,center,"sill",-.18f,4.9f,3.24f,16,44,4.53f,1920,1080);
+                Shot(main,center,"bay",17.08f,4.80f,3.40f,45,28,6.68f,1920,1080);
+                Shot(main,center,"underside",6.55f,-12.93f,1.55f,14,66,4.60f,1920,1080);
+                Shot(main,center,"frame",-16.12f,-9.30f,2.67f,18,46,5.77f,1920,1080);
                 var belt = Object.FindFirstObjectByType<FlywheelTransfer>();
                 Debug.Log("[Flywheel] 挂接 "+belt.transform.root.name+"，战斗 "+
                     belt.transform.root.GetComponentInChildren<BattleController>(true)+"，回合 "+
@@ -124,13 +142,60 @@ namespace CheckersBrawl.EditorTools
                             throw new InvalidDataException("材质异常："+r.name);
                 FlywheelAudit.Transfer(controller,belt);
                 FlywheelAudit.Routes(controller);
-                Finish(0);
+                // 最后让一个棋子真的随物理帧走完全程。上面的快速跨回合覆盖不了此分支。
+                _rider=controller.AllCrews[0];
+                var turns=Object.FindFirstObjectByType<TurnManager>();
+                // 只隔离本场景副本最后一次运输取样：避免下一队在落点检查帧恰好出手。
+                // 不暂停时间、不短路实际 TurnEnded/FixedUpdate，不回写资产或对局规则。
+                var mode=new SerializedObject(turns);
+                mode.FindProperty("autoResolveAiTurns").boolValue=false;
+                mode.ApplyModifiedPropertiesWithoutUndo();
+                if (turns.CurrentTeam.Number!=_rider.TeamNumber) turns.RequestEndTurn();
+                var line=belt.lines[0];
+                var bounds=line.floor.bounds;
+                _stop=new Vector3(bounds.center.x,bounds.max.y+_rider.WorldHalfExtents.y,bounds.center.z);
+                _rider.transform.position=_stop-line.Direction*line.step-_rider.ColliderCenterOffset;
+                if (_rider.Body!=null) _rider.Body.position=_rider.transform.position;
+                Physics.SyncTransforms();
+                controller.SyncPhysicsObstacles(true);
+                Time.captureDeltaTime=StepDuration;
+                _checkingTravel=true;
+                _lastMotionFrame=Time.frameCount;
             }
             catch (Exception e)
             {
                 Debug.LogError("[Flywheel] " + e);
                 Finish(1);
             }
+        }
+
+        static void FixedStepRun(Camera main, Vector3 center)
+        {
+            if (_lastMotionFrame==Time.frameCount) return;
+            _lastMotionFrame=Time.frameCount;
+            if (_steps==9)
+                Object.FindFirstObjectByType<TurnManager>().RequestEndTurn();
+            bool frames=Environment.GetEnvironmentVariable("PC3D_FLYWHEEL_CLIP")=="1";
+            if (frames)
+            {
+                Directory.CreateDirectory(Path.Combine(Folder,"motionBelt"));
+                Shot(main,center,Path.Combine("motionBelt","frame_"+_steps.ToString("D4")),
+                    -3.54f,-6.5f,4.07f,30,45,5.15f,1920,1080);
+            }
+            if (++_steps<StepFrames) return;
+            if (frames)
+            {
+                var times=new string[StepFrames];
+                for (int i=0;i<times.Length;i++)
+                    times[i]=i+" "+(i*StepDuration).ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+                File.WriteAllLines(Path.Combine(Folder,"motionBelt","frames.txt"),times);
+            }
+            if ((_rider.PhysicsCenter-_stop).sqrMagnitude>.0025f || !_rider.IsGrounded)
+                throw new InvalidOperationException("逐物理帧进位异常，预期 "+_stop+" 实际 "+_rider.PhysicsCenter+
+                    " 接地 "+_rider.IsGrounded+" 受冲击 "+_rider.IsBlastKnockback);
+            Debug.Log("[Flywheel] 回合结束逐物理帧进位、终点站稳通过 "+_rider.PhysicsCenter);
+            Time.captureDeltaTime=0;
+            Finish(0);
         }
 
         static void Shot(Camera main, Vector3 center, string name, float u, float v, float h,
@@ -171,7 +236,7 @@ namespace CheckersBrawl.EditorTools
                 texture.ReadPixels(new Rect(0,0,width,height),0,0,false);
                 texture.Apply(false,false);
                 string file = Path.Combine(Folder,name+".png");
-                if (_recording && name.StartsWith("motion",StringComparison.Ordinal))
+                if (name.StartsWith("motion",StringComparison.Ordinal))
                 {
                     // 同母题格子的出图口径。每个艺术像素只采一次，不做滤波或二次插值。
                     var cells = new Texture2D(width/2,height/2,TextureFormat.RGB24,false);
@@ -194,7 +259,7 @@ namespace CheckersBrawl.EditorTools
                     finally { Object.DestroyImmediate(cells); }
                 }
                 else File.WriteAllBytes(file,texture.EncodeToPNG());
-                if (!_recording) Debug.Log("[Flywheel] " + file);
+                if (!_recording && !_checkingTravel) Debug.Log("[Flywheel] " + file);
                 cam.targetTexture = null;
             }
             finally

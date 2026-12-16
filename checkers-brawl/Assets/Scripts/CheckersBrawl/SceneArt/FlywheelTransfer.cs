@@ -18,9 +18,10 @@ namespace CheckersBrawl.SceneArt
             public MeshRenderer floor;
             public Transform chain;
             public Transform lights;
+            public Transform treads;
             public Vector3 localDirection;
             public float step;
-            [NonSerialized] public Vector3 rest;
+            [NonSerialized] public Vector3 rest, slatRest;
 
             public Vector3 Direction => floor.transform.parent.TransformDirection(localDirection).normalized;
 
@@ -43,7 +44,11 @@ namespace CheckersBrawl.SceneArt
 
         void Start()
         {
-            foreach (var line in lines) line.rest = line.chain.localPosition;
+            foreach (var line in lines)
+            {
+                line.rest = line.chain.localPosition;
+                line.slatRest = line.treads.localPosition;
+            }
             _battle = transform.root.GetComponentInChildren<BattleController>(true);
             _turns = transform.root.GetComponentInChildren<TurnManager>(true);
             if (_battle != null && _turns != null) _turns.TurnEnded += Dispatch;
@@ -108,6 +113,9 @@ namespace CheckersBrawl.SceneArt
             float t = Mathf.SmoothStep(0f,1f,time/ShiftSeconds);
             foreach (var l in lines)
             {
+                // 一格是十片。只有压在护盖下的首尾片做回卷，方向标固定在读图坐标上。
+                float travel = time>=ShiftSeconds ? 0f : Mathf.Repeat(t*l.step,.55f);
+                l.treads.localPosition=l.slatRest+l.localDirection*travel;
                 l.chain.localPosition=l.rest+l.localDirection*(Mathf.Sin(t*Mathf.PI)*.87f);
                 l.lights.gameObject.SetActive(time>=ShiftSeconds || Mathf.FloorToInt(time*12)%2==0);
             }

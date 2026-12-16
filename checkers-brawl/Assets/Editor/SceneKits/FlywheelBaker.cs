@@ -123,7 +123,8 @@ namespace CheckersBrawl.EditorTools
                 motion.dial=Part("IndexRing");
                 FlywheelTransfer.Line Line(string key,Vector3 dir) => new FlywheelTransfer.Line {
                     floor=Part("Deck_"+key).GetComponent<MeshRenderer>(),
-                    chain=Part("Chain_"+key),lights=Part("Pilot_"+key),step=5.5f,localDirection=dir
+                    chain=Part("Chain_"+key),lights=Part("Pilot_"+key),treads=Part("Tread_"+key),
+                    step=5.5f,localDirection=dir
                 };
                 root.AddComponent<FlywheelTransfer>().lines=new[]{
                     Line("RollOut",Vector3.right),Line("RollIn",Vector3.forward)

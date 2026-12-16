@@ -52,6 +52,7 @@ namespace CheckersBrawl.EditorTools
             }
             var keys = new List<string>(perDeck.Keys);
             int size=keys.Count;
+            if (size<2) throw new InvalidOperationException("承重甲板加载不完整");
             var connected=new bool[size,size];
             var samples=new Vector3[260];
             int tries=0;
@@ -81,8 +82,6 @@ namespace CheckersBrawl.EditorTools
             {
                 if (!Cross(keys[i],keys[j])) continue;
                 connected[i,j]=connected[j,i]=true;
-                if (keys[i]=="Deck_Receipt" || keys[j]=="Deck_Receipt" || keys[i]=="Deck_Spool" || keys[j]=="Deck_Spool")
-                    Debug.Log($"[Flywheel] 装箱区 {keys[i]} <-> {keys[j]}");
                 links++;
             }
             int minimum=size, cut=0;
@@ -115,6 +114,7 @@ namespace CheckersBrawl.EditorTools
                 cut++;
             }
             Debug.Log($"[Flywheel] 实跳测算 {tries} 次；{size} 块主甲板，双向边 {links}，最少双向出口 {minimum}，必经甲板 {cut}");
+            if (minimum<2 || cut>0) throw new InvalidOperationException("缺少不经原路的回撤线路");
         }
 
         /// <summary>在临时 Play 对局里模拟收工：正常前进、常驻物阻塞、边缘和另一队。</summary>

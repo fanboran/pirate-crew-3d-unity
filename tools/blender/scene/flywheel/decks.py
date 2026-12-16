@@ -3,84 +3,42 @@ from steel import *
 from layout import decks, STEP
 
 
-def grid(m,p):
-    # 2m 铆接板有真正的边界，只有检修位有浅色防滑砖。
-    a,b=p.w*.5,p.d*.5
-    nx=max(2,round(p.w/2))
-    ny=max(2,round(p.d/2))
-    for i in range(1,nx):
-        x=-a+i*p.w/nx
-        band(m,x,0,.002,.044,p.d-.5,grey)
-        for k in range(1,ny):
-            y=-b+k*p.d/ny
-            dot(m,x+.145,y+.135,.003,.066,steel,n=6,h=.018)
-    for i in range(1,ny):
-        band(m,0,-b+i*p.d/ny,.003,p.w-.5,.041,grey)
-    if p.kind in ('apron','yard','shelf'):
-        n=nx-2
-        if n>0:
-            for i in range(1,nx-1):
-                x=-a+(i+.5)*p.w/nx
-                band(m,x,-b+p.d/ny*.5+.14,.021,p.w/nx-.065,p.d/ny-.32,cream,h=.018)
-                band(m,x,-b+.49,.039,p.w/nx-.35,.09,tin)
-                dot(m,x-.6,-b+.72,.039,.06,grey,h=.013)
-        if p.kind=='yard':
-            for i in range(1,ny-1):
-                band(m,-a+p.w/nx*.5+.14,-b+(i+.5)*p.d/ny,.022,p.w/nx-.34,p.d/ny-.062,cream)
-    if p.kind in ('engine','thermal','press'):
-        strip(m,(0,-b+.32,.019),0,min(6,p.w-3),.32)
+import aprons
 
 
-def skirt(m,p,paint):
-    a,b=p.w*.5,p.d*.5
-    for t,span,breadth in [(0,a,b),(pi/2,b,a),(pi,a,b),(-pi/2,b,a)]:
-        # 侧裙退到承重甲板下面，分段涂装；允许靠近运动轨道的边保持净空。
-        local=surface()
-        n=max(1,round((span*2-1.5)/3.5))
-        lip=span-p.cut-.14
-        w=2*lip/n
-        for i in range(n):
-            x=-lip+(i+.5)*w
-            plate(local,(w-.14,.085,.41),(x,-breadth-.024,-.74),.022,cream)
-            band(local,x,-breadth-.074,-.641,w-.19,.033,paint,h=.115)
+def undercut(t,p):
+    # 压边朝着设备接缝收住，临水的检修口才长出护舷。
+    if p.key in ('Operator','Stock','Receipt','Packer','Freight','Kiln','Pack'):
+        span=p.w*.5-p.cut-.18
+        if span>1.27:
             for s in (-1,1):
-                pipe(local,(x+s*(w*.5-.26),-breadth-.071,-.46),
-                     (x+s*(w*.5-.26),-breadth-.10,-.46),.052,grey,8)
-            if w>2.25:
-                plate(local,(w-.5,.12,.23),(x,-breadth+.24,-1.28),.035,rubber)
-                for j in range(3):
-                    band(local,x+.34*(j-1),-breadth+.166,-1.23,.24,.05,cyan,h=.086)
-        if span>2.5:
-            marks(local,(-lip,-breadth+.06,-.236),(lip,-breadth+.06,-.236),.11,.13)
-        if t==0 and span>3.5 and p.kind not in ('engine','radio'):
-            M.ladder(local,(lip-.58,-breadth-.18,-1.76),h=1.78,w=.6)
-        embed(m,local,yaw=t)
-
-    # 带悬舱的工字梁，板底收成一列厚铸件。
-    for i in (-1,1):
-        for j in (-1,1):
-            x,y=i*(a-.97),j*(b-.97)
-            m.cyl(.49,.48,(x,y,-1.99),seg=16,mat=grey)
-            m.cyl(.51,.17,(x,y,-2.16),seg=20,mat=steel)
-            m.cyl(.31,.27,(x,y,-2.43),seg=20,r_top=.43,mat=black)
-            m.cyl(.25,.05,(x,y,-2.48),seg=20,mat=cyan)
-    if a>4.5:
-        for s in (-1,1):
-            for j in range(2):
-                pipe(m,((-a+.91)*(1-j),s*(b-.88),-1.71),
-                     ((a-.91)*j,s*(b-.88),-2.05),.145,grey)
+                plate(t,(.61,.27,.73),(span*s*.79,-p.d*.5+.02,-.93),.082,rubber)
+                plate(t,(.69,.31,.18),(span*s*.79,-p.d*.5+.01,-.61),.047,steel)
+    if p.key in ('Stock','Gallery','Gauge'):
+        M.ladder(t,(-p.w*.5+p.cut+.71,-p.d*.5-.18,-1.86),h=1.90,w=.7)
+    if p.key in ('Gallery','Winch','Pack'):
+        for side in (-1,1):
+            x=(p.w*.5-p.cut-.58)*side
+            # 托臂朝向下面共同的机架，而不是给每块台面各做四只脚。
+            pipe(t,(x,-p.d*.5+.32,-.7),(x*.78,.0,-2.74),.26,steel)
+            pipe(t,(x,-p.d*.5+.32,-.66),(x*.89,-p.d*.25,-1.72),.39,orange)
 
 
 def yard(p):
     m,t=surface(),surface()
-    # 端盖的倾角、夹缝和甲板标高一次成形，端口用深色和冷反光分开。
-    paint={'thermal':orange,'radio':green,'shelf':tin,'apron':yellow}.get(p.kind,yellow)
+    paint={
+        'engine':orange,'thermal':orange,'radio':green,'shelf':steel,
+        'apron':yellow,'yard':steel,'shipping':orange,'press':yellow
+    }[p.kind]
+    if p.key in ('Sensor','Gauge','Pack'):
+        paint=green
+    # 工位面板只有一层上盖；其下是连续的机身，深色槽口中露出一小段侧壁。
     housing(m,p.w*.5,p.d*.5,p.cut,[
-        st(-1.76,.78,steel),st(-1.5,.49,grey),st(-1.0,.30,black),
-        st(-.84,.30,steel),st(-.76,0,grey),st(-.29,0,black),st(-.24,0,grey),
-        st(-.13,0,steel),st(0,.13,tin)],top_mat=tin)
-    grid(t,p)
-    skirt(t,p,paint)
+        st(-1.18,.54,grey),st(-.83,.38,black),st(-.63,.24,steel),
+        st(-.58,0,grey),st(-.30,0,paint),st(-.25,0,black),
+        st(-.12,0,grey),st(0,.12,steel)],top_mat=tin)
+    aprons.floor(t,p)
+    undercut(t,p)
     return emit(m,'Deck_'+p.key,p.origin),t
 
 
@@ -93,10 +51,15 @@ def roller(p):
     housing(chassis,a,b,.72,[
         st(-1.52,.72,grey),st(-1.2,.41,yellow),st(-.74,.41,black),
         st(-.5,.41,steel),st(-.25,0,grey),st(-.10,0,steel),st(0,.10,rubber)])
-    n=round(length/.55)
-    for i in range(1,n):
-        x=-a+i*length/n
-        band(trim,x,0,.003,.032,breadth-1.18,black)
+    # 动片在两头挡块下面循环。每个箭头间十节，姿态由真正的进位距离而非游戏时钟决定。
+    tread=surface()
+    n=int((length-1.08)/.55)
+    for i in range(n):
+        x=(i-n*.5)*.55
+        band(tread,x,0,.003,.052,breadth-1.18,black,h=.007)
+        for side in (-1,1):
+            band(tread,x-.08,side*(b-.72),.011,.19,.088,grey,h=.006)
+    emit(tread,'Tread_'+p.key,p.origin,yaw)
     for side in (-1,1):
         y=side*(b-.38)
         band(trim,0,y,.005,length-1.6,.43,yellow)
