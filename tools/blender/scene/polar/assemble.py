@@ -22,6 +22,7 @@ import snow_houses
 import masonry
 import vignettes
 import horizon
+import refine
 
 
 def sky():
@@ -98,6 +99,9 @@ def preview(objects):
     target=V((0,0,6.2))
     cam.location=target+V((6,-60,42))
     cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
+    # 预览中也不显示碰撞代理。
+    for obj in objects:
+        if obj.name.startswith('Collision_'): obj.hide_render=True
     scene.render.engine='CYCLES'
     scene.cycles.samples=3
     scene.cycles.max_bounces=2
@@ -124,6 +128,7 @@ def main():
     horizon.build()
     ray()
     sky()
+    refine.round_shapes()
     objects=list(bpy.context.scene.objects)
     if '--review-only' not in sys.argv:
         write_level()

@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace CheckersBrawl.EditorTools
 {
-    /// <summary>星仪套件。Blender 输出的各个运动枢轴均为本地坐标，站立面直接使用可见冰架。</summary>
+    /// <summary>星仪套件。本地运动枢轴控制星仪；冰雕面与碰撞代理独立，站立面不随外观磨削改动。</summary>
     [SceneKitBaker(PolarOrreryBaker.Key, PolarOrreryBaker.Number, new[] {1}, PolarOrreryBaker.Model, PolarOrreryBaker.Piece, "tools/blender/scene/polar/assemble.py")]
     public static class PolarOrreryBaker
     {
@@ -30,9 +30,11 @@ namespace CheckersBrawl.EditorTools
             var source = AssetImporter.GetAtPath(Model) as ModelImporter;
             if (source == null) throw new FileNotFoundException(Model);
             if (!source.useFileScale || !source.bakeAxisConversion || source.importAnimation ||
-                source.materialImportMode != ModelImporterMaterialImportMode.ImportStandard)
+                source.materialImportMode != ModelImporterMaterialImportMode.ImportStandard ||
+                source.importNormals != ModelImporterNormals.Import)
             {
                 source.useFileScale = true;
+                source.importNormals = ModelImporterNormals.Import;
                 source.bakeAxisConversion = true;
                 source.importAnimation = false;
                 source.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
@@ -50,6 +52,7 @@ namespace CheckersBrawl.EditorTools
                 Renderer sky = null;
                 int count = 0;
                 var blankets = new List<MeshRenderer>();
+                var collisionMeshes = ReadCollisionMeshes(instance);
                 foreach (var r in instance.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     string id = r.name;
@@ -85,9 +88,21 @@ namespace CheckersBrawl.EditorTools
                         r.shadowCastingMode = ShadowCastingMode.Off;
                         blankets.Add(r);
                     }
-                    if (id.StartsWith("Shelf_")) count++;
-                    if (id.StartsWith("Shelf_") || id.StartsWith("Bastion_") || id == "Tropic")
-                        r.gameObject.AddComponent<TerrainSurfaceMarker>();
+                    if (id.StartsWith("Shelf_"))
+                    {
+                        count++;
+                        if (r.GetComponent<MeshFilter>().sharedMesh.vertexCount < 1400)
+                            throw new InvalidDataException("冰崖显示网格不足以保连续轮廓：" + id);
+                    }
+                    if (collisionMeshes.TryGetValue(id,out var proxy))
+                    {
+                        if ((r.transform.localPosition-proxy.origin).sqrMagnitude > 1e-6f ||
+                            Quaternion.Angle(r.transform.localRotation, proxy.rotation) > .001f ||
+                            (r.transform.localScale-proxy.scale).sqrMagnitude > 1e-6f)
+                            throw new InvalidDataException("冰架可见件与碰撞坐标不一致：" + id);
+                        r.gameObject.AddComponent<TerrainSurfaceMarker>().collisionMesh = proxy.mesh;
+                        collisionMeshes.Remove(id);
+                    }
                     if (id.StartsWith("Mist_") || id.StartsWith("Calves_") ||
                         id.StartsWith("Sastrugi_") || id.StartsWith("Inlay_") || id.StartsWith("Chart_") || id == "Compass")
                         r.shadowCastingMode = ShadowCastingMode.Off;
@@ -99,6 +114,8 @@ namespace CheckersBrawl.EditorTools
                         bodies.Add(new PolarOrreryMotion.Body { node = r.transform, origin = r.transform.localPosition,
                             rotation = r.transform.localRotation, element = element });
                 }
+                if (collisionMeshes.Count != 0)
+                    throw new InvalidDataException("没有显示件的冰架代理：" + string.Join(",",collisionMeshes.Keys));
                 if (sky == null || count == 0) throw new InvalidDataException("星幕后景或冰架缺失");
                 if (blankets.Count == 0 || !LevelAssetLibrary.TryGetLevel(Number, out var level))
                     throw new InvalidDataException("积雪表皮或关卡尺寸缺失");
@@ -112,6 +129,24 @@ namespace CheckersBrawl.EditorTools
                 Debug.Log($"[Polar] {count} 座冰架，{bodies.Count} 个运动部件。");
             }
             finally { Object.DestroyImmediate(instance); }
+        }
+
+        // 显示用 Blender 高模，站立与抛物线沿用原关卡碰撞。代理材质和渲染器不进 prefab。
+        static Dictionary<string,(Mesh mesh, Vector3 origin, Quaternion rotation, Vector3 scale)>
+            ReadCollisionMeshes(GameObject root)
+        {
+            var map = new Dictionary<string,(Mesh,Vector3,Quaternion,Vector3)>();
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                const string key = "Collision_";
+                if (!filter.name.StartsWith(key,StringComparison.Ordinal)) continue;
+                Mesh mesh = filter.sharedMesh;
+                if (mesh == null) throw new InvalidDataException("空碰撞网格：" + filter.name);
+                var t = filter.transform;
+                map.Add(filter.name.Substring(key.Length),(mesh,t.localPosition,t.localRotation,t.localScale));
+                Object.DestroyImmediate(filter.gameObject);
+            }
+            return map;
         }
 
         static bool Moving(string name, out Element element)
@@ -152,6 +187,16 @@ namespace CheckersBrawl.EditorTools
                     m = NewMaterial("CheckersBrawl/PolarOrreryIcefall");
                     m.SetColor("_BaseColor",c);
                     break;
+                case "Fracture":
+                    m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
+                    m.SetColor("_BaseColor",c);
+                    m.SetColor("_ShadeColor",Hex("223A7D"));
+                    m.SetColor("_SubsurfaceColor",Hex("6ADCF4"));
+                    m.SetColor("_CrackColor",Hex("BBF3FF"));
+                    m.SetFloat("_SnowBlend",.22f);
+                    m.SetFloat("_CreaseMode",0f);
+                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    break;
                 case "SeaGlass": case "Lake":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
                     m.SetColor("_BaseColor",c);
@@ -159,7 +204,9 @@ namespace CheckersBrawl.EditorTools
                     m.SetColor("_SubsurfaceColor",key == "Lake" ? Hex("79E7F6") : Hex("B1FEEF"));
                     m.SetColor("_CrackColor",Hex("F1FEFF"));
                     m.SetFloat("_SnowBlend",.45f);
-                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    // 连续冰面留剪影线，不因坡度内部自动起棱线。
+                    m.SetFloat("_CreaseMode", 0f);
+                    m.SetFloat("_OutlinePriority", PixelartMaterialFactory.OutlinePriorityGround);
                     break;
                 case "Powder": case "Snow": case "Cornice": case "Rime":
                 case "Wall": case "Deep": case "Glass": case "Keel":
@@ -174,7 +221,9 @@ namespace CheckersBrawl.EditorTools
                     m.SetColor("_ShadeColor", deep ? Hex("182C66") : crystal ? Hex("096AB6") : Hex("184B9C"));
                     m.SetColor("_CrackColor", powder ? Hex("89E4F5") : Hex("BBFEFF"));
                     m.SetColor("_SubsurfaceColor", deep ? Hex("158DD9") : Hex("4AF4F0"));
-                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    // 连续冰面留剪影线，不因坡度内部自动起棱线。
+                    m.SetFloat("_CreaseMode", 0f);
+                    m.SetFloat("_OutlinePriority", PixelartMaterialFactory.OutlinePriorityGround);
                     break;
                 default:
                     m = PixelartMaterialFactory.Create("Polar_"+key,c,4f);

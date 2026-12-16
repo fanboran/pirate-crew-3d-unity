@@ -17,7 +17,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
         [Header(Outline)]
         _RimLightColor ("Rim Light Color", Color) = (0.48, 0.96, 0.92, 0.72)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 128
-        _CreaseMode ("Crease Mode", Range(0, 3)) = 2
+        _CreaseMode ("Crease Mode", Range(0, 3)) = 0
         _NoOutline ("No Outline", Float) = 0
     }
 
@@ -165,41 +165,48 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 return step(.68, polar.x) * (core * .45 + star * pulse * .98);
             }
 
-            // 不是透明物体。将斜切的纹理投到第二个有视差的“内冰层”，带出折光，
-            // 同时保住游戏中可用的深度、实体轮廓、遮挡、地形碰撞与防穿透。
+            // 从偏蓝的暗冰核往外是冷青透明层、下挠的稀疏压力纹和风吹积雪。层在冰体里连续，
+            // 不把材质按面编号、不把光照一刀切成互不相干的硬色块。
             half3 IceFace(float3 ws, float3 pivot, float3 n, float3 view, float lit, float bayer)
             {
-                float depth = max(0.0, pivot.y - ws.y);
+                float d = max(0.0, pivot.y - ws.y);
                 float edge = 1.0 - saturate(dot(n,view));
                 float vertical = 1.0 - abs(n.y);
-                float seam = dot(ws.xz, float2(.792,.593)) + .20 * ws.y;
-                float2 uv = float2(seam,ws.y);
-                float warp = CloudSeaNoise(uv * float2(.65,.48));
-                float2 inner = uv + view.xy * .26 + n.xz * .27;
-                float prism = CloudSeaNoise(float2(inner.x * 2.32 + inner.y * .22, inner.y * .33));
-                float strata = CloudSeaNoise(float2(uv.x * .43, uv.y * 1.95) + warp * .87);
-                float band = lit + (bayer - .5) * .036;
-                float sunlight = step(.29,band)*.38 + step(.48,band)*.37 + step(.70,band)*.25;
-                float sparkle = (step(.57,prism)*.13 + step(.74,prism)*.21) * vertical;
-                float pressure = step(.34,strata) - step(.69,strata);
-                float column = sparkle + (1.0 - pressure) * .065;
-                float blueCore = saturate(1.0 - depth * .19);
-                float backlit = edge * edge + vertical * (.19 + blueCore * .29);
-                float transmission = saturate(.52 * backlit + column);
-                float under = 1.0 - step(.1,_SnowBlend);
+                float seam = dot(ws.xz, float2(.793,.61)) + .16*ws.y;
+                float crossWind = ws.z * .803 - ws.x * .596;
+                float curl = CloudSeaNoise(float2(seam*.37, crossWind*.27 + ws.y*.41));
+                float noise = CloudSeaNoise(float2(seam*.64+curl*.86, d*.81 + crossWind*.25));
+                float drag = .82*curl + .43*noise + .26*sin(seam*.67);
+                float flow = (d + drag) * .94 + .35 * CloudSeaNoise(float2(crossWind*.69,d*.22));
+                float ribbon = frac(flow);
+                float pressed = smoothstep(.07,.20,ribbon) * (1.0 - smoothstep(.33,.53,ribbon));
+                float filament = (1.0 - smoothstep(.015,.072,abs(ribbon-.295))) * smoothstep(.36,.65,noise);
+                float shear = smoothstep(.22,.72,curl);
+                float split = frac(seam*.40-d*.18+crossWind*.18 + .55*curl);
+                float inner = CloudSeaNoise(float2(seam * 1.46 + .26*view.x + drag, d*.25 + crossWind*.26 + .31*view.y));
+                float prism = smoothstep(.35,.81, inner);
+                float shade = saturate(.075 + lit*1.02 + (bayer-.5)*.016);
+                float pigment = smoothstep(.05,.94,shade);
+                half3 ice = lerp(_ShadeColor.rgb,_BaseColor.rgb,pigment);
+                float depthGate = 1.0 - exp(-d*(.54+.24*curl));
+                float tundra = smoothstep(.30,.93, .46*noise + .61*edge + .37*vertical);
+                float transmission = saturate(.10 + .47 * prism + .31 * tundra + pressed*.12);
+                ice = lerp(ice, _SubsurfaceColor.rgb, transmission * (1.0 - depthGate*.73));
+                half3 abyss = lerp(_ShadeColor.rgb * half3(.30,.41,.77),
+                                   _ShadeColor.rgb * half3(.63,.81,1.10), shear*.74+noise*.26);
+                ice = lerp(ice, abyss, .93*depthGate * depthGate);
+                float mote = (1-smoothstep(.021,.071,abs(split-.67)))*smoothstep(.54,.82,curl);
+                // 背风的凹冰和向外的裂缝使用同一暗蓝，深处不泛白。
+                ice = lerp(ice, abyss, (.32+.17*shear)*mote*vertical);
+                float melt = .23 + .40*curl*noise;
+                float frosted = (1-smoothstep(.018,.22,d-melt*.34))*vertical;
+                frosted *= smoothstep(.16,.71,.52*noise + .65*prism);
+                half3 snowLip = lerp(_BaseColor.rgb,_CrackColor.rgb,.42+.36*pigment);
+                ice = lerp(ice, snowLip, frosted*.79);
+                // 稀疏小压力裂透出蓝白，不随网格边、顶点或视角换位置；彩色内层仍带视差。
+                ice = lerp(ice,_CrackColor.rgb, filament * vertical * (.30-.267*depthGate));
                 float cut = step(.24,_SnowBlend) * step(_SnowBlend,.52);
-                half3 ice = lerp(_ShadeColor.rgb,_BaseColor.rgb, sunlight + .045);
-                ice = lerp(ice, _SubsurfaceColor.rgb, transmission * (.74 - .47 * under));
-                // 岸顶的透光蓝水线，根部暗至钴蓝。挑出极少数斜切反光，斜面才显示。
-                float shelf = step(.02,depth) * (1.0 - smoothstep(.23,1.32,depth)) * vertical;
-                ice = lerp(ice, _CrackColor.rgb, (.31 + .11 * prism) * shelf);
-                float kink = abs(frac(seam * .82 - .58 * ws.y + warp * .69) - .5);
-                float fissure = step(kink,.032) * step(.52,strata) * step(.32,vertical);
-                float mica = step(.82,prism) * step(.49,strata);
-                float reflection = fissure * .40 + mica * .29 + step(.81,edge) * .19;
-                ice = lerp(ice,_CrackColor.rgb, saturate(reflection * (1.0 - under * .57)));
-                float shine = step(.68,warp + dot(view,n) * .16) * cut;
-                ice = lerp(ice,_SparkColor.rgb, shine * .38);
+                ice = lerp(ice,_SparkColor.rgb, smoothstep(.62,.96,prism) * cut * .26);
                 return ice;
             }
 

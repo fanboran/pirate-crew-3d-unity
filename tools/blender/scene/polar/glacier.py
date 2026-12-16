@@ -5,6 +5,7 @@ from random import Random
 from craft import Form, V, X, Y, Z
 from charted_ice import FLOES, coast
 import snowpack
+import ice_sculpt
 
 # 故意留出两端不同的弱侧。高的冰塔挡抛物线，矮的冰坎可以翻上去。
 SERACS = {
@@ -36,6 +37,31 @@ def buttress(m, position, width, high, angle, seed):
         else: m.skin(prev,row,c)
         prev=row
     m.face(prev,'Snow')
+
+
+def snowrock(label,p,seed):
+    m=Form()
+    for x,z,h,w,yaw in SERACS.get(label,[]):
+        b=p+V((x,z,0)); a=radians(yaw)
+        u=V((cos(a),sin(a),0)); v=Z.cross(u)
+        lumps=[(b,h,w,a)]
+        if h>1.5:
+            lumps.append((b+u*(.43*w)+v*.25,h*.55,w*.74,a-.4))
+        for pivot,height,width,angle in lumps:
+            u=V((cos(angle),sin(angle),0)); v=Z.cross(u)
+            profile=[(-.6,-.13),(-.3,-.35),(.18,-.37),(.50,-.27),(.56,.21),(.25,.31),(-.40,.22)]
+            shore=ice_sculpt.contour([(u*i+v*j)*width for i,j in profile],width*.24,.12)
+            for k in range(29):
+                t=k/28
+                radius=ice_sculpt.smooth_profile(((0,1.08),(.28,1.065),(.65,1),
+                                                   (.86,.94),(.95,.92),(1,.73)),t)
+                row=m.loop(pivot+q*radius+u*t*.19+v*t*.12+Z*(-.20+(height+.20)*t
+                           +.042*sin(seed+i*1.7)*(1-t)*sin(t*pi)) for i,q in enumerate(shore))
+                if k==0: m.face(row[::-1],'Wall')
+                else: m.skin(prev,row,'Wall')
+                prev=row
+            m.face(row,'Snow')
+    m.finish('Seracs_'+label,p,smooth=True)
 
 
 def shelf(label,spec):
@@ -76,7 +102,6 @@ def shelf(label,spec):
         prev=row
     # 裂岸有回折；按非凸多边形切耳，保留实打实的缺口。
     core.face(row,snowpack.top(label))
-    snowpack.blanket(label,p,ring)
     # 视觉与碰撞同源，局部矮坎和高台都保留平顶。
     for dx,dz,h,w,yaw in SERACS.get(label,[]):
         at=p+V((dx,dz,0))
@@ -84,46 +109,25 @@ def shelf(label,spec):
         if h>1.5:
             side=V((cos(radians(yaw)),sin(radians(yaw)),0))
             buttress(core,at+side*(.43*w)+Z.cross(side)*.25,w*.74,h*.55,radians(yaw-25),seed+.8)
-    core.finish('Shelf_'+label,p)
-    ribs=Form()
+    core.finish('Collision_Shelf_'+label,p)
+    _, trim = ice_sculpt.sculpt(label,p,ring,rx,rz,seed)
+    snowpack.blanket(label,p,trim)
+    snowrock(label,p,seed)
+    # 局部的倒挂冰锥跟风向相联，转为圆柱状曲线，远看不会露出重复钻形。
+    rib=Form()
     for i,d in enumerate(ring):
-        q=p+d
-        if i%3==1:
-            h=rng(.48,1.26)*cliff
-            a=atan2(d.y,d.x)
-            bottom=q-d*.11-Z*(h+.35)
-            ribs.lathe(bottom,[
-                (-h*rng(.25,.75),.028,'Deep',tuple(d*-.08)),
-                (-h*.10,rng(.13,.32),'Deep'),
-                (h*.49, rng(.19,.38),'Wall',tuple(d*.06)),
-                (h, .16,'Wall',tuple(d*.108))],5,a)
-        if i%7==0:
-            for j in range(4 if large else 2):
-                s=j*.16
-                corner=p+(ring[i-1]*s+d*(1-s))*1.006-Z*.16
-                length=rng(.24,1.02)*(1.2 if large else .8)
-                ribs.lathe(corner,[(-length,.008,'Wall'),(-length*.26,.074,'Glass'),(0,.11,'Cornice')],5,.2*j)
-        if large and i%8==0:
-            anchor=p+d*.46-Z*(cliff+.38*keel)
-            ribs.gem(anchor,.69,keel*1.42, 'Deep',lean=(.3,-.52),n=5)
-    if any(vertex[2] >= y for vertex in ribs.v): raise ValueError('冰肋穿过雪檐：'+label)
-    ribs.finish('Ribs_'+label,p)
-    # 高脊下缘的斜向冰川瀑布：冰笋成簇从横岩下垂，总在可站区域下面。
-    if label in ('Crown','Meridian','Sextant','BlueShift','EastSpur','RedShift','Sound'):
-        falls=Form()
-        axis = -1 if label in ('RedShift','Crown','Meridian') else 1
-        for i,d in enumerate(ring):
-            if d.y > -rz*.48 or (d.x * axis > rx*.23): continue
-            for j in range(3):
-                q=d.lerp(ring[i-1],j*.28+.08)
-                color='Wall' if j==0 else ('Glass' if (i+j)%4==0 else 'Deep')
-                start=p+q*.98-Z*rng(.16,.31)
-                shaft=rng(.46,1.55)*cliff
-                t=V((.26*shaft*axis, .11*shaft,0))
-                w=rng(.09,.24)
-                falls.lathe(start,[(-shaft,.012,'Deep',t),(-shaft*.63,w*.58,color,t*.47),
-                                   (-.35,w,'Wall'),(-.01,w*.79,'Cornice')],5,i*.1)
-        falls.finish('Cascade_'+label,p)
+        prior=ring[i-1]
+        if i%4 not in (0,2) or d.y > rz*.31: continue
+        cluster=1+((i+seed)%3)
+        for k in range(cluster):
+            s=(k+.23)/(cluster+.4)
+            q=p+prior.lerp(d,s)*(1.001-rng(.002,.026))-Z*rng(.105,.24)
+            h=rng(.16,.72)*(1.38 if large else .8)
+            if label in ('Crown','Meridian','RedShift','BlueShift','Sound') and i%4==0:
+                h*=1.42
+            w=rng(.05,.126)*(1.3 if i%5==0 else 1.0)
+            ice_sculpt.icicle(rib,q,h,w,i*.31+k,V((rng(-.11,.15)*h,rng(-.06,.18)*h,0)))
+    rib.finish('Ribs_'+label,p,smooth=True)
     # 丝状风痕沿盛行风向卷成小窝，边缘露出青蓝色老冰。
     inks=Form()
     if snowpack.top(label)=='Snow': p.z += .062
@@ -167,7 +171,7 @@ def drift():
             size=s*r.uniform(.49,.94)*(1.3-.115*abs(k-4))
             vertices=cloud.loop(offset+V((v.co.x*1.65,v.co.y,max(v.co.z*.56,-.18)+.13*sin(k+v.co.x*3)))*size for v in bm.verts)
             for f in bm.faces:
-                cloud.face([vertices[v.index] for v in f.verts],'Cloud' if f.calc_center_median().z>.26 else 'Shade')
+                cloud.face([vertices[v.index] for v in f.verts],'Cloud')
             bm.free()
         cloud.finish('Mist_'+str(idx),(x,y,z),smooth=True)
     for k in range(6):

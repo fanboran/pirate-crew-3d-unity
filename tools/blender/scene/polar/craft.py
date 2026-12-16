@@ -8,7 +8,7 @@ from mathutils import Vector as V
 PALETTE = {
     'Powder':'F5FCFF', 'Lake':'399CDF', 'SeaGlass':'44D9EE',
     'Snow':'F0FAFF', 'Cornice':'B9E9FA', 'Rime':'D4F1FB',
-    'Wall':'70CCF2', 'Deep':'346DB7', 'Keel':'223B7A', 'Glass':'48ECE2',
+    'Fracture':'4B9CDD', 'Wall':'70CCF2', 'Deep':'346DB7', 'Keel':'223B7A', 'Glass':'48ECE2',
     'Azure':'3665A9',
     'Light':'FFE284', 'Core':'50FFE2', 'Dawn':'EA6074', 'Dusk':'728FF2',
     'FarNight':'182A53', 'FarCold':'225084', 'FarBlue':'4486BA', 'FarLip':'83CBED',
