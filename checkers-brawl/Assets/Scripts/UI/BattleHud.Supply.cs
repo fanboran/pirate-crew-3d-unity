@@ -14,6 +14,10 @@ namespace CheckersBrawl.UI
         const float SupplyBeatSeconds = .61f;
         const float SupplyReadSeconds = .39f;
         const float SupplyMoveSeconds = .17f;
+        const float SupplyLift = 6f;
+        const float SupplyGap = 5f;
+        static readonly Vector2 SupplyPlate = new Vector2(86f, 34f);
+        static readonly Vector2 SupplyPlateIcon = new Vector2(-25f, 0f);
 
         struct SupplyShownItem
         {
@@ -26,13 +30,15 @@ namespace CheckersBrawl.UI
             public BattleUnitView Receiver;
             public int Team;
             public readonly List<SupplyShownItem> Items = new List<SupplyShownItem>(3);
-            public RectTransform Root, Face, Caption, Trail;
+            public RectTransform Root, Face, IconDock, Trail;
             public CanvasGroup Fade;
             public TextMeshProUGUI Name, Order;
             public Image Icon, Glint, Tail;
             public int Index = -1;
             public float Age;
             public Vector2 Head, Start, End;
+            public Rect CrewSpace;
+            public Renderer[] PawnMeshes;
             public bool World, Departed, OwnWeaponSlot;
         }
 
@@ -129,7 +135,9 @@ namespace CheckersBrawl.UI
             r.Root = UiKit.CreateRect("Collected_" + collector.CrewId, _supplyLayer);
             r.Root.anchorMin = r.Root.anchorMax = Vector2.zero;
             r.Root.pivot = Vector2.one * .5f;
-            r.Root.sizeDelta = new Vector2(34, 32);
+            r.Root.sizeDelta = SupplyPlate;
+            if (collector.Focus != null)
+                r.PawnMeshes = collector.Focus.GetComponentsInChildren<Renderer>(true);
             r.Fade = r.Root.gameObject.AddComponent<CanvasGroup>();
             r.Fade.alpha = 0;
             r.Trail = UiKit.CreateRect("PickupTrailingPixel", r.Root);
@@ -139,23 +147,22 @@ namespace CheckersBrawl.UI
             r.Face = UiKit.CreateRect("OpenLootFace", r.Root);
             UiKit.Stretch(r.Face);
             UiKit.EnsurePanel(r.Face, PixelTone.Frame).raycastTarget = false;
-            r.Glint = UiKit.CreateFocusRing("PocketGlint", r.Face);
-            var mark = UiKit.CreateRect("PickerAccent", r.Face);
-            UiKit.PlaceTopLeft(mark, 5, 3, new Vector2(10, 2));
-            SupplyImage(mark, UiSkin.TeamText(r.Team));
-            var icon = UiKit.CreateRect("InventoryIcon", r.Face);
-            UiKit.SetAnchored(icon, Vector2.one * .5f, new Vector2(20, 20), new Vector2(0, -1));
+            var notch = UiKit.CreateRect("PickerAccent", r.Face);
+            UiKit.PlaceTopLeft(notch, 32, 3, new Vector2(11, 2));
+            SupplyImage(notch, UiSkin.TeamText(r.Team));
+
+            r.IconDock = UiKit.CreateRect("LightArtWell", r.Root);
+            SupplyImage(r.IconDock, new Color32(234, 210, 158, 255));
+            var icon = UiKit.CreateRect("InventoryIcon", r.IconDock);
+            UiKit.SetAnchored(icon, Vector2.one * .5f, new Vector2(20, 20), Vector2.zero);
             r.Icon = SupplyImage(icon, Color.white);
             r.Icon.preserveAspect = true;
+            r.Glint = UiKit.CreateFocusRing("PocketGlint", r.IconDock);
 
-            r.Caption = UiKit.CreateRect("Caption", r.Root);
-            UiKit.SetAnchored(r.Caption, Vector2.one * .5f, new Vector2(56, 11), new Vector2(0, -21));
-            SupplyImage(r.Caption, PixelSkin.Ink);
-            r.Name = SupplyInkText(r.Caption, "RealItemName");
-            var serial = UiKit.CreateRect("SerialStamp", r.Face);
-            UiKit.PlaceTopLeft(serial, 24, 0, new Vector2(17, 11));
-            SupplyImage(serial, PixelSkin.Ink);
-            r.Order = SupplyInkText(serial, "ShowPosition");
+            r.Name = SupplyInkText(r.Face, "RealItemName", UiSkin.Font.Body);
+            r.Order = SupplyInkText(r.Face, "ShowPosition", UiSkin.Font.Hint);
+            UiKit.PlaceTopLeft(r.Name.rectTransform, 32, 5, new Vector2(50, 18));
+            UiKit.PlaceTopLeft(r.Order.rectTransform, 32, 19, new Vector2(50, 14));
             return r;
         }
 
@@ -167,12 +174,12 @@ namespace CheckersBrawl.UI
             return image;
         }
 
-        static TextMeshProUGUI SupplyInkText(RectTransform parent, string name)
+        static TextMeshProUGUI SupplyInkText(RectTransform parent, string name, int size)
         {
-            var t = UiKit.CreateText(name, parent, "", UiSkin.Font.Tiny, TextAlignmentOptions.Center,
+            var t = UiKit.CreateText(name, parent, "", size, TextAlignmentOptions.Left,
                 PixelSkin.PaperWhite, null, wrap: false);
-            t.overflowMode = TextOverflowModes.Ellipsis;
-            UiKit.Stretch(t.rectTransform);
+            // 短字条按原生行高留足；不能让 Ellipsis 因盒子过矮裁空整行。
+            t.overflowMode = TextOverflowModes.Overflow;
             return t;
         }
 
@@ -190,33 +197,35 @@ namespace CheckersBrawl.UI
                 r.Departed = false;
                 r.Tail.enabled = false;
                 r.Glint.gameObject.SetActive(false);
-                r.Caption.gameObject.SetActive(true);
-                var sprite = item.Id == WeaponId.Dynamite ? Resources.Load<Sprite>("UI/wpn_dynamite") : null;
+                r.Face.gameObject.SetActive(true);
+                UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), SupplyPlateIcon);
+                string asset = item.Id == WeaponId.Dynamite ? "UI/wpn_dynamite" :
+                    item.Id == WeaponId.Banana ? "UI/wpn_banana" : null;
+                var sprite = asset != null ? Resources.Load<Sprite>(asset) : null;
                 r.Icon.sprite = sprite != null ? sprite : PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
                 r.Icon.enabled = r.Icon.sprite != null;
-                r.Name.text = UiTextRules.WeaponName(item.Id) + (item.CopiesSoFar > 1 ? " ×" + item.CopiesSoFar : "");
-                r.Order.text = item.Total > 1 ? item.Number + "/" + item.Total : "";
-                r.Order.transform.parent.gameObject.SetActive(item.Total > 1);
+                r.Name.text = UiTextRules.WeaponName(item.Id);
+                r.Order.text = (item.Total > 1 ? item.Number + "/" + item.Total : "拾获") +
+                    (item.CopiesSoFar > 1 ? "  ×" + item.CopiesSoFar : "");
             }
 
-            if (t < SupplyReadSeconds || !r.Departed)
-                PositionSupplyHead(r, size);
+            PositionSupplyHead(r, size);
             if (t < SupplyReadSeconds)
             {
                 // 头顶短抬后停读。每件从相同的视觉锚逐个显露，重复件也完成自己的节拍。
                 float enter = Mathf.Clamp01(t / .115f);
                 float lift = 1f - (1f - enter) * (1f - enter);
-                r.Root.anchoredPosition = SnapSupply(r.Head + Vector2.up *
-                    (14f + 11f * lift + 3f * Mathf.Sin(enter * Mathf.PI)));
-                r.Fade.alpha = Mathf.Clamp01(t / .054f);
+                r.Root.anchoredPosition = SnapSupply(r.Head + Vector2.up * (SupplyLift * (1f - lift)));
+                var plate = SupplyAt(r.Root.anchoredPosition, SupplyPlate);
+                r.Fade.alpha = r.World && r.CrewSpace.Overlaps(plate) ? 0f : Mathf.Clamp01(t / .054f);
                 return;
             }
             if (!r.Departed)
             {
                 r.Departed = true;
-                r.Caption.gameObject.SetActive(false);
-                r.Order.transform.parent.gameObject.SetActive(false);
-                r.Start = SnapSupply(r.Head + Vector2.up * 25f);
+                r.Face.gameObject.SetActive(false);
+                UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), Vector2.zero);
+                r.Start = SnapSupply(r.Head + SupplyPlateIcon);
                 r.OwnWeaponSlot = SupplyOwnWeaponSlot(r, item.Id, out r.End);
                 if (!r.OwnWeaponSlot)
                 {
@@ -243,7 +252,10 @@ namespace CheckersBrawl.UI
             var guide = new Vector2(Mathf.Lerp(r.Start.x, r.End.x, .57f),
                 Mathf.Min(size.y - 16f, Mathf.Max(r.Start.y, r.End.y) + (r.OwnWeaponSlot ? 26f : 12f)));
             r.Root.anchoredPosition = SnapSupply(SupplyArc(r.Start, guide, r.End, ease));
-            r.Fade.alpha = r.OwnWeaponSlot
+            // 屏幕移交像在棋子后面飞过，不用无深度 UI 贴到棋子或血条上。
+            bool behindPawn = r.World &&
+                r.CrewSpace.Overlaps(SupplyAt(r.Root.anchoredPosition, new Vector2(26, 26)));
+            r.Fade.alpha = behindPawn ? 0f : r.OwnWeaponSlot
                 ? 1f - Mathf.Clamp01((t - SupplyReadSeconds - SupplyMoveSeconds) / .045f)
                 : 1f - ease;
             r.Glint.gameObject.SetActive(r.OwnWeaponSlot && travel > .79f);
@@ -258,23 +270,108 @@ namespace CheckersBrawl.UI
         void PositionSupplyHead(SupplyReceipt receipt, Vector2 size)
         {
             if (_supplyView == null) _supplyView = Camera.main;
-            if (receipt.Receiver.IsValid && receipt.Receiver.Alive && _supplyView != null)
-            {
-                var p = _supplyView.WorldToViewportPoint(receipt.Receiver.Position + Vector3.up * 1.50f);
-                var uv = PixelScaleContract.ViewToZoomed(new Vector2(p.x, p.y), Vector2.one * .5f,
-                    Mathf.Max(1f, PixelartZoom.Current));
-                if (p.z > 0f && uv.x >= 0f && uv.x <= 1f && uv.y >= 0f && uv.y * size.y <= size.y - 54f)
+            receipt.World = receipt.Receiver.IsValid && receipt.Receiver.Alive && _supplyView != null &&
+                TrySupplyCrewSpace(receipt, size, out receipt.CrewSpace);
+            var drawable = Rect.MinMaxRect(9f, 23f, size.x - 9f, size.y - 48f);
+            if (receipt.World && TrySupplyPlate(drawable, receipt.CrewSpace, out receipt.Head))
+                return;
+
+            // 视野夹不起整块标牌就移到己方棋列下，不把“头上”钳成挡在头上。
+            if (!SupplyRoster(receipt, out Vector2 tag))
+                tag = new Vector2(size.x * (receipt.Team == 0 ? .25f : .75f), size.y - 30f);
+            var dock = tag - Vector2.up * 53f;
+            receipt.Head = SnapSupply(new Vector2(
+                Mathf.Clamp(dock.x, 49f, size.x - 49f), Mathf.Clamp(dock.y, 24f, size.y - 33f)));
+        }
+
+        bool TrySupplyCrewSpace(SupplyReceipt r, Vector2 size, out Rect occupied)
+        {
+            occupied = default;
+            Vector3 root = r.Receiver.Position;
+            if (!SupplyProject(root, size, out var anchor) || anchor.x < 0 || anchor.x > size.x ||
+                anchor.y < 0 || anchor.y > size.y)
+                return false;
+
+            var body = new Bounds(root + Vector3.up * .55f, new Vector3(1f, 1.7f, 1f));
+            bool found = false;
+            if (r.PawnMeshes != null)
+                foreach (var m in r.PawnMeshes)
                 {
-                    receipt.Head = ClampSupply(Vector2.Scale(uv, size), size, 29f);
-                    receipt.World = true;
-                    return;
+                    if (m == null || !m.enabled || !m.gameObject.activeInHierarchy ||
+                        !(m is MeshRenderer || m is SkinnedMeshRenderer) || m.bounds.size.sqrMagnitude > 22f)
+                        continue;
+                    if (!found) body = m.bounds; else body.Encapsulate(m.bounds);
+                    found = true;
                 }
+
+            var low = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+            var high = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+            for (int x = -1; x <= 1; x += 2)
+            for (int y = -1; y <= 1; y += 2)
+            for (int z = -1; z <= 1; z += 2)
+                IncludeSupplyPoint(body.center + Vector3.Scale(body.extents, new Vector3(x, y, z)),
+                    size, ref low, ref high);
+
+            // 头顶血条是独立世界物件，不在单位 Renderer 子树。按 SelectionHealthBar 的
+            // 同一视觉高度、宽高和相机朝向投影；顶冠及像素吸附也预留空间。
+            float pixel = PixelScaleContract.ArtPixelMeters;
+            var hp = root + Vector3.up * (CameraFraming.UnitVisualHeight + .20f);
+            var dx = _supplyView.transform.right * ((HealthBarRules.BarWidthPixels * .5f + 2f) * pixel);
+            var dy = _supplyView.transform.up * ((HealthBarRules.BarHeightPixels * .5f + 2f) * pixel);
+            IncludeSupplyPoint(hp - dx - dy, size, ref low, ref high);
+            IncludeSupplyPoint(hp + dx + dy + _supplyView.transform.up * (19f * pixel), size, ref low, ref high);
+            if (float.IsInfinity(low.x)) return false;
+            occupied = Rect.MinMaxRect(low.x - 3f, low.y - 3f, high.x + 3f, high.y + 3f);
+            return true;
+        }
+
+        void IncludeSupplyPoint(Vector3 world, Vector2 size, ref Vector2 low, ref Vector2 high)
+        {
+            if (!SupplyProject(world, size, out var p)) return;
+            low = Vector2.Min(low, p);
+            high = Vector2.Max(high, p);
+        }
+
+        bool SupplyProject(Vector3 world, Vector2 size, out Vector2 point)
+        {
+            var p = _supplyView.WorldToViewportPoint(world);
+            var uv = PixelScaleContract.ViewToZoomed(new Vector2(p.x, p.y), Vector2.one * .5f,
+                Mathf.Max(1f, PixelartZoom.Current));
+            point = Vector2.Scale(uv, size);
+            return p.z > 0f;
+        }
+
+        // 可离线执行的纯布局约束：正上放不下才取头侧；整张牌与上抬扫过区均须与血条/棋体留空。
+        static bool TrySupplyPlate(Rect drawable, Rect blocked, out Vector2 center)
+        {
+            Vector2 half = SupplyPlate * .5f;
+            if (drawable.width < SupplyPlate.x || drawable.height < SupplyPlate.y + SupplyLift)
+            {
+                center = default;
+                return false;
             }
-            receipt.World = false;
-            if (SupplyRoster(receipt, out Vector2 at))
-                receipt.Head = ClampSupply(at - Vector2.up * 55f, size, 28f);
-            else
-                receipt.Head = new Vector2(size.x * (receipt.Team == 0 ? .29f : .71f), size.y - 60f);
+            float x = Mathf.Clamp(blocked.center.x, drawable.xMin + half.x, drawable.xMax - half.x);
+            center = SnapSupply(new Vector2(x, blocked.yMax + SupplyGap + half.y));
+            if (SupplyFits(drawable, blocked, center)) return true;
+            float y = Mathf.Clamp(blocked.yMax + half.y * .45f,
+                drawable.yMin + half.y, drawable.yMax - half.y - SupplyLift);
+            float left = blocked.xMin - SupplyGap - half.x;
+            float right = blocked.xMax + SupplyGap + half.x;
+            bool rightFirst = drawable.xMax - blocked.xMax >= blocked.xMin - drawable.xMin;
+            center = SnapSupply(new Vector2(rightFirst ? right : left, y));
+            if (SupplyFits(drawable, blocked, center)) return true;
+            center = SnapSupply(new Vector2(rightFirst ? left : right, y));
+            return SupplyFits(drawable, blocked, center);
+        }
+
+        static Rect SupplyAt(Vector2 center, Vector2 size) => new Rect(center - size * .5f, size);
+
+        static bool SupplyFits(Rect drawable, Rect blocked, Vector2 center)
+        {
+            var swept = SupplyAt(center, SupplyPlate);
+            swept.yMax += SupplyLift;
+            return swept.xMin >= drawable.xMin && swept.xMax <= drawable.xMax &&
+                swept.yMin >= drawable.yMin && swept.yMax <= drawable.yMax && !swept.Overlaps(blocked);
         }
 
         bool SupplyOwnWeaponSlot(SupplyReceipt receipt, WeaponId id, out Vector2 at)
