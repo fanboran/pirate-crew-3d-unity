@@ -35,6 +35,14 @@ namespace CheckersBrawl.Battle
         /// <summary>回合结束（载荷 int：队伍编号 1/2）。</summary>
         public static readonly Event<int> TurnEnded = new();
 
+        /// <summary>电脑已选定实际行动者；值是 CrewId，演出不得改变合法性或直接执行动作。</summary>
+        public static readonly Event<int> AiActionPreparing = new();
+
+        /// <summary>每一枚实体各有不可复用的局内 Token；不是武器选择或瞄准事件。</summary>
+        public static readonly Event<ThrowFeedbackPayload> ThrowBegan = new();
+        /// <summary>同 Token 的直接结果。间接连锁、后续落水不得并入这里的直接实扣。</summary>
+        public static readonly Event<ThrowFeedbackPayload> ThrowResolved = new();
+
         /// <summary>玩家/AI 选定一次动作（载荷 <see cref="ActionSelectedPayload"/>）。</summary>
         public static readonly Event<ActionSelectedPayload> ActionSelected = new();
 
@@ -311,6 +319,29 @@ namespace CheckersBrawl.Battle
             CrewId = crewId;
             Damage = damage;
             PaintPoint = paintPoint;
+        }
+    }
+
+    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other }
+
+    /// <summary>一次真实投掷。Other 表示没有通用结论，不能显示“未命中”。</summary>
+    public readonly struct ThrowFeedbackPayload
+    {
+        public readonly int Token, CrewId, TeamIndex, Damage, PushOnlyCount, VictimId;
+        public readonly WeaponId Weapon;
+        public readonly ThrowEndKind End;
+
+        public ThrowFeedbackPayload(int token, int crewId, int teamIndex, WeaponId weapon,
+            ThrowEndKind end = ThrowEndKind.InFlight, int damage = 0, int pushOnlyCount = 0, int victimId = -1)
+        {
+            Token = token;
+            CrewId = crewId;
+            TeamIndex = teamIndex;
+            Weapon = weapon;
+            End = end;
+            Damage = damage;
+            PushOnlyCount = pushOnlyCount;
+            VictimId = victimId;
         }
     }
 
