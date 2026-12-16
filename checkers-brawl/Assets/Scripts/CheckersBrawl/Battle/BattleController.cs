@@ -122,6 +122,12 @@ namespace CheckersBrawl.Battle
                 && RoguelikeRunApi.TrySelectDie(_runBinding, _runTeam.IndexOf(unit), kind, out choice);
         }
 
+        internal int PartnerCount(DieChoice first, DieKind kind) =>
+            RoguelikeRunApi.PartnerCount(_runBinding, first, kind);
+
+        internal bool TryPairDie(DieChoice first, DieKind kind, out DieChoice pair) =>
+            RoguelikeRunApi.TryPairDie(_runBinding, first, kind, out pair);
+
         internal bool TryConfirmDie(CrewBase unit, DieChoice choice, out DieRoll roll)
         {
             roll = default;
@@ -525,6 +531,7 @@ namespace CheckersBrawl.Battle
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
+            if (_pendingDice != 0) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -763,19 +770,37 @@ namespace CheckersBrawl.Battle
             IReadOnlyList<ProjectileSpawn> plan = ProjectileSpawnPlanner.Plan(stats, originWorld, velocity);
 
             for (int i = 0; i < plan.Count; i++)
-                CreateProjectile(stats, owner, plan[i], roll);
+                CreateProjectile(stats, owner, plan[i], roll?.First);
 
+            if (roll?.Second is DieFace partner && plan.Count == 1)
+            {
+                StartCoroutine(PlayPartner(stats, owner, plan[0], partner));
+                return 2;
+            }
             return plan.Count;
         }
 
-        internal void ResolvePercentile(DieRoll roll)
+        int _pendingDice;
+
+        System.Collections.IEnumerator PlayPartner(WeaponStats stats, CrewBase owner, ProjectileSpawn spawn, DieFace face)
+        {
+            _pendingDice++;
+            try
+            {
+                yield return new WaitForSeconds(0.18f);
+                CreateProjectile(stats, owner, spawn, face);
+            }
+            finally { _pendingDice--; }
+        }
+
+        internal void ResolvePercentile(DieFace roll)
         {
             var live = _allCrews.FindAll(unit => unit != null && unit.Alive);
             if (live.Count == 0 || roll.Score == 0) return;
             live[UnityEngine.Random.Range(0, live.Count)].SubtractHealth(roll.Score);
         }
 
-        WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn, DieRoll? roll)
+        WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn, DieFace? roll)
         {
             ProjectileProfile profile = ProjectileProfile.FromStats(stats);
 

@@ -323,6 +323,8 @@ namespace CheckersBrawl.Roguelike
     /// </summary>
     public static class RoguelikeCatalog
     {
+        public const string DoubleRollBranch = "dice_double_roll";
+
         static readonly WeaponDefinition[] _weapons = BuildWeapons();
         static readonly BreakFrameDefinition[] _frames = BuildFrames();
         static readonly AttachmentDefinition[] _attachments = BuildAttachments();
@@ -521,7 +523,7 @@ namespace CheckersBrawl.Roguelike
                         new WeaponBuildEffect(WeaponBuildEffectKind.RemoveDud, 1),
                         new WeaponBuildEffect(WeaponBuildEffectKind.HighRollExtraAnchor, 1)),
                     new WeaponBuildBranch(
-                        "dice_double_roll", "双骰连掷", "一次连投 2 颗。",
+                        DoubleRollBranch, "双骰连掷", "一次连投 2 颗。",
                         new WeaponBuildEffect(WeaponBuildEffectKind.DoubleCast, 1))),
 
                 new WeaponDefinition(

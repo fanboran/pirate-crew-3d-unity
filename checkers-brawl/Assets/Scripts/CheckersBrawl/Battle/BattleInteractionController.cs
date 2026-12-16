@@ -55,15 +55,37 @@ namespace CheckersBrawl.Battle
         internal bool SelectDie(DieKind kind)
         {
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive
-                || !_selected.CurrentAction.CanShoot || battle == null
-                || !battle.TrySelectDie(_selected, kind, out _die))
+                || !_selected.CurrentAction.CanShoot || battle == null)
                 return false;
+
+            if (_die != null && _die.NeedsPartner)
+            {
+                if (!battle.TryPairDie(_die, kind, out var pair)) return false;
+                _die = pair;
+            }
+            else
+            {
+                if (!battle.TrySelectDie(_selected, kind, out _die)) return false;
+                if (_die.NeedsPartner)
+                {
+                    EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(_selected.CrewId, true));
+                    return true;
+                }
+            }
 
             _selected.Inventory.Unequip();
             _opIsWeapon = true;
             _opWeapon = WeaponId.PiecesOfEight;
             _opModule = OperationModuleKind.StandardThrow;
             BeginOperation();
+            return true;
+        }
+
+        internal bool CancelPair()
+        {
+            if (_die == null || !_die.NeedsPartner || _selected == null) return false;
+            ClearDie();
+            EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(_selected.CrewId, true));
             return true;
         }
 
@@ -225,7 +247,7 @@ namespace CheckersBrawl.Battle
                     CancelOperation();
                     break;
                 case EscAction.DeselectUnit:
-                    Deselect();
+                    if (!CancelPair()) Deselect();
                     break;
                 case EscAction.OpenBackConfirm:
                     BattleUiBridge.RequestBackConfirm();
@@ -306,6 +328,7 @@ namespace CheckersBrawl.Battle
             if (wasSelected)
                 _selected.Inventory.Unequip();
 
+            ClearDie();
             _selected = picked;
             _state = InteractionRules.Advance(
                 _state, wasSelected ? InteractionTrigger.SwitchUnit : InteractionTrigger.SelectUnit);
@@ -320,6 +343,7 @@ namespace CheckersBrawl.Battle
         /// <summary>取消选中（Esc 矩阵 C4 / 回合推进清理）。</summary>
         void Deselect()
         {
+            ClearDie();
             if (_selected == null)
                 return;
 
@@ -361,6 +385,7 @@ namespace CheckersBrawl.Battle
             if (index < 0)
                 return false;
 
+            ClearDie();
             inventory.Equip(index);
             _opIsWeapon = true;
             _opWeapon = weapon;
@@ -377,6 +402,7 @@ namespace CheckersBrawl.Battle
             if (!_selected.CurrentAction.CanThrow)
                 return false;
 
+            ClearDie();
             _selected.Inventory.Unequip();
             _opIsWeapon = false;
             _opWeapon = (WeaponId)(-1);

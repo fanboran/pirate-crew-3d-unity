@@ -640,7 +640,9 @@ namespace CheckersBrawl.UI
             if (payload.Active)
             {
                 if (BattleApi.SelectedDie is DieChoice die)
-                    _operationLabel = $"赌徒骰组  {DieLabel(die.Kind)}  ×{BattleApi.DiceCount(die.Kind)}";
+                    _operationLabel = die.Second is DieKind second
+                        ? $"双骰连掷  {DieLabel(die.Kind)} + {DieLabel(second)}"
+                        : $"赌徒骰组  {DieLabel(die.Kind)}  ×{BattleApi.DiceCount(die.Kind)}";
                 RefreshWeaponPanel(hide: true);
                 ShowOperationPanel();
                 _lastReadoutYaw = int.MinValue;   // 强制下一次读数刷新
@@ -729,8 +731,9 @@ namespace CheckersBrawl.UI
         Image _rollIcon;
         DieKind _rollKind;
 
-        void ShowRoll(DieRoll roll)
+        void ShowRoll(DieRoll result)
         {
+            var roll = result.First;
             if (weaponPanelRoot == null) return;
             if (_rollPanel == null)
             {
@@ -749,9 +752,15 @@ namespace CheckersBrawl.UI
             _rollIcon.sprite = BattleApi.DieIcon(roll.Kind);
             _rollIcon.enabled = _rollIcon.sprite != null;
             _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 22 : 0, 0);
-            string bonus = roll.IsOne ? "  落空" : roll.IsMaximum ? "  满点 ×2" : "";
-            _rollText.color = roll.IsMaximum ? new Color32(225, 184, 95, 255) : Color.white;
-            _rollText.text = $"{DieLabel(roll.Kind)}   掷出 {roll.Value}{bonus}";
+            string Result(DieFace face) => $"{DieLabel(face.Kind)}  {face.Value}"
+                + (face.IsOne ? " 落空" : face.IsMaximum ? " ×2" : "");
+            bool paired = result.Second.HasValue;
+            _rollPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, paired ? 232 : 156);
+            _rollText.color = roll.IsMaximum || result.Second?.IsMaximum == true
+                ? new Color32(225, 184, 95, 255) : Color.white;
+            _rollText.text = result.Second is DieFace partner
+                ? $"{Result(roll)}    +    {Result(partner)}"
+                : $"{DieLabel(roll.Kind)}   掷出 {roll.Value}" + (roll.IsOne ? "  落空" : roll.IsMaximum ? "  满点 ×2" : "");
             _rollPanel.gameObject.SetActive(true);
             _rollUntil = Time.unscaledTime + 1.6f;
         }
@@ -761,9 +770,25 @@ namespace CheckersBrawl.UI
 
         static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
 
+        SketchButton _pairPrompt;
+
         void RefreshDice()
         {
             if (weaponPanelRoot == null || weaponButtons == null || weaponButtons.Length == 0) return;
+            var choice = BattleApi.SelectedDie;
+            bool pairing = choice != null && choice.NeedsPartner;
+            if (pairing && _pairPrompt == null)
+            {
+                _pairPrompt = SketchButton.Create(weaponPanelRoot.transform, "CancelPair", Vector2.up, Vector2.zero,
+                    new Vector2(2, 28), new Vector2(292, 20), SketchButton.LabelOf(weaponButtons[0]).font,
+                    "", UiSkin.Font.Body);
+                _pairPrompt.onClick.AddListener(() => BattleApi.CancelPair());
+            }
+            if (_pairPrompt != null)
+            {
+                _pairPrompt.gameObject.SetActive(pairing);
+                if (pairing) UiTextUtil.SetText(_pairPrompt.Label, $"已选 {DieLabel(choice.Kind)}    选第二颗    点此取消");
+            }
             bool any = false;
             for (int i = 0; i < _diceButtons.Length; i++)
                 any |= BattleApi.DiceCount((DieKind)i) > 0;
@@ -799,7 +824,7 @@ namespace CheckersBrawl.UI
                         text.enableWordWrapping = false;
                     }
                 }
-                int count = BattleApi.DiceCount(kind);
+                int count = pairing ? BattleApi.PartnerCount(choice, kind) : BattleApi.DiceCount(kind);
                 button.gameObject.SetActive(true);
                 button.interactable = count != 0;
                 bool hasIcon = _diceIcons[i] != null;

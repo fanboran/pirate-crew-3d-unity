@@ -75,28 +75,45 @@ namespace CheckersBrawl.Roguelike
     /// <summary>一次选骰凭据。持有它不会预扣库存。</summary>
     public sealed class DieChoice
     {
-        internal DieChoice(int instanceId, int slot, DieKind kind)
+        internal DieChoice(int instanceId, int slot, DieKind kind, bool pair, DieKind? second = null)
         {
             InstanceId = instanceId;
             Slot = slot;
             Kind = kind;
+            NeedsPartner = pair && !second.HasValue;
+            Second = second;
         }
 
         public int InstanceId { get; }
         public int Slot { get; }
         public DieKind Kind { get; }
+        public bool NeedsPartner { get; }
+        public DieKind? Second { get; }
     }
 
     public readonly struct DieRoll
     {
+        internal DieRoll(DieChoice choice, System.Random random, FireReport cost)
+        {
+            First = new DieFace(choice.Kind, random);
+            Second = choice.Second.HasValue ? new DieFace(choice.Second.Value, random) : (DieFace?)null;
+            Cost = cost;
+        }
+
+        public DieFace First { get; }
+        public DieFace? Second { get; }
+        public FireReport Cost { get; }
+    }
+
+    public readonly struct DieFace
+    {
         static readonly int[] Faces = { 4, 6, 8, 10, 12, 20, 100 };
 
-        internal DieRoll(DieKind kind, System.Random random, FireReport cost)
+        internal DieFace(DieKind kind, System.Random random)
         {
             Kind = kind;
             Sides = Faces[(int)kind];
             Value = random.Next(1, Sides + 1);
-            Cost = cost;
         }
 
         public DieKind Kind { get; }
@@ -105,7 +122,6 @@ namespace CheckersBrawl.Roguelike
         public bool IsMaximum => Value > 0 && Value == Sides;
         public bool IsOne => Value == 1;
         public int Score => IsOne ? 0 : IsMaximum ? Value * 2 : Value;
-        public FireReport Cost { get; }
     }
 
 
@@ -171,8 +187,26 @@ namespace CheckersBrawl.Roguelike
             return _dice != null && index >= 0 && index < _dice.Length ? _dice[index] : 0;
         }
 
-        internal bool TrySpend(DieKind? choice, bool free)
+        public bool CanPair => WeaponId == RoguelikeWeaponId.GamblerDice
+            && HasBranch(RoguelikeCatalog.DoubleRollBranch) && AmmoRemaining >= 2;
+
+        internal int PartnerCount(DieKind first, DieKind next) =>
+            System.Math.Max(0, DiceCount(next) - (first == next ? 1 : 0));
+
+        internal bool TrySpend(DieKind? choice, bool free, DieKind? second)
         {
+            if (second.HasValue)
+            {
+                if (!choice.HasValue || !CanPair || DiceCount(choice.Value) == 0
+                    || PartnerCount(choice.Value, second.Value) == 0) return false;
+                if (!free)
+                {
+                    _dice[(int)choice.Value]--;
+                    _dice[(int)second.Value]--;
+                }
+                return true;
+            }
+
             if (_dice == null)
             {
                 if (choice.HasValue || _remaining == 0) return false;

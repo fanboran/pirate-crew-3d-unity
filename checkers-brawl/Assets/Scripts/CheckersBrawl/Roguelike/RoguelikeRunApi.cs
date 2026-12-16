@@ -109,9 +109,9 @@ namespace CheckersBrawl.Roguelike
                 && binding[slot] == _run.Pieces[slot].Id;
         }
 
-        static int AvailableDice(IReadOnlyList<int> binding, int slot, DieKind kind, out int firstId)
+        static int AvailableDice(IReadOnlyList<int> binding, int slot, DieKind kind, out WeaponInstanceState preferred)
         {
-            firstId = 0;
+            preferred = null;
             if (!IsBoundSlot(binding, slot)) return 0;
             int total = 0;
             for (int i = 0; i < _run.Weapons.Count; i++)
@@ -120,7 +120,7 @@ namespace CheckersBrawl.Roguelike
                 if (bag.OwnerPieceId != 0 && bag.OwnerPieceId != binding[slot]) continue;
                 int count = bag.DiceCount(kind);
                 if (count == 0) continue;
-                if (total == 0) firstId = bag.InstanceId;
+                if (preferred == null || (!preferred.CanPair && bag.CanPair)) preferred = bag;
                 total += count;
             }
             return total;
@@ -129,13 +129,30 @@ namespace CheckersBrawl.Roguelike
         public static int DiceCount(IReadOnlyList<int> binding, int slot, DieKind kind)
             => AvailableDice(binding, slot, kind, out _);
 
-        /// <summary>同种骰子按获得顺序选取，换选后旧凭据立即作废。</summary>
+        /// <summary>优先选择能连掷的骰组，同级按获得顺序选取。换选使旧凭据作废。</summary>
         public static bool TrySelectDie(IReadOnlyList<int> binding, int slot, DieKind kind, out DieChoice choice)
         {
             choice = null;
-            if (AvailableDice(binding, slot, kind, out int id) == 0) return false;
-            choice = new DieChoice(id, slot, kind);
+            if (AvailableDice(binding, slot, kind, out var bag) == 0) return false;
+            choice = new DieChoice(bag.InstanceId, slot, kind, bag.CanPair);
             _choice = choice;
+            return true;
+        }
+
+        public static int PartnerCount(IReadOnlyList<int> binding, DieChoice choice, DieKind kind)
+        {
+            if (choice == null || !choice.NeedsPartner || !ReferenceEquals(choice, _choice)
+                || !IsBoundSlot(binding, choice.Slot) || !_run.TryGetWeapon(choice.InstanceId, out var bag)
+                || !bag.CanPair || bag.DiceCount(choice.Kind) == 0) return 0;
+            return bag.PartnerCount(choice.Kind, kind);
+        }
+
+        public static bool TryPairDie(IReadOnlyList<int> binding, DieChoice first, DieKind kind, out DieChoice pair)
+        {
+            pair = null;
+            if (PartnerCount(binding, first, kind) == 0) return false;
+            pair = new DieChoice(first.InstanceId, first.Slot, first.Kind, true, kind);
+            _choice = pair;
             return true;
         }
 
@@ -147,7 +164,7 @@ namespace CheckersBrawl.Roguelike
         public static bool TryConfirmDie(IReadOnlyList<int> binding, DieChoice choice, out DieRoll roll)
         {
             roll = default;
-            if (choice == null || !ReferenceEquals(choice, _choice) || !IsBoundSlot(binding, choice.Slot))
+            if (choice == null || choice.NeedsPartner || !ReferenceEquals(choice, _choice) || !IsBoundSlot(binding, choice.Slot))
                 return false;
             _choice = null;
             return _run.TryRoll(choice, out roll);
@@ -250,6 +267,15 @@ namespace CheckersBrawl.Roguelike
                 if (ReferenceEquals(door, _run.RouteDoors[i]))
                     return _run.TrySelectDoor(i);
             return false;
+        }
+
+        public static bool TryWorkshopDoubleRoll(int id)
+        {
+            if (!CanChoose || _run.HasPendingLoot || !_run.WorkshopPending
+                || !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice)
+                return false;
+            return _run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
+                WorkshopRequest.UnlockBranch(id, RoguelikeCatalog.DoubleRollBranch)).Success;
         }
 
         public static bool TryWorkshopResupply()

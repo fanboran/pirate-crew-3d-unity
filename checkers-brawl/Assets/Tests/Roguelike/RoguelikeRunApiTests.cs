@@ -22,6 +22,87 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void TryWorkshopDoubleRoll_RequiresWorkshop_RejectsInvalidId_AndConsumesOnce()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]));
+            Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopDoubleRoll(id));
+
+            bool enteredWorkshop = false;
+            foreach (var door in run.RouteDoors)
+            {
+                if (door.IsWorkshop)
+                {
+                    Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(door));
+                    enteredWorkshop = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(enteredWorkshop);
+
+            Assert.IsTrue(run.WorkshopPending);
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopDoubleRoll(-1));
+            Assert.IsTrue(run.WorkshopPending);
+
+            Assert.IsTrue(RoguelikeRunApi.TryWorkshopDoubleRoll(id));
+            Assert.IsTrue(run.HasUnlockedBranch(id, "dice_double_roll"));
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopDoubleRoll(id));
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopResupply());
+            Assert.IsTrue(run.HasUnlockedBranch(id, "dice_double_roll"));
+        }
+
+        [Test]
+        public void Pair_UsesUpgradedSetOnly_AndRevalidatesBeforeSpendingEitherDie()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int normal);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            Assert.IsTrue(run.TryUnlockBranch(id, RoguelikeCatalog.DoubleRollBranch));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D6, out var first));
+            Assert.AreEqual(id, first.InstanceId);
+            Assert.IsTrue(first.NeedsPartner);
+            Assert.IsFalse(RoguelikeRunApi.TryConfirmDie(binding, first, out _));
+            Assert.IsFalse(RoguelikeRunApi.TryPairDie(binding, first, DieKind.D6, out _));
+            Assert.IsTrue(RoguelikeRunApi.TryPairDie(binding, first, DieKind.D20, out var pair));
+            Assert.IsTrue(run.TryPlayDie(id, 2, DieKind.D20, out _));
+            Assert.IsFalse(RoguelikeRunApi.TryConfirmDie(binding, pair, out _));
+            run.TryGetWeapon(id, out var bag);
+            Assert.AreEqual(1, bag.DiceCount(DieKind.D6));
+            run.TryGetWeapon(normal, out var other);
+            Assert.AreEqual(7, other.AmmoRemaining);
+        }
+
+        [Test]
+        public void Pair_SameKindNeedsTwoCopies_SingleRemainingDieCanFinishSet()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id);
+            run.TryUnlockBranch(id, RoguelikeCatalog.DoubleRollBranch);
+            run.TryResupplyTotalAmmo(id, 1);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D4, out var first));
+            Assert.IsTrue(RoguelikeRunApi.TryPairDie(binding, first, DieKind.D4, out var pair));
+            Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(binding, pair, out var roll));
+            Assert.AreEqual(DieKind.D4, roll.Second.Value.Kind);
+            Assert.AreEqual(6, roll.Cost.AmmoRemainingAfter);
+            Assert.IsFalse(RoguelikeRunApi.TryConfirmDie(binding, pair, out _));
+            for (int i = 0; i < 5; i++) Assert.IsTrue(run.TryFireWeapon(id, 2));
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.Percentile, out var last));
+            Assert.IsFalse(last.NeedsPartner);
+            Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(binding, last, out var final));
+            Assert.IsFalse(final.Second.HasValue);
+            Assert.IsTrue(final.Cost.WeaponDestroyed);
+        }
+
+        [Test]
         public void DiceSet_WhenNoPieceFalls_RemainsLockedAndPreservesReward()
         {
             var run = RoguelikeRunApi.StartNewRun();
@@ -71,7 +152,7 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.IsFalse(RoguelikeRunApi.TryConfirmDie(first, chosen, out _));
             Assert.AreEqual(1, RoguelikeRunApi.DiceCount(battle, 1, DieKind.D20));
             Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(battle, chosen, out var roll));
-            Assert.That(roll.Value, Is.InRange(1, 20));
+            Assert.That(roll.First.Value, Is.InRange(1, 20));
             Assert.AreEqual(6, roll.Cost.AmmoRemainingAfter);
             Assert.IsFalse(RoguelikeRunApi.TryConfirmDie(battle, chosen, out _));
             Assert.AreEqual(0, RoguelikeRunApi.DiceCount(battle, 1, DieKind.D20));
@@ -101,8 +182,8 @@ namespace CheckersBrawl.Roguelike.Tests
                 }
                 Assert.IsTrue(RoguelikeRunApi.TrySelectDie(battle, 1, DieKind.Percentile, out var die));
                 Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(battle, die, out var roll));
-                Assert.AreEqual(100, roll.Sides);
-                return roll.Value;
+                Assert.AreEqual(100, roll.First.Sides);
+                return roll.First.Value;
             }
             Assert.AreEqual(Play(false), Play(true));
         }

@@ -114,6 +114,11 @@ namespace CheckersBrawl.Battle
         public static int DiceCount(DieKind kind) =>
             Exists(_battle) && Exists(_interaction) ? _battle.DiceCount(_interaction.SelectedCharacter, kind) : 0;
 
+        public static int PartnerCount(DieChoice first, DieKind kind) =>
+            Exists(_battle) ? _battle.PartnerCount(first, kind) : 0;
+
+        public static bool CancelPair() => Exists(_interaction) && _interaction.CancelPair();
+
         public static bool SelectDie(DieKind kind) => Exists(_interaction) && _interaction.SelectDie(kind);
 
         public static DieChoice SelectedDie => Exists(_interaction) ? _interaction.SelectedDie : null;

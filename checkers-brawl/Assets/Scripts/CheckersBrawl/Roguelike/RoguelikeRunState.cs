@@ -741,13 +741,13 @@ namespace CheckersBrawl.Roguelike
         internal bool TryRoll(DieChoice choice, out DieRoll roll)
         {
             roll = default;
-            if (!TryPlayDie(choice.InstanceId, choice.Slot, choice.Kind, out var cost))
+            if (choice.NeedsPartner || !TrySpendFromSlot(choice.InstanceId, choice.Slot, choice.Kind, out var cost, choice.Second))
                 return false;
-            roll = new DieRoll(choice.Kind, _diceRandom, cost);
+            roll = new DieRoll(choice, _diceRandom, cost);
             return true;
         }
 
-        bool TrySpendFromSlot(int weaponInstanceId, int firingSlot, DieKind? die, out FireReport report)
+        bool TrySpendFromSlot(int weaponInstanceId, int firingSlot, DieKind? die, out FireReport report, DieKind? second = null)
         {
             report = default;
             if (!TryGetWeapon(weaponInstanceId, out WeaponInstanceState weapon))
@@ -761,7 +761,7 @@ namespace CheckersBrawl.Roguelike
             bool infinite = weapon.AmmoKind == AmmoKind.Infinite;
             TryGetSlotEffects(firingSlot, out SlotEffects effects);
             bool freeByRule = effects.NoAmmoConsume;
-            if (!weapon.TrySpend(die, freeByRule))
+            if (!weapon.TrySpend(die, freeByRule, second))
                 return false;
 
             bool consumed = !infinite && !freeByRule;

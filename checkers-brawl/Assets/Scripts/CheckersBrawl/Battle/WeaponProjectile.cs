@@ -66,7 +66,7 @@ namespace CheckersBrawl.Battle
         bool _stopOnContact;
         int _launchFrame;
         bool _pendingClickDetonate;
-        internal DieRoll? Roll { get; set; }
+        internal DieFace? Roll { get; set; }
         internal Transform DieVisual { get; set; }
         bool _fuseArmed;
         int _fuseFramesRemaining;
