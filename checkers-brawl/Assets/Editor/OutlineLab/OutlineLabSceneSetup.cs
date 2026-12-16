@@ -49,6 +49,12 @@ namespace CheckersBrawl.EditorTools
                     }
             }
 
+            if (specimen==null)
+                specimen=AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Art/Models/SceneKit/OutlineLab/PrismInstrument.fbx");
+            if (specimen==null)
+                throw new System.InvalidOperationException("The prism instrument export has not been imported.");
+
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cameraObject=new GameObject("Camera | PostLine comparison");
             cameraObject.tag="MainCamera";

@@ -3,26 +3,9 @@ using UnityEngine;
 
 namespace CheckersBrawl.OutlineLab
 {
-    /// <summary>Neutral test coupons only: one intentional silhouette, shared by each material and state.</summary>
+    /// <summary>Neutral fixtures and diagrams only. The shared specimen is a Blender asset.</summary>
     static class OutlineLabMesh
     {
-        public static Mesh Specimen()
-        {
-            return Solid("Twelve-sided material sample", 12, (i, r) =>
-            {
-                float a = (i + .5f) * Mathf.PI * 2f / 12f;
-                return new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
-            }, new[]
-            {
-                new Vector2(.77f,0f), new Vector2(.94f,.065f), new Vector2(1f,.13f),
-                new Vector2(1f,.28f), new Vector2(.90f,.35f), new Vector2(.83f,.365f),
-                new Vector2(.83f,.50f), new Vector2(.98f,.57f), new Vector2(.98f,.66f),
-                new Vector2(.82f,.84f), new Vector2(.64f,.86f), new Vector2(.71f,.99f),
-                new Vector2(.61f,1.12f), new Vector2(.49f,1.17f), new Vector2(.35f,1.22f),
-                new Vector2(.21f,1.22f)
-            });
-        }
-
         public static Mesh Plate(float width, float depth, float height)
         {
             float w=width*.5f, d=depth*.5f;

@@ -14,99 +14,143 @@ namespace CheckersBrawl.OutlineLab
             C(207,124,255), C(255,199,69), C(255,90,124)
         };
 
-        sealed class Sample
+        sealed class Part
         {
             public Material Material;
-            public Color Base, Primary, Secondary;
+            public string Role;
+            public Color Color;
+        }
+
+        sealed class Sample
+        {
+            public readonly System.Collections.Generic.List<Part> Parts=new System.Collections.Generic.List<Part>();
+            public Color Primary, Secondary;
             public int Mode, Finish;
             public float Mix=1f, Speed=.64f, Frequency=.67f, Inside=.34f;
         }
 
         Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f)
         {
-            var m=FinishMaterial(name,Neutral);
-            var sample=new Sample{Material=m,Base=Neutral,Primary=Chalk,Secondary=C(21,35,54)};
+            var sample=new Sample{Primary=Chalk,Secondary=C(21,35,54)};
             _samples.Add(sample);
-            Vector3 p=new Vector3(x,y,z);
-            if (specimenPrefab==null)
+            var slot=new GameObject(name);
+            slot.transform.SetParent(parent,false);
+            slot.transform.localPosition=new Vector3(x,y,z);
+            slot.AddComponent<OutlineGroup>();
+
+            var inst=Instantiate(specimenPrefab,slot.transform,false);
+            foreach(var t in inst.GetComponentsInChildren<Transform>(true))
             {
-                m.SetFloat("_Stamped",1);
-                var model=MeshObject(parent,name,p,_specimen,m);
-                model.transform.localScale=Vector3.one*scale;
-            }
-            else
-            {
-                var slot=new GameObject(name);
-                slot.transform.SetParent(parent,false);
-                slot.transform.localPosition=p;
-                var inst=Instantiate(specimenPrefab,slot.transform,false);
-                var renderers=inst.GetComponentsInChildren<MeshRenderer>(true);
-                if (renderers.Length==0)
+                if (t.name!="PrismFront") continue;
+                // Authoring marker, not an importer-axis assumption: land the optic facing the home camera.
+                Vector3 normal=slot.transform.InverseTransformDirection(t.position-inst.transform.position);
+                if (normal.x*normal.x+normal.z*normal.z>.001f)
                 {
-                    inst.SetActive(false);
-                    var fallback=MeshObject(slot.transform,"Fallback",Vector3.zero,_specimen,m);
-                    fallback.transform.localScale=Vector3.one*scale;
+                    float heading=Mathf.Atan2(normal.x,normal.z)*Mathf.Rad2Deg;
+                    inst.transform.localRotation=Quaternion.AngleAxis(Mathf.DeltaAngle(heading,180),Vector3.up)
+                        *inst.transform.localRotation;
                 }
-                else
+                break;
+            }
+            var renderers=inst.GetComponentsInChildren<MeshRenderer>(true);
+            if (renderers.Length==0)
+                throw new System.InvalidOperationException("The specimen is missing mesh renderers.");
+            Bounds bounds=renderers[0].bounds;
+            var reused=new System.Collections.Generic.Dictionary<Material,Material>();
+            foreach(var r in renderers)
+            {
+                bounds.Encapsulate(r.bounds);
+                Material[] mats=r.sharedMaterials;
+                for(int j=0;j<mats.Length;++j)
                 {
-                    slot.AddComponent<OutlineGroup>();
-                    Bounds bounds=renderers[0].bounds;
-                    foreach(var r in renderers)
+                    var src=mats[j];
+                    if (src==null)
+                        throw new System.InvalidOperationException("Every specimen slot needs a source material.");
+                    if(!reused.TryGetValue(src,out var target))
                     {
-                        bounds.Encapsulate(r.bounds);
-                        Material[] mats=r.sharedMaterials;
-                        for(int j=0;j<mats.Length;++j) mats[j]=m;
-                        r.sharedMaterials=mats;
+                        string role=src.name.StartsWith("Prism_",System.StringComparison.Ordinal)
+                            ? src.name.Substring(6).Split('.')[0] : "Custom";
+                        Color original=src.HasProperty(BaseId)?src.GetColor(BaseId):
+                            src.HasProperty("_Color")?src.color:Neutral;
+                        target=FinishMaterial(name+" / "+role,original);
+                        reused.Add(src,target);
+                        sample.Parts.Add(new Part{Material=target,Role=role,Color=original});
                     }
-                    Vector3 offset=slot.transform.InverseTransformPoint(new Vector3(
-                        bounds.center.x,bounds.min.y,bounds.center.z));
-                    inst.transform.localPosition-=offset;
-                    slot.transform.localScale=Vector3.one*(2f*scale/Mathf.Max(.001f,bounds.size.x,bounds.size.z));
+                    mats[j]=target;
                 }
+                r.sharedMaterials=mats;
             }
+            Vector3 offset=slot.transform.InverseTransformPoint(new Vector3(
+                bounds.center.x,bounds.min.y,bounds.center.z));
+            inst.transform.localPosition-=offset;
+            slot.transform.localScale=Vector3.one*(2f*scale/Mathf.Max(.001f,bounds.size.x,bounds.size.z));
             return sample;
         }
 
         void Apply(Sample s)
         {
-            Material m=s.Material;
             Color primary=s.Primary, secondary=s.Secondary;
             if (_low)
             {
                 primary=Grey(s.Primary,.78f,.94f);
                 secondary=Grey(s.Secondary,.19f,.49f);
             }
-            Color body=s.Base;
-            Color rim=new Color(0,0,0,0);
-            Color tint=s.Primary;
-            if (s.Finish==1)
-            {
-                body=C(99,76,50);
-                tint=C(255,221,161);
-                rim=C(248,203,117,.90f);
-            }
-            if (s.Finish==2)
-            {
-                body=C(112,172,193);
-                tint=C(113,184,210);
-                rim=C(234,250,255,.96f);
-            }
-            if (_low)
-                rim=Grey(rim,0,1);
             primary.a=s.Inside;
             secondary.a=_low?0:1;
-            m.SetColor(BaseId,body);
-            m.SetColor(TintId,tint);
-            m.SetColor(RimId,rim);
-            m.SetColor(StyleA,primary);
-            m.SetColor(StyleB,secondary);
-            m.SetVector(StyleId,_bypass?Vector4.zero:new Vector4(s.Mode,s.Mix,s.Speed,s.Frequency));
-            m.SetFloat(FinishId,s.Finish);
-            m.SetFloat(LowId,_low?.91f:0f);
-            bool glass=s.Finish==2;
-            m.SetFloat("_SrcBlend",glass?(float)BlendMode.SrcAlpha:(float)BlendMode.One);
-            m.SetFloat("_DstBlend",glass?(float)BlendMode.OneMinusSrcAlpha:(float)BlendMode.Zero);
-            m.renderQueue=glass?2470:(int)RenderQueue.Geometry;
+            foreach(var part in s.Parts)
+            {
+                Color body=part.Color, tint=part.Color;
+                Color rim=new Color(0,0,0,0);
+                int finish=0;
+                switch(part.Role)
+                {
+                    case "Enamel":
+                    case "EnamelEdge":
+                        bool edge=part.Role=="EnamelEdge";
+                        body=edge?C(59,129,155):C(36,84,118);
+                        tint=edge?C(86,155,180):body;
+                        finish=s.Finish;
+                        if(finish==1)
+                        {
+                            body=edge?C(152,110,58):C(103,71,53);
+                            tint=C(255,222,164);
+                            rim=C(247,211,131,.72f);
+                        }
+                        else if(finish==2)
+                        {
+                            body=C(99,162,178);
+                            tint=edge?C(104,192,199):C(58,153,166);
+                            rim=C(218,245,249,.83f);
+                        }
+                        break;
+                    case "Iron": body=C(48,61,80);tint=C(132,165,175);finish=1;break;
+                    case "Seam": body=C(28,38,56);break;
+                    case "Brass": body=C(178,125,63);tint=C(255,211,128);finish=1;break;
+                    case "PaleBrass": body=C(228,181,105);tint=C(255,232,177);finish=1;break;
+                    case "DarkBrass": body=C(109,73,50);tint=C(190,147,97);finish=1;break;
+                    case "Ivory": body=C(230,220,177);break;
+                    case "Coral": body=C(239,107,72);break;
+                    case "Glass": body=C(75,171,190);tint=C(77,163,190);finish=2;break;
+                    case "GlassEdge": body=C(103,189,203);tint=C(112,216,224);finish=2;break;
+                    case "Optic": body=C(66,193,181);tint=C(91,244,225);finish=4;break;
+                    case "OpticDark": body=C(25,105,126);tint=C(65,175,184);finish=4;break;
+                    default: finish=s.Finish; tint=s.Primary; break;
+                }
+                Material m=part.Material;
+                if (_low) rim=Grey(rim,0,1);
+                m.SetColor(BaseId,body);
+                m.SetColor(TintId,tint);
+                m.SetColor(RimId,rim);
+                m.SetColor(StyleA,primary);
+                m.SetColor(StyleB,secondary);
+                m.SetVector(StyleId,_bypass?Vector4.zero:new Vector4(s.Mode,s.Mix,s.Speed,s.Frequency));
+                m.SetFloat(FinishId,finish);
+                m.SetFloat(LowId,_low?.91f:0f);
+                bool glass=finish==2;
+                m.SetFloat("_SrcBlend",glass?(float)BlendMode.SrcAlpha:(float)BlendMode.One);
+                m.SetFloat("_DstBlend",glass?(float)BlendMode.OneMinusSrcAlpha:(float)BlendMode.Zero);
+                m.renderQueue=glass?2470:(int)RenderQueue.Geometry;
+            }
         }
 
         static Color Grey(Color c,float min,float max)
@@ -168,11 +212,10 @@ namespace CheckersBrawl.OutlineLab
             int[] mode={0,2,3,6,0};
             for(int i=0;i<5;++i)
             {
-                float x=-9.15f+i*4.575f,z=-4.1f;
+                float x=-9.15f+i*4.575f,z=-4.64f;
                 Base(r,x,z,3.52f,3.62f);
-                Sample s=SampleAt(r,labels[i],x,z,1.36f);
+                Sample s=SampleAt(r,labels[i],x,z,1.28f);
                 s.Mode=mode[i];s.Speed=i==2?-.56f:.72f;s.Frequency=.76f;s.Inside=.54f;
-                if(i==0)s.Base=C(99,119,136);
                 if(i==3){s.Primary=C(99,229,226);s.Secondary=C(142,89,234);}
                 if(i==4)_probe=s;
                 Apply(s);
@@ -197,14 +240,14 @@ namespace CheckersBrawl.OutlineLab
             Transform r=Section(1,"II | Material and surface variants").transform;
             Deck(r,"Material comparison stage");
             Caption(r,"03   MATERIAL / LIGHT-DRIVEN EDGES",0,.36f,8.85f,4.3f,Chalk);
-            var finish=new[]{"MATTE","POLISHED METAL","TINTED GLASS","SPECTRAL SKIN"};
+            var finish=new[]{"LACQUER","POLISHED BRASS","TINTED HOUSING","SPECTRAL SKIN"};
             for(int i=0;i<4;++i)
             {
-                float x=-8.65f+i*(17.30f/3f),z=4.65f;
+                float x=-8.65f+i*(17.30f/3f),z=4.29f;
                 Base(r,x,z,4.8f,3.8f);
                 if(i==2) Backing(r,x,z);
-                Sample s=SampleAt(r,finish[i],x,z,1.64f);
-                s.Finish=i;s.Base=C(89,108,123);Apply(s);
+                Sample s=SampleAt(r,finish[i],x,z,1.46f);
+                s.Finish=i;Apply(s);
                 Caption(r,finish[i],x,.13f,z-2.55f,3.6f,Chalk);
             }
             Line(r,.85f);
@@ -212,9 +255,9 @@ namespace CheckersBrawl.OutlineLab
             var cases=new[]{"EDGE ONLY","SKIN ONLY","EDGE + SKIN"};
             for(int i=0;i<3;++i)
             {
-                float x=(i-1)*7.48f,z=-4.75f;
+                float x=(i-1)*7.48f,z=-5.05f;
                 Base(r,x,z,5.4f,3.8f);
-                Sample s=SampleAt(r,cases[i],x,z,1.64f);
+                Sample s=SampleAt(r,cases[i],x,z,1.52f);
                 s.Finish=i==0?0:3;s.Mode=i==1?0:3;s.Frequency=.72f;s.Speed=i==2?-.48f:.64f;
                 s.Inside=.42f;Apply(s);
                 TextLabel(r,cases[i],x,z,i==2,s);

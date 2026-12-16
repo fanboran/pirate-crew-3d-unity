@@ -98,7 +98,7 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
                     color = lerp(_TintColor.rgb * (.68+.20*diffuse), glint, rim + surfaceCatch);
                     alpha = .25 + rim + surfaceCatch;
                 }
-                else if (_Finish > 2.5)
+                else if (_Finish > 2.5 && _Finish < 3.5)
                 {
                     // Interference bands evolve over the material, not over the stencil or the figure's ID.
                     float phase = frac(dot(i.item,float3(.20,.36,-.13)) + grazing*.72 - _PostLineStyleTime*.19);
@@ -107,6 +107,13 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
                     float iridescent = .38 + .36 * step(.28,grazing);
                     color = lerp(color, hue*.77 + .12, iridescent) * (.72+.28*diffuse);
                     color += .12 * step(.90, dot(reflect(-view,n),light.direction));
+                }
+
+                else if (_Finish > 3.5)
+                {
+                    // The optic is the main value accent even with all state outlines turned off.
+                    float core = step(.75, dot(reflect(-view,n),light.direction));
+                    color = substrate*(.68+.32*diffuse)+_TintColor.rgb*(.08+.12*core);
                 }
 
                 float gray = dot(color, float3(.2126,.7152,.0722));
