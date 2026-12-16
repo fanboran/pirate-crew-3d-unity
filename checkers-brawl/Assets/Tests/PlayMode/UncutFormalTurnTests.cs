@@ -1,0 +1,471 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using CheckersBrawl.ArtReview;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Core;
+using CheckersBrawl.Data;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed class UncutFormalTurnTests
+    {
+        const string Enable = "PC3D_UNCUT_TURN", Output = "PC3D_UNCUT_TURN_DIR";
+        const int Level = 8, Fps = 24, MaxFrames = 36 * Fps;
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        static readonly FieldInfo Intent = typeof(BattleInteractionController).GetField("_intent", Private);
+        static readonly MethodInfo SelectAt = typeof(BattleInteractionController).GetMethod("HandleSelectionInput", Private);
+        static readonly MethodInfo PickAt = typeof(BattleInteractionController).GetMethod("PickTeamCharacter", Private);
+        static readonly MethodInfo PointAt = typeof(BattleInteractionController).GetMethod("HandlePointAimOperation", Private);
+        static readonly MethodInfo PickSurface = typeof(BattleInteractionController).GetMethod("TryPickPointAimSurface", Private);
+        static string _scratchSave;
+
+        static bool Enabled => Application.isBatchMode && Environment.GetEnvironmentVariable(Enable) == "1";
+
+        [GameBootstrap(GameBootstrapPhase.Initialize, order: -90)]
+        static void IsolateSave()
+        {
+            if (!Enabled || SaveManager.Instance == null) return;
+            _scratchSave = Path.Combine(Path.GetTempPath(), "pc3d-uncut-save-" + Guid.NewGuid().ToString("N"));
+            SaveManager.Instance.SaveRootPath = _scratchSave;
+        }
+
+        enum Beat
+        {
+            Opening, ConsiderJump, ChooseJumpPoint, ReadJump, Land, ConsiderItem, ChooseItemPoint, ReadItem,
+            Blue, RedAgain, Tail
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator L08_InkPass_UncutRedJumpThrowBlueAndRed()
+        {
+            if (!Enabled) Assert.Ignore($"单独有图形批处理，显式设置 {Enable}=1 才录制。");
+            Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
+                "需离屏图形设备（不加 -nographics）。");
+            Assert.That(new object[] { Intent, SelectAt, PickAt, PointAt, PickSurface }, Has.All.Not.Null);
+            Assert.IsFalse(HotSeatSession.Active || RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
+            string target = Environment.GetEnvironmentVariable(Output);
+            if (string.IsNullOrWhiteSpace(target)) target = Path.Combine(Path.GetTempPath(), "pc3d-uncut-turn");
+            string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+            string run = Path.Combine(Path.GetFullPath(target),
+                $"L08-uncut-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
+            Directory.CreateDirectory(run);
+            Debug.Log("[UncutTurn] output=" + run);
+
+            int oldFps = Time.captureFramerate, oldScale = PixelScaleService.AppliedUnit;
+            float oldTime = Time.timeScale;
+            AimMode oldAim = AimSettings.Mode;
+            int oldReview = ArtReviewCaptureOverride.LevelNumber;
+            BattleInteractionController input = null;
+            StandaloneInputModule uiInput = null;
+            BaseInput oldUiInput = null;
+            UncutUguiInput pointer = null;
+            try
+            {
+                ArtReviewCaptureOverride.LevelNumber = 0;
+                yield return SceneFlowTests.LoadBootstrapperFresh();
+                yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                Assert.IsNotEmpty(_scratchSave, "启动期隔离失败，不能录真人存档。");
+                Assert.AreEqual(_scratchSave, SaveManager.Instance.SaveRootPath);
+                AimSettings.SetCached(AimMode.Point);
+                Assert.IsTrue(PixelScaleService.SetScale(2));
+                Assert.IsTrue(PendingLevel.SetPending(Level));
+                EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+
+                var battle = Object.FindObjectOfType<BattleController>();
+                var hud = Object.FindObjectOfType<BattleHud>();
+                var director = Object.FindObjectOfType<BattleCameraDriver>();
+                input = Object.FindObjectOfType<BattleInteractionController>();
+                Assert.NotNull(battle);
+                Assert.NotNull(hud);
+                Assert.NotNull(director);
+                Assert.NotNull(input);
+                Assert.That(battle.LevelNumber, Is.EqualTo(Level));
+                Assert.IsFalse(director.OverviewActive || BattleApi.IsPaused || battle.IsMatchOver);
+                var red = battle.GetTeam(0);
+                var blue = battle.GetTeam(1);
+                Assert.IsFalse(red.AiControlled);
+                Assert.IsTrue(blue.AiControlled);
+                Assert.That(battle.AllCrews.Count, Is.EqualTo(8));
+                var world = Camera.main;
+                Assert.NotNull(world);
+                var canvas = hud.GetComponentInParent<Canvas>().rootCanvas;
+                Assert.NotNull(canvas);
+                var events = EventSystem.current;
+                Assert.NotNull(events);
+                uiInput = events.GetComponent<StandaloneInputModule>();
+                Assert.NotNull(uiInput, "战斗必须使用当前原生 UGUI 指针模块。");
+                oldUiInput = uiInput.inputOverride;
+                pointer = events.gameObject.AddComponent<UncutUguiInput>();
+                pointer.Position = Vector2.one * -30f;
+                uiInput.inputOverride = pointer;
+
+                Time.timeScale = 1f;
+                Time.captureFramerate = Fps;
+                using var film = new UncutTurnFilm(run, world, canvas);
+                // 不录工程导入、转场和 RT 尺寸适配；第一张就是正式对局可操作的静止开局。
+                for (int wait = 0; wait < 124; wait++)
+                {
+                    yield return null;
+                    if (wait > 10 && battle.AllCrews.All(c => c.Alive && c.IsGrounded) &&
+                        ReferenceEquals(battle.CurrentTeam, red) && input.State == InteractionState.FreeCamera &&
+                        !battle.IsAnythingActive()) break;
+                }
+                Assert.IsTrue(battle.AllCrews.All(c => c.Alive && c.IsGrounded) && battle.CurrentTeam == red);
+                Assert.That(world.pixelWidth, Is.EqualTo(UncutTurnFilm.Width));
+                Assert.That(world.pixelHeight, Is.EqualTo(UncutTurnFilm.Height));
+                Assert.That(canvas.pixelRect.width, Is.EqualTo(UncutTurnFilm.Width).Within(.1f));
+                Assert.That(canvas.pixelRect.height, Is.EqualTo(UncutTurnFilm.Height).Within(.1f));
+                Assert.That(canvas.scaleFactor, Is.EqualTo(2f).Within(.01f));
+
+                yield return Record(run, film, world, battle, input, hud, canvas, uiInput, pointer);
+            }
+            finally
+            {
+                if (input != null) input.ReviewPointAimScreenPosition = null;
+                if (uiInput != null) uiInput.inputOverride = oldUiInput;
+                if (pointer != null) Object.Destroy(pointer);
+                Time.captureFramerate = oldFps;
+                Time.timeScale = oldTime;
+                PixelScaleService.SetScale(oldScale);
+                AimSettings.SetCached(oldAim);
+                ArtReviewCaptureOverride.LevelNumber = oldReview;
+                PendingLevel.ClearPending();
+            }
+        }
+
+        static IEnumerator Record(string run, UncutTurnFilm film, Camera world, BattleController battle,
+            BattleInteractionController input, BattleHud hud, Canvas canvas, StandaloneInputModule ui, UncutUguiInput pointer)
+        {
+            var red = battle.GetTeam(0);
+            var blue = battle.GetTeam(1);
+            int frame = 0, beatAt = 0, blueActions = 0, shots = 0, jumpActions = 0, redThrows = 0;
+            int redStart = red.TotalTurnsTaken, blueStart = blue.TotalTurnsTaken;
+            float recordedFrom = Time.time;
+            int engineStart = Time.frameCount;
+            Beat beat = Beat.Opening;
+            CrewBase actor = null;
+            WeaponId item = default;
+            Vector2 targetPx = default;
+            Vector3 chosen = default, jumpFrom = default;
+            bool leftGround = false, completed = false;
+            using var trace = new StreamWriter(Path.Combine(run, "timeline.tsv")) { AutoFlush = true };
+            trace.WriteLine("frame\tvideo_seconds\tevent\tdetail");
+            void Mark(string evt, string detail)
+            {
+                int liveFrame = Time.frameCount - engineStart;
+                trace.WriteLine(FormattableString.Invariant($"{liveFrame:00000}\t{liveFrame / (double)Fps:F3}\t{evt}\t{detail}"));
+                Debug.Log($"[UncutTurn] {liveFrame:00000} {evt} {detail}");
+            }
+            void Action(ActionSelectedPayload p)
+            {
+                if (p.TeamIndex == 1 && p.Kind != BattleActionKind.EndGo) blueActions++;
+                if (p.TeamIndex == 0 && p.Kind == BattleActionKind.ThrowSelf) jumpActions++;
+                if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) redThrows++;
+                Mark("action", $"team={p.TeamIndex} unit={p.CrewId} {p.Kind}");
+            }
+            void Turn(TurnStartedPayload p) => Mark("turn", $"team={p.TeamNumber - 1} used_turns={p.TotalTurnsTaken}");
+            void Shot(float speed) { shots++; Mark("release", FormattableString.Invariant($"speed={speed:F2}")); }
+            void Impact(ProjectileDetonatedPayload p) => Mark("impact", $"item={p.Weapon} xyz={Point(p.Position)}");
+            void Health(CrewDamagedPayload p) => Mark("damage", $"unit={p.CrewId} removed={p.HealthRemoved}");
+            void Step(Beat next, string detail)
+            {
+                Mark(next.ToString(), detail);
+                beat = next;
+                beatAt = frame;
+            }
+
+            EventBus.Subscribe(BattleEvents.ActionSelected, Action);
+            EventBus.Subscribe(BattleEvents.TurnStarted, Turn);
+            EventBus.Subscribe(BattleEvents.ShotReleased, Shot);
+            EventBus.Subscribe(BattleEvents.ProjectileDetonated, Impact);
+            EventBus.Subscribe(BattleEvents.CrewDamaged, Health);
+            try
+            {
+                Mark("first_frame", $"level={Level} red_player blue_cpu 1280x720 fps={Fps} " +
+                    $"pixel={canvas.scaleFactor} board_camera={world.name}");
+                for (; frame < MaxFrames; frame++)
+                {
+                    Assert.That(Time.frameCount - engineStart, Is.EqualTo(frame), "连续录制不能跳过引擎帧。");
+                    Assert.That(Time.time - recordedFrom, Is.EqualTo(frame / (float)Fps).Within(.035f),
+                        "视频时长须与真实 1× 游戏时钟一致。");
+                    Assert.That(Time.timeScale, Is.EqualTo(1f), "实战只录原速，不含调速或暂停。");
+                    Assert.IsFalse(battle.IsMatchOver, $"对局提前结束；保留原帧，不冒充完整一轮。当前 {beat}");
+                    int age = frame - beatAt;
+                    switch (beat)
+                    {
+                        case Beat.Opening when age >= 38:
+                            Assert.IsTrue(TryPawn(world, input, red, true, out actor, out item, out var pawnAt),
+                                "默认战斗取景中没有能以屏幕点选并持有常规投掷物的红棋。");
+                            PlayPointer(pointer, ui, input, SelectAt, pawnAt);
+                            Assert.AreSame(actor, input.SelectedCharacter, "屏幕位置必须真实落在红棋。");
+                            Step(Beat.ConsiderJump, $"unit={actor.CrewId} at={Pixel(pawnAt)} item={item}");
+                            break;
+                        case Beat.ConsiderJump when age >= 31:
+                            ClickHud(hud, canvas, "ThrowSelfButton");
+                            Assert.IsTrue(input.IsOperationActive && !input.OperationIsWeapon);
+                            Step(Beat.ChooseJumpPoint, "真实 HUD 跳跃");
+                            break;
+                        case Beat.ChooseJumpPoint when age >= 6:
+                            Assert.IsTrue(FindScreenAim(world, input, battle, actor, null, out targetPx, out chosen),
+                                "当前原装镜头中没有真实可点击落地的跳点。");
+                            input.ReviewPointAimScreenPosition = targetPx;
+                            Step(Beat.ReadJump, $"screen={Pixel(targetPx)} floor={Point(chosen)}");
+                            break;
+                        case Beat.ReadJump when age >= 39:
+                            ConfirmPreview(input, chosen, true);
+                            jumpFrom = actor.PhysicsCenter;
+                            PlayPointer(pointer, ui, input, PointAt, targetPx);
+                            Assert.AreEqual(1, jumpActions);
+                            Step(Beat.Land, $"jump from={Point(jumpFrom)}");
+                            break;
+                        case Beat.Land:
+                            leftGround |= !actor.IsGrounded;
+                            if (leftGround && actor.IsGrounded && input.State == InteractionState.SelectedIdle)
+                            {
+                                Assert.That(Vector3.Distance(jumpFrom, actor.PhysicsCenter), Is.GreaterThan(1.4f));
+                                Assert.IsTrue(actor.Alive && actor.CurrentAction.CanShoot);
+                                input.ReviewPointAimScreenPosition = null;
+                                Step(Beat.ConsiderItem, $"actual={Point(actor.PhysicsCenter)}");
+                            }
+                            else Assert.That(age, Is.LessThan(100), "未发生真实安全落地。");
+                            break;
+                        case Beat.ConsiderItem when age >= 29:
+                            ClickHud(hud, canvas, "WeaponCell_" + item);
+                            Assert.IsTrue(input.IsOperationActive && input.OperationIsWeapon && input.CurrentWeaponId == item);
+                            Step(Beat.ChooseItemPoint, $"truthful inventory={actor.Inventory.CountUses(item)}");
+                            break;
+                        case Beat.ChooseItemPoint when age >= 6:
+                            Assert.IsTrue(FindScreenAim(world, input, battle, actor, item, out targetPx, out chosen),
+                                "当前原装镜头中没有真实可点击的投掷目标。");
+                            input.ReviewPointAimScreenPosition = targetPx;
+                            Step(Beat.ReadItem, $"screen={Pixel(targetPx)} target={Point(chosen)} item={item}");
+                            break;
+                        case Beat.ReadItem when age >= 40:
+                            ConfirmPreview(input, chosen, false);
+                            int stock = actor.Inventory.CountUses(item);
+                            PlayPointer(pointer, ui, input, PointAt, targetPx);
+                            Assert.AreEqual(1, redThrows);
+                            Assert.That(battle.AllProjectiles.Any(p => p != null && p.WeaponId == item), Is.True);
+                            if (stock != int.MaxValue) Assert.That(actor.Inventory.CountUses(item), Is.EqualTo(stock - 1));
+                            input.ReviewPointAimScreenPosition = null;
+                            Step(Beat.Blue, $"已出手，任自然物理和蓝方推进，剩余={actor.Inventory.CountUses(item)}");
+                            break;
+                        case Beat.Blue when battle.CurrentTeam == red && blue.TotalTurnsTaken > blueStart:
+                            Assert.That(blueActions, Is.GreaterThan(0), "蓝方原生 AI 必须执行动作，空过回合不合格。");
+                            Assert.That(red.TotalTurnsTaken, Is.EqualTo(redStart + 1));
+                            Step(Beat.RedAgain, $"blue_actions={blueActions} red can select again");
+                            break;
+                        case Beat.RedAgain when age >= 31:
+                            Assert.IsFalse(input.IsOperationActive);
+                            Assert.IsTrue(TryPawn(world, input, red, false, out var again, out _, out var againAt),
+                                "下一回合须留出原生玩家可选的红棋。");
+                            PlayPointer(pointer, ui, input, SelectAt, againAt);
+                            Assert.AreSame(again, input.SelectedCharacter);
+                            Step(Beat.Tail, $"red selection verified again: unit={again.CrewId} at={Pixel(againAt)}");
+                            break;
+                        case Beat.Tail when age >= 30:
+                            completed = true;
+                            break;
+                    }
+
+                    film.Save(frame);
+                    if (completed) break;
+                    yield return null;
+                }
+                Assert.IsTrue(completed, $"36 游戏秒内未自然完成一轮：{beat}, blue={blueActions}, releases={shots}。");
+                Mark("complete", $"frames={frame + 1} blue_actions={blueActions} releases={shots} no_cuts_no_audio");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, Action);
+                EventBus.Unsubscribe(BattleEvents.TurnStarted, Turn);
+                EventBus.Unsubscribe(BattleEvents.ShotReleased, Shot);
+                EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, Impact);
+                EventBus.Unsubscribe(BattleEvents.CrewDamaged, Health);
+            }
+        }
+
+        static void ConfirmPreview(BattleInteractionController input, Vector3 expected, bool jumping)
+        {
+            Assert.That(Vector3.Distance(expected, input.AimTarget), Is.LessThan(.75f),
+                "等待中生产预览必须真实锁住同一个鼠标点。");
+            Assert.IsFalse(input.AimTargetClamped || input.AimPathObstructed,
+                $"生产预览有遮挡或超程，不能假装一次有效点击: {input.AimImpactHit.Kind}");
+            if (jumping) Assert.IsTrue(Standable(input.AimImpactHit));
+        }
+
+        static bool TryPawn(Camera camera, BattleInteractionController input, BattleTeam team, bool requireItem,
+            out CrewBase pawn, out WeaponId item, out Vector2 at)
+        {
+            foreach (var candidate in team.Characters
+                .Where(c => c != null && c.Alive && c.IsGrounded && c != input.SelectedCharacter)
+                .OrderByDescending(c => c.Inventory.Contains(WeaponId.Dynamite)))
+            {
+                var options = new[] { WeaponId.Dynamite, WeaponId.CherryBomb, WeaponId.Banana, WeaponId.Cannonball };
+                var owned = options.Where(candidate.Inventory.Contains).ToArray();
+                if (requireItem && owned.Length == 0) continue;
+                if (!Project(camera, candidate.transform.position, out at) ||
+                    !ReferenceEquals(PickAt.Invoke(input, new object[] { at }), candidate)) continue;
+                item = owned.FirstOrDefault();
+                pawn = candidate;
+                return true;
+            }
+            pawn = null; item = default; at = default;
+            return false;
+        }
+
+        static bool FindScreenAim(Camera camera, BattleInteractionController input, BattleController battle, CrewBase pawn,
+            WeaponId? item, out Vector2 screen, out Vector3 target)
+        {
+            var world = battle.PhysicsWorld;
+            var samples = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            var from = pawn.PhysicsCenter;
+            var foe = battle.GetTeam(1).Characters.Where(c => c != null && c.Alive)
+                .OrderBy(c => (c.PhysicsCenter - from).sqrMagnitude).FirstOrDefault();
+            Vector3 ahead = foe != null ? foe.PhysicsCenter - from : camera.transform.forward;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < .02f) ahead = Vector3.forward;
+            ahead.Normalize();
+            var offsets = item.HasValue ? new[] { 7f, 9f, 5f, 11f, 3.5f, 13f, 2.7f }
+                : new[] { 5f, 3.5f, 6.5f, 2.3f, 8f, 1.8f };
+            var arcs = new[] { 0f, 30f, -30f, 60f, -60f, 90f, -90f, 135f, -135f, 180f };
+            // 用正式地形找屏幕候选；只有反向投射确实命中这个台面才当作可点击目标。
+            foreach (float distance in offsets)
+            foreach (float angle in arcs)
+            {
+                Vector3 p = from + Quaternion.Euler(0f, angle, 0f) * ahead * distance;
+                if (!world.TerrainCollision.SampleTopY(p.x, p.z, from.y + 3.4f, out p.y) ||
+                    p.y < world.WaterWorldY + .2f || !Project(camera, p, out var px)) continue;
+                var query = new object[] { px, default(PointAimSurface) };
+                if (!(bool)PickSurface.Invoke(input, query)) continue;
+                var surface = (PointAimSurface)query[1];
+                if (surface.Water || surface.Normal.y < .55f || Vector3.Distance(surface.Point, p) > .24f) continue;
+                BallisticHit end;
+                if (item.HasValue)
+                {
+                    var projectile = ProjectileProfile.FromStats(WeaponCatalog.Get(item.Value));
+                    var dimensions = new Vector3(projectile.HalfWidth, projectile.HalfHeight, projectile.HalfDepth);
+                    float gravity = StandardThrowRules.LaunchGravityY * projectile.GravityScale;
+                    var origin = StandardThrowRules.ThrowOrigin(pawn.transform.position);
+                    var v = PointAimRules.SelectThrow(world, origin, surface, dimensions, pawn.CrewId, projectile.TwangMax,
+                        gravity, samples, out _, out bool clamped);
+                    if (clamped || !ThrowTrajectory.Simulate(world, origin, v, dimensions, gravity, true, 0, 0, 0,
+                            pawn.CrewId, samples, out _, out end, out _) || !Standable(end) ||
+                        Vector3.Distance(end.SurfacePoint, p) > 1.25f) continue;
+                }
+                else
+                {
+                    var v = PointAimRules.SelectJump(world, from, surface.Point, pawn.WorldHalfExtents, pawn.CrewId, samples);
+                    if (!JumpRules.PredictLanding(world, from, v, pawn.WorldHalfExtents, pawn.CrewId, samples, out _,
+                        out end, out _, out bool blocked) || blocked || !Standable(end) ||
+                        Vector3.Distance(end.SurfacePoint, p) > .6f) continue;
+                }
+                screen = px;
+                target = surface.Point;
+                return true;
+            }
+            screen = default; target = default;
+            return false;
+        }
+
+        static bool Standable(BallisticHit hit) => hit.Kind == BallisticHitKind.Floor ||
+            (hit.Kind == BallisticHitKind.Obstacle && hit.Normal.y > .55f);
+
+        static bool Project(Camera camera, Vector3 world, out Vector2 screen)
+        {
+            var px = camera.WorldToScreenPoint(world);
+            Rect view = camera.pixelRect;
+            screen = PixelScaleContract.ViewToZoomed((Vector2)px, view.center, Mathf.Max(1f, PixelartZoom.Current));
+            return px.z > 0f && screen.x > 16 && screen.x < view.width - 16 &&
+                screen.y > 30 && screen.y < view.height - 30 && !HitsUi(screen);
+        }
+
+        static bool HitsUi(Vector2 screen)
+        {
+            var events = EventSystem.current;
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(new PointerEventData(events) { position = screen }, hits);
+            return hits.Any(h => h.module is GraphicRaycaster);
+        }
+
+        static void PlayPointer(UncutUguiInput pointer, StandaloneInputModule ui, BattleInteractionController input,
+            MethodInfo handler, Vector2 at)
+        {
+            Assert.IsFalse(HitsUi(at), $"游戏点按不能穿 UI: {Pixel(at)}");
+            pointer.Position = at;
+            ui.Process();
+            object frozen = Intent.GetValue(input);
+            try
+            {
+                // 只替代 legacy 鼠标原始采样。生产代码自行拾取、判定、执行，批处理不碰 OS。
+                Intent.SetValue(input, new BattleIntentFrame
+                {
+                    PointerScreenPosition = at, PrimaryPressed = true, PrimaryHeld = true
+                });
+                handler.Invoke(input, null);
+            }
+            finally { Intent.SetValue(input, frozen); }
+        }
+
+        static void ClickHud(BattleHud hud, Canvas canvas, string name)
+        {
+            Canvas.ForceUpdateCanvases();
+            var button = hud.GetComponentsInChildren<Button>(false).SingleOrDefault(b => b.name == name)
+                ?? canvas.GetComponentsInChildren<Button>(false).SingleOrDefault(b => b.name == name);
+            Assert.NotNull(button, $"HUD 控件未显示：{name}");
+            Assert.IsTrue(button.IsInteractable(), $"HUD 控件不可用：{name}");
+            var rect = (RectTransform)button.transform;
+            var events = EventSystem.current;
+            var pointer = new PointerEventData(events)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, rect.TransformPoint(rect.rect.center)),
+                button = PointerEventData.InputButton.Left, eligibleForClick = true, clickCount = 1
+            };
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            Assert.IsNotEmpty(hits, $"HUD 点按未命中：{name}, {Pixel(pointer.position)}");
+            pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+            var top = hits[0].gameObject;
+            Assert.AreSame(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(top),
+                $"HUD {name} 被 {top.name} 遮挡。");
+            pointer.pointerPress = ExecuteEvents.ExecuteHierarchy(top, pointer, ExecuteEvents.pointerDownHandler);
+            Assert.AreSame(button.gameObject, pointer.pointerPress);
+            ExecuteEvents.Execute(pointer.pointerPress, pointer, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(pointer.pointerPress, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        static string Pixel(Vector2 p) => FormattableString.Invariant($"{p.x:F1},{p.y:F1}");
+        static string Point(Vector3 p) => FormattableString.Invariant($"{p.x:F2},{p.y:F2},{p.z:F2}");
+    }
+
+    // 只替代 UGUI 采样所需的位置，使模块与战斗点击使用同一个离屏坐标。
+    internal sealed class UncutUguiInput : BaseInput
+    {
+        internal Vector2 Position { get; set; }
+        public override Vector2 mousePosition => Position;
+        public override bool GetMouseButtonDown(int button) => false;
+        public override bool GetMouseButtonUp(int button) => false;
+        public override bool GetMouseButton(int button) => false;
+        public override Vector2 mouseScrollDelta => Vector2.zero;
+        public override float GetAxisRaw(string axisName) => 0f;
+        public override bool GetButtonDown(string buttonName) => false;
+    }
+}
