@@ -483,7 +483,7 @@ namespace CheckersBrawl.Battle
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
             bool humanReadingBeat = !BattlePause.IsPaused &&
-                (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _filmTime < _handoffUntil);
+                (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0);
             float followRate = humanReadingBeat ? 2.08f :
                 _followState == CameraFollowState.FollowProjectile ? 2.2f :
                 (_impact.IsActive(_filmTime) ? 1.65f : 1f);
@@ -494,8 +494,14 @@ namespace CheckersBrawl.Battle
                 _cleanPosition = wanted;
                 _cleanInitialized = true;
             }
+            else if (_playerHandoff.IsActive && CanDirectShot && !humanReadingBeat &&
+                _followState != CameraFollowState.FollowProjectile && !_impact.IsActive(_filmTime))
+            {
+                _cleanPosition = _playerHandoff.Advance(Time.deltaTime);
+            }
             else
             {
+                if (!BattlePause.IsPaused) _playerHandoff = default;
                 _cleanPosition = Vector3.Lerp(_cleanPosition, wanted, focusAlpha);
             }
 
@@ -676,7 +682,7 @@ namespace CheckersBrawl.Battle
 
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
             if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
-                _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _filmTime < _handoffUntil)
+                _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _playerHandoff.IsActive)
                 _goalPosition = _cleanPosition;
             // 场面若已自然略宽，首次导航从当前光学倍率接手，滚轮另走自己的裁切倍数。
             _manualOrtho = !_overviewMode ? _overviewMultiplier : _openingOrtho;
@@ -701,7 +707,7 @@ namespace CheckersBrawl.Battle
             _impactCrew = null;
             _preparedActor = null;
             _humanHandoff = null;
-            _handoffUntil = 0f;
+            _playerHandoff = default;
             ClearReaction();
         }
 
@@ -1033,6 +1039,7 @@ namespace CheckersBrawl.Battle
         {
             if (payload.Active)
             {
+                CancelPlayerHandoff(); // 已经开始瞄准，不把玩家指针下的地形接着推走。
                 if (CanDirectShot && InteractionRules.ShouldAutoOverview(payload.IsWeapon, payload.WeaponId) && !_overviewMode)
                     SetOverviewMode(true, autoApplied: true);
                 else
@@ -1085,6 +1092,7 @@ namespace CheckersBrawl.Battle
         {
             // 离场可跨回合播完；待行动的旧预告不带入对方回合。
             _preparedActor = null;
+            CancelPlayerHandoff();
             if (_autoOverviewApplied)
                 SetOverviewMode(false, autoApplied: false);
         }
@@ -1210,7 +1218,9 @@ namespace CheckersBrawl.Battle
                 return;
             // 可见的普通点选保持镜头不动。玩家主动选择经 UI 遮住/偏置的单位时才给一点构图空间。
             CrewBase crew = FindCrew(selection.CrewId);
-            if (crew != null && !IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition))
+            if (crew == null) return;
+            CancelPlayerHandoff();
+            if (!IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition))
                 _goalPosition = ComposeShot(crew.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
         }
 
@@ -1267,6 +1277,7 @@ namespace CheckersBrawl.Battle
                 (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit))
                 return;
 
+            CancelPlayerHandoff();
             ClearOpeningFrame();
             _impact = default;
             _impactCrew = null;

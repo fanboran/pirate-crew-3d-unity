@@ -323,6 +323,45 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void PlayerHandoff_StalledFrameCannotConsumeAWholeReturnFromWater()
+        {
+            // 千嶂飞练 R83 的同一焦距、同一方向，水花段到可操作红棋相差约 33m。
+            Vector3 splash = new Vector3(98.69f, 15.31f, 49.49f);
+            Vector3 pawn = new Vector3(67.12f, 21.27f, 42.37f);
+            var move = new CameraFeelRules.PlayerHandoffMove(splash, pawn, 1.2f);
+            const float stall = .28f;
+            Assert.That(CameraFeelRules.ApproachAlpha(6f * 2.08f, stall), Is.GreaterThan(.96f),
+                "对照是以前生产拍法，写盘慢时确实吃掉几乎整段");
+            float distance = Vector3.Distance(splash, pawn);
+            float previous = 0f;
+            int frames = 0;
+            while (move.IsActive && frames < 16)
+            {
+                Vector3 shown = move.Advance(stall);
+                float u = Vector3.Distance(splash, shown) / distance;
+                Assert.That(u, Is.GreaterThan(previous));
+                Assert.That(u - previous, Is.LessThan(.15f), $"不能吞掉有意义的过渡画幅，第 {frames} 帧");
+                previous = u;
+                frames++;
+            }
+            Assert.That(move.IsActive, Is.False, "真正卡帧也不应再把人留在水面");
+            Assert.That(previous, Is.EqualTo(1f).Within(.0001f));
+        }
+
+        [Test]
+        public void PlayerHandoff_MatchesGameProgressAtTwoFrameRatesAndPauses()
+        {
+            Vector3 pawn = Vector3.right * 32f;
+            var normal = new CameraFeelRules.PlayerHandoffMove(Vector3.zero, pawn, 1f);
+            var recorded = new CameraFeelRules.PlayerHandoffMove(Vector3.zero, pawn, 1f);
+            Vector3 a = default, b = default;
+            for (int i = 0; i < 12; i++) a = normal.Advance(1f / 48f);
+            for (int i = 0; i < 6; i++) b = recorded.Advance(1f / 24f);
+            Assert.That(Vector3.Distance(a, b), Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(b, recorded.Advance(0f)), Is.LessThan(.001f));
+        }
+
+        [Test]
         public void Follow_Hold_BeforeAndAfterThreshold()
         {
             Assert.AreEqual(CameraFollowState.DetonationHold,

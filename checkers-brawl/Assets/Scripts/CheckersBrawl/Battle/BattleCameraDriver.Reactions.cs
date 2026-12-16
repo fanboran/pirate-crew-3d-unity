@@ -15,7 +15,7 @@ namespace CheckersBrawl.Battle
         CrewBase _preparedActor;
         float _preparationEnd;
         BattleTeam _humanHandoff;
-        float _handoffUntil;
+        CameraFeelRules.PlayerHandoffMove _playerHandoff;
 
         /// <summary>摄影中的已知行动者与受击者，只用于诊断现有实况。</summary>
         public int PreparedCrewId => _preparedActor != null && _preparedActor.Alive && _filmTime < _preparationEnd
@@ -184,6 +184,13 @@ namespace CheckersBrawl.Battle
                 battle.CurrentTeam?.AiControlled == false ? battle.CurrentTeam : null;
         }
 
+        void CancelPlayerHandoff()
+        {
+            if (!_playerHandoff.IsActive) return;
+            _goalPosition = _cleanPosition;
+            _playerHandoff = default;
+        }
+
         void AdvanceHumanHandoff()
         {
             if (_humanHandoff == null) return;
@@ -226,7 +233,12 @@ namespace CheckersBrawl.Battle
             _impactCrew = null;
             ClearOpeningFrame();
             _goalPosition = ComposeShot(nearest.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
-            _handoffUntil = _filmTime + .45f;
+            Vector3 gap = _goalPosition - _cleanPosition;
+            Quaternion basis = ShotBasis();
+            Vector2 visible = EffectiveVisibleSize();
+            float spans = Mathf.Max(Mathf.Abs(Vector3.Dot(gap, basis * Vector3.right)) / Mathf.Max(.01f, visible.x),
+                Mathf.Abs(Vector3.Dot(gap, basis * Vector3.up)) / Mathf.Max(.01f, visible.y));
+            _playerHandoff = new CameraFeelRules.PlayerHandoffMove(_cleanPosition, _goalPosition, spans);
         }
 
         bool CanReadPawnOnFloor(CrewBase unit)
