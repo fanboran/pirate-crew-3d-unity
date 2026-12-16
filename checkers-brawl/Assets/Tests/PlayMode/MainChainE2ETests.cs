@@ -434,6 +434,52 @@ namespace CheckersBrawl.Tests
             return label;
         }
 
+        /// <summary>只验收据显示。直接提供三件同名物品，不注入领取、扣费或战果。</summary>
+        [UnityTest]
+        public IEnumerator AdventureSupply_ReadoutShowsBattleLifetimeAndKeepsRepeatedItemCount()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
+            try
+            {
+                Assert.IsTrue(PendingLevel.TryEnterRunBattle(run.CurrentMapNumber));
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "补给收据测试首局未站稳");
+                Assert.IsTrue(BattleApi.IsPlayerRunBattle);
+                var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                var receiver = BattleApi.Team(0).UnitAt(0);
+                const WeaponId id = WeaponId.WoodenCrate;
+                var inventory = battle.GetTeam(0).Characters[0].Inventory;
+                int before = inventory.CountUses(id);
+                var reveal = typeof(BattleHud).GetMethod("RevealSupply", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(reveal);
+                reveal.Invoke(hud, new object[] { receiver, new[] { id, id, id } });
+                var order = GameObject.Find("ShowPosition")?.GetComponent<TMPro.TMP_Text>();
+                var item = GameObject.Find("RealItemName")?.GetComponent<TMPro.TMP_Text>();
+                Assert.IsNotNull(order);
+                Assert.IsNotNull(item);
+                foreach (string expected in new[] { "仅本场 1/3", "仅本场 2/3 ×2", "仅本场 3/3 ×3" })
+                {
+                    yield return WaitForTrue(() => order != null && order.gameObject.activeInHierarchy &&
+                        order.text == expected && order.GetComponentInParent<CanvasGroup>().alpha > .85f,
+                        "没看见完整的补给收据：" + expected);
+                    Assert.AreEqual(UiTextRules.WeaponName(id), item.text);
+                    foreach (var label in new[] { item, order })
+                    {
+                        label.ForceMeshUpdate();
+                        Assert.Greater(label.textInfo.characterCount, 0);
+                        Assert.LessOrEqual(label.preferredWidth, label.rectTransform.rect.width + .5f, label.text);
+                        Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height + .5f, label.text);
+                    }
+                    Assert.AreEqual(before, inventory.CountUses(id), "头顶动画不应负责发放物品");
+                }
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
+
         /// <summary>受控 UI 用例：先构造只够复活一人的队伍，不能作为自然胜场记录。</summary>
         [UnityTest]
         public IEnumerator ScarceRevives_DisplayFormationOrderKitAndPermanentLossWithStableIds()

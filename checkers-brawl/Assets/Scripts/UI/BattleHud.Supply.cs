@@ -16,8 +16,8 @@ namespace CheckersBrawl.UI
         const float SupplyMoveSeconds = .17f;
         const float SupplyLift = 6f;
         const float SupplyGap = 5f;
-        static readonly Vector2 SupplyPlate = new Vector2(86f, 34f);
-        static readonly Vector2 SupplyPlateIcon = new Vector2(-25f, 0f);
+        // 仅冒险里的人类队伍需要区分本场补给与战后战利品；不是新的奖励种类。
+        const string TemporarySupply = "仅本场";
 
         struct SupplyShownItem
         {
@@ -28,6 +28,9 @@ namespace CheckersBrawl.UI
         sealed class SupplyReceipt
         {
             public BattleUnitView Receiver;
+            public bool ShowLifetime;
+            public Vector2 Plate;
+            public Vector2 IconOffset => new Vector2(18f - Plate.x * .5f, 0f);
             public int Team;
             public readonly List<SupplyShownItem> Items = new List<SupplyShownItem>(3);
             public RectTransform Root, Face, IconDock, Trail;
@@ -135,7 +138,9 @@ namespace CheckersBrawl.UI
             r.Root = UiKit.CreateRect("Collected_" + collector.CrewId, _supplyLayer);
             r.Root.anchorMin = r.Root.anchorMax = Vector2.zero;
             r.Root.pivot = Vector2.one * .5f;
-            r.Root.sizeDelta = SupplyPlate;
+            r.ShowLifetime = BattleApi.IsPlayerRunBattle && collector.TeamIndex == 0;
+            r.Plate = new Vector2(r.ShowLifetime ? 110f : 86f, 34f);
+            r.Root.sizeDelta = r.Plate;
             if (collector.Focus != null)
                 r.PawnMeshes = collector.Focus.GetComponentsInChildren<Renderer>(true);
             r.Fade = r.Root.gameObject.AddComponent<CanvasGroup>();
@@ -162,7 +167,7 @@ namespace CheckersBrawl.UI
             r.Name = SupplyInkText(r.Face, "RealItemName", UiSkin.Font.Body);
             r.Order = SupplyInkText(r.Face, "ShowPosition", UiSkin.Font.Hint);
             UiKit.PlaceTopLeft(r.Name.rectTransform, 32, 5, new Vector2(50, 18));
-            UiKit.PlaceTopLeft(r.Order.rectTransform, 32, 19, new Vector2(50, 14));
+            UiKit.PlaceTopLeft(r.Order.rectTransform, 32, 19, new Vector2(r.Plate.x - 36f, 14));
             return r;
         }
 
@@ -198,12 +203,15 @@ namespace CheckersBrawl.UI
                 r.Tail.enabled = false;
                 r.Glint.gameObject.SetActive(false);
                 r.Face.gameObject.SetActive(true);
-                UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), SupplyPlateIcon);
+                UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), r.IconOffset);
                 r.Icon.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
                 r.Icon.enabled = r.Icon.sprite != null;
                 r.Name.text = UiTextRules.WeaponName(item.Id);
-                r.Order.text = (item.Total > 1 ? item.Number + "/" + item.Total : "拾获") +
-                    (item.CopiesSoFar > 1 ? "  ×" + item.CopiesSoFar : "");
+                string order = item.Total > 1 ? $"{item.Number}/{item.Total}" : "";
+                if (r.ShowLifetime) order = order.Length == 0 ? TemporarySupply : TemporarySupply + " " + order;
+                if (order.Length == 0) order = "拾获";
+                if (item.CopiesSoFar > 1) order += (r.ShowLifetime ? " ×" : "  ×") + item.CopiesSoFar;
+                r.Order.text = order;
             }
 
             PositionSupplyHead(r, size);
@@ -213,7 +221,7 @@ namespace CheckersBrawl.UI
                 float enter = Mathf.Clamp01(t / .115f);
                 float lift = 1f - (1f - enter) * (1f - enter);
                 r.Root.anchoredPosition = SnapSupply(r.Head + Vector2.up * (SupplyLift * (1f - lift)));
-                var plate = SupplyAt(r.Root.anchoredPosition, SupplyPlate);
+                var plate = SupplyAt(r.Root.anchoredPosition, r.Plate);
                 r.Fade.alpha = r.World && r.CrewSpace.Overlaps(plate) ? 0f : Mathf.Clamp01(t / .054f);
                 return;
             }
@@ -222,7 +230,7 @@ namespace CheckersBrawl.UI
                 r.Departed = true;
                 r.Face.gameObject.SetActive(false);
                 UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), Vector2.zero);
-                r.Start = SnapSupply(r.Head + SupplyPlateIcon);
+                r.Start = SnapSupply(r.Head + r.IconOffset);
                 r.OwnWeaponSlot = SupplyOwnWeaponSlot(r, item.Id, out r.End);
                 if (!r.OwnWeaponSlot)
                 {
@@ -270,15 +278,16 @@ namespace CheckersBrawl.UI
             receipt.World = receipt.Receiver.IsValid && receipt.Receiver.Alive && _supplyView != null &&
                 TrySupplyCrewSpace(receipt, size, out receipt.CrewSpace);
             var drawable = Rect.MinMaxRect(9f, 23f, size.x - 9f, size.y - 48f);
-            if (receipt.World && TrySupplyPlate(drawable, receipt.CrewSpace, out receipt.Head))
+            if (receipt.World && TrySupplyPlate(drawable, receipt.CrewSpace, receipt.Plate, out receipt.Head))
                 return;
 
             // 视野夹不起整块标牌就移到己方棋列下，不把“头上”钳成挡在头上。
             if (!SupplyRoster(receipt, out Vector2 tag))
                 tag = new Vector2(size.x * (receipt.Team == 0 ? .25f : .75f), size.y - 30f);
             var dock = tag - Vector2.up * 53f;
+            float margin = receipt.Plate.x * .5f + 6f;
             receipt.Head = SnapSupply(new Vector2(
-                Mathf.Clamp(dock.x, 49f, size.x - 49f), Mathf.Clamp(dock.y, 24f, size.y - 33f)));
+                Mathf.Clamp(dock.x, margin, size.x - margin), Mathf.Clamp(dock.y, 24f, size.y - 33f)));
         }
 
         bool TrySupplyCrewSpace(SupplyReceipt r, Vector2 size, out Rect occupied)
@@ -339,33 +348,33 @@ namespace CheckersBrawl.UI
         }
 
         // 可离线执行的纯布局约束：正上放不下才取头侧；整张牌与上抬扫过区均须与血条/棋体留空。
-        static bool TrySupplyPlate(Rect drawable, Rect blocked, out Vector2 center)
+        static bool TrySupplyPlate(Rect drawable, Rect blocked, Vector2 plate, out Vector2 center)
         {
-            Vector2 half = SupplyPlate * .5f;
-            if (drawable.width < SupplyPlate.x || drawable.height < SupplyPlate.y + SupplyLift)
+            Vector2 half = plate * .5f;
+            if (drawable.width < plate.x || drawable.height < plate.y + SupplyLift)
             {
                 center = default;
                 return false;
             }
             float x = Mathf.Clamp(blocked.center.x, drawable.xMin + half.x, drawable.xMax - half.x);
             center = SnapSupply(new Vector2(x, blocked.yMax + SupplyGap + half.y));
-            if (SupplyFits(drawable, blocked, center)) return true;
+            if (SupplyFits(drawable, blocked, plate, center)) return true;
             float y = Mathf.Clamp(blocked.yMax + half.y * .45f,
                 drawable.yMin + half.y, drawable.yMax - half.y - SupplyLift);
             float left = blocked.xMin - SupplyGap - half.x;
             float right = blocked.xMax + SupplyGap + half.x;
             bool rightFirst = drawable.xMax - blocked.xMax >= blocked.xMin - drawable.xMin;
             center = SnapSupply(new Vector2(rightFirst ? right : left, y));
-            if (SupplyFits(drawable, blocked, center)) return true;
+            if (SupplyFits(drawable, blocked, plate, center)) return true;
             center = SnapSupply(new Vector2(rightFirst ? left : right, y));
-            return SupplyFits(drawable, blocked, center);
+            return SupplyFits(drawable, blocked, plate, center);
         }
 
         static Rect SupplyAt(Vector2 center, Vector2 size) => new Rect(center - size * .5f, size);
 
-        static bool SupplyFits(Rect drawable, Rect blocked, Vector2 center)
+        static bool SupplyFits(Rect drawable, Rect blocked, Vector2 plate, Vector2 center)
         {
-            var swept = SupplyAt(center, SupplyPlate);
+            var swept = SupplyAt(center, plate);
             swept.yMax += SupplyLift;
             return swept.xMin >= drawable.xMin && swept.xMax <= drawable.xMax &&
                 swept.yMin >= drawable.yMin && swept.yMax <= drawable.yMax && !swept.Overlaps(blocked);
