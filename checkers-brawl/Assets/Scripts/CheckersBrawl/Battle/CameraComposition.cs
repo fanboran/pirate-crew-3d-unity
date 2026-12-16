@@ -11,12 +11,39 @@ namespace CheckersBrawl.Battle
         public static readonly Vector2 EstablishingAnchor = new Vector2(.5f, .48f);
         public static readonly Vector2 AirborneAnchor = new Vector2(.5f, .53f);
 
-        public static bool IsSafe(Vector3 subject, Vector3 focus, Vector3 right, Vector3 up, Vector2 visible)
+        public static bool IsSafe(Vector3 subject, Vector3 focus, Vector3 right, Vector3 up, Vector2 visible) =>
+            ActionSafeArea.Contains(SubjectViewport(subject, focus, right, up, visible));
+
+        static Vector2 SubjectViewport(Vector3 subject, Vector3 focus, Vector3 right, Vector3 up, Vector2 visible)
         {
             var relative = subject - focus;
-            var uv = new Vector2(.5f + Vector3.Dot(relative, right) / Mathf.Max(.01f, visible.x),
-                                 .5f + Vector3.Dot(relative, up) / Mathf.Max(.01f, visible.y));
-            return ActionSafeArea.Contains(uv);
+            return new Vector2(.5f + Vector3.Dot(relative, right) / Mathf.Max(.01f, visible.x),
+                               .5f + Vector3.Dot(relative, up) / Mathf.Max(.01f, visible.y));
+        }
+
+        /// <summary>受击人和前方余量尚在内框就持镜；不把一场击飞变成逐帧追肩。</summary>
+        public static bool ReactionFits(Vector3 subject, Vector3 ahead, Vector3 focus,
+            Vector3 right, Vector3 up, Vector2 visible)
+        {
+            Rect calm = Rect.MinMaxRect(.255f, .29f, .745f, .675f);
+            return calm.Contains(SubjectViewport(subject, focus, right, up, visible)) &&
+                   calm.Contains(SubjectViewport(ahead, focus, right, up, visible));
+        }
+
+        /// <summary>优先同框命中处；距离太远保留刚经过的方向，绝不为此拉成全图。</summary>
+        public static Vector3? ReactionContext(Vector3 subject, Vector3 origin, Vector3 trail,
+            Vector3 right, Vector3 up, Vector2 visible)
+        {
+            bool Fits(Vector3 p)
+            {
+                Vector3 delta = p - subject;
+                return delta.sqrMagnitude > .6f * .6f &&
+                    Mathf.Abs(Vector3.Dot(delta, right)) <= visible.x * (ActionSafeArea.width - .04f) &&
+                    Mathf.Abs(Vector3.Dot(delta, up)) <= visible.y * (ActionSafeArea.height - .04f);
+            }
+            if (Fits(origin)) return origin;
+            if (Fits(trail)) return trail;
+            return null;
         }
 
         /// <summary>优先安放主角；只有两点能在安全区同框，才向次要点让出空间。不拉远镜头。</summary>

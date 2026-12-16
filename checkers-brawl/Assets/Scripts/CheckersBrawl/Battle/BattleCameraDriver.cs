@@ -38,7 +38,7 @@ namespace CheckersBrawl.Battle
     ///   · 顿帧的 timeScale 安全上限在 <see cref="CameraFeelRules"/>；暂停中不施加、退场兜底恢复。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleCameraDriver : MonoBehaviour
+    public sealed partial class BattleCameraDriver : MonoBehaviour
     {
         [Header("写入目标（唯一写入者的对象）")]
         [Tooltip("主相机。本类是它 transform/lens 的唯一写入者（像素化 rig 只改掩码/渲染器，不碰取景）。")]
@@ -407,9 +407,11 @@ namespace CheckersBrawl.Battle
             EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Subscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Subscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
+            EventBus.Subscribe(BattleEvents.AiActionPreparing, OnAiActionPreparing);
             EventBus.Subscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
+            EventBus.Subscribe(BattleEvents.CrewPushed, OnCrewPushed);
             EventBus.Subscribe(BattleEvents.CrewDied, OnCrewDied);
             EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
         }
@@ -425,9 +427,11 @@ namespace CheckersBrawl.Battle
             EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Unsubscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
+            EventBus.Unsubscribe(BattleEvents.AiActionPreparing, OnAiActionPreparing);
             EventBus.Unsubscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
+            EventBus.Unsubscribe(BattleEvents.CrewPushed, OnCrewPushed);
             EventBus.Unsubscribe(BattleEvents.CrewDied, OnCrewDied);
             EventBus.Unsubscribe(BattleEvents.MatchFinished, OnMatchFinished);
 
@@ -472,13 +476,18 @@ namespace CheckersBrawl.Battle
             {
                 _filmTime += unscaledDt;
                 AdvanceFollowState(unscaledDt, Time.deltaTime);
+                AdvanceReaction(Time.deltaTime);
                 RefreshOpeningViewport();
             }
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
-            float followRate = _followState == CameraFollowState.FollowProjectile ? 2.2f :
+            bool humanReadingBeat = !BattlePause.IsPaused &&
+                (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0);
+            float followRate = humanReadingBeat ? 2.08f :
+                _followState == CameraFollowState.FollowProjectile ? 2.2f :
                 (_impact.IsActive(_filmTime) ? 1.65f : 1f);
-            float focusAlpha = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * followRate, Time.deltaTime);
+            float focusAlpha = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * followRate,
+                humanReadingBeat ? unscaledDt : Time.deltaTime);
             if (!_cleanInitialized)
             {
                 _cleanPosition = wanted;
@@ -688,12 +697,18 @@ namespace CheckersBrawl.Battle
             CancelFollow();
             _impact = default;
             _impactCrew = null;
+            _preparedActor = null;
+            ClearReaction();
         }
 
         Vector3 ResolveShotFocus()
         {
             if (_ownership.IsManual || _captureOrthoLocked)
                 return _goalPosition;
+
+            if (IsReactionExitActive) return _reactionFocus;
+            if (PreparedCrewId >= 0) return _goalPosition;
+            if (_reactionPhase != ReactionPhase.None) return _reactionFocus;
 
             if (_impact.IsActive(_filmTime))
             {
@@ -1056,7 +1071,8 @@ namespace CheckersBrawl.Battle
 
         void OnTurnEnded(int teamNumber)
         {
-            // 离场可跨回合播完；只收起自动拉开的远景。
+            // 离场可跨回合播完；待行动的旧预告不带入对方回合。
+            _preparedActor = null;
             if (_autoOverviewApplied)
                 SetOverviewMode(false, autoApplied: false);
         }
@@ -1233,6 +1249,7 @@ namespace CheckersBrawl.Battle
             if (battle == null || !CanDirectShot)
                 return;
 
+            _preparedActor = null;
             if (action.Kind == BattleActionKind.EndGo ||
                 (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit))
                 return;
@@ -1280,9 +1297,10 @@ namespace CheckersBrawl.Battle
                 return;
 
             CrewBase crew = FindCrew(damaged.CrewId);
-            if (CanDirectShot && crew != null &&
-                (_followState == CameraFollowState.FollowProjectile || IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition)))
+            if (CanDirectShot && crew != null && ReadableReaction(crew))
             {
+                if (crew.Alive && crew.IsBlastKnockback)
+                    BeginReaction(crew, damaged.HealthRemoved);
                 RegisterImpact(crew.PhysicsCenter, CameraComposition.Impact.Hit, .50f, crew);
             }
 
@@ -1304,8 +1322,9 @@ namespace CheckersBrawl.Battle
                 if (crew.Drowned)
                     point.y = Mathf.Max(point.y, battle.WaterWorldY);
                 bool isLast = battle.IsMatchOver;
-                RegisterImpact(point, isLast ? CameraComposition.Impact.FinalExit : CameraComposition.Impact.Exit,
-                    isLast ? 1.15f : (crew.Drowned ? .66f : .95f), null);
+                if (!TryFrameExit(crew, died, isLast))
+                    RegisterImpact(point, isLast ? CameraComposition.Impact.FinalExit : CameraComposition.Impact.Exit,
+                        isLast ? 1.15f : (crew.Drowned ? .66f : .95f), null);
             }
 
             if (!crew.Drowned && IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition))
