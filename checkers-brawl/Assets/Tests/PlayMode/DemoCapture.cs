@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using CheckersBrawl.Core;
+using CheckersBrawl.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -41,8 +42,12 @@ namespace CheckersBrawl.Tests
             string sequence = Path.Combine(EvidenceDir, name);
             if (count > 1) Directory.CreateDirectory(sequence);
             // 低显存机器可显式以 720p 取单帧；渲染仍走真实两层，也不在失败时假装降档成功。
-            bool small = Environment.GetEnvironmentVariable("CB_DEMO_SHOT_WIDTH") == "1280";
-            int w = count == 1 && !small ? 1920 : 1280, h = w * 9 / 16;
+            string width = Environment.GetEnvironmentVariable("CB_DEMO_SHOT_WIDTH");
+            // 验证高倍率真实点击时不能把小窗口画布换成大画布。原始 4:3 微型档按同帧屏幕留样。
+            bool host = count == 1 && (width == "native" ||
+                (width == "1280" && PixelScaleService.AppliedUnit == 4 && Screen.width < 1280));
+            int w = host ? Screen.width : count == 1 && width != "1280" ? 1920 : 1280;
+            int h = host ? Screen.height : w * 9 / 16;
             var world = SceneManager.GetActiveScene().name == SceneNames.Battle ? Camera.main : null;
             var previousWorld = world != null ? world.targetTexture : null;
             var overlay = new GameObject("EvidenceCamera").AddComponent<Camera>();

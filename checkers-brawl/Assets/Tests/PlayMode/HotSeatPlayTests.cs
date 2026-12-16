@@ -1,5 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using CheckersBrawl.UI.Controls;
+using UnityEngine.EventSystems;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
@@ -44,17 +47,18 @@ namespace CheckersBrawl.Tests
         {
             HeadlessFrustumNoise.Suppress();
             HotSeatSession.Exit();
-            yield return SceneManager.LoadSceneAsync(SceneNames.Bootstrapper);
+            // 冷启动复用其他正式流程的入口。前一用例可留有常驻宿主，直接切场会销毁新副本。
+            yield return SceneFlowTests.LoadBootstrapperFresh();
             yield return SceneReady(SceneNames.MainMenu);
-            EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+            yield return Press("BattleButton");
             yield return SceneReady(SceneNames.LevelSelect);
 
-            Press("HotSeatEntry");
+            yield return Press("HotSeatEntry");
             yield return null;
             Assert.IsTrue(HotSeatSession.Active);
             foreach (int level in new[] { 1, 5, 6, 7, 8, 9, 11 })
                 Assert.IsNotNull(GameObject.Find("FreeBattle" + level), "同机选择缺地图 " + level);
-            Press("FreeBattle1");
+            yield return Press("FreeBattle1");
             yield return WaitFor(() => ReadyBattle(1), "热座第一场开局");
 
             var battle = Object.FindObjectOfType<BattleController>();
@@ -81,7 +85,7 @@ namespace CheckersBrawl.Tests
             Eliminate(battle, 0);
             yield return Result(0, 1, 0);
             int previous = battle.GetInstanceID();
-            Press("SettlementRestartButton");
+            yield return Press("SettlementRestartButton");
             yield return WaitFor(() => ReadyBattle(1) &&
                 Object.FindObjectOfType<BattleController>().GetInstanceID() != previous, "同图重开");
             Assert.AreEqual(1, HotSeatSession.BlueWins, "重开不可清系列比分");
@@ -92,22 +96,22 @@ namespace CheckersBrawl.Tests
             Eliminate(battle, 1);
             yield return Result(0, 1, 1);
 
-            Press("SettlementBackButton");
+            yield return Press("SettlementBackButton");
             yield return SceneReady(SceneNames.LevelSelect);
             Assert.IsTrue(HotSeatSession.Active);
             Assert.AreEqual(1, HotSeatSession.Draws);
-            Press("FreeBattle5");
+            yield return Press("FreeBattle5");
             yield return WaitFor(() => ReadyBattle(5), "换同一套关卡资源的第二张图");
             battle = Object.FindObjectOfType<BattleController>();
             Assert.IsFalse(battle.GetTeam(1).AiControlled);
             Eliminate(battle, 1);
             yield return Result(1, 1, 1);
 
-            Press("HotSeatExit");
+            yield return Press("HotSeatExit");
             yield return SceneReady(SceneNames.LevelSelect);
             Assert.IsFalse(HotSeatSession.Active);
             Assert.AreEqual((0, 0, 0), (HotSeatSession.RedWins, HotSeatSession.BlueWins, HotSeatSession.Draws));
-            Press("FreeBattle1");
+            yield return Press("FreeBattle1");
             yield return WaitFor(() => ReadyBattle(1), "退出热座后的普通自由战");
             Assert.IsTrue(Object.FindObjectOfType<BattleController>().GetTeam(1).AiControlled,
                 "单人自由战不能继承蓝方真人");
@@ -145,11 +149,53 @@ namespace CheckersBrawl.Tests
             StringAssert.Contains($"红方 {red}    蓝方 {blue}    平局 {draw}", (string)label.GetType().GetProperty("text").GetValue(label));
         }
 
-        static void Press(string name)
+        // 通过真实 UGUI 射线点按；同一行若尚不在遮罩范围内，先滚到它。
+        static IEnumerator Press(string name)
         {
             var button = GameObject.Find(name)?.GetComponent<Button>();
-            Assert.IsTrue(button != null && button.interactable, "没有可点击入口：" + name);
-            button.onClick.Invoke();
+            Assert.That(button != null && button.interactable, Is.True, "没有可点击入口：" + name);
+            var rect = (RectTransform)button.transform;
+            var canvas = rect.GetComponentInParent<Canvas>();
+            Assert.IsNotNull(canvas);
+            Assert.IsNotNull(EventSystem.current);
+            Canvas.ForceUpdateCanvases();
+            var view = rect.GetComponentInParent<AseView>();
+            if (view != null)
+            {
+                var viewport = view.Viewport;
+                float y = viewport.InverseTransformPoint(rect.TransformPoint(rect.rect.center)).y;
+                view.SetViewScroll(view.ViewScroll + new Vector2Int(0, Mathf.RoundToInt(viewport.rect.center.y - y)));
+                yield return null;
+            }
+
+            float until = Time.realtimeSinceStartup + 3f;
+            var hits = new List<RaycastResult>();
+            do
+            {
+                var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                var center = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+                var ev = new PointerEventData(EventSystem.current)
+                {
+                    button = PointerEventData.InputButton.Left, position = center, pressPosition = center,
+                    eligibleForClick = true
+                };
+                EventSystem.current.RaycastAll(ev, hits);
+                var first = hits.Count > 0 ? hits[0].gameObject : null;
+                if (first != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(first) == button.gameObject)
+                {
+                    ev.pointerCurrentRaycast = ev.pointerPressRaycast = hits[0];
+                    ev.pointerPress = ExecuteEvents.ExecuteHierarchy(first, ev, ExecuteEvents.pointerDownHandler);
+                    Assert.That(ev.pointerPress, Is.SameAs(button.gameObject), name + " 无真实按下事件");
+                    ExecuteEvents.Execute(ev.pointerPress, ev, ExecuteEvents.pointerUpHandler);
+                    Assert.IsTrue(ExecuteEvents.Execute(ev.pointerPress, ev, ExecuteEvents.pointerClickHandler),
+                        name + " 点击未被接收");
+                    Debug.Log($"[HotSeat] {name} 屏幕首命中 {center}");
+                    yield break;
+                }
+                if (Time.realtimeSinceStartup >= until)
+                    Assert.Fail($"按钮 {name} 位于 {center}，实际首命中 {first?.name ?? "空"}");
+                yield return null;
+            } while (true);
         }
 
         static bool ReadyBattle(int level)
