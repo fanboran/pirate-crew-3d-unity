@@ -675,6 +675,8 @@ namespace CheckersBrawl.UI
                     _operationLabel = die.Second is DieKind second
                         ? $"双骰连掷  {DieLabel(die.Kind)} + {DieLabel(second)}"
                         : $"赌徒骰组  {DieLabel(die.Kind)}  ×{BattleApi.DiceCount(die.Kind)}";
+                else if (payload.IsWeapon && payload.WeaponId == WeaponId.PiecesOfEight)
+                    _operationLabel += $" · 余 {BattleApi.Selection.Unit.CoinAimCount} 枚";
                 RefreshWeaponPanel(hide: true);
                 ShowOperationPanel();
                 _lastReadoutYaw = int.MinValue;   // 强制下一次读数刷新
@@ -800,7 +802,13 @@ namespace CheckersBrawl.UI
 
             // 已装备的武器名 / 说明（未装备时留空——格子本身已表意）。
             // EquippedIndex 是库存槽位下标，不是武器 id：武器 id 一律经 TryGetEquipped 取。
+            int coins = selection.Unit.CoinThrowsRemaining;
             bool equipped = selection.Unit.TryGetEquippedWeapon(out int equippedId);
+            if (coins > 0)
+            {
+                equipped = true;
+                equippedId = (int)WeaponId.PiecesOfEight;
+            }
 
             if (weaponNameText != null)
             {
@@ -826,9 +834,10 @@ namespace CheckersBrawl.UI
                     continue;
 
                 int id = i;
-                bool owned = selection.Unit.OwnsWeapon(id);
-                int uses = owned ? selection.Unit.RemainingUses((WeaponId)id) : 0;
-                bool usable = owned && uses > 0 && WeaponAvailability.IsPlayable((WeaponId)id);
+                bool coin = id == (int)WeaponId.PiecesOfEight;
+                int uses = coin ? (coins > 0 ? coins : selection.Unit.CoinPacks)
+                    : selection.Unit.RemainingUses((WeaponId)id);
+                bool usable = uses > 0 && (coins == 0 || coin) && WeaponAvailability.IsPlayable((WeaponId)id);
 
                 // 库存先按真可用项收集，展示层再按画布分页。
                 weaponButtons[i].gameObject.SetActive(usable);
@@ -846,7 +855,9 @@ namespace CheckersBrawl.UI
 
                     if (weaponAmmoTexts != null && i < weaponAmmoTexts.Length && weaponAmmoTexts[i] != null)
                     {
-                        string ammoLabel = uses > 0 && uses != int.MaxValue ? uses.ToString() : string.Empty;
+                        string ammoLabel = uses == int.MaxValue ? string.Empty : coin
+                            ? (coins > 0 ? $"{coins}枚" : $"{uses}份")
+                            : uses.ToString();
                         UiTextUtil.SetText(weaponAmmoTexts[i], ammoLabel);
                     }
                 }

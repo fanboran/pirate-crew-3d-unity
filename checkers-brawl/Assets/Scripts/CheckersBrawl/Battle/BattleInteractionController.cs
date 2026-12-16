@@ -82,7 +82,8 @@ namespace CheckersBrawl.Battle
         internal bool SwitchDiceSet(int instanceId)
         {
             if (WaitingForReceipt) return false;
-            if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive || _die != null)
+            if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive || _die != null
+                || _selected.CoinThrowsRemaining > 0)
                 return false;
             var next = _sets.Find(set => set.InstanceId == instanceId);
             if (next == null || next.AmmoRemaining <= 0) return false;
@@ -462,18 +463,17 @@ namespace CheckersBrawl.Battle
             if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive)
                 return false;
-            if (!_selected.CurrentAction.CanShoot)
+            bool coinContinuation = _selected.CoinThrowsRemaining > 0;
+            if (coinContinuation ? weapon != WeaponId.PiecesOfEight : !_selected.CurrentAction.CanShoot)
                 return false;
 
+            if (weapon == WeaponId.PiecesOfEight && module != OperationModuleKind.StandardThrow) return false;
             if (PlaceModuleRules.Supports(weapon) != (module == OperationModuleKind.Place)) return false;
 
-            WeaponInventory inventory = _selected.Inventory;
-            int index = inventory.FirstIndexOf(weapon);
-            if (index < 0)
+            if (!coinContinuation && !_selected.Inventory.EquipFirst(weapon))
                 return false;
 
             ClearDie();
-            inventory.Equip(index);
             _opIsWeapon = true;
             _opWeapon = weapon;
             _opModule = FieldWeaponRules.Handles(weapon) ? OperationModuleKind.FieldTarget : module;
@@ -1108,10 +1108,23 @@ namespace CheckersBrawl.Battle
                     result = roll;
                     spawnWeaponAction(crew, _opWeapon, roll);
                 }
-                else if (crew.MarkUseWeapon(out WeaponId used))
+                else if (_opWeapon == WeaponId.PiecesOfEight)
+                {
+                    if (!battle.TryThrowCoin(crew, OperationLaunchOrigin(crew), reportedVelocity))
+                    {
+                        CancelOperation();
+                        return;
+                    }
+                }
+                else
+                {
+                    if (!crew.MarkUseWeapon(out WeaponId used))
+                    {
+                        CancelOperation();
+                        return;
+                    }
                     spawnWeaponAction(crew, used, null);
-                // 【提案/待定】MarkUseWeapon 失败（库存空/复用尽）仍发布 UseWeapon——回合语义待裁决，
-                // 保持现状不改行为（回合语义待裁决）。
+                }
                 PublishAction(crew, BattleActionKind.UseWeapon);
             }
             else
@@ -1227,11 +1240,11 @@ namespace CheckersBrawl.Battle
             if (battle.IsAnythingActive())
                 return;
 
-            bool canContinue = _selected != null && _selected.Alive
+            bool canContinue = !battle.IsMatchOver && _selected != null && _selected.Alive
                 && battle.CurrentTeam != null
                 && !battle.CurrentTeam.AiControlled
                 && battle.CurrentTeam.SelectedCharacter == _selected
-                && _selected.CurrentAction.CanAct;
+                && (_selected.CurrentAction.CanAct || _selected.CoinThrowsRemaining > 0);
 
             if (canContinue)
             {

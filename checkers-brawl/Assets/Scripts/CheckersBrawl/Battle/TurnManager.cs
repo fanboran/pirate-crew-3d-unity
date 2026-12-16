@@ -53,6 +53,8 @@ namespace CheckersBrawl.Battle
         readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
         readonly List<BattleAiFieldOption> _aiFields = new List<BattleAiFieldOption>(8);
         bool _aiRepositioned;
+        readonly List<Vector3> _coinTargets = new List<Vector3>(8);
+        readonly List<Vector3> _coinAllies = new List<Vector3>(8);
 
         /// <summary>当前行动队伍。</summary>
         public BattleTeam CurrentTeam => _currentTeam;
@@ -142,6 +144,10 @@ namespace CheckersBrawl.Battle
 
         bool TryExecuteAiAction()
         {
+            CrewBase acting = _currentTeam.SelectedCharacter;
+            if (acting != null && acting.CoinThrowsRemaining > 0)
+                return TryContinueAiCoins(acting);
+
             _aiActors.Clear();
             _aiEnemies.Clear();
             var members = _currentTeam.Characters;
@@ -218,11 +224,15 @@ namespace CheckersBrawl.Battle
                 }
                 else
                 {
-                    if (!crew.CurrentAction.CanShoot || !crew.Inventory.EquipFirst(plan.Weapon)
-                        || !crew.MarkUseWeapon(out WeaponId used))
+                    if (!crew.CurrentAction.CanShoot || !crew.Inventory.EquipFirst(plan.Weapon))
                         return false;
-                    if (battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew,
-                            StandardThrowRules.ThrowOrigin(crew.transform.position), plan.Velocity) == 0)
+                    Vector3 origin = StandardThrowRules.ThrowOrigin(crew.transform.position);
+                    if (plan.Weapon == WeaponId.PiecesOfEight)
+                    {
+                        if (!battle.TryThrowCoin(crew, origin, plan.Velocity)) return false;
+                    }
+                    else if (!crew.MarkUseWeapon(out WeaponId used) ||
+                        battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
                         return false;
                     action = BattleActionKind.UseWeapon;
                 }
@@ -232,6 +242,32 @@ namespace CheckersBrawl.Battle
                 return true;
             }
             return false;
+        }
+
+        bool TryContinueAiCoins(CrewBase owner)
+        {
+            if (!owner.IsGrounded) return false;
+
+            _coinTargets.Clear();
+            _coinAllies.Clear();
+            foreach (CrewBase unit in battle.AllCrews)
+            {
+                if (unit == null || !unit.Alive || unit == owner) continue;
+                (unit.TeamIndex == owner.TeamIndex ? _coinAllies : _coinTargets).Add(unit.transform.position);
+            }
+
+            // 等上一枚落定后才重算现场，不继承一发永远有效的坐标。没有安全真解就直接收手。
+            Vector3 position = owner.transform.position;
+            int trajectories = 24, steps = 1400;
+            if (!BattleAiRules.TryPlanThrow(position, owner.CrewId, _coinTargets, _coinAllies, battle.PhysicsWorld,
+                    WeaponCatalog.Get(WeaponId.PiecesOfEight), null, ref trajectories, ref steps,
+                    out var velocity, out _, out _, out _) ||
+                !battle.TryThrowCoin(owner, StandardThrowRules.ThrowOrigin(position), velocity))
+                return false;
+
+            battle.NotifyActionSelected(owner, BattleActionKind.UseWeapon);
+            EventBus.Publish(BattleEvents.ShotReleased, velocity.magnitude);
+            return true;
         }
 
         void AddFieldCandidate(CrewBase owner, WeaponId id, IReadOnlyList<CrewBase> allies)

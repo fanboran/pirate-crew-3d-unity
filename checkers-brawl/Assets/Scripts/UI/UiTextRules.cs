@@ -74,7 +74,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.RumBottle:
                     return "直击扣血，碰到干地铺两道色线。每回合只伤一次，跳过可躲。";
                 case WeaponId.PiecesOfEight:
-                    return "一枚金币就是一次投掷，这件武器一共能用 8 次。";
+                    return "一份最多投八枚，须在本回合由同一棋子投出。可结束回合放弃余枚。";
                 case WeaponId.GunpowderBarrel:
                     return "连续部署两块幻彩棱镜，受冲击后沿邻近棱镜接力。";
                 case WeaponId.WoodenCrate:
