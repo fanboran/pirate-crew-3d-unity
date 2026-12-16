@@ -400,16 +400,17 @@ namespace CheckersBrawl.Battle
                 return false;
 
             int rounded = Mathf.FloorToInt(amount + 0.5f);
+            int previous = _health;
             _health -= rounded;
             if (_health <= 0)
             {
                 _health = 0;
-                PublishHealthChanged(rounded);
+                PublishHealthChanged(rounded, previous);
                 Kill();
                 return true;
             }
 
-            PublishHealthChanged(rounded);
+            PublishHealthChanged(rounded, previous);
             if (visualAnimator != null)
                 visualAnimator.NotifyHit();
             return false;
@@ -417,11 +418,11 @@ namespace CheckersBrawl.Battle
 
         /// <summary>血量变动广播（血量回调 + 受击事件）：死亡/存活两分支同序同参，
         /// 收拢一处防两份拷贝各自漂移。</summary>
-        void PublishHealthChanged(int rounded)
+        void PublishHealthChanged(int rounded, int previous)
         {
             HealthChanged?.Invoke(this, _health, maxHealth);
             EventBus.Publish(BattleEvents.CrewDamaged, new CrewDamagedPayload(
-                _crewId, teamIndex, rounded, _health, maxHealth));
+                _crewId, teamIndex, rounded, _health, maxHealth, Mathf.Max(0, previous - _health)));
         }
 
         /// <summary>直接死亡（§4.4；也用于落水）。幂等。</summary>
@@ -438,8 +439,11 @@ namespace CheckersBrawl.Battle
             if (!Drowned) SnapRollUpright();
             if (visualAnimator != null) visualAnimator.NotifyDeath(Drowned);
 
+            var cause = WentOutOfBounds ? CrewExitKind.OutOfBounds : Drowned ? CrewExitKind.Water
+                : _health == 0 ? CrewExitKind.Health : CrewExitKind.None;
+            var exit = new CrewDiedPayload(_crewId, teamIndex, crewType, cause, _health, transform.position);
             Died?.Invoke(this);
-            EventBus.Publish(BattleEvents.CrewDied, new CrewDiedPayload(_crewId, teamIndex, crewType));
+            EventBus.Publish(BattleEvents.CrewDied, exit);
         }
 
         /// <summary>
@@ -608,7 +612,7 @@ namespace CheckersBrawl.Battle
         /// §5.3 施加击退速度增量。传入的已是 Unity 世界向量
         /// （由 BattleController 用 <see cref="LevelGeometry.FlashVelocityDeltaToArena"/> 换算而来）。
         /// </summary>
-        public void ApplyImpulseDelta(Vector3 worldDeltaVelocity)
+        public void ApplyImpulseDelta(Vector3 worldDeltaVelocity, bool reportPushOnly = false)
         {
             if (_reducesKnockback)
                 worldDeltaVelocity *= 0.5f;
@@ -626,6 +630,10 @@ namespace CheckersBrawl.Battle
                 body.WakeUp();
                 body.AddForce(worldDeltaVelocity * body.mass, ForceMode.Impulse);
             }
+
+            if (reportPushOnly && _alive && worldDeltaVelocity.sqrMagnitude >= .04f)
+                EventBus.Publish(BattleEvents.CrewPushed,
+                    new CrewPushedPayload(_crewId, teamIndex, transform.position));
 
             if (CrewMotionFeelRules.ShouldTriggerBlastKnockback(worldDeltaVelocity))
             {

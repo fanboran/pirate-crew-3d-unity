@@ -149,7 +149,7 @@ namespace CheckersBrawl.Battle
                 if (pawn.IsGrounded && impulse.y < 0f)
                     impulse.y = 0f;
                 if (impulse.sqrMagnitude > .0075f)
-                    pawn.ApplyImpulseDelta(impulse);
+                    pawn.ApplyImpulseDelta(impulse, reportPushOnly: true);
                 _previousCrew[step.Id] = pawn.PhysicsCenter;
             }
             if (movedCrew)

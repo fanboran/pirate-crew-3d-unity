@@ -80,7 +80,7 @@ namespace CheckersBrawl.Battle
                 if (crew == null || !crew.Alive) continue;
                 Vector3 feet = crew.PhysicsCenter - Vector3.up * crew.WorldHalfExtents.y;
                 var motion = BoardFieldRules.GlowWaveDelta(feet, _glowSeat, radius, crew.CrewId);
-                if (motion.sqrMagnitude > 0f) crew.ApplyImpulseDelta(motion);
+                if (motion.sqrMagnitude > 0f) crew.ApplyImpulseDelta(motion, reportPushOnly: true);
             }
             EventBus.Publish(BattleEvents.ProjectileDetonated, new ProjectileDetonatedPayload(_stats.Id, _glowSeat));
             Vanish();
