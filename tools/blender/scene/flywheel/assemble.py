@@ -12,6 +12,7 @@ from layout import ASSETS, ROOT, WATER, decks, export_level
 import decks as flooring
 import plant
 import chassis
+import service
 
 
 def control():
@@ -40,8 +41,6 @@ def control():
 def utility():
     """机身外壳以外的陈设。箱位、机脚、检修板都由工位接口决定。"""
     control()
-    M2.part_floodlight('Stop_Inspection',(-19.6,8.69,5.75))
-    M2.part_floodlight('Stop_NightShift',(12.8,24.57,5.50),yaw=pi*.31)
     M2.part_fuel_tank('Stop_Hydraulic',(-24.46,7.31,4.75))
     # 压铸 → 出坯，升斗 → 卸料，天线和风道各自复用试验场原时间线与材质。
     a=decks['Hammer'].origin
@@ -51,30 +50,7 @@ def utility():
     A.part_refinery(at=(-3.62,20.87,decks['Kiln'].top))
     A.part_cooling(at=(23.8,-4.41,decks['Chiller'].top))
     A.part_radar(at=decks['Scanner'].origin)
-    # 出库货物靠吊架、入库堆场靠临水外缘。箱盖均参与实际碰撞。
-    for i,(x,y,k,angle,clr) in enumerate([
-        (-22.6,-18.5,'Stock',pi/2,orange),(-20.62,-18.5,'Stock',pi/2,cream),
-        (-22.6,-15.2,'Stock',0,green),(-14.5,-20.12,'Stock',0,yellow),
-        (2.52,-12.25,'Packer',0,green),(23.6,4.2,'Pack',pi/2,yellow),
-        (21.61,4.2,'Pack',pi/2,cream),(18.4,7.01,'Pack',0,orange),
-        (-13.5,-.48,'Dies',pi/2,cream),(15.4,-3.68,'Elbow',pi/2,yellow)]):
-        M.part_container('Stop_Stock%02d'%i,(x,y,decks[k].top),yaw=angle,color=clr)
-    for i,(x,y,k,clr) in enumerate([
-        (-17.76,8.48,'Gallery',orange),(-16.22,8.48,'Gallery',cream),
-        (-25.27,-10.74,'Operator',yellow),(5.44,23.87,'Gauge',green),
-        (6.95,23.87,'Gauge',yellow),(7.47,-17.52,'Receipt',cream),
-        (-9.62,-14.88,'Outrigger',orange)]):
-        M.part_crate('Stop_Bin%02d'%i,(x,y,decks[k].top),color=clr)
-    # 只有设备线的外沿设护栏，保持相邻工位的进出方向敞开。
-    for idx,(a,b) in enumerate([
-        ((-27.96,-6.35,3.5),(-27.96,1.15,3.5)),
-        ((-5.64,24.79,4.25),(1.96,24.79,4.25)),
-        ((6.9,25.96,5.5),(11.82,25.96,5.5)),
-        ((-22.97,-21.8,2.5),(-17.56,-21.8,2.5)),
-        ((24.75,1.9,3.5),(24.75,6.83,3.5))]):
-        fence=surface()
-        M.railing(fence,a,b,h=.83,post_step=1.62,post_r=.078)
-        emit(fence,'Stop_Rail%02d'%idx)
+    service.aprons()
 
 
 def sea():

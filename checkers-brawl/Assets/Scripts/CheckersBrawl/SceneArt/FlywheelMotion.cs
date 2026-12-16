@@ -8,6 +8,39 @@ namespace CheckersBrawl.SceneArt
     public sealed class FlywheelMotion : MonoBehaviour
     {
         public Transform wheel, rod, slide, lift, saddle, dial;
+        [System.Serializable]
+        public sealed class Scout
+        {
+            public Transform pod, west, east;
+            Vector3 _home, _left, _right;
+            Quaternion _rest, _spin;
+
+            public void Park()
+            {
+                _home=pod.localPosition;
+                _left=west.localPosition-_home;
+                _right=east.localPosition-_home;
+                _rest=pod.localRotation;
+                _spin=west.localRotation;
+            }
+
+            public void Fly(float phase, bool red)
+            {
+                float t=Mathf.Repeat(phase+(red ? 0 : .43f),1);
+                float d=Ramp(t,.08f,.43f)-Ramp(t,.54f,.95f);
+                float roll=Mathf.Sin(t*Mathf.PI*2);
+                Vector3 lane=red ? new Vector3(-4.62f,0,1.67f) : new Vector3(-.45f,0,12.75f);
+                Vector3 offset=red ? new Vector3(-1.58f,0,-3.16f) : new Vector3(.89f,.45f,3.67f);
+                Vector3 curve=red ? Vector3.back*1.63f : Vector3.right*2.21f;
+                var p=_home+offset+lane*d+curve*(4*d*(1-d))
+                    +Vector3.up*(2.58f*roll*roll+.15f*Mathf.Sin(t*Mathf.PI*6));
+                var q=Quaternion.Euler(-4*roll,red ? -32+51*d : 27+58*d,7*roll);
+                pod.SetLocalPositionAndRotation(p,q*_rest);
+                west.SetLocalPositionAndRotation(p+q*_left,q*Quaternion.AngleAxis(t*2160,Vector3.up)*_spin);
+                east.SetLocalPositionAndRotation(p+q*_right,q*Quaternion.AngleAxis(-t*2160,Vector3.up)*_spin);
+            }
+        }
+        public Scout redPod, bluePod;
         Vector3 _center, _normal, _wrist, _car;
         float _throw, _rod;
         Quaternion _wheelRotation, _rodRotation, _dialRotation;
@@ -24,6 +57,8 @@ namespace CheckersBrawl.SceneArt
             _wheelRotation = wheel.localRotation;
             _rodRotation = rod.localRotation;
             _dialRotation = dial.localRotation;
+            redPod.Park();
+            bluePod.Park();
         }
 
         void Update() => Sample(Time.time - MechDemoMotion.TimeOffset);
@@ -34,6 +69,8 @@ namespace CheckersBrawl.SceneArt
         public void Sample(float time)
         {
             float period = MechDemoRig.PressPeriod;
+            redPod.Fly(time/period,true);
+            bluePod.Fly(time/period,false);
             float cycle = Mathf.Floor(time / period);
             float t = time - cycle * period;
             float phase = Ramp(t,.12f,1.35f) + Ramp(t,2f,3.85f);

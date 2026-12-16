@@ -8,6 +8,7 @@ import mech_kit as M
 cream, steel, tin, grey, black = A.LID, A.BEVEL, A.BODY, A.DARK, A.BLACK
 yellow, orange, green = A.INDUSTRY, A.THERMAL, A.DEFENSE
 red, cyan, rubber, glass = 'ME_Red', 'ME_Glow', 'ME_Rubber', 'ME_Glass'
+blue = 'ME_Blue'
 st = A._st
 plate = M.bevel_box
 housing = A.housing

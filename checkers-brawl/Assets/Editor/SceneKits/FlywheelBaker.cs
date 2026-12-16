@@ -121,6 +121,11 @@ namespace CheckersBrawl.EditorTools
                 motion.lift=Part("HoistCar");
                 motion.saddle=Part("HoistSaddle");
                 motion.dial=Part("IndexRing");
+                FlywheelMotion.Scout Scout(string id) => new FlywheelMotion.Scout {
+                    pod=Part(id), west=Part(id+"W"), east=Part(id+"E")
+                };
+                motion.redPod=Scout("ScoutRed");
+                motion.bluePod=Scout("ScoutBlue");
                 FlywheelTransfer.Line Line(string key,Vector3 dir) => new FlywheelTransfer.Line {
                     floor=Part("Deck_"+key).GetComponent<MeshRenderer>(),
                     chain=Part("Chain_"+key),lights=Part("Pilot_"+key),treads=Part("Tread_"+key),

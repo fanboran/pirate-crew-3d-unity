@@ -121,6 +121,8 @@ namespace CheckersBrawl.EditorTools
                 Shot(main,center,"flywheel",-15.6f,14.8f,10.65f,30,45,9.3f,1920,1080);
                 Shot(main,center,"press",-20,-5,6.1f,30,45,7.5f,1920,1080);
                 Shot(main,center,"quench",-.2f,17,6.65f,30,45,7.5f,1920,1080);
+                Shot(main,center,"stock",-19.95f,-19.5f,4.53f,30f,45f,6.97f,1920,1080);
+                Shot(main,center,"blue",23.9f,8.1f,5.47f,30f,45f,8.13f,1920,1080);
                 Shot(main,center,"assembly",0,-3,3.3f,30,45,7.5f,1920,1080);
                 Shot(main,center,"crane",18f,12,6.7f,30,45,7.5f,1920,1080);
                 Shot(main,center,"delivery",4,-15,3f,30,45,7.5f,1920,1080);

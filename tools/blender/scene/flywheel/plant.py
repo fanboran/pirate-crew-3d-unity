@@ -76,7 +76,7 @@ def flywheel():
     # 背轴支承在两只斜张的支脚上。正面留出能看到摇杆行程的窗口。
     for side in (-1,1):
         brace=surface()
-        prism(brace,[(-5.65,0),(-3.0,0),(.05,7.1),(-1.13,7.74)],0,1.45,orange)
+        prism(brace,[(-5.65,0),(-3.0,0),(.05,7.1),(-1.13,7.74)],0,1.45,red)
         prism(brace,[(-4.72,.64),(-3.68,.64),(-1.00,6.45),(-1.33,6.57)],1.45,.16,grey)
         embed(frame,brace,(0,2.74 if side<0 else 1.29,0),0 if side<0 else pi,pi/2)
         box(frame,(3.16,2.14,.76),(side*4.35,2.0,0),.37,.22,.08,grey,steel,cream)
@@ -87,7 +87,7 @@ def flywheel():
         plate(frame,(.78,.88,.64),(side*1.625,-1.03,0),.1,orange)
         # 两只带散热鳍和指示灯的机座。
         x=side*6.62
-        housing(frame,.96,1.45,.40,[st(0,.13,tin),st(.13,0,orange),st(1.50,0,black),
+        housing(frame,.96,1.45,.40,[st(0,.13,tin),st(.13,0,red),st(1.50,0,black),
             st(1.68,.0,steel),st(1.96,.28,cream)],(x,0,0))
         M.vent_panel(frame,1.34,.80,(x,-1.45,.86),(0,-1,0),slats=4)
         for k in (-1,0,1):
@@ -116,15 +116,14 @@ def crane():
         box(m,(1.65,5.2,.55),(x,0,0),.28,.18,.11,grey,steel,tin)
         # 双腿分张，承重路径穿过一整根梁，桥下保留可见、可走的检修缺口。
         for f in (-1,1):
-            pipe(m,(x,2*f,.54),(x,.45*f,6.18),.345,yellow)
+            pipe(m,(x,2*f,.54),(x,.45*f,6.18),.345,blue)
             pipe(m,(x-.3,2*f,.54),(x-.3,.45*f,6.18),.11,steel)
             plate(m,(.92,.95,.81),(x,f*2,.53),.07,tin)
         plate(m,(1.1,2.35,.59),(x,0,5.92),.085,grey)
         dot(m,x,0,7.98,.26,grey,h=.13)
         dot(m,x,0,8.11,.19,cyan,h=.26)
-    box(m,(9.3,2.17,1.46),(0,0,6.5),.4,.2,.18,yellow,steel,cream)
+    box(m,(9.3,2.17,1.46),(0,0,6.5),.4,.2,.18,blue,steel,cream)
     for s in (-1,1):
-        M.hazard_plate_oriented(m,2.08,.48,(s*3.0,-1.09,7.22),(0,-1,0),stripe=.31)
         plate(m,(8.76,.2,.18),(0,s*.68,6.32),.045,grey)
     M.ladder(m,(-4.12,0,.72),h=5.7,w=.7,yaw=pi/2)
     emit(m,'Stop_RailCrane',base.origin)
