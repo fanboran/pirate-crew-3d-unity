@@ -37,7 +37,7 @@ namespace CheckersBrawl.UI
                 // 「萤石」是裁决值（UiSkin.WeaponColor(Mine) 行内注：萤石玩法语义保留不换）；
                 // 本类为武器中文名单一真源。
                 case WeaponId.Mine: return "萤石";
-                case WeaponId.ParachuteBomb: return "降落伞炸弹";
+                case WeaponId.ParachuteBomb: return "飘伞铃";
                 case WeaponId.RumBottle: return "染色瓶";
                 case WeaponId.PiecesOfEight: return "八枚金币";  // 【AI 提案】名
                 case WeaponId.GunpowderBarrel: return "幻彩块";
@@ -70,7 +70,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Mine:
                     return "站稳后守住一小片地面，同层棋子经过会被光波推开。";
                 case WeaponId.ParachuteBomb:
-                    return "缓慢下降，从正上方砸掩体后的敌人；按住鼠标当扇子左右吹。";
+                    return "下降张伞，随风缓落。点击场地能提前收伞。";
                 case WeaponId.RumBottle:
                     return "落地铺开两道色线，踩到会受伤；跳过去能躲开。";
                 case WeaponId.PiecesOfEight:

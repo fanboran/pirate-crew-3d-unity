@@ -239,9 +239,9 @@ namespace CheckersBrawl.Battle
         {
             WeaponId.Dynamite, WeaponId.Banana, WeaponId.PiecesOfEight, WeaponId.WoodenCrate,
             WeaponId.GunpowderBarrel, WeaponId.Anchor, WeaponId.TidalWave, WeaponId.Mine,
-            WeaponId.RumBottle, WeaponId.Boulder, WeaponId.VoodooDoll, WeaponId.CherryBomb
+            WeaponId.RumBottle, WeaponId.Boulder, WeaponId.VoodooDoll, WeaponId.CherryBomb, WeaponId.ParachuteBomb
         };
-        static readonly int[] DefaultWeights = { 18, 14, 7, 9, 8, 5, 4, 7, 8, 8, 5, 7 };
+        static readonly int[] DefaultWeights = { 17, 14, 6, 8, 7, 5, 4, 7, 7, 7, 5, 7, 6 };
 
         /// <summary>同一肉鸽种子、章节、节点和场景能复盘；不同次投放各用一份独立随机序列。</summary>
         public static int DropSeed(int battleSeed, int dropIndex, int placementSeed) =>

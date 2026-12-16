@@ -33,7 +33,7 @@ if variant == 'glow':
             blob(f'FieldLight_Cheek{s}_{side}', (.237*s, .276*side, .38), (.058, .028, .031))
     blob('FieldLight_LanternDot', (0, .04, .858), (.095, .09, .095))
     stem = drum('FieldInk_Sprout', (0, .04, .759), .033, .16, 8)
-else:
+elif variant == 'dye':
     blob('FieldShell_Dye', (0, 0, .39), (.36, .32, .39))
     blob('FieldAccent_Lip', (0, .025, .65), (.225, .205, .15))
     drum('FieldInk_Stopper', (0, .025, .792), .148, .173, 9)
@@ -41,6 +41,33 @@ else:
     for side in (-1, 1):
         blob(f'FieldLight_Label{side}', (0, .306*side, .43), (.172, .046, .135))
         blob(f'FieldAccent_Stroke{side}', (0, .349*side, .43), (.08, .021, .073))
+
+else:
+    from math import cos, sin, pi
+    blob('FieldShell_ToyBell', (0, 0, .24), (.24, .23, .26))
+    drum('FieldInk_BellBand', (0, 0, .13), .255, .066, 10)
+    blob('FieldLight_BellBead', (0, 0, .054), (.096, .087, .065))
+    drum('FieldInk_Stem', (0, 0, .52), .039, .57, 8)
+    for side in (-1, 1):
+        blob(f'FieldInk_BellEye{side}', (.087*side, -.197, .28), (.039, .035, .067))
+        blob(f'FieldLight_BellSpark{side}', (.087*side, -.226, .30), (.014, .013, .022))
+    for parity in (0, 1):
+        verts, faces = [], []
+        for wedge in range(parity, 10, 2):
+            a, b = wedge * .2 * pi, (wedge + 1) * .2 * pi
+            start = len(verts)
+            verts.extend([(0, 0, .98), (.36*cos(a),.36*sin(a),.90), (.62*cos(a),.62*sin(a),.71),
+                          (.62*cos(b),.62*sin(b),.71), (.36*cos(b),.36*sin(b),.90),
+                          (.567*cos((a+b)/2), .567*sin((a+b)/2), .635)])
+            faces.extend([(start, start+1, start+4), (start+1,start+2,start+5,start+4),
+                          (start+4,start+5,start+3)])
+        name = f'FieldAccent_CanopyPetals{parity}' if parity == 0 else 'FieldLight_CanopyPetals1'
+        mesh = bpy.data.meshes.new(name + '_mesh')
+        # Both sides of the paper-colored canopy are visible.
+        mesh.from_pydata(verts, [], faces + [tuple(reversed(f)) for f in faces])
+        mesh.update()
+        ob = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(ob)
 
 out.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.fbx(filepath=str(out), object_types={'MESH'}, axis_forward='-Z', axis_up='Y',

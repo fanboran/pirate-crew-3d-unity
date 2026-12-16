@@ -16,7 +16,8 @@ namespace CheckersBrawl.Tests.Data
                     || id == WeaponId.WoodenCrate || id == WeaponId.GunpowderBarrel
                     || id == WeaponId.Anchor || id == WeaponId.TidalWave
                     || id == WeaponId.Mine || id == WeaponId.RumBottle
-                    || id == WeaponId.Boulder || id == WeaponId.VoodooDoll || id == WeaponId.CherryBomb;
+                    || id == WeaponId.Boulder || id == WeaponId.VoodooDoll
+                    || id == WeaponId.CherryBomb || id == WeaponId.ParachuteBomb;
                 Assert.That(WeaponAvailability.IsPlayable(id), Is.EqualTo(expected), id.ToString());
             }
         }

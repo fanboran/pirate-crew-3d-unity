@@ -811,6 +811,8 @@ namespace CheckersBrawl.Battle
                     BlastRadiusMeters = CurrentBlastRadiusMeters,
                     Clamped = _aimClamped,
                     Jump = !_opIsWeapon,
+                    ParasolLevel = _opIsWeapon && _opWeapon == WeaponId.ParachuteBomb && battle != null
+                        ? battle.LevelNumber : 0,
                     DesiredTarget = desiredTarget,
                     DrawOriginLeadIn = _opIsWeapon,
                 };
