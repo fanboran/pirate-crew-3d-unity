@@ -116,8 +116,12 @@ namespace CheckersBrawl.EditorTools
                 RoguelikeRunApi.TryLoadUnlocks(SessionState.GetString(DiceStage + ".Unlocks", ""));
                 if (paired)
                 {
-                    // 第二套缺两种，走查工坊实例区分及选第二颗时的库存隔离。
                     var run = RoguelikeRunApi.Run;
+                    // 第一套在此前的工坊已学会连掷，本次选择另一个分支。
+                    foreach (var bag in run.Weapons)
+                        if (bag.WeaponId == RoguelikeWeaponId.GamblerDice)
+                            run.TryUnlockBranch(bag.InstanceId, RoguelikeCatalog.DoubleRollBranch);
+                    // 第二套缺两种，走查工坊实例区分及选第二颗时的库存隔离。
                     run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int extra);
                     run.TryPlayDie(extra, 2, DieKind.D4, out _);
                     run.TryPlayDie(extra, 2, DieKind.D8, out _);
@@ -141,9 +145,9 @@ namespace CheckersBrawl.EditorTools
                 if (paired)
                 {
                     foreach (var bag in run.Weapons)
-                        if (bag.WeaponId == RoguelikeWeaponId.GamblerDice &&
-                            RoguelikeRunApi.TryWorkshopDoubleRoll(bag.InstanceId)) break;
-                    if (run.WorkshopPending) throw new InvalidOperationException("未解锁连掷");
+                        if (bag.HasBranch(RoguelikeCatalog.DoubleRollBranch) &&
+                            RoguelikeRunApi.TryWorkshopLoadedDice(bag.InstanceId)) break;
+                    if (run.WorkshopPending) throw new InvalidOperationException("未解锁灌铅底面");
                 }
                 foreach (var door in run.RouteDoors)
                     if (!door.IsWorkshop && RoguelikeRunApi.TryChooseDoor(door)) break;
@@ -262,6 +266,14 @@ namespace CheckersBrawl.EditorTools
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "flight.png"));
                 Time.timeScale = SessionState.GetFloat(DiceStage + ".Speed", 1f);
                 SetDiceStep(DiceStep.Result);
+            }
+            else if (stage == DiceStep.Result && paired)
+            {
+                var battle = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleController>();
+                if (battle == null || battle.DiceBonusesResolved == 0) return false;
+                if (battle.DiceBonusesResolved != 1 || GameObject.Find("DiceBonus") == null)
+                    throw new InvalidOperationException("双骰高点奖励次数或显示异常");
+                return true;
             }
             else return elapsed >= 12;
             SessionState.SetInt(SettledFrameKey, Time.frameCount);

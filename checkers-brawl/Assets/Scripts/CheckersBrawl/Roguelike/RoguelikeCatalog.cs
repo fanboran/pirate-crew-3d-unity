@@ -323,6 +323,7 @@ namespace CheckersBrawl.Roguelike
     /// </summary>
     public static class RoguelikeCatalog
     {
+        public const string LoadedDiceBranch = "dice_loaded";
         public const string DoubleRollBranch = "dice_double_roll";
 
         static readonly WeaponDefinition[] _weapons = BuildWeapons();
@@ -519,7 +520,7 @@ namespace CheckersBrawl.Roguelike
                     RoguelikeWeaponId.GamblerDice, "赌徒骰组", WeaponModule.Throw, AmmoKind.Total, 7,
                     "当场掷骰定伤：满面暴击 ×2、掷 1 哑弹，用完即毁。",
                     new WeaponBuildBranch(
-                        "dice_loaded", "灌铅底面", "消除哑弹，高点追加 1 枚重锚。",
+                        LoadedDiceBranch, "灌铅底面", "掷出 1 仍计 1 点，超过面数的四分之三时追加重锚。",
                         new WeaponBuildEffect(WeaponBuildEffectKind.RemoveDud, 1),
                         new WeaponBuildEffect(WeaponBuildEffectKind.HighRollExtraAnchor, 1)),
                     new WeaponBuildBranch(

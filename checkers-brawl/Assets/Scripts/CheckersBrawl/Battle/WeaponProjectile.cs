@@ -364,7 +364,7 @@ namespace CheckersBrawl.Battle
 
             if (_battle != null && Roll?.Kind == DieKind.Percentile)
                 _battle.ResolvePercentile(Roll.Value);
-            else if (_battle != null && Roll?.IsOne != true)
+            else if (_battle != null && Roll?.IsDud != true)
             {
                 ProjectileTriggerRules.ResolveExplosionParams(
                     _stats, out float explosionSize, out float explosionMaxDamage);
@@ -375,6 +375,7 @@ namespace CheckersBrawl.Battle
                     Roll?.Score ?? explosionMaxDamage,
                     caster,
                     this);
+                if (Roll?.GrantsBonus == true) _battle.QueueDiceBonus(transform.position);
             }
 
             EventBus.Publish(BattleEvents.ProjectileDetonated, new ProjectileDetonatedPayload(

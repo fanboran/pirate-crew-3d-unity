@@ -499,7 +499,8 @@ def build_weapon_icons():
         "wpn_drawer.png": icon_drawer,
     }
     for fname, fn in builders.items():
-        fn().save(os.path.join(folder, fname), f"WeaponIcons/{fname}")
+        target = os.path.join(ROOT, "checkers-brawl", "Assets", "Resources", "UI") if fname == "wpn_anchor.png" else folder
+        fn().save(os.path.join(target, fname), f"WeaponIcons/{fname}")
 
 
 def build_hud_bars():

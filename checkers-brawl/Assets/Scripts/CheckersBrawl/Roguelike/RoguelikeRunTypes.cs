@@ -93,10 +93,10 @@ namespace CheckersBrawl.Roguelike
 
     public readonly struct DieRoll
     {
-        internal DieRoll(DieChoice choice, System.Random random, FireReport cost)
+        internal DieRoll(DieChoice choice, System.Random random, FireReport cost, bool loaded)
         {
-            First = new DieFace(choice.Kind, random);
-            Second = choice.Second.HasValue ? new DieFace(choice.Second.Value, random) : (DieFace?)null;
+            First = DieFace.Roll(choice.Kind, random, loaded);
+            Second = choice.Second.HasValue ? DieFace.Roll(choice.Second.Value, random, loaded) : (DieFace?)null;
             Cost = cost;
         }
 
@@ -109,19 +109,32 @@ namespace CheckersBrawl.Roguelike
     {
         static readonly int[] Faces = { 4, 6, 8, 10, 12, 20, 100 };
 
-        internal DieFace(DieKind kind, System.Random random)
+        internal static DieFace Roll(DieKind kind, System.Random random, bool loaded) =>
+            Resolve(kind, random.Next(1, Faces[(int)kind] + 1), loaded);
+
+        public static DieFace Resolve(DieKind kind, int value, bool loaded)
+        {
+            if ((uint)kind >= Faces.Length) throw new System.ArgumentOutOfRangeException(nameof(kind));
+            if (value < 1 || value > Faces[(int)kind]) throw new System.ArgumentOutOfRangeException(nameof(value));
+            return new DieFace(kind, value, loaded);
+        }
+
+        DieFace(DieKind kind, int value, bool loaded)
         {
             Kind = kind;
             Sides = Faces[(int)kind];
-            Value = random.Next(1, Sides + 1);
+            Value = value;
+            IsDud = !loaded && value == 1;
+            GrantsBonus = loaded && value * 4 > Sides * 3;
         }
 
         public DieKind Kind { get; }
         public int Sides { get; }
         public int Value { get; }
         public bool IsMaximum => Value > 0 && Value == Sides;
-        public bool IsOne => Value == 1;
-        public int Score => IsOne ? 0 : IsMaximum ? Value * 2 : Value;
+        public bool IsDud { get; }
+        public bool GrantsBonus { get; }
+        public int Score => IsDud ? 0 : IsMaximum ? Value * 2 : Value;
     }
 
 

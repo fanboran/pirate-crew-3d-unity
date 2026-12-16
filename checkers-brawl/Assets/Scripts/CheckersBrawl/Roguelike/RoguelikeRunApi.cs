@@ -284,13 +284,17 @@ namespace CheckersBrawl.Roguelike
             return false;
         }
 
-        public static bool TryWorkshopDoubleRoll(int id)
+        public static bool TryWorkshopDoubleRoll(int id) => TryUpgradeDice(id, RoguelikeCatalog.DoubleRollBranch);
+
+        public static bool TryWorkshopLoadedDice(int id) => TryUpgradeDice(id, RoguelikeCatalog.LoadedDiceBranch);
+
+        static bool TryUpgradeDice(int id, string branch)
         {
             if (!CanChoose || _run.HasPendingLoot || !_run.WorkshopPending
                 || !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice)
                 return false;
             return _run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
-                WorkshopRequest.UnlockBranch(id, RoguelikeCatalog.DoubleRollBranch)).Success;
+                WorkshopRequest.UnlockBranch(id, branch)).Success;
         }
 
         public static bool TryWorkshopResupply()

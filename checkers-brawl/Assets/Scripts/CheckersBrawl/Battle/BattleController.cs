@@ -796,8 +796,67 @@ namespace CheckersBrawl.Battle
         internal void ResolvePercentile(DieFace roll)
         {
             var live = _allCrews.FindAll(unit => unit != null && unit.Alive);
-            if (live.Count == 0 || roll.Score == 0) return;
-            live[UnityEngine.Random.Range(0, live.Count)].SubtractHealth(roll.Score);
+            if (live.Count == 0 || roll.IsDud) return;
+            var chosen = live[UnityEngine.Random.Range(0, live.Count)];
+            Vector3 point = chosen.transform.position;
+            chosen.SubtractHealth(roll.Score);
+            if (roll.GrantsBonus) QueueDiceBonus(point);
+        }
+
+        internal void QueueDiceBonus(Vector3 point) => StartCoroutine(PlayDiceBonus(point));
+
+        Sprite _bonusSprite;
+        public int DiceBonusesResolved { get; private set; }
+
+        System.Collections.IEnumerator PlayDiceBonus(Vector3 point)
+        {
+            _pendingDice++;
+            SpriteRenderer marker = null;
+            try
+            {
+                if (_bonusSprite == null) _bonusSprite = Resources.Load<Sprite>("UI/wpn_anchor");
+                if (_bonusSprite != null)
+                {
+                    marker = new GameObject("DiceBonus").AddComponent<SpriteRenderer>();
+                    marker.transform.SetParent(transform, false);
+                    marker.sprite = _bonusSprite;
+                    marker.transform.localScale = Vector3.one * (2f / _bonusSprite.bounds.size.y);
+                }
+                const float duration = 0.32f;
+                for (float age = 0; age < duration; age += Time.deltaTime)
+                {
+                    if (marker != null)
+                    {
+                        marker.transform.position = point + Vector3.up * (1f + 8f * (1 - age / duration));
+                        if (Camera.main != null) marker.transform.rotation = Camera.main.transform.rotation;
+                    }
+                    yield return null;
+                }
+                if (marker != null) marker.transform.position = point + Vector3.up;
+                var definition = WeaponCatalog.Get(WeaponId.Anchor);
+                float radius = LevelGeometry.PixelsToUnits(definition.AabbRadius);
+                float height = LevelGeometry.PixelsToUnits(64f);
+                foreach (var unit in _allCrews)
+                {
+                    if (unit == null || !unit.Alive) continue;
+                    Vector3 offset = unit.PhysicsCenter - point;
+                    if (offset.y < 0 || offset.y >= height) continue;
+                    if (offset.x * offset.x + offset.z * offset.z < radius * radius)
+                        unit.SubtractHealth(definition.DirectDamage);
+                }
+                DiceBonusesResolved++;
+            }
+            finally { _pendingDice--; }
+
+            if (marker == null) yield break;
+            yield return new WaitForSeconds(30 * LevelGeometry.FrameSeconds);
+            const float fade = 10 * LevelGeometry.FrameSeconds;
+            for (float age = 0; age < fade; age += Time.deltaTime)
+            {
+                marker.color = new Color(1, 1, 1, 1f - age / fade);
+                yield return null;
+            }
+            Destroy(marker.gameObject);
         }
 
         WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn, DieFace? roll)

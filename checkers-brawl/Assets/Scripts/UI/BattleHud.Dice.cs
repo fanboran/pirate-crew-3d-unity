@@ -52,14 +52,14 @@ namespace CheckersBrawl.UI
             _rollIcon.enabled = _rollIcon.sprite != null;
             _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 22 : 0, 0);
             string Result(DieFace face) => $"{DieLabel(face.Kind)}  {face.Value}"
-                + (face.IsOne ? " 落空" : face.IsMaximum ? " ×2" : "");
+                + (face.IsDud ? " 落空" : face.IsMaximum ? " ×2" : "") + (face.GrantsBonus ? " +锚" : "");
             bool paired = result.Second.HasValue;
-            _rollPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, paired ? 232 : 156);
-            _rollText.color = roll.IsMaximum || result.Second?.IsMaximum == true
+            _rollPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, paired ? 292 : 180);
+            _rollText.color = roll.IsMaximum || roll.GrantsBonus || result.Second?.IsMaximum == true || result.Second?.GrantsBonus == true
                 ? new Color32(225, 184, 95, 255) : Color.white;
             _rollText.text = result.Second is DieFace partner
                 ? $"{Result(roll)}    +    {Result(partner)}"
-                : $"{DieLabel(roll.Kind)}   掷出 {roll.Value}" + (roll.IsOne ? "  落空" : roll.IsMaximum ? "  满点 ×2" : "");
+                : Result(roll);
             _rollPanel.gameObject.SetActive(true);
             _rollUntil = Time.unscaledTime + 1.6f;
         }
@@ -109,6 +109,7 @@ namespace CheckersBrawl.UI
                 tab.gameObject.SetActive(true);
                 tab.Sticky = bag == current;
                 string mode = bag.CanPair ? "双骰" : "单骰";
+                if (bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch)) mode = "灌铅" + mode;
                 string name = $"骰组 {bag.DiceSetNumber}";
                 UiTextUtil.SetText(tab.Label, side ? (i == 0 ? "< " + name : name + " >")
                     : $"{name}   {mode}   余 {bag.AmmoRemaining}");

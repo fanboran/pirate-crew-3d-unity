@@ -743,9 +743,11 @@ namespace CheckersBrawl.Roguelike
         internal bool TryRoll(DieChoice choice, out DieRoll roll)
         {
             roll = default;
+            // 最后一颗消耗后整套会移除，结算前冻结本次有效的升级。
+            bool loaded = HasUnlockedBranch(choice.InstanceId, RoguelikeCatalog.LoadedDiceBranch);
             if (choice.NeedsPartner || !TrySpendFromSlot(choice.InstanceId, choice.Slot, choice.Kind, out var cost, choice.Second))
                 return false;
-            roll = new DieRoll(choice, _diceRandom, cost);
+            roll = new DieRoll(choice, _diceRandom, cost, loaded);
             return true;
         }
 
