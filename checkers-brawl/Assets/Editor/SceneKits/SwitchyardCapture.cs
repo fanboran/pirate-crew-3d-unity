@@ -19,7 +19,8 @@ namespace CheckersBrawl.EditorTools
     public static class SwitchyardCapture
     {
         const string Armed = "SwitchyardCapture.Live";
-        static int _frames;
+        static int _frames, _motionCursor, _lastMotionFrame;
+        static bool _recording;
         static double _timeout;
         static string Folder => Environment.GetEnvironmentVariable("PC3D_SWITCHYARD_OUT")
             ?? Path.GetFullPath(Path.Combine(Application.dataPath, "../../temp/scene-review/switchyard"));
@@ -46,7 +47,9 @@ namespace CheckersBrawl.EditorTools
         static void Arm()
         {
             _timeout = EditorApplication.timeSinceStartup + 80;
-            _frames = 0;
+            _frames = _motionCursor = 0;
+            _lastMotionFrame = -1;
+            _recording = Environment.GetEnvironmentVariable("PC3D_SWITCHYARD_CLIP")=="1";
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
         }
@@ -57,7 +60,9 @@ namespace CheckersBrawl.EditorTools
             {
                 if (EditorApplication.timeSinceStartup > _timeout)
                     throw new TimeoutException("独立场景没有进入可拍摄的战斗状态");
-                if (!EditorApplication.isPlaying || ++_frames < 14) return;
+                if (!EditorApplication.isPlaying) return;
+                if (_recording && Time.captureFramerate!=12) Time.captureFramerate=12;
+                if (++_frames < 14) return;
                 var controller = Object.FindFirstObjectByType<BattleController>();
                 if (controller == null || Camera.main == null) return;
                 var level = AssetDatabase.LoadAssetAtPath<LevelDefinition>(SwitchyardBaker.LevelPath).Data;
@@ -66,14 +71,40 @@ namespace CheckersBrawl.EditorTools
                         "，出生人数 " + controller.AllCrews.Count);
                 Directory.CreateDirectory(Folder);
                 var center = new Vector3(level.sizeX/2f,0,level.sizeZ/2f);
-                Debug.Log("[Switchyard] 实战 " + controller.LevelNumber + "，角色数 " + controller.AllCrews.Count);
                 var main = Camera.main;
-                Shot(main, center, "default-battle", 0, 0, 0, 30, 45, main.orthographicSize, 1920,1080,true);
+                if (_motionCursor==0)
+                    Shot(main, center, "default-battle", 0, 0, 0, 30, 45, main.orthographicSize, 1920,1080,true);
+                if (_recording)
+                {
+                    if (Time.frameCount==_lastMotionFrame) return;
+                    _lastMotionFrame=Time.frameCount;
+                    var motion = Directory.CreateDirectory(Path.Combine(Folder,"motion"));
+                    string id=_motionCursor.ToString("D3");
+                    Shot(main,center,Path.Combine("motion","core-"+id),0,0,1.58f,30,45,7.5f,1920,1080);
+                    Shot(main,center,Path.Combine("motion","whole-"+id),0,1.5f,5.5f,30,45,22,1280,720);
+                    Shot(main,center,Path.Combine("motion","archive-"+id),-28.1f,1.4f,1.4f,30,45,7.5f,1920,1080);
+                    if (++_motionCursor==24 || _motionCursor==48)
+                    {
+                        var turns=Object.FindFirstObjectByType<TurnManager>();
+                        turns.RequestEndTurn();
+                        turns.RequestEndTurn();
+                    }
+                    if (_motionCursor<48) return;
+                    _recording=false;
+                    Time.captureFramerate=0;
+                    Debug.Log("[Switchyard] 动画核验 48 帧，目录 "+motion.FullName);
+                    // 先做完对局验收；动画状态与实时镜头不互相替代。
+                }
+                Debug.Log("[Switchyard] 实战 " + controller.LevelNumber + "，角色数 " + controller.AllCrews.Count);
                 Shot(main, center, "overview", 0, 2, 5.85f, 30, 45, 21.55f, 3840, 2160);
                 Shot(main, center, "routes", 0, 2.1f, 1.4f, 73, 45, 27.3f, 3200, 2160);
                 Shot(main, center, "relay", 0, 20.7f, 4.62f, 30, 45, 7.5f, 1920,1080);
                 Shot(main, center, "exchange", 0, 11.3f, 2.05f, 30, 45, 7.5f, 1920,1080);
                 Shot(main, center, "west", -21.3f, 4.3f, 2.0f, 30, 67, 7.5f, 1920,1080);
+                Shot(main, center, "processor", 0, 0, 1.28f, 30, 45, 8.6f, 1920,1080);
+                Shot(main, center, "archive", -28.1f, 1.4f, 1.4f, 30, 45, 7.5f, 1920,1080);
+                Shot(main, center, "induction", 26.2f, 1.4f, 1.4f, 30, 45, 7.5f, 1920,1080);
+                Shot(main, center, "handoff", -12.7f, 14.8f, 2.3f, 30, 45, 7.5f, 1920,1080);
                 Shot(main, center, "reset", .1f, -14.3f, 1.55f, 30, 37, 7.5f, 1920,1080);
                 Shot(main, center, "reverse", 0, 17.5f, 2.8f, 30, 222, 7.5f, 1920,1080);
                 if (ShaderUtil.ShaderHasError(Shader.Find("CheckersBrawl/PixelSwitchyard")))
@@ -126,8 +157,30 @@ namespace CheckersBrawl.EditorTools
                 texture.ReadPixels(new Rect(0,0,width,height),0,0,false);
                 texture.Apply(false,false);
                 string file = Path.Combine(Folder,name+".png");
-                File.WriteAllBytes(file,texture.EncodeToPNG());
-                Debug.Log("[Switchyard] " + file);
+                if (_recording && name.StartsWith("motion",StringComparison.Ordinal) && width==1920)
+                {
+                    // 同母题格子的出图口径。每个艺术像素只采一次，不做滤波或二次插值。
+                    var cells = new Texture2D(width/2,height/2,TextureFormat.RGB24,false);
+                    try
+                    {
+                        var source = texture.GetRawTextureData<byte>();
+                        var dest = cells.GetRawTextureData<byte>();
+                        int index=0;
+                        for (int row=0;row<height;row+=2)
+                        for (int col=0;col<width;col+=2)
+                        {
+                            int src=(row*width+col)*3;
+                            dest[index++]=source[src];
+                            dest[index++]=source[src+1];
+                            dest[index++]=source[src+2];
+                        }
+                        cells.Apply(false,false);
+                        File.WriteAllBytes(file,cells.EncodeToPNG());
+                    }
+                    finally { Object.DestroyImmediate(cells); }
+                }
+                else File.WriteAllBytes(file,texture.EncodeToPNG());
+                if (!_recording) Debug.Log("[Switchyard] " + file);
                 cam.targetTexture = null;
             }
             finally

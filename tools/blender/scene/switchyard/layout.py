@@ -71,15 +71,15 @@ BOARDS = [
 ]
 for side, label in [(-1,'W'),(1,'E')]:
     for name,x,z,y,w,d,cut,a,lane in (
-        ('Read',   8.8, 18.9, 2.50,6.8,5.9,'corner',-19,'clock'),
+        ('Read',   8.8, 18.9, 2.50,6.8,5.9,'corner',-32,'clock'),
         ('Cache', 16.5, 14.3, 3.25,6.3,6.0,'socket',-38,'clock'),
         ('Power', 21.4,  7.9, 2.50,6.1,5.9,'corner',-60,'power'),
         ('Swap',  23.4,   .0, 1.75,6.0,6.2,'socket',  2,'io'),
         ('Buffer',21.4, -7.9, 1.00,6.1,5.9,'corner', 53,'power'),
         ('Bus',   16.5,-14.3,  .50,6.3,6.0,'socket', 38,'bus'),
-        ('Write',  8.8,-18.9,  .75,6.8,5.9,'corner', 19,'reset'),
-        ('Input',  9.2,  9.2, 2.00,4.9,4.9,'socket',  0,'io'),
-        ('Output', 9.2, -9.2, 1.25,4.9,4.9,'socket',  0,'io'),
+        ('Write',  8.8,-18.9,  .75,6.8,5.9,'corner', 32,'reset'),
+        ('Input',  9.2,  9.2, 2.00,4.9,4.9,'socket', 35,'io'),
+        ('Output', 9.2, -9.2, 1.25,4.9,4.9,'socket',-35,'io'),
         ('Eject', 29.9,  4.6, 1.50,4.8,5.3,'wing', -32,'reset'),
         ('Retry', 29.9, -4.6,  .75,4.8,5.3,'tab',   31,'bus'),
     ):

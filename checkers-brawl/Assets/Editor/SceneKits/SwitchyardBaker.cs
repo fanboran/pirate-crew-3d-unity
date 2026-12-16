@@ -82,6 +82,10 @@ namespace CheckersBrawl.EditorTools
             Material circuit = Paint("Electronics", "PixelSwitchyard");
             Material clock = Paint("Clockwork", "PixelSwitchyard");
             clock.SetFloat("_Housing", 1);
+            Material west = Paint("Archive", "PixelSwitchyard");
+            Material east = Paint("Reactor", "PixelSwitchyard");
+            west.SetFloat("_Housing", 2);
+            east.SetFloat("_Housing", 3);
             Material rain = Paint("GreenRain", "PixelCyberVoid");
             rain.SetColor("_BaseColor", PixelartStageKit.Hex("03140A"));
             rain.SetColor("_GridColor", PixelartStageKit.Hex("082914"));
@@ -104,10 +108,16 @@ namespace CheckersBrawl.EditorTools
                     bool set = id == "Halo" || id == "Eye" || id == "Rotor";
                     if (id == "Eye") signal.iris = r.transform;
                     if (id == "Rotor") signal.hand = r.transform;
+                    if (id == "Core") signal.core = r.transform;
+                    if (id == "FloatCage") signal.cage = r.transform;
+                    if (id == "WestReader") signal.reader = r.transform;
+                    if (id == "EastDrum") signal.armature = r.transform;
                     if (walk) decks++;
                     if (walk || cover) r.gameObject.AddComponent<TerrainSurfaceMarker>();
                     else details.Add(r);
-                    r.sharedMaterial = id == "Rain" ? rain : set ? clock : circuit;
+                    r.sharedMaterial = id == "Rain" ? rain : set ? clock :
+                        id.StartsWith("West",StringComparison.Ordinal) ? west :
+                        id.StartsWith("East",StringComparison.Ordinal) ? east : circuit;
                     if (!walk && !cover)
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
@@ -133,7 +143,8 @@ namespace CheckersBrawl.EditorTools
                     port.Set(port.phase==0,false);
                     relay.ports[i] = port;
                 }
-                if (signal.hand == null || signal.iris == null ||
+                if (signal.hand == null || signal.iris == null || signal.core == null || signal.cage == null ||
+                    signal.reader == null || signal.armature == null ||
                     decks != Read<LevelDefinition>(LevelPath).Data.terrain.islands.Count)
                     throw new InvalidOperationException("[Switchyard] 图纸与模型上的可站面、时钟不一致");
                 PrefabUtility.SaveAsPrefabAsset(root, Prefab, out bool saved);

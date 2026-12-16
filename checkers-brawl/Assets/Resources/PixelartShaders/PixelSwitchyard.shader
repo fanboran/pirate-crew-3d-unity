@@ -47,7 +47,10 @@ Shader "CheckersBrawl/PixelSwitchyard"
             if (_Housing > .5)
             {
                 float2 eye = UNITY_MATRIX_V[2].xz;
-                clip(dot(eye, float2(.7071068,.7071068)) + .08);
+                float side = dot(eye, float2(-.7071068,.7071068));
+                if (_Housing < 1.5) clip(dot(eye, float2(.7071068,.7071068)) + .08);
+                else if (_Housing < 2.5) clip(side+.22);
+                else clip(.22-side);
             }
         }
         ENDHLSL
@@ -69,12 +72,12 @@ Shader "CheckersBrawl/PixelSwitchyard"
             // 与 machining.py 同序。盘面保留大块绿黑空白，明度最顶两档只给焊点和信号头。
             static const float3 Inks[26] = {
                 float3(3,13,9), float3(27,49,39), float3(69,118,93), float3(44,83,64),
-                float3(31,69,51), float3(222,255,232), float3(135,243,184), float3(230,169,79),
+                float3(24,56,43), float3(222,255,232), float3(135,243,184), float3(230,169,79),
                 float3(145,77,47), float3(107,104,175), float3(39,156,94), float3(52,248,147),
                 float3(184,241,84), float3(234,255,222), float3(255,200,74), float3(57,222,205),
                 float3(246,107,46), float3(56,255,126), float3(148,255,193), float3(7,45,24),
                 float3(10,27,31), float3(11,41,35), float3(102,252,165), float3(106,180,137),
-                float3(16,70,59), float3(255,250,164)
+                float3(16,70,59), float3(108,255,163)
             };
             half4 ReadSignal(OutData i) : SV_Target
             {
@@ -100,7 +103,18 @@ Shader "CheckersBrawl/PixelSwitchyard"
                 else if (slot==17u || slot==18u)
                 {
                     float p = frac((i.signalUV.y-t*_SignalSpeed)*.27);
-                    rgb = p < .10 ? Inks[13]/255. : rgb*(p<.36 ? 1.0 : .85);
+                    rgb = p < .115 ? Inks[13]/255. : rgb*(p<.38 ? 1.0 : .73);
+                }
+                else if (slot==25u)
+                {
+                    float pulse = step(.68,frac(ws.y*.72-t*.75));
+                    rgb = lerp(rgb,Inks[13]/255.,pulse*.65);
+                }
+                else if (slot==10u || slot==11u)
+                {
+                    float flow=sin(floor(ws.y*7.)*.45 + dot(ws.xz,float2(.52,.17)) - t*3.);
+                    rgb *= .92 + .08*flow;
+                    if(flow>.84) rgb=lerp(rgb,Inks[18]/255.,.5);
                 }
                 else if (slot==19u)
                 {

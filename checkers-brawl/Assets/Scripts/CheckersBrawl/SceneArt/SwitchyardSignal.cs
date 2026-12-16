@@ -9,6 +9,7 @@ namespace CheckersBrawl.SceneArt
     {
         public Transform iris;
         public Transform hand;
+        public Transform core, cage, reader, armature;
         public Renderer[] offMapDetails;
 
         static readonly int Outline = Shader.PropertyToID("_CyberOutlineTint");
@@ -26,16 +27,41 @@ namespace CheckersBrawl.SceneArt
         LightShadows _shadows;
         float _strength;
         Vector4 _oldTint, _oldEcho;
-        Vector3 _eyeOrigin, _handOrigin;
-        Quaternion _handRotation;
+        Vector3 _eyeOrigin, _readerOrigin;
+        Pivot _hand, _cage, _chip, _wheel;
+
+        // FBX 的所有构件共享原点。按图纸中的轴心运动，不依赖再次导入后的枢轴烘焙设置。
+        readonly struct Pivot
+        {
+            readonly Transform _part;
+            readonly Vector3 _center, _offset;
+            readonly Quaternion _rotation;
+
+            public Pivot(Transform part,Vector3 center)
+            {
+                _part=part;
+                _center=center;
+                _offset=part.localPosition-center;
+                _rotation=part.localRotation;
+            }
+
+            public void Pose(Quaternion turn,float lift=0)
+            {
+                _part.localRotation = turn*_rotation;
+                _part.localPosition = _center + turn*_offset + Vector3.up*lift;
+            }
+        }
         static SwitchyardSignal _owner;
 
         void Start()
         {
             _battle = FindFirstObjectByType<BattleController>();
             _eyeOrigin = iris.localPosition;
-            _handOrigin = hand.localPosition;
-            _handRotation = hand.localRotation;
+            _readerOrigin=reader.localPosition;
+            _hand = new Pivot(hand,Dial);
+            _chip = new Pivot(core,Vector3.up*1.88f);
+            _cage = new Pivot(cage,Vector3.up*1.88f);
+            _wheel = new Pivot(armature,Right*34.65f+Vector3.up*.9f);
             // RuntimeSceneArt 先把整棵树放入小地图层；仅保留确实可落脚的岛与机柜。
             foreach (Renderer r in offMapDetails)
                 if (r != null) r.gameObject.layer = 0;
@@ -103,9 +129,13 @@ namespace CheckersBrawl.SceneArt
             }
             iris.localPosition = Vector3.Lerp(iris.localPosition, _eyeOrigin + Right * offset,
                 1 - Mathf.Exp(-Time.deltaTime * 4.8f));
-            Quaternion turn = Quaternion.AngleAxis(Mathf.Floor(t * 8) * 1.875f, Axis);
-            hand.localRotation = turn * _handRotation;
-            hand.localPosition = Dial + turn * (_handOrigin - Dial);
+            float beat=Mathf.Floor(t*16)*.0625f;
+            _hand.Pose(Quaternion.AngleAxis(Mathf.Floor(t*8)*1.875f,Axis));
+            float lift=Mathf.Sin(beat*2.4f);
+            _chip.Pose(Quaternion.Euler(22,beat*48,19),lift*.22f);
+            _cage.Pose(Quaternion.AngleAxis(-beat*21,Vector3.up),-lift*.14f);
+            _wheel.Pose(Quaternion.AngleAxis(beat*40,Axis));
+            reader.localPosition=_readerOrigin+Vector3.up*1.26f*Mathf.Sin(beat*2.35f);
         }
     }
 }

@@ -40,6 +40,21 @@ def mainframe():
             g.box(x,z-1.03,h-.91,.91,.12,3.08,FLUX,.04)
         g.curve([(s*6.34,26.7,3.68),(s*5.9,26.7,.10),(s*2.9,25.20,.18),(s*2.75,22.42,1.92)],
                 .23,JADE,10)
+        for tick in range(3):
+            k=3.8-1.28*tick
+            u=8.16+1.27*tick
+            g.box(s*u,26.22,k,1.12,1.48,k+1.47,WALL,.15,0,HULL)
+            g.box(s*u,26.22,k+.19,1.16,1.58,.39,FLUX,.13,0,MINT)
+            g.box(s*u,25.46,k-.43,.54,.12,.77,NICKEL,.03,0,TRACE)
+            for j in range(2):
+                g.tube([mount(s*3.64,.45,-.51-j*.27),(s*4.29,26+tick*.11,4.92-.21*j),
+                        (s*4.29,26,k-.39-j*.32),(s*u,26,k-.38-j*.32)],.087,STREAM,6)
+        for h in (6.03,2.00,.28):
+            g.box(s*5.25,26.78,h,1.94,2.15,.24,JADE,.16,0,HULL)
+    for i in range(12):
+        t=i*tau/12
+        p=2.94 if i%3==0 else 3.03
+        g.tube([mount(r*cos(t),-.28,r*sin(t)) for r in (p,3.37)],.069,FLUX,4)
     for w,h,c,y in [(2.01,3.39,TRACE,-.10),(1.82,3.27,MINT,-.16),(.86,1.98,INK,-.23)]:
         eye.face([mount(a,y,b) for a,b in rect(0,0,w,h,.32)],c)
     for x,y,l in [(-.47,.95,.51),(.19,.53,.23)]:

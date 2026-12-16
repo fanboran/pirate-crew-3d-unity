@@ -2,65 +2,95 @@
 from math import radians, hypot
 from machining import *
 from layout import BOARDS, GATES, START, inside
+from switchgear import mount_devices
 
 
 def print_bus(foil,b):
-    """沿长轴的双轨直通母线与从芯片触点扇出的折线。版图信号保留大片连续亮色。"""
+    """三根直通母线连接插座、分支与过孔。每个区印一种版式，不另加散点。"""
     y = b.h
     w,d = b.width*.5,b.depth*.5
-    for side in (-1,1):
+    a=radians(b.turn)*b.side
+    region = b.key[:-1]
+    spawn = region in {s[0] for s in START}
+    phase = .21*b.x-.18*b.z
+    def strip(points,z,width,color,offset=0,via=False):
+        pts=[b.xy(u,v) for u,v in points]
+        if not all(inside(p,b.outline(.14)) for p in pts):
+            return
+        foil.line(pts,y+z,width,color,phase+offset)
+        if via:
+            foil.box(*pts[-1],y+z+.006,.17,.17,0,FLUX,.025,a)
+            foil.box(*pts[-1],y+z+.012,.071,.071,0,JADE,.015,a)
+    # 互补的阴刻板缝把走线和两块平整的阻焊膜分开。
+    for s in (-1,1):
+        shift=.54 if region in ('Power','Write','Buffer','Eject') else .22
+        for edge in (1,-1):
+            strip([(s*u,s*v) for u,v in [(1.12*edge,d-.23),(1.12*edge,1.54),
+                   (1.42*edge,1.24),((w-.23)*edge,1.24)]],.021,.06,INK)
         for k in range(3):
-            v=(k-1)*.28
-            pts=[b.xy(side*u,side*z) for u,z in [
-                (.71,v),(w*.53,v),(w*.53+.37,v+.37),(w-.23,v+.37)]]
-            foil.line(pts,y+.026,.156 if k==1 else .090,STREAM if k!=1 else MINT,k*.45)
+            v=(k-1)*.186
+            turn=(1.08 if s<0 else 1.42)+v*.46
+            strip([(s*u,s*m) for u,m in [(.66,v),(turn,v),(turn+shift,v+shift),(w-.23,v+shift)]],
+                 .028,.11 if k!=1 else .075,STREAM if k!=1 else MINT,k*.12)
+        spread=3 if region in ('Cache','Power','Bus','Read') else 2
+        for j in range(spread):
+            x=.22+j*.19
+            reach=d-.39 if j==0 else d-.40-(j*.21)
+            f=.29 if s>0 else -.69
+            strip([(s*u,s*v) for u,v in [(x,.69),(x,1.10+j*.11),(x+f,1.1+j*.11+abs(f)),(x+f,reach)]],
+                  .031,.065,STREAM if j else TRACE,j*.11,True)
         for j in range(2):
-            x=.35+j*.31
-            chain=[(x,.75),(x,1.05),(x+.34,1.39),(x+.34,d-.52)]
-            pts=[b.xy(side*u,side*v) for u,v in chain]
-            if not all(inside(p,b.outline(.31)) for p in pts):
-                continue
-            foil.line(pts,y+.027,.094,STREAM if j else TRACE)
-            foil.box(*pts[-1],y+.034,.23,.23,0,MILK if j else MINT,.03,radians(b.turn)*b.side)
-    # 大面积的方焊盘，没有额外的格线贴花。
-    a = radians(b.turn)*b.side
-    foil.box(b.x,b.z,y+.042,1.94,1.94,0,MINT,.10,a)
-    foil.box(b.x,b.z,y+.054,1.67,1.67,0,WALL if b.key[:-1] in {s[0] for s in START} else TRACE,.04,a)
-    for u in (-.88,.88):
-        for v in (-.88,.88):
-            foil.box(*b.xy(u,v),y+.061,.22,.22,0,MILK,0,a)
-
-
-def cartridge(frame,foil,cover,b):
-    """高机柜让开从中心进入的两条切线，底座触地。"""
-    t = radians(b.turn)
-    r = 1.91 / hypot(b.x,b.z)
-    u = (abs(b.x)*cos(t)+b.z*sin(t))*r
-    v = (-abs(b.x)*sin(t)+b.z*cos(t))*r
-    angle=radians(b.turn)*b.side
-    x,z = b.xy(u,v)
-    y = b.h
-    height = 1.56 if b.key.startswith('Cache') else .97
-    radius = 1.17
-    assert all(inside(q,b.outline()) for q in rect(x,z,radius,radius,.18,angle)),b.key
-    cover.box(x,z,y+height,radius,radius,height,WALL,.13,angle,HULL)
-    frame.box(x,z,y+.18,1.37,1.37,.18,JADE,.17,angle,INK)
-    if height>1.4:
-        for h in [.42,.91]:
-            frame.box(x,z,y+h,1.27,1.27,.13,MINT,.13,angle)
-    frame.box(x,z,y+height-.06,1.30,1.30,.22,NICKEL,.12,angle,TRACE)
-    foil.box(x,z,y+height+.014,1.02,1.02,0,MINT,.10,angle)
-    foil.box(x,z,y+height+.027,.68,.68,0,MILK,.07,angle)
+            x=w-.65-.31*j
+            strip([(s*u,s*v) for u,v in [(1.31,-.18),(1.69,-.56),(x,-.56),(x,-1.02-j*.33)]],
+                  .041,.055,TRACE if j else STREAM,j*.15,True)
+    # 三种落点。内口有带方向的插脚，外圈出生点是连地金属片，退避卡是双镂空排针。
+    if region in ('Eject','Retry'):
+        for s in (-1,1):
+            for j in (-1,0,1):
+                foil.box(*b.xy(s*.61,j*.37),y+.054,.64,.25,0,FLUX if j==0 else TRACE,.035,a)
+        foil.box(b.x,b.z,y+.047,.48,1.58,0,NICKEL,.09,a)
+        foil.box(b.x,b.z,y+.054,.23,1.36,0,INK,.03,a)
+    elif region in ('Input','Output'):
+        foil.box(b.x,b.z,y+.049,1.76,1.76,0,INK,.11,a)
+        foil.box(b.x,b.z,y+.055,1.46,1.46,0,NICKEL,.09,a)
+        foil.box(b.x,b.z,y+.064,1.18,1.18,0,JADE,.09,a)
+        for s in (-1,1):
+            for i in range(4):
+                foil.box(*b.xy(s*.92,(i-1.5)*.26),y+.069,.44,.12,0,FLUX,.014,a)
+    else:
+        foil.box(b.x,b.z,y+.048,1.75,1.68,0,INK,.11,a)
+        foil.box(b.x,b.z,y+.055,1.62,1.56,0,NICKEL if spawn else MINT,.07,a)
+        foil.box(b.x,b.z,y+.062,1.51,1.43,0,WALL if spawn else DECK,.05,a)
+        for u in (-.79,.79):
+            for v in (-.74,.74):
+                foil.box(*b.xy(u,v),y+.073,.24,.19,0,FLUX,.03,a)
+        if not spawn:
+            for j in (-1,0,1):
+                foil.box(*b.xy(.29*j,0),y+.068,.17,.73 if j else 1.,0,STREAM,.02,a)
 
 
 def substrate(b,plate):
-    # 玻纤基板、浅绿铜层、内收的接地背板。站面边界就是可碰撞模型的外边，外面没有假唇。
-    ring=b.outline()
+    # 上面板、浅绿色陶瓷反边、悬空的阴槽、底座和小一圈的接地层全部采用实形。
     h=b.h
-    plate.slab(ring,h,.45,DECK,JADE)
-    plate.slab(b.outline(.06),h-.45,.13,NICKEL,MINT)
-    plate.slab(b.outline(.16),h-.58,.43,WALL,HULL)
-    plate.slab(b.outline(.31),h-1.01,.18,TRACE,JADE)
+    plate.slab(b.outline(.16),h,.27,DECK,HULL)
+    plate.slab(b.outline(.16),h-.27,.11,JADE,NICKEL)
+    plate.slab(b.outline(.23),h-.38,.09,INK,INK)
+    plate.slab(b.outline(),h-.47,.092,NICKEL,MINT)
+    plate.slab(b.outline(.03),h-.562,.52,WALL,HULL)
+    plate.slab(b.outline(.07),h-1.082,.093,NICKEL,JADE)
+    plate.slab(b.outline(.58),h-1.175,.32,JADE,INK)
+
+
+def corners(foil,b):
+    # 不是每个切角都发光：浅色端子成对卡住四角，实体板边仍然可辨。
+    a,bnd=b.outline(.16),b.outline(.25)
+    foil.trim(a,bnd,b.h+.009,INK)
+    for i,(p,q) in enumerate(zip(a,a[1:]+a[:1])):
+        if hypot(q[0]-p[0],q[1]-p[1])>2.2:
+            continue
+        pts = [p,q,bnd[(i+1)%len(a)],bnd[i]]
+        foil.face([(*j,b.h+.018) for j in pts],NICKEL)
+        foil.face([(*p,b.h-.27),(*q,b.h-.27),(*q,b.h),(*p,b.h)],JADE)
 
 
 def switch(b):
@@ -71,7 +101,7 @@ def switch(b):
     lock=Part('Lock_'+b.key)
     x,z,h=b.x,b.z,b.h
     substrate(b,plate)
-    lit.disc(x,z,h+.017,2.36,0,FLUX,24)
+    lit.disc(x,z,h+.017,2.30,0,FLUX,24)
     lit.disc(x,z,h+.033,2.04,0,TRACE,24)
     lit.disc(x,z,h+.049,1.80,0,JADE,24)
     angle=0 if b.key in ('GateN','GateS') else pi/2
@@ -104,19 +134,8 @@ def make_panels():
             continue
         deck=Part('Deck_'+b.key)
         parts.append(deck)
-        # 碰撞只挂最上层。下方凹槽轮廓属于同一块板，侧面和脚下都由真实网格阻挡。
         substrate(b,deck)
-        h=b.h
-        foil.trim(b.outline(),b.outline(.095),h+.010,NICKEL)
-        foil.trim(b.outline(.095),b.outline(.18),h+.015,INK)
+        corners(foil,b)
         print_bus(foil,b)
-        if b.key[:-1] in ('Cache','Bus','Read','Write','Power','Buffer'):
-            cartridge(frame,foil,cover,b)
-        elif b.key in ('Clock','Reset'):
-            for side in (-1,1):
-                u=b.x+side*1.55
-                v=b.z+(1.91 if b.z>0 else -1.91)
-                cover.box(u,v,h+.73,1.19,1.33,.73,NICKEL,.11,0,HULL)
-                frame.box(u,v,h+.49,1.24,1.38,.11,MINT,.13)
-                foil.box(u,v,h+.75,.82,.89,0,FLUX,.08)
+        mount_devices(b,cover,frame,foil)
     return parts
