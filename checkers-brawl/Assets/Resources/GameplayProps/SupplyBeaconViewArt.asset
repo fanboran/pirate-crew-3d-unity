@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e1d8397a93f24bc79a7b63de7a56df9b, type: 3}
   m_Name: SupplyBeaconViewArt
   m_EditorClassIdentifier:
-  cloudReady: {fileID: 4125338675838349844, guid: 219338281f8c5394f916929031f137ca, type: 3}
-  cloudTriggered: {fileID: 3419691492828240000, guid: 56015b82490ad124faa67a491a69f485, type: 3}
-  dataReady: {fileID: 3525215662083163197, guid: d859aa325de762842aaaca9c0f1285dd, type: 3}
-  dataTriggered: {fileID: 4736346255714972877, guid: 980770ff52747d548923d377f605975d, type: 3}
-  iceReady: {fileID: 8934687511158894337, guid: bcd94d66149db1f418b86ea317cb1397, type: 3}
-  iceTriggered: {fileID: 9022095867323394104, guid: efdd1f95345fcbb46ac4e40c81d7ef1e, type: 3}
+  cloudReady: {fileID: 4125338675838349844, guid: 193b2041f411519ba9323a362504656d, type: 3}
+  cloudTriggered: {fileID: 4125338675838349844, guid: 21614125650b5949843c133f942ffd34, type: 3}
+  dataReady: {fileID: 4125338675838349844, guid: ccef957140f05a22ada049173116eda3, type: 3}
+  dataTriggered: {fileID: 4125338675838349844, guid: 39fd2645c8e859d2ba322314bec1c248, type: 3}
+  iceReady: {fileID: 4125338675838349844, guid: 89bc32e6249450d6924deb8daf78e8b0, type: 3}
+  iceTriggered: {fileID: 4125338675838349844, guid: b0dfda05c1ad5256a773623a8d890443, type: 3}
   canopy: {fileID: 3967022115043128230, guid: eabc486debe5a6749a727ebb66dcc6f8, type: 3}
