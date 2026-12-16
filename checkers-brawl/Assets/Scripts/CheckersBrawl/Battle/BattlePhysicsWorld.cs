@@ -57,10 +57,12 @@ namespace CheckersBrawl.Battle
         public readonly Vector3 Normal;
         /// <summary>命中的障碍物 Id；地形/水面命中时为 int.MinValue。</summary>
         public readonly int ObstacleId;
+        /// <summary>原生地形碰撞器身份；非原生地形或无碰撞器时为 0。</summary>
+        public readonly int TerrainColliderId;
 
         public BallisticHit(
             BallisticHitKind kind, float timeFraction, Vector3 point, Vector3 surfacePoint,
-            Vector3 normal, int obstacleId = int.MinValue)
+            Vector3 normal, int obstacleId = int.MinValue, int terrainColliderId = 0)
         {
             Kind = kind;
             TimeFraction = timeFraction;
@@ -68,6 +70,7 @@ namespace CheckersBrawl.Battle
             SurfacePoint = surfacePoint;
             Normal = normal;
             ObstacleId = obstacleId;
+            TerrainColliderId = terrainColliderId;
         }
 
         public static BallisticHit None => new BallisticHit(

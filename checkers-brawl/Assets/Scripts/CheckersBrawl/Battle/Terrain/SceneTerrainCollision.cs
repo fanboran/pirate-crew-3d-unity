@@ -50,7 +50,8 @@ namespace CheckersBrawl.Battle.Terrain
             float t = Mathf.Clamp01(rh.distance / dist);
             Vector3 center = p0 + delta * t;
             Vector3 normal = rh.normal.sqrMagnitude > 1e-8f ? rh.normal : Vector3.up;
-            hit = new BallisticHit(KindOf(normal), t, center, rh.point, normal);
+            hit = new BallisticHit(KindOf(normal), t, center, rh.point, normal,
+                terrainColliderId: rh.colliderInstanceID);
             return true;
         }
 
@@ -69,7 +70,8 @@ namespace CheckersBrawl.Battle.Terrain
         {
             Vector3 normal = rh.normal.sqrMagnitude > 1e-8f ? rh.normal : Vector3.up;
             float t = maxDistance > 1e-6f ? Mathf.Clamp01(rh.distance / maxDistance) : 0f;
-            return new BallisticHit(KindOf(normal), t, rh.point, rh.point, normal);
+            return new BallisticHit(KindOf(normal), t, rh.point, rh.point, normal,
+                terrainColliderId: rh.colliderInstanceID);
         }
 
         static BallisticHitKind KindOf(Vector3 normal)

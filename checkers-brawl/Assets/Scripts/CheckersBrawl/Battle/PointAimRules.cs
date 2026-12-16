@@ -177,7 +177,7 @@ namespace CheckersBrawl.Battle
                     out BallisticHit hit);
                 if (error >= leastError) return false;
                 bool clearsTarget = error <= ClearTargetError;
-                // A sub-millimetre witness shift on the same contact is not a better arc.
+                // An equivalent first contact does not earn a new arc for a sub-millimetre score change.
                 // An actual arrival inside the acceptance window, or a distinct first hit, still wins.
                 if (!clearsTarget && leastError - error <= FirstContactTieDistance && SameFirstContact(bestHit, hit))
                     return false;
@@ -218,10 +218,24 @@ namespace CheckersBrawl.Battle
             return preferred != 0;
         }
 
-        static bool SameFirstContact(BallisticHit a, BallisticHit b) =>
-            a.Kind == b.Kind && a.ObstacleId == b.ObstacleId
-            && (a.SurfacePoint - b.SurfacePoint).sqrMagnitude <= FirstContactTieDistance * FirstContactTieDistance
-            && (a.Normal - b.Normal).sqrMagnitude <= 1e-6f;
+        static bool SameFirstContact(BallisticHit a, BallisticHit b)
+        {
+            if (a.Kind != b.Kind || a.ObstacleId != b.ObstacleId || a.TerrainColliderId != b.TerrainColliderId
+                || (a.Normal - b.Normal).sqrMagnitude > 1e-6f)
+                return false;
+
+            const float tieSquared = FirstContactTieDistance * FirstContactTieDistance;
+            Vector3 witnessDelta = a.SurfacePoint - b.SurfacePoint;
+            if (witnessDelta.sqrMagnitude <= tieSquared) return true;
+            if (a.Kind != BallisticHitKind.Floor || a.TerrainColliderId == 0
+                || (a.Point - b.Point).sqrMagnitude > tieSquared)
+                return false;
+
+            // A box sweeping one plane can return different corners of the same contact patch.
+            // Compare the swept center and normal projections, not the witnesses' lateral separation.
+            return Mathf.Abs(Vector3.Dot(witnessDelta, a.Normal)) <= FirstContactTieDistance
+                && Mathf.Abs(Vector3.Dot(witnessDelta, b.Normal)) <= FirstContactTieDistance;
+        }
 
         static float ThrowError(BattlePhysicsWorld world, Vector3 origin, Vector3 velocity, Vector3 target,
             Vector3 half, int crew, float gravity, Vector3 desiredNormal, Vector3[] samples, out BallisticHit hit)

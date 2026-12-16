@@ -109,7 +109,12 @@ namespace CheckersBrawl.Battle.Tests
             var aim = new PointAimSurface(point, Vector3.up);
             var half = Vector3.one * .5f;
             var world = new BattlePhysicsWorld();
-            world.Configure(new FloorWitness(point, miss, witnessImprovement, differentPoint), -1f, 80f, 80f);
+            world.Configure(new FloorWitness((high, hit) =>
+            {
+                float error = high ? miss - witnessImprovement : miss;
+                var direction = high && differentPoint ? Vector3.right : Vector3.forward;
+                return new BallisticHit(hit.Kind, hit.TimeFraction, hit.Point, point + direction * error, hit.Normal);
+            }), -1f, 80f, 80f);
 
             Vector3 expected = PointAimRules.VelocityAtTime(point + Vector3.up * half.y - origin, G, expectedFlightTime);
             Vector3 selected = PointAimRules.SelectThrow(world, origin, aim, half, 0, Max, G, _arc,
@@ -120,19 +125,43 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(Vector3.Distance(selected, expected), Is.LessThan(.002f));
         }
 
+        [TestCase(17, 0f, 0f, .41f)]
+        [TestCase(19, 0f, 0f, .77f)]
+        [TestCase(17, .002f, 0f, .77f)]
+        [TestCase(17, 0f, .002f, .77f)]
+        public void SameNativeFloorDoesNotChangeArcWhenPhysicsReportsAnotherCorner(
+            int highCollider, float highPlaneOffset, float highCentreOffset, float expectedTime)
+        {
+            // Real R63 inputs/witnesses: the reported points are on different corners
+            // of one swept body on one flat bank, not two different landing positions.
+            var origin = new Vector3(48.8384666f, 6.252f, 24.0905342f);
+            var target = new Vector3(43.8887138f, 5f, 29.0402832f);
+            var half = Vector3.one * .5f;
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FloorWitness((high, hit) =>
+            {
+                var corner = high ? new Vector3(43.896946f, 5f + highPlaneOffset, 29.4719658f)
+                    : new Vector3(43.45697f, 5f, 29.03199f);
+                Vector3 centre = hit.Point + (high ? Vector3.right * highCentreOffset : Vector3.zero);
+                return new BallisticHit(hit.Kind, hit.TimeFraction, centre, corner, hit.Normal,
+                    terrainColliderId: high ? highCollider : 17);
+            }), -1f, 80f, 80f);
+
+            Vector3 expected = PointAimRules.VelocityAtTime(target + half.y * Vector3.up - origin, G, expectedTime);
+            Vector3 chosen = PointAimRules.SelectThrow(world, origin, new PointAimSurface(target, Vector3.up),
+                half, 0, Max, G, _arc, out _, out bool clamped);
+            Assert.IsFalse(clamped);
+            Assert.That(Vector3.Distance(chosen, expected), Is.LessThan(.002f));
+        }
+
         sealed class FloorWitness : ITerrainCollision
         {
             readonly FlatPlaneTerrain _floor = new(5f);
-            readonly Vector3 _aim;
-            readonly float _miss, _improvement;
-            readonly bool _differentPoint;
+            readonly System.Func<bool, BallisticHit, BallisticHit> _reportContact;
 
-            public FloorWitness(Vector3 aim, float miss, float improvement, bool differentPoint)
+            public FloorWitness(System.Func<bool, BallisticHit, BallisticHit> reportContact)
             {
-                _aim = aim;
-                _miss = miss;
-                _improvement = improvement;
-                _differentPoint = differentPoint;
+                _reportContact = reportContact;
             }
 
             public float MaxHeight => _floor.MaxHeight;
@@ -146,9 +175,7 @@ namespace CheckersBrawl.Battle.Tests
                 if (!_floor.BoxCast(p0, p1, half, out hit)) return false;
                 float step = Mathf.Abs(p1.x - p0.x);
                 bool highAlternative = step > .235f && step < .275f; // the .77s arc
-                float miss = highAlternative ? _miss - _improvement : _miss;
-                var direction = highAlternative && _differentPoint ? Vector3.right : Vector3.forward;
-                hit = new BallisticHit(hit.Kind, hit.TimeFraction, hit.Point, _aim + direction * miss, hit.Normal);
+                hit = _reportContact(highAlternative, hit);
                 return true;
             }
         }
