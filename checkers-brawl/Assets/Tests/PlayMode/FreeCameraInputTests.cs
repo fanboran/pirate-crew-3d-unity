@@ -285,10 +285,54 @@ namespace CheckersBrawl.Tests
                 Assert.Ignore("本用例验证小地图宽画幅。狭长窗口、其他关允许采用局部对位。");
             CrewBase red = _battle.GetTeam(0).FirstAlive();
             Assert.IsNotNull(red);
+            Vector3 focus = _driver.GoalPosition;
             Assert.That(_interaction.SelectUnit(red), Is.True);
             yield return new WaitForSecondsRealtime(.2f);
 
-            Vector3 focus = _driver.GoalPosition;
+            AssertOpeningPawnsAreVisible();
+            Assert.That(_driver.GoalPosition, Is.EqualTo(focus), "普通点选保留对阵镜头");
+            Assert.That(_driver.OverviewActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_CaptureResizeAndLocalHitKeepBothTeams()
+        {
+            if (_battle.LevelNumber != 1 || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("切换取证 RT 的测试需要图形设备及正式云端漫步。");
+            Camera camera = Camera.main;
+            var previous = camera.targetTexture;
+            var small = RenderTexture.GetTemporary(640, 480, 24);
+            var large = RenderTexture.GetTemporary(1280, 720, 24);
+            try
+            {
+                camera.targetTexture = small;
+                yield return new WaitForSecondsRealtime(.32f);
+                AssertOpeningPawnsAreVisible();
+                float priorHeight = camera.orthographicSize * 2f;
+                camera.targetTexture = large;
+                yield return null;
+                yield return null;
+                Assert.That(camera.orthographicSize * 2f, Is.EqualTo(priorHeight).Within(1.1f),
+                    "同一局换输出尺寸不得先跳成远景或推成特写");
+                yield return new WaitForSecondsRealtime(.20f);
+
+                CrewBase red = _battle.GetTeam(0).FirstAlive();
+                Assert.That(red.SubtractHealth(11f), Is.False);
+                // 不触发玩家投掷。已经看得清的近处受击不能把蓝方挤出对阵镜头。
+                yield return new WaitForSecondsRealtime(.20f);
+                AssertOpeningPawnsAreVisible();
+                Assert.That(_driver.OverviewActive, Is.False);
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                RenderTexture.ReleaseTemporary(small);
+                RenderTexture.ReleaseTemporary(large);
+            }
+        }
+
+        void AssertOpeningPawnsAreVisible()
+        {
             int redVisible = 0;
             int blueVisible = 0;
             foreach (CrewBase pawn in _battle.AllCrews)
@@ -306,8 +350,6 @@ namespace CheckersBrawl.Tests
             }
             Assert.That(redVisible, Is.GreaterThan(0));
             Assert.That(blueVisible, Is.GreaterThan(0));
-            Assert.That(_driver.GoalPosition, Is.EqualTo(focus), "普通点选保留对阵镜头");
-            Assert.That(_driver.OverviewActive, Is.False);
         }
 
         [UnityTest]

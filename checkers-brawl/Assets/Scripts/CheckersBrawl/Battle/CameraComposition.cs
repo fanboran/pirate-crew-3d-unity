@@ -1,3 +1,4 @@
+using CheckersBrawl.Rendering.Pixelart;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -48,7 +49,16 @@ namespace CheckersBrawl.Battle
         }
 
         // 首镜比单目标的保守安全区略宽，但避开 HUD 中轴和两侧底栏。
-        public static readonly Rect OpeningSafeArea = Rect.MinMaxRect(.11f, .19f, .89f, .74f);
+        public static readonly Rect OpeningSafeArea = Rect.MinMaxRect(.11f, .18f, .89f, .73f);
+        public const float OpeningHeightLimit =
+            PixelScaleContract.ReferenceVisibleMeters * CameraFraming.DefaultOrthoScaleMultiplier * 1.24f;
+
+        public static float TransferOpticalScale(float currentScale, float previousArtMeters, float nextArtMeters)
+        {
+            return previousArtMeters > .01f && nextArtMeters > .01f
+                ? Mathf.Max(1f, currentScale * previousArtMeters / nextArtMeters)
+                : currentScale;
+        }
 
         /// <summary>单位的视平面包围盒。含脚、头、头顶状态条，而不是只算单位世界坐标。</summary>
         public struct OpeningBounds
@@ -83,7 +93,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>只容许小幅拓宽普通镜头。放不下便拒绝整组解，交给局部构图，而不是越拉越远。</summary>
         public static bool TryOpeningFrame(Vector3 lead, in OpeningBounds group, Vector3 right, Vector3 up,
-            Vector2 normalVisible, float maxScale, out Vector3 focus, out float scale)
+            Vector2 normalVisible, float maxVisibleHeight, out Vector3 focus, out float scale)
         {
             focus = lead;
             scale = 1f;
@@ -96,7 +106,7 @@ namespace CheckersBrawl.Battle
             Vector2 span = group.Max - group.Min;
             float need = Mathf.Max(span.x / ((safe.width - 2f * guard) * normalVisible.x),
                                    span.y / ((safe.height - 2f * guard) * normalVisible.y));
-            if (need > maxScale)
+            if (need * normalVisible.y > Mathf.Max(normalVisible.y, maxVisibleHeight))
                 return false;
             scale = Mathf.Max(1f, need);
             var visible = normalVisible * scale;

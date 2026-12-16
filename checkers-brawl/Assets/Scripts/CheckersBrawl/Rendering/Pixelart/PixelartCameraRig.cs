@@ -130,7 +130,10 @@ namespace CheckersBrawl.Rendering.Pixelart
                 return;
             _orthoScaleMultiplier = clamped;
             if (RenderHeight > 0)
+            {
+                ApplyOrthographicSpan();
                 PushSizeGlobals();
+            }
         }
 
         /// <summary>当前画布对应的可见高度（米）= 画布高 × <see cref="PixelScaleContract.ArtPixelMeters"/>。
@@ -280,11 +283,16 @@ namespace CheckersBrawl.Rendering.Pixelart
             // 没有第二条改正交可见范围的路径（运行时/出图的"放大"都是画面层裁切放大）。
             // 【RenderHeight>0 守卫】尺寸算不出来时推导会得出 0 正交、视锥退化，
             // 引擎鼠标探测逐帧报 "Screen position out of view frustum"。
-            if (deriveOrthographicSize && RenderHeight > 0)
-                _screenCamera.orthographicSize = VisibleMeters * 0.5f * _orthoScaleMultiplier;
+            ApplyOrthographicSpan();
 
             LogScaleMapping();
             PushLightGlobals();
+        }
+
+        void ApplyOrthographicSpan()
+        {
+            if (deriveOrthographicSize && RenderHeight > 0 && _screenCamera != null)
+                _screenCamera.orthographicSize = VisibleMeters * .5f * _orthoScaleMultiplier;
         }
 
         /// <summary>

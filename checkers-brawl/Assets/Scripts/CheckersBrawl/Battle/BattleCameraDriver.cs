@@ -228,6 +228,8 @@ namespace CheckersBrawl.Battle
         bool _overviewMode;
         bool _autoOverviewApplied;
         bool _wholeOpeningVisible;
+        CrewBase _openingLead;
+        Vector2 _openingViewport;
         float _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
         float _manualOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
         float _overviewMultiplier = CameraFraming.DefaultOrthoScaleMultiplier;
@@ -465,6 +467,7 @@ namespace CheckersBrawl.Battle
             {
                 _filmTime += unscaledDt;
                 AdvanceFollowState(unscaledDt, Time.deltaTime);
+                RefreshOpeningViewport();
             }
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
@@ -670,6 +673,8 @@ namespace CheckersBrawl.Battle
         void ClearOpeningFrame()
         {
             _wholeOpeningVisible = false;
+            _openingLead = null;
+            _openingViewport = Vector2.zero;
             _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
         }
 
@@ -691,6 +696,9 @@ namespace CheckersBrawl.Battle
                 // 命中后看短距离的实际击退，但越界/入水只看退场地点，不跟着尸体钻到地底。
                 if (_impactCrew != null && _impactCrew.Alive)
                     subject += Vector3.ClampMagnitude(_impactCrew.PhysicsCenter - subject, 2.4f);
+                if (_wholeOpeningVisible && _impact.Priority < CameraComposition.Impact.Exit &&
+                    IsSafeOnScreen(subject, _goalPosition))
+                    return _goalPosition; // 已看得清的局部碰撞不必为了冲击推掉另一队。
                 return ComposeShot(subject, _impact.Context, CameraComposition.EstablishingAnchor);
             }
 
@@ -1035,8 +1043,8 @@ namespace CheckersBrawl.Battle
                 return CameraFraming.OverviewScaleFallback;
             float normalView = _ownership.IsManual ? _manualOrtho : _openingOrtho;
             // 高像素放大档的开场可比平常略宽；点「远景」仍应拉远，不能反向推近。
-            return Mathf.Min(CameraFraming.OverviewScaleMax, Mathf.Max(normalView * 1.10f,
-                CameraFraming.ComputeOverviewScale(plan.WorldWidth, plan.WorldDepth)));
+            return Mathf.Max(normalView * 1.10f,
+                CameraFraming.ComputeOverviewScale(plan.WorldWidth, plan.WorldDepth));
         }
 
         void OnTurnEnded(int teamNumber)
@@ -1058,6 +1066,52 @@ namespace CheckersBrawl.Battle
                 return;
 
             ClearOpeningFrame();
+            _openingLead = lead;
+            _openingViewport = OpeningViewport();
+            FrameOpeningLineup(lead, _openingViewport);
+
+            if (payload.TeamNumber == 1 && _filmTime == 0f)
+            {
+                _cleanPosition = _goalPosition;
+                _cleanInitialized = true;
+                _overviewMultiplier = _openingOrtho;
+                if (pixelRig != null)
+                    pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
+            }
+        }
+
+        // 分辨率不参与场景大小判定。换窗口/画质档/取证 RT 后，
+        // 先延续已可见的世界幅面，再用新的视口形状算目标，让缓动接手。
+        void RefreshOpeningViewport()
+        {
+            if (_openingLead == null || !_openingLead.Alive || !CanDirectShot)
+                return;
+            Vector2 measured = OpeningViewport();
+            if ((measured - _openingViewport).sqrMagnitude < .0001f)
+                return;
+            if (_wholeOpeningVisible)
+            {
+                _overviewMultiplier = CameraComposition.TransferOpticalScale(
+                    _overviewMultiplier, _openingViewport.x, measured.x);
+                if (pixelRig != null)
+                    pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
+            }
+            _openingViewport = measured;
+            FrameOpeningLineup(_openingLead, measured);
+        }
+
+        Vector2 OpeningViewport()
+        {
+            return new Vector2(
+                pixelRig != null && pixelRig.VisibleMeters > .01f
+                    ? pixelRig.VisibleMeters : PixelScaleContract.ReferenceVisibleMeters,
+                mainCamera != null ? mainCamera.aspect : 16f / 9f);
+        }
+
+        void FrameOpeningLineup(CrewBase lead, Vector2 viewport)
+        {
+            _wholeOpeningVisible = false;
+            _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
             Quaternion rotation = ShotBasis();
             Vector3 right = rotation * Vector3.right;
             Vector3 up = rotation * Vector3.up;
@@ -1085,22 +1139,12 @@ namespace CheckersBrawl.Battle
                 }
             }
 
-            float artHeight = pixelRig != null && pixelRig.VisibleMeters > .01f
-                ? pixelRig.VisibleMeters
-                : PixelScaleContract.ReferenceVisibleMeters;
-            float height = artHeight * CameraFraming.DefaultOrthoScaleMultiplier;
-            float aspect = mainCamera != null ? mainCamera.aspect : 16f / 9f;
-            float normalZoom = Mathf.Max(1f, PixelartZoom.Current);
-            var visible = new Vector2(height * aspect, height) / normalZoom;
-            // 1080p 基准约 28 米，与当前屏幕像素档无关；从来不升到「远景」的 36–51 米。
-            float maxFullHeight = PixelScaleContract.ReferenceVisibleMeters *
-                CameraFraming.DefaultOrthoScaleMultiplier * 1.24f;
-            float maxOpeningOrtho = CameraFraming.OverviewScaleMax / 1.10f;
-            float ceiling = pixelRig != null ? Mathf.Max(1f, Mathf.Min(
-                maxFullHeight / height, maxOpeningOrtho / CameraFraming.DefaultOrthoScaleMultiplier)) : 1f;
-
+            float height = viewport.x * CameraFraming.DefaultOrthoScaleMultiplier;
+            var visible = new Vector2(height * viewport.y, height) / Mathf.Max(1f, PixelartZoom.Current);
+            // 上限是世界米，不是材质像素档的倍率：同样的对阵在 480p/720p/1080p 应能入画。
+            float openingHeightLimit = pixelRig != null ? CameraComposition.OpeningHeightLimit : visible.y;
             if (nearestOpposition != null && CameraComposition.TryOpeningFrame(
-                lead.PhysicsCenter, group, right, up, visible, ceiling, out var focus, out float scale))
+                lead.PhysicsCenter, group, right, up, visible, openingHeightLimit, out var focus, out float scale))
             {
                 _wholeOpeningVisible = true;
                 _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier * scale;
@@ -1114,20 +1158,11 @@ namespace CheckersBrawl.Battle
                 if (nearestOpposition != null)
                     pair.AddPawn(nearestOpposition.PhysicsCenter, nearestOpposition.WorldHalfExtents, right, up);
                 _goalPosition = nearestOpposition != null && CameraComposition.TryOpeningFrame(
-                    lead.PhysicsCenter, pair, right, up, visible, 1f, out focus, out _)
+                    lead.PhysicsCenter, pair, right, up, visible, visible.y, out focus, out _)
                     ? focus
                     : CameraComposition.Frame(lead.PhysicsCenter,
                         nearestAlly != null ? nearestAlly.PhysicsCenter : (Vector3?)null,
                         right, up, visible, CameraComposition.EstablishingAnchor);
-            }
-
-            if (payload.TeamNumber == 1 && _filmTime == 0f)
-            {
-                _cleanPosition = _goalPosition;
-                _cleanInitialized = true;
-                _overviewMultiplier = _openingOrtho;
-                if (pixelRig != null)
-                    pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
             }
         }
 
