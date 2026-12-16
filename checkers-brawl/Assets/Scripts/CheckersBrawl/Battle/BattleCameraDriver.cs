@@ -20,12 +20,12 @@ namespace CheckersBrawl.Battle
     ///
     /// 【模式表（相机行为契约 #1）】由 <see cref="BattleInteractionController.State"/> 拉模型分派：
     ///   FreeCamera → **FreeOrbit**（拖拽绕当前焦点转方位；W/S/A/D 或方向键沿 yaw 平移；
-    ///     滚轮连续缩放；焦点默认开局场地中心，仅由血条方块 / 「居中」按钮的显式请求平滑引导）；
+    ///     滚轮连续缩放；自动摄影引导双方首回合，手动移动/变焦后由玩家持有，显式居中可恢复）；
     ///   SelectedIdle → **Orbit**（拖拽转方位 + 键盘平移 + 滚轮缩放，与自由镜头同手感；
-    ///     焦点不再锁定选中单位——点选只标记不迁镜）；
+    ///     不锁定选中单位；自动摄影只在它落进遮挡区或画外时校正）；
     ///   OperationActive → **OpLock**（焦点锁定选中单位附近、取景档冻结；右键拖拽可转
     ///     方位——瞄准时观察地形与落点）；
-    ///   Executing → **Follow**（既有跟随状态机：弹体/被抛角色/命中停留/回焦）。
+    ///   Executing → **Follow**（自动跟拍棋子与弹体、连击与离场；主动拖动或滚轮随时接管）。
     ///
     /// 【三件套分工】<see cref="CameraFraming"/>（纯数学）→ <see cref="BattleInputReader"/>（唯一输入
     /// 采样，经交互控制器转手）→ 本类（唯一写入者）。**除本类外任何系统不得写主相机的
@@ -120,10 +120,6 @@ namespace CheckersBrawl.Battle
         [Tooltip("从落点缓动回焦点进入 ReturnToFocus 态的时长（秒）。")]
         [SerializeField] float followReturnSeconds = 0.35f;
 
-        [Header("落水/死亡（提案/待定）")]
-        [Tooltip("落水时相机焦点下压位移（世界单位）。")]
-        [SerializeField] float drownDipWorldUnits = CameraFeelRules.DrownDipWorldUnits;
-
         /// <summary>键盘平移的场地外扩余量（米）：焦点可越过场地边缘这么多，仍能观察外圈。</summary>
         const float ArenaPanMarginMeters = 10f;
 
@@ -173,17 +169,21 @@ namespace CheckersBrawl.Battle
         Transform _followTarget;
         CrewBase _followCrew;
         WeaponProjectile _followProjectile;
+        Vector3 _flightOrigin;
         Vector3 _followLastPosition;
-        Vector3 _returnGoal;
+        Vector3 _flightVelocity;
         float _followStateElapsed;
 
-        // ---- 落水/死亡定焦 ----
-        float _deathHoldUntilUnscaled;
-        Vector3 _deathHoldPosition;
-        float _dipElapsed;
-        float _dipDuration;
-        float _dipAmount;
-        bool _dipActive;
+        // ---- 摄影所有权与连续事件的一段构图 ----
+        CameraComposition.Ownership _ownership;
+        CameraComposition.ImpactBeat _impact;
+        CrewBase _impactCrew;
+        float _filmTime;
+
+        bool CanDirectShot => !_ownership.IsManual && !_captureFocusLocked && !_captureOrthoLocked && !BattlePause.IsPaused;
+
+        /// <summary>玩家是否接管镜头；同场战斗内不会被后续自动分镜抢走。</summary>
+        public bool IsManualCamera => _ownership.IsManual;
 
         /// <summary>本帧实际落到主相机上的取景（守卫测试用它逐帧比对相机实况）。</summary>
         public CameraFrame LastFrame { get; private set; }
@@ -395,6 +395,8 @@ namespace CheckersBrawl.Battle
             EventBus.Subscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
             EventBus.Subscribe(BattleEvents.OperationChanged, OnOperationChanged);
             EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
+            EventBus.Subscribe(BattleEvents.TurnStarted, OnTurnStarted);
+            EventBus.Subscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Subscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -411,6 +413,8 @@ namespace CheckersBrawl.Battle
             EventBus.Unsubscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
             EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
             EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
+            EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
+            EventBus.Unsubscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Unsubscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnProjectileDetonated);
             EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
@@ -426,53 +430,52 @@ namespace CheckersBrawl.Battle
         {
             float unscaledDt = Time.unscaledDeltaTime;
 
-            AdvanceFollowState(unscaledDt);
             AdvancePushIn(unscaledDt);
             AdvanceHitStop(unscaledDt);
-            AdvanceDip(unscaledDt);
 
-            // ---- 按交互状态分派相机模式（拉模型：所有 Update 已跑完，无帧序竞态）----
             BattleIntentFrame intent = interaction != null ? interaction.LastIntent : default;
-            InteractionState state = interaction != null
-                ? interaction.State
-                : InteractionState.FreeCamera;
-
-            // 暂停中冻结相机输入（交互操作契约 E2）：保持位姿，恢复后继续。
-            bool cameraInputAllowed = !BattlePause.IsPaused;
-            if (cameraInputAllowed && InteractionRules.CameraAcceptsOrbit(state))
-                ApplyOrbitInput(intent, unscaledDt);
-            // 取景档输入不设入口：恒定一档（禁多镜头距离裁决），Tab 无相机职责
-            //（docs/设计/操作与交互.md §恒定取景）；操作中的"取景冻结"由恒定一档天然成立。
-            // Executing：跟随态，不接受任何相机输入。操作中：焦点锁定选中单位附近，
-            // 右键拖拽可转方位（瞄准观察；取景档保持冻结）。
-
-            // ---- 自由镜头输入：键盘平移 + 中键拖动 + 滚轮缩放（状态纯函数在 InteractionRules）----
-            if (cameraInputAllowed && InteractionRules.CameraPanAllowed(state))
+            InteractionState state = interaction != null ? interaction.State : InteractionState.FreeCamera;
+            bool cameraInputAllowed = !BattlePause.IsPaused && !_captureFocusLocked && !_captureOrthoLocked;
+            if (cameraInputAllowed)
             {
-                ApplyPanInput(intent, Time.deltaTime);
-                ApplyMiddlePanInput(intent);
+                bool allowOrbit = InteractionRules.CameraAcceptsOrbit(state) || intent.OrbitDragHeld;
+                bool allowPan = InteractionRules.CameraPanAllowed(state);
+                bool allowDrag = allowPan || intent.MiddleDragHeld;
+                bool allowZoom = InteractionRules.CameraZoomAllowed(state) || Mathf.Abs(intent.ZoomDelta) > .01f;
+                bool restrictWasd = interaction != null && interaction.ConsumesWasdForOperation;
+                float h = restrictWasd ? intent.ArrowPanHorizontal : intent.PanHorizontal;
+                float v = restrictWasd ? intent.ArrowPanVertical : intent.PanVertical;
+                bool moved = CameraComposition.HasManualMotion(allowPan, h, v, intent);
+                if (moved)
+                    TakeManualControl();
+                if (allowOrbit)
+                    ApplyOrbitInput(intent, unscaledDt);
+                if (allowPan)
+                    ApplyPanInput(new Vector2(h, v), Time.deltaTime);
+                if (allowDrag)
+                    ApplyMiddlePanInput(intent);
+                if (allowZoom)
+                    ApplyZoomInput(intent);
             }
-            if (cameraInputAllowed && InteractionRules.CameraZoomAllowed(state))
-                ApplyZoomInput(intent);
 
-            // ---- 解析焦点目标（跟随态覆盖；其余用 _goalPosition）----
-            // 出图圆心锁定期间不解析：LateUpdate 每帧仍会把 _goalPosition 解析成
-            //「跟随弹体 > 落水定焦窗口 > _goalPosition」，而 360° 旋转出图要的是始终盯着给定世界点。
-            _goalPosition = _captureFocusLocked ? _captureFocus : ResolveGoalPosition();
+            if (!BattlePause.IsPaused)
+            {
+                _filmTime += unscaledDt;
+                AdvanceFollowState(unscaledDt, Time.deltaTime);
+            }
 
-            // ---- 平滑 ----
-            float focusScale = _followState == CameraFollowState.FollowProjectile
-                ? CameraFeelRules.ProjectileFollowFocusScale
-                : 1f;
-            float t = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * focusScale, Time.deltaTime);
+            Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
+            float followRate = _followState == CameraFollowState.FollowProjectile ? 2.2f :
+                (_impact.IsActive(_filmTime) ? 1.65f : 1f);
+            float focusAlpha = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * followRate, Time.deltaTime);
             if (!_cleanInitialized)
             {
-                _cleanPosition = _goalPosition;
+                _cleanPosition = wanted;
                 _cleanInitialized = true;
             }
             else
             {
-                _cleanPosition = Vector3.Lerp(_cleanPosition, _goalPosition, t);
+                _cleanPosition = Vector3.Lerp(_cleanPosition, wanted, focusAlpha);
             }
 
             SmoothManualCamera(Time.deltaTime);
@@ -491,22 +494,16 @@ namespace CheckersBrawl.Battle
             _shakeElapsed += unscaledDt;
             _shakeJustStarted = false;
 
-            float dipOffset = _dipActive
-                ? CameraFeelRules.DrownDipOffset(_dipElapsed, _dipDuration, _dipAmount)
-                : 0f;
-
-            // ---- 组装本帧取景 ----
-            Vector3 appliedFocus = ResolveAppliedFocus();
+            // ---- 组装本帧取景：所有自动分镜都通过干净焦点平滑，不直绑飞行物 ----
             Vector3 basePosition = CameraFraming.ComputePosition(
-                appliedFocus, _yaw, _pitch,
+                _cleanPosition, _yaw, _pitch,
                 _captureFocusLocked ? _captureDistance : CameraFraming.BaseDistance);
 
             // 朝向 = 看向焦点（环绕重瞄 = 画面绕焦点转动）。
             Quaternion rotation = CameraFraming.ComputeRotationLooking(
-                (appliedFocus - basePosition).normalized, roll);
+                (_cleanPosition - basePosition).normalized, roll);
 
-            Vector3 position = basePosition + Vector3.up * dipOffset
-                + CameraFraming.PlaneOffsetToWorld(shake2D, rotation);
+            Vector3 position = basePosition + CameraFraming.PlaneOffsetToWorld(shake2D, rotation);
 
             if (!Mathf.Approximately(_orthoSize, _targetOrthoSize))
                 _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize,
@@ -589,16 +586,13 @@ namespace CheckersBrawl.Battle
         /// 键盘平移：沿当前 yaw 的地面 forward / right 推 <see cref="_goalPosition"/>（目标值，不直写位姿），
         /// 速度 = 基线 10 m/s × 当前缩放倍数（屏幕上的移动速度恒定）；焦点钳在场地外扩 10 米内。
         /// </summary>
-        void ApplyPanInput(in BattleIntentFrame intent, float deltaTime)
+        void ApplyPanInput(Vector2 direction, float deltaTime)
         {
-            bool restrictWasd = interaction != null && interaction.ConsumesWasdForOperation;
-            float h = restrictWasd ? intent.ArrowPanHorizontal : intent.PanHorizontal;
-            float v = restrictWasd ? intent.ArrowPanVertical : intent.PanVertical;
-            if (Mathf.Abs(h) < 0.01f && Mathf.Abs(v) < 0.01f)
+            if (Mathf.Abs(direction.x) < .01f && Mathf.Abs(direction.y) < .01f)
                 return;
 
             float speed = panMetersPerSecond * PixelartZoom.Current * _overviewMultiplier;
-            Vector3 delta = CameraFraming.PanDelta(new Vector2(h, v), _yaw, speed, deltaTime);
+            Vector3 delta = CameraFraming.PanDelta(direction, _yaw, speed, deltaTime);
             _goalPosition = ClampToArena(_goalPosition + delta);
         }
 
@@ -653,36 +647,82 @@ namespace CheckersBrawl.Battle
         // 焦点目标解析
         // ------------------------------------------------------------------
 
-        /// <summary>本帧的焦点目标：跟随弹体 > 落水定焦窗口 > _goalPosition。
-        /// 不按选中状态锁定单位：选中只标记，镜头只由平移 / 显式居中请求改变。</summary>
-        Vector3 ResolveGoalPosition()
+        void TakeManualControl()
         {
-            switch (_followState)
-            {
-                case CameraFollowState.FollowProjectile:
-                    return _followTarget != null ? _followTarget.position : _followLastPosition;
+            if (!_ownership.TakeManual())
+                return;
 
-                case CameraFollowState.DetonationHold:
-                    return _deathHoldUntilUnscaled > Time.unscaledTime
-                        ? _deathHoldPosition
-                        : _goalPosition;
-
-                case CameraFollowState.ReturnToFocus:
-                    return _returnGoal;
-            }
-
-            // None：落水定焦窗口内先看落水点；其余维持 _goalPosition。
-            if (Time.unscaledTime < _deathHoldUntilUnscaled)
-                return _deathHoldPosition;
-            return _goalPosition;
+            // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
+            if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime))
+                _goalPosition = _cleanPosition;
+            ResetShot();
+            _pushInActive = false;
+            _autoOverviewApplied = false;
         }
 
-        /// <summary>本帧的取景焦点：跟随弹体 → 弹体精确位置（无平滑，原链阻尼 0 语义）；其余 → 平滑焦点。</summary>
-        Vector3 ResolveAppliedFocus()
+        void ResetShot()
         {
-            if (_followState == CameraFollowState.FollowProjectile && _followTarget != null)
-                return _followTarget.position;
-            return _cleanPosition;
+            CancelFollow();
+            _impact = default;
+            _impactCrew = null;
+        }
+
+        Vector3 ResolveShotFocus()
+        {
+            if (_ownership.IsManual || _captureOrthoLocked)
+                return _goalPosition;
+
+            if (_impact.IsActive(_filmTime))
+            {
+                Vector3 subject = _impact.Subject;
+                // 命中后看短距离的实际击退，但越界/入水只看退场地点，不跟着尸体钻到地底。
+                if (_impactCrew != null && _impactCrew.Alive)
+                    subject += Vector3.ClampMagnitude(_impactCrew.PhysicsCenter - subject, 2.4f);
+                return ComposeShot(subject, _impact.Context, CameraComposition.EstablishingAnchor);
+            }
+
+            if (_followState != CameraFollowState.FollowProjectile || _followTarget == null)
+                return _goalPosition;
+
+            Vector3 subjectInFlight = FollowSubject();
+            Vector3 velocity = _followCrew != null ? _followCrew.CurrentVelocity : _flightVelocity;
+            Vector3 ahead = subjectInFlight + CameraComposition.Anticipation(velocity, _followCrew != null);
+            Vector3? context = _followStateElapsed < .32f ? _flightOrigin : (Vector3?)null;
+            // 以实际单位保证安全，向运动方向预留一小段；不把阵营/UI 硬放进相机坐标。
+            Vector3 framed = ComposeShot(subjectInFlight, context, CameraComposition.AirborneAnchor);
+            Vector3 led = framed + (ahead - subjectInFlight);
+            return IsSafeOnScreen(subjectInFlight, led) &&
+                (!context.HasValue || !IsSafeOnScreen(context.Value, framed) || IsSafeOnScreen(context.Value, led))
+                ? led : framed;
+        }
+
+        Vector3 FollowSubject() => _followCrew != null ? _followCrew.PhysicsCenter : _followTarget.position;
+
+        Vector3 ComposeShot(Vector3 subject, Vector3? context, Vector2 anchor)
+        {
+            Quaternion rotation = ShotBasis();
+            return CameraComposition.Frame(subject, context, rotation * Vector3.right,
+                rotation * Vector3.up, EffectiveVisibleSize(), anchor);
+        }
+
+        bool IsSafeOnScreen(Vector3 subject, Vector3 focus)
+        {
+            Quaternion rotation = ShotBasis();
+            return CameraComposition.IsSafe(subject, focus, rotation * Vector3.right,
+                rotation * Vector3.up, EffectiveVisibleSize());
+        }
+
+        Quaternion ShotBasis() => CameraFraming.ComputeRotationLooking(
+            -CameraFraming.ComputeFocusOffset(_yaw, _pitch, 1f).normalized, 0f);
+
+        Vector2 EffectiveVisibleSize()
+        {
+            float h = mainCamera != null && mainCamera.orthographic
+                ? mainCamera.orthographicSize * 2f
+                : PixelScaleContract.ReferenceVisibleMeters * _overviewMultiplier;
+            h /= Mathf.Max(1f, PixelartZoom.Current);
+            float aspect = mainCamera != null ? mainCamera.aspect : 16f / 9f;
+            return new Vector2(h * aspect, h);
         }
 
         // ------------------------------------------------------------------
@@ -800,22 +840,8 @@ namespace CheckersBrawl.Battle
             _followTarget = target;
             _followState = CameraFollowState.FollowProjectile;
             _followStateElapsed = 0f;
-            _followLastPosition = target.position;
-            // 演出结束回到**开场前的焦点**（不是选中单位）：自由镜头下玩家可能已平移到别处。
-            _returnGoal = _cleanPosition;
-        }
-
-        /// <summary>结束跟随并停在 <paramref name="position"/>（平滑焦点同步搬过去，切回不跳帧）。</summary>
-        void EndFollowAt(Vector3 position)
-        {
-            _followLastPosition = position;
-            _cleanPosition = position;
-            _goalPosition = position;
-            _cleanInitialized = true;
-
-            _followCrew = null;
-            _followProjectile = null;
-            _followTarget = null;
+            _flightOrigin = _followLastPosition = FollowSubject();
+            _flightVelocity = Vector3.zero;
         }
 
         void CancelFollow()
@@ -834,7 +860,8 @@ namespace CheckersBrawl.Battle
         {
             // 抛自己：AddForce 的冲量要到下一个物理步才体现速度，开局给一个短暂宽限。
             if (_followCrew != null)
-                return _followCrew.IsMoving() || _followStateElapsed < 0.2f;
+                return _followCrew.Alive && (_followCrew.IsJumping || !_followCrew.IsGrounded ||
+                    _followCrew.IsMoving() || _followStateElapsed < .20f);
 
             if (_followProjectile != null)
                 return _followProjectile.IsInFlight;
@@ -842,46 +869,69 @@ namespace CheckersBrawl.Battle
             return false;
         }
 
-        void AdvanceFollowState(float unscaledDt)
+        void AdvanceFollowState(float unscaledDt, float scaledDt)
         {
             if (_followState == CameraFollowState.None)
                 return;
 
-            // 目标被销毁（非引爆路径，如出界）→ 视为 TargetLost。
-            CameraFollowTrigger trigger = CameraFollowTrigger.None;
-            if (_followState == CameraFollowState.FollowProjectile && _followTarget == null)
-                trigger = CameraFollowTrigger.TargetLost;
+            if (_followState == CameraFollowState.DetonationHold && _impact.IsActive(_filmTime))
+                return;
 
-            CameraFollowState next = CameraFeelRules.Advance(
-                _followState, trigger, IsFollowTargetActive(), _followStateElapsed + unscaledDt, Timings);
+            bool flight = _followState == CameraFollowState.FollowProjectile;
+            var trigger = flight && _followTarget == null ? CameraFollowTrigger.TargetLost : CameraFollowTrigger.None;
+            bool active = IsFollowTargetActive();
+            CameraFollowState next = CameraFeelRules.Advance(_followState, trigger, active,
+                _followStateElapsed + unscaledDt, Timings);
+
+            if (flight && _followTarget != null)
+            {
+                Vector3 position = FollowSubject();
+                _flightVelocity = scaledDt > .001f ? (position - _followLastPosition) / scaledDt : Vector3.zero;
+                _followLastPosition = position;
+            }
 
             if (next == _followState)
             {
-                if (_followState == CameraFollowState.FollowProjectile && _followTarget != null)
-                    _followLastPosition = _followTarget.position;
                 _followStateElapsed += unscaledDt;
                 return;
             }
 
-            // 进入 DetonationHold 由 OnProjectileDetonated 直接设定；此处只处理其余迁移。
-            if (next == CameraFollowState.None || next == CameraFollowState.ReturnToFocus)
+            // 跳落以后落脚点成为自然的浏览锚；弹体则回到先前的操作区域。
+            if (flight && _followCrew != null && _followCrew.Alive && _followCrew.IsGrounded && !active)
             {
-                _followTarget = null;
-                _followCrew = null;
-                _followProjectile = null;
-                if (next == CameraFollowState.ReturnToFocus)
-                {
-                    // 从落点平滑回开场焦点（_returnGoal 在 BeginFollow 已捕获），不瞬移。
-                    _goalPosition = _returnGoal;
-                }
+                Vector3 landing = FollowSubject();
+                _goalPosition = ComposeShot(landing, _flightOrigin, CameraComposition.EstablishingAnchor);
+                RegisterImpact(landing, CameraComposition.Impact.Blast, .30f, null);
+                return;
             }
 
+            _followTarget = null;
+            _followCrew = null;
+            _followProjectile = null;
             _followState = next;
             _followStateElapsed = 0f;
         }
 
+        void RegisterImpact(Vector3 point, CameraComposition.Impact impact, float seconds, CrewBase crew)
+        {
+            bool wasActive = _impact.IsActive(_filmTime);
+            if (!_impact.Add(point, impact, _filmTime, seconds))
+                return;
+
+            _impactCrew = crew;
+            if (_followState == CameraFollowState.FollowProjectile && impact == CameraComposition.Impact.Hit)
+                return; // 连射仍可跟随在飞弹体；当前着眼于命中，稍后可继续跟拍。
+            if (!wasActive || _followState != CameraFollowState.DetonationHold)
+            {
+                CancelFollow();
+                _followState = CameraFollowState.DetonationHold;
+                // 实际停留由连击窗统一控制。
+                _followStateElapsed = detonationHoldSeconds;
+            }
+        }
+
         // ------------------------------------------------------------------
-        // 推近 / 下压
+        // 推近
         // ------------------------------------------------------------------
 
         void StartPushIn()
@@ -906,35 +956,15 @@ namespace CheckersBrawl.Battle
             }
         }
 
-        void StartDrownDip(Vector3 position)
-        {
-            _deathHoldUntilUnscaled = Time.unscaledTime + CameraFeelRules.DrownFocusHoldSeconds;
-            _deathHoldPosition = position;
-            _dipActive = true;
-            _dipElapsed = 0f;
-            _dipDuration = CameraFeelRules.DrownDipDurationSeconds;
-            _dipAmount = drownDipWorldUnits;
-        }
-
-        void AdvanceDip(float unscaledDt)
-        {
-            if (!_dipActive)
-                return;
-
-            _dipElapsed += unscaledDt;
-            if (_dipElapsed >= _dipDuration)
-            {
-                _dipElapsed = _dipDuration;
-                _dipActive = false;
-            }
-        }
-
         // ------------------------------------------------------------------
         // EventBus 回调
         // ------------------------------------------------------------------
 
         void OnBattleStarted(BattleStartedPayload payload)
         {
+            _ownership.ResumeDirection();
+            _filmTime = 0f;
+            ResetShot();
             _overviewMode = false;
             _autoOverviewApplied = false;
             _captureOrthoLocked = false;
@@ -948,7 +978,7 @@ namespace CheckersBrawl.Battle
         {
             if (payload.Active)
             {
-                if (InteractionRules.ShouldAutoOverview(payload.IsWeapon, payload.WeaponId) && !_overviewMode)
+                if (CanDirectShot && InteractionRules.ShouldAutoOverview(payload.IsWeapon, payload.WeaponId) && !_overviewMode)
                     SetOverviewMode(true, autoApplied: true);
                 else
                     _autoOverviewApplied = false;
@@ -964,6 +994,7 @@ namespace CheckersBrawl.Battle
             if (interaction != null && !InteractionRules.CameraOverviewAllowed(interaction.State))
                 return;
 
+            TakeManualControl();
             SetOverviewMode(!_overviewMode, autoApplied: false);
         }
 
@@ -992,10 +1023,55 @@ namespace CheckersBrawl.Battle
 
         void OnTurnEnded(int teamNumber)
         {
-            // 只借"回合结束"这个时机清落水定焦窗口（若有残留）与自动拉开的远景。
-            _deathHoldUntilUnscaled = 0f;
+            // 离场可跨回合播完；只收起自动拉开的远景。
             if (_autoOverviewApplied)
                 SetOverviewMode(false, autoApplied: false);
+        }
+
+        void OnTurnStarted(TurnStartedPayload payload)
+        {
+            if (!CanDirectShot || payload.TotalTurnsTaken != 1 || battle == null)
+                return;
+
+            // 双方各一次交接；开局直接让第一位队长与近处队友入画，不先扫空场中心。
+            CrewBase lead = battle.CurrentTurnCenterUnit;
+            if (lead == null || !lead.Alive)
+                return;
+
+            CrewBase nearest = null;
+            float nearestDistance = float.PositiveInfinity;
+            foreach (var pawn in battle.AllCrews)
+            {
+                if (pawn == null || pawn == lead || !pawn.Alive || pawn.TeamIndex != lead.TeamIndex)
+                    continue;
+                float distance = (pawn.PhysicsCenter - lead.PhysicsCenter).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearest = pawn;
+                }
+            }
+
+            if (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit)
+                return;
+            Vector3? context = nearest != null ? nearest.PhysicsCenter : (Vector3?)null;
+            _goalPosition = ComposeShot(lead.PhysicsCenter, context, CameraComposition.EstablishingAnchor);
+            if (payload.TeamNumber == 1 && _filmTime == 0f)
+            {
+                _cleanPosition = _goalPosition;
+                _cleanInitialized = true;
+            }
+        }
+
+        void OnSelectionChanged(SelectionChangedPayload selection)
+        {
+            if (!selection.Selected || !CanDirectShot || _followState == CameraFollowState.FollowProjectile ||
+                _impact.IsActive(_filmTime))
+                return;
+            // 可见的普通点选保持镜头不动。玩家主动选择经 UI 遮住/偏置的单位时才给一点构图空间。
+            CrewBase crew = FindCrew(selection.CrewId);
+            if (crew != null && !IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition))
+                _goalPosition = ComposeShot(crew.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
         }
 
         void OnCameraFocusRequested(Transform target)
@@ -1034,15 +1110,23 @@ namespace CheckersBrawl.Battle
         {
             if (target == null)
                 return;
+            _ownership.ResumeDirection();
+            ResetShot();
             _goalPosition = CameraFraming.FocusTargetPoint(target.position);
             StartPushIn();
         }
 
         void OnActionSelected(ActionSelectedPayload action)
         {
-            if (battle == null)
+            if (battle == null || !CanDirectShot)
                 return;
 
+            if (action.Kind == BattleActionKind.EndGo ||
+                (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit))
+                return;
+
+            _impact = default;
+            _impactCrew = null;
             switch (action.Kind)
             {
                 case BattleActionKind.UseWeapon:
@@ -1065,69 +1149,64 @@ namespace CheckersBrawl.Battle
 
         void OnProjectileDetonated(ProjectileDetonatedPayload detonated)
         {
-            bool wasFollowing = _followState == CameraFollowState.FollowProjectile;
-            if (wasFollowing)
-            {
-                // 事件在 Destroy(gameObject) 之前同步发布，此处切回是安全的。
-                EndFollowAt(detonated.Position);
-                _followState = CameraFollowState.DetonationHold;
-                _followStateElapsed = 0f;
-                _goalPosition = detonated.Position;
-            }
+            bool visible = IsImpactVisible(detonated);
+            // 连续引爆不从当前弹体拉到地图另一角；只有近处或当前弹道的炸点进入镜头。
+            bool followsThisBlast = _followProjectile != null &&
+                (_followProjectile.transform.position - detonated.Position).sqrMagnitude < 1.5f * 1.5f;
+            if (CanDirectShot && (followsThisBlast || visible))
+                RegisterImpact(detonated.Position, CameraComposition.Impact.Blast, detonationHoldSeconds, null);
 
             StartExplosionShake(detonated);
-
-            // 顿帧只在"这一炸在观感范围内"时施加：远端地雷自爆不该让整局卡一下。
-            if (IsImpactVisible(detonated))
+            if (visible)
                 StartHitStop();
         }
 
         void OnCrewDamaged(CrewDamagedPayload damaged)
         {
-            if (!enableShake)
+            if (damaged.MaxHealth <= 0 || damaged.Damage <= 0)
                 return;
 
-            if (damaged.MaxHealth <= 0)
-                return;
+            CrewBase crew = FindCrew(damaged.CrewId);
+            if (CanDirectShot && crew != null &&
+                (_followState == CameraFollowState.FollowProjectile || IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition)))
+            {
+                RegisterImpact(crew.PhysicsCenter, CameraComposition.Impact.Hit, .50f, crew);
+            }
 
             float ratio = Mathf.Clamp01(damaged.Damage / damaged.MaxHealth);
             float amplitude = maxShakeAmplitude * shakeAmplitudeScale * 0.4f * ratio;
-            if (amplitude <= 0.001f)
-                return;
-
-            // "命中反馈"：比爆炸弱得多；爆炸随后到达时会以更强振幅替换它（strongest-wins）。
-            ApplyShake(new ShakeProfile(
-                amplitude, 0f, shakeDurationSeconds * 0.5f, shakeFrequencyHz));
+            if (amplitude > .001f && (crew == null || IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition)))
+                ApplyShake(new ShakeProfile(amplitude, 0f, shakeDurationSeconds * 0.5f, shakeFrequencyHz));
         }
 
         void OnCrewDied(CrewDiedPayload died)
         {
-            if (battle == null)
-                return;
-
             CrewBase crew = FindCrew(died.CrewId);
             if (crew == null)
                 return;
 
-            if (crew.Drowned)
+            if (CanDirectShot)
             {
-                // §4.4 落水即死：焦点短暂停在落水点并轻微下压。
-                StartDrownDip(crew.transform.position);
+                Vector3 point = crew.PhysicsCenter;
+                if (crew.Drowned)
+                    point.y = Mathf.Max(point.y, battle.WaterWorldY);
+                bool isLast = battle.IsMatchOver;
+                RegisterImpact(point, isLast ? CameraComposition.Impact.FinalExit : CameraComposition.Impact.Exit,
+                    isLast ? 1.15f : (crew.Drowned ? .66f : .95f), null);
             }
-            else if (enableShake)
-            {
+
+            if (!crew.Drowned && IsSafeOnScreen(crew.PhysicsCenter, _cleanPosition))
                 ApplyShake(new ShakeProfile(
                     CameraFeelRules.DeathShakeAmplitude * shakeAmplitudeScale,
                     0f, shakeDurationSeconds * 0.6f, shakeFrequencyHz));
-            }
         }
 
         void OnMatchFinished(MatchFinishedPayload payload)
         {
             _pushInActive = false;
-            CancelFollow();
-            _dipActive = false;
-            _deathHoldUntilUnscaled = 0f;
+            // 这个通知可能比最后的 CrewDied 还先到；不在这里抢走最后一击镜头。
+            if (!_impact.IsActive(_filmTime))
+                CancelFollow();
             RestoreTimeScale();
         }
 

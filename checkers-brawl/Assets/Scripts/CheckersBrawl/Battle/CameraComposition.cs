@@ -1,0 +1,129 @@
+using UnityEngine;
+
+namespace CheckersBrawl.Battle
+{
+    /// <summary>驱动之外的纯构图规则；归一坐标以画面左下为原点，不依赖 Canvas 或像素倍率。</summary>
+    public static class CameraComposition
+    {
+        // 当前顶部中轴的小图与回合牌随高度最多侵入四分之一；再给棋子头顶、名字和轻震留余地。
+        public static readonly Rect ActionSafeArea = Rect.MinMaxRect(.19f, .23f, .81f, .72f);
+        public static readonly Vector2 EstablishingAnchor = new Vector2(.5f, .48f);
+        public static readonly Vector2 AirborneAnchor = new Vector2(.5f, .53f);
+
+        public static bool IsSafe(Vector3 subject, Vector3 focus, Vector3 right, Vector3 up, Vector2 visible)
+        {
+            var relative = subject - focus;
+            var uv = new Vector2(.5f + Vector3.Dot(relative, right) / Mathf.Max(.01f, visible.x),
+                                 .5f + Vector3.Dot(relative, up) / Mathf.Max(.01f, visible.y));
+            return ActionSafeArea.Contains(uv);
+        }
+
+        /// <summary>优先安放主角；只有两点能在安全区同框，才向次要点让出空间。不拉远镜头。</summary>
+        public static Vector3 Frame(Vector3 primary, Vector3? secondary, Vector3 right, Vector3 up,
+            Vector2 visible, Vector2 anchor)
+        {
+            Vector3 relative = secondary.GetValueOrDefault(primary) - primary;
+            float width = Mathf.Max(.01f, visible.x);
+            float height = Mathf.Max(.01f, visible.y);
+            float x = -(anchor.x - .5f) * width;
+            float y = -(anchor.y - .5f) * height;
+            float otherX = Vector3.Dot(relative, right);
+            float otherY = Vector3.Dot(relative, up);
+            Rect safe = ActionSafeArea;
+            const float guard = .002f; // 让成对构图落在闭区间内部，吸附或浮点误差不会擦边。
+            if (Mathf.Abs(otherX) <= (safe.width - 2f * guard) * width &&
+                Mathf.Abs(otherY) <= (safe.height - 2f * guard) * height)
+            {
+                x = FitAxis(x, otherX, width, safe.xMin + guard, safe.xMax - guard);
+                y = FitAxis(y, otherY, height, safe.yMin + guard, safe.yMax - guard);
+            }
+            return primary + right * x + up * y;
+        }
+
+        static float FitAxis(float desired, float secondary, float span, float lo, float hi)
+        {
+            float minFocus = Mathf.Max(0f, secondary) - (hi - .5f) * span;
+            float maxFocus = Mathf.Min(0f, secondary) - (lo - .5f) * span;
+            return Mathf.Clamp(desired, minFocus, maxFocus);
+        }
+
+        /// <summary>短暂前视，因时间步抖动不能一次跳过数米；跟随本身仍由驱动平滑。</summary>
+        public static Vector3 Anticipation(Vector3 velocity, bool pawn)
+        {
+            // 不追求预测落地；前视只是让弹体行进方向有余量，跳跃在顶点不抢镜。
+            velocity.y *= pawn ? .5f : .6f;
+            return Vector3.ClampMagnitude(velocity * (pawn ? .12f : .09f), pawn ? 1.5f : 2.0f);
+        }
+
+        public static bool HasManualMotion(bool allowKeys, float horizontal, float vertical, in BattleIntentFrame intent)
+        {
+            return (allowKeys && (Mathf.Abs(horizontal) >= .01f || Mathf.Abs(vertical) >= .01f)) ||
+                (intent.OrbitDragHeld && Mathf.Abs(intent.LookYawDelta) > .01f) ||
+                (intent.MiddleDragHeld && intent.MiddlePanDelta.sqrMagnitude >= .01f) ||
+                Mathf.Abs(intent.ZoomDelta) > .01f;
+        }
+
+        /// <summary>自动镜头结束后，最后的移动/变焦属于玩家；只有显式居中或新战斗释放。</summary>
+        public struct Ownership
+        {
+            public bool IsManual { get; private set; }
+
+            public bool TakeManual()
+            {
+                if (IsManual) return false;
+                IsManual = true;
+                return true;
+            }
+
+            public void ResumeDirection() => IsManual = false;
+        }
+
+        public enum Impact { None, Blast, Hit, Exit, FinalExit }
+
+        /// <summary>连锁不逐点追；更重要的事件替换主焦，较弱或同权事件只补上下文。</summary>
+        public struct ImpactBeat
+        {
+            public Impact Priority { get; private set; }
+            public Vector3 Subject { get; private set; }
+            public Vector3? Context { get; private set; }
+            public float End { get; private set; }
+            float _begin;
+
+            public bool IsActive(float time) => Priority != Impact.None && time < End;
+
+            /// <returns>这次事件是否拥有主焦（用来绑定受击/出局角色）。</returns>
+            public bool Add(Vector3 point, Impact priority, float time, float dwell)
+            {
+                if (priority == Impact.None) return false;
+                if (!IsActive(time))
+                {
+                    Priority = priority;
+                    Subject = point;
+                    Context = null;
+                    _begin = time;
+                    End = time + dwell;
+                    return true;
+                }
+
+                if (priority > Priority)
+                {
+                    Context = Subject;
+                    Subject = point;
+                    Priority = priority;
+                    // 出局比连击停留更久，从出局时刻计，不会被此前连续命中耗尽。
+                    _begin = time;
+                    End = time + dwell;
+                    return true;
+                }
+
+                if ((point - Subject).sqrMagnitude <= 8f * 8f)
+                {
+                    if ((point - Subject).sqrMagnitude > .01f)
+                        Context = point;
+                    End = Mathf.Min(_begin + 1.25f, Mathf.Max(End, time + dwell));
+                }
+                return false;
+            }
+        }
+    }
+}
