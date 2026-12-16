@@ -14,6 +14,8 @@ namespace CheckersBrawl.Battle
         bool _reactionExit;
         CrewBase _preparedActor;
         float _preparationEnd;
+        BattleTeam _humanHandoff;
+        float _handoffUntil;
 
         /// <summary>摄影中的已知行动者与受击者，只用于诊断现有实况。</summary>
         public int PreparedCrewId => _preparedActor != null && _preparedActor.Alive && _filmTime < _preparationEnd
@@ -182,5 +184,75 @@ namespace CheckersBrawl.Battle
         }
 
         bool IsReactionExitActive => _reactionExit && _reactionPhase == ReactionPhase.Hold && _filmTime < _reactionEnd;
+
+        void QueueHumanHandoff()
+        {
+            _humanHandoff = CanDirectShot && battle != null && !battle.IsMatchOver &&
+                battle.CurrentTeam?.AiControlled == false ? battle.CurrentTeam : null;
+        }
+
+        void AdvanceHumanHandoff()
+        {
+            if (_humanHandoff == null) return;
+            if (!CanDirectShot || battle == null || battle.IsMatchOver || battle.CurrentTeam != _humanHandoff)
+            {
+                _humanHandoff = null;
+                return;
+            }
+            // Preserve the real finishing beat; do not cut from a still-readable flying
+            // piece or a fresh splash. Resolve once its shot has naturally let go.
+            if (_reactionPhase != ReactionPhase.None ||
+                (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit) ||
+                _followState == CameraFollowState.FollowProjectile)
+                return;
+            if (interaction != null && (interaction.IsOperationActive || interaction.State == InteractionState.Executing))
+            {
+                _humanHandoff = null;
+                return;
+            }
+
+            CrewBase nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (CrewBase unit in _humanHandoff.Characters)
+            {
+                if (unit == null || !unit.Alive || !unit.IsGrounded || !unit.CurrentAction.CanAct) continue;
+                if (CanReadPawnOnFloor(unit))
+                {
+                    _humanHandoff = null;
+                    return; // Red already has a real mouse target; no unnecessary move.
+                }
+                float distance = (unit.PhysicsCenter - _cleanPosition).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                nearest = unit;
+            }
+            if (nearest == null) return;
+
+            _humanHandoff = null;
+            _impact = default;
+            _impactCrew = null;
+            ClearOpeningFrame();
+            _goalPosition = ComposeShot(nearest.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
+            _handoffUntil = _filmTime + .45f;
+        }
+
+        bool CanReadPawnOnFloor(CrewBase unit)
+        {
+            if (mainCamera == null) return false;
+            Vector3 center = unit.PhysicsCenter;
+            var half = unit.WorldHalfExtents;
+            if (!IsSafeOnScreen(center - Vector3.up * half.y, _cleanPosition) ||
+                !IsSafeOnScreen(center + Vector3.up * (half.y + .20f), _cleanPosition) ||
+                !IsSafeOnScreen(center, _goalPosition))
+                return false;
+
+            Vector3 screen = mainCamera.WorldToViewportPoint(center);
+            if (screen.z < mainCamera.nearClipPlane || screen.z > mainCamera.farClipPlane) return false;
+            Ray ray = mainCamera.ViewportPointToRay(screen);
+            float targetDistance = Vector3.Dot(center - ray.origin, ray.direction);
+            return battle.PhysicsWorld == null || !battle.PhysicsWorld.Raycast(ray.origin, ray.direction,
+                targetDistance, out var point, out _, out _, unit.CrewId) ||
+                Vector3.Distance(ray.origin, point) + .38f >= targetDistance;
+        }
     }
 }
