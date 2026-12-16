@@ -72,6 +72,42 @@ namespace CheckersBrawl.Roguelike
     /// <summary>骰盒内的排列顺序。百分骰作为一对领取和消耗。</summary>
     public enum DieKind { D4, D6, D8, D10, D12, D20, Percentile }
 
+    /// <summary>一次选骰凭据。持有它不会预扣库存。</summary>
+    public sealed class DieChoice
+    {
+        internal DieChoice(int instanceId, int slot, DieKind kind)
+        {
+            InstanceId = instanceId;
+            Slot = slot;
+            Kind = kind;
+        }
+
+        public int InstanceId { get; }
+        public int Slot { get; }
+        public DieKind Kind { get; }
+    }
+
+    public readonly struct DieRoll
+    {
+        static readonly int[] Faces = { 4, 6, 8, 10, 12, 20, 100 };
+
+        internal DieRoll(DieKind kind, System.Random random, FireReport cost)
+        {
+            Kind = kind;
+            Sides = Faces[(int)kind];
+            Value = random.Next(1, Sides + 1);
+            Cost = cost;
+        }
+
+        public DieKind Kind { get; }
+        public int Sides { get; }
+        public int Value { get; }
+        public bool IsMaximum => Value > 0 && Value == Sides;
+        public bool IsOne => Value == 1;
+        public FireReport Cost { get; }
+    }
+
+
     /// <summary>
     /// 一件局内武器实例（共享武器框或棋子专属武器物件）及其弹药与已解锁构筑分支。
     ///

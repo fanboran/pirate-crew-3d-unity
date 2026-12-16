@@ -26,6 +26,7 @@ namespace CheckersBrawl.Roguelike
         readonly List<FrameState> _frames = new List<FrameState>();
         readonly List<WeaponInstanceState> _weapons = new List<WeaponInstanceState>();
 
+        readonly Random _diceRandom;
         int _nextPieceId = 1;
         int _nextFrameInstanceId = 1;
         int _nextWeaponInstanceId = 1;
@@ -52,6 +53,7 @@ namespace CheckersBrawl.Roguelike
             }
 
             Seed = seed;
+            _diceRandom = new Random(seed);
             ReviveQuota = initialReviveQuota;
 
             for (int i = 0; i < initialPieceCount; i++)
@@ -734,6 +736,15 @@ namespace CheckersBrawl.Roguelike
         public bool TryPlayDie(int weaponInstanceId, int firingSlot, DieKind die, out FireReport report)
         {
             return TrySpendFromSlot(weaponInstanceId, firingSlot, die, out report);
+        }
+
+        internal bool TryRoll(DieChoice choice, out DieRoll roll)
+        {
+            roll = default;
+            if (!TryPlayDie(choice.InstanceId, choice.Slot, choice.Kind, out var cost))
+                return false;
+            roll = new DieRoll(choice.Kind, _diceRandom, cost);
+            return true;
         }
 
         bool TrySpendFromSlot(int weaponInstanceId, int firingSlot, DieKind? die, out FireReport report)

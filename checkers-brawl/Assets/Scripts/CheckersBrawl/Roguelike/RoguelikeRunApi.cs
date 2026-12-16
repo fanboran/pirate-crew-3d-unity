@@ -25,6 +25,7 @@ namespace CheckersBrawl.Roguelike
         static bool _preview;
         public static bool HasUnsavedUnlocks { get; internal set; }
         static IReadOnlyList<int> _activePieceIds;
+        static DieChoice _choice;
 
         public static BattleResolution LastBattle { get; private set; }
 
@@ -95,10 +96,67 @@ namespace CheckersBrawl.Roguelike
             return _activePieceIds;
         }
 
+        static void EndBinding()
+        {
+            _activePieceIds = null;
+            _choice = null;
+        }
+
+        static bool IsBoundSlot(IReadOnlyList<int> binding, int slot)
+        {
+            return HasPlayerRun && binding != null && ReferenceEquals(binding, _activePieceIds)
+                && slot >= 0 && slot < binding.Count && slot < _run.PieceCount
+                && binding[slot] == _run.Pieces[slot].Id;
+        }
+
+        static int AvailableDice(IReadOnlyList<int> binding, int slot, DieKind kind, out int firstId)
+        {
+            firstId = 0;
+            if (!IsBoundSlot(binding, slot)) return 0;
+            int total = 0;
+            for (int i = 0; i < _run.Weapons.Count; i++)
+            {
+                var bag = _run.Weapons[i];
+                if (bag.OwnerPieceId != 0 && bag.OwnerPieceId != binding[slot]) continue;
+                int count = bag.DiceCount(kind);
+                if (count == 0) continue;
+                if (total == 0) firstId = bag.InstanceId;
+                total += count;
+            }
+            return total;
+        }
+
+        public static int DiceCount(IReadOnlyList<int> binding, int slot, DieKind kind)
+            => AvailableDice(binding, slot, kind, out _);
+
+        /// <summary>同种骰子按获得顺序选取，换选后旧凭据立即作废。</summary>
+        public static bool TrySelectDie(IReadOnlyList<int> binding, int slot, DieKind kind, out DieChoice choice)
+        {
+            choice = null;
+            if (AvailableDice(binding, slot, kind, out int id) == 0) return false;
+            choice = new DieChoice(id, slot, kind);
+            _choice = choice;
+            return true;
+        }
+
+        public static void CancelDie(DieChoice choice)
+        {
+            if (ReferenceEquals(choice, _choice)) _choice = null;
+        }
+
+        public static bool TryConfirmDie(IReadOnlyList<int> binding, DieChoice choice, out DieRoll roll)
+        {
+            roll = default;
+            if (choice == null || !ReferenceEquals(choice, _choice) || !IsBoundSlot(binding, choice.Slot))
+                return false;
+            _choice = null;
+            return _run.TryRoll(choice, out roll);
+        }
+
         public static void AbortBattle(IReadOnlyList<int> binding)
         {
             if (ReferenceEquals(binding, _activePieceIds))
-                _activePieceIds = null;
+                EndBinding();
         }
 
         /// <summary>阵亡标志顺序与开战时的红队一致。先收回凭据再结算，防止重复扣额。</summary>
@@ -108,7 +166,7 @@ namespace CheckersBrawl.Roguelike
                 || fallen == null || fallen.Count != binding.Count)
                 return false;
 
-            _activePieceIds = null;
+            EndBinding();
             if (!won)
             {
                 LastBattle = _run.ResolveDefeat();
@@ -159,6 +217,18 @@ namespace CheckersBrawl.Roguelike
             foreach (var candidate in LootPool)
                 if (candidate == item) offered = true;
             if (!offered || !_run.TryAttachItem(pieceId, item, replace))
+                return false;
+            _run.ClearPendingLoot();
+            return true;
+        }
+
+        public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot
+            && Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice);
+
+        /// <summary>整套归全队，与本次挂件奖励互斥。</summary>
+        public static bool TryClaimDiceSet()
+        {
+            if (!CanClaimDiceSet || !_run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _))
                 return false;
             _run.ClearPendingLoot();
             return true;
@@ -225,7 +295,7 @@ namespace CheckersBrawl.Roguelike
         {
             _preview = false;
             CancelRequest();
-            _activePieceIds = null;
+            EndBinding();
             LastBattle = null;
             _run = null;
         }
