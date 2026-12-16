@@ -5,6 +5,8 @@ using NUnit.Framework;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI;
+using UnityEngine.EventSystems;
 using CheckersBrawl.Campaign;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Core;
@@ -171,6 +173,30 @@ namespace CheckersBrawl.Tests
         // 闯关：跨场景保留编成和战利品
         // ------------------------------------------------------------------
 
+        static PointerEventData FormationPointer(int id)
+        {
+            var target = GameObject.Find("Piece" + id);
+            Assert.NotNull(target);
+            var center = RectTransformUtility.WorldToScreenPoint(null, target.transform.position);
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = center, pressPosition = center, eligibleForClick = true
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.IsNotEmpty(hits);
+            Assert.AreSame(target, hits[0].gameObject, "棋子中心应能直接命中");
+            pointer.pointerPressRaycast = hits[0];
+            return pointer;
+        }
+
+        static void ClickPiece(int id)
+        {
+            var pointer = FormationPointer(id);
+            Assert.IsTrue(ExecuteEvents.Execute(pointer.pointerPressRaycast.gameObject, pointer,
+                ExecuteEvents.pointerClickHandler));
+        }
+
         [UnityTest]
         public IEnumerator RunBattle_ReturnToSelectionAndCarryFirstAidIntoSecondBattle()
         {
@@ -184,6 +210,10 @@ namespace CheckersBrawl.Tests
             var run = RoguelikeRunApi.StartNewRun(7);
             try
             {
+                int thirdId = run.Pieces[2].Id;
+                ClickPiece(thirdId);
+                ClickPiece(run.Pieces[3].Id);
+                Assert.AreEqual(thirdId, run.Pieces[3].Id);
                 int level = 0;
                 foreach (var candidate in LevelAssetLibrary.Levels)
                     if (PendingLevel.FitsSquad(candidate, run.PieceCount))
@@ -206,13 +236,26 @@ namespace CheckersBrawl.Tests
                 yield return SceneFlowTests.WaitForTransitionEnd();
 
                 int protectedId = run.Pieces[0].Id;
-                Assert.IsTrue(RoguelikeRunApi.TryClaimFirstAid(protectedId));
+                ClickPiece(protectedId);
+                Assert.IsFalse(run.HasPendingLoot);
+                CollectionAssert.Contains(run.GetAttachmentsAtSlot(0), AttachmentId.FirstAidKit);
                 RouteDoor next = null;
                 foreach (var door in run.RouteDoors)
                     if (!door.IsWorkshop) next = door;
                 Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(next));
                 Assert.AreEqual(2, run.CurrentLevel);
-                Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 1));
+                UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var drag = FormationPointer(protectedId);
+                var source = drag.pointerPressRaycast.gameObject;
+                var destination = FormationPointer(run.Pieces[1].Id).position;
+                ExecuteEvents.Execute(source, drag, ExecuteEvents.beginDragHandler);
+                drag.position = destination;
+                ExecuteEvents.Execute(source, drag, ExecuteEvents.dragHandler);
+                ExecuteEvents.Execute(source, drag, ExecuteEvents.endDragHandler);
+                Assert.IsFalse(drag.eligibleForClick);
+                Assert.AreEqual(protectedId, run.Pieces[1].Id);
                 _finishedPayload = null;
                 Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
