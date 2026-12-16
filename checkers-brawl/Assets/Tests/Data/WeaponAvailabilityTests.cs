@@ -12,7 +12,9 @@ namespace CheckersBrawl.Tests.Data
             foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
             {
                 bool expected = id == WeaponId.Cannonball || id == WeaponId.Dynamite
-                    || id == WeaponId.Banana || id == WeaponId.PiecesOfEight;
+                    || id == WeaponId.Banana || id == WeaponId.PiecesOfEight
+                    || id == WeaponId.WoodenCrate || id == WeaponId.GunpowderBarrel
+                    || id == WeaponId.Anchor || id == WeaponId.TidalWave;
                 Assert.That(WeaponAvailability.IsPlayable(id), Is.EqualTo(expected), id.ToString());
             }
         }

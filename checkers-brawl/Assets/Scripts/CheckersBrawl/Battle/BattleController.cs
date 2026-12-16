@@ -272,6 +272,7 @@ namespace CheckersBrawl.Battle
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }
 
+            foreach (var team in _teams) BattleOpeningKit.Apply(team);
             int lootSeed;
             if (IsPlayerRunBattle)
             {

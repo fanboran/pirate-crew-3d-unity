@@ -463,7 +463,17 @@ namespace CheckersBrawl.Tests
                     {
                         if (!crew.Inventory.TryGetWeaponAt(slot, out WeaponId weapon) ||
                             !WeaponAvailability.IsPlayable(weapon) || !_slots.Add(weapon)) continue;
-                        ConsiderShots(battle, red, world, crew, weapon, ref best, ref cmd);
+                        if (FieldWeaponRules.Handles(weapon))
+                        {
+                            if (battle.TryPlanFieldWeapon(crew, weapon, out Vector3 aim, out float score) && score > best)
+                            {
+                                best = score;
+                                cmd = new Command(crew, aim, weapon);
+                            }
+                        }
+                        else if (weapon == WeaponId.Cannonball || weapon == WeaponId.PiecesOfEight ||
+                                 weapon == WeaponId.Banana || weapon == WeaponId.Dynamite)
+                            ConsiderShots(battle, red, world, crew, weapon, ref best, ref cmd);
                     }
                 }
 

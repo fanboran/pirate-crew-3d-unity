@@ -1,0 +1,34 @@
+using CheckersBrawl.Data;
+
+namespace CheckersBrawl.Battle
+{
+    /// <summary>棋子的开局角色来自携带物，不改外形或基础属性。双方与热座使用同一套发放。</summary>
+    public static class BattleOpeningKit
+    {
+        // 同一轮选人就能在高空、低岸、搭台和接力之间取舍。小队不足四人时合并空席的职责。
+        static readonly WeaponId[][] Sets =
+        {
+            new[] { WeaponId.Anchor, WeaponId.Banana },
+            new[] { WeaponId.TidalWave, WeaponId.Dynamite },
+            new[] { WeaponId.WoodenCrate, WeaponId.Banana },
+            new[] { WeaponId.GunpowderBarrel, WeaponId.Dynamite }
+        };
+
+        public static void Apply(BattleTeam team)
+        {
+            if (team == null) return;
+            var units = team.Characters;
+            for (int slot = 0; slot < units.Count; slot++)
+                if (units[slot] != null) ApplyTo(units[slot].Inventory, slot, units.Count);
+        }
+
+        public static void ApplyTo(WeaponInventory bag, int slot, int count)
+        {
+            if (bag == null || slot < 0 || slot >= count) return;
+            for (int i = slot; i < System.Math.Max(count, Sets.Length); i += count)
+                foreach (var id in Sets[i % Sets.Length])
+                    if (WeaponAvailability.IsPlayable(id) && !bag.Contains(id))
+                        bag.AddFiniteSupply(id);
+        }
+    }
+}

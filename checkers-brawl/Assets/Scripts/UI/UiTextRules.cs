@@ -31,7 +31,7 @@ namespace CheckersBrawl.UI
             {
                 case WeaponId.Cannonball: return "炸弹";        // 【AI 提案】名
                 case WeaponId.CherryBomb: return "樱桃炸弹";
-                case WeaponId.Dynamite: return "炸药";
+                case WeaponId.Dynamite: return "鸣铃";
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
                 // 「水雷」是裁决值（UiSkin.WeaponColor(Mine) 行内注：水雷玩法语义保留不换）；
@@ -40,11 +40,11 @@ namespace CheckersBrawl.UI
                 case WeaponId.ParachuteBomb: return "降落伞炸弹";
                 case WeaponId.RumBottle: return "朗姆酒瓶";
                 case WeaponId.PiecesOfEight: return "八枚金币";  // 【AI 提案】名
-                case WeaponId.GunpowderBarrel: return "火药桶";
-                case WeaponId.WoodenCrate: return "木箱";
-                case WeaponId.Anchor: return "船锚";
+                case WeaponId.GunpowderBarrel: return "幻彩块";
+                case WeaponId.WoodenCrate: return "战术木箱";
+                case WeaponId.Anchor: return "落锚";
                 case WeaponId.Seagull: return "海鸥";            // 【AI 提案】名
-                case WeaponId.TidalWave: return "潮汐巨浪";      // 【AI 提案】名
+                case WeaponId.TidalWave: return "潮涌";      // 【AI 提案】名
                 case WeaponId.VoodooDoll: return "巫毒娃娃";
                 case WeaponId.Cannon: return "加农炮";
                 case WeaponId.SweepingFlame: return "扫射火焰";
@@ -62,11 +62,11 @@ namespace CheckersBrawl.UI
                 case WeaponId.CherryBomb:
                     return "接触即爆，威力最小，最适合练手的入门武器。";
                 case WeaponId.Dynamite:
-                    return "落地静止后引爆，标准投掷爆炸物。";
+                    return "落地滚动，停稳时释放一圈冲击。";
                 case WeaponId.Boulder:
                     return "越滚越快，碾到谁就把谁推开，伤害看滚速。";
                 case WeaponId.Banana:
-                    return "弹跳力极强，静下来后点一下鼠标立刻引爆。";
+                    return "落地能弹跳；飞行中再点一下释放，停稳自动触发。";
                 case WeaponId.Mine:
                     return "放好就藏起来，敌人一走近移动就会引爆。";
                 case WeaponId.ParachuteBomb:
@@ -76,15 +76,15 @@ namespace CheckersBrawl.UI
                 case WeaponId.PiecesOfEight:
                     return "一枚金币就是一次投掷，这件武器一共能用 8 次。";
                 case WeaponId.GunpowderBarrel:
-                    return "一次放 2 个，被任何爆炸打中就炸，还能连锁引爆别人。";
+                    return "连续部署两块幻彩棱镜，受冲击后沿邻近棱镜接力。";
                 case WeaponId.WoodenCrate:
-                    return "一次放 3 个，搭成一道墙给单位当掩体。";
+                    return "一次最多搭三只木箱，挡住来路，也能跳到箱顶。";
                 case WeaponId.Anchor:
-                    return "点哪砸哪，从天而降，命中重创，但投掷距离很短。";
+                    return "在标记处垂直落下。上层平台会护住下面的棋。";
                 case WeaponId.Seagull:
                     return "点击选高度，海鸥横穿战场，再点点它投弹轰炸。";
                 case WeaponId.TidalWave:
-                    return "从场地一侧横扫到另一侧，敌我通吃，谁也躲不开。";
+                    return "低处卷过一道潮涌。站上高处或躲到岸壁后可避开。";
                 case WeaponId.VoodooDoll:
                     return "先点一个敌人锁定，再抛出木偶，那个敌人会跟着被甩飞。";
                 case WeaponId.Cannon:

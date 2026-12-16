@@ -36,6 +36,8 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(loot[(int)WeaponId.Banana], Is.GreaterThan(loot[(int)WeaponId.PiecesOfEight]));
             Assert.That(loot[(int)WeaponId.PiecesOfEight], Is.Positive);
             Assert.That(loot[(int)WeaponId.Boulder], Is.Zero);
+            foreach (var id in new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate, WeaponId.GunpowderBarrel })
+                Assert.Greater(loot[(int)id], 0, id.ToString());
         }
 
         [Test]
@@ -49,7 +51,7 @@ namespace CheckersBrawl.Battle.Tests
             {
                 var a = SupplyLootRules.Draw(seed, map, inventory);
                 Assert.That(a, Is.EqualTo(SupplyLootRules.Draw(seed, map, inventory)));
-                Assert.That(a.All(id => id == WeaponId.Banana || id == WeaponId.Dynamite), Is.True);
+                Assert.That(a.All(id => WeaponAvailability.IsPlayable(id) && !inventory.Contains(id)), Is.True);
             }
         }
 

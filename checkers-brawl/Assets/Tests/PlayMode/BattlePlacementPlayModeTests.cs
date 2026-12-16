@@ -114,7 +114,7 @@ namespace CheckersBrawl.Tests
             CollectionAssert.AreEqual(new[] { item }, awarded);
         }
 
-        static bool PlaceNear(BattleController battle, BattleInteractionController input, Vector3 origin,
+        internal static bool PlaceNear(BattleController battle, BattleInteractionController input, Vector3 origin,
             float min, float max, out PersistentObjectEntry entry)
         {
             for (float r = min; r <= max + .01f; r += .25f)

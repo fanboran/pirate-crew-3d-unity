@@ -235,8 +235,12 @@ namespace CheckersBrawl.Battle
     /// <summary>玩法抽样：原作等概率一至三件、有放回。本作只发可用的有限武器。</summary>
     public static class SupplyLootRules
     {
-        static readonly WeaponId[] Types = { WeaponId.Dynamite, WeaponId.Banana, WeaponId.PiecesOfEight };
-        static readonly int[] DefaultWeights = { 80, 15, 5 };
+        static readonly WeaponId[] Types =
+        {
+            WeaponId.Dynamite, WeaponId.Banana, WeaponId.PiecesOfEight, WeaponId.WoodenCrate,
+            WeaponId.GunpowderBarrel, WeaponId.Anchor, WeaponId.TidalWave
+        };
+        static readonly int[] DefaultWeights = { 38, 23, 8, 11, 9, 6, 5 };
 
         /// <summary>同一肉鸽种子、章节、节点和场景能复盘；不同次投放各用一份独立随机序列。</summary>
         public static int DropSeed(int battleSeed, int dropIndex, int placementSeed) =>

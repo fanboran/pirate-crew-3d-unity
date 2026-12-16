@@ -159,6 +159,22 @@ namespace CheckersBrawl.Tests
             var one = _shown[0];
             int uses = actor.Inventory.CountUses(one);
             Assert.IsTrue(BattleApi.SelectWeapon((int)one));
+            if (_interaction.IsPlacementActive)
+            {
+                Assert.IsTrue(BattlePlacementPlayModeTests.PlaceNear(_battle, _interaction, floor, 1.7f, 7f, out _),
+                    "新领搭建物必须能在合法地面落下");
+                Assert.AreEqual(uses - 1, actor.Inventory.CountUses(one));
+                Assert.IsTrue(_interaction.FinishPlacementGroup());
+                yield break;
+            }
+            if (FieldWeaponRules.Handles(one))
+            {
+                // 战略动作允许无有效敌方落点；选择与撤回绝不能误扣。有效落点实际扣费另由场地用例覆盖。
+                Assert.AreEqual(OperationModuleKind.FieldTarget, _interaction.CurrentModule);
+                BattleApi.CancelOperation();
+                Assert.AreEqual(uses, actor.Inventory.CountUses(one));
+                yield break;
+            }
             var target = _battle.GetTeam(1).Characters.First(c => c.Alive);
             _interaction.ReviewPointAimWorldTarget = target.transform.position;
             yield return Until(() => BattleApi.Selection.IsOperationActive && _interaction.AimFlightSeconds > 0,
