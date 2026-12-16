@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c842d8abe6ee4ec8a423d2e62da5ce28, type: 3}
+  m_Name: GullCourierArt
+  m_EditorClassIdentifier:
+  body: {fileID: 4300000, guid: 82d57dc13d8f8424cac4c1720d729e0a, type: 2}
+  wing: {fileID: 4300000, guid: 67f840bc6aba4124d97580443f747433, type: 2}
+  ivory: {fileID: 2100000, guid: b8dd021af501ae64d8dee1909c538cb3, type: 2}
+  steel: {fileID: 2100000, guid: ca563684f0830734c8a387a0db17aef3, type: 2}
+  ribbon: {fileID: 2100000, guid: f3617b9946d07864a876ac2036935a3d, type: 2}
+  parcel: {fileID: 5427310775590107224, guid: f819b65d5a580c443998d69f0d37acf1, type: 3}

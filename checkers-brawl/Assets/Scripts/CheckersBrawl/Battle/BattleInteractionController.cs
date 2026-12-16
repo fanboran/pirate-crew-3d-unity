@@ -162,6 +162,7 @@ namespace CheckersBrawl.Battle
 
         FieldWeaponView _fieldCursor;
         Vector3 _fieldPointer;
+        GullCourierView _gullCursor;
         CrewBase _dollTarget;
         /// <summary>第一阶段已锁敌棋；第二阶段仍需合法目的地并单独确认。</summary>
         public bool DollTargetLocked => _dollTarget != null;
@@ -335,9 +336,8 @@ namespace CheckersBrawl.Battle
                     HandleOperation();
                     break;
                 case InteractionState.Executing:
-                    if (_intent.PrimaryPressed && !_intent.PausePressed && !BattleUiBridge.ConfirmDialogOpen
-                        && !IsPointerOverUi())
-                        battle.RequestClickDetonateForCurrentPlayer();
+                    if (_intent.PrimaryPressed && !_intent.PausePressed)
+                        HandleExecutingWorldRelease(IsPointerOverUi());
                     HandleExecuting();
                     break;
             }
@@ -565,6 +565,11 @@ namespace CheckersBrawl.Battle
         void RefreshFieldTarget(Vector3 pointer)
         {
             _fieldPointer = pointer;
+            if (_opWeapon == WeaponId.Seagull)
+            {
+                RefreshGullPreview(pointer);
+                return;
+            }
             FieldTargetValid = battle.TryPreviewFieldWeapon(_selected, _opWeapon, pointer, out var plan);
             _aimObstructed = !FieldTargetValid;
             _aimClamped = false;
@@ -599,6 +604,10 @@ namespace CheckersBrawl.Battle
                 }
                 if (!FieldTargetValid || !battle.TryUseDoll(_selected, _dollTarget, _fieldPointer)) return;
             }
+            else if (_opWeapon == WeaponId.Seagull)
+            {
+                if (!FieldTargetValid || !battle.TryStartGullDelivery(_selected, _fieldPointer)) return;
+            }
             else if (!FieldTargetValid || !battle.TryUseFieldWeapon(_selected, _opWeapon, _fieldPointer)) return;
             ForgetFieldTarget();
             _state = InteractionRules.Advance(_state, InteractionTrigger.ConfirmOperation);
@@ -608,6 +617,7 @@ namespace CheckersBrawl.Battle
 
         void ForgetFieldTarget()
         {
+            if (_gullCursor != null) _gullCursor.gameObject.SetActive(false);
             _dollTarget = null;
             FieldTargetValid = false;
             if (_opModule == OperationModuleKind.FieldTarget)
@@ -616,6 +626,36 @@ namespace CheckersBrawl.Battle
                 _aimObstructed = true;
             }
             if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
+        }
+
+        /// <summary>战场左键执行期命令，UI、模态与非执行态均不投递；与玩家输入共用。</summary>
+        public bool HandleExecutingWorldRelease(bool pointerOverUi)
+        {
+            if (_state != InteractionState.Executing || pointerOverUi || BattlePause.IsPaused ||
+                BattleUiBridge.ConfirmDialogOpen || WaitingForReceipt || battle == null) return false;
+            if (battle.IsGullDeliveryActive) return battle.TryReleaseGullCargo();
+            battle.RequestClickDetonateForCurrentPlayer();
+            return false;
+        }
+
+        void RefreshGullPreview(Vector3 pointer)
+        {
+            FieldTargetValid = battle.TryPreviewGull(_selected, pointer, out var route);
+            _aimObstructed = !FieldTargetValid;
+            _hasAim = FieldTargetValid;
+            _aimClamped = false;
+            _aimHit = BallisticHit.None;
+            _aimPoint = FieldTargetValid ? route.At(route.Length) : pointer;
+            _aimFlightSeconds = FieldTargetValid ? route.Length / GullDeliveryRules.FlightSpeed : 0f;
+            _aimHorizontalDistance = FieldTargetValid ? route.Length : 0f;
+            _aimHeightDelta = FieldTargetValid ? route.Start.y - _selected.transform.position.y : 0f;
+            if (!FieldTargetValid)
+            {
+                if (_gullCursor != null) _gullCursor.gameObject.SetActive(false);
+                return;
+            }
+            if (_gullCursor == null) _gullCursor = GullCourierView.Create(transform);
+            _gullCursor.DrawPreview(route);
         }
 
         void HandleDollTarget()

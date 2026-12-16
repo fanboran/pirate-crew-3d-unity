@@ -10,7 +10,7 @@ namespace CheckersBrawl.Battle
         FieldWeaponAction _fieldAction;
 
         /// <summary>Only active effects, not an aiming reticle, hold the turn and delayed settlement.</summary>
-        public bool IsFieldWeaponActive => _fieldAction != null || _dollAction != null;
+        public bool IsFieldWeaponActive => _fieldAction != null || _dollAction != null || IsGullDeliveryActive;
 
         public bool TryPreviewFieldWeapon(CrewBase crew, WeaponId id, Vector3 pointer, out FieldWeaponPlan plan)
         {
@@ -82,6 +82,7 @@ namespace CheckersBrawl.Battle
 
         void StepFieldWeapon(float seconds)
         {
+            StepGullAction(seconds);
             if (_dollAction != null && _dollAction.Step(seconds))
             {
                 _dollAction.Dispose();
@@ -94,6 +95,7 @@ namespace CheckersBrawl.Battle
 
         void ClearFieldWeapon()
         {
+            ClearGullAction();
             _fieldAction?.Dispose();
             _fieldAction = null;
             _dollAction?.Dispose();
