@@ -33,7 +33,7 @@ namespace CheckersBrawl.Tests
             EventBus.Subscribe(BattleEvents.CrewDamaged, ObserveDamage);
             try
             {
-                // 云端用于验证「真跳进射程再落锚」。潮汐选有低路线的交换机，云端蓝队出生太高。
+                // 云端验证从出生位即可点选远处；潮汐选有实战低层棋子的交换机。
                 int map = int.TryParse(Environment.GetEnvironmentVariable("PC3D_FIELD_MAP"), out int m)
                     ? m : id == WeaponId.Anchor ? 1 : 7;
                 Assert.That(PendingLevel.SetPending(map), Is.True, "没有正式战场 " + map);
@@ -55,10 +55,9 @@ namespace CheckersBrawl.Tests
                     $"{c.TeamIndex}/{c.CrewId}:{c.transform.position:F2}/{c.Inventory.CountUses(id)}"));
                 var direct = roster.Select(c => (unit: c, target: Plan(battle, c, id)))
                     .FirstOrDefault(x => x.target.HasValue);
-                bool preferHop = map == 1 && id == WeaponId.Anchor;
                 CrewBase owner = direct.unit;
                 Vector3? aim = direct.target;
-                if (preferHop || !aim.HasValue)
+                if (!aim.HasValue && id == WeaponId.Anchor)
                 {
                     var route = FindHop(battle, roster, id, map);
                     Assert.That(route.unit, Is.Not.Null,
@@ -121,6 +120,13 @@ namespace CheckersBrawl.Tests
                 yield return null;
                 Assert.That(input.FieldTargetValid, Is.True);
                 Assert.That(battle.TryPreviewFieldWeapon(owner, id, aim.Value, out var plan), Is.True);
+                if (id == WeaponId.TidalWave)
+                    Assert.That(plan.Length, Is.GreaterThanOrEqualTo(Mathf.Min(battle.PhysicsWorld.WorldWidth, battle.PhysicsWorld.WorldDepth)));
+                else if (map == 1)
+                {
+                    Vector3 flatDelta = plan.Origin - owner.PhysicsCenter; flatDelta.y = 0f;
+                    Assert.That(flatDelta.magnitude, Is.GreaterThan(17f), "云端远方落锚不应受旧局部半径限制。");
+                }
                 damage.Clear();
                 int turn = battle.CurrentTeam.TeamIndex;
                 int reg = battle.PersistentObjects.All.Count;
@@ -130,20 +136,38 @@ namespace CheckersBrawl.Tests
                 Assert.That(owner.Inventory.CountUses(id), Is.EqualTo(uses - 1));
                 Assert.That(battle.AllProjectiles.Count, Is.Zero, "场地效果没有通用炸弹弹体");
                 if (id == WeaponId.Anchor)
-                    Assert.That(GameObject.Find("落锚 · 原生云锚"), Is.Not.Null, "正式原生物件未接上");
+                {
+                    var body = GameObject.Find("落锚 · 原生云锚");
+                    Assert.IsNotNull(body, "未生成重坠的实际物件");
+                    Assert.IsNotNull(body.transform.Find("OrbitalDerelict(Clone)"), "不能以旧扁片替代卫星");
+                    var renders = body.GetComponentsInChildren<Renderer>();
+                    Assert.That(renders.Length, Is.GreaterThan(15));
+                    Bounds volume = renders[0].bounds;
+                    foreach (var renderer in renders) volume.Encapsulate(renderer.bounds);
+                    Assert.That(Mathf.Min(volume.size.x, volume.size.y, volume.size.z), Is.GreaterThan(1.5f),
+                        "三个轴都须有实厚，不能只有正面轮廓。");
+                }
                 yield return new WaitForSeconds(.20f);
                 Assert.That(battle.CurrentTeam.TeamIndex, Is.EqualTo(turn), "先兆阶段不提前换队");
+                Assert.That(damage, Is.Empty, "显示先兆时不能提前扣血。");
 
                 float started = Time.realtimeSinceStartup;
-                while (battle.IsFieldWeaponActive && Time.realtimeSinceStartup - started < 5f)
+                while (battle.IsFieldWeaponActive && Time.realtimeSinceStartup - started < 11f)
                     yield return null;
                 Assert.That(battle.IsFieldWeaponActive, Is.False, "原生演出没有完成");
                 Assert.That(damage, Is.Not.Empty, "落位合法但没有产生真实伤害事件");
                 foreach (var one in damage.GroupBy(hit => hit.CrewId))
                 {
-                    Assert.That(one.Count(), Is.EqualTo(1), "单枚棋子不能被连续物理步重复伤害");
-                    Assert.That(one.Single().Damage, Is.EqualTo(
-                        id == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WaveDamage));
+                    if (id == WeaponId.Anchor)
+                    {
+                        Assert.That(one.Count(), Is.EqualTo(1), "锚只允许判一次直接撞击。");
+                        Assert.That(one.Single().Damage, Is.EqualTo(FieldWeaponRules.AnchorDamage));
+                    }
+                    else
+                    {
+                        Assert.That(one.Count(), Is.InRange(1, 6), "潮水按有限脉冲重复，不能每个物理步刷掉血量。");
+                        Assert.That(one.All(hit => hit.Damage == FieldWeaponRules.WavePulseDamage), Is.True);
+                    }
                 }
                 Assert.That(owner.Inventory.CountUses(id), Is.EqualTo(uses - 1));
                 int total = damage.Count;
@@ -155,6 +179,77 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, ObserveDamage);
                 AimSettings.SetCached(mode);
                 PendingLevel.ClearPending();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Anchor_TouchdownCanHitCasterAndBothTeamsInOneRealActivation()
+        {
+            if (Environment.GetEnvironmentVariable("PC3D_FIELD_WEAPONS") != "1")
+                Assert.Ignore("以 PC3D_FIELD_WEAPONS=1 执行正式场地输入。");
+            HeadlessFrustumNoise.Suppress();
+            Assert.IsTrue(PendingLevel.SetPending(1));
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+            var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+            battle.GetTeam(0).AiControlled = battle.GetTeam(1).AiControlled = false;
+            for (int i = 0; i < 12; i++) yield return new WaitForFixedUpdate();
+            var owner = battle.GetTeam(0).Characters.First(c => c.Alive && c.IsGrounded && c.Inventory.Contains(WeaponId.Anchor));
+            var enemy = battle.GetTeam(1).FirstAlive();
+            var ally = battle.GetTeam(0).Characters.First(c => c != owner && c.Alive);
+            var world = battle.PhysicsWorld;
+            Vector3 center = owner.transform.position;
+            float floor = world.SampleSurfaceY(center.x, center.z, out bool water, out bool empty);
+            Assert.IsFalse(water || empty);
+            // One true dry shelf, two optional test seats. Only positioning/pre-hit HP is arranged;
+            // no damage, outcome, inventory spending or effect is injected.
+            Layout(enemy, center + Vector3.right * 1.35f);
+            Layout(ally, center - Vector3.right * 1.35f);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+            Assert.That(owner.IsGrounded && ally.IsGrounded && enemy.IsGrounded, Is.True);
+            int before = owner.Inventory.CountUses(WeaponId.Anchor);
+            var observations = new List<CrewDamagedPayload>();
+            void Hit(CrewDamagedPayload item) => observations.Add(item);
+            EventBus.Subscribe(BattleEvents.CrewDamaged, Hit);
+            try
+            {
+                Assert.IsTrue(input.SelectUnit(owner));
+                Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Anchor));
+                var aim = new Vector3(center.x, floor, center.z);
+                input.ReviewPointAimWorldTarget = aim;
+                yield return null;
+                Assert.IsTrue(input.FieldTargetValid);
+                BattleApi.ConfirmOperation();
+                input.ReviewPointAimWorldTarget = null;
+                Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.Anchor));
+                yield return new WaitForSeconds(.5f);
+                Assert.That(observations, Is.Empty, "卫星还没触地，不该沿下降路径提前伤人。");
+                float deadline = Time.realtimeSinceStartup + 7f;
+                while (battle.IsFieldWeaponActive && Time.realtimeSinceStartup < deadline) yield return null;
+                foreach (var pawn in new[] { owner, ally, enemy })
+                {
+                    var hits = observations.Where(x => x.CrewId == pawn.CrewId).ToArray();
+                    Assert.AreEqual(1, hits.Length, "同一组触地必须包含己方、敌方和操作者，每枚只结一次。");
+                    Assert.That(hits[0].Damage, Is.EqualTo(FieldWeaponRules.AnchorDamage));
+                }
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.CrewDamaged, Hit);
+                if (input != null) input.ReviewPointAimWorldTarget = null;
+                PendingLevel.ClearPending();
+            }
+
+            void Layout(CrewBase pawn, Vector3 wanted)
+            {
+                float actualY = world.SampleSurfaceY(wanted.x, wanted.z, out bool wet, out bool absent);
+                Assert.IsFalse(wet || absent);
+                Assert.That(actualY, Is.EqualTo(floor).Within(.17f), "夹具必须同台，不能造假悬空");
+                Vector3 pos = new Vector3(wanted.x, actualY + pawn.WorldHalfExtents.y + .14f, wanted.z)
+                    - pawn.ColliderCenterOffset;
+                pawn.transform.position = pos;
+                if (pawn.Body != null) pawn.Body.position = pos;
             }
         }
 
@@ -224,8 +319,7 @@ namespace CheckersBrawl.Tests
         {
             if (!FieldWeaponRules.TryBuild(world, id, pivot, foe.transform.position, out var plan)) return false;
             return id == WeaponId.Anchor
-                ? FieldWeaponRules.IntersectsAnchor(plan, plan.Floor, plan.Crest + 2f,
-                    foe.PhysicsCenter, foe.WorldHalfExtents)
+                ? FieldWeaponRules.IntersectsAnchor(plan, foe.PhysicsCenter, foe.WorldHalfExtents)
                 : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, foe.PhysicsCenter, foe.WorldHalfExtents);
         }
 

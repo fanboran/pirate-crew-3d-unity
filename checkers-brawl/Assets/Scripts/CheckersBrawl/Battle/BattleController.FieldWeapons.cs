@@ -28,11 +28,17 @@ namespace CheckersBrawl.Battle
                 (id != WeaponId.Anchor && id != WeaponId.TidalWave) || crew.Inventory?.Contains(id) != true) return false;
 
             var world = PhysicsWorld;
-            for (int i = 0; i < _allCrews.Count; i++)
+            int targets = id == WeaponId.Anchor ? _allCrews.Count : 4;
+            for (int i = 0; i < targets; i++)
             {
-                CrewBase enemy = _allCrews[i];
-                if (enemy == null || !enemy.Alive || enemy.TeamIndex == crew.TeamIndex) continue;
-                Vector3 target = enemy.transform.position;
+                Vector3 target;
+                if (id == WeaponId.Anchor)
+                {
+                    CrewBase enemy = _allCrews[i];
+                    if (enemy == null || !enemy.Alive || enemy.TeamIndex == crew.TeamIndex) continue;
+                    target = enemy.transform.position;
+                }
+                else target = FieldWeaponRules.WaveEdgeChoice(world, i);
                 if (!FieldWeaponRules.TryBuild(world, id, crew.transform.position, target, out var plan)) continue;
                 float candidate = 0f;
                 for (int j = 0; j < _allCrews.Count; j++)
@@ -40,12 +46,11 @@ namespace CheckersBrawl.Battle
                     CrewBase unit = _allCrews[j];
                     if (unit == null || !unit.Alive) continue;
                     bool hit = id == WeaponId.Anchor
-                        ? FieldWeaponRules.IntersectsAnchor(plan, plan.Floor, plan.Crest + 2f,
-                            unit.PhysicsCenter, unit.WorldHalfExtents)
+                        ? FieldWeaponRules.IntersectsAnchor(plan, unit.PhysicsCenter, unit.WorldHalfExtents)
                         : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length,
                             unit.PhysicsCenter, unit.WorldHalfExtents);
                     if (!hit) continue;
-                    float damage = id == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WaveDamage;
+                    float damage = id == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePreviewDamage;
                     if (unit.TeamIndex == crew.TeamIndex)
                         candidate -= damage * (HasCrown(unit) ? 5f : 2.3f);
                     else
@@ -108,6 +113,7 @@ namespace CheckersBrawl.Battle
             readonly CrewBase _owner;
             readonly FieldWeaponPlan _plan;
             readonly HashSet<int> _hit = new HashSet<int>();
+            readonly Dictionary<int, float> _nextWavePulse = new Dictionary<int, float>();
             readonly FieldWeaponView _view;
             float _age;
 
@@ -127,12 +133,8 @@ namespace CheckersBrawl.Battle
                 if (_plan.Weapon == WeaponId.Anchor)
                 {
                     float contactTime = FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds;
-                    if (_age >= FieldWeaponRules.AnchorMarkSeconds && previous < contactTime)
-                    {
-                        float before = FieldWeaponRules.AnchorBottomAt(_plan, previous);
-                        float now = FieldWeaponRules.AnchorBottomAt(_plan, _age);
-                        HitCrew(now, before + .55f, true);
-                    }
+                    if (_age >= contactTime && previous < contactTime)
+                        HitCrew(0f, 0f, true);
                     return _age >= contactTime + FieldWeaponRules.AnchorRecoverSeconds;
                 }
 
@@ -140,10 +142,11 @@ namespace CheckersBrawl.Battle
                 {
                     float before = FieldWeaponRules.WaveFrontAt(_plan, previous);
                     float front = FieldWeaponRules.WaveFrontAt(_plan, _age);
-                    if (front > before) HitCrew(before, front, false);
+                    if (front > before) HitCrew(Mathf.Max(0f, before - FieldWeaponRules.WaveTail(_plan)), front, false);
                 }
                 return _age >= FieldWeaponRules.WaveTraceSeconds +
-                    _plan.Length / FieldWeaponRules.WaveTravelSpeed + FieldWeaponRules.WaveLingerSeconds;
+                    (_plan.Length + FieldWeaponRules.WaveTail(_plan)) / FieldWeaponRules.WaveSpeed(_plan)
+                    + FieldWeaponRules.WaveLingerSeconds;
             }
 
             void HitCrew(float a, float b, bool anchor)
@@ -152,15 +155,21 @@ namespace CheckersBrawl.Battle
                 for (int i = 0; i < crew.Count; i++)
                 {
                     CrewBase unit = crew[i];
-                    if (unit == null || !unit.Alive || _hit.Contains(unit.CrewId)) continue;
+                    if (unit == null || !unit.Alive || (anchor && _hit.Contains(unit.CrewId))) continue;
+                    if (!anchor && _nextWavePulse.TryGetValue(unit.CrewId, out float allowed) && _age + .008f < allowed)
+                        continue;
                     bool hit = anchor
-                        ? FieldWeaponRules.IntersectsAnchor(_plan, a, b, unit.PhysicsCenter, unit.WorldHalfExtents)
+                        ? FieldWeaponRules.IntersectsAnchor(_plan, unit.PhysicsCenter, unit.WorldHalfExtents)
                         : FieldWeaponRules.IntersectsWave(_plan, a, b, unit.PhysicsCenter, unit.WorldHalfExtents);
                     if (!hit) continue;
-                    _hit.Add(unit.CrewId);
+                    bool first = _hit.Add(unit.CrewId);
                     if (!anchor)
-                        unit.ApplyImpulseDelta(_plan.Direction * FieldWeaponRules.WavePush + Vector3.up * 1.35f);
-                    unit.SubtractHealth(anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WaveDamage);
+                    {
+                        _nextWavePulse[unit.CrewId] = _age + FieldWeaponRules.WavePulseSeconds;
+                        if (first)
+                            unit.ApplyImpulseDelta(_plan.Direction * FieldWeaponRules.WavePush + Vector3.up * .65f);
+                    }
+                    unit.SubtractHealth(anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePulseDamage);
                     _owner?.AddEvilness(1f);
                 }
             }

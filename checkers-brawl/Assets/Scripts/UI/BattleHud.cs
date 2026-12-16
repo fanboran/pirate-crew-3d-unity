@@ -301,7 +301,8 @@ namespace CheckersBrawl.UI
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();
-            ShowCargoCue(BattleApi.MayDropGullCargo && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen);
+            ShowCargoCue(BattleApi.GullCargoInFlight && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen,
+                BattleApi.MayDropGullCargo, BattleApi.GullCargoRemaining);
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
@@ -309,19 +310,29 @@ namespace CheckersBrawl.UI
         }
 
         RectTransform _cargoCue;
-        void ShowCargoCue(bool show)
+        TMPro.TMP_Text _cargoCueText;
+        int _lastCargoRemaining = -1;
+        bool _lastCargoReady;
+        void ShowCargoCue(bool show, bool ready, int remaining)
         {
             if (_cargoCue == null)
             {
                 if (!show || _canvasRect == null) return;
                 _cargoCue = UiKit.CreatePanel("DropCue", _canvasRect, new Vector2(.5f, 0f), new Vector2(.5f, 0f),
-                    new Vector2(0, 7), new Vector2(118, 22));
+                    new Vector2(0, 7), new Vector2(151, 22));
                 _cargoCue.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                var text = UiKit.CreateText("DropHint", _cargoCue, "点场地 · 投下果囊", UiSkin.Font.Body,
+                _cargoCueText = UiKit.CreateText("DropHint", _cargoCue, "", UiSkin.Font.Body,
                     TMPro.TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
-                UiKit.Stretch(text.rectTransform);
+                UiKit.Stretch(_cargoCueText.rectTransform);
             }
             if (_cargoCue.gameObject.activeSelf != show) _cargoCue.gameObject.SetActive(show);
+            if (show && (remaining != _lastCargoRemaining || ready != _lastCargoReady))
+            {
+                _lastCargoRemaining = remaining;
+                _lastCargoReady = ready;
+                _cargoCueText.text = remaining == 0 ? "果囊已投完" :
+                    ready ? $"点场地投下 · 余 {remaining}" : $"等待落点 · 余 {remaining}";
+            }
         }
 
         void ApplyCanvasTier()

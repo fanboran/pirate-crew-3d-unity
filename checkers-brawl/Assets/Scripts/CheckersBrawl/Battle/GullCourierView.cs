@@ -17,7 +17,8 @@ namespace CheckersBrawl.Battle
         readonly List<int> _t = new List<int>(240);
         Mesh _mesh;
         Material _ink;
-        Transform _bird, _left, _right, _parcel;
+        Transform _bird, _left, _right;
+        readonly Transform[] _parcels = new Transform[GullDeliveryRules.CargoPerTrip];
         bool _characters;
 
         internal static GullCourierView Create(Transform parent)
@@ -58,19 +59,22 @@ namespace CheckersBrawl.Battle
 
             if (art.Parcel != null)
             {
-                var payload = new GameObject("投递鸥 · 果囊");
-                payload.transform.SetParent(transform, true);
-                payload.AddComponent<OutlineGroup>();
-                _parcel = payload.transform;
-                var model = Instantiate(art.Parcel, _parcel, false);
-                var all = model.GetComponentsInChildren<Renderer>();
-                if (all.Length != 0)
+                for (int i = 0; i < _parcels.Length; i++)
                 {
-                    Bounds b = all[0].bounds;
-                    for (int i = 1; i < all.Length; i++) b.Encapsulate(all[i].bounds);
-                    if (b.size.magnitude > .001f) model.transform.localScale *= .71f / b.size.magnitude;
+                    var payload = new GameObject("投递鸥 · 果囊");
+                    payload.transform.SetParent(transform, true);
+                    payload.AddComponent<OutlineGroup>();
+                    _parcels[i] = payload.transform;
+                    var model = Instantiate(art.Parcel, _parcels[i], false);
+                    var all = model.GetComponentsInChildren<Renderer>();
+                    if (all.Length != 0)
+                    {
+                        Bounds bounds = all[0].bounds;
+                        for (int j = 1; j < all.Length; j++) bounds.Encapsulate(all[j].bounds);
+                        if (bounds.size.magnitude > .001f) model.transform.localScale *= .80f / bounds.size.magnitude;
+                    }
+                    payload.SetActive(false);
                 }
-                payload.SetActive(false);
             }
         }
 
@@ -89,20 +93,23 @@ namespace CheckersBrawl.Battle
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             Begin();
             Vector3 side = Vector3.Cross(Vector3.up, pass.Direction);
-            for (float dist = 0f; dist < pass.Length; dist += .83f)
+            for (float dist = 0f; dist < pass.Length; dist += Mathf.Max(.83f, pass.Length / 45f))
             {
                 var a = pass.At(dist);
-                var b = pass.At(dist + .46f);
+                var b = pass.At(dist + Mathf.Max(.46f, pass.Length / 92f));
                 Line(a, b, .032f, Fade(Feather, .61f));
                 Line(a + side * .37f, b + side * .37f, .022f, Fade(Mint, .48f));
                 Line(a - side * .37f, b - side * .37f, .022f, Fade(Mint, .48f));
             }
-            Ring(pass.At(pass.Length), .40f, Warm);
+            Ring(pass.At(pass.Length), .62f, Warm);
+            Vector3 tip = pass.At(pass.Length - 1.25f);
+            Line(tip - pass.Direction * 1.35f - side * .57f, tip, .062f, Warm);
+            Line(tip - pass.Direction * 1.35f + side * .57f, tip, .062f, Warm);
             Put();
         }
 
         internal void Animate(in GullPass pass, Vector3 position, float time, bool birdVisible,
-            bool ready, Vector3 ground, bool falling, Vector3 cargo, bool pulse)
+            bool ready, Vector3 ground, int remaining)
         {
             if (!_characters) MakeCharacters();
             if (_bird != null)
@@ -112,11 +119,6 @@ namespace CheckersBrawl.Battle
                 float flight = Mathf.Sin(time * Mathf.PI * 4.6f) * 27f;
                 _left.localRotation = Quaternion.AngleAxis(flight, Vector3.forward);
                 _right.localRotation = Quaternion.AngleAxis(-flight, Vector3.forward);
-            }
-            if (_parcel != null)
-            {
-                _parcel.gameObject.SetActive(falling);
-                _parcel.SetPositionAndRotation(cargo, Quaternion.Euler(0f, time * 226f, time * 113f));
             }
             Begin();
             if (ready)
@@ -128,10 +130,30 @@ namespace CheckersBrawl.Battle
                     Line(Vector3.Lerp(post, p, i / 9f), Vector3.Lerp(post, p, (i + 1f) / 9f),
                         .032f, Fade(Mint, .67f));
             }
+            if (birdVisible)
+            {
+                Vector3 side = Vector3.Cross(Vector3.up, pass.Direction);
+                for (int i = 0; i < GullDeliveryRules.CargoPerTrip; i++)
+                {
+                    Vector3 mark = position - Vector3.up * .61f + side * ((i - 1.5f) * .39f);
+                    Ring(mark, .13f, i < remaining ? Warm : Fade(Feather, .24f));
+                }
+            }
+        }
+
+        internal void ShowParcel(int index, Vector3 cargo, float age, bool falling, Vector3 ground, bool pulse)
+        {
+            var shape = _parcels[index];
+            if (shape != null)
+            {
+                shape.gameObject.SetActive(falling);
+                if (falling) shape.SetPositionAndRotation(cargo, Quaternion.Euler(0f, age * 226f, age * 113f));
+            }
             if (falling) Ring(cargo + Vector3.up * .12f, .31f, Warm);
             if (pulse) Ring(ground + Vector3.up * .045f, GullDeliveryRules.PulseRadius, Fade(Feather, .68f));
-            Put();
         }
+
+        internal void Flush() => Put();
 
         void Begin() { _v.Clear(); _c.Clear(); _t.Clear(); }
         void Put()

@@ -1008,6 +1008,8 @@ namespace CheckersBrawl.Battle
             }
             else if (_autoOverviewApplied)
             {
+                // The airborne action still accepts world clicks after aim is confirmed.
+                if (payload.WeaponId == WeaponId.Seagull && battle != null && battle.IsGullDeliveryActive) return;
                 SetOverviewMode(false, autoApplied: false);
             }
         }

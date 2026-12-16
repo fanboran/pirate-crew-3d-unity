@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using UnityEngine;
@@ -11,6 +12,9 @@ namespace CheckersBrawl.Battle
         public bool IsGullDeliveryActive => _gullAction != null;
         public bool CanReleaseGullCargo => _gullAction?.CanRelease == true;
         public Vector3 GullCargoPoint => _gullAction?.Ground ?? Vector3.zero;
+        public int GullCargoRemaining => _gullAction?.Remaining ?? 0;
+        public int GullCargoReleased => _gullAction?.Released ?? 0;
+        public int GullCargoLanded => _gullAction?.Landed ?? 0;
 
         public bool TryPreviewGull(CrewBase unit, Vector3 point, out GullPass pass)
         {
@@ -45,6 +49,57 @@ namespace CheckersBrawl.Battle
             return _gullAction?.TryRelease(team.SelectedCharacter) == true;
         }
 
+        /// <summary>The CPU samples the same full routes, same roofs and same ground pulse as a human.</summary>
+        public bool TryPlanGull(CrewBase owner, out Vector3 aim, out float score)
+        {
+            aim = default;
+            score = 0f;
+            if (owner == null || !owner.Alive || !owner.IsGrounded || !owner.CurrentAction.CanShoot
+                || owner.Inventory?.Contains(WeaponId.Seagull) != true) return false;
+            var world = PhysicsWorld;
+            for (int i = 0; i < _allCrews.Count; i++)
+            {
+                var foe = _allCrews[i];
+                if (foe == null || !foe.Alive || foe.TeamIndex == owner.TeamIndex) continue;
+                Vector3 p = foe.PhysicsCenter;
+                for (int route = 0; route < 4; route++)
+                {
+                    Vector3 point = route switch
+                    {
+                        0 => new Vector3(.01f, p.y, p.z),
+                        1 => new Vector3(world.WorldWidth - .01f, p.y, p.z),
+                        2 => new Vector3(p.x, p.y, .01f),
+                        _ => new Vector3(p.x, p.y, world.WorldDepth - .01f),
+                    };
+                    if (!GullDeliveryRules.TryBuild(world, owner.transform.position, point, out var pass)) continue;
+                    float meter = Vector3.Dot(p - pass.Start, pass.Direction);
+                    if (!GullDeliveryRules.IsReleasePosition(pass, meter, world, out _, out Vector3 floor)) continue;
+                    float value = GullPulseScore(world, owner, floor);
+                    if (value <= score) continue;
+                    score = value;
+                    aim = point;
+                }
+            }
+            return score > 0f;
+        }
+
+        float GullPulseScore(BattlePhysicsWorld world, CrewBase owner, Vector3 floor)
+        {
+            float value = 0f;
+            foreach (var unit in _allCrews)
+            {
+                if (unit == null || !unit.Alive) continue;
+                Vector3 foot = unit.PhysicsCenter - Vector3.up * unit.WorldHalfExtents.y;
+                if (!GullDeliveryRules.CanPulse(world, floor, foot)) continue;
+                if (unit.TeamIndex == owner.TeamIndex)
+                    value -= GullDeliveryRules.Damage * (HasCrown(unit) ? 20f : 2.3f);
+                else
+                    value += GullDeliveryRules.Damage + (unit.Health <= GullDeliveryRules.Damage ? 16f : 0f)
+                        + (HasCrown(unit) ? 24f : 0f);
+            }
+            return value;
+        }
+
         void StepGullAction(float dt)
         {
             if (_gullAction == null || !_gullAction.Step(dt)) return;
@@ -65,12 +120,24 @@ namespace CheckersBrawl.Battle
             readonly GullPass _pass;
             readonly GullCourierView _view;
             readonly int _startFrame;
-            float _age, _meter, _fallVel, _afterImpact, _parcelAge;
-            bool _spent, _hit, _grounded;
-            Vector3 _parcel;
+            readonly List<Parcel> _parcels = new List<Parcel>(GullDeliveryRules.CargoPerTrip);
+            float _age, _meter, _nextRelease;
+            int _lastReleaseFrame = -1;
+            bool _grounded, _loggedDeparture;
+
+            sealed class Parcel
+            {
+                internal Vector3 Position, Floor;
+                internal float Age, Velocity, Hold;
+                internal bool Done, Landed;
+            }
+
             internal Vector3 Ground { get; private set; }
-            internal bool CanRelease => !_spent && _grounded && _meter > .3f && _meter < _pass.Length - .3f
-                && Time.frameCount > _startFrame;
+            internal int Remaining => GullDeliveryRules.CargoPerTrip - _parcels.Count;
+            internal int Released => _parcels.Count;
+            internal int Landed { get; private set; }
+            internal bool CanRelease => Remaining > 0 && _grounded && _age + .001f >= _nextRelease
+                && Time.frameCount > _startFrame && Time.frameCount != _lastReleaseFrame;
 
             internal GullAction(BattleController battle, CrewBase owner, GullPass pass)
             {
@@ -85,13 +152,13 @@ namespace CheckersBrawl.Battle
             internal bool TryRelease(CrewBase owner)
             {
                 if (!CanRelease || owner == null || owner != _owner || !owner.Alive) return false;
-                Vector3 from = _pass.At(_meter) + Vector3.down * .32f;
-                if (!GullDeliveryRules.TryGround(_battle.PhysicsWorld, from, out Vector3 floor)) return false;
-                _spent = true;
-                _parcel = from;
+                if (!GullDeliveryRules.IsReleasePosition(_pass, _meter, _battle.PhysicsWorld,
+                    out Vector3 from, out Vector3 floor)) return false;
+                _parcels.Add(new Parcel { Position = from, Floor = floor });
+                _nextRelease = _age + GullDeliveryRules.ReleaseInterval;
+                _lastReleaseFrame = Time.frameCount;
                 Ground = floor;
                 LocalDuelTrace.Gull(_owner, "released", from);
-                // A valid click is visible immediately, even when this render frame has no physics step.
                 DrawView(passDone: false);
                 return true;
             }
@@ -100,57 +167,76 @@ namespace CheckersBrawl.Battle
             {
                 _age += dt;
                 if (_age < GullDeliveryRules.StartCue) return false;
-                _meter += GullDeliveryRules.FlightSpeed * dt;
-                Vector3 point = _pass.At(_meter);
-                if (!_spent)
-                {
-                    _grounded = GullDeliveryRules.TryGround(_battle.PhysicsWorld, point - Vector3.up * .32f, out var floor);
-                    Ground = _grounded ? floor : Vector3.zero;
-                }
-                if (_spent && !_hit)
-                {
-                    _parcelAge += dt;
-                    _fallVel += 29f * dt;
-                    Vector3 next = _parcel - Vector3.up * (_fallVel * dt);
-                    var world = _battle.PhysicsWorld;
-                    var cube = Vector3.one * GullDeliveryRules.ParcelRadius;
-                    if (world.TerrainCollision.BoxCast(_parcel, next, cube, out var hit))
-                    {
-                        Ground = hit.Point - Vector3.up * GullDeliveryRules.ParcelRadius;
-                        _parcel = hit.Point;
-                        _hit = true;
-                        _afterImpact = GullDeliveryRules.DropPause;
-                        LocalDuelTrace.Gull(_owner, "landed", Ground);
-                        ApplyPulse();
-                    }
-                    else if (next.y <= world.WaterWorldY + GullDeliveryRules.ParcelRadius || _parcelAge > 2f)
-                    {
-                        _parcel = next;
-                        _hit = true;
-                        _afterImpact = .1f;
-                        LocalDuelTrace.Gull(_owner, "lost", _parcel);
-                    }
-                    else _parcel = next;
-                }
-                else if (_hit) _afterImpact -= dt;
+                _meter += GullDeliveryRules.TravelSpeed(_pass) * dt;
+                var world = _battle.PhysicsWorld;
+                Vector3 floor = default;
+                _grounded = Remaining > 0 && GullDeliveryRules.IsReleasePosition(_pass, _meter, world, out _, out floor);
+                Ground = _grounded ? floor : Vector3.zero;
+                bool passDone = _meter >= _pass.Length + .25f;
+                if (_owner != null && _battle.CurrentTeam?.AiControlled == true && CanRelease &&
+                    _battle.GullPulseScore(world, _owner, Ground) > 0f)
+                    TryRelease(_owner);
 
-                bool passDone = _meter > _pass.Length + 1.1f;
+                bool cargoPending = false;
+                foreach (var parcel in _parcels)
+                {
+                    if (!parcel.Done)
+                    {
+                        parcel.Age += dt;
+                        parcel.Velocity += GullDeliveryRules.CargoGravity * dt;
+                        Vector3 next = parcel.Position - Vector3.up * (parcel.Velocity * dt);
+                        if (world.TerrainCollision.BoxCast(parcel.Position, next, Vector3.one * GullDeliveryRules.ParcelRadius,
+                            out var contact) && contact.Normal.y > .4f)
+                        {
+                            parcel.Floor = contact.Point - Vector3.up * GullDeliveryRules.ParcelRadius;
+                            parcel.Position = contact.Point;
+                            parcel.Done = parcel.Landed = true;
+                            parcel.Hold = GullDeliveryRules.DropPause;
+                            Landed++;
+                            LocalDuelTrace.Gull(_owner, "landed", parcel.Floor);
+                            ApplyPulse(world, parcel.Floor);
+                        }
+                        else if (next.y <= world.WaterWorldY + GullDeliveryRules.ParcelRadius || parcel.Age > 5f)
+                        {
+                            parcel.Position = next;
+                            parcel.Done = true;
+                            parcel.Hold = .10f;
+                            LocalDuelTrace.Gull(_owner, "lost", parcel.Position);
+                        }
+                        else parcel.Position = next;
+                    }
+                    else parcel.Hold -= dt;
+                    cargoPending |= !parcel.Done || parcel.Hold > 0f;
+                }
+
+                if (passDone && !_loggedDeparture)
+                {
+                    _loggedDeparture = true;
+                    if (Remaining > 0) LocalDuelTrace.Gull(_owner, "departed-with-cargo", _pass.At(_meter));
+                }
                 DrawView(passDone);
-                if (passDone && !_spent) LocalDuelTrace.Gull(_owner, "departed-with-cargo", _pass.At(_meter));
-                return passDone && (!_spent || (_hit && _afterImpact <= 0f));
+                return passDone && !cargoPending;
             }
 
-            void DrawView(bool passDone) => _view.Animate(_pass, _pass.At(_meter), _age, !passDone,
-                CanRelease, Ground, _spent && !_hit, _parcel, _hit && _afterImpact > 0f);
-
-            void ApplyPulse()
+            void DrawView(bool passDone)
             {
-                var world = _battle.PhysicsWorld;
+                _view.Animate(_pass, _pass.At(_meter), _age, !passDone, CanRelease, Ground, Remaining);
+                for (int i = 0; i < _parcels.Count; i++)
+                {
+                    var parcel = _parcels[i];
+                    _view.ShowParcel(i, parcel.Position, parcel.Age, !parcel.Done,
+                        parcel.Floor, parcel.Landed && parcel.Hold > 0f);
+                }
+                _view.Flush();
+            }
+
+            void ApplyPulse(BattlePhysicsWorld world, Vector3 floor)
+            {
                 foreach (var unit in _battle.AllCrews)
                 {
                     if (unit == null || !unit.Alive) continue;
                     Vector3 foot = unit.PhysicsCenter - Vector3.up * unit.WorldHalfExtents.y;
-                    if (!GullDeliveryRules.CanPulse(world, Ground, foot)) continue;
+                    if (!GullDeliveryRules.CanPulse(world, floor, foot)) continue;
                     Vector3 push = _pass.Direction * 5.75f + Vector3.up * .6f;
                     unit.ApplyImpulseDelta(push);
                     unit.SubtractHealth(GullDeliveryRules.Damage);
