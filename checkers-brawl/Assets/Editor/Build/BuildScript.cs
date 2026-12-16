@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -240,6 +241,9 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             // ---- 1. 预检：所有「会静默出错」的输入在这里拦下 ----
             var problems = config.Validate();
 
+            if (config.IsDemo)
+                CheckDemoInputs(config, problems);
+
             string backendDetail;
             if (!PlayerPreset.CheckScriptingBackend(config.ScriptingBackend, out backendDetail))
                 problems.Add(backendDetail);
@@ -305,19 +309,37 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 return ExitException;
             }
 
-            // ---- 5. 打包（仅成功时） ----
+            // ---- 5. Demo 实际入包检查；通过后才允许另存压缩包 ----
+            BuildReportFile[] packedAssets = Array.Empty<BuildReportFile>();
+            string[] forbidden = Array.Empty<string>();
+            if (config.IsDemo && report.summary.result == BuildResult.Succeeded)
+            {
+                packedAssets = CollectPackedAssets(report);
+                forbidden = DemoBlockedPackedAssets(packedAssets.Select(asset => asset.path));
+                if (packedAssets.Length == 0)
+                    forbidden = new[] { "Unity 没有报告实际入包的资产，无法验收 Demo" };
+            }
+            bool passed = report.summary.result == BuildResult.Succeeded && forbidden.Length == 0;
             string zipPath = string.Empty;
             long zipBytes = 0;
-            if (report.summary.result == BuildResult.Succeeded && config.Zip)
+            if (passed && config.Zip)
             {
                 zipPath = BuildZip(config, out zipBytes);
             }
 
             // ---- 6. 报告（无论成败都写） ----
             var data = Compose(config, report, applied, zipPath, zipBytes, startedAt);
+            data.topPackedAssets = packedAssets.Take(25).ToArray();
+            data.forbiddenPackedAssets = forbidden;
+            if (forbidden.Length > 0)
+            {
+                data.result = "Rejected";
+                data.errorMessages = data.errorMessages.Concat(forbidden.Select(path =>
+                    "Demo 入包校验未通过: " + path)).ToArray();
+            }
             BuildReportWriter.Write(data, config.ReportPath, MarkdownPath(config.ReportPath));
 
-            int code = report.summary.result == BuildResult.Succeeded ? ExitOk : ExitBuildFailed;
+            int code = passed ? ExitOk : ExitBuildFailed;
             if (code == ExitOk)
             {
                 Debug.Log("[Build] ===== 出包成功 =====\n"
@@ -332,10 +354,67 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 Debug.LogError("[Build] ===== 出包失败（result=" + report.summary.result
                     + "，error " + report.summary.totalErrors + " 条）=====\n"
                     + "  报告: " + config.ReportPath + "\n"
-                    + report.SummarizeErrors());
+                    + (forbidden.Length > 0 ? string.Join("\n", data.errorMessages) : report.SummarizeErrors()));
             }
 
             return code;
+        }
+
+        static void CheckDemoInputs(BuildConfig config, List<string> problems)
+        {
+            // Unity 会把旧文件留在缓存式输出目录。只接受空目录，绝不代删任何已有构建。
+            if (Directory.Exists(config.OutputDir) && Directory.EnumerateFileSystemEntries(config.OutputDir).Any())
+                problems.Add("Demo 输出目录必须为空（防止混入旧包文件）："+ config.OutputDir);
+
+            string project = BuildConfig.ProjectRoot();
+            string audioRoot = Path.Combine(project, "Assets/Resources/CheckersBrawlAudio");
+            if (Directory.Exists(audioRoot))
+            {
+                foreach (string file in Directory.EnumerateFiles(audioRoot, "*", SearchOption.AllDirectories))
+                {
+                    string assetPath = file.Substring(project.Length + 1);
+                    if (IsUnapprovedDemoAudio(assetPath))
+                        problems.Add("Demo 未登记正式游戏声音，不携带该资源目录的音频：" + assetPath);
+                }
+            }
+        }
+
+        // 当前 Demo 在正式录音投产前不带这个资源目录的声音。保留运行时音频槽位，不修改播放契约。
+        static bool IsUnapprovedDemoAudio(string path)
+        {
+            string normalized = path.Replace('\\', '/');
+            return normalized.IndexOf("/Resources/CheckersBrawlAudio/", StringComparison.OrdinalIgnoreCase) >= 0
+                && new[] { ".wav", ".ogg", ".mp3", ".aif", ".aiff", ".flac", ".xm", ".mod", ".it", ".s3m" }
+                    .Contains(Path.GetExtension(normalized), StringComparer.OrdinalIgnoreCase);
+        }
+
+        // 允许游戏目录的实际依赖（例如补给预制与图鉴共享）。只拒绝独立调试场景和未登记音频。
+        internal static string[] DemoBlockedPackedAssets(IEnumerable<string> paths)
+        {
+            var shell = new HashSet<string>(BuildScenes.DemoSet().Select(BuildScenes.PathOf), StringComparer.OrdinalIgnoreCase);
+            return paths.Select(path => path.Replace('\\', '/')).Where(path => IsUnapprovedDemoAudio(path)
+                    || (path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)
+                        && path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase) && !shell.Contains(path)))
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+
+        static BuildReportFile[] CollectPackedAssets(BuildReport report)
+        {
+            var bytesByPath = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            foreach (PackedAssets pack in report.packedAssets ?? Array.Empty<PackedAssets>())
+            {
+                foreach (PackedAssetInfo asset in pack.contents)
+                {
+                    if (string.IsNullOrEmpty(asset.sourceAssetPath))
+                        continue;
+                    string path = asset.sourceAssetPath.Replace('\\', '/');
+                    bytesByPath.TryGetValue(path, out long total);
+                    long bytes = CastSize(asset.packedSize);
+                    bytesByPath[path] = total > long.MaxValue - bytes ? long.MaxValue : total + bytes;
+                }
+            }
+            return bytesByPath.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new BuildReportFile { path = pair.Key, bytes = pair.Value }).ToArray();
         }
 
         /// <summary><see cref="BuildOptions"/> 组合：始终要详细报告，档位与开关在此基础上叠加。</summary>

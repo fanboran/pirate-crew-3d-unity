@@ -109,6 +109,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         /// <summary>最大的若干产物文件（便于一眼看出体积花在哪）。</summary>
         public BuildReportFile[] topFiles;
 
+        /// <summary>Demo 的大资源源文件（按 Unity 统计的打入字节，不等于磁盘包体）。</summary>
+        public BuildReportFile[] topPackedAssets;
+
+        /// <summary>Demo 实际包含但不允许发行的资产源路径。</summary>
+        public string[] forbiddenPackedAssets;
+
         /// <summary>构建期的 error 消息（截断到前 20 条，避免报告被日志淹没）。</summary>
         public string[] errorMessages;
     }
@@ -274,6 +280,17 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                     sb.Append("| `").Append(data.topFiles[i].path).Append("` | ")
                         .Append(FormatBytes(data.topFiles[i].bytes)).AppendLine(" |");
                 }
+                sb.AppendLine();
+            }
+
+            if (data.topPackedAssets != null && data.topPackedAssets.Length > 0)
+            {
+                sb.AppendLine("## Demo 实际入包资源 TOP");
+                sb.AppendLine();
+                sb.AppendLine("| 源文件 | 打入字节（非磁盘包体） |");
+                sb.AppendLine("| --- | --- |");
+                foreach (BuildReportFile asset in data.topPackedAssets)
+                    Row(sb, "`" + asset.path + "`", FormatBytes(asset.bytes));
                 sb.AppendLine();
             }
 
