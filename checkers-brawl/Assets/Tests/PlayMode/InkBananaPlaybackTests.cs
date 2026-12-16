@@ -46,7 +46,7 @@ namespace CheckersBrawl.Tests
                 Assert.Ignore("只在隔离批处理启用 " + OptIn + "=1。");
             Assert.IsTrue(Application.isBatchMode, "不在用户交互进程复现。");
             HeadlessFrustumNoise.Suppress();
-            AimMode previousAim = AimSettings.Mode;
+            AimMode? previousAim = null;
             int previousReview = ArtReview.ArtReviewCaptureOverride.LevelNumber;
             var evidence = new List<string>();
             string report = Path.Combine(Path.GetTempPath(), "pc3d-l8-banana-" + Guid.NewGuid().ToString("N") + ".tsv");
@@ -67,6 +67,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(_saveRoot, SaveManager.Instance.SaveRootPath,
                     "启动阶段必须使用独立空目录，不碰默认存档。");
                 Assert.IsFalse(RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
+                previousAim = AimSettings.Mode;
                 AimSettings.SetCached(AimMode.Point);
                 ArtReview.ArtReviewCaptureOverride.LevelNumber = 0;
                 Assert.IsTrue(PendingLevel.SetPending(8));
@@ -93,9 +94,9 @@ namespace CheckersBrawl.Tests
                 Assert.IsFalse(battle.IsAnythingActive(), "开局未收敛，不能把出生问题当本次香蕉卡死。");
                 var actor = battle.AllCrews.Single(c => c.CrewId == 0 && c.TeamIndex == 0);
                 var enemy = battle.AllCrews.Single(c => c.CrewId == 1 && c.TeamIndex == 1);
-                evidence.Add($"opening\tred0={V(actor.PhysicsCenter)}\tblue1={V(enemy.PhysicsCenter)}");
-                Assert.That(Vector3.Distance(actor.PhysicsCenter, RecordedRed0), Is.LessThan(.20f), "开局红0与 R47 不同");
-                Assert.That(Vector3.Distance(enemy.PhysicsCenter, RecordedBlue1), Is.LessThan(.20f), "开局蓝1与 R47 不同");
+                evidence.Add($"opening\tred0={V(actor.transform.position)}\tblue1={V(enemy.transform.position)}");
+                Assert.That(Vector3.Distance(actor.transform.position, RecordedRed0), Is.LessThan(.20f), "开局红0与 R47 不同");
+                Assert.That(Vector3.Distance(enemy.transform.position, RecordedBlue1), Is.LessThan(.20f), "开局蓝1与 R47 不同");
                 Assert.IsTrue(actor.IsGrounded && enemy.IsGrounded);
                 Assert.IsTrue(input.SelectUnit(actor));
                 Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Banana));
@@ -145,7 +146,7 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnDetonation);
                 if (input != null) input.ReviewPointAimWorldTarget = null;
                 ArtReview.ArtReviewCaptureOverride.LevelNumber = previousReview;
-                AimSettings.SetCached(previousAim);
+                if (previousAim.HasValue) AimSettings.SetCached(previousAim.Value);
                 PendingLevel.ClearPending();
                 File.WriteAllLines(report, evidence);
                 Debug.Log("[InkBananaReplay] " + report);
