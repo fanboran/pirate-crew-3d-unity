@@ -68,7 +68,8 @@ namespace CheckersBrawl.Battle
             if (_crew == null)
                 return;
 
-            bool visible = _crew.Selected && _crew.Alive;
+            // 出手后选中状态会保留至落定，头顶空间留给离手动画。
+            bool visible = _crew.Selected && _crew.Alive && !_crew.WeaponFired;
             if (visible && !_built)
                 Build();
 
