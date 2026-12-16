@@ -8,6 +8,7 @@
         "CheckersBrawl.CrewManagement",
         "CheckersBrawl.Rendering",
         "CheckersBrawl.UI",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -83,6 +83,12 @@ namespace CheckersBrawl.Tests
 
             // ---- 存档隔离：换临时存档根（先取原值供 TearDown 还原）----
             _originalSaveRoot = SaveManager.Instance.SaveRootPath;
+#if UNITY_EDITOR
+            if (Application.isBatchMode && Array.Exists(Environment.GetCommandLineArgs(),
+                    arg => string.Equals(arg, "-runTests", StringComparison.OrdinalIgnoreCase)))
+                StringAssert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(_originalSaveRoot),
+                    "启动期必须已在临时目录，不能等到选关后才切走默认存档");
+#endif
             RoguelikeRunApi.Reset();
             _tempSaveRoot = Path.Combine(Path.GetTempPath(), "pc3d-e2e-" + Guid.NewGuid().ToString("N"));
             SaveManager.Instance.SaveRootPath = _tempSaveRoot;
@@ -418,6 +424,16 @@ namespace CheckersBrawl.Tests
             finally { RoguelikeRunApi.Reset(); }
         }
 
+        // FieldStrip 把卡片重挂到独立 Canvas，不保证在持有控件引用的组件下。
+        static TMPro.TMP_Text BoundHudText(string field)
+        {
+            var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+            var label = typeof(BattleHud).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(hud) as TMPro.TMP_Text;
+            Assert.IsNotNull(label, field + " 必须绑定实际 TMP 文本");
+            return label;
+        }
+
         /// <summary>受控 UI 用例：先构造只够复活一人的队伍，不能作为自然胜场记录。</summary>
         [UnityTest]
         public IEnumerator ScarceRevives_DisplayFormationOrderKitAndPermanentLossWithStableIds()
@@ -456,8 +472,9 @@ namespace CheckersBrawl.Tests
                 StringAssert.Contains("永久减员", hint.text);
                 hint.ForceMeshUpdate();
                 Assert.IsTrue(hint.gameObject.activeInHierarchy);
-                Assert.IsFalse(hint.isTextOverflowing, "救援优先次序提示被裁切");
                 yield return Observe("44-low-quota");
+                hint.ForceMeshUpdate();
+                Assert.IsFalse(hint.isTextOverflowing, $"救援优先次序被裁切：{hint.text} / {hint.rectTransform.rect.size} / {hint.preferredWidth}×{hint.preferredHeight} 字号{hint.fontSize}");
                 ClickRewardRow("EnterRunBattle");
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
                 yield return SceneFlowTests.WaitForTransitionEnd();
@@ -477,15 +494,15 @@ namespace CheckersBrawl.Tests
                 CollectionAssert.AreEqual(new[] { kit }, result.FirstAidKitUsedPieceIds);
                 CollectionAssert.AreEqual(new[] { loss }, result.PermanentDeathPieceIds);
                 Assert.AreEqual(0, result.ReviveQuotaAfter);
-                var lines = UnityEngine.Object.FindObjectOfType<BattleHud>()
-                    .GetComponentsInChildren<TMPro.TMP_Text>(true).Single(x => x.name == "SettlementLines");
+                var lines = BoundHudText("settlementLinesText");
                 yield return WaitForTrue(() => lines.gameObject.activeInHierarchy, "人员收支未展示");
                 lines.ForceMeshUpdate();
                 StringAssert.Contains($"复活 {first} 号", lines.text);
                 StringAssert.Contains($"急救 {kit} 号", lines.text);
                 StringAssert.Contains($"永久减员 {loss} 号", lines.text);
-                Assert.IsFalse(lines.isTextOverflowing, "同一场三类人员变化未完整显示");
                 yield return Observe("45-loss-order");
+                lines.ForceMeshUpdate();
+                Assert.IsFalse(lines.isTextOverflowing, $"三类人员变化未完整显示：{lines.text} / {lines.rectTransform.rect.size} / {lines.preferredWidth}×{lines.preferredHeight}");
             }
             finally { RoguelikeRunApi.Reset(); PendingLevel.ClearPending(); }
         }
@@ -523,13 +540,13 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(selector.SelectUnit(battle.GetTeam(0).Characters[3]));
                 yield return null;
                 Assert.AreEqual(thirdId, BattleApi.RunPieceId(BattleApi.Selection.Unit));
-                var nameplate = UnityEngine.Object.FindObjectOfType<BattleHud>()
-                    .GetComponentsInChildren<TMPro.TMP_Text>(true).Single(x => x.name == "UnitName");
+                var nameplate = BoundHudText("unitNameText");
                 Assert.IsTrue(nameplate.gameObject.activeInHierarchy);
                 Assert.AreEqual(UiTextRules.CrewUnitLabel(0, thirdId), nameplate.text, "编队换位后不能按席号重命名");
                 nameplate.ForceMeshUpdate();
-                Assert.IsFalse(nameplate.isTextOverflowing, "稳定棋号没有完整显示");
                 yield return Observe("42-formation-identity");
+                nameplate.ForceMeshUpdate();
+                Assert.IsFalse(nameplate.isTextOverflowing, $"稳定棋号未完整显示：{nameplate.text} / {nameplate.rectTransform.rect.size} / {nameplate.preferredWidth}×{nameplate.preferredHeight}");
                 if (!string.IsNullOrEmpty(EvidenceDir))
                 {
                     var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
@@ -604,8 +621,7 @@ namespace CheckersBrawl.Tests
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第二场未结算");
                 CollectionAssert.AreEqual(new[] { protectedId }, RoguelikeRunApi.LastBattle.FirstAidKitUsedPieceIds);
-                var result = UnityEngine.Object.FindObjectOfType<BattleHud>()
-                    .GetComponentsInChildren<TMPro.TMP_Text>(true).Single(x => x.name == "SettlementLines");
+                var result = BoundHudText("settlementLinesText");
                 yield return WaitForTrue(() => result.gameObject.activeInHierarchy, "战后人员变化未展示");
                 result.ForceMeshUpdate();
                 StringAssert.Contains($"急救 {protectedId} 号", result.text);

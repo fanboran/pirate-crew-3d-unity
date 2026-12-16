@@ -56,6 +56,7 @@ namespace CheckersBrawl.Tests
         {
             yield return Open();
             Assert.That(_guide.text, Does.Contain("左键选红棋").And.Not.Contain("Q "));
+            yield return DemoCapture.Observe("46-select");
             var red = _battle.CurrentTeam.Characters.First(c => c.Alive && c.IsGrounded);
             Assert.IsTrue(_input.SelectUnit(red));
             yield return Until(() => _guide.text.Contains("先跳再用道具"), "选中后的行动选择没有显示。");
@@ -64,9 +65,11 @@ namespace CheckersBrawl.Tests
             jump.onClick.Invoke();
             yield return Until(() => _guide.text.Contains("左键起跳"), "没有给默认落点模式的具体操作。");
             Assert.That(_guide.text, Does.Contain("回车").And.Contain("Q 切手动").And.Not.Contain("W/S"));
+            yield return DemoCapture.Observe("47-map-aim");
             Assert.IsTrue(BattleApi.ToggleAimMode());
             yield return Until(() => _guide.text.Contains("W/S"), "切到手动后没有换快捷键提示。");
             Assert.That(_guide.text, Does.Contain("A/D").And.Contain("空格").And.Contain("Shift").And.Contain("回车"));
+            yield return DemoCapture.Observe("48-angles");
             int allGuides = _canvas.GetComponentsInChildren<TMP_Text>()
                 .Count(t => t.gameObject.activeInHierarchy && t.text.Contains("Q 切"));
             Assert.That(allGuides, Is.EqualTo(1), "同一个切换键不在标题和提示条各写一次。");
@@ -79,6 +82,7 @@ namespace CheckersBrawl.Tests
             yield return Until(() => _input.State == InteractionState.SelectedIdle && _guide.text.Contains("还能用道具"),
                 "正常落地后没有给同一棋子的下一步。");
             Assert.That(BattleApi.Selection.Unit.CrewId, Is.EqualTo(red.CrewId));
+            yield return DemoCapture.Observe("49-walk-or-item");
             Assert.IsFalse(jump.interactable);
             Assert.IsTrue(BattleApi.Selection.Unit.CanUseItem);
             FindButton("EndGoButton").onClick.Invoke();
