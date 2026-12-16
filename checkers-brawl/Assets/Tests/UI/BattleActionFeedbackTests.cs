@@ -21,6 +21,29 @@ namespace CheckersBrawl.UI.Tests
         static string Text(BattleActionFeedback feedback, BattleGuideStage stage, int coins = 0)
             => feedback.Text(stage, BattleGuideAimWarning.None, coins);
 
+        [TestCase(CrewExitKind.Water, 83, "红#7 落水 · 余血 83")]
+        [TestCase(CrewExitKind.OutOfBounds, 1, "红#7 出界 · 余血 1")]
+        [TestCase(CrewExitKind.Health, 0, "红#7 生命耗尽")]
+        public void GuardLossKeepsRunIdAndRealCauseWhenAnotherPawnFalls(CrewExitKind cause, int hp, string expected)
+        {
+            var f = new BattleActionFeedback();
+            f.StartBattle();
+            f.AddSeat(0, 0, 1, 7, true);
+            f.AddSeat(4, 0, 2, 9);
+            f.RecordExit(new CrewDiedPayload(4, 0, null, CrewExitKind.Water, 95));
+            f.RecordExit(new CrewDiedPayload(0, 1, null, cause, hp));
+            f.RecordExit(new CrewDiedPayload(0, 0, null));
+            Assert.IsNull(f.GuardLoss);
+            f.RecordExit(new CrewDiedPayload(0, 0, null, cause, hp));
+            f.RecordExit(new CrewDiedPayload(3, 1, null, CrewExitKind.OutOfBounds, 9));
+            f.StartTurn(1);
+            Assert.AreEqual(expected, f.GuardLoss);
+            f.StartBattle();
+            f.AddSeat(0, 0, 1, 7);
+            f.RecordExit(new CrewDiedPayload(0, 0, null, cause, hp));
+            Assert.IsNull(f.GuardLoss);
+        }
+
         [Test]
         public void WaterAndBoundaryKeepOriginalPieceNumberAfterTurnChangeAndResetBetweenBattles()
         {

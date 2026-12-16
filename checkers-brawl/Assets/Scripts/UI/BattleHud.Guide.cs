@@ -47,7 +47,8 @@ namespace CheckersBrawl.UI
                 {
                     var unit = team.UnitAt(i);
                     if (unit.IsValid)
-                        _guideFeedback.AddSeat(unit.CrewId, side, i + 1, BattleApi.RunPieceId(unit));
+                        _guideFeedback.AddSeat(unit.CrewId, side, i + 1, BattleApi.RunPieceId(unit),
+                            side == 0 && BattleApi.Objective.GuardFirst && BattleApi.HasCrown(unit));
                 }
             }
         }

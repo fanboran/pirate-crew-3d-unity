@@ -138,7 +138,7 @@ namespace CheckersBrawl.Tests
             yield return Wait(() => hint.isActiveAndEnabled && hint.text.Contains("红#1 戴冠，出局即败"),
                 "红冠首轮必须显示真实棋号、失败条件和可选的换位顺序");
             StringAssert.Contains("左键选红棋", hint.text);
-            StringAssert.Contains("可先跳到宽台再出手", hint.text);
+            StringAssert.Contains("可先跳，身后留块宽地", hint.text);
             hint.ForceMeshUpdate();
             Assert.That(hint.textBounds.size.x, Is.LessThanOrEqualTo(hint.rectTransform.rect.width + .6f));
             Assert.That(hint.textBounds.size.y, Is.LessThanOrEqualTo(hint.rectTransform.rect.height + .6f));
@@ -156,6 +156,11 @@ namespace CheckersBrawl.Tests
             cameraMouse.Bind(input);
             var tactical = new TacticalPlayerPolicy(Array.Empty<CrewBase>(), crown);
             int blueActors = 0, crownJumps = 0, crownShots = 0;
+            CrewDiedPayload? guardedExit = null;
+            void RecordGuard(CrewDiedPayload died)
+            {
+                if (died.TeamIndex == 0 && died.CrewId == crown.CrewId) guardedExit = died;
+            }
             var blueHits = new List<string>();
             var blueIntents = new List<string>();
             Vector3 start = crown.transform.position, landing = start;
@@ -167,6 +172,7 @@ namespace CheckersBrawl.Tests
             EventBus.Subscribe(BattleEvents.AiActionPreparing, OnPreparing);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnHit);
             EventBus.Subscribe(BattleEvents.ThrowResolved, OnResolved);
+            EventBus.Subscribe(BattleEvents.CrewDied, RecordGuard);
             try
             {
                 Time.timeScale = 1; // 给默认相机、HUD 和自然 25 Hz 水位完整的时间窗，不改物理步。
@@ -230,6 +236,31 @@ namespace CheckersBrawl.Tests
                     $"起={start:F3} 落={landing:F3} 终={crown.transform.position:F3} HP={crown.Health}, " +
                     $"在场={crown.Alive}, 落水={crown.Drowned}, 红冠失去={battle.LostCrown}");
                 Debug.Log(trace.Report($"POLAR_ELITE_R88_AB {variant}：仅比较首轮，不作通关证明"));
+                if (trace.Outcome.HasValue && battle.LostCrown)
+                {
+                    Assert.IsTrue(guardedExit.HasValue, "有红冠失守却未收到真实出局事件");
+                    var lines = typeof(BattleHud).GetField("settlementLinesText", BindingFlags.NonPublic | BindingFlags.Instance)
+                        ?.GetValue(hud) as TMPro.TMP_Text;
+                    Assert.NotNull(lines);
+                    yield return Wait(() => lines.isActiveAndEnabled && lines.text.Contains("复活额度只在胜后生效"),
+                        "失败结算没有说明为何不能立即扣额复活");
+                    yield return new WaitForSecondsRealtime(UiMotionRules.PanelShowSeconds + .05f);
+                    var lost = guardedExit.Value;
+                    string cause = lost.Cause switch
+                    {
+                        CrewExitKind.Water => "落水",
+                        CrewExitKind.OutOfBounds => "出界",
+                        CrewExitKind.Health => "生命耗尽",
+                        _ => throw new InvalidOperationException("未识别的实际护冠出局事件")
+                    };
+                    StringAssert.Contains("红#1 " + cause, lines.text);
+                    if (lost.Cause != CrewExitKind.Health && lost.RemainingHealth > 0)
+                        StringAssert.Contains("余血 " + lost.RemainingHealth, lines.text);
+                    lines.ForceMeshUpdate();
+                    Assert.False(lines.isTextOverflowing, lines.text);
+                    Assert.LessOrEqual(lines.textBounds.size.y, lines.rectTransform.rect.height + .6f);
+                    yield return DemoCapture.Observe("polar-crown-loss");
+                }
             }
             finally
             {
@@ -240,6 +271,7 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.AiActionPreparing, OnPreparing);
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnHit);
                 EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnResolved);
+                EventBus.Unsubscribe(BattleEvents.CrewDied, RecordGuard);
             }
 
             void OnAction(ActionSelectedPayload action)

@@ -70,7 +70,7 @@ namespace CheckersBrawl.UI
         // While aiming the shallower operation panel leaves two. Keep the actual keys and warnings.
         // 只交代这次开局的风险和先后手，不保证哪块地永远安全。
         public static string ProtectOpening(int pieceId) =>
-            $"左键选红棋 · P 暂停\n红#{pieceId} 戴冠，出局即败\n可先跳到宽台再出手";
+            $"左键选红棋 · P 暂停\n红#{pieceId} 戴冠，出局即败\n可先跳，身后留块宽地";
 
         public static string ShortGuide(BattleGuideStage stage, BattleGuideAimWarning warning, int coins, string full)
         {

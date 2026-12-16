@@ -16,6 +16,9 @@ namespace CheckersBrawl.UI
         string _handoff;
         ThrowFeedbackPayload? _throw, _resolved;
         CrewDiedPayload? _exit;
+        int _guardCrew = -1;
+        // 结算须留住实际戴冠棋子的身份，不能用同一轮最后一枚出局者反推。
+        public string GuardLoss { get; private set; }
         public int Revision { get; private set; }
 
         // 从结果第一次可读时起计；既不延迟换手，也不在进入 AI 回合后重新计时。
@@ -39,14 +42,17 @@ namespace CheckersBrawl.UI
         public void StartBattle()
         {
             _seats.Clear();
+            _guardCrew = -1;
+            GuardLoss = null;
             _latestToken = 0;
             StartTurn(-1);
         }
 
-        public void AddSeat(int crewId, int team, int seatNumber, int runPieceId)
+        public void AddSeat(int crewId, int team, int seatNumber, int runPieceId, bool guard = false)
         {
-            if (crewId >= 0 && team >= 0 && team <= 1 && seatNumber > 0 && !_seats.ContainsKey(crewId))
-                _seats.Add(crewId, new Seat(team, seatNumber, runPieceId));
+            if (crewId < 0 || team < 0 || team > 1 || seatNumber <= 0 || _seats.ContainsKey(crewId)) return;
+            _seats.Add(crewId, new Seat(team, seatNumber, runPieceId));
+            if (guard && team == 0 && runPieceId > 0) _guardCrew = crewId;
         }
 
         public void StartTurn(int team, bool ai = false, float now = 0f)
@@ -103,6 +109,14 @@ namespace CheckersBrawl.UI
 
         public void RecordExit(CrewDiedPayload exit)
         {
+            if (exit.TeamIndex == 0 && _guardCrew >= 0 && exit.CrewId == _guardCrew && GuardLoss == null)
+            {
+                if (exit.Cause == CrewExitKind.Health)
+                    GuardLoss = _seats[_guardCrew].ShortLabel + " 生命耗尽";
+                else if (exit.Cause == CrewExitKind.Water || exit.Cause == CrewExitKind.OutOfBounds)
+                    GuardLoss = ExitTitle(exit.CrewId, exit.TeamIndex, exit.Cause) +
+                        (exit.RemainingHealth > 0 ? $" · 余血 {exit.RemainingHealth}" : "");
+            }
             if (exit.Cause != CrewExitKind.Water && exit.Cause != CrewExitKind.OutOfBounds) return;
             _exit = exit;
             Revision++;
