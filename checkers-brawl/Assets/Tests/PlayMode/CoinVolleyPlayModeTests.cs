@@ -1,0 +1,181 @@
+using System;
+using System.Collections;
+using System.Linq;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Core;
+using CheckersBrawl.Data;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed class CoinVolleyPlayModeTests
+    {
+        const WeaponId Coin = WeaponId.PiecesOfEight;
+        AimMode _oldMode;
+        BattleController _battle;
+        BattleInteractionController _input;
+        CrewBase _red;
+        int _coinBlasts;
+        int _releases;
+        Vector3 _foundAim;
+
+        [SetUp]
+        public void Before()
+        {
+            _oldMode = AimSettings.Mode;
+            AimSettings.SetCached(AimMode.Point);
+            HeadlessFrustumNoise.Suppress();
+            _coinBlasts = _releases = 0;
+            EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnBlast);
+            EventBus.Subscribe(BattleEvents.ShotReleased, OnRelease);
+        }
+
+        [TearDown]
+        public void After()
+        {
+            if (_input != null) _input.ReviewPointAimWorldTarget = null;
+            AimSettings.SetCached(_oldMode);
+            BattleApi.ForceResume();
+            PendingLevel.ClearPending();
+            EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnBlast);
+            EventBus.Unsubscribe(BattleEvents.ShotReleased, OnRelease);
+        }
+
+        void OnBlast(ProjectileDetonatedPayload hit)
+        {
+            if (hit.Weapon == Coin) _coinBlasts++;
+        }
+        void OnRelease(float _) => _releases++;
+
+        IEnumerator EnterCloudWalk()
+        {
+            PendingLevel.ClearPending();
+            Assert.That(PendingLevel.SetPending(1), Is.True);
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            _battle = Object.FindObjectOfType<BattleController>();
+            _input = Object.FindObjectOfType<BattleInteractionController>();
+            Assert.That(_battle.LevelNumber, Is.EqualTo(1));
+            _battle.GetTeam(0).AiControlled = _battle.GetTeam(1).AiControlled = false;
+            _red = _battle.GetTeam(0).FirstAlive();
+            yield return Until(() => !_battle.IsAnythingActive(), "开局未落稳");
+            Assert.That(_input.SelectUnit(_red), Is.True);
+            Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(1), "L1 实际开场为一份，不是八份");
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_OnePackCanThrowEightRealCoinsInOneRedTurn()
+        {
+            yield return EnterCloudWalk();
+            int round = _battle.CurrentTeam.TotalTurnsTaken;
+            for (int i = 1; i <= 8; i++)
+            {
+                Assert.That(_battle.CurrentTeam.TeamIndex, Is.Zero);
+                Assert.That(_battle.CurrentTeam.TotalTurnsTaken, Is.EqualTo(round));
+                Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
+                Assert.That(BattleApi.Selection.Unit.CoinAimCount, Is.EqualTo(9 - i));
+                if (i == 1) yield return FindAim(water: true);
+                yield return ReleaseCoin(i, water: true);
+                if (i < 8)
+                {
+                    yield return Until(() => BattleApi.Selection.IsSelectedIdle, "落水遗失后没有交还金币操作");
+                    Assert.That(BattleApi.Selection.Unit.CrewId, Is.EqualTo(_red.CrewId));
+                    Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(8 - i));
+                    Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.Zero, "开封后显示余枚而非未开封库存");
+                    Assert.That(_input.SelectUnit(_battle.GetTeam(0).Characters[1]), Is.False);
+                    Assert.That(_input.SelectThrowSelf(), Is.False);
+                    Assert.That(BattleApi.SelectWeapon((int)WeaponId.Cannonball), Is.False);
+                }
+            }
+
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "第八枚落定未结束回合");
+            Assert.That(_red.CoinThrowsRemaining, Is.Zero);
+            Assert.That(_releases, Is.EqualTo(8));
+            Assert.That(_coinBlasts, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_EndGoDropsOpenRemainderButKeepsUnopenedSupply()
+        {
+            yield return EnterCloudWalk();
+            var supply = new SupplyReceipt();
+            Assert.That(supply.TryStart(_red.Inventory, new[] { Coin }, .35f), Is.True);
+            Assert.That(supply.Tick(.4f, out _), Is.True);
+            Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(2));
+            Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
+            BattleApi.CancelOperation();
+            Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(2), "未发射先取消不消费");
+
+            Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
+            yield return FindAim(water: false);
+            yield return ReleaseCoin(1, water: false);
+            yield return Until(() => BattleApi.Selection.IsSelectedIdle, "投完第一枚未回浏览");
+            Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(7));
+            Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(1));
+
+            Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
+            BattleApi.CancelOperation();
+            Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(7), "取消瞄准不扣余枚");
+            BattleApi.EndGo();
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "结束回合没有打断金币连掷");
+            Assert.That(_red.CoinThrowsRemaining, Is.Zero);
+            Assert.That(_red.Inventory.CountUses(Coin), Is.EqualTo(8), "不得退回旧组或误扣下一组");
+            Assert.That(_releases, Is.EqualTo(1));
+        }
+
+        IEnumerator FindAim(bool water)
+        {
+            var world = _battle.PhysicsWorld;
+            var start = _red.transform.position;
+            // 从正式关的真实地形找落点，不把某一帧截图的屏幕坐标写死。
+            foreach (float radius in water ? new[] { 12f, 19f, 25f, 8f } : new[] { 8f, 5f, 12f, 17f, 24f })
+                for (int i = 0; i < 12; i++)
+                {
+                    Vector3 point = start + Quaternion.Euler(0f, 30f * i, 0f) * Vector3.forward * radius;
+                    point.x = Mathf.Clamp(point.x, .5f, world.WorldWidth - .5f);
+                    point.z = Mathf.Clamp(point.z, .5f, world.WorldDepth - .5f);
+                    float top = world.SampleSurfaceY(point.x, point.z, out _, out bool isVoid);
+                    if (water != isVoid) continue;
+                    point.y = water ? world.WaterWorldY : top;
+                    _input.ReviewPointAimWorldTarget = point;
+                    yield return null;
+                    if (water ? !BattleApi.Aim.ImpactIsWater : _input.AimImpactHit.Kind != BallisticHitKind.Floor)
+                        continue;
+                    if (!water && _battle.AllCrews.Any(unit => unit.Alive &&
+                        Vector3.Distance(unit.PhysicsCenter, _input.AimImpactHit.Point) < 4f)) continue;
+                    _foundAim = point;
+                    yield break;
+                }
+            Assert.Fail("L1 未找到同源金币落点，预期 " + (water ? "海面" : "远离单位的干地"));
+        }
+
+        IEnumerator ReleaseCoin(int expectedReleases, bool water)
+        {
+            _input.ReviewPointAimWorldTarget = _foundAim;
+            yield return Until(() => water ? BattleApi.Aim.ImpactIsWater :
+                _input.AimImpactHit.Kind == BallisticHitKind.Floor, "本次标准瞄准未更新到测试落点");
+            BattleApi.ConfirmOperation();
+            // 额外确认不能重入刚发出的动作。
+            BattleApi.ConfirmOperation();
+            Assert.That(_releases, Is.EqualTo(expectedReleases));
+            var coin = Object.FindObjectsOfType<WeaponProjectile>().SingleOrDefault(p => p.WeaponId == Coin);
+            Assert.That(coin, Is.Not.Null, "必须发出一个真正的金币弹体");
+            yield return Until(() => coin == null, "金币没有在实战物理里消失");
+            Assert.That(_coinBlasts, Is.EqualTo(water ? 0 : 1), "落水不爆，碰干地应爆一次");
+        }
+
+        static IEnumerator Until(Func<bool> done, string reason, float seconds = 8f)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (!done())
+            {
+                if (Time.realtimeSinceStartup >= deadline) Assert.Fail(reason);
+                yield return null;
+            }
+        }
+    }
+}
