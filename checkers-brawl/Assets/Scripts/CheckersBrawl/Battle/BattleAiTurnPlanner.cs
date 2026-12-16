@@ -472,7 +472,8 @@ namespace CheckersBrawl.Battle
                 float ring = BattleAiTacticalTerrain.RingOutOpportunity(world, impact, enemies[target], quality);
                 float score = _targetInfo != null
                     ? BattleAiCombatPreference.ShotValue(_targetInfo[target], _objective,
-                        quality * damage, ring, actor.Inventory.CountUses(id))
+                        quality * damage, ring, id == WeaponId.PiecesOfEight
+                            ? actor.Inventory.CoinPackCount : actor.Inventory.CountUses(id))
                     : quality * damage + 13f * ring;
                 if (score > best.Attack)
                     best = new Shot(id, velocity, score, target, ring);

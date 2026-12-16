@@ -119,10 +119,12 @@ namespace CheckersBrawl.Battle
             Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7) : null;
 
         public static IReadOnlyList<WeaponInstanceState> DiceSets =>
-            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.DiceSets : Array.Empty<WeaponInstanceState>();
+            Exists(_interaction) && _interaction.SelectedCharacter is CrewBase crew && crew.CoinThrowsRemaining == 0
+                ? _interaction.DiceSets : Array.Empty<WeaponInstanceState>();
 
         public static WeaponInstanceState CurrentDiceSet =>
-            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.CurrentSet : null;
+            Exists(_interaction) && _interaction.SelectedCharacter is CrewBase crew && crew.CoinThrowsRemaining == 0
+                ? _interaction.CurrentSet : null;
 
         public static int DiceCount(DieKind kind) => CurrentDiceSet?.DiceCount(kind) ?? 0;
 
@@ -283,6 +285,14 @@ namespace CheckersBrawl.Battle
         /// <summary>所有同类槽的剩余使用次数合计；无限道具不显示虚假的有限数量。</summary>
         public int RemainingUses(WeaponId id) =>
             BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.CountUses(id) : 0;
+
+        /// <summary>未激活的金币份数，以及激活后仍可投的枚数。两者不叠加。</summary>
+        public int CoinPacks => BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.CoinPackCount : 0;
+        public int CoinThrowsRemaining => BattleApi.Exists(Source) ? Source.CoinThrowsRemaining : 0;
+
+        /// <summary>当前金币组下一次瞄准时可用的枚数（包含所在次出手）。</summary>
+        public int CoinAimCount => CoinThrowsRemaining > 0 ? CoinThrowsRemaining :
+            (BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.EquippedCoinPackShots : 0);
 
         /// <summary>当前装备的武器 id（未装备返回 false）。</summary>
         public bool TryGetEquippedWeapon(out int weaponId)

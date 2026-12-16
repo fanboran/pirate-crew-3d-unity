@@ -62,6 +62,7 @@ namespace CheckersBrawl.Battle
         bool _extraJump;
         bool _reducesKnockback;
         bool _weaponFired;
+        CoinVolley _coins;
 
         // ---- 确定性物理（绑定 BattleController 后切入，与弹体同源走 BattlePhysicsWorld）----
         BattleController _battle;
@@ -153,6 +154,8 @@ namespace CheckersBrawl.Battle
 
         /// <summary>本回合行动经济状态（§3.4）。</summary>
         public ActionState CurrentAction => _action;
+
+        public int CoinThrowsRemaining => _coins.Remaining;
 
         /// <summary>是否已被抛出（表现层标记）。</summary>
         public bool Thrown => _thrown;
@@ -313,6 +316,7 @@ namespace CheckersBrawl.Battle
             _alive = true;
             _evilness = 0;
             _action = ActionState.Start;
+            _coins.Finish();
             _inventory = new WeaponInventory(entry.InitialWeapons);
             Drowned = false;
             WentOutOfBounds = false;
@@ -431,6 +435,7 @@ namespace CheckersBrawl.Battle
                 return;
 
             _alive = false;
+            _coins.Finish();
             _selected = false;
             _hovered = false;
 
@@ -480,6 +485,7 @@ namespace CheckersBrawl.Battle
         public void ResetForTurnStart()
         {
             _action = ActionState.Start;
+            _coins.Finish();
             _evilness = 0;
             _thrown = false;
             _weaponFired = false;
@@ -526,21 +532,32 @@ namespace CheckersBrawl.Battle
             }
         }
 
-        /// <summary>§3.4 用武器：结束回合。返回被消耗的武器 id。</summary>
+        /// <summary>提交一次普通武器动作；金币使用独立的连续投掷入口。</summary>
         public bool MarkUseWeapon(out WeaponId usedWeapon)
         {
-            CommitThrowAction();
-
-            if (_inventory.TryGetEquipped(out usedWeapon))
-            {
-                _inventory.ConsumeEquipped();
-                LocalDuelTrace.Paid(this, usedWeapon);
-                return true;
-            }
-
             usedWeapon = default;
-            return false;
+            if (!_alive || !_action.CanShoot || !_inventory.TryGetEquipped(out var equipped)
+                || equipped == WeaponId.PiecesOfEight)
+                return false;
+
+            usedWeapon = equipped;
+            _inventory.ConsumeEquipped();
+            CommitThrowAction();
+            LocalDuelTrace.Paid(this, usedWeapon);
+            return true;
         }
+
+        internal bool TryReleaseCoin()
+        {
+            bool first = _coins.Remaining == 0;
+            if (!_alive || !_coins.TryRelease(_inventory, _action.CanShoot))
+                return false;
+            CommitThrowAction();
+            if (first) LocalDuelTrace.Paid(this, WeaponId.PiecesOfEight);
+            return true;
+        }
+
+        internal void FinishCoinVolley() => _coins.Finish();
 
         internal void CommitThrowAction()
         {
@@ -554,6 +571,7 @@ namespace CheckersBrawl.Battle
         public void MarkEndGo()
         {
             _action = TurnRules.ApplyEndGo(_action);
+            _coins.Finish();
         }
 
         // ------------------------------------------------------------------
