@@ -111,7 +111,7 @@ namespace CheckersBrawl.UI
             if (settlementLinesText != null)
                 UiTextUtil.SetText(settlementLinesText, string.Join("\n", lines));
 
-            OpenModal(settlementPanelRoot, settlementCard);
+            OpenSettlement();
             if (LocalDuel.IsProbe)
                 Debug.Log($"[LocalDuel] settlement active={settlementPanelRoot.activeInHierarchy} titleBound={settlementTitleText != null}");
 
@@ -119,6 +119,55 @@ namespace CheckersBrawl.UI
                           && AudioService.PlayMusic(jingle);
             if (!played)
                 AudioService.PlayUi(SfxId.UiPanelOpen);
+        }
+
+        // The baked VBox controls height only. LayoutElement preferredWidth alone leaves the
+        // two TMP rects at their 100px defaults, so a receipt can wrap into its title/buttons.
+        void OpenSettlement()
+        {
+            OpenModal(settlementPanelRoot, settlementCard);
+            FitSettlement();
+        }
+
+        void FitSettlement()
+        {
+            if (settlementCard == null || !settlementCard.gameObject.activeInHierarchy) return;
+            var viewport = FieldSize;
+            bool compact = viewport.x < 214f || viewport.y < 150f;
+            int size = compact ? UiSkin.Font.Hint : UiSkin.Font.Body;
+            var lines = settlementLinesText as TextMeshProUGUI;
+            if (lines == null) return;
+            lines.font = UiKit.ResolvePixelFont(size, lines.font);
+            lines.fontSize = size;
+            bool twoPlayers = _hotSeatExit != null;
+            float minWidth = twoPlayers ? 212f : 200f;
+            float content = Mathf.Max(minWidth, Mathf.Ceil(lines.GetPreferredValues(lines.text).x) + 24f);
+            float width = Mathf.Floor(Mathf.Min(viewport.x - 4f, content));
+            settlementCard.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            float inner = width - 18f;
+            // A title and one text row can use different pixel tiers; never scale the window.
+            if (settlementTitleText is TextMeshProUGUI title)
+            {
+                int titleSize = compact ? UiSkin.Font.Body : UiSkin.Font.Banner;
+                title.font = UiKit.ResolvePixelFont(titleSize, title.font);
+                title.fontSize = titleSize;
+                SetReceiptSize(title, inner);
+            }
+            SetReceiptSize(lines, inner);
+            if (settlementBackButton != null)
+            {
+                var row = settlementBackButton.transform.parent as RectTransform;
+                if (row != null) row.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, inner);
+                UiKit.FitToLabel(settlementBackButton, ((RectTransform)settlementBackButton.transform).rect.height);
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(settlementCard);
+        }
+
+        static void SetReceiptSize(TextMeshProUGUI label, float width)
+        {
+            label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            float height = Mathf.Ceil(label.GetPreferredValues(label.text, width, 4096f).y) + 1f;
+            UiLayout.Element(label.gameObject, width, height);
         }
 
         Button _hotSeatExit;
@@ -152,7 +201,7 @@ namespace CheckersBrawl.UI
                     OnBackClicked();
                 });
             }
-            OpenModal(settlementPanelRoot, settlementCard);
+            OpenSettlement();
             if (LocalDuel.IsProbe)
                 Debug.Log($"[LocalDuel] settlement active={settlementPanelRoot.activeInHierarchy} titleBound={settlementTitleText != null}");
         }

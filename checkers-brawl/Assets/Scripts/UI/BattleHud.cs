@@ -315,6 +315,7 @@ namespace CheckersBrawl.UI
             if (size.x <= 0 || size.y <= 0 || size == _lastFieldSize) return;
             _lastFieldSize = size;
             LayoutField(size.x, size.y);
+            FitSettlement();
         }
 
         void RefreshSupplyStock(BattleUnitView unit, IReadOnlyList<WeaponId> items)
