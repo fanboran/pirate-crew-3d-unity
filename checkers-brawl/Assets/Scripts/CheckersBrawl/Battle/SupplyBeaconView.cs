@@ -9,7 +9,8 @@ namespace CheckersBrawl.Battle
     {
         /// <summary>生成到第一次触地的表现时长；不是领取、物理或回合规则。</summary>
         public const float DescentSeconds = 0.90f;
-        const float OpenSeconds = 0.60f;
+        /// <summary>触发至壳体退场的表现时长；物理箱可在整段内被推走。</summary>
+        public const float RevealSeconds = 0.66f;
         const float CloseSeconds = 0.19f;
         const float FloorGap = 0.012f;
 
@@ -34,7 +35,10 @@ namespace CheckersBrawl.Battle
             return view;
         }
 
-        /// <summary>战斗决定触达时，从落地处解封、短闪并自退。可以重复调用，不重放。</summary>
+        /// <summary>按物理箱的世界底心走，包括开锁后被撞飞或跌落的这段时间。</summary>
+        public void FollowFloor(Vector3 worldFloor) => transform.position = worldFloor;
+
+        /// <summary>战斗决定触达时，壳体在其当前物理位置解封、自退。可以重复调用，不重放。</summary>
         public void Reveal()
         {
             if (_payload == null || _pose == Pose.Open || _pose == Pose.Closing || _pose == Pose.Gone)
@@ -73,6 +77,7 @@ namespace CheckersBrawl.Battle
                 }
                 _closed = CloneModel(art.Prefab(shell, false));
                 _open = CloneModel(art.Prefab(shell, true));
+                FitOpenFootprint(_closed, _open);
                 SetVisible(_open, false);
                 _hood = CloneModel(art.Canopy);
                 if (_closed != null)
@@ -88,6 +93,27 @@ namespace CheckersBrawl.Battle
             InitSignals();
             DrawPose();
         }
+
+        // 盖片张开的读形用纵向行程；横向不超过带碰撞的闭壳包络，避免把触箱者扫进壳里。
+        void FitOpenFootprint(GameObject closed, GameObject open)
+        {
+            if (closed == null || open == null) return;
+            var lid = open.GetComponentInChildren<MeshRenderer>();
+            var shell = closed.GetComponentInChildren<MeshRenderer>();
+            if (lid == null || shell == null) return;
+            var origin = transform.position;
+            var outer = shell.bounds;
+            var opened = lid.bounds;
+            float x = RadiusOnAxis(outer.min.x, outer.max.x, origin.x) /
+                Mathf.Max(.001f, RadiusOnAxis(opened.min.x, opened.max.x, origin.x));
+            float z = RadiusOnAxis(outer.min.z, outer.max.z, origin.z) /
+                Mathf.Max(.001f, RadiusOnAxis(opened.min.z, opened.max.z, origin.z));
+            float width = Mathf.Min(1f, Mathf.Min(x, z) * .96f);
+            open.transform.localScale = new Vector3(width, 1f, width);
+        }
+
+        static float RadiusOnAxis(float low, float high, float origin) =>
+            Mathf.Max(Mathf.Abs(low - origin), Mathf.Abs(high - origin));
 
         GameObject CloneModel(GameObject source)
         {
@@ -109,9 +135,8 @@ namespace CheckersBrawl.Battle
         {
             if (_payload == null)
                 return;
-            // 正在看抽牌面板也能看到解封；尚未落地的空投仍跟战斗时间一起暂停。
-            float dt = _pose == Pose.Open || _pose == Pose.Closing
-                ? Time.unscaledDeltaTime : Time.deltaTime;
+            // 壳体和有碰撞的箱体同一时间轴；暂停不能留下已看不见但仍占位的箱。
+            float dt = Time.deltaTime;
             if (dt <= 0f)
                 return;
             _age += dt;
@@ -120,7 +145,7 @@ namespace CheckersBrawl.Battle
                 _pose = Pose.Landed;
                 _age -= DescentSeconds;
             }
-            if ((_pose == Pose.Open && _age >= OpenSeconds) ||
+            if ((_pose == Pose.Open && _age >= RevealSeconds) ||
                 (_pose == Pose.Closing && _age >= CloseSeconds))
             {
                 _pose = Pose.Gone;
@@ -167,20 +192,21 @@ namespace CheckersBrawl.Battle
                 }
                 case Pose.Open:
                 {
-                    float t = _age / OpenSeconds;
-                    bool opened = t >= 0.11f && _open != null;
-                    float release = Smooth((t - 0.11f) / 0.26f);
-                    float fold = Smooth((t - 0.60f) / 0.40f);
+                    float t = _age / RevealSeconds;
+                    const float unlock = .16f;
+                    bool opened = t >= unlock && _open != null;
+                    float lift = Smooth((t - unlock) / .24f);
+                    float fold = Smooth((t - .65f) / .35f);
                     SetVisible(_closed, !opened);
                     SetVisible(_open, opened);
-                    float expand = 1f + 0.135f * Mathf.Sin(release * Mathf.PI);
-                    float shrink = Mathf.Lerp(expand, 0.015f, fold);
+                    // 锁扣先收紧，盖片沿上方揭开，空腔停一拍再回收；物品只在领取人头顶出现。
+                    float height = opened ? Mathf.Lerp(.76f, 1.07f, lift) : Mathf.Lerp(1f, .80f, Smooth(t / unlock));
+                    float shrink = Mathf.Lerp(1f, .012f, fold);
                     _payload.localPosition = new Vector3(0f,
-                        FloorGap + 0.14f * Mathf.Sin(release * Mathf.PI) + fold * 0.35f, 0f);
-                    _payload.localRotation = Quaternion.Euler(0f, _yaw + 11f * release, 0f);
-                    _payload.localScale = new Vector3(shrink,
-                        shrink * (t < 0.11f ? Mathf.Lerp(1f, 0.83f, t / 0.11f) : 1f), shrink);
-                    DrawSignals(1f, -1f, t);
+                        FloorGap + .15f * Mathf.Sin(lift * Mathf.PI) + fold * .20f, 0f);
+                    _payload.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+                    _payload.localScale = new Vector3(shrink, shrink * height, shrink);
+                    DrawSignals(1f, -1f, Mathf.Clamp01((t - unlock * .65f) / (1f - unlock * .65f)));
                     break;
                 }
                 case Pose.Closing:
