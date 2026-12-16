@@ -77,6 +77,19 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(menuStack.IsOpen);
             Press("BattleButton");
             yield return Ready(SceneNames.LevelSelect);
+            var map = (RectTransform)GameObject.Find("FreeBattle7").transform;
+            var view = map.GetComponentInParent<CheckersBrawl.UI.Controls.AseView>();
+            // 小画布的第 7 关一开始在列表裁剪区域外。真实滚轮滚入后才派发屏幕点击。
+            if (view != null)
+            {
+                for (int i = 0; i < 16; ++i)
+                {
+                    Vector2 p = view.Viewport.InverseTransformPoint(map.TransformPoint(map.rect.center));
+                    if (view.Viewport.rect.Contains(p)) break;
+                    view.ScrollByMessage(0f, p.y < view.Viewport.rect.yMin ? -1f : 1f);
+                    yield return null;
+                }
+            }
             Press("FreeBattle7");
             yield return Ready(SceneNames.Battle);
             var battle = Object.FindObjectOfType<BattleController>();
