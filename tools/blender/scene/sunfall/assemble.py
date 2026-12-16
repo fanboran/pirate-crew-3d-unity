@@ -24,8 +24,17 @@ def sparks():
         r=rng.uniform(.021,.058)
         h=rng.uniform(.81,5.3)+(12 if y>18 and x<0 else 0)
         c=rng.choice([GLOW,BRIGHT,EMBER,('FFB549',1)])
-        pts=[(x-r,y,h),(x,y,h-r),(x+r,y,h),(x,y,h+1.75*r)]
-        face('Ash',pts,c,[(rng.random(),rng.random())]*4)
+        # 每颗火屑为短小、有方向的三维熔珠。局部尺度很小，不另增显眼的菱形摆件。
+        # 单颗共用一个相位，整珠漂移，不能四个顶点各跑各的把它拉成火焰纸片。
+        phases=[(rng.random(),rng.random()) for _ in range(4)]
+        a=phases[1][0]*tau
+        ring=[(x+r*cos(a+j*tau/5),y+r*.82*sin(a+j*tau/5),h+r*.14*sin(j*2.1)) for j in range(5)]
+        low=(x-r*.12,y+r*.08,h-r*.66)
+        tip=(x+r*.28,y-r*.22,h+r*1.62)
+        for j in range(5):
+            k=(j+1)%5
+            face('Ash',[low,ring[k],ring[j]],c,[phases[0]]*3)
+            face('Ash',[tip,ring[j],ring[k]],c,[phases[0]]*3)
 
 
 def build():
