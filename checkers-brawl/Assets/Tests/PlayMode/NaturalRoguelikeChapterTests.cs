@@ -1,0 +1,647 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Core;
+using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+
+namespace CheckersBrawl.Tests
+{
+    /// <summary>生产玩家入口的自然章节探针；输局也是结果，但不是通关。</summary>
+    public sealed class NaturalRoguelikeChapterTests
+    {
+        const string Enable = "PC3D_NATURAL_ROGUE";
+        const int DefaultSeed = 70232;
+        const float MaxBattleSeconds = 110f;
+        const float MaxBattleRealSeconds = 55f;
+        const int MaxTeamTurns = 42;
+
+        string _previousSaveRoot;
+        bool _isolated;
+        AimMode _previousAim;
+        float _previousScale;
+        UnityEngine.Random.State _previousRandom;
+        int _seed;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            if (Environment.GetEnvironmentVariable(Enable) != "1")
+                Assert.Ignore(Enable + "=1 才执行自然冒险长测。");
+
+            HeadlessFrustumNoise.Suppress();
+            _previousScale = Time.timeScale;
+            _previousRandom = UnityEngine.Random.state;
+            yield return SceneFlowTests.LoadBootstrapperFresh();
+            yield return SceneFlowTests.WaitForService<SceneLoader>();
+            yield return SceneFlowTests.WaitForService<SaveManager>();
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+
+            Assert.IsFalse(RoguelikeRunApi.HasPlayerRun, "只在隔离的无头验证会话运行，不覆盖既有冒险");
+            _previousSaveRoot = SaveManager.Instance.SaveRootPath;
+            _previousAim = AimSettings.Mode;
+            SaveManager.Instance.SaveRootPath = Path.Combine(Path.GetTempPath(), "pc3d-rogue-natural-" + Guid.NewGuid().ToString("N"));
+            _isolated = true;
+            RoguelikeRunApi.Reset();
+            RoguelikeUnlockStore.Install();
+            PendingLevel.ClearPending();
+            AimSettings.SetCached(AimMode.Point);
+            _seed = IntEnv("PC3D_NATURAL_ROGUE_SEED", DefaultSeed);
+            UnityEngine.Random.InitState(_seed);
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_isolated)
+            {
+                BattleApi.ForceResume();
+                Time.timeScale = _previousScale;
+                AimSettings.SetCached(_previousAim);
+                UnityEngine.Random.state = _previousRandom;
+                RoguelikeRunApi.Reset();
+                PendingLevel.ClearPending();
+                if (SaveManager.Instance != null) SaveManager.Instance.SaveRootPath = _previousSaveRoot;
+                _isolated = false;
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerInput_ChapterOneNaturallyReachesAndBeatsTheBoss()
+        {
+            yield return EnterModeAndSeed();
+            RoguelikeRunState run = RoguelikeRunApi.Run;
+            var wins = new List<int>();
+            for (int stage = 1; stage <= RoguelikeRules.BossLevelWithinChapter; stage++)
+            {
+                Assert.AreEqual(1, run.CurrentChapter);
+                Assert.AreEqual(stage, run.CurrentLevel);
+                int map = run.CurrentMapNumber;
+                var result = new BattleTrace(_seed, run, false);
+                yield return PlayFromRealButton(result);
+                if (result.Outcome != MatchOutcome.Team0Win)
+                    Assert.Fail(result.Report("自然败退；此前胜图=" + string.Join(",", wins)));
+
+                wins.Add(map);
+                yield return ReturnThroughResult();
+                Assert.IsTrue(run.HasPendingLoot, result.Report("自然胜利没有回到真实战利品"));
+                Assert.IsTrue(run.HasPendingRoute, result.Report("自然胜利没有生成下一站"));
+                yield return ClaimVisibleLoot(run);
+                if (stage == RoguelikeRules.BossLevelWithinChapter)
+                {
+                    Assert.AreEqual(RoguelikeRules.BossLevelWithinChapter, wins.Count);
+                    Assert.AreEqual(2, run.RouteTargetChapter, "首领胜利应通往下一章，不是直接注入进度");
+                    Assert.AreEqual(1, run.RouteTargetLevel);
+                    Assert.AreEqual(1, result.InitialBlueCrowns, result.Report("章一首领必须是真实蓝冠局"));
+                    Debug.Log("[RogueNatural] 章一从玩家发射入口完成，地图序列=" + string.Join(",", wins));
+                    break;
+                }
+
+                yield return ChooseVisibleNextDoor(run);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerInput_NaturalDefeatExposesFreshRestartWithoutOldLoot()
+        {
+            yield return EnterModeAndSeed();
+            RoguelikeRunState before = RoguelikeRunApi.Run;
+            var failed = new BattleTrace(_seed, before, true);
+            yield return PlayFromRealButton(failed);
+            Assert.AreEqual(MatchOutcome.LevelFailed, failed.Outcome, failed.Report("过回合策略未能产生真实败退"));
+            Assert.IsTrue(before.RunFailed && before.RunComplete, failed.Report("真实失败没有终止冒险"));
+            Assert.IsFalse(before.HasPendingLoot || before.HasPendingRoute || before.WorkshopPending);
+            Assert.AreEqual(0, failed.PlayerShots, "失败探针只能合法结束回合，不能直接伤害队友");
+            yield return ReturnThroughResult();
+
+            yield return Wait(() => FindRow("EnterRunBattle") != null, "自然失败无可用的新开局按钮");
+            ClickRow("EnterRunBattle");
+            yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+            Assert.NotNull(battle);
+            Assert.IsTrue(battle.IsPlayerRunBattle, "重开按钮必须进入冒险，不是自由战");
+            RoguelikeRunState restarted = RoguelikeRunApi.Run;
+            Assert.AreNotSame(before, restarted, "失败后不能污染新局");
+            Assert.IsFalse(restarted.RunFailed || restarted.HasPendingLoot || restarted.HasPendingRoute);
+            Assert.AreEqual(1, restarted.CurrentChapter);
+            Assert.AreEqual(1, restarted.CurrentLevel);
+            Assert.AreEqual(RoguelikeRules.InitialReviveQuota, restarted.ReviveQuota);
+            Assert.AreEqual(RoguelikeRules.InitialPieceCount, restarted.PieceCount);
+            Assert.IsTrue(battle.GetTeam(0).Characters.All(c => c != null && c.Alive));
+            Debug.Log("[RogueNatural] 自然失败后真实重开：旧 seed=" + _seed + "，新 seed=" + restarted.Seed);
+        }
+
+        IEnumerator EnterModeAndSeed()
+        {
+            var menu = UnityEngine.Object.FindObjectOfType<MainMenuController>();
+            Click(SerializedButton(menu, "battleButton"), "主菜单战斗入口");
+            yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            yield return Wait(() => FindRow("EnterRunBattle") != null, "没有进入冒险的 Run 按钮");
+
+            var maps = PendingLevel.RunMaps();
+            Assert.IsNotEmpty(maps);
+            // 与按钮同一个公开 StartNewRun 命令，仅把系统时钟 seed 换为可复现值；从未写阶段或战果。
+            RoguelikeRunApi.StartNewRun(_seed, maps);
+            UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
+            yield return null;
+            Debug.Log("[RogueNatural] 开局 seed=" + _seed + " routePool=" + string.Join(",", maps));
+        }
+
+        IEnumerator PlayFromRealButton(BattleTrace trace)
+        {
+            yield return Wait(() => FindRow("EnterRunBattle") != null, trace.Report("没有可点击的冒险出战"));
+            ClickRow("EnterRunBattle");
+            yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+            var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+            var turns = UnityEngine.Object.FindObjectOfType<TurnManager>();
+            Assert.NotNull(battle);
+            Assert.NotNull(input);
+            Assert.NotNull(turns);
+            Assert.IsTrue(battle.IsPlayerRunBattle, trace.Report("出战按钮没有绑定真实冒险"));
+            Assert.AreEqual(trace.Map, battle.LevelNumber, trace.Report("选门没有锁定实际地图"));
+            Assert.IsFalse(battle.GetTeam(0).AiControlled, "红队必须仍是玩家控制，不能走 AI 发射执行入口");
+            Assert.IsTrue(battle.GetTeam(1).AiControlled);
+
+            trace.Battle = battle;
+            trace.InitialBlueCrowns = battle.CrownsLeft;
+            trace.Log("入场 " + trace.Board());
+            trace.Subscribe();
+            float original = Time.timeScale;
+            Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
+            float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
+            var policy = new PlayerPolicy();
+            try
+            {
+                while (trace.Outcome == null)
+                {
+                    if (Time.fixedTime - localStart > MaxBattleSeconds ||
+                        Time.realtimeSinceStartup - realStart > MaxBattleRealSeconds ||
+                        battle.GetTeam(0).TotalTurnsTaken + battle.GetTeam(1).TotalTurnsTaken > MaxTeamTurns)
+                        Assert.Fail(trace.Report("自然战未收束；行动态=" + input.State + " 活动=" + battle.IsAnythingActive()));
+
+                    if (battle.IsMatchOver || battle.CurrentTeam != battle.GetTeam(0) ||
+                        battle.IsAnythingActive() || input.State == InteractionState.Executing || input.IsOperationActive)
+                    {
+                        yield return null;
+                        continue;
+                    }
+
+                    if (trace.PassOnly)
+                    {
+                        var alive = battle.GetTeam(0).FirstAlive();
+                        if (alive != null && input.SelectUnit(alive)) BattleApi.EndGo();
+                        else Assert.Fail(trace.Report("红队合法结束回合前无法选中一枚存活棋子"));
+                        yield return null;
+                        continue;
+                    }
+
+                    if (!policy.TryChoose(battle, out var cmd))
+                    {
+                        var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
+                        Assert.IsTrue(current != null && input.SelectUnit(current), trace.Report("无合法攻击，结束回合入口又拒绝"));
+                        trace.Log("无安全出手，本回合结束");
+                        BattleApi.EndGo();
+                        yield return null;
+                        continue;
+                    }
+
+                    Assert.IsTrue(input.SelectUnit(cmd.Crew), "玩家输入选棋被拒绝");
+                    input.ReviewPointAimWorldTarget = cmd.Point;
+                    int diceBefore = cmd.Die.HasValue ? BattleApi.DiceCount(cmd.Die.Value) : -1;
+                    int usesBefore = cmd.Jump || cmd.Die.HasValue ? -1 : cmd.Crew.Inventory.CountUses(cmd.Weapon);
+                    if (cmd.Jump) BattleApi.SelectThrowSelf();
+                    else if (cmd.Die.HasValue)
+                        Assert.IsTrue(BattleApi.SelectDie(cmd.Die.Value), trace.Report("骰组可见库存无法投掷"));
+                    else
+                        Assert.IsTrue(BattleApi.SelectWeapon((int)cmd.Weapon), "真实库存无法装备 " + cmd.Weapon);
+
+                    yield return null; // 养成与玩家相同的预览/求解刷新，不直接设置初速或消耗库存。
+                    Assert.IsTrue(input.IsOperationActive, trace.Report("武器/跳跃未进入玩家操作态"));
+                    var aim = input.AimImpactHit;
+                    trace.Log("红选 " + cmd + " 预览=" + aim.Kind + "@" + aim.Point.ToString("F2"));
+                    int before = trace.PlayerCommands;
+                    BattleApi.ConfirmOperation();
+                    input.ReviewPointAimWorldTarget = null;
+                    Assert.AreEqual(before + 1, trace.PlayerCommands, trace.Report("确认未发出真实行动"));
+                    if (diceBefore > 0)
+                        Assert.Less(BattleApi.DiceCount(cmd.Die.Value), diceBefore, trace.Report("骰子没有通过真实入场库存付费"));
+                    if (usesBefore > 0 && usesBefore < int.MaxValue)
+                        Assert.AreEqual(usesBefore - 1, cmd.Crew.Inventory.CountUses(cmd.Weapon),
+                            trace.Report("有限武器未从行动棋子库存扣除"));
+                    yield return null;
+                }
+                Debug.Log(trace.Report("实战结算"));
+                if (!trace.PassOnly)
+                    Assert.Greater(trace.PlayerShots, 0, trace.Report("红队没有用玩家入口实际攻击"));
+            }
+            finally
+            {
+                if (input != null) input.ReviewPointAimWorldTarget = null;
+                Time.timeScale = original;
+                trace.Unsubscribe();
+            }
+        }
+
+        static IEnumerator ClaimVisibleLoot(RoguelikeRunState run)
+        {
+            yield return null;
+            if (RoguelikeRunApi.HasDiceUpgradeLoot)
+            {
+                string name = run.Weapons.Select(w => "LoadedDice" + w.InstanceId)
+                    .Concat(run.Weapons.Select(w => "DoubleRoll" + w.InstanceId))
+                    .FirstOrDefault(n => FindRow(n) != null);
+                Assert.IsNotNull(name, "骰组进化奖励没有真实可点击行");
+                ClickRow(name);
+                Debug.Log("[RogueNatural] 选择真实进化 " + name);
+            }
+            else if (FindRow("LootGamblerDice") != null && run.Weapons.Count == 0)
+            {
+                ClickRow("LootGamblerDice");
+                Debug.Log("[RogueNatural] 拿到赌徒骰组");
+            }
+            else
+            {
+                var candidates = new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.FirstAidKit };
+                var pick = candidates.FirstOrDefault(a => FindRow("Loot" + a) != null);
+                Assert.IsNotNull(FindRow("Loot" + pick), "没有能点击的真实战利品");
+                int index = pick == AttachmentId.SpringBoots && run.PieceCount > 1 ? 1 : 0;
+                int unit = run.Pieces[index].Id;
+                ClickRow("Loot" + pick);
+                yield return null;
+                ClickRow("Piece" + unit);
+                yield return null;
+                if (run.HasPendingLoot && (FindRow("ReplaceArmorShell") != null || FindRow("ReplaceSpringBoots") != null || FindRow("ReplaceFirstAidKit") != null))
+                {
+                    // 满槽时真实替换；不直接写挂件，也不把故意取消当领成功。
+                    string replace = new[] { "ReplaceFirstAidKit", "ReplaceSpringBoots", "ReplaceArmorShell" }
+                        .First(n => FindRow(n) != null);
+                    ClickRow(replace);
+                }
+                Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + unit);
+            }
+            yield return Wait(() => !run.HasPendingLoot, "真实奖励点击没有兑现，无法进入下一门");
+        }
+
+        static IEnumerator ChooseVisibleNextDoor(RoguelikeRunState run)
+        {
+            // 工坊与路线都用真实按钮；给各轮对照保留关闭整备的试验条件。
+            string resupplyToken = "整备补给";
+            if (Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_WORKSHOP") != "1" &&
+                FindRow("VisitWorkshop") != null)
+            {
+                ClickRow("VisitWorkshop");
+                yield return Wait(() => run.WorkshopPending, "整备门没有进入工坊");
+                var resupply = UnityEngine.Object.FindObjectsOfType<TMPro.TMP_Text>()
+                    .FirstOrDefault(x => x.text.StartsWith(resupplyToken, StringComparison.Ordinal));
+                Assert.NotNull(resupply, "工坊没有真实整备补给按钮");
+                var click = resupply.GetComponentInParent<UnityEngine.UI.Button>();
+                Click(click, resupplyToken);
+                yield return Wait(() => !run.WorkshopPending, "工坊没有回到路线");
+                Debug.Log("[RogueNatural] 工坊整备后复活额度=" + run.ReviveQuota);
+            }
+
+            var doors = run.RouteDoors.Where(x => !x.IsWorkshop).ToArray();
+            Assert.AreEqual(2, doors.Length, "需有两扇真实战斗门");
+            Assert.AreNotEqual(doors[0].MapNumber, doors[1].MapNumber, "两扇门不能只是换名");
+            bool elite = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ELITE") == "1";
+            RouteDoor picked = elite ? doors[1] : doors[0];
+            Debug.Log("[RogueNatural] 两门 " + string.Join(" / ", doors.Select(x => x.NodeType + ":" + x.MapNumber
+                + ":" + x.RewardType)) + " → " + picked.NodeType + ":" + picked.MapNumber);
+            ClickRow("Route" + picked.MapNumber);
+            yield return Wait(() => !run.HasPendingRoute, "点击路线不推进");
+            Assert.AreEqual(picked.MapNumber, run.CurrentMapNumber);
+            Assert.AreEqual(picked.NodeType, run.CurrentNode);
+
+            // 精英进场前把实际护壳棋子排首；若已在首位不假做一次拖拽。
+            if (run.CurrentNode == NodeType.Elite && run.PieceCount > 1)
+            {
+                int guard = Enumerable.Range(0, run.PieceCount).OrderByDescending(i =>
+                    run.GetAttachmentsAtSlot(i).Contains(AttachmentId.ArmorShell)).First();
+                if (guard != 0)
+                {
+                    yield return null;
+                    int id = run.Pieces[guard].Id;
+                    ClickRow("Piece" + id);
+                    yield return null;
+                    ClickRow("Piece" + run.Pieces[0].Id);
+                    yield return null;
+                    Assert.AreEqual(id, run.Pieces[0].Id, "编成 UI 没有把实际护壳棋子放到排首护冠");
+                    Debug.Log("[RogueNatural] 排首护冠改为 ID=" + id);
+                }
+            }
+        }
+
+        static IEnumerator ReturnThroughResult()
+        {
+            yield return Wait(() =>
+            {
+                var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                var btn = SerializedButton(hud, "settlementBackButton");
+                return btn != null && btn.gameObject.activeInHierarchy && btn.IsInteractable();
+            }, "自然战果没有可用的返回按钮");
+            Click(SerializedButton(UnityEngine.Object.FindObjectOfType<BattleHud>(), "settlementBackButton"),
+                "战斗结果返回");
+            yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+        }
+
+        static UnityEngine.UI.Button SerializedButton(MonoBehaviour host, string field) => host == null ? null :
+            host.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(host)
+                as UnityEngine.UI.Button;
+
+        static GameObject FindRow(string name) => GameObject.Find(name);
+        static void ClickRow(string name)
+        {
+            var row = FindRow(name);
+            Assert.NotNull(row, "正式 UI 未找到 " + name);
+            var button = row.GetComponent<UnityEngine.UI.Button>();
+            if (button != null) { Click(button, name); return; }
+            Assert.NotNull(EventSystem.current);
+            Assert.IsTrue(ExecuteEvents.Execute(row, new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left
+            }, ExecuteEvents.pointerClickHandler), "找不到棋子点击处理器：" + name);
+        }
+
+        static void Click(UnityEngine.UI.Button button, string label)
+        {
+            Assert.IsTrue(button != null && button.gameObject.activeInHierarchy && button.IsInteractable(),
+                "正式 UI 不可操作: " + label);
+            Assert.NotNull(EventSystem.current, "无 EventSystem");
+            Assert.IsTrue(ExecuteEvents.Execute(button.gameObject, new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left
+            }, ExecuteEvents.pointerClickHandler), "没有发出玩家点击: " + label);
+        }
+
+        static IEnumerator Wait(Func<bool> predicate, string error)
+        {
+            float start = Time.realtimeSinceStartup;
+            while (!predicate() && Time.realtimeSinceStartup - start < 12f)
+                yield return null;
+            Assert.IsTrue(predicate(), error);
+        }
+
+        static int IntEnv(string name, int fallback) =>
+            int.TryParse(Environment.GetEnvironmentVariable(name), out int value) ? value : fallback;
+
+        readonly struct Command
+        {
+            public readonly CrewBase Crew;
+            public readonly Vector3 Point;
+            public readonly WeaponId Weapon;
+            public readonly bool Jump;
+            public readonly DieKind? Die;
+            public Command(CrewBase c, Vector3 point, WeaponId weapon, bool jump = false, DieKind? die = null)
+            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; }
+            public override string ToString() =>
+                $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F2}";
+        }
+
+        sealed class PlayerPolicy
+        {
+            static readonly Vector3[] Offsets = {
+                Vector3.zero, Vector3.up * .65f, Vector3.up * -.45f,
+                Vector3.forward * .65f, Vector3.back * .65f, Vector3.left * .65f, Vector3.right * .65f
+            };
+            readonly BattleAiTurnPlanner _reposition = new BattleAiTurnPlanner();
+            readonly List<BattleAiActor> _actors = new List<BattleAiActor>(8);
+            readonly List<Vector3> _enemies = new List<Vector3>(8);
+            readonly List<CrewBase> _targets = new List<CrewBase>(8);
+            readonly HashSet<WeaponId> _slots = new HashSet<WeaponId>();
+
+            public bool TryChoose(BattleController battle, out Command cmd)
+            {
+                cmd = default;
+                BattleTeam red = battle.GetTeam(0);
+                CrewBase selected = red.SelectedCharacter;
+                int? locked = selected != null && !TurnRules.CanSwitchSelection(selected.CurrentAction)
+                    ? selected.CrewId : (int?)null;
+                BattlePhysicsWorld world = battle.PhysicsWorld;
+                _enemies.Clear();
+                _targets.Clear();
+                _actors.Clear();
+                foreach (CrewBase crew in battle.GetTeam(1).Characters)
+                    if (crew != null && crew.Alive)
+                    {
+                        _targets.Add(crew);
+                        _enemies.Add(crew.transform.position);
+                    }
+
+                // 可争夺的补给优先一次，奖励真入库后再按武器出手。
+                var supplies = battle.Supplies;
+                if (!locked.HasValue && red.TotalTurnsTaken % 3 == 2 && supplies != null && supplies.Resting &&
+                    supplies.TryJump(red, out var chase))
+                {
+                    var finder = red.Characters.First(c => c.CrewId == chase.CrewId);
+                    cmd = new Command(finder, supplies.Floor, default, jump: true);
+                    return true;
+                }
+
+                float best = 0f;
+                foreach (var crew in red.Characters)
+                {
+                    if (crew == null || !crew.Alive || !crew.IsGrounded) continue;
+                    _actors.Add(new BattleAiActor(crew.CrewId, crew.transform.position, crew.PhysicsCenter,
+                        crew.WorldHalfExtents, crew.Inventory, crew.CurrentAction.CanThrow, crew.CurrentAction.CanShoot));
+                    if (!crew.CurrentAction.CanShoot || (locked.HasValue && crew.CrewId != locked.Value)) continue;
+
+                    _slots.Clear();
+                    for (int slot = 0; slot < crew.Inventory.Count; slot++)
+                    {
+                        if (!crew.Inventory.TryGetWeaponAt(slot, out WeaponId weapon) ||
+                            !WeaponAvailability.IsPlayable(weapon) || !_slots.Add(weapon)) continue;
+                        ConsiderShots(battle, red, world, crew, weapon, ref best, ref cmd);
+                    }
+                }
+
+                if (best > 0f)
+                {
+                    // 节省稀有骰，当预测机会足够高才通过正式骰按钮消费一颗。
+                    if (cmd.Weapon == WeaponId.Cannonball && best > 29f && red.TotalTurnsTaken % 3 == 0 &&
+                        UsableDie(cmd.Crew, out DieKind die))
+                        cmd = new Command(cmd.Crew, cmd.Point, cmd.Weapon, die: die);
+                    return true;
+                }
+
+                if (!_reposition.TryPlan(_actors, _enemies, world, locked, true, out var fallback) ||
+                    fallback.Kind != BattleAiActionKind.Jump) return false;
+                CrewBase jumper = red.Characters.First(c => c.CrewId == fallback.CrewId);
+                cmd = new Command(jumper, fallback.LandingCenter - Vector3.up * jumper.WorldHalfExtents.y,
+                    default, jump: true);
+                return true;
+            }
+
+            static bool UsableDie(CrewBase crew, out DieKind die)
+            {
+                die = default;
+                var run = RoguelikeRunApi.Run;
+                var active = BattleApi.CurrentDiceSet;
+                if (active == null || active.DiceCount(DieKind.D8) <= 0) return false;
+                // 只在它本来就是当前选中单位时替换为骰，避免测具预先改变选中或装备状态。
+                if (!crew.Selected || run.Weapons.Count == 0) return false;
+                die = DieKind.D8;
+                return true;
+            }
+
+            void ConsiderShots(BattleController battle, BattleTeam red, BattlePhysicsWorld world, CrewBase crew,
+                WeaponId weapon, ref float best, ref Command command)
+            {
+                var stats = WeaponCatalog.Get(weapon);
+                var profile = ProjectileProfile.FromStats(stats);
+                var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+                var origin = StandardThrowRules.ThrowOrigin(crew.transform.position);
+                ProjectileTriggerRules.ResolveExplosionParams(stats, out float size, out float damage);
+                float radius = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
+                ProjectileContactRules.Resolve(weapon, out float friction, out float bounce);
+                bool onContact = (stats.Trigger & CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
+                foreach (CrewBase target in _targets)
+                foreach (Vector3 offset in Offsets)
+                {
+                    Vector3 point = target.PhysicsCenter + offset;
+                    // 操作器用同一个 30m/s 低弧解。只模拟候选，不传计算出的初速给游戏。
+                    Vector3 clamped = BallisticAimRules.ClampToReachable(origin, point, StandardThrowRules.MaxLaunchSpeed,
+                        StandardThrowRules.LaunchGravityY, out _);
+                    if (!BallisticAimRules.TrySolveVelocity(origin, clamped, StandardThrowRules.MaxLaunchSpeed,
+                        StandardThrowRules.LaunchGravityY, out var velocity)) continue;
+                    if (!Simulate(world, origin, velocity, half, crew.CrewId, onContact, friction, bounce,
+                        out Vector3 blast)) continue;
+
+                    float score = 0f;
+                    foreach (var foe in _targets)
+                    {
+                        float damageGuess = DamageAt(blast, foe, radius, damage);
+                        if (damageGuess <= 0f) continue;
+                        score += damageGuess;
+                        if (damageGuess >= foe.Health) score += 45f;
+                        if (battle.Objective.EnemyCrowns > 0 && IsLikelyCrown(battle, foe))
+                            score += damageGuess * .6f;
+                    }
+                    foreach (var ally in red.Characters)
+                    {
+                        if (ally == null || !ally.Alive) continue;
+                        float risk = DamageAt(blast, ally, radius, damage);
+                        score -= risk * (battle.Objective.GuardFirst && ally == red.Characters[0] ? 6f : 4f);
+                    }
+
+                    if (score <= best + .01f) continue;
+                    best = score;
+                    command = new Command(crew, point, weapon);
+                }
+            }
+
+            static bool IsLikelyCrown(BattleController battle, CrewBase foe)
+            {
+                // 章一只有队长为冠。若默认队长缺失，生产同样回退首个蓝棋。
+                BattleTeam blue = battle.GetTeam(1);
+                return foe == (blue.Captain() ?? blue.FirstAlive());
+            }
+
+            static float DamageAt(Vector3 blast, CrewBase crew, float radius, float damage) =>
+                damage * Mathf.Clamp01(1f - Vector3.Distance(blast, crew.transform.position) / radius);
+
+            static bool Simulate(BattlePhysicsWorld world, Vector3 position, Vector3 velocity, Vector3 half,
+                int crewId, bool onContact, float friction, float bounce, out Vector3 blast)
+            {
+                for (int i = 0; i < 90; i++)
+                {
+                    bool hit = world.SimulateStep(ref position, ref velocity, half, StandardThrowRules.LaunchGravityY,
+                        LevelGeometry.FrameSeconds, crewId, onContact, friction, bounce, out var contact);
+                    if (hit && (contact.Kind == BallisticHitKind.Water || contact.Kind == BallisticHitKind.OutOfBounds))
+                        break;
+                    if ((hit && onContact) || velocity.sqrMagnitude < .04f)
+                    {
+                        blast = position;
+                        return true;
+                    }
+                }
+                blast = default;
+                return false;
+            }
+        }
+
+        sealed class BattleTrace
+        {
+            readonly int _chapter, _stage, _seed, _quota;
+            readonly NodeType _node;
+            readonly List<string> _log = new List<string>(180);
+            public readonly int Map;
+            public readonly bool PassOnly;
+            public BattleController Battle;
+            public MatchOutcome? Outcome;
+            public int InitialBlueCrowns;
+            public int PlayerCommands { get; private set; }
+            public int PlayerShots { get; private set; }
+
+            public BattleTrace(int seed, RoguelikeRunState run, bool pass)
+            { _seed = seed; _chapter = run.CurrentChapter; _stage = run.CurrentLevel; Map = run.CurrentMapNumber;
+              _node = run.CurrentNode; _quota = run.ReviveQuota; PassOnly = pass; }
+
+            public void Subscribe()
+            {
+                EventBus.Subscribe(BattleEvents.TurnStarted, OnTurn);
+                EventBus.Subscribe(BattleEvents.ActionSelected, OnAction);
+                EventBus.Subscribe(BattleEvents.CrewDamaged, OnDamage);
+                EventBus.Subscribe(BattleEvents.CrewDied, OnDeath);
+                EventBus.Subscribe(BattleEvents.MatchFinished, OnFinish);
+            }
+            public void Unsubscribe()
+            {
+                EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurn);
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, OnAction);
+                EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnDamage);
+                EventBus.Unsubscribe(BattleEvents.CrewDied, OnDeath);
+                EventBus.Unsubscribe(BattleEvents.MatchFinished, OnFinish);
+            }
+            void OnTurn(TurnStartedPayload p) => Log("换队=" + p.TeamNumber + "/" + p.TotalTurnsTaken + " " + Board());
+            void OnAction(ActionSelectedPayload p)
+            {
+                if (p.TeamIndex == 0 && (p.Kind == BattleActionKind.UseWeapon || p.Kind == BattleActionKind.ThrowSelf))
+                    PlayerCommands++;
+                if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) PlayerShots++;
+                Log($"动作 team={p.TeamIndex} id={p.CrewId} {p.Kind}");
+            }
+            void OnDamage(CrewDamagedPayload p) => Log($"命中 team={p.TeamIndex} id={p.CrewId} -{p.Damage}, HP={p.Health}");
+            void OnDeath(CrewDiedPayload p)
+            {
+                CrewBase crew = Battle.AllCrews.FirstOrDefault(x => x != null && x.CrewId == p.CrewId);
+                string cause = crew == null ? "未知" : crew.WentOutOfBounds ? "场外" : crew.Drowned ? "落水" : "HP";
+                Log($"出局 team={p.TeamIndex} id={p.CrewId} reason={cause} HP={crew?.Health} at={crew?.transform.position}");
+            }
+            void OnFinish(MatchFinishedPayload p)
+            {
+                Assert.IsNull(Outcome, "自然战出现两次结算");
+                Outcome = (MatchOutcome)p.Outcome;
+                var result = RoguelikeRunApi.LastBattle;
+                Log("结算=" + Outcome + " 复活扣额=" + result?.ReviveQuotaSpent + " 剩余=" + result?.ReviveQuotaAfter);
+            }
+
+            public string Board() => Battle == null ? "<未入场>" :
+                string.Join(" | ", Battle.AllCrews.Where(x => x != null && x.Alive)
+                    .Select(c => $"{c.TeamIndex}:{c.CrewId}/{c.Health}HP@{c.transform.position:F2}"
+                        + $" g={c.IsGrounded} mv={c.IsMoving()}"));
+            public void Log(string item) => _log.Add(Time.fixedTime.ToString("F2") + " " + item);
+            public string Report(string reason) =>
+                $"[RogueNatural] seed={_seed} {_chapter}-{_stage} map={Map} node={_node} openQuota={_quota}"
+                + $" crowns={InitialBlueCrowns} redShots={PlayerShots} passOnly={PassOnly} outcome={Outcome} {reason}\n"
+                + string.Join("\n", _log);
+        }
+    }
+}
