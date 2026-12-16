@@ -18,12 +18,14 @@ namespace CheckersBrawl.Battle
         {
             _glowSeated = false;
             _fieldFlightTicks = 0;
+            if (_stats.Id == WeaponId.RumBottle) { InitializeDyeBottle(); return; }
             if (_stats.Id != WeaponId.Mine) return;
             _boardItemView = BoardFieldItemView.Attach(transform, "GlowSprite", _halfExtents);
         }
 
         bool HandleBoardFieldStep(bool hitNow, in BallisticHit hit)
         {
+            if (_stats.Id == WeaponId.RumBottle) return HandleDyeBottleStep(hitNow, hit);
             if (_stats.Id != WeaponId.Mine) return false;
             if (_battle == null) { Vanish(); return true; }
 
