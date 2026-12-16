@@ -192,21 +192,161 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator L01_PassingLeavesARealRaceToTheAI()
+        public IEnumerator L01_PassingDoesNotStallAndAIWithAnAttackMayIgnoreTheCrate()
         {
             yield return Load(1);
-            _battle.GetTeam(1).AiControlled = true;
-            Assert.IsTrue(_interaction.SelectUnit(_battle.GetTeam(0).Characters[0]));
+            var red = _battle.GetTeam(0);
+            var blue = _battle.GetTeam(1);
+            var drop = _battle.Supplies;
+            Assert.That(drop.Resting && drop.TryJump(red, out _), Is.True, "通过的不是一张没有可争目标的空棋盘");
+            yield return PassAndRejectRepeatedSelections(red, blue);
+
+            Assert.IsTrue(drop.TryJump(blue, out var feasible), "蓝队有箱路，但不是非跳不可");
+            ActionSelectedPayload? first = null;
+            int redHits = 0;
+            void ObserveAction(ActionSelectedPayload e)
+            {
+                if (e.TeamIndex == 1 && !first.HasValue) first = e;
+            }
+            void ObserveHit(CrewDamagedPayload e)
+            {
+                if (e.TeamIndex == 0 && e.Damage > 0f) redHits++;
+            }
+            EventBus.Subscribe(BattleEvents.ActionSelected, ObserveAction);
+            EventBus.Subscribe(BattleEvents.CrewDamaged, ObserveHit);
+            try
+            {
+                blue.AiControlled = true;
+                yield return Until(() => first.HasValue, "有有效攻击的对手不应在交接后空等");
+                Assert.That(first.Value.Kind, Is.EqualTo(BattleActionKind.UseWeapon),
+                    "两边原装开局：确有好炮时合法首动作是开火，不为存在密封箱就覆盖");
+                yield return Until(() => redHits > 0, "对手必须真的击中红棋，不是误把一个随机动作认成出手", 8f);
+                Assert.AreEqual(0, _opens, "这次开火没有替代成抢箱");
+                Assert.AreEqual(0, _grants);
+                Debug.Log($"[SupplyAiChoice] L1 drop={drop.Floor:F2} availableJump={feasible.CrewId} " +
+                          $"blueAttack={first.Value.CrewId} redHits={redHits}");
+                yield return Until(() => _battle.CurrentTeam == red || _battle.IsMatchOver,
+                    "蓝队合法出手后不能卡在等待玩家", 14f);
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, ObserveAction);
+                EventBus.Unsubscribe(BattleEvents.CrewDamaged, ObserveHit);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator L08_SupplyIsWorthTheJumpAndTheAIReallyBanksIt()
+        {
+            yield return Load(8);
+            var red = _battle.GetTeam(0);
+            var blue = _battle.GetTeam(1);
+            var drop = _battle.Supplies;
+            Vector3 landing = drop.Floor;
+            Assert.IsTrue(drop.TryJump(red, out _), "实际浅岸箱需要红蓝都有合法起跳路线");
+            foreach (CrewBase actor in blue.Characters)
+                GiveBuildOnlyTestLoadout(actor);
+            yield return PassAndRejectRepeatedSelections(red, blue);
+
+            Assert.IsTrue(drop.TryJump(blue, out var path), $"L8 实体箱无法从蓝方够到 @{landing:F2}");
+            var target = blue.Characters.Single(c => c.CrewId == path.CrewId);
+            var before = Enum.GetValues(typeof(WeaponId)).Cast<WeaponId>()
+                .ToDictionary(id => id, id => target.Inventory.CountUses(id));
+            var here = target.PhysicsCenter;
+            var actorList = blue.Characters.Where(c => c.Alive)
+                .Select(c => new BattleAiActor(c.CrewId, c.transform.position, c.PhysicsCenter, c.WorldHalfExtents,
+                    c.Inventory, c.IsGrounded && c.CurrentAction.CanThrow,
+                    c.CurrentAction.CanShoot)).ToArray();
+            var foes = red.Characters.Where(c => c.Alive)
+                .Select(c => new BattleAiTarget(c.transform.position, c.Health, c.MaxHealth, false)).ToArray();
+            Assert.That(_battle.Objective.GuardFirst || _battle.Objective.EnemyCrowns > 0, Is.False,
+                "自由对战没有攻护皇冠的额外目标");
+            BattleAiObjective objective = default;
+            var planner = new BattleAiTurnPlanner();
+            Assert.IsFalse(planner.TryPlan(actorList, foes, _battle.PhysicsWorld, null, true, objective, null, out _),
+                "该对照的筹备物品不应被规划为普通攻势");
+            Assert.IsTrue(planner.TryPlan(actorList, foes, _battle.PhysicsWorld, null, true, objective, path,
+                out var chosen), "真实低岸策略应把未知补给判为值得争抢；不要拿强制的跳台替代这个证据");
+            Assert.That(chosen.Kind, Is.EqualTo(BattleAiActionKind.Jump));
+            Assert.That(chosen.CrewId, Is.EqualTo(path.CrewId));
+            Assert.That(chosen.LandingCenter, Is.EqualTo(path.LandingCenter));
+
+            ActionSelectedPayload? first = null;
+            void ObserveAction(ActionSelectedPayload e)
+            {
+                if (e.TeamIndex == 1 && !first.HasValue) first = e;
+            }
+            bool stillPendingAtReveal = false;
+            int receivedBeforeReveal = -1;
+            void ObserveReveal(CrewBase actor, IReadOnlyList<WeaponId> items)
+            {
+                if (actor != target) return;
+                stillPendingAtReveal = drop.Busy;
+                receivedBeforeReveal = _grants;
+            }
+            EventBus.Subscribe(BattleEvents.ActionSelected, ObserveAction);
+            drop.Revealed += ObserveReveal;
+            try
+            {
+                blue.AiControlled = true;
+                yield return Until(() => first.HasValue, "实际蓝方回合没有采用可走的箱路");
+                Assert.That(first.Value.Kind, Is.EqualTo(BattleActionKind.ThrowSelf));
+                Assert.That(first.Value.CrewId, Is.EqualTo(target.CrewId));
+                yield return Until(() => _opens > 0, "实际棋子没有跳到箱体并触发接触，预演不算领取", 8f);
+                Assert.AreSame(target, _claimant);
+                Assert.That(Vector3.Distance(here, target.PhysicsCenter), Is.GreaterThan(2f));
+                Assert.That(stillPendingAtReveal && receivedBeforeReveal == 0, Is.True,
+                    "首次接触时收据待到账，不能跳过延迟发货");
+                yield return Until(() => _grants > 0, "接触后的真实收据没有到账");
+                Assert.AreEqual(1, _opens);
+                Assert.AreEqual(1, _grants);
+                Assert.That(_received.Count, Is.InRange(1, 3));
+                CollectionAssert.AreEqual(_shown, _received);
+                foreach (var group in _received.GroupBy(id => id))
+                    Assert.That(target.Inventory.CountUses(group.Key) - before[group.Key],
+                        Is.GreaterThanOrEqualTo(group.Count()), "不以 UI 飘字替代库存增量");
+                Assert.IsFalse(drop.Armed || drop.Busy);
+                Debug.Log($"[SupplyAiChoice] L8 first={first.Value.CrewId} jump={here:F2}->{target.PhysicsCenter:F2} " +
+                          $"floor={landing:F2} {string.Join(",", _received)} opens={_opens} banked={_grants}");
+                yield return Until(() => _battle.CurrentTeam == red || _battle.IsMatchOver,
+                    "对手领取后不能卡在等待输入或换角色", 16f);
+                Assert.AreEqual(1, _grants, "同一轮不可重复入库");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, ObserveAction);
+                drop.Revealed -= ObserveReveal;
+            }
+        }
+
+        IEnumerator PassAndRejectRepeatedSelections(BattleTeam red, BattleTeam blue)
+        {
+            Assert.AreSame(red, _battle.CurrentTeam);
+            var former = red.Characters[0];
+            var other = red.Characters[1];
+            Assert.IsTrue(_interaction.SelectUnit(former));
             BattleApi.EndGo();
-            Assert.IsFalse(_interaction.SelectUnit(_battle.GetTeam(0).Characters[0]),
-                "回合用尽后，重复点击刚选过的棋子不能拖住换队");
-            yield return Until(() => _grants > 0, "让出先手后 AI 没有实际争夺到补给", 10);
-            Assert.AreEqual(1, _claimant.TeamIndex);
-            Assert.AreEqual(1, _opens);
-            Assert.AreEqual(1, _grants);
-            CollectionAssert.AreEqual(_shown, _received);
-            yield return Until(() => _battle.CurrentTeam == _battle.GetTeam(0) || _battle.IsMatchOver,
-                "对手领取补给后卡在等待玩家或切换行动者", 16);
+            Assert.IsTrue(red.IsTurnComplete, "走的必须是真正的 EndGo 玩家入口");
+            int repeated = 0;
+            for (int i = 0; i < 40 && _battle.CurrentTeam == red; i++)
+            {
+                Assert.IsFalse(_interaction.SelectUnit(former), "回合耗尽后不能再选原棋");
+                Assert.IsFalse(_interaction.SelectUnit(other), "回合耗尽后换点另一枚也不能重置空闲计时");
+                repeated += 2;
+                yield return new WaitForFixedUpdate();
+            }
+            Assert.That(repeated, Is.GreaterThan(2), "必须跨帧重复点，不只是同一帧请求");
+            Assert.AreSame(blue, _battle.CurrentTeam, "重复点选不能拖过正常交接窗口");
+        }
+
+        static void GiveBuildOnlyTestLoadout(CrewBase actor)
+        {
+            // 控制「只剩搭建物」这一条件以隔离争箱决策。该包非空，真实开局规则不会补无限炮；
+            // 不动原生地图、出生、箱位、箱种子、AI 执行、棋子位移、接触或收据。
+            var field = typeof(CrewBase).GetField("_inventory", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            Assert.That(WeaponAvailability.IsPlayable(WeaponId.WoodenCrate), Is.True);
+            field.SetValue(actor, new WeaponInventory(new[] { new WeaponStack(WeaponId.WoodenCrate, 1) }));
         }
     }
 }
