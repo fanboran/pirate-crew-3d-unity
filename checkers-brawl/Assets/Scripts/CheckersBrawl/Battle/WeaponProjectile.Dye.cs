@@ -48,7 +48,8 @@ namespace CheckersBrawl.Battle
 
         void VanishFromMiss(BallisticHitKind kind, Vector3 position)
         {
-            Vanish();
+            Vanish(kind == BallisticHitKind.Water ? ThrowEndKind.Water :
+                kind == BallisticHitKind.OutOfBounds ? ThrowEndKind.Outside : ThrowEndKind.Other);
             if (_stats.Id == WeaponId.RumBottle) PublishDyeImpact(kind, position, -1, 0, null);
         }
 

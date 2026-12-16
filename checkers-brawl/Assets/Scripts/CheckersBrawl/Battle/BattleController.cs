@@ -672,14 +672,33 @@ namespace CheckersBrawl.Battle
             }
         }
 
-        /// <summary>战场上的人类点击命令，只发给本回合自己的可远爆弹体。</summary>
-        public void RequestClickDetonateForCurrentPlayer()
+        CrewBase ActingPlayerForClick()
         {
             var team = CurrentTeam;
             var crew = team?.SelectedCharacter;
             if (team == null || team.AiControlled || crew == null || !crew.Alive || IsMatchOver
                 || BattlePause.IsPaused || BattleUiBridge.ConfirmDialogOpen || Supplies?.Busy == true)
-                return;
+                return null;
+            return crew;
+        }
+
+        internal bool CanClickDetonateBanana
+        {
+            get
+            {
+                var crew = ActingPlayerForClick();
+                if (crew == null || IsGullDeliveryActive) return false;
+                for (int i = 0; i < _projectiles.Count; i++)
+                    if (_projectiles[i] != null && _projectiles[i].CanClickBananaFor(crew)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>战场上的人类点击命令，只发给本回合自己的可远爆弹体。</summary>
+        public void RequestClickDetonateForCurrentPlayer()
+        {
+            var crew = ActingPlayerForClick();
+            if (crew == null) return;
             for (int i = 0; i < _projectiles.Count; i++)
                 if (_projectiles[i] != null) _projectiles[i].RequestClickDetonateFor(crew);
         }
@@ -806,8 +825,14 @@ namespace CheckersBrawl.Battle
                 // 单位换算仍走 LevelGeometry.FlashSpeedScale（Flash px/帧 → 米/秒）。
                 Vector3 deltaV = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
                 deltaV.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
+                int before = target.Health;
+                Vector3 priorVelocity = target.CurrentVelocity;
                 target.ApplyImpulseDelta(deltaV, reportPushOnly: hit.Damage < .5f);
+                bool pushed = (target.CurrentVelocity - priorVelocity).sqrMagnitude >= .04f;
                 target.SubtractHealth(hit.Damage);
+                // Count this contact before the chain-reaction pass, not the next nearby event.
+                if (source != null)
+                    source.CountDirectContact(target.CrewId, before - target.Health, pushed);
             }
 
             if (caster != null)
@@ -1073,8 +1098,12 @@ namespace CheckersBrawl.Battle
             if (!_projectiles.Contains(projectile))
                 _projectiles.Add(projectile);
 
+            if (!spawn.Kinematic && owner != null && !roll.HasValue)
+                projectile.BeginFeedback(++_throwToken, owner);
             return projectile;
         }
+
+        int _throwToken;
 
         /// <summary>
         /// 按武器挑弹体外观 Prefab：八枚金币走大号金币，其余（现阶段只有普通炸弹）走标准小炸弹。

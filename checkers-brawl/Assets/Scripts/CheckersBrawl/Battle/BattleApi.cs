@@ -173,6 +173,10 @@ namespace CheckersBrawl.Battle
                 _interaction.SelectThrowSelf();
         }
 
+        /// <summary>本方香蕉已可由下一次战场点按触发，不包含发射当帧和对手回合。</summary>
+        public static bool CanClickDetonateBanana => Exists(_battle) && Exists(_interaction) &&
+            _interaction.State == InteractionState.Executing && _battle.CanClickDetonateBanana;
+
         /// <summary>现在是玩家自己的开伞阶段；HUD 可提示短点收伞，长按扇风。</summary>
         public static bool ParasolFanAvailable => Exists(_battle) && _battle.CurrentPlayerParasol?.IsParasolGliding == true;
 

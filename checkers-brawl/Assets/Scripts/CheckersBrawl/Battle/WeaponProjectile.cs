@@ -94,11 +94,16 @@ namespace CheckersBrawl.Battle
                 _pendingClickDetonate = true;
         }
 
+        bool CanReceiveClick(CrewBase acting) =>
+            acting != null && _owner == acting && !_placed && IsInFlight && Time.frameCount > _launchFrame;
+
+        internal bool CanClickBananaFor(CrewBase acting) =>
+            _stats.Id == WeaponId.Banana && CanReceiveClick(acting) && !_pendingClickDetonate &&
+            _boulder == null && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger);
+
         internal void RequestClickDetonateFor(CrewBase acting)
         {
-            if (acting == null || _owner != acting || _placed || !IsInFlight || Time.frameCount <= _launchFrame)
-                return;
-            RequestClickDetonate();
+            if (CanReceiveClick(acting)) RequestClickDetonate();
         }
 
         /// <summary>
@@ -422,9 +427,10 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>离开场上（落水/出界）：标记已消费并销毁，避免同帧再走引爆逻辑。</summary>
-        void Vanish()
+        void Vanish(ThrowEndKind reason = ThrowEndKind.Other)
         {
             _detonated = true;
+            FinishFeedback(reason);
             Destroy(gameObject);
         }
 
@@ -465,6 +471,8 @@ namespace CheckersBrawl.Battle
                 if (Roll?.GrantsBonus == true) _battle.QueueDiceBonus(transform.position);
             }
 
+            FinishFeedback(_battle != null && Roll?.IsDud != true && Roll?.Kind != DieKind.Percentile
+                ? ThrowEndKind.Burst : ThrowEndKind.Other);
             EventBus.Publish(BattleEvents.ProjectileDetonated, new ProjectileDetonatedPayload(
                 _stats.Id, transform.position));
 
