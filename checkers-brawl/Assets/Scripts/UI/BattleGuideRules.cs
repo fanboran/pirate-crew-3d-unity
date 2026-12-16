@@ -20,13 +20,13 @@ namespace CheckersBrawl.UI
         {
             string text = stage switch
             {
-                BattleGuideStage.PickRed => "左键选红棋\n右键拖转 · 滚轮缩放",
-                BattleGuideStage.PickBlue => "左键选蓝棋\n右键拖转 · 滚轮缩放",
+                BattleGuideStage.PickRed => "左键选红棋 · P 暂停设置\n中键平移 · 右键旋转\n滚轮缩放",
+                BattleGuideStage.PickBlue => "左键选蓝棋 · P 暂停设置\n中键平移 · 右键旋转\n滚轮缩放",
                 BattleGuideStage.RedAi => "红方行动中",
                 BattleGuideStage.BlueAi => "蓝方行动中",
-                BattleGuideStage.PickAction => "先跳再用道具，或直接用\n用后等落定，再交手",
+                BattleGuideStage.PickAction => "先跳再用道具，或直接用\n道具落定，轮到对方",
                 BattleGuideStage.RepeatJump => "同一棋子还能再跳\n也可以直接用道具",
-                BattleGuideStage.ActionAfterJump => "落地了，还能用道具\n用后落定交手，不再换棋",
+                BattleGuideStage.ActionAfterJump => "同一棋子还能用道具\n本回合不再换棋",
                 BattleGuideStage.JumpOnly => "本回合还能跳跃\n也可以结束回合",
                 BattleGuideStage.EndOnly => "本回合没有剩余动作\n点击结束回合",
                 BattleGuideStage.PairDice => "选择第二颗骰子\nEsc 取消配对",

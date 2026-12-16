@@ -19,6 +19,9 @@ namespace CheckersBrawl.UI.Tests
         [Test]
         public void CurrentActionAndOutcomeAreSpelledOutBeforeAndAfterAJump()
         {
+            foreach (var side in new[] { BattleGuideStage.PickRed, BattleGuideStage.PickBlue })
+                Assert.That(BattleGuideRules.Text(side), Does.Contain("P 暂停设置").And.Contain("中键平移")
+                    .And.Contain("右键旋转").And.Contain("滚轮缩放"));
             Assert.That(BattleGuideRules.Text(BattleGuideStage.PickAction), Does.Contain("先跳再用道具").And.Contain("落定"));
             Assert.That(BattleGuideRules.Text(BattleGuideStage.ActionAfterJump),
                 Does.Contain("还能用道具").And.Contain("不再换棋"));

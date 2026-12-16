@@ -101,6 +101,9 @@ namespace CheckersBrawl.UI
 
         /// <summary>静态文案在运行时从 <see cref="UiStrings"/> 回写：Prefab 里的烘焙值只是编辑期预览，
         /// 改文案表后无需重烘也不会出现两套文案。</summary>
+        TMP_FontAsset _baseHintFont;
+        float _baseHintSize;
+
         void ApplyStaticTexts()
         {
             if (titleText != null)
@@ -108,7 +111,16 @@ namespace CheckersBrawl.UI
             if (listTitleText != null)
                 listTitleText.text = UiStrings.LevelListTitle;
             if (fixedArenaHintText != null)
+            {
+                if (_baseHintFont == null)
+                {
+                    _baseHintFont = fixedArenaHintText.font;
+                    _baseHintSize = fixedArenaHintText.fontSize;
+                }
+                fixedArenaHintText.font = _baseHintFont;
+                fixedArenaHintText.fontSize = _baseHintSize;
                 fixedArenaHintText.text = UiStrings.LevelStatusFixedArena;
+            }
 
             SetButtonLabel(crewButton, UiStrings.MainCrew);
             SetButtonLabel(backButton, UiStrings.Back);
@@ -578,10 +590,20 @@ namespace CheckersBrawl.UI
             if (fixedArenaHintText != null)
             {
                 // 只有当额度可能不够时才打断常规整备信息。选择王冠仍沿用上方原提示。
-                fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
-                    : run.ReviveQuota < run.PieceCount && !run.HasPendingLoot && !run.WorkshopPending
-                        ? $"{run.CurrentChapter}-{run.CurrentLevel}    额度 {run.ReviveQuota}   急救优先，再从左到右复活，超额永久减员"
-                        : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
+                if (!fresh && run.ReviveQuota < run.PieceCount && !run.HasPendingLoot && !run.WorkshopPending)
+                {
+                    // 窄屏的底注只有 12 格高，使用原生 8 像素字而非缩放 10 像素图集。
+                    if (!_wide)
+                    {
+                        fixedArenaHintText.font = UiKit.ResolvePixelFont(UiSkin.Font.Tiny, fixedArenaHintText.font);
+                        fixedArenaHintText.fontSize = UiSkin.Font.Tiny;
+                    }
+                    fixedArenaHintText.text = run.ReviveQuota == 0
+                        ? "额度 0   无急救时阵亡将永久减员"
+                        : $"额度 {run.ReviveQuota}   急救优先，从左到右复活，超额永久减员";
+                }
+                else fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
+                    : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
             }
 
             if (!fresh && run.HasPendingLoot)
