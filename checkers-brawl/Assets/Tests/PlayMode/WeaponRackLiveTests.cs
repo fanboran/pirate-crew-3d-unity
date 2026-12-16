@@ -89,7 +89,8 @@ namespace CheckersBrawl.Tests
                 CollectionAssert.AreEqual(ids, VisibleCells(panel), "宽画布应一次显示所有可用项");
                 var previous = FindButton(panel, "InventoryPrevious");
                 var next = FindButton(panel, "InventoryNext");
-                Assert.That(next.gameObject.activeInHierarchy, Is.False);
+                CheckHiddenPager(previous, canvas);
+                CheckHiddenPager(next, canvas);
 
                 // 720p 两个常用倍数都保留小地图，顶部板不压实际行动热区。
                 foreach (int scale in new[] { 2, 3 })
@@ -109,7 +110,7 @@ namespace CheckersBrawl.Tests
                 AssertSeparated(round, panel, viewport);
                 var jumpAt = Center(jump, canvas);
                 var endAt = Center(end, canvas);
-                Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True,
+                Assert.That(ShownPager(previous) && !previous.IsInteractable(), Is.True,
                     "窄画布第一页禁止上一页");
                 var cancel = FindButton(frame, "CancelOperationButton");
                 var confirm = FindButton(frame, "ConfirmOperationButton");
@@ -162,12 +163,13 @@ namespace CheckersBrawl.Tests
                 Assert.That(VisibleCells(panel), Is.Not.Empty, "从末页改档不可卡在空页");
                 yield return FitViewport(viewport, canvas, 1920, 1080, 2);
                 CollectionAssert.AreEqual(ids, VisibleCells(panel));
-                Assert.That(next.gameObject.activeInHierarchy, Is.False);
+                CheckHiddenPager(previous, canvas);
+                CheckHiddenPager(next, canvas);
                 yield return FitViewport(viewport, canvas, 640, 480, 4);
-                Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True);
+                Assert.That(ShownPager(previous) && !previous.IsInteractable(), Is.True);
                 while (!VisibleCells(panel).Contains(WeaponId.Dynamite))
                 {
-                    Assert.That(next.IsInteractable(), Is.True, "缩放后仍应能翻到有库存的风铃");
+                    Assert.That(ShownPager(next) && next.IsInteractable(), Is.True, "缩放后仍应能翻到有库存的风铃");
                     Click(next, canvas);
                     yield return null;
                 }
@@ -293,6 +295,21 @@ namespace CheckersBrawl.Tests
             }
         }
 
+        static bool ShownPager(Button button) => button.isActiveAndEnabled &&
+            button.TryGetComponent<CanvasGroup>(out var gate) && gate.alpha > .99f && gate.blocksRaycasts;
+
+        static void CheckHiddenPager(Button button, Canvas canvas)
+        {
+            Assert.That(button.TryGetComponent<CanvasGroup>(out var gate), Is.True);
+            Assert.That(gate.alpha, Is.Zero, "单页不显示箭头");
+            Assert.That(!gate.blocksRaycasts && !button.IsInteractable(), Is.True, "隐藏箭头不截住单页的物品");
+            var ev = new PointerEventData(EventSystem.current) { position = Center(button, canvas) };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(ev, hits);
+            Assert.That(hits.Any(h => h.gameObject.transform.IsChildOf(button.transform)), Is.False,
+                "通过 Canvas 射线确认单页隐藏箭头不会偷走真实点击");
+        }
+
         static Vector2 Center(Button b, Canvas canvas)
         {
             var r = (RectTransform)b.transform;
@@ -316,9 +333,19 @@ namespace CheckersBrawl.Tests
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.That(hits, Is.Not.Empty, "屏幕点击没有命中：" + button.name);
             Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject), Is.SameAs(button.gameObject),
-                $"{button.name} 在 {center} 被 {Hierarchy(hits[0].gameObject.transform)} 遮挡；命中：{string.Join(", ", hits.Take(4).Select(h => Hierarchy(h.gameObject.transform)))}");
+                $"{button.name} 在 {center} 被 {Hierarchy(hits[0].gameObject.transform)} 遮挡；命中：{string.Join(", ", hits.Take(4).Select(h => Hierarchy(h.gameObject.transform)))}；{HitState(button, canvas)}");
             pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
             return pointer;
+        }
+
+        static string HitState(Button button, Canvas canvas)
+        {
+            Graphic g = button.targetGraphic;
+            if (g == null) return "无 Graphic";
+            var groups = button.GetComponentsInParent<CanvasGroup>();
+            return $"registry={GraphicRegistry.GetRaycastableGraphicsForCanvas(canvas).Contains(g)} " +
+                $"depth={g.depth} cull={g.canvasRenderer.cull} raycast={g.raycastTarget} " +
+                $"groups={string.Join(",", groups.Select(c => $"{c.name}:{c.alpha}/{c.blocksRaycasts}"))}";
         }
 
         static string Hierarchy(Transform item) => item.parent == null ? item.name : Hierarchy(item.parent) + "/" + item.name;

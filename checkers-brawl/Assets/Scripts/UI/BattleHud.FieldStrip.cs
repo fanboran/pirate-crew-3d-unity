@@ -3,6 +3,7 @@ using CheckersBrawl.UI.Skin;
 using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CheckersBrawl.UI
@@ -103,6 +104,7 @@ namespace CheckersBrawl.UI
         int _rackPage;
         RectTransform _rackGrid;
         Button _rackPrevious, _rackNext;
+        CanvasGroup _rackPreviousGate, _rackNextGate;
         TextMeshProUGUI _rackPageText;
 
         readonly struct RackEntry
@@ -178,16 +180,19 @@ namespace CheckersBrawl.UI
             image.color = PixelSkin.Ink;
             image.raycastTarget = false;
 
-            Button PageArrow(string name, string glyph, int step)
+            Button PageArrow(string name, string glyph, int step, out CanvasGroup gate)
             {
                 var button = SketchButton.Create(panel, name, Vector2.up, Vector2.up,
                     Vector2.zero, new Vector2(RackPagerWidth, 25f), null, glyph, UiSkin.Font.Body);
+                gate = button.gameObject.AddComponent<CanvasGroup>();
+                // 单页隐藏是视觉/输入态，不拆卸 Graphic。换回窄画布的首帧也得能立即点。
+                button.image.canvasRenderer.cullTransparentMesh = false;
                 if (button.Label != null) UiKit.Stretch(button.Label.rectTransform);
                 button.onClick.AddListener(() => { _rackPage += step; FitOrders(); });
                 return button;
             }
-            _rackPrevious = PageArrow("InventoryPrevious", "<", -1);
-            _rackNext = PageArrow("InventoryNext", ">", 1);
+            _rackPrevious = PageArrow("InventoryPrevious", "<", -1, out _rackPreviousGate);
+            _rackNext = PageArrow("InventoryNext", ">", 1, out _rackNextGate);
             _rackPageText = UiKit.CreateText("InventoryPage", panel, "", UiSkin.Font.Hint,
                 TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
         }
@@ -231,14 +236,12 @@ namespace CheckersBrawl.UI
                     LayoutRackItem(slot, entry.WeaponIndex, plan.Slot);
             }
 
-            _rackPrevious.gameObject.SetActive(plan.Paged);
-            _rackNext.gameObject.SetActive(plan.Paged);
-            _rackPrevious.interactable = _rackPage > 0;
-            _rackNext.interactable = _rackPage + 1 < plan.Pages;
             UiKit.PlaceTopLeft((RectTransform)_rackPrevious.transform, plan.RowLeft, plan.RowTop + 4f,
                 new Vector2(RackPagerWidth, 27f));
             UiKit.PlaceTopLeft((RectTransform)_rackNext.transform, plan.RowLeft + plan.RowWidth - RackPagerWidth,
                 plan.RowTop + 4f, new Vector2(RackPagerWidth, 27f));
+            SetRackArrow(_rackPrevious, _rackPreviousGate, plan.Paged, _rackPage > 0);
+            SetRackArrow(_rackNext, _rackNextGate, plan.Paged, _rackPage + 1 < plan.Pages);
             bool showPage = plan.Paged && (!plan.Compact || plan.Width >= 168f);
             _rackPageText.gameObject.SetActive(showPage);
             if (showPage)
@@ -249,6 +252,16 @@ namespace CheckersBrawl.UI
             }
 
             FitRackDiceTabs(plan.Width);
+        }
+
+        static void SetRackArrow(Button button, CanvasGroup gate, bool shown, bool canStep)
+        {
+            gate.alpha = shown ? 1f : 0f;
+            gate.blocksRaycasts = shown;
+            gate.interactable = shown;
+            button.interactable = shown && canStep;
+            if (!shown && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject)
+                EventSystem.current.SetSelectedGameObject(null);
         }
 
         void LayoutRackItem(RectTransform slot, int index, float width)
