@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Warm
+  m_Shader: {fileID: 4800000, guid: b622a472c9ebd014ab349d4571ce1d41, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CreaseMode: 3
+    - _Mode: 1
+    - _NoOutline: 0
+    - _OutlinePriority: 64
+    - _SandSeaY: -0.35
+    - _ScratchStrength: 1.65
+    - _WindEtch: 0
+    m_Colors:
+    - _BaseColor: {r: 0.76862746, g: 0.49019608, b: 0.25882354, a: 1}
+    - _DampColor: {r: 0.7058824, g: 0.4627451, b: 0.21960784, a: 1}
+    - _FreshColor: {r: 0.96862745, g: 0.8509804, b: 0.61960787, a: 1}
+    - _GlintColor: {r: 1, g: 0.96, b: 0.78, a: 1}
+    - _MidColor: {r: 0.6039216, g: 0.34901962, b: 0.16470589, a: 1}
+    - _RimLightColor: {r: 1, g: 0.9, b: 0.65, a: 0.4}
+    - _ShadeColor: {r: 0.39215687, g: 0.21176471, b: 0.101960786, a: 1}
+  m_BuildTextureStacks: []

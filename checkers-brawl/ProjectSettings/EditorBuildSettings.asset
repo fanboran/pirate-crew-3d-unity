@@ -69,6 +69,18 @@ EditorBuildSettings:
     path: Assets/Scenes/Pixelart/PixelartSunfall.unity
     guid: d7a131ab6a6191447b779c291ec79277
   - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartPolarOrrery.unity
+    guid: 7858a5dbc3e4c5040964462850df49f0
+  - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartSwitchyard.unity
     guid: c85e26cc3796c0f40ac1b633d48283bd
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartInkPass.unity
+    guid: 7dda8147ff0eba048bedf4bf0786c939
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartFlywheel.unity
+    guid: 18220011dd41f8c4ca68cbaacd53b441
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartSandRift.unity
+    guid: 2d44b5f33b17d2c4f87c7a5c2325e5f7
   m_configObjects: {}

@@ -92,8 +92,19 @@ namespace CheckersBrawl.EditorTools
         /// <summary>烘一个关卡：内容 → 材质 → 单位 → 光 → 相机/rig → 断言 → 存盘登记。</summary>
         static bool BuildOne(PixelartLevelScene.View view)
         {
+            if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartSandRift)
+                return SandRiftBaker.BuildScene();
             int level = view.LevelNumber;
+            if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartFlywheel)
+                return FlywheelBaker.BuildScene();
+            if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartInkPass)
+                return InkPassBaker.BuildScene();
             if (level == SceneKits.SunfallBaker.Number) return SceneKits.SunfallBaker.BuildScene();
+            if (level == PolarOrreryBaker.Number)
+            {
+                PolarOrreryReview.Build();
+                return true;
+            }
             if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartSwitchyard)
                 return SwitchyardBaker.BuildScene();
 
