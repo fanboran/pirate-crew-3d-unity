@@ -101,7 +101,8 @@ namespace CheckersBrawl.Tests
                 int nextFloor = floor == RoguelikeRules.LevelsPerChapter ? 1 : floor + 1;
                 Assert.AreEqual(nextChapter, run.RouteTargetChapter);
                 Assert.AreEqual(nextFloor, run.RouteTargetLevel);
-                yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter);
+                yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
+                    tactical: _tacticalPolicy);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
                 yield return ChooseVisibleNextDoor(run);
                 Assert.AreEqual(nextChapter, run.CurrentChapter);

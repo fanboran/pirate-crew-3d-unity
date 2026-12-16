@@ -1,0 +1,397 @@
+using System.Collections.Generic;
+using System.Linq;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Data;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Roguelike;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed partial class NaturalRoguelikeChapterTests
+    {
+        // Red player model: compare visible footing, plausible impacts, and the consequences of knockback.
+        // Never set another actor's position, velocity, health, choice, dice, or result.
+        sealed class TacticalPlayerPolicy
+        {
+            const float FinishValue = 86f;
+            static readonly float[] LaunchOffsets = { 0f, .60f, 1.30f, 2.24f, 3.10f };
+            static readonly Vector3[] Compass = Enumerable.Range(0, 8)
+                .Select(i => Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward).ToArray();
+            readonly Vector3[] _flight = new Vector3[StandardThrowRules.PreviewMaxSteps + 2];
+            readonly Vector3[] _jumps = new Vector3[DollMoveRules.MaxSteps + 4];
+            readonly HashSet<WeaponId> _weapons = new HashSet<WeaponId>();
+            readonly List<CrewBase> _foes = new List<CrewBase>(8);
+            readonly List<CrewBase> _allies = new List<CrewBase>(8);
+            IReadOnlyList<CrewBase> _redSlots;
+            readonly List<CrewBase> _all = new List<CrewBase>(16);
+            readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
+            readonly HashSet<int> _crowned;
+            readonly CrewBase _guard;
+            BattlePhysicsWorld _world;
+            Camera _camera;
+
+            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard)
+            {
+                _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
+                _guard = guard;
+            }
+
+            public bool TryChoose(BattleController battle, out Command chosen)
+            {
+                chosen = default;
+                _world = battle.PhysicsWorld;
+                _camera = Camera.main;
+                if (_camera == null || _world?.TerrainCollision == null) return false;
+                var team = battle.GetTeam(0);
+                _redSlots = team.Characters;
+                var acting = team.SelectedCharacter;
+                bool locked = acting != null && !TurnRules.CanSwitchSelection(acting.CurrentAction);
+                _foes.Clear();
+                _allies.Clear();
+                _all.Clear();
+                _blastTargets.Clear();
+                foreach (var unit in battle.AllCrews)
+                {
+                    if (unit == null || !unit.Alive) continue;
+                    (unit.TeamIndex == 0 ? _allies : _foes).Add(unit);
+                    _all.Add(unit);
+                    var p = unit.transform.position;
+                    var px = LevelGeometry.ArenaToPixel(p);
+                    _blastTargets.Add(new ExplosionTarget(px.x, px.y, LevelGeometry.UnitsToPixels(p.y), true));
+                }
+                if (_foes.Count == 0) return false;
+
+                float best = 0f;
+                foreach (CrewBase unit in _allies)
+                {
+                    if (!unit.IsGrounded || (locked && unit != acting)) continue;
+                    float exposure = Exposure(unit.PhysicsCenter, unit.WorldHalfExtents);
+                    if (unit.CoinThrowsRemaining > 0)
+                    {
+                        ConsiderThrow(unit, WeaponId.PiecesOfEight, exposure, ref best, ref chosen);
+                        continue;
+                    }
+                    if (unit.CurrentAction.CanShoot)
+                    {
+                        _weapons.Clear();
+                        for (int i = 0; i < unit.Inventory.Count; i++)
+                        {
+                            if (!unit.Inventory.TryGetWeaponAt(i, out var weapon) || !_weapons.Add(weapon)) continue;
+                            if (weapon == WeaponId.Anchor || weapon == WeaponId.TidalWave)
+                                ConsiderField(battle, unit, weapon, exposure, ref best, ref chosen);
+                            else if (weapon == WeaponId.VoodooDoll)
+                                ConsiderDoll(battle, unit, exposure, ref best, ref chosen);
+                            else if (weapon == WeaponId.Cannonball || weapon == WeaponId.Dynamite ||
+                                     weapon == WeaponId.Banana || weapon == WeaponId.PiecesOfEight)
+                                ConsiderThrow(unit, weapon, exposure, ref best, ref chosen);
+                        }
+                    }
+                    if (unit.CurrentAction.CanThrow && unit.CoinThrowsRemaining == 0)
+                        ConsiderJump(battle, unit, exposure, ref best, ref chosen);
+                }
+                return best > 0f;
+            }
+
+            void ConsiderThrow(CrewBase unit, WeaponId weapon, float exposure, ref float best, ref Command command)
+            {
+                var stats = WeaponCatalog.Get(weapon);
+                var profile = ProjectileProfile.FromStats(stats);
+                Vector3 half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+                Vector3 origin = StandardThrowRules.ThrowOrigin(unit.transform.position);
+                float gravity = StandardThrowRules.LaunchGravityY * profile.GravityScale;
+                ProjectileContactRules.Resolve(weapon, out float friction, out float bounce);
+                bool onContact = (stats.Trigger & CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
+                ProjectileTriggerRules.ResolveExplosionParams(stats, out float size, out float damage);
+
+                foreach (var foe in _foes)
+                {
+                    Vector3 fromUnit = Flat(foe.PhysicsCenter - unit.PhysicsCenter).normalized;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, fromUnit);
+                    // Targets include the enemy silhouette and dry ground on either side, not invisible points in air.
+                    var aimPoints = new List<Vector3>(16) { foe.PhysicsCenter, foe.PhysicsCenter + Vector3.up * .45f };
+                    foreach (float offset in LaunchOffsets)
+                    {
+                        Ground(fromUnit * -offset);
+                        if (offset >= .60f)
+                        {
+                            Ground(tangent * offset);
+                            Ground(tangent * -offset);
+                        }
+                    }
+
+                    foreach (Vector3 point in aimPoints)
+                    {
+                        if (!Pick(unit, point, out var aim)) continue;
+                        Vector3 velocity = PointAimRules.SelectThrow(_world, origin, aim, half, unit.CrewId,
+                            profile.TwangMax, gravity, _flight, out _, out _);
+                        if (!StandardThrowRules.TryReadWeaponParams(velocity, out var controls)) continue;
+                        velocity = StandardThrowRules.LaunchVelocity(controls);
+                        if (!FindBlast(origin, velocity, half, gravity, unit.CrewId, onContact, friction, bounce, out var pos))
+                            continue;
+                        float score = ScoreBlast(pos, size, damage);
+                        if (score <= 0f) continue;
+                        int stock = unit.Inventory.CountUses(weapon);
+                        // A real coin group can follow up with the same shooter, but its first hit must still be useful.
+                        if (weapon == WeaponId.PiecesOfEight && unit.CoinThrowsRemaining == 0)
+                            score *= 1.24f;
+                        score -= (stock == int.MaxValue || unit.CoinThrowsRemaining > 0 ? 0f : 3f);
+                        score -= ExposureCost(unit, exposure);
+                        if (score <= best + .01f) continue;
+                        best = score;
+                        command = new Command(unit, aim.Point, weapon,
+                            tactic: $"侧向击退/伤害 {score:F0} 预计爆点={pos:F2}");
+                    }
+
+                    void Ground(Vector3 delta)
+                    {
+                        var p = foe.PhysicsCenter + delta;
+                        float y = _world.SampleSurfaceY(p.x, p.z, out bool wet, out bool absent);
+                        if (!wet && !absent) aimPoints.Add(new Vector3(p.x, y, p.z));
+                    }
+                }
+            }
+
+            bool FindBlast(Vector3 p, Vector3 velocity, Vector3 half, float gravity, int shooter, bool onContact,
+                float friction, float bounce, out Vector3 blast)
+            {
+                for (int i = 0; i < StandardThrowRules.PreviewMaxSteps; i++)
+                {
+                    bool hit = _world.SimulateStep(ref p, ref velocity, half, gravity,
+                        LevelGeometry.FrameSeconds, shooter, onContact, friction, bounce, out var contact);
+                    if (contact.Kind == BallisticHitKind.Water || contact.Kind == BallisticHitKind.OutOfBounds ||
+                        LevelGeometry.IsBelowWater(p.y, _world.WaterWorldY)) break;
+                    if ((hit && onContact) || (!onContact && velocity.sqrMagnitude < .04f))
+                    {
+                        blast = p;
+                        return true;
+                    }
+                }
+                blast = default;
+                return false;
+            }
+
+            float ScoreBlast(Vector3 where, float size, float damage)
+            {
+                var px = LevelGeometry.ArenaToPixel(where);
+                var hits = ExplosionResolver.Resolve(size, damage, px.x, px.y, LevelGeometry.UnitsToPixels(where.y),
+                    _blastTargets);
+                float score = 0;
+                foreach (var hit in hits.Hits)
+                {
+                    var unit = _all[hit.Index];
+                    bool gone = hit.Damage >= unit.Health;
+                    if (!gone && hit.Damage >= 3f)
+                    {
+                        Vector3 push = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
+                        push.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
+                        gone = ForecastRemoval(unit, push);
+                    }
+                    score += MaterialValue(unit, hit.Damage, gone);
+                }
+                return score;
+            }
+
+            bool ForecastRemoval(CrewBase pawn, Vector3 push)
+            {
+                var run = RoguelikeRunApi.Run;
+                if (_crowned.Contains(pawn.CrewId) ||
+                    (pawn.TeamIndex == 0 && run.TryGetAttachmentBonusesAtSlot(RedSlot(pawn), out var mods)
+                        && mods.ReducesKnockback))
+                    push *= .5f;
+                Vector3 center = pawn.PhysicsCenter;
+                Vector3 velocity = pawn.CurrentVelocity + push;
+                for (int i = 0; i < 54; i++)
+                {
+                    CrewPhysicsRules.SimulateStep(_world, ref center, ref velocity, pawn.WorldHalfExtents,
+                        LevelGeometry.FrameSeconds, pawn.CrewId, out bool ground, out bool wet, out bool outside);
+                    if (wet || outside) return true;
+                    if (ground && velocity.sqrMagnitude < .20f) break;
+                }
+                return false;
+            }
+
+            int RedSlot(CrewBase pawn)
+            {
+                for (int i = 0; i < _redSlots.Count; i++) if (_redSlots[i] == pawn) return i;
+                return -1;
+            }
+
+            float MaterialValue(CrewBase pawn, float damage, bool gone)
+            {
+                float score = Mathf.Min(pawn.Health, damage);
+                if (gone) score = Mathf.Max(score, 0.55f * pawn.Health) + FinishValue;
+                if (pawn.TeamIndex == 0) return -score * (pawn == _guard ? 5f : 2.25f);
+                return score * (_crowned.Count == 0 ? 1f : _crowned.Contains(pawn.CrewId) ? 2.25f : .55f);
+            }
+
+            void ConsiderField(BattleController battle, CrewBase unit, WeaponId weapon, float exposure,
+                ref float best, ref Command command)
+            {
+                var points = new List<Vector3>(20);
+                if (weapon == WeaponId.TidalWave)
+                    for (int i = 0; i < 4; i++) points.Add(FieldWeaponRules.WaveEdgeChoice(_world, i));
+                else
+                    foreach (var foe in _foes)
+                    {
+                        points.Add(foe.transform.position);
+                        foreach (Vector3 dir in Compass.Where((_, index) => index % 2 == 0))
+                            points.Add(foe.transform.position + dir * 1.36f);
+                    }
+                foreach (var point in points)
+                {
+                    Vector3 floor = weapon == WeaponId.Anchor && Floor(point, out var land) ? land : point;
+                    if (!Pick(unit, floor, out var aim) ||
+                        !battle.TryPreviewFieldWeapon(unit, weapon, aim.Point, out var plan)) continue;
+                    float score = -3f - ExposureCost(unit, exposure);
+                    foreach (var target in _all)
+                    {
+                        if (!PlayerPolicy.FieldHits(weapon, plan, target)) continue;
+                        float damage = weapon == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePreviewDamage;
+                        bool gone = damage >= target.Health;
+                        if (!gone && weapon == WeaponId.TidalWave)
+                            gone = ForecastRemoval(target, plan.Direction * FieldWeaponRules.WavePush + Vector3.up * .65f);
+                        score += MaterialValue(target, damage, gone);
+                    }
+                    if (score <= best) continue;
+                    best = score;
+                    command = new Command(unit, aim.Point, weapon, tactic: $"全图场地 {score:F0}");
+                }
+            }
+
+            void ConsiderDoll(BattleController battle, CrewBase unit, float exposure, ref float best, ref Command command)
+            {
+                foreach (CrewBase target in _foes)
+                {
+                    if (!battle.CanLinkDoll(unit, target) || !Pick(unit, target.PhysicsCenter, out var body) ||
+                        Vector3.Distance(body.Point, target.PhysicsCenter) > 1.15f) continue;
+                    foreach (var dir in Compass)
+                        foreach (float distance in new[] { 4.4f, 7.35f })
+                        {
+                            var ledge = target.PhysicsCenter + dir * distance;
+                            float y = _world.SampleSurfaceY(ledge.x, ledge.z, out bool wet, out bool absent);
+                            if (!wet && !absent) continue;
+                            ledge.y = Mathf.Max(y, _world.WaterWorldY);
+                            if (!Pick(unit, ledge, out var aim) || !aim.Water ||
+                                !battle.TryPreviewDoll(unit, target, aim.Point, out var plan) ||
+                                plan.Destination.Kind != BallisticHitKind.Water) continue;
+                            float score = MaterialValue(target, 0, true) - 12f - ExposureCost(unit, exposure);
+                            if (score <= best) continue;
+                            best = score;
+                            command = new Command(unit, aim.Point, WeaponId.VoodooDoll, doll: target,
+                                tactic: $"影偶推落·真水 {score:F0}");
+                        }
+                }
+            }
+
+            void ConsiderJump(BattleController battle, CrewBase unit, float exposure, ref float best, ref Command command)
+            {
+                Vector3 here = unit.PhysicsCenter;
+                float currentRange = NearestEnemy(here);
+                float currentSpread = ExposureCost(unit, exposure);
+                var spots = new List<Vector3>(28);
+                foreach (var dir in Compass)
+                    foreach (float radius in new[] { 3.5f, 7.2f, 10.8f })
+                        if (Floor(here + dir * radius, out var floor)) spots.Add(floor);
+                var supply = battle.Supplies;
+                if (supply != null && supply.Resting) spots.Add(supply.Floor);
+                foreach (var spot in spots)
+                {
+                    if (!Pick(unit, spot, out var aim) || aim.Water ||
+                        Vector3.Distance(spot, aim.Point) > .54f) continue;
+                    Vector3 target = JumpRules.ClampTarget(here, aim.Point, out bool clamped);
+                    if (clamped) continue;
+                    Vector3 v = PointAimRules.SelectJump(_world, here, target, unit.WorldHalfExtents,
+                        unit.CrewId, _jumps);
+                    if (!JumpRules.PredictLanding(_world, here, v, unit.WorldHalfExtents, unit.CrewId, _jumps,
+                        out _, out var hit, out _, out bool blocked) || blocked || hit.Kind != BallisticHitKind.Floor ||
+                        Vector3.Distance(hit.SurfacePoint, target) > .9f ||
+                        !CrewPhysicsRules.HasGroundSupport(_world, hit.Point, unit.WorldHalfExtents, unit.CrewId))
+                        continue;
+                    float risk = Exposure(hit.Point, unit.WorldHalfExtents);
+                    float safety = currentSpread - ExposureCost(unit, risk);
+                    float range = NearestEnemy(hit.Point);
+                    float approach = unit == _guard ? 0f : Mathf.Clamp(currentRange - range, -10f, 8f) * 1.6f;
+                    float loot = supply != null && supply.Resting && Vector3.Distance(hit.SurfacePoint, supply.Floor) < .85f
+                        && risk <= exposure + .05f ? 13f : 0f;
+                    float score = safety + approach + loot - 8f - Mathf.Max(0, 5.75f - range) * 4f;
+                    if (unit == _guard && risk > exposure + .02f) continue;
+                    if (score <= best + .01f) continue;
+                    best = score;
+                    command = new Command(unit, aim.Point, default, jump: true,
+                        tactic: $"脚下暴露 {exposure:F2}→{risk:F2} 距敌 {currentRange:F1}→{range:F1}");
+                }
+            }
+
+            float ExposureCost(CrewBase unit, float risk) => risk * (unit == _guard ? 210f : 90f);
+
+            float Exposure(Vector3 center, Vector3 half)
+            {
+                float danger = 0f;
+                float foot = center.y - half.y;
+                foreach (var foe in _foes)
+                {
+                    Vector3 delta = Flat(center - foe.PhysicsCenter);
+                    float distance = delta.magnitude;
+                    if (distance > 35f || distance < .1f) continue;
+                    Vector3 direction = delta / distance;
+                    float risk = 0f;
+                    // Do not call a drop onto a reachable lower deck a certain death.
+                    for (int step = 1; step <= 4; step++)
+                    {
+                        var p = center + direction * (1.75f * step);
+                        float loss;
+                        if (!_world.TerrainCollision.SampleTopY(p.x, p.z, foot + .35f, out float y) ||
+                            y <= _world.WaterWorldY + .05f)
+                            loss = 1f;
+                        else
+                            loss = .35f * Mathf.Clamp01((foot - y - .85f) / 2.9f);
+                        risk += loss * (step == 1 ? .34f : step == 2 ? .28f : step == 3 ? .23f : .15f);
+                    }
+                    danger = Mathf.Max(danger, risk * Mathf.Lerp(1f, .44f, Mathf.Clamp01((distance - 8f) / 27f)));
+                }
+                return danger;
+            }
+
+            float NearestEnemy(Vector3 point) => _foes.Min(foe => Flat(point - foe.PhysicsCenter).magnitude);
+            static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+            bool Floor(Vector3 p, out Vector3 floor)
+            {
+                float y = _world.SampleSurfaceY(p.x, p.z, out bool wet, out bool absent);
+                floor = new Vector3(p.x, y, p.z);
+                return !wet && !absent;
+            }
+
+            bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim) =>
+                TryVisiblePoint(_world, _camera, unit, world, out _, out aim, rejectUi: true);
+        }
+
+        static bool TryVisiblePoint(BattlePhysicsWorld world, Camera camera, CrewBase unit, Vector3 desired,
+            out Vector2 cursor, out PointAimSurface aim, bool rejectUi = false)
+        {
+            cursor = default;
+            aim = default;
+            if (camera == null) return false;
+            Vector3 p = camera.WorldToScreenPoint(desired);
+            Rect bounds = camera.pixelRect;
+            cursor = PixelScaleContract.ViewToZoomed((Vector2)p, bounds.center, Mathf.Max(1f, PixelartZoom.Current));
+            if (p.z < camera.nearClipPlane || p.z > camera.farClipPlane || !bounds.Contains(cursor)) return false;
+            if (rejectUi && EventSystem.current != null)
+            {
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = cursor }, hits);
+                if (hits.Any(h => h.module is UnityEngine.UI.GraphicRaycaster)) return false;
+            }
+            Ray ray = camera.ScreenPointToRay(p);
+            if (!world.Raycast(ray.origin, ray.direction, 500f, out var point, out var normal, out bool water, unit.CrewId)
+                || Vector3.Distance(point, desired) > .95f) return false;
+            point.x = Mathf.Clamp(point.x, 0f, world.WorldWidth);
+            point.z = Mathf.Clamp(point.z, 0f, world.WorldDepth);
+            aim = new PointAimSurface(point, normal, water);
+            return true;
+        }
+    }
+}

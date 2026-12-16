@@ -36,7 +36,7 @@ namespace CheckersBrawl.Tests
         float _previousScale;
         UnityEngine.Random.State _previousRandom;
         int _seed, _bossDoor;
-        bool _crownPolicy, _requireClear, _fullRun;
+        bool _crownPolicy, _tacticalPolicy, _requireClear, _fullRun;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -49,9 +49,10 @@ namespace CheckersBrawl.Tests
                 Assert.Ignore(optIn + "=1 才执行自然冒险长测。");
 
             string policy = Environment.GetEnvironmentVariable(PolicyOverride);
-            Assert.IsTrue(string.IsNullOrEmpty(policy) || policy == "baseline" || policy == "crown",
-                PolicyOverride + " 只接受 baseline 或 crown");
-            _crownPolicy = policy == "crown" || (_fullRun && string.IsNullOrEmpty(policy));
+            Assert.IsTrue(string.IsNullOrEmpty(policy) || policy == "baseline" || policy == "crown" || policy == "tactical",
+                PolicyOverride + " 只接受 baseline、crown 或 tactical");
+            _tacticalPolicy = policy == "tactical";
+            _crownPolicy = _tacticalPolicy || policy == "crown" || (_fullRun && string.IsNullOrEmpty(policy));
             string bossDoor = Environment.GetEnvironmentVariable(BossDoorOverride);
             Assert.IsTrue(string.IsNullOrEmpty(bossDoor) || bossDoor == "1" || bossDoor == "2",
                 BossDoorOverride + " 只接受 1 或 2");
@@ -139,7 +140,7 @@ namespace CheckersBrawl.Tests
                 yield return ReturnThroughResult();
                 Assert.IsTrue(run.HasPendingLoot, result.Report("自然胜利没有回到真实战利品"));
                 Assert.IsTrue(run.HasPendingRoute, result.Report("自然胜利没有生成下一站"));
-                yield return ClaimVisibleLoot(run);
+                yield return ClaimVisibleLoot(run, tactical: _tacticalPolicy);
                 if (stage == RoguelikeRules.BossLevelWithinChapter)
                 {
                     Assert.AreEqual(RoguelikeRules.BossLevelWithinChapter, wins.Count);
@@ -199,7 +200,7 @@ namespace CheckersBrawl.Tests
             RoguelikeRunApi.StartNewRun(_seed, maps);
             UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
             yield return null;
-            Debug.Log("[RogueNatural] 开局 seed=" + _seed + " policy=" + (_crownPolicy ? "crown" : "baseline")
+            Debug.Log("[RogueNatural] 开局 seed=" + _seed + " policy=" + (_tacticalPolicy ? "tactical" : _crownPolicy ? "crown" : "baseline")
                 + " bossDoor=" + (_bossDoor == 0 ? "跟随路线策略" : _bossDoor.ToString())
                 + " requireClear=" + _requireClear + " routePool=" + string.Join(",", maps));
         }
@@ -241,9 +242,16 @@ namespace CheckersBrawl.Tests
             Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
             float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
+            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed) : null;
             bool checkedLoadout = false;
             try
             {
+                if (tactical != null && !trace.PassOnly)
+                {
+                    var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                    Click(SerializedButton(hud, "overviewButton"), "先用实际远景观察两边落脚与空隙");
+                    yield return new WaitForSecondsRealtime(.40f);
+                }
                 while (trace.Outcome == null)
                 {
                     if (Time.fixedTime - localStart > MaxBattleSeconds ||
@@ -267,7 +275,7 @@ namespace CheckersBrawl.Tests
                         continue;
                     }
 
-                    if (!policy.TryChoose(battle, out var cmd))
+                    if (!(tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd)))
                     {
                         var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
                         Assert.IsTrue(current != null && (input.SelectedCharacter == current || input.SelectUnit(current)), trace.Report("无合法攻击，结束回合入口又拒绝"));
@@ -283,17 +291,23 @@ namespace CheckersBrawl.Tests
                         VerifyNativeDiceTray(trace, cmd.Crew);
                         checkedLoadout = true;
                     }
-                    if (_fullRun && !cmd.Jump && !cmd.Die.HasValue && trace.DiceShots == 0 &&
+                    if (_fullRun && tactical == null && !cmd.Jump && !cmd.Die.HasValue && trace.DiceShots == 0 &&
                         cmd.Weapon == WeaponId.Cannonball && BattleApi.DiceCount(DieKind.D8) > 0)
                         cmd = new Command(cmd.Crew, cmd.Point, cmd.Weapon, die: DieKind.D8, tactic: "实际掷骰");
 
-                    input.ReviewPointAimWorldTarget = cmd.Point;
+                    // Keep the historical probe as a control. New policy must pick an actual visible point.
+                    if (tactical == null) input.ReviewPointAimWorldTarget = cmd.Point;
                     WeaponInstanceState dice = cmd.Die.HasValue ? BattleApi.CurrentDiceSet : null;
                     int diceAmmoBefore = dice?.AmmoRemaining ?? 0;
                     int firstCountBefore = cmd.Die.HasValue ? BattleApi.DiceCount(cmd.Die.Value) : 0;
                     DieKind? partner = null;
                     int partnerCountBefore = 0;
                     int usesBefore = cmd.Jump || cmd.Die.HasValue ? -1 : cmd.Crew.Inventory.CountUses(cmd.Weapon);
+                    bool coin = !cmd.Jump && !cmd.Die.HasValue && cmd.Weapon == WeaponId.PiecesOfEight;
+                    int coinsInHand = coin ? cmd.Crew.CoinThrowsRemaining : 0;
+                    int packSize = coin && coinsInHand == 0
+                        && BattleApi.Selection.Unit.TryGetWeaponSlot((int)WeaponId.PiecesOfEight, out var slot)
+                        ? Mathf.Min(WeaponCatalog.Get(WeaponId.PiecesOfEight).MaxReuses, slot.UsesRemaining) : 0;
                     if (cmd.Jump) BattleApi.SelectThrowSelf();
                     else if (cmd.Die.HasValue)
                     {
@@ -312,13 +326,52 @@ namespace CheckersBrawl.Tests
                     else
                         Assert.IsTrue(BattleApi.SelectWeapon((int)cmd.Weapon), "真实库存无法装备 " + cmd.Weapon);
 
-                    yield return null; // 养成与玩家相同的预览/求解刷新，不直接设置初速或消耗库存。
+                    if (tactical != null)
+                    {
+                        // Camera may move during selection. Re-pick from the actual camera after the operation opened.
+                        yield return null;
+                        if (!TryVisiblePoint(battle.PhysicsWorld, Camera.main, cmd.Crew, cmd.Point,
+                                out var cursor, out var visible, rejectUi: true))
+                        {
+                            trace.Log("待选位置被遮挡，撤销瞄准并保留库存 " + cmd);
+                            BattleApi.CancelOperation();
+                            BattleApi.EndGo();
+                            yield return null;
+                            continue;
+                        }
+                        if (cmd.Doll != null)
+                        {
+                            input.ReviewDollPickerWorldPoint = cmd.Doll.PhysicsCenter;
+                            int beforeLock = trace.PlayerCommands;
+                            BattleApi.ConfirmOperation(); // first real click: choose the visible enemy pawn
+                            input.ReviewDollPickerWorldPoint = null;
+                            Assert.AreEqual(beforeLock, trace.PlayerCommands, "影偶锁棋不能先扣道具");
+                        }
+                        if (!cmd.Jump && FieldWeaponRules.Handles(cmd.Weapon))
+                            input.ReviewPointAimWorldTarget = visible.Point; // field has no screen device shim
+                        else
+                            input.ReviewPointAimScreenPosition = cursor;
+                    }
+                    yield return null; // 真瞄准刷新，不直接设置初速或消耗库存。
                     Assert.IsTrue(input.IsOperationActive, trace.Report("武器/跳跃未进入玩家操作态"));
                     var aim = input.AimImpactHit;
+                    if (tactical != null && (cmd.Jump ? aim.Kind != BallisticHitKind.Floor
+                        : FieldWeaponRules.Handles(cmd.Weapon) ? !input.FieldTargetValid
+                        : aim.Kind == BallisticHitKind.Water || aim.Kind == BallisticHitKind.OutOfBounds))
+                    {
+                        trace.Log("最终真实预览表明目标无效，撤销而不是强投 " + cmd + " 实际=" + aim.Kind);
+                        input.ReviewPointAimWorldTarget = null;
+                        input.ReviewPointAimScreenPosition = null;
+                        BattleApi.CancelOperation();
+                        BattleApi.EndGo();
+                        yield return null;
+                        continue;
+                    }
                     trace.Log("红选 " + cmd + " 预览=" + aim.Kind + "@" + aim.Point.ToString("F2"));
                     int before = trace.PlayerCommands;
                     BattleApi.ConfirmOperation();
                     input.ReviewPointAimWorldTarget = null;
+                    input.ReviewPointAimScreenPosition = null;
                     Assert.AreEqual(before + 1, trace.PlayerCommands, trace.Report("确认未发出真实行动"));
                     if (cmd.Die.HasValue)
                     {
@@ -331,7 +384,15 @@ namespace CheckersBrawl.Tests
                         trace.Log($"实掷 {cmd.Die}+{partner} 余量 {diceAmmoBefore}→{dice.AmmoRemaining}");
                         trace.DiceShots++;
                     }
-                    if (usesBefore > 0 && usesBefore < int.MaxValue)
+                    if (coin)
+                    {
+                        Assert.AreEqual(Mathf.Max(coinsInHand, packSize) - 1, cmd.Crew.CoinThrowsRemaining,
+                            trace.Report("金币实发后当前组未准确少一枚"));
+                        if (usesBefore != int.MaxValue)
+                            Assert.AreEqual(usesBefore - packSize, cmd.Crew.Inventory.CountUses(cmd.Weapon),
+                                trace.Report("金币必须首枚扣整组，其余不重复从库存扣份"));
+                    }
+                    else if (usesBefore > 0 && usesBefore < int.MaxValue)
                         Assert.AreEqual(usesBefore - 1, cmd.Crew.Inventory.CountUses(cmd.Weapon),
                             trace.Report("有限武器未从行动棋子库存扣除"));
                     yield return null;
@@ -342,13 +403,18 @@ namespace CheckersBrawl.Tests
             }
             finally
             {
-                if (input != null) input.ReviewPointAimWorldTarget = null;
+                if (input != null)
+                {
+                    input.ReviewPointAimWorldTarget = null;
+                    input.ReviewPointAimScreenPosition = null;
+                    input.ReviewDollPickerWorldPoint = null;
+                }
                 Time.timeScale = original;
                 trace.Unsubscribe();
             }
         }
 
-        static IEnumerator ClaimVisibleLoot(RoguelikeRunState run, bool preferDice = false)
+        static IEnumerator ClaimVisibleLoot(RoguelikeRunState run, bool preferDice = false, bool tactical = false)
         {
             yield return null;
             if (RoguelikeRunApi.HasDiceUpgradeLoot)
@@ -364,7 +430,8 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(choice.Bag.HasBranch(choice.Branch), "没有给所选骰组装配进化");
                 Debug.Log("[RogueNatural] 选择真实进化 " + choice.Row);
             }
-            else if (FindRow("LootGamblerDice") != null && (run.Weapons.Count == 0 ||
+            else if (FindRow("LootGamblerDice") != null && (!tactical || FindRow("LootArmorShell") == null) &&
+                (run.Weapons.Count == 0 ||
                 (preferDice && !run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.GamblerDice))))
             {
                 ClickRow("LootGamblerDice");
@@ -374,14 +441,18 @@ namespace CheckersBrawl.Tests
             }
             else
             {
-                var candidates = new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.FirstAidKit };
+                var candidates = tactical && run.ReviveQuota <= 4
+                    ? new[] { AttachmentId.FirstAidKit, AttachmentId.ArmorShell, AttachmentId.SpringBoots }
+                    : new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.FirstAidKit };
                 var available = candidates.Where(a => FindRow("Loot" + a) != null && run.Pieces.Any(p => CanEquip(p, a)))
                     .ToArray();
                 Assert.IsNotEmpty(available, "没有可装配的真实战利品");
                 var pick = available[0];
                 int index = pick == AttachmentId.SpringBoots && run.PieceCount > 1 ? 1 : 0;
                 var preferred = run.Pieces[index];
-                var piece = CanEquip(preferred, pick) ? preferred : run.Pieces.First(p => CanEquip(p, pick));
+                var piece = tactical && pick == AttachmentId.ArmorShell
+                    ? run.Pieces.Where(p => CanEquip(p, pick)).OrderBy(p => p.Attachments.Contains(pick)).First()
+                    : CanEquip(preferred, pick) ? preferred : run.Pieces.First(p => CanEquip(p, pick));
                 var expected = piece.Attachments.ToList();
 
                 ClickRow("Loot" + pick);
@@ -396,8 +467,10 @@ namespace CheckersBrawl.Tests
                     CollectionAssert.AreEqual(expected, piece.Attachments, "确认替换前不能改变原有装备");
                     var replace = expected.Where(a => a != pick && FindRow("Replace" + a) != null).ToArray();
                     Assert.IsNotEmpty(replace, "没有出现所选棋子的真实替换项");
-                    expected.Remove(replace[0]);
-                    ClickRow("Replace" + replace[0]);
+                    var old = tactical ? replace.OrderBy(item => item == AttachmentId.ArmorShell ? 2 :
+                        item == AttachmentId.FirstAidKit ? 1 : 0).First() : replace[0];
+                    expected.Remove(old);
+                    ClickRow("Replace" + old);
                 }
                 expected.Add(pick);
                 CollectionAssert.AreEquivalent(expected, piece.Attachments, "奖励没有装配到点选的棋子 " + piece.Id);
@@ -423,8 +496,9 @@ namespace CheckersBrawl.Tests
                     .Select(w => (Weapon: w, Amount: w.AmmoRemaining)).ToArray();
                 ClickRow("VisitWorkshop");
                 yield return Wait(() => run.WorkshopPending, "整备门没有进入工坊");
-                WeaponInstanceState pair = _fullRun ? run.Weapons.FirstOrDefault(w => w.WeaponId == RoguelikeWeaponId.GamblerDice &&
-                    FindRow("DoubleRoll" + w.InstanceId) != null) : null;
+                WeaponInstanceState pair = _fullRun && (!_tacticalPolicy || (run.ReviveQuota >= 7 && run.PieceCount >= 3))
+                    ? run.Weapons.FirstOrDefault(w => w.WeaponId == RoguelikeWeaponId.GamblerDice &&
+                        FindRow("DoubleRoll" + w.InstanceId) != null) : null;
                 ClickRow(pair == null ? "WorkshopResupply" : "DoubleRoll" + pair.InstanceId);
                 yield return Wait(() => !run.WorkshopPending, "工坊没有回到路线");
                 if (_fullRun)
@@ -449,6 +523,15 @@ namespace CheckersBrawl.Tests
             bool elite = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ELITE") == "1";
             int choice = run.RouteTargetLevel == RoguelikeRules.BossLevelWithinChapter && _bossDoor > 0
                 ? _bossDoor - 1 : elite ? 1 : 0;
+            if (_tacticalPolicy && !elite &&
+                !(run.RouteTargetLevel == RoguelikeRules.BossLevelWithinChapter && _bossDoor > 0))
+            {
+                // Take the less costly publicly labelled path; looking at the two doors is not a seed search.
+                int Cost(RouteDoor door) => (door.NodeType == NodeType.Elite ? 8 : 0) +
+                    (run.ReviveQuota <= 5 && door.RewardType != RewardType.BreakFrameOrAttachment ? 3 : 0) +
+                    (run.PieceCount <= 2 && (door.MapNumber == 1 || door.MapNumber == 6) ? 2 : 0);
+                if (Cost(doors[1]) < Cost(doors[0])) choice = 1;
+            }
             RouteDoor picked = doors[choice];
             Debug.Log("[RogueNatural] 两门 " + string.Join(" / ", doors.Select(x => x.NodeType + ":" + x.MapNumber
                 + ":" + x.RewardType)) + " → " + picked.NodeType + ":" + picked.MapNumber);
@@ -558,10 +641,11 @@ namespace CheckersBrawl.Tests
             public readonly WeaponId Weapon;
             public readonly bool Jump;
             public readonly DieKind? Die;
+            public readonly CrewBase Doll;
             readonly string _tactic;
             public Command(CrewBase c, Vector3 point, WeaponId weapon, bool jump = false, DieKind? die = null,
-                string tactic = null)
-            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; _tactic = tactic; }
+                string tactic = null, CrewBase doll = null)
+            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; _tactic = tactic; Doll = doll; }
             public override string ToString() =>
                 $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F2}" +
                 (_tactic == null ? "" : " tactic=" + _tactic);
@@ -740,7 +824,7 @@ namespace CheckersBrawl.Tests
                 return best > 0f;
             }
 
-            static bool FieldHits(WeaponId weapon, in FieldWeaponPlan plan, CrewBase unit) =>
+            internal static bool FieldHits(WeaponId weapon, in FieldWeaponPlan plan, CrewBase unit) =>
                 weapon == WeaponId.Anchor
                     ? FieldWeaponRules.IntersectsAnchor(plan, unit.PhysicsCenter, unit.WorldHalfExtents)
                     : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, unit.PhysicsCenter, unit.WorldHalfExtents);
