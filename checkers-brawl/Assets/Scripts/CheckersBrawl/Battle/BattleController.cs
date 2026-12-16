@@ -795,7 +795,7 @@ namespace CheckersBrawl.Battle
                 // 单位换算仍走 LevelGeometry.FlashSpeedScale（Flash px/帧 → 米/秒）。
                 Vector3 deltaV = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
                 deltaV.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
-                target.ApplyImpulseDelta(deltaV);
+                target.ApplyImpulseDelta(deltaV, reportPushOnly: hit.Damage < .5f);
                 target.SubtractHealth(hit.Damage);
             }
 

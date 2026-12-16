@@ -248,6 +248,7 @@ namespace CheckersBrawl.UI
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Subscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Subscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
+            EventBus.Subscribe(BattleEvents.CrewPushed, OnCrewPushed);
             EventBus.Subscribe(BattleEvents.CrewDied, OnCrewDied);
             EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
             EventBus.Subscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
@@ -273,6 +274,7 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Unsubscribe(BattleEvents.ActionSelected, OnActionSelected);
             EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnCrewDamaged);
+            EventBus.Unsubscribe(BattleEvents.CrewPushed, OnCrewPushed);
             EventBus.Unsubscribe(BattleEvents.CrewDied, OnCrewDied);
             EventBus.Unsubscribe(BattleEvents.MatchFinished, OnMatchFinished);
             EventBus.Unsubscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
@@ -677,7 +679,7 @@ namespace CheckersBrawl.UI
 
         void OnCrewDamaged(CrewDamagedPayload damaged)
         {
-            MarkImpact(damaged.TeamIndex, damaged.CrewId, damaged.Damage, false);
+            ReportDamage(damaged);
             UpdateUnitSegment(damaged.TeamIndex, damaged.CrewId, damaged.Health, damaged.MaxHealth);
 
             // 受伤者 = 当前选中单位时同步右列血条（否则只有顶栏段掉血，右列停留在选中时的旧值）。
@@ -690,7 +692,7 @@ namespace CheckersBrawl.UI
 
         void OnCrewDied(CrewDiedPayload died)
         {
-            MarkImpact(died.TeamIndex, died.CrewId, 0, true);
+            ReportExit(died);
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
             RefreshSeats();
             RefreshObjective();

@@ -47,6 +47,9 @@ namespace CheckersBrawl.Battle
         /// <summary>角色受伤（载荷 <see cref="CrewDamagedPayload"/>）。</summary>
         public static readonly Event<CrewDamagedPayload> CrewDamaged = new();
 
+        /// <summary>已生效的纯击退（与真正扣血独立，不用于伤害结算）。</summary>
+        public static readonly Event<CrewPushedPayload> CrewPushed = new();
+
         /// <summary>角色死亡（载荷 <see cref="CrewDiedPayload"/>）。</summary>
         public static readonly Event<CrewDiedPayload> CrewDied = new();
 
@@ -203,7 +206,7 @@ namespace CheckersBrawl.Battle
         /// <summary>角色所属队伍索引（0/1）。</summary>
         public readonly int TeamIndex;
 
-        /// <summary>本次实际造成的伤害（已按 §4.4 round）。</summary>
+        /// <summary>本次攻击结算量（已按 §4.4 round，可能超过剩余生命）。</summary>
         public readonly float Damage;
 
         /// <summary>结算后生命值。</summary>
@@ -212,17 +215,37 @@ namespace CheckersBrawl.Battle
         /// <summary>最大生命值。</summary>
         public readonly int MaxHealth;
 
-        public CrewDamagedPayload(int crewId, int teamIndex, float damage, int health, int maxHealth)
+        /// <summary>生命值真正减少的整数点数，不把过量伤害写进画面。</summary>
+        public readonly int HealthRemoved;
+
+        public CrewDamagedPayload(int crewId, int teamIndex, float damage, int health, int maxHealth,
+            int healthRemoved = -1)
         {
             CrewId = crewId;
             TeamIndex = teamIndex;
             Damage = damage;
             Health = health;
             MaxHealth = maxHealth;
+            HealthRemoved = healthRemoved >= 0 ? healthRemoved : Mathf.Max(0, Mathf.RoundToInt(damage));
         }
     }
 
-    /// <summary>crew_died 载荷。</summary>
+    public readonly struct CrewPushedPayload
+    {
+        public readonly int CrewId, TeamIndex;
+        public readonly Vector3 Position;
+
+        public CrewPushedPayload(int crewId, int teamIndex, Vector3 position)
+        {
+            CrewId = crewId;
+            TeamIndex = teamIndex;
+            Position = position;
+        }
+    }
+
+    public enum CrewExitKind { None, Health, Water, OutOfBounds }
+
+    /// <summary>crew_died 载荷。原因及余血是演出快照，不额外变更生命或记作攻击伤害。</summary>
     public readonly struct CrewDiedPayload
     {
         /// <summary>角色 id。</summary>
@@ -234,11 +257,19 @@ namespace CheckersBrawl.Battle
         /// <summary>角色种类导出符号名（§4.2）。</summary>
         public readonly string CrewType;
 
-        public CrewDiedPayload(int crewId, int teamIndex, string crewType)
+        public readonly CrewExitKind Cause;
+        public readonly int RemainingHealth;
+        public readonly Vector3 Position;
+
+        public CrewDiedPayload(int crewId, int teamIndex, string crewType,
+            CrewExitKind cause = CrewExitKind.None, int remainingHealth = 0, Vector3 position = default)
         {
             CrewId = crewId;
             TeamIndex = teamIndex;
             CrewType = crewType;
+            Cause = cause;
+            RemainingHealth = remainingHealth;
+            Position = position;
         }
     }
 
