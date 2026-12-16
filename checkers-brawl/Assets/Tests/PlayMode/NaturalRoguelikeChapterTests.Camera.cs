@@ -1,0 +1,112 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Rendering.Pixelart;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed partial class NaturalRoguelikeChapterTests
+    {
+        // Device shim only: like FreeCameraInputTests, give the existing LateUpdate consumer
+        // the pixels from a short middle-button drag. It cannot set view, hit or action state.
+        [DefaultExecutionOrder(-1000)]
+        sealed class CameraMouseAdapter : MonoBehaviour
+        {
+            static readonly FieldInfo IntentField = typeof(BattleInteractionController)
+                .GetField("_intent", BindingFlags.Instance | BindingFlags.NonPublic);
+            BattleInteractionController _controller;
+            Vector2? _drag;
+            public int Delivered { get; private set; }
+
+            public void Bind(BattleInteractionController input)
+            {
+                Assert.NotNull(IntentField, "战斗鼠标采样槽变化，不能绕开正式玩家镜头验证");
+                _controller = input;
+            }
+
+            public void MiddleDrag(Vector2 pixels)
+            {
+                Assert.IsFalse(_drag.HasValue);
+                _drag = pixels;
+            }
+
+            void LateUpdate()
+            {
+                if (!_drag.HasValue || _controller == null) return;
+                BattleIntentFrame sampled = _controller.LastIntent;
+                sampled.MiddleDragHeld = true;
+                sampled.MiddlePanDelta = _drag.Value;
+                _drag = null;
+                IntentField.SetValue(_controller, sampled);
+                Delivered++;
+            }
+        }
+
+        static IEnumerator ReframeVisiblePoint(CameraMouseAdapter mouse, TacticalPlayerPolicy tactical,
+            Command cmd, Vector3 target, BattleTrace trace)
+        {
+            var driver = Object.FindObjectOfType<BattleCameraDriver>();
+            var camera = Camera.main;
+            if (driver == null || camera == null) yield break;
+            float yawBefore = driver.FocusYawDegrees;
+            Vector3 goalBefore = driver.GoalPosition;
+            tactical.ReadOpenPointer(cmd.Crew, target, out var initial, out _, out string firstBlock);
+            var hits = new List<RaycastResult>(10);
+
+            for (int sweep = 0; sweep < 3; sweep++)
+            {
+                if (tactical.ReadOpenPointer(cmd.Crew, target, out _, out _, out _)) break;
+                Rect rect = camera.pixelRect;
+                if (!FindUncoveredPointer(rect, hits, out Vector2 destination)) break;
+                var projection = camera.WorldToScreenPoint(target);
+                Vector2 cursor = PixelScaleContract.ViewToZoomed((Vector2)projection, rect.center,
+                    Mathf.Max(1f, PixelartZoom.Current));
+                Vector2 delta = destination - cursor;
+                // Middle drag projects ground motion onto the screen. Pitch makes its
+                // vertical component shorter; after each real drag, measure instead of teleporting.
+                delta.y /= Mathf.Clamp(Mathf.Abs(camera.transform.forward.y), .30f, 1f);
+                Vector2 drag = Vector2.ClampMagnitude(delta, Mathf.Min(rect.width, rect.height) * .43f);
+                if (drag.sqrMagnitude < 16f) break;
+                int sentBefore = mouse.Delivered;
+                mouse.MiddleDrag(drag);
+                yield return new WaitForSecondsRealtime(.20f);
+                Assert.AreEqual(sentBefore + 1, mouse.Delivered, "中键导航输入没有通过正常相机消费帧");
+            }
+
+            bool clear = tactical.ReadOpenPointer(cmd.Crew, target, out var finalCursor, out var surface, out string afterBlock);
+            trace.Log("中键移镜 " + (clear ? "恢复可点" : "仍不可点") + $" 世界={target:F2} " +
+                $"yaw={yawBefore:F1}→{driver.FocusYawDegrees:F1} 焦点={goalBefore:F2}→{driver.GoalPosition:F2} " +
+                $"前={initial:F1} [{firstBlock}] 后={finalCursor:F1} [{afterBlock ?? "真实地形 " + surface.Point.ToString("F2")}]");
+            if (clear && firstBlock != null)
+            {
+                Assert.IsTrue(driver.IsManualCamera, "恢复可点必须来自玩家手动移镜");
+                Assert.That(Vector2.Distance(initial, finalCursor), Is.GreaterThan(2f));
+            }
+        }
+
+        static bool FindUncoveredPointer(Rect viewport, List<RaycastResult> hits, out Vector2 point)
+        {
+            // Find empty screen space after the operation card really appears, not a
+            // predetermined map point or a guess about the player's HUD dimensions.
+            foreach (var uv in new[]
+            {
+                new Vector2(.50f, .53f), new Vector2(.50f, .63f),
+                new Vector2(.38f, .57f), new Vector2(.62f, .57f), new Vector2(.40f, .68f)
+            })
+            {
+                point = viewport.min + Vector2.Scale(viewport.size, uv);
+                var events = EventSystem.current;
+                if (events == null) continue;
+                events.RaycastAll(new PointerEventData(events) { position = point }, hits);
+                if (!hits.Exists(h => h.module is GraphicRaycaster)) return true;
+            }
+            point = default;
+            return false;
+        }
+    }
+}
