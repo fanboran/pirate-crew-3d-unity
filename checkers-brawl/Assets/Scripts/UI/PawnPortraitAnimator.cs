@@ -269,9 +269,9 @@ namespace CheckersBrawl.UI
             if (s_WeaponIconCache.TryGetValue(id, out Sprite cached) && cached != null)
                 return cached;
 
-            if (id == WeaponId.Dynamite)
+            if (id == WeaponId.Dynamite || id == WeaponId.Banana)
             {
-                var token = Resources.Load<Sprite>("UI/wpn_dynamite");
+                var token = Resources.Load<Sprite>(id == WeaponId.Dynamite ? "UI/wpn_dynamite" : "UI/wpn_banana");
                 if (token != null) return s_WeaponIconCache[id] = token;
             }
 

@@ -104,6 +104,8 @@ namespace CheckersBrawl.UI
                 UiTextUtil.SetText(settlementLinesText, string.Join("\n", lines));
 
             OpenModal(settlementPanelRoot, settlementCard);
+            if (LocalDuel.IsProbe)
+                Debug.Log($"[LocalDuel] settlement active={settlementPanelRoot.activeInHierarchy} titleBound={settlementTitleText != null}");
 
             bool played = SettlementJingleFor(finished.Outcome, finished.Team1IsAi, out SfxId jingle)
                           && AudioService.PlayMusic(jingle);
@@ -143,6 +145,8 @@ namespace CheckersBrawl.UI
                 });
             }
             OpenModal(settlementPanelRoot, settlementCard);
+            if (LocalDuel.IsProbe)
+                Debug.Log($"[LocalDuel] settlement active={settlementPanelRoot.activeInHierarchy} titleBound={settlementTitleText != null}");
         }
 
         /// <summary>把一行行种类渲染成文本（文案全部来自 <see cref="UiTextRules"/>，本方法只做映射）。</summary>

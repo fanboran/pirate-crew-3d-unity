@@ -107,6 +107,8 @@ namespace CheckersBrawl.Core
                     return _saveRootPath;
 
                 string folder = string.IsNullOrEmpty(savesFolder) ? "saves" : savesFolder;
+                // 录制试玩只用本局的隔离存档，不触发正式进度迁移或写入。
+                if (LocalDuel.TryGet(out string key, out _)) return Path.Combine(LocalDuel.Folder(key), "saves");
                 string root = Path.Combine(Application.persistentDataPath, folder);
                 MigrateLegacySavesOnce(root, folder);
                 return root;

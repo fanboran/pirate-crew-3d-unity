@@ -196,7 +196,7 @@ namespace CheckersBrawl.Tests
                         battle.GetTeam(0).TotalTurnsTaken + battle.GetTeam(1).TotalTurnsTaken > MaxTeamTurns)
                         Assert.Fail(trace.Report("自然战未收束；行动态=" + input.State + " 活动=" + battle.IsAnythingActive()));
 
-                    if (battle.IsMatchOver || battle.CurrentTeam != battle.GetTeam(0) ||
+                    if (battle.IsMatchOver || battle.CurrentTeam != battle.GetTeam(0) || battle.CurrentTeam.IsTurnComplete ||
                         battle.IsAnythingActive() || input.State == InteractionState.Executing || input.IsOperationActive)
                     {
                         yield return null;
@@ -206,7 +206,7 @@ namespace CheckersBrawl.Tests
                     if (trace.PassOnly)
                     {
                         var alive = battle.GetTeam(0).FirstAlive();
-                        if (alive != null && input.SelectUnit(alive)) BattleApi.EndGo();
+                        if (alive != null && (input.SelectedCharacter == alive || input.SelectUnit(alive))) BattleApi.EndGo();
                         else Assert.Fail(trace.Report("红队合法结束回合前无法选中一枚存活棋子"));
                         yield return null;
                         continue;
@@ -215,14 +215,14 @@ namespace CheckersBrawl.Tests
                     if (!policy.TryChoose(battle, out var cmd))
                     {
                         var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
-                        Assert.IsTrue(current != null && input.SelectUnit(current), trace.Report("无合法攻击，结束回合入口又拒绝"));
+                        Assert.IsTrue(current != null && (input.SelectedCharacter == current || input.SelectUnit(current)), trace.Report("无合法攻击，结束回合入口又拒绝"));
                         trace.Log("无安全出手，本回合结束");
                         BattleApi.EndGo();
                         yield return null;
                         continue;
                     }
 
-                    Assert.IsTrue(input.SelectUnit(cmd.Crew), "玩家输入选棋被拒绝");
+                    Assert.IsTrue(input.SelectedCharacter == cmd.Crew || input.SelectUnit(cmd.Crew), "玩家输入选棋被拒绝");
                     input.ReviewPointAimWorldTarget = cmd.Point;
                     int diceBefore = cmd.Die.HasValue ? BattleApi.DiceCount(cmd.Die.Value) : -1;
                     int usesBefore = cmd.Jump || cmd.Die.HasValue ? -1 : cmd.Crew.Inventory.CountUses(cmd.Weapon);

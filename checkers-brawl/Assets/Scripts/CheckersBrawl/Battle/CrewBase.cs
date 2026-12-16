@@ -522,6 +522,7 @@ namespace CheckersBrawl.Battle
             if (_inventory.TryGetEquipped(out usedWeapon))
             {
                 _inventory.ConsumeEquipped();
+                LocalDuelTrace.Paid(this, usedWeapon);
                 return true;
             }
 

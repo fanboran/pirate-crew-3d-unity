@@ -182,6 +182,8 @@ namespace CheckersBrawl.Tests
             _battle.GetTeam(1).AiControlled = true;
             Assert.IsTrue(_interaction.SelectUnit(_battle.GetTeam(0).Characters[0]));
             BattleApi.EndGo();
+            Assert.IsFalse(_interaction.SelectUnit(_battle.GetTeam(0).Characters[0]),
+                "回合用尽后，重复点击刚选过的棋子不能拖住换队");
             yield return Until(() => _grants > 0, "让出先手后 AI 没有实际争夺到补给", 10);
             Assert.AreEqual(1, _claimant.TeamIndex);
             Assert.AreEqual(1, _opens);

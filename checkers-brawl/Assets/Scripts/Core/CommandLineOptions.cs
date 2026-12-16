@@ -178,6 +178,11 @@ namespace CheckersBrawl.Core
         /// </summary>
         public const string BootBattle = "-bootBattle";
 
+        /// <summary>仅与 -bootBattle 一起显式启用：本机单场战斗的事件流水，值是本局标识而不是路径。</summary>
+        public const string DuelRecord = "-duelRecord";
+        /// <summary>仅供独立无头 Player 自动走一次玩家操作、验证结算。不参与普通试玩。</summary>
+        public const string DuelProbe = "-duelProbe";
+
         /// <summary>按单人战斗实际红队人数试跑一场肉鸽结算。</summary>
         public const string RoguelikeBattle = "-roguelikeBattle";
 

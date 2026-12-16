@@ -336,6 +336,7 @@ namespace CheckersBrawl.Battle
 
             SetupBattleEnvironment();
 
+            LocalDuelTrace.TryAttach(this);
             EventBus.Publish(BattleEvents.BattleStarted, new BattleStartedPayload(LevelNumber, TeamCount));
 
             if (turnManager != null)
@@ -633,7 +634,8 @@ namespace CheckersBrawl.Battle
         public bool SelectCharacter(CrewBase crew)
         {
             BattleTeam team = CurrentTeam;
-            if (team == null || crew == null || !crew.Alive || crew.TeamIndex != team.TeamIndex)
+            // 动作已耗尽到正式换队之间还有一段稳定等待，重复点自己不能重置这段倒计时。
+            if (team == null || team.IsTurnComplete || crew == null || !crew.Alive || crew.TeamIndex != team.TeamIndex)
                 return false;
 
             // 已经选过同一角色（continueTurn）或尚未选人时才允许；换人需未行动。
