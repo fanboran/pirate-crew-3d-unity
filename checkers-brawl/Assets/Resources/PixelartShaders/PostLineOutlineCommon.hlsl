@@ -122,6 +122,19 @@ int2 PostLineSelectedTexel(int2 pixel)
     int2 legacy = blockOrigin + int2(k / 2, k / 2);
     if (_PriorityDownsample < 0.5)
     {
+        // 默认 2× 档四格到块中心等距，同距按 x、再按 y 取小。
+        // 最后候选 (1,1) 就是无细节时的 legacy，故只需读取前三格。
+        UNITY_BRANCH
+        if (k == 2)
+        {
+            bool d00 = PostLineNoOutline(PostLineObjectId(blockOrigin));
+            bool d01 = PostLineNoOutline(PostLineObjectId(blockOrigin + int2(0, 1)));
+            bool d10 = PostLineNoOutline(PostLineObjectId(blockOrigin + int2(1, 0)));
+            return d00 ? blockOrigin :
+                   d01 ? blockOrigin + int2(0, 1) :
+                   d10 ? blockOrigin + int2(1, 0) : legacy;
+        }
+
         int2 bestDetail = int2(0, 0);
         float bestDistSq = 0.0;
         bool found = false;
