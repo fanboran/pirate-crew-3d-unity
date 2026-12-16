@@ -26,7 +26,7 @@ namespace CheckersBrawl.UI
             public Vector2 Size;
             public float Age, Lifetime;
             public int Loss, Hits;
-            public bool Visible, Terminal;
+            public bool Visible, Terminal, PriorTurn;
         }
 
         readonly Dictionary<(int team, int id, ImpactKind kind), ImpactCue> _impactByCrew = new();
@@ -47,6 +47,7 @@ namespace CheckersBrawl.UI
                     _impactLayer = UiKit.CreateRect("ImpactReadouts", _canvasRect);
                     UiKit.Stretch(_impactLayer);
                     _impactLayer.SetAsFirstSibling();
+                    _impactLayer.gameObject.AddComponent<ImpactProjectionPass>().Owner = this;
                 }
                 var root = UiKit.CreatePanel($"Impact_{kind}_{team}_{id}", _impactLayer,
                     Vector2.zero, Vector2.one * .5f, Vector2.zero, Vector2.one);
@@ -81,6 +82,7 @@ namespace CheckersBrawl.UI
                 cue.Unit = unit;
                 break;
             }
+            cue.PriorTurn = false;
             cue.World = position ?? cue.Unit.Position;
             return cue;
         }
@@ -157,7 +159,15 @@ namespace CheckersBrawl.UI
             StyleImpact(cue, kind, detail, color, detail.Length > 0 || kind.Contains("#") ? 88f : 70f, 1.46f);
         }
 
-        void LateUpdate()
+        // 换手后旧出局信息只作短时回执；不要让切镜把“红 3 出局”贴到另一枚活棋头上。
+        // 仍按本来的寿命退场，不延长、阻断输入或盖住按钮。
+        void DockPreviousExits()
+        {
+            foreach (ImpactCue cue in _impacts)
+                if (cue.Terminal) cue.PriorTurn = true;
+        }
+
+        internal void PresentImpacts()
         {
             if (_impacts.Count == 0 || _canvasRect == null || BattleApi.IsPaused) return;
             if (_impactCamera == null) _impactCamera = Camera.main;
@@ -228,7 +238,7 @@ namespace CheckersBrawl.UI
             }
             float lift = Mathf.Floor(7f * Mathf.Clamp01(cue.Age / .32f));
             float gap = cue.Terminal ? 6f : 8f;
-            var suggested = anchor + Vector2.up * (cue.Size.y * .5f + gap + lift);
+            var suggested = cue.PriorTurn ? Vector2.zero : anchor + Vector2.up * (cue.Size.y * .5f + gap + lift);
             bool fit = ImpactReadoutLayout.TryPlace(size, cue.Size, suggested, _impactAvoid, out var position);
             if (avoidOwnBody) _impactAvoid.RemoveAt(_impactAvoid.Count - 1);
             cue.Opacity.alpha = fit ? Mathf.Clamp01((cue.Lifetime - cue.Age) / .22f) : 0f;

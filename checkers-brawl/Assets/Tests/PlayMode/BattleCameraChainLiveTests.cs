@@ -206,12 +206,21 @@ namespace CheckersBrawl.Tests
             turns.RequestEndTurn();
             Assert.AreSame(red, turns.CurrentTeam);
             float handoffStart = Time.realtimeSinceStartup;
+            var card = GameObject.Find($"Impact_Exit_0_{victim.CrewId}")?.transform as RectTransform;
+            Assert.IsNotNull(card, "真实落水必须有带棋号的出局牌");
             yield return new WaitForSecondsRealtime(.18f);
+            var dock = card.anchoredPosition;
+            Assert.That(dock.x, Is.InRange(card.rect.width * .5f, card.rect.width * .5f + 53.01f),
+                "交给新一方时上一步出局签应立即停靠在左边，不随旧世界坐标滑过幸存棋");
+            Assert.Greater(card.GetComponent<CanvasGroup>().alpha, .01f);
             Assert.That(_driver.ReactionCrewId, Is.EqualTo(victim.CrewId), "红方开回合不打断仍在播的入水尾奏");
 
             CrewBase found = null;
             while (Time.realtimeSinceStartup - handoffStart < 1.23f)
             {
+                if (card.gameObject.activeInHierarchy)
+                    Assert.That((card.anchoredPosition - dock).sqrMagnitude, Is.LessThan(.01f),
+                        "退镜中旧出局签不再重投到棋场");
                 found = red.Characters.FirstOrDefault(c => c.Alive && c.IsGrounded && FullyReadable(c));
                 if (found != null) break;
                 yield return null;

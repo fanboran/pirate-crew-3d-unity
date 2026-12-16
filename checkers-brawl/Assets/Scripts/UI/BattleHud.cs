@@ -658,6 +658,7 @@ namespace CheckersBrawl.UI
         void OnTurnStarted(TurnStartedPayload payload)
         {
             // 行动角色/镜头目标由相机层消费，HUD 只刷新回合徽章与队伍条。
+            DockPreviousExits();
             _round = Mathf.Max(1, payload.TotalTurnsTaken);
             RefreshObjective();
             RefreshSeats();
