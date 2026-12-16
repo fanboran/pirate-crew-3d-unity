@@ -18,6 +18,7 @@ namespace CheckersBrawl.Tests
     public sealed partial class NaturalRoguelikeChapterTests
     {
         const string EnableFullRun = "PC3D_NATURAL_FULL_RUN";
+        const string EnableConcede = "PC3D_DEMO_CONCEDE";
         const float FullRunSeconds = 900f;
         static readonly DieKind[] DieOrder =
             { DieKind.D8, DieKind.D10, DieKind.D12, DieKind.D6, DieKind.D4, DieKind.D20, DieKind.Percentile };
@@ -30,7 +31,8 @@ namespace CheckersBrawl.Tests
         [GameBootstrap(GameBootstrapPhase.Initialize, order: -100)]
         static void IsolateFullRunBeforeSaveReaders()
         {
-            if (!Application.isBatchMode || Environment.GetEnvironmentVariable(EnableFullRun) != "1") return;
+            if (!Application.isBatchMode || (Environment.GetEnvironmentVariable(EnableFullRun) != "1"
+                && Environment.GetEnvironmentVariable(EnableConcede) != "1")) return;
             var save = SaveManager.Instance;
             if (save == null) return;
             _fullRunStartupSaveRoot = Path.Combine(Path.GetTempPath(), "pc3d-full-run-boot-" + Guid.NewGuid().ToString("N"));

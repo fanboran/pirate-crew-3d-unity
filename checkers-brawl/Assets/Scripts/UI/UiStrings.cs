@@ -35,6 +35,11 @@ namespace CheckersBrawl.UI
         /// <summary>通用：退出本局确认弹窗正文（返回目标按来源不同，不写死页面名）。</summary>
         public const string BackConfirm = "确定要退出本局吗？本局进度不会保留。";
 
+        public const string RunConcedeAction = "放弃冒险";
+        public const string RunConcedeConfirm = "放弃本次冒险？进度会清空。";
+        public const string RunConcededTitle = "已放弃本次冒险";
+        public const string RunConcedeReturn = "返回闯关入口";
+
         // ==================================================================
         // 主菜单（§6.2）
         // ==================================================================

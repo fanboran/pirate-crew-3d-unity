@@ -42,7 +42,9 @@ namespace CheckersBrawl.Tests
         public IEnumerator SetUp()
         {
             _fullRun = TestContext.CurrentContext.Test.MethodName == nameof(PlayerInput_FullRunReportsNaturalOutcomeAndRestarts);
-            string optIn = _fullRun ? EnableFullRun : Enable;
+            bool concede = TestContext.CurrentContext.Test.MethodName ==
+                nameof(PlayerInput_ConcedeRequiresConfirmationAndRestartsWithoutOldOffers);
+            string optIn = concede ? EnableConcede : _fullRun ? EnableFullRun : Enable;
             if (Environment.GetEnvironmentVariable(optIn) != "1")
                 Assert.Ignore(optIn + "=1 才执行自然冒险长测。");
 
@@ -69,9 +71,9 @@ namespace CheckersBrawl.Tests
             yield return SceneFlowTests.WaitForTransitionEnd();
 
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun, "只在隔离的无头验证会话运行，不覆盖既有冒险");
-            if (_fullRun)
+            if (_fullRun || concede)
             {
-                Assert.IsTrue(Application.isBatchMode, "完整冒险测试须在独立 batch 进程执行");
+                Assert.IsTrue(Application.isBatchMode, "此冒险测试须在独立 batch 进程执行");
                 Assert.IsNotNull(_fullRunStartupSaveRoot, "启动期临时目录未挂载，不读默认存档");
                 Assert.AreEqual(_fullRunStartupSaveRoot, SaveManager.Instance.SaveRootPath);
             }

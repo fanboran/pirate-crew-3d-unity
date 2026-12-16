@@ -118,6 +118,7 @@ namespace CheckersBrawl.Battle
         int _nextCrewId;
         IReadOnlyList<int> _runBinding;
         public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
+        public bool PlayerConcededRun { get; private set; }
 
         /// <summary>本场密封补给。开局广播前已建立；UI 不参与发奖。</summary>
         public BattleSupply Supplies { get; private set; }
@@ -233,7 +234,8 @@ namespace CheckersBrawl.Battle
             turnManager != null ? turnManager.PickCenterTarget() : null;
 
         /// <summary>对局是否已结束。</summary>
-        public bool IsMatchOver => _spawned && !_spawnFailed && TurnRules.IsMatchOver(PlayerStanding, RivalStanding);
+        public bool IsMatchOver => _spawned && !_spawnFailed
+            && (_matchFinished || TurnRules.IsMatchOver(PlayerStanding, RivalStanding));
 
         // ------------------------------------------------------------------
         // 生命周期
@@ -1182,14 +1184,35 @@ namespace CheckersBrawl.Battle
             if (!TurnRules.IsMatchOver(team0Alive, team1Alive))
                 return;
 
-            _matchFinished = true;
-            Supplies?.Dispose();
+            CommitMatchResult(TurnRules.ComputeOutcome(team0Alive, team1Alive, _teams[1].AiControlled));
+        }
 
-            MatchOutcome outcome = TurnRules.ComputeOutcome(team0Alive, team1Alive, _teams[1].AiControlled);
+        /// <summary>Only an explicit player confirmation may turn an active adventure into a defeat.</summary>
+        internal bool TryConcedePlayerRun()
+        {
+            if (!_spawned || _spawnFailed || _matchFinished || IsMatchOver || !IsPlayerRunBattle)
+                return false;
+
+            PlayerConcededRun = true;
+            CommitMatchResult(MatchOutcome.LevelFailed);
+            return true;
+        }
+
+        void CommitMatchResult(MatchOutcome outcome)
+        {
+            _matchFinished = true;
+            if (PlayerConcededRun)
+            {
+                ClearFieldWeapon();
+                ClearCherrySplits();
+                foreach (var projectile in _projectiles)
+                    if (projectile != null) projectile.enabled = false;
+            }
+            Supplies?.Dispose();
 
             // §3.3 / §7.3：1P 才有该得分口径；2P 热座记 0。
             int score = 0;
-            if (_teams[1].AiControlled)
+            if (_teams[1].AiControlled && !PlayerConcededRun)
                 score = ScoreRules.LevelScore(_teams[0].AverageHealth, _teams[0].TotalTurnsTaken, LevelNumber);
 
             if (_runBinding != null)

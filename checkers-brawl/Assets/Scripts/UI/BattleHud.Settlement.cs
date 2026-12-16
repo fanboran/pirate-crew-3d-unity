@@ -82,7 +82,8 @@ namespace CheckersBrawl.UI
                 string stage = $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关";
                 if (run.RunComplete && settlementTitleText != null)
                     UiTextUtil.SetText(settlementTitleText, run.RunFailed
-                        ? BattleApi.LostCrown ? "红冠失守" : "闯关失败"
+                        ? BattleApi.PlayerConcededRun ? UiStrings.RunConcededTitle
+                            : BattleApi.LostCrown ? "红冠失守" : "闯关失败"
                         : "三章通关");
                 if (run.RunComplete)
                     stage += $"    已过 {run.CurrentStageIndex + (run.RunFailed ? 0 : 1)} 战";
@@ -97,7 +98,8 @@ namespace CheckersBrawl.UI
                 if (result.PermanentDeathPieceIds.Count > 0)
                     lines.Add($"永久减员  {result.PermanentDeathPieceIds.Count}");
                 var label = settlementBackButton != null ? RuntimeUiBuilder.GetButtonLabel(settlementBackButton) : null;
-                if (label != null) label.text = run.RunComplete ? "返回选关" : "领取奖励";
+                if (label != null) label.text = BattleApi.PlayerConcededRun
+                    ? UiStrings.RunConcedeReturn : run.RunComplete ? "返回选关" : "领取奖励";
             }
 
             if (settlementLinesText != null)
