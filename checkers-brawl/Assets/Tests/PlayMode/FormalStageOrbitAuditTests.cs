@@ -28,6 +28,7 @@ namespace CheckersBrawl.Tests
         const string AuditPath = "PC3D_STAGE_ORBIT_AUDIT_DIR";
         const string ForceDraw = "PC3D_STAGE_ORBIT_FORCE_DRAW";
         const string Matched = "PC3D_STAGE_ORBIT_MATCHED";
+        const string SoftwareSamples = "PC3D_STAGE_ORBIT_WARP_SAMPLE";
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
         static string _startupSave;
 
@@ -49,6 +50,11 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(Application.isBatchMode && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null,
                 "必须用单独有图形设备批处理，不读取用户当前窗口");
             Assert.IsFalse(string.IsNullOrEmpty(_startupSave), "启动期临时存档未接线，不使用用户默认档");
+            if (Environment.GetEnvironmentVariable(SoftwareSamples) == "1")
+                Assert.IsTrue(level == 6 && Environment.GetEnvironmentVariable(Matched) == "1" &&
+                    SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11 &&
+                    SystemInfo.graphicsDeviceName.IndexOf("Microsoft Basic Render", StringComparison.OrdinalIgnoreCase) >= 0,
+                    "软件取样只在显式 WARP 的同角对照下运行；其他设备不能回退尝试");
             Directory.CreateDirectory(path);
             Assert.IsTrue(PendingLevel.SetPending(level));
             yield return SceneManager.LoadSceneAsync(SceneNames.Battle, LoadSceneMode.Single);
@@ -181,12 +187,25 @@ namespace CheckersBrawl.Tests
             bool wasEnabled = cam.enabled;
             var target = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
             int minimapRenders = 0;
-            int mainRenders = 0;
+            int mainRenders = 0, completed = 0, post = 0, postBegan = 0;
+            bool bench = Environment.GetEnvironmentVariable(SoftwareSamples) == "1";
+            // PlayMode 程序集不依赖 URP。只在软件采样时订阅与发行探针相同的命令入队事件。
+            var postLine = bench ? Type.GetType("CheckersBrawl.Rendering.PostLine.PostLineRendererFeature, CheckersBrawl.Rendering", true)
+                .GetEvent("ProbePostLineSubmission", BindingFlags.Public | BindingFlags.Static) : null;
+            Action<Camera, bool> queued = (c, submitted) =>
+            {
+                if (c != cam) return;
+                if (submitted) post++; else postBegan++;
+            };
+            void TrackEnd(ScriptableRenderContext _, Camera c) { if (c == cam) completed++; }
+            if (bench) Assert.IsNotNull(postLine);
             void TrackCamera(ScriptableRenderContext _, Camera candidate)
             {
                 if (candidate == cam) mainRenders++;
                 else if (candidate != null && candidate.name == "MinimapTopViewCamera") minimapRenders++;
             }
+            postLine?.AddEventHandler(null, queued);
+            if (bench) RenderPipelineManager.endCameraRendering += TrackEnd;
             RenderPipelineManager.beginCameraRendering += TrackCamera;
             cam.targetTexture = target;
             cam.enabled = false;
@@ -196,6 +215,11 @@ namespace CheckersBrawl.Tests
                 // 保证剖析标记先在真实渲染路径注册，再开始订阅；这帧不记样本。
                 cam.Render();
                 Assert.AreEqual(1, mainRenders, "受控相机未经过正式 SRP");
+                if (bench)
+                {
+                    Assert.IsTrue(completed == 1 && postBegan == 1 && post == 1, "预热未完整经过主镜和 PostLine");
+                    VerifyOutput(target); // 只读真主相机目标，置于所有计时窗外。
+                }
                 using var registry = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.PostLine.RegistryScan", 1);
                 using var motion = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.Polar.Motion", 1);
                 using var snow = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.Polar.SnowUpload", 1);
@@ -210,7 +234,7 @@ namespace CheckersBrawl.Tests
                     {
                         // 用真实拖动进入重扇区，再松手，让生产镜头平滑收口。
                         // 不调用抓图的镜头强制锁定，也不更改场景物体可见性。
-                        double deadline = Time.realtimeSinceStartupAsDouble + 9d;
+                        double deadline = Time.realtimeSinceStartupAsDouble + (bench ? 35d : 9d);
                         input.Moving = true;
                         while (Mathf.Abs(Mathf.DeltaAngle(ActualYaw(cam), 54f)) > 8f
                             && Time.realtimeSinceStartupAsDouble < deadline)
@@ -224,6 +248,7 @@ namespace CheckersBrawl.Tests
                     else if (phase == "drag-same-angles")
                     {
                         input.Moving = true;
+                        if (bench) { input.SoftwareSweep = peak; input.SampleCamera = cam; }
                     }
 
                     double start = Time.realtimeSinceStartupAsDouble, next = start;
@@ -231,15 +256,22 @@ namespace CheckersBrawl.Tests
                     float pastYaw = ActualYaw(cam);
                     int draws = 0;
                     int prevMinimap = minimapRenders;
-                    while (Time.realtimeSinceStartupAsDouble - start < (dragging ? 7.5d : 1.8d))
+                    int paired = 0;
+                    Vector3 anchor = cam.transform.position;
+                    float width = cam.orthographicSize;
+                    // 低吞吐渲染时按已提交、真正画过的帧数和扫角收口，另设硬截止。
+                    // 两个软件静止窗同样各 26 次，移动窗至少一圈并经过同一近邻两次。
+                    while (bench ? (dragging ? rotation < 370f || draws < 48 : draws < 26) :
+                        Time.realtimeSinceStartupAsDouble - start < (dragging ? 7.5d : 1.8d))
                     {
                         yield return null;
                         double now = Time.realtimeSinceStartupAsDouble;
+                        if (bench) Assert.Less(now - start, dragging ? 180d : 60d, phase + " 软件采样超时");
                         float yaw = ActualYaw(cam);
                         if (dragging)
                             rotation += Mathf.Abs(Mathf.DeltaAngle(pastYaw, yaw));
                         pastYaw = yaw;
-                        if (now < next) continue;
+                        if (!bench && now < next) continue;
                         next = now + 1d / 40d;
                         long previousCalls = Value(calls), previousTriangles = Value(triangles), previousRegistry = Value(registry);
                         long previousMotion = Value(motion), previousSnow = Value(snow), previousCanvas = Value(canvas);
@@ -251,6 +283,14 @@ namespace CheckersBrawl.Tests
                         double ms = (Stopwatch.GetTimestamp() - began) * 1000d / Stopwatch.Frequency;
                         Assert.AreEqual(1, mainRenders - mainBefore, "测量需恰好一次真实主相机提交");
                         Vector3 at = cam.transform.position;
+                        if (bench)
+                        {
+                            Assert.IsTrue(mainRenders == completed && post == completed && postBegan == completed,
+                                "主镜结束或 PostLine 提交缺失/重复");
+                            if (dragging && Mathf.Abs(Mathf.DeltaAngle(yaw, peak)) <= 7f &&
+                                (at - anchor).sqrMagnitude < 25f && Mathf.Abs(cam.orthographicSize - width) < .04f)
+                                paired++;
+                        }
                         Append(data, phase, Time.frameCount, yaw, at.x, at.y, at.z, cam.orthographicSize, ms,
                             miniBefore - prevMinimap, previousCalls, previousTriangles, previousRegistry,
                             previousMotion, previousSnow, previousCanvas, previousGc);
@@ -263,6 +303,9 @@ namespace CheckersBrawl.Tests
                         draws++;
                     }
                     Assert.Greater(draws, 20, phase + " 真实绘制样本不足");
+                    if (bench && dragging)
+                        Assert.GreaterOrEqual(paired, 8, "位姿匹配样本不足");
+                    Debug.Log($"[MatchedDraw] {phase} draws={draws} matched={paired} angle={ActualYaw(cam):F2}");
                 }
                 Assert.GreaterOrEqual(rotation, 330f, "真实拖动扫描不足一周");
                 Assert.Less(nearestOpening, 8f, "拖动样本未覆盖开局静态角");
@@ -272,18 +315,43 @@ namespace CheckersBrawl.Tests
             {
                 input.Moving = false;
                 RenderPipelineManager.beginCameraRendering -= TrackCamera;
+                if (bench) RenderPipelineManager.endCameraRendering -= TrackEnd;
+                postLine?.RemoveEventHandler(null, queued);
                 cam.targetTexture = priorTarget;
                 cam.enabled = wasEnabled;
                 RenderTexture.ReleaseTemporary(target);
                 File.WriteAllText(Path.Combine(path, "L06-matched-draw.csv"), data.ToString());
                 File.WriteAllLines(Path.Combine(path, "L06-matched-settings.txt"), new[]
                 {
+                    $"software_sample={bench}; renders={mainRenders}; observed_end={completed}; observed_postline={post}; skip_readback_in_timing=True",
                     $"opening_yaw={opening:F3}; heavy_held_yaw={peak:F3}; swept_yaw={rotation:F3}; minimap_real_renders={minimapRenders}",
                     $"gpu={SystemInfo.graphicsDeviceName}; actual_screen={Screen.width}x{Screen.height}; explicit_target=1280x720",
                     "时间不是游玩 FPS 或 GPU 时间；previous_* 来自上一完成帧，不可强归因给当前 Camera.Render。",
                     "只用实际一样的朝向、位置、正交尺幅配对；分析小地图是否采样另看 mini_renders_since_previous_sample。"
                 });
             }
+        }
+
+        static void VerifyOutput(RenderTexture target)
+        {
+            RenderTexture previous = RenderTexture.active;
+            var read = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = target;
+                read.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                Color reference = read.GetPixel(0, 0);
+                int divergent = 0;
+                for (int y = 20; y < target.height; y += 40)
+                for (int x = 20; x < target.width; x += 40)
+                {
+                    Color c = read.GetPixel(x, y);
+                    if (Mathf.Abs(reference.r - c.r) + Mathf.Abs(reference.g - c.g) + Mathf.Abs(reference.b - c.b) > .06f)
+                        divergent++;
+                }
+                Assert.Greater(divergent, 36, "软件光栅回读不含足够的有效场景颜色");
+            }
+            finally { RenderTexture.active = previous; Object.Destroy(read); }
         }
 
         static IEnumerator Measure(string phase, float seconds, float expectedTurn, Camera cam, BattleCameraDriver rig,
@@ -400,14 +468,22 @@ namespace CheckersBrawl.Tests
         {
             internal BattleInteractionController Controller;
             internal bool Moving;
+            internal float? SoftwareSweep;
+            internal Camera SampleCamera;
             static readonly FieldInfo Intent = typeof(BattleInteractionController)
                 .GetField("_intent", BindingFlags.Instance | BindingFlags.NonPublic);
 
             void LateUpdate()
             {
-                if (Controller != null && Moving)
-                    Intent.SetValue(Controller, new BattleIntentFrame
-                    { OrbitDragHeld = true, LookYawDelta = 75f * Time.unscaledDeltaTime });
+                if (Controller == null || !Moving) return;
+                float delta = 75f * Time.unscaledDeltaTime;
+                // 不直写角度；重扇区减小每次真实拖动量，避免软件光栅的大帧间隔略过比较窗。
+                if (SoftwareSweep.HasValue)
+                {
+                    float d = Mathf.Abs(Mathf.DeltaAngle(ActualYaw(SampleCamera), SoftwareSweep.Value));
+                    delta = Mathf.Min(delta, d <= 13f ? .75f : 7.5f);
+                }
+                Intent.SetValue(Controller, new BattleIntentFrame { OrbitDragHeld = true, LookYawDelta = delta });
             }
         }
     }
