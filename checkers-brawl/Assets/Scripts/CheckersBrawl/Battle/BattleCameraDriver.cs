@@ -477,12 +477,13 @@ namespace CheckersBrawl.Battle
                 _filmTime += unscaledDt;
                 AdvanceFollowState(unscaledDt, Time.deltaTime);
                 AdvanceReaction(Time.deltaTime);
+                AdvanceHumanHandoff();
                 RefreshOpeningViewport();
             }
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
             bool humanReadingBeat = !BattlePause.IsPaused &&
-                (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0);
+                (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _filmTime < _handoffUntil);
             float followRate = humanReadingBeat ? 2.08f :
                 _followState == CameraFollowState.FollowProjectile ? 2.2f :
                 (_impact.IsActive(_filmTime) ? 1.65f : 1f);
@@ -698,6 +699,8 @@ namespace CheckersBrawl.Battle
             _impact = default;
             _impactCrew = null;
             _preparedActor = null;
+            _humanHandoff = null;
+            _handoffUntil = 0f;
             ClearReaction();
         }
 
@@ -1079,6 +1082,7 @@ namespace CheckersBrawl.Battle
 
         void OnTurnStarted(TurnStartedPayload payload)
         {
+            if (payload.TotalTurnsTaken != 1) QueueHumanHandoff();
             if (!CanDirectShot || payload.TotalTurnsTaken != 1 || battle == null)
                 return;
 
