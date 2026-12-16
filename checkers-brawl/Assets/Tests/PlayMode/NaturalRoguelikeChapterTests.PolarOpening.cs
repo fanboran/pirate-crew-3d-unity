@@ -72,7 +72,14 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(1, run.CurrentChapter);
             Assert.AreEqual(3, run.CurrentLevel);
             Assert.AreEqual(12, run.ReviveQuota);
-            Assert.IsEmpty(run.Weapons, "R88 未领骰组");
+            // 空骰组不等于空武器表：正式开局永久带一件保底樱桃。
+            Assert.IsFalse(run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.GamblerDice), "R88 未领骰组");
+            Assert.IsTrue(run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.CherryBomb),
+                "定向开局没有保留正式保底武器");
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, run.Pieces.Select(p => p.Id));
+            for (int slot = 0; slot < run.PieceCount; slot++)
+                CollectionAssert.AreEqual(slot < 2 ? new[] { AttachmentId.ArmorShell } : Array.Empty<AttachmentId>(),
+                    run.GetAttachmentsAtSlot(slot), "R88 只有首两枚各一件铁甲，第四枚曾经阵亡但已复活");
             Assert.IsFalse(run.HasPendingLoot || run.HasPendingRoute || run.WorkshopPending);
             Object.FindObjectOfType<LevelSelectController>().Refresh();
             return run;
