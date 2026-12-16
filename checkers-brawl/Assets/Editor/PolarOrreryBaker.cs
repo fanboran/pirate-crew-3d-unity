@@ -210,8 +210,9 @@ namespace CheckersBrawl.EditorTools
                 case "RoofDrift":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
                     m.SetFloat("_SnowBlend",.964f);
-                    m.SetColor("_SnowColor",Hex("E5F1FC"));
-                    m.SetColor("_SnowShadowColor",Hex("879EBF"));
+                    m.SetFloat("_DrySnow",1f);
+                    m.SetColor("_SnowColor",Hex("D6EBF9"));
+                    m.SetColor("_SnowShadowColor",Hex("6F92B9"));
                     m.SetColor("_BaseColor",Hex("516992"));
                     m.SetColor("_ShadeColor",Hex("3F5376"));
                     m.SetColor("_CrackColor",Hex("EAF6FF"));
@@ -222,8 +223,9 @@ namespace CheckersBrawl.EditorTools
                 case "RoofSnow": case "LipSnow":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
                     m.SetFloat("_SnowBlend",.84f);
-                    m.SetColor("_SnowColor",c);
-                    m.SetColor("_SnowShadowColor",Hex("7892B3"));
+                    m.SetFloat("_DrySnow",1f);
+                    m.SetColor("_SnowColor",Color.Lerp(c,Hex("A9D0EC"),.26f));
+                    m.SetColor("_SnowShadowColor",Hex("7398C5"));
                     m.SetColor("_BaseColor",Hex("7A9DB7"));
                     m.SetColor("_ShadeColor",Hex("435E80"));
                     m.SetColor("_SubsurfaceColor",Hex("8AB5C8"));

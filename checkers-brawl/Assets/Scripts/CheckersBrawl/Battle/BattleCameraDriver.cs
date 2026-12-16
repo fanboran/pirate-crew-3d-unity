@@ -144,6 +144,7 @@ namespace CheckersBrawl.Battle
         // 出图专用：沿视线后移的机位距离。正交投影下画面与距离无关，后移只把前景大件推离
         // 近裁剪面，避免「巨宝石切一半露内壁」。
         float _captureDistance = CameraFraming.BaseDistance;
+        float _runtimeProjectionDepth = CameraFraming.BaseDistance;
 
         // ---- 震屏 ----
         float _shakeElapsed;
@@ -286,6 +287,10 @@ namespace CheckersBrawl.Battle
                 return;
             mainCamera.farClipPlane = Mathf.Max(CameraFraming.OrthoFarClip, farClipPlane);
         }
+
+        /// <summary>沿现有视线平移正交相机以容纳过近高物；焦点、朝向、尺幅和瞄准不变。</summary>
+        public void SetRuntimeProjectionDepth(float distanceMeters) =>
+            _runtimeProjectionDepth = Mathf.Max(CameraFraming.BaseDistance, distanceMeters);
 
         /// <summary>
         /// 【出图专用】把取景覆写成「焦点 = 世界点、手动档 ortho」：只写目标值，随帧由既有
@@ -503,7 +508,7 @@ namespace CheckersBrawl.Battle
             // ---- 组装本帧取景：所有自动分镜都通过干净焦点平滑，不直绑飞行物 ----
             Vector3 basePosition = CameraFraming.ComputePosition(
                 _cleanPosition, _yaw, _pitch,
-                _captureFocusLocked ? _captureDistance : CameraFraming.BaseDistance);
+                _captureFocusLocked ? _captureDistance : _runtimeProjectionDepth);
 
             // 朝向 = 看向焦点（环绕重瞄 = 画面绕焦点转动）。
             Quaternion rotation = CameraFraming.ComputeRotationLooking(

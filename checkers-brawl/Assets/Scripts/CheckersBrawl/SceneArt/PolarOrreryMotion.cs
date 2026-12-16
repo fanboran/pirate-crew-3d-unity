@@ -41,6 +41,10 @@ namespace CheckersBrawl.SceneArt
             // 默认战斗场景的预置相机中心属于 40×30 的首关；高处居中的
             // 选手先入画，但不锁镜头、不重设玩家的缩放，也不影响审阅场景。
             if (battleOpening == null || FindFirstObjectByType<BattleController>() == null) return;
+            // 档案站的最高屋脊在特定方位会跨近裁剪，冰岸则仍靠外朝闭合面正确绘制。
+            // 退的是正交相机的深度，不是画面缩放或棋盘范围。
+            var driver = FindFirstObjectByType<BattleCameraDriver>();
+            if (driver != null) driver.SetRuntimeProjectionDepth(36f);
             EventBus.Publish(BattleEvents.CameraFocusRequested,battleOpening);
         }
 

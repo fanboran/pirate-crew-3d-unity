@@ -1,10 +1,43 @@
 """旧冰檐上的航标；各建筑复用以地形为基准的本地放置接口。"""
-from math import sin
+from math import sin, hypot
 from craft import Form,V,X,Y,Z
-from charted_ice import FLOES
+from charted_ice import FLOES, coast
 def anchor(label,du=0,dv=0):
     x,z,h=FLOES[label][:3]
     return V((x+du,z+dv,h))
+
+
+def fitted_anchor(label, du, dv, footprint):
+    """把脚基放入真实折岸的包络内；不把外挑屋檐、瓦片算作承重。平面和屋顶共用位移。"""
+    start=anchor(label,du,dv)
+    poly=list(coast(FLOES[label]))
+    edges=list(zip(poly,poly[1:]+poly[:1]))
+    tx=[tuple(v)[:2] for v in footprint]
+    def good(x,y):
+        inside=False
+        for (a,b),(c,d) in edges:
+            if (b>y)!=(d>y) and x < a+(y-b)*(c-a)/(d-b): inside=not inside
+            dx,dy=c-a,d-b
+            t=max(0,min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)))
+            if hypot(x-a-t*dx,y-b-t*dy)<.15:return False
+        return inside
+    options=sorted((a*a+b*b,a,b) for a in range(-20,21) for b in range(-20,21))
+    for _,a,b in options:
+        x=start.x+.145*a; y=start.y+.145*b
+        if all(good(x+u,y+v) for u,v in tx):
+            print('POLAR_FOOTING', label, round(x-start.x,3), round(y-start.y,3), len(tx))
+            return V((x,y,start.z))
+    raise ValueError('承重范围不适合冰台：'+label)
+
+
+def bearing_rectangle(u,n,left,right,back,front):
+    """沿完整底边取多个稳定样点，不能只有四角在台上而中间越过缺口。"""
+    points=[]
+    for i in range(13):
+        t=i/12
+        x=left+(right-left)*t; y=back+(front-back)*t
+        points.extend((u*x+n*back,u*x+n*front,u*left+n*y,u*right+n*y))
+    return points
 
 
 def lodestones():

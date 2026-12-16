@@ -1,7 +1,7 @@
 """冰居群。积雪砌块、折板雪顶、冰塔与棱晶小教堂是四种不同轮廓。"""
 from math import pi, tau, sin, cos, atan2, sqrt, radians
 from craft import Form, X, Y, Z, V
-from orrery import anchor
+from orrery import anchor, fitted_anchor, bearing_rectangle
 from station_town import roof,deposit
 from charted_ice import FLOES,coast
 
@@ -97,8 +97,10 @@ def snowhouse(name):
 
 def chalet(name):
     """不对称 A 字屋。两片弧曲的厚雪脊、外挑椽尾、带窗的小耳房。"""
-    p=anchor(name,2.30,2.44)
     n=V((-.61,-.7924,0));u=Z.cross(n)
+    footprint=bearing_rectangle(u,n,-1.68,1.66,-1.34,1.20)
+    footprint+=bearing_rectangle(u,n,-.76,.76,1.2,1.71)
+    p=fitted_anchor(name,2.30,2.44,footprint)
     f=Form()
     section=[(-1.66,-.12),(-1.52,.97),(-.72,2.18),(.05,3.75),(1.27,1.57),(1.64,.68),(1.6,-.12)]
     walls(f,p,section,[(-1.32,'Spruce'),(1.16,'Gable')],u,n)
@@ -130,10 +132,14 @@ def chalet(name):
 
 def steeple(name):
     """由六方柱状冰生长出的钟塔，窗口藏在棱柱中央。"""
-    p=anchor(name,-1.83,1.35)
     f=Form()
     n=V((.83,-.56,0));u=Z.cross(n)
-    for dx,dy,h,r in [(-.53,-.37,2.98,.81),(.84,-.36,2.52,.73),(.02,-.34,4.19,.92)]:
+    towers=[(-.53,-.37,2.98,.81),(.84,-.36,2.52,.73),(.02,-.34,4.19,.92)]
+    footprint=[dx*u+dy*n+(cos(i*tau/16)*X+sin(i*tau/16)*Y)*r
+               for dx,dy,_,r in towers for i in range(16)]
+    footprint+=bearing_rectangle(u,n,-.58,.58,.55,1.18)
+    p=fitted_anchor(name,-1.83,1.35,footprint)
+    for dx,dy,h,r in towers:
         b=p+dx*u+dy*n
         f.lathe(b,[(-.45,r,'Stone'),(.53*h,.98*r,'Stone'),(.59*h,1.14*r,'StonePale'),
                    (.64*h,1.13*r,'LipSnow'),(.93*h,.21*r,'Slate'),(h,.036,'RoofSnow')],6)
@@ -148,11 +154,13 @@ def steeple(name):
 
 def lantern(name):
     """露台架在六角观星塔檐上，屋顶悬一枚灯晶。"""
-    p=anchor(name,2.15,1.47)
+    n=V((-.34,-.94,0));u=Z.cross(n)
+    footprint=[(cos(i*tau/24)*X+sin(i*tau/24)*Y)*1.31 for i in range(24)]
+    footprint+=bearing_rectangle(u,n,-.64,.64,1.14,1.69)
+    p=fitted_anchor(name,2.15,1.47,footprint)
     f=Form()
     f.lathe(p,[(-.37,1.27,'Stone'),(.20,1.32,'StonePale'),(.33,1.30,'StonePale'),(1.7,1.01,'Stone'),
                (1.88,1.55,'Slate'),(2.0,1.76,'Gable'),(2.16,1.51,'LipSnow'),(2.30,.95,'RoofSnow')],8,.41)
-    n=V((-.34,-.94,0));u=Z.cross(n)
     portal(f,p+n*1.15,u,n,.8,1.39)
     for i in range(6):
         a=tau*i/6;d=X*cos(a)+Y*sin(a)

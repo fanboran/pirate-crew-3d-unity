@@ -167,7 +167,13 @@ def break_planes(shell, outline, depth, seed, material):
         cuts+=1
     if cuts < 2: raise RuntimeError('缺少大型剖切面：'+shell.name)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    # 凹岸上的连续斜切有时会把闭壳整体重算法线朝内；闭件用有向体积裁决。
+    # 保持原折壁和剪影，正向/深度/描边三条 pass 都可以继续单面绘制。
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm,faces=list(bm.faces))
     bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>3])
+    if bm.calc_volume(signed=True) <= 0 or any(not edge.is_manifold for edge in bm.edges):
+        raise ValueError('冰架必须是外朝、闭合的壳：'+shell.name)
     bm.to_mesh(shell.data)
     bm.free()
     shell.data.update()

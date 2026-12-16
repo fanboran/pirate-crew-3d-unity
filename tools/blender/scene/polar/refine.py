@@ -40,6 +40,9 @@ def round_shapes():
         elif name.startswith(('Tropic','Heart','Spin_','Beacon_','PennonPole_')):
             lighting_shell(obj,.028,25,4)
         elif 'Chalet' in name or 'SnowHouse' in name:
-            lighting_shell(obj,.12,30,6)
+            # 屋脊、穹顶和雪层原先就是连续高密度曲面。矩形木线只需小圆角，
+            # 不把每一块雪砖门窗都铺六圈倒角交给实战深度/阴影反复绘制。
+            lighting_shell(obj,.12,34,3)
         else:
-            lighting_shell(obj,.078,29,5)
+            # 保留倒角宽度、宽面法线和原模型的架构，不从现役关移除细节或改低模风格。
+            lighting_shell(obj,.078,35,2)

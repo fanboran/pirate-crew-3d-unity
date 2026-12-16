@@ -3,18 +3,39 @@ from forge_deck import *
 
 
 def strip(key,path,seed):
-    # path: (u,v,height,width)。两侧高温包边故意断开，不能画成管路。
+    # 沿原来的裂口和落穴做异形薄瀑，不把火做成转向相机的贴画或圆管。
+    # 保留熔流中段的扁宽，在横断面吹卷和最热处留实厚，侧看有立体轮廓。
     r=Random(seed)
     previous=None
+    widths=(-.52,-.46,-.22,.03,.32,.47,.53)
     for i,(x,y,z,w) in enumerate(path):
-        pts=[(x+w*t,y+.04*r.random(),z+.024*r.random()) for t in (-.52,-.46,-.22,.03,.32,.47,.53)]
+        ay,az=path[max(0,i-1)][1:3]
+        by,bz=path[min(len(path)-1,i+1)][1:3]
+        dy,dz=by-ay,bz-az
+        k=max(.01,hypot(dy,dz))
+        ny,nz=-dz/k,dy/k
+        face_points=[(x+w*t,y+.04*r.random(),z+.024*r.random()) for t in widths]
+        depth=max(.16,min(.68,.21+.17*w))
+        # 鼓起的中心并不宽到盖住熔岸，边缘仍是一段贴岩冷凝的薄壳。
+        back=[]
+        for j,(px,py,pz) in enumerate(face_points):
+            t=j/(len(widths)-1)
+            thickness=depth*(.42+.58*sin(pi*t))*(.91+.18*sin(i*1.47+t*3.3))
+            back.append((px+(x-px)*.06,py+ny*thickness,pz+nz*thickness))
         if previous:
-            for j in range(len(pts)-1):
-                p=[previous[j],pts[j],pts[j+1],previous[j+1]]
+            front0,back0=previous
+            for j in range(len(widths)-1):
+                # 原有热芯与两处结壳仍是同一批材质，不用平行的独立亮片假造层次。
                 target='Crust' if j in (0,5) else key
-                face(target,p,GLOW)
-                face(target,p[::-1],GLOW)
-        previous=pts
+                face(target,[front0[j],face_points[j],face_points[j+1],front0[j+1]],GLOW)
+                face(target,[back0[j+1],back[j+1],back[j],back0[j]],GLOW)
+            for j in (0,len(widths)-1):
+                side=[front0[j],back0[j],back[j],face_points[j]]
+                face(key,side if j==0 else side[::-1],GLOW)
+        if i==0 or i==len(path)-1:
+            loop=face_points+back[::-1]
+            face(key,loop if i==0 else loop[::-1],GLOW)
+        previous=(face_points,back)
 
 
 def haze(u,v,z,r):
