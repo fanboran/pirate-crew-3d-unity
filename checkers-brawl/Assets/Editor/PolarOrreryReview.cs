@@ -40,7 +40,7 @@ namespace CheckersBrawl.EditorTools
             RenderSettings.sun = sun;
             int count = TerrainSurfaceRules.EnsureColliders(root);
             Physics.SyncTransforms();
-            var target = root.transform.position + Vector3.up*4.55f;
+            var target = root.transform.position + Vector3.up*6f;
             var units = new GameObject("Crew");
             var head = PixelartStageKit.CrewHead();
             var red = PixelartStageKit.CrewRed();
@@ -67,7 +67,7 @@ namespace CheckersBrawl.EditorTools
             cam.farClipPlane = 180;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(.025f,.0625f,.125f);
-            Pose(cam,target,35,4,20.2f);
+            Pose(cam,target,35,4,22.5f);
             var rig = go.AddComponent<PixelartCameraRig>();
             rig.deriveOrthographicSize = false;
             rig.sun = sun;
@@ -122,12 +122,13 @@ namespace CheckersBrawl.EditorTools
                     File.WriteAllBytes(Path.Combine(folder,name+".png"),frame.EncodeToPNG());
                     Debug.Log(Log+" 实拍 "+name);
                 }
-                Shot("overview",new Vector3(0,4.25f,0),34,2,20.85f);
-                Shot("chart",new Vector3(0,2.8f,0),76,0,23.5f);
-                Shot("meridian",new Vector3(0,8.1f,14),26,13,7.5f);
-                Shot("arena",new Vector3(0,3.4f,.25f),30,7,7.5f);
-                Shot("station",new Vector3(-17,3.8f,-3.5f),30,24,7.5f);
-                Shot("drift",new Vector3(.5f,.5f,-14.2f),31,-9,7.5f);
+                Shot("overview",new Vector3(0,6.0f,0),34,3,22.55f);
+                Shot("chart",new Vector3(0,5.3f,0),76,0,24.5f);
+                Shot("meridian",new Vector3(-18.5f,13f,10.1f),26,10,8.5f);
+                Shot("arena",new Vector3(-3.5f,3.9f,-10.15f),30,7,7.5f);
+                Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
+                Shot("rift",new Vector3(.75f,5.4f,0),37,-25,24.6f);
+                Shot("drift",new Vector3(2.1f,2f,1.5f),31,-9,8.5f);
             }
             finally
             {

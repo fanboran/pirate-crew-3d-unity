@@ -7,20 +7,18 @@ from charted_ice import FLOES, coast
 
 # 故意留出两端不同的弱侧。高的冰塔挡抛物线，矮的冰坎可以翻上去。
 SERACS = {
-    'Meridian': [(-1.6,1.4,1.5,1.7, -28),(1.8,-.4,.85,1.25,20)],
-    'Sextant':  [(1.1,1.6,1.8,1.65,28),(-1.9,-.8,.88,1.20,-25)],
-    'WestSpur': [(-1.72,.44,.55,1.24,18)],
-    'EastSpur': [(1.65,.55,.56,1.22,-25)],
-    'RedShift': [(-2.85,1.45,2.4,2.2,38),(2,1.9,1.18,1.6,-40)],
+    'Meridian': [(-2.67,1.82,1.5,1.7, -28),(1.8,-2.15,.85,1.25,20)],
+    'Sextant':  [(2.24,1.6,1.8,1.65,28),(-1.9,-2.0,.88,1.20,-25)],
+    'RedShift': [(-2.66,2.62,2.4,2.2,38),(2,2.74,1.18,1.6,-40)],
     'BlueShift':[(2.65,1.55,2.7,2.2,-17),(-2.2,1.5,1.3,1.45,35)],
-    'Sunset':   [(-2.8,.94,2.35,2.35,21),(.55,-2.1,1.25,1.6,7)],
-    'Moonrise': [(3.2,.34,1.85,1.85,-22),(-.84,-1.95,1.25,1.7,-42)],
+    'Sunset':   [(.55,-2.32,1.25,1.6,7)],
+    'Moonrise': [(-1.05,-2.76,1.25,1.7,-42)],
     'Perihelion':[(-1.35,1.42,1.35,1.65,32)],
-    'Aphelion': [(1.55,1.18,1.45,1.55,-46)],
+    'Aphelion': [(-1.65,1.21,1.36,1.48,35)],
     'Astrolabe':[(-3.5,1.65,1.82,2.1,60),(3.45,-1.73,1.0,2.25,53)],
-    'Vale':     [(-2.65,.87,1.05,1.8,-30)],
-    'Sound':    [(2.55,1.05,1.2,1.95,27)],
-    'Crown':    [(-3.7,.0,1.85,1.70,30),(3.82,.2,1.55,1.65,27)],
+    'Vale':     [(-2.83,1.86,1.05,1.8,-30)],
+    'Sound':    [(2.95,2.48,1.2,1.84,25)],
+    'Crown':    [(-4.26,.18,1.85,1.70,30),(3.73,-.81,1.55,1.65,27)],
 }
 
 
@@ -75,8 +73,8 @@ def shelf(label,spec):
                 return layer
             core.skin(prev,row,tone)
         prev=row
-    mid=core.loop([p])[0]
-    for i,a in enumerate(row): core.face([row[i-1],a,mid],'Snow')
+    # 裂岸有回折；按非凸多边形切耳，保留实打实的缺口。
+    core.face(row,'Snow')
     # 视觉与碰撞同源，局部矮坎和高台都保留平顶。
     for dx,dz,h,w,yaw in SERACS.get(label,[]):
         at=p+V((dx,dz,0))
@@ -108,6 +106,22 @@ def shelf(label,spec):
             ribs.gem(anchor,.69,keel*1.42, 'Deep',lean=(.3,-.52),n=5)
     if any(vertex[2] >= y for vertex in ribs.v): raise ValueError('冰肋穿过雪檐：'+label)
     ribs.finish('Ribs_'+label,p)
+    # 高脊下缘的斜向冰川瀑布：冰笋成簇从横岩下垂，总在可站区域下面。
+    if label in ('Crown','Meridian','Sextant','BlueShift','EastSpur','RedShift','Sound'):
+        falls=Form()
+        axis = -1 if label in ('RedShift','Crown','Meridian') else 1
+        for i,d in enumerate(ring):
+            if d.y > -rz*.48 or (d.x * axis > rx*.23): continue
+            for j in range(3):
+                q=d.lerp(ring[i-1],j*.28+.08)
+                color='Wall' if j==0 else ('Glass' if (i+j)%4==0 else 'Deep')
+                start=p+q*.98-Z*rng(.16,.31)
+                shaft=rng(.46,1.55)*cliff
+                t=V((.26*shaft*axis, .11*shaft,0))
+                w=rng(.09,.24)
+                falls.lathe(start,[(-shaft,.012,'Deep',t),(-shaft*.63,w*.58,color,t*.47),
+                                   (-.35,w,'Wall'),(-.01,w*.79,'Cornice')],5,i*.1)
+        falls.finish('Cascade_'+label,p)
     # 丝状风痕沿盛行风向卷成小窝，边缘露出青蓝色老冰。
     inks=Form()
     for i,d in enumerate(ring):
@@ -137,9 +151,9 @@ def drift():
     """雪檐以下的远景薄云与冰屑，永远在落水线下，避让正面的跳跃空间。"""
     import bpy, bmesh
     r=Random(4213)
-    piles=[(-26,10,-4,1.65),(-11,17,-7,1.48),(12,19,-5,1.34),(26,8,-6,1.38),
-           (19,-8,-5,1.7),(7,-4.6,-6,1.15),(-8,5,-5,.84),(-24,-7,-5,1.66),
-           (-8,-12.5,-6,1.6),(7.5,-14,-4,1.31),(-2,-15,-4,.7)]
+    piles=[(-29,8,-4,1.65),(-14,18,-7,1.43),(12,19,-5,1.34),(25,10,-6,1.38),
+           (21,-8,-5,1.18),(-14,-1,-6,1.3),(-26,-5,-4,1.66),(-4,17,-4,1.20),
+           (-17,-15,-4,1.3),(7,-13,-4,1.61),(2,-16,-4,1.05)]
     for idx,(x,y,z,s) in enumerate(piles):
         cloud=Form()
         for k in range(9):

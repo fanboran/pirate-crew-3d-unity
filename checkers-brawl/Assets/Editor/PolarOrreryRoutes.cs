@@ -53,7 +53,10 @@ namespace CheckersBrawl.EditorTools
                     Vector3 v = JumpRules.LaunchVelocity(from.Value,target);
                     if (!JumpRules.PredictLanding(world,from.Value,v,half,-1,samples,out _,out var hit,
                         out float duration,out bool blocked) || blocked || hit.Kind != BallisticHitKind.Floor)
+                    {
+                        Debug.Log($"[PolarRoute] {from.Key} -> {to.Key} 阻挡 {blocked} {hit.Kind} 终点 {hit.SurfacePoint}");
                         continue;
+                    }
                     // 离散积分会比连续解稍早落地。检查接触点所在的真实地形，而非半径近似。
                     var foot = hit.Point - Vector3.up*half.y;
                     if (!Physics.Raycast(foot+Vector3.up*.15f,Vector3.down,out var test,.35f,BattleLayers.TerrainMask)

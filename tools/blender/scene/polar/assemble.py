@@ -18,6 +18,7 @@ from craft import Form, X, Y, Z
 import glacier
 import orrery
 import frost
+import snow_houses
 
 
 def sky():
@@ -53,7 +54,7 @@ def ray():
     body.gem((-5.44,0,.31),.27,.32,'Core')
     for j in range(6):
         body.gem((.8-.39*j,0,.61-j*j*.022),.23-.024*j,.19,'Core')
-    home=V((.3,-20.9,-3.6))
+    home=V((.45,4.32,-3.6))
     body.finish('StarRay',smooth=True).location=home
     for s in (-1,1):
         wing=Form()
@@ -87,11 +88,11 @@ def preview(objects):
     sun.rotation_euler=(radians(31),radians(-37),radians(-10))
     camera=bpy.data.cameras.new('Whole')
     camera.type='ORTHO'
-    camera.ortho_scale=60
+    camera.ortho_scale=68
     cam=bpy.data.objects.new('Review',camera)
     scene.collection.objects.link(cam)
     scene.camera=cam
-    target=V((0,0,4.3))
+    target=V((0,0,6.2))
     cam.location=target+V((6,-60,42))
     cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
     scene.render.engine='CYCLES'
@@ -114,6 +115,7 @@ def main():
     glacier.drift()
     orrery.build()
     frost.clocks()
+    snow_houses.build()
     ray()
     sky()
     objects=list(bpy.context.scene.objects)

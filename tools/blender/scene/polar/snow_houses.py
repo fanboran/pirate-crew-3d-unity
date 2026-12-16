@@ -1,0 +1,145 @@
+"""冰居群。积雪砌块、折板雪顶、冰塔与棱晶小教堂是四种不同轮廓。"""
+from math import pi, tau, sin, cos, atan2, sqrt, radians
+from craft import Form, X, Y, Z, V
+from orrery import anchor
+
+
+def walls(f,o,section,path,u,v):
+    """以竖直横截面沿轴向放样。"""
+    for j,(depth,k) in enumerate(path):
+        cur=f.loop(o+u*x+v*depth+Z*h for x,h in section)
+        if j==0: f.face(cur[::-1],k)
+        else: f.skin(prev,cur,k)
+        prev=cur
+    f.face(cur,k)
+
+
+def portal(f,o,u,n,w,h):
+    """凹入的拱洞、双层冰拱与天然下垂的雪檐。"""
+    r=w*.5
+    a=h-r
+    curve=[(-r,-.17)] + [(r*cos(i*pi/10),a+r*sin(i*pi/10)) for i in range(10,-1,-1)] + [(r,-.17)]
+    walls(f,o,curve,[(-.32,'Deep'),(.04,'Keel')],u,n)
+    for s in (-1,1):
+        v=o+u*r*s
+        f.tube([v-Z*.08,v+Z*a],[.17,.17],'Wall',8,u)
+    f.band(o+Z*a,r,.32,.53,'Wall',a=0,b=180,U=u,W=Z,n=18)
+    for i in range(7):
+        f.band(o+Z*a+n*.025,r+.09,.19,.59,'Rime' if i in (0,6) else 'Snow',
+               a=i*180/7+.55,b=(i+1)*180/7-.55,U=u,W=Z,n=4)
+    # 从拱洞中透出的暖色小窗。洞口和人类尺度的窗格读作入口而非靶心。
+    c=o+Z*a*.88+n*.07
+    f.lathe(c,[(-.02,.23,'Light'),(.001,.21,'Light')],8,U=u,W=Z)
+    for d in (u,Z): f.tube([c-d*.21+n*.05,c+d*.21+n*.05],.028,'Deep',5)
+    f.lathe(o+n*.31,[(-.15,.68,'Wall'),(.062,.62,'Rime')],10)
+
+
+def snowhouse(name):
+    """六道交错排缝环砌的雪屋。偏心通风口顶着积雪，入口前伸。"""
+    p=anchor(name,-2.67,.43)
+    n=V((.67,-.743,0));u=Z.cross(n)
+    f=Form()
+    r=1.96
+    # 冰砌内衬填缝，防止外轮廓透星。
+    profile=[(-.25,r,'Wall'),(.4,r,'Wall'),(1.04,1.86,'Wall'),(1.51,1.58,'Wall'),
+             (1.92,1.19,'Wall'),(2.2,.61,'Wall')]
+    f.lathe(p,profile,32)
+    for j in range(5):
+        a,ra,_=profile[j]
+        b,rb,_=profile[j+1]
+        number=18-j*2
+        for k in range(number):
+            step=tau/number
+            base=step*(k+.5*(j%2))
+            for i,(z,radius) in enumerate([(a+.012,ra+.061),(b-.04,rb+.082)]):
+                rr=[base+.008,base+step*.5,base+step-.008]
+                row=f.loop([p+(cos(t)*X+sin(t)*Y)*s +z*Z for t,s in
+                            [(rr[0],radius),(rr[1],radius),(rr[2],radius),
+                             (rr[2],radius-.27),(rr[1],radius-.27),(rr[0],radius-.27)]])
+                if i==0: f.face(row[::-1],'Wall')
+                else: f.skin(last,row,'Snow' if j>1 else 'Rime')
+                last=row
+            f.face(row,'Snow')
+    f.lathe(p,[(2.08,.98,'Cornice'),(2.28,.84,'Snow'),(2.37,.33,'Snow')],20)
+    f.lathe(p+u*.38-n*.42,[(2.16,.26,'Deep'),(2.68,.22,'Wall'),(2.75,.33,'Rime'),
+                             (2.88,.27,'Snow'),(2.91,.18,'Keel')],8)
+    entry=p+n*2.2
+    portal(f,entry,u,n,1.03,1.46)
+    f.band(p+n*1.73+Z*.92,.59,.39,1.11,'Snow',a=0,b=180,U=u,W=Z,n=14)
+    for dx in (-1,1):
+        f.tube([entry+u*.58*dx+Z*.45,entry+u*.58*dx+Z*1.02],.27,'Rime',8)
+        d=(u*dx+n*.69).normalized()
+        offset=p+d*1.97+Z*1.12
+        side=Z.cross(d)
+        f.lathe(offset,[(-.14,.43,'Deep'),(.13,.38,'Wall'),(.16,.24,'Light')],8,U=side,W=Z)
+    f.finish('Bastion_SnowHouse',p)
+
+
+def chalet(name):
+    """不对称 A 字屋。两片弧曲的厚雪脊、外挑椽尾、带窗的小耳房。"""
+    p=anchor(name,2.75,1.77)
+    n=V((-.61,-.7924,0));u=Z.cross(n)
+    f=Form()
+    section=[(-1.66,-.12),(-1.52,.97),(-.72,2.18),(.05,3.75),(1.27,1.57),(1.64,.68),(1.6,-.12)]
+    walls(f,p,section,[(-1.5,'Wall'),(1.16,'Wall')],u,n)
+    for s in (-1,1):
+        # 轮廓在两端翻起，雪盖比承重冰梁更宽。
+        rib=[(s*x,h) for x,h in [(.06,3.48),(.61,2.1),(1.42,.75),(2.15,.49),
+                                    (2.21,.91),(1.64,1.17),(.77,2.54),(.11,4.03),(-.15,3.92)]]
+        walls(f,p,rib,[(-1.78,'Deep'),(1.52,'Deep')],u,n)
+        cap=[(s*x,h) for x,h in [(-.1,3.82),(.68,2.39),(1.58,1.06),(2.23,.78),
+                                  (2.36,1.25),(1.83,1.40),(.85,2.73),(.24,4.24),(-.11,4.25)]]
+        walls(f,p,cap,[(-1.87,'Snow'),(1.65,'Snow')],u,n)
+        # 悬垂的凇冰。深蓝的倒影在白檐后形成剪影。
+        for i in range(7):
+            q=p+u*(s*2.18)+n*(i*.47-1.41)+Z*.83
+            f.lathe(q,[(-.24-.26*abs(sin(i*1.62)),.012,'Glass'),(.06,.103,'Cornice')],5)
+    front=p+n*1.20
+    portal(f,front,u,n,1.08,1.65)
+    f.lathe(front+Z*2.25,[(.0,.39,'Deep'),(.05,.34,'Keel'),(.11,.27,'Light')],4,U=u,W=Z)
+    f.band(front+Z*2.25+n*.12,.33,.08,.12,'Snow',U=u,W=Z,n=4)
+    chimney=p+u*.78-n*.74
+    f.lathe(chimney,[(2,.29,'Deep'),(3.76,.29,'Wall'),(3.87,.42,'Cornice'),
+                     (4.01,.35,'Snow'),(4.05,.20,'Keel')],6)
+    f.finish('Bastion_SnowChalet',p)
+
+
+def steeple(name):
+    """由六方柱状冰生长出的钟塔，窗口藏在棱柱中央。"""
+    p=anchor(name,-1.83,1.35)
+    f=Form()
+    n=V((.83,-.56,0));u=Z.cross(n)
+    for dx,dy,h,r in [(-.53,-.37,2.98,.81),(.84,-.36,2.52,.73),(.02,-.34,4.19,.92)]:
+        b=p+dx*u+dy*n
+        f.lathe(b,[(-.45,r,'Deep'),(.53*h,.98*r,'Wall'),(.59*h,1.14*r,'Rime'),
+                   (.64*h,1.13*r,'Snow'),(.93*h,.21*r,'Glass'),(h,.036,'Snow')],6)
+    portal(f,p+n*.57,u,n,.78,1.33)
+    f.gem(p+Z*4.18,.34,.74,'Core')
+    f.finish('Bastion_CrystalChapel',p)
+
+
+def lantern(name):
+    """露台架在六角观星塔檐上，屋顶悬一枚灯晶。"""
+    p=anchor(name,2.15,1.47)
+    f=Form()
+    f.lathe(p,[(-.37,1.27,'Deep'),(.20,1.32,'Wall'),(.33,1.30,'Rime'),(1.7,1.01,'Wall'),
+               (1.88,1.55,'Deep'),(2.0,1.76,'Cornice'),(2.16,1.51,'Snow'),(2.30,.95,'Snow')],8,.41)
+    n=V((-.34,-.94,0));u=Z.cross(n)
+    portal(f,p+n*1.15,u,n,.8,1.39)
+    for i in range(6):
+        a=tau*i/6;d=X*cos(a)+Y*sin(a)
+        f.lathe(p+d*.84,[(2.12,.17,'Wall'),(3.38,.125,'Glass'),(3.6,.21,'Wall')],6)
+    f.lathe(p,[(3.39,1.19,'Deep'),(3.5,1.38,'Cornice'),(3.71,1.25,'Snow'),
+               (3.93,.72,'Snow'),(4.50,.24,'Glass'),(4.93,.046,'Core')],8,.41)
+    f.finish('Bastion_IceLookout',p)
+    core=Form()
+    c=p+Z*2.88
+    core.gem(c,.83,1.15,'Light')
+    core.finish('Beacon_Lantern',c)
+
+
+def build():
+    snowhouse('Sunset')
+    chalet('Moonrise')
+    steeple('WestSpur')
+    lantern('EastSpur')

@@ -8,8 +8,8 @@ from mathutils import Vector as V
 PALETTE = {
     'Snow':'F0FAFF', 'Cornice':'B9E9FA', 'Rime':'D4F1FB',
     'Wall':'70CCF2', 'Deep':'346DB7', 'Keel':'223B7A', 'Glass':'48ECE2',
-    'Slate':'242A54', 'Azure':'3665A9', 'Copper':'BD6946', 'Gold':'FFC36A',
-    'Light':'FFF0B9', 'Core':'50FFE2', 'Dawn':'EA6074', 'Dusk':'728FF2',
+    'Azure':'3665A9',
+    'Light':'FFE284', 'Core':'50FFE2', 'Dawn':'EA6074', 'Dusk':'728FF2',
     'Cloud':'839DD6', 'Shade':'4054A2', 'Wake':'65C0D4', 'Sky':'0C1635',
 }
 MATS = {}

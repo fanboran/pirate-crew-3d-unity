@@ -18,7 +18,7 @@ def crystals(name,x,y,angle,scale,height=0):
                      (.74*h*scale,w*scale*.36,'Glass',v*.65),(h*scale,.012,'Core',v)],6,angle+i*.56)
     for i in range(4):
         pos=o+u*(i-1.5)*.39*scale-n*scale*(.22+.1*sin(i))
-        f.lathe(pos,[(-.43,.34*scale,'Keel'),(.13*scale,.31*scale,'Slate'),(.24*scale,.18*scale,'Cornice')],6,.44*i)
+        f.lathe(pos,[(-.43,.34*scale,'Keel'),(.13*scale,.31*scale,'Deep'),(.24*scale,.18*scale,'Cornice')],6,.44*i)
     f.finish('Bastion_IceBloom_'+name,o)
 
 
@@ -46,7 +46,7 @@ def sundial(name,side):
     u=(X*.953 + Y*(side*.303))
     v=Z
     f=Form()
-    f.lathe(p,[(-.26,.87,'Slate'),(.29,.84,'Azure'),(.43,.71,'Gold'),(.57,.55,'Slate')],9)
+    f.lathe(p,[(-.26,.87,'Deep'),(.29,.84,'Azure'),(.43,.71,'Snow'),(.57,.55,'Deep')],9)
     center=p+Z*1.74
     # 向内开口的弦月，沿弦向尖端渐薄。
     for i in range(29):
@@ -56,26 +56,33 @@ def sundial(name,side):
         row=f.loop(center+d*(1.15 + radial*thickness) + u.cross(v)*z*thickness for radial,z in
                    [(-.65,-.65),(.62,-.65),(1,0),(.6,.65),(-.62,.65),(-1,0)])
         if i:
-            f.skin(prev,row,lambda j:'Gold' if j in (1,2,4,5) else 'Azure')
+            f.skin(prev,row,lambda j:'Snow' if j in (1,2,4,5) else 'Azure')
         else:f.face(row,'Light')
         prev=row
     f.face(prev,'Light')
     f.gem(center,.71,1.52,'Core')
-    f.band(center,.47,.086,.10,'Gold',U=u,W=Y*.89+Z*.455,n=24)
+    f.band(center,.47,.086,.10,'Snow',U=u,W=Y*.89+Z*.455,n=24)
     f.finish('Bastion_Crescent_'+name,p)
 
 
 def clocks():
-    sundial('Meridian',-1)
+    # 西侧只剩一排风琴状的封冰观测管，高低错落；东侧弦月刻尺仍能辨识。
+    q=anchor('Meridian',.53,2.87)
+    reeds=Form()
+    for i,h in enumerate((1.03,1.64,2.05,2.58,1.73,1.32,.65)):
+        b=q+X*((i-3)*.41)+Y*(.14*sin(i))
+        reeds.lathe(b,[(-.23,.30,'Deep'),(.39,.32,'Wall'),(h*.85,.215,'Glass'),
+                       (h*.91,.27,'Cornice'),(h,.26,'Snow'),(h+.035,.16,'Deep')],8)
+    reeds.finish('Bastion_IceOrgan',q)
     sundial('Sextant',1)
     # 冰舌背侧、低谷外缘留出足够的水平落脚净空。
     for spec in [
-            ('RedShift',-3.72,-.6,-.65,.88),('BlueShift',3.53,-.54,.87,.91),
+            ('RedShift',-3.27,-2.04,-.65,.88),('BlueShift',3.53,-.54,.87,.91),
             ('Sunset',1.63,1.83,.33,.78),('Moonrise',-1.78,1.82,-.78,.91),
-            ('Astrolabe',1.26,3.68,.16,.96),('Crown',-2.08,-1.96,.8,.58),
-            ('Vale',-2.4,-1.7,-.14,.79),('Sound',2.32,-1.18,.25,.77),
+            ('Astrolabe',1.26,3.68,.16,.96),('Crown',-.50,-3.13,.8,.58),
+            ('Vale',-2.4,-1.7,-.14,.79),('Sound',1.72,-2.66,.25,.77),
             ('WinterStar',-1.83,.72,-.17,.57),
-            ('Perihelion',-1.56,1.41,.4,.49,1.35),('Aphelion',1.50,1.21,-.4,.51,1.45)]:
+            ('Perihelion',-1.56,1.41,.4,.49,1.35),('Aphelion',-1.58,1.21,.4,.49,1.36)]:
         crystals(*spec)
     chart=[(-1.15,-1.34),(.03,-1.71),(.86,-1.12),(1.81,-1.38),(2.54,-.92)]
     traces('Meridian',chart)

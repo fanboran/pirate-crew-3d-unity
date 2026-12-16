@@ -140,12 +140,12 @@ namespace CheckersBrawl.EditorTools
                     break;
                 default:
                     m = PixelartMaterialFactory.Create("Polar_"+key,c,4f);
-                    if (key == "Core" || key == "Light" || key == "Gold")
+                    if (key == "Core" || key == "Light")
                     {
                         m.SetFloat("_UseToneColors",1f);
                         m.SetColor("_HighlightColor",key == "Core" ? Hex("C6FFF5") : Hex("FFF2BC"));
                         m.SetColor("_ShadowColor",key == "Core" ? Hex("1394AD") :
-                            key == "Gold" ? Hex("B46940") : Hex("FFAF61"));
+                            Hex("FFAF61"));
                         m.SetColor("_RimLightColor",new Color(1,.99f,.8f,.55f));
                     }
                     break;
