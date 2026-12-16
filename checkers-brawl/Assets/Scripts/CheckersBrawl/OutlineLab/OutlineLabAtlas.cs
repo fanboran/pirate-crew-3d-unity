@@ -6,9 +6,9 @@ namespace CheckersBrawl.OutlineLab
 {
     public sealed partial class OutlineLabHost
     {
-        static readonly string[] ModeLabels={"ORIGINAL","SOLID","ZEBRA","PRISM","DASH","BREATHE","SCAN",
-            "HEIGHT GRAD","FLOW GRAD","DITHER GRAD","LOCKED NET"};
-        static readonly string[] FinishLabels={"MATTE","METAL","GLASS","SPECTRAL"};
+        static readonly string[] ModeLabels={"原始描边","纯色描边","黑白渐变","多色流光","虚线","呼吸","扫描",
+            "高度渐变","流动渐变","像素抖动","红斜网"};
+        static readonly string[] FinishLabels={"哑光","金属","玻璃","虹彩"};
         static readonly Color Neutral=C(75,77,83), Chalk=C(223,232,237), Muted=C(142,166,184);
         static readonly Color[] Rarities={
             C(200,214,225), C(65,242,132), C(80,172,255),
@@ -205,8 +205,8 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(0,"I | Rarity and kinetic outline").transform;
             Deck(r,"Pose-locked atlas");
-            Caption(r,"01   RARITY / DARK HEX PRISM",0,.14f,10.36f,4.1f,Chalk);
-            var tiers=new[]{"COMMON","UNCOMMON","RARE","EPIC","LEGEND","RELIC"};
+            Caption(r,"01  稀有度 · 深灰六棱柱",0,.14f,10.36f,4.1f,Chalk);
+            var tiers=new[]{"普通","优良","稀有","史诗","传说","遗物"};
             for(int i=0;i<6;++i)
             {
                 float x=-9.75f+i*3.9f,z=5.30f;
@@ -218,8 +218,8 @@ namespace CheckersBrawl.OutlineLab
                 Pips(r,x,z-2.44f,i+1);
             }
             Line(r,1.95f);
-            Caption(r,"02   EDGE GRADIENTS / SAME SURFACE",0,.14f,1.03f,4.0f,Chalk);
-            var labels=new[]{"ZEBRA","SPECTRAL","HEIGHT GRAD","FLOW GRAD","DITHER GRAD","A/B SWITCH"};
+            Caption(r,"02  描边样式 · 同一模型",0,.14f,1.03f,4.0f,Chalk);
+            var labels=new[]{"黑白渐变","多色流光","高度渐变","流动渐变","像素抖动","切换对照"};
             int[] mode={2,3,7,8,9,0};
             for(int i=0;i<labels.Length;++i)
             {
@@ -236,7 +236,7 @@ namespace CheckersBrawl.OutlineLab
                 Apply(s);
                 Caption(r,labels[i],x,.22f,z-2.27f,3.55f,Chalk);
             }
-            _probeLegend=Caption(r,"A/B   HEIGHT GRAD / MATTE",0,.18f,-8.16f,3.5f,Muted);
+            _probeLegend=Caption(r,"对照  高度渐变 / 哑光",0,.18f,-8.16f,3.5f,Muted);
         }
 
         static void ConfigureSwatch(Sample s,int mode)
@@ -248,6 +248,7 @@ namespace CheckersBrawl.OutlineLab
             s.Inside=.84f;
             s.Primary=Chalk;
             s.Secondary=C(21,35,54);
+            if(mode==2){s.Primary=C(253,253,253);s.Secondary=C(9,9,9);s.Inside=.96f;}
             if(mode==7){s.Primary=C(255,229,171);s.Secondary=C(163,104,250);}
             if(mode==8){s.Primary=C(129,247,249);s.Secondary=C(247,124,217);}
             if(mode==9){s.Primary=C(255,237,182);s.Secondary=C(107,157,255);}
@@ -273,8 +274,8 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(1,"II | Material and surface variants").transform;
             Deck(r,"Material comparison stage");
-            Caption(r,"03   MATERIAL / LIGHT-DRIVEN EDGES",0,.14f,10.36f,4.3f,Chalk);
-            var finish=new[]{"LACQUER","POLISHED BRASS","TINTED HOUSING","SPECTRAL SKIN"};
+            Caption(r,"03  材质 · 随光变化的边缘",0,.14f,10.36f,4.3f,Chalk);
+            var finish=new[]{"哑光涂层","抛光金属","透色玻璃","虹彩表皮"};
             for(int i=0;i<4;++i)
             {
                 float x=-8.65f+i*(17.30f/3f),z=4.29f;
@@ -285,11 +286,11 @@ namespace CheckersBrawl.OutlineLab
                 Caption(r,finish[i],x,.13f,z-2.55f,3.6f,Chalk);
             }
             Line(r,1.28f);
-            Caption(r,"04   INDEPENDENT / SKIN + CONTOUR",0,.14f,.45f,4.3f,Chalk);
-            var cases=new[]{"EDGE ONLY","SKIN ONLY","EDGE + SKIN"};
+            Caption(r,"04  分离表皮与轮廓",0,.46f,.46f,4.3f,Chalk);
+            var cases=new[]{"仅描边","仅表皮","描边和表皮"};
             for(int i=0;i<3;++i)
             {
-                float x=(i-1)*7.48f,z=-5.05f;
+                float x=(i-1)*7.48f,z=-5.55f;
                 Base(r,x,z,5.4f,3.8f);
                 Sample s=SampleAt(r,cases[i],x,z,1.52f);
                 s.Finish=i==0?0:3;s.Mode=i==1?0:3;s.Frequency=.72f;s.Speed=i==2?-.48f:.64f;

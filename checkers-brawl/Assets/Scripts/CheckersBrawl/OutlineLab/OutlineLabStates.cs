@@ -13,7 +13,7 @@ namespace CheckersBrawl.OutlineLab
         };
         static readonly string[] StateLabels=
         {
-            "STANDBY","AVAILABLE","LOCKED","HAZARD","HAZARD + SELECT","LOCKED + SELECT"
+            "待机","可用","禁用","危险","危险并选中","禁用并选中"
         };
         readonly List<KeyValuePair<Material,Color>> _marks=new List<KeyValuePair<Material,Color>>();
         readonly GameObject[] _probeMarkers=new GameObject[6];
@@ -62,7 +62,7 @@ namespace CheckersBrawl.OutlineLab
             ConfigureState(_stateProbe,StateExamples[_stateMode]);
             for(int i=0;i<_probeMarkers.Length;++i)
                 if(_probeMarkers[i]!=null)_probeMarkers[i].SetActive(i==_stateMode);
-            _stateLegend.Text="LIVE   "+StateLabels[_stateMode];
+            _stateLegend.Text="当前状态  "+StateLabels[_stateMode];
         }
 
         void ApplyMarkers()
@@ -83,9 +83,9 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(2,"III | Object states, overlap and occlusion").transform;
             Deck(r,"State rehearsal floor");
-            Caption(r,"05   OBJECT STATE / READ THE SHAPE",0,.14f,10.36f,4.18f,Chalk);
+            Caption(r,"05  物件状态 · 看形状辨别",0,.14f,10.36f,4.18f,Chalk);
             var states=new[]{ShowcaseState.Ready,ShowcaseState.Locked,ShowcaseState.Hazard,ShowcaseState.Selected};
-            var names=new[]{"AVAILABLE","LOCKED / NO USE","HAZARD","SELECTED"};
+            var names=new[]{"可用","禁止使用","危险","选中"};
             for(int i=0;i<states.Length;++i)
             {
                 float x=-8.72f+i*5.82f,z=4.5f;
@@ -108,7 +108,7 @@ namespace CheckersBrawl.OutlineLab
             _shutter.gameObject.SetActive(false);
 
             Line(r,.72f);
-            Caption(r,"06   MIXED STATES / TEAM READABILITY",0,.14f,-.14f,4.10f,Chalk);
+            Caption(r,"06  叠加状态与队色",0,.71f,-.02f,4.10f,Chalk);
             Base(r,0,-4.98f,5.8f,3.74f);
             _stateProbe=SampleAt(r,"State switching specimen",0,-4.98f,1.40f);
             var layer=new GameObject("Switchable markers");
@@ -116,7 +116,7 @@ namespace CheckersBrawl.OutlineLab
             _overlays.Add(layer);
             for(int i=0;i<StateExamples.Length;++i)
                 _probeMarkers[i]=AddStateMarker(layer.transform,StateLabels[i],0,-4.98f,.314f,StateExamples[i],false);
-            _stateLegend=Caption(r,"LIVE   STANDBY",0,.18f,-8.48f,3.5f,Muted);
+            _stateLegend=Caption(r,"当前状态  待机",0,.18f,-8.48f,3.5f,Muted);
             ApplyStateProbe();
 
             for(int i=0;i<2;++i)
@@ -126,7 +126,7 @@ namespace CheckersBrawl.OutlineLab
                 Plate(r,"Actor scale reference",x,0,-5.00f,3.16f,2.98f,.13f,_plinth);
                 MotifLabMeshUtil.SpawnCrewProxy(r,red?"Red team control":"Blue team control",
                     red,new Vector3(x,.132f,-5.00f),180f,_owned);
-                Caption(r,red?"RED TEAM":"BLUE TEAM",x,.15f,-7.05f,3.41f,Chalk);
+                Caption(r,red?"红队":"蓝队",x,.15f,-7.05f,3.41f,Chalk);
             }
         }
 

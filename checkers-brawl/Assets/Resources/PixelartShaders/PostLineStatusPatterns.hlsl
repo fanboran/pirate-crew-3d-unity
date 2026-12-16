@@ -52,10 +52,13 @@ void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 
     float phase = frac(dot(world, float3(0.72, 0.62, -0.33)) * mode.w - _PostLineStyleTime * mode.z);
     float3 paint = high.rgb;
     float strength = mode.y;
-    if (mode.x > 1.5 && mode.x < 2.5) // wide black/white steps with a short narrow strip
+    if (mode.x > 1.5 && mode.x < 2.5) // achromatic height ramp, no timed stepping
     {
-        float zebra = step(0.36, phase) * (1.0 - step(0.68, phase) * (1.0 - step(0.77, phase)));
-        paint = lerp(high.rgb, low, zebra);
+        float2 y=LOAD_TEXTURE2D(_PostLineStyles,int2(id,3)).xy;
+        float height=saturate((world.y-y.x)/max(.001,y.y-y.x));
+        // Put half-grey in the middle after conversion from linear to display colour.
+        float ramp=height*height;
+        paint=lerp(low,high.rgb,ramp);
     }
     else if (mode.x > 2.5 && mode.x < 3.5) // six-colour current with a moving reflected white edge
     {

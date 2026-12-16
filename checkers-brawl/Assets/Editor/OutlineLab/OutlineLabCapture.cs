@@ -18,7 +18,7 @@ namespace CheckersBrawl.EditorTools
         const int W=1920, H=1080, Fps=12;
         static readonly string[] ShotNames=
         {
-            "atlas.png","a-b-zebra.png","a-b-prism.png","material.png","surface-only.png",
+            "atlas.png","a-b-monochrome.png","a-b-prism.png","material.png","surface-only.png",
             "states.png","states-low.png","mixed.png","wall.png","states-no-markers.png","atlas-original-pass.png",
             "disabled-mixed.png","disabled-wall.png",
             "prism-instrument.png","prism-instrument-rear.png","prism-instrument-outline.png",
@@ -29,7 +29,7 @@ namespace CheckersBrawl.EditorTools
         static OutlineLabHost _lab;
         static RenderTexture _target;
         static Texture2D _full,_small;
-        static Color32[] _canvas, _zebra, _locked;
+        static Color32[] _canvas, _monochrome, _locked;
         static int _shot,_frame,_last=-1,_waitFrames;
         static string _out;
         static bool _clips, _failedWitness, _stillPosed, _clipPosed, _heroOnly;
@@ -114,8 +114,8 @@ namespace CheckersBrawl.EditorTools
                     bool expected=shot!=10 && shot!=13 && shot!=14;
                     if (OutlineIdRegistry.HasStyles != expected)
                         throw new InvalidOperationException("Outline state variant activation mismatch on "+ShotNames[shot]);
-                    if (shot==1) _zebra=_full.GetPixels32();
-                    if (shot==2) _failedWitness=!VerifyProbeDifference(_zebra,_full.GetPixels32());
+                    if (shot==1) _monochrome=_full.GetPixels32();
+                    if (shot==2) _failedWitness=!VerifyProbeDifference(_monochrome,_full.GetPixels32());
                     if (shot==5) _locked=_full.GetPixels32();
                     if (shot==9) _failedWitness|=!VerifyDisabledInterior(_locked,_full.GetPixels32());
                     if (shot==12) _failedWitness|=!VerifyDisabledOcclusion(_full.GetPixels32());
@@ -244,7 +244,7 @@ namespace CheckersBrawl.EditorTools
             finally { RenderTexture.active=prev; }
         }
 
-        static bool VerifyProbeDifference(Color32[] zebra,Color32[] prism)
+        static bool VerifyProbeDifference(Color32[] monochrome,Color32[] prism)
         {
             // Switch only the outline of the fixed near-right specimen. Confirm the main surface in the
             // center is untouched while the actual pixels near its outline respond (not just profile values).
@@ -255,7 +255,7 @@ namespace CheckersBrawl.EditorTools
             for(int y=0;y<H;++y)
             for(int x=0;x<W;++x)
             {
-                Color32 a=zebra[y*W+x],b=prism[y*W+x];
+                Color32 a=monochrome[y*W+x],b=prism[y*W+x];
                 if(Math.Abs(a.r-b.r)+Math.Abs(a.g-b.g)+Math.Abs(a.b-b.b)<35) continue;
                 if (Math.Abs(x-cx)<half && Math.Abs(y-cy)<half) delta++;
                 else outside++;

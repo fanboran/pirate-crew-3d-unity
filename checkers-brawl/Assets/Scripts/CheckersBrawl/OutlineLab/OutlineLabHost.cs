@@ -3,6 +3,7 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Debugging;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.Rendering.PostLine;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -43,6 +44,7 @@ namespace CheckersBrawl.OutlineLab
         Transform _shutter;
         OutlineLabCaption _probeLegend, _stateLegend, _finishLegend;
         Material _shell, _plinth, _ink, _softInk;
+        TMP_FontAsset _captionFont;
         Font _font;
         float _clock;
         bool _ready, _low, _running=true, _hud=true, _layers=true, _obstruct, _returnToOrbit, _bypass;
@@ -70,6 +72,21 @@ namespace CheckersBrawl.OutlineLab
                 throw new System.InvalidOperationException("Outline Lab: camera, light or shader not bound.");
             if (specimenPrefab==null)
                 throw new System.InvalidOperationException("Outline Lab is missing the authored prism instrument.");
+            var projectFont=Resources.Load<TMP_FontAsset>("Fonts/ZhengGeDianHei16");
+            if (projectFont==null || projectFont.sourceFontFile==null)
+                throw new System.InvalidOperationException("描边实验室缺少项目字体正格点黑。");
+            _font=projectFont.sourceFontFile;
+            // Use the game's font face with a private atlas: packing lab captions must never
+            // serialize additional glyphs or rewrite the shared UI font asset in play mode.
+            _captionFont=Own(TMP_FontAsset.CreateFontAsset(_font,16,1,projectFont.atlasRenderMode,
+                512,512,AtlasPopulationMode.Dynamic,false));
+            _captionFont.hideFlags=HideFlags.HideAndDontSave;
+            Own(_captionFont.atlasTexture);
+            Own(_captionFont.material);
+            foreach(string title in PageTitles) OutlineLabCaption.RequireGlyphs(_captionFont,title);
+            foreach(string hint in HudHints) OutlineLabCaption.RequireGlyphs(_captionFont,hint);
+            foreach(string mode in ModeLabels) OutlineLabCaption.RequireGlyphs(_captionFont,mode);
+            foreach(string finish in FinishLabels) OutlineLabCaption.RequireGlyphs(_captionFont,finish);
             OutlineIdRegistry.RegisterExtraShader(SampleShaderName);
             _hexReference=Own(OutlineLabMesh.ReferenceHex());
             _shell=FinishMaterial("Graphite stage", C(48,57,73));
@@ -87,7 +104,6 @@ namespace CheckersBrawl.OutlineLab
         void OnDestroy()
         {
             foreach(var thing in _owned) if (thing!=null) Destroy(thing);
-            if (_font!=null) Destroy(_font);
             Shader.SetGlobalFloat(ClockId,0);
             OutlineIdRegistry.Invalidate();
         }
@@ -192,7 +208,7 @@ namespace CheckersBrawl.OutlineLab
             _probe.Finish=_probeFinish;
             Apply(_probe);
             if (_probeLegend!=null)
-                _probeLegend.Text="A/B   "+ModeLabels[_probeMode]+"  /  "+FinishLabels[_probeFinish];
+                _probeLegend.Text="对照  "+ModeLabels[_probeMode]+" / "+FinishLabels[_probeFinish];
             OutlineIdRegistry.Invalidate();
         }
 
@@ -204,7 +220,7 @@ namespace CheckersBrawl.OutlineLab
             _finishProbe.Mode=_finishView==2 || _finishView==3 ? 0 : 3;
             Apply(_finishProbe);
             if (_finishLegend!=null)
-                _finishLegend.Text=new[]{"EDGE + SKIN","EDGE ONLY","SKIN ONLY","NEITHER"}[_finishView];
+                _finishLegend.Text=new[]{"描边和表皮","仅描边","仅表皮","无强化"}[_finishView];
             OutlineIdRegistry.Invalidate();
         }
 
@@ -279,13 +295,20 @@ namespace CheckersBrawl.OutlineLab
             if (rig!=null) rig.PushLightGlobals();
         }
 
+
+        static readonly string[] PageTitles={"稀有度与流动描边","材质、表皮和轮廓","场景状态与遮挡","折光仪近观"};
+        const string HudTitle="状态描边实验室  /  ";
+        const string HudNavigation="     [1-4 / Tab] 换页    [右拖 / 滚轮] 检视";
+        const string HudToggles="     B 原描边   C 低彩   P 暂停   F 侧视   R 复位";
+        static readonly string[] HudHints={HudTitle,HudNavigation,HudToggles,
+            "空格 换对照描边   M 换表皮","空格 换右侧对照   M 转主光",
+            "空格 改状态   O 遮挡   V 指示层","空格 换描边   M 换表皮"};
+
         void OnGUI()
         {
             if (!_ready || !_hud || ExternalClock) return;
-            if (_font==null) _font=Font.CreateDynamicFontFromOSFont(
-                new[]{"Microsoft YaHei","Noto Sans CJK SC","Arial"},17);
-            var name = new[] {"稀有度与流动描边","材质 / 表皮与轮廓分离","场景状态与遮挡",
-                "折光仪近观  "+ModeLabels[_heroMode]+" / "+FinishLabels[_heroFinish]};
+            string title=PageTitles[_page];
+            if (_page==3) title+="  "+ModeLabels[_heroMode]+" / "+FinishLabels[_heroFinish];
             float scale=Mathf.Max(.65f,Mathf.Min(Screen.width/1440f,1.2f));
             var style=new GUIStyle(GUI.skin.label)
             {
@@ -298,10 +321,8 @@ namespace CheckersBrawl.OutlineLab
             GUI.color=new Color(.07f,.10f,.15f,.91f);
             GUI.DrawTexture(new Rect(22,19,930,63),Texture2D.whiteTexture);
             GUI.color=Color.white;
-            GUI.Label(new Rect(37,22,905,25),"样本实验室  /  "+name[_page]+"     [1–4 / Tab] 换页    [右拖 / 滚轮] 检视",style);
-            string action=_page==2 ? "空格 改状态 · O 遮挡 · V 指示层" :
-                _page==1 ? "空格 换右侧对照 · M 转主光" : "空格 换 A/B 描边 · M 换表皮";
-            GUI.Label(new Rect(37,48,905,24),action+"     B 原描边   C 低色   P 暂停   F 侧视   R 复位" ,style);
+            GUI.Label(new Rect(37,22,905,25),HudTitle+title+HudNavigation,style);
+            GUI.Label(new Rect(37,48,905,24),HudHints[_page+3]+HudToggles,style);
             GUI.matrix=old;
             GUI.color=oldColor;
         }
@@ -361,7 +382,7 @@ namespace CheckersBrawl.OutlineLab
             go.transform.SetParent(parent,false);
             go.transform.localPosition=new Vector3(x,y,z);
             var t=go.AddComponent<OutlineLabCaption>();
-            t.Bind(MarkMaterial(color),size,value);
+            t.Bind(_captionFont,MarkMaterial(color),size,value);
             _captions.Add(go.transform);
             return t;
         }
