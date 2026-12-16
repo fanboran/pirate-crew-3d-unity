@@ -38,6 +38,8 @@
     { "path": "SceneKit/PosterTitleLettersEn.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
     { "path": "SceneKit/Prop_BigCoin.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" },
     { "path": "SceneKit/Prop_StandardBomb.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" },
+    { "path": "SceneKit/PolarOrrery.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/polar/assemble.py" },
+    { "path": "SceneKit/PolarOrrery.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/PolarOrreryBaker.cs" },
     { "path": "SceneKit/SandRift.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/sand_rift/assemble.py" },
     { "path": "SceneKit/SandRift.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/SceneKits/SandRiftBaker.cs" },
     { "path": "SceneKit/Switchyard.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/switchyard/assemble.py" },
