@@ -264,7 +264,17 @@ namespace CheckersBrawl.Tests
                     if (Time.fixedTime - localStart > MaxBattleSeconds ||
                         Time.realtimeSinceStartup - realStart > MaxBattleRealSeconds ||
                         battle.GetTeam(0).TotalTurnsTaken + battle.GetTeam(1).TotalTurnsTaken > MaxTeamTurns)
+                    {
+                        // Capture the precise live blocker, without altering motion or forcing a turn.
+                        trace.Log("截止棋子 " + string.Join(" | ", battle.AllCrews.Where(c => c != null && c.Alive)
+                            .Select(c => $"{c.CrewId}@{c.transform.position:F5} v={c.CurrentVelocity:F5} grounded={c.IsGrounded}")));
+                        trace.Log("截止投掷 " + string.Join(" | ", battle.AllProjectiles.Where(p => p != null)
+                            .Select(p => $"{p.WeaponId}@{p.transform.position:F6} active={p.IsInFlight}")));
+                        trace.Log($"其他锁 field={battle.IsFieldWeaponActive} split={battle.IsCherrySplitActive} " +
+                            $"supply={battle.Supplies?.Busy} operation={input.IsOperationActive} team={battle.CurrentTeam?.TeamIndex} " +
+                            $"appElapsed={Time.realtimeSinceStartup - realStart:F2} gameElapsed={Time.fixedTime - localStart:F2}");
                         Assert.Fail(trace.Report("自然战未收束；行动态=" + input.State + " 活动=" + battle.IsAnythingActive()));
+                    }
 
                     if (battle.IsMatchOver || battle.CurrentTeam != battle.GetTeam(0) || battle.CurrentTeam.IsTurnComplete ||
                         battle.IsAnythingActive() || input.State == InteractionState.Executing || input.IsOperationActive)
@@ -413,7 +423,7 @@ namespace CheckersBrawl.Tests
                         yield return null;
                         continue;
                     }
-                    trace.Log("红选 " + cmd + " 预览=" + aim.Kind + "@" + aim.Point.ToString("F2"));
+                    trace.Log("红选 " + cmd + " 预览=" + aim.Kind + "@" + aim.Point.ToString("F6"));
                     int before = trace.PlayerCommands;
                     BattleApi.ConfirmOperation();
                     input.ReviewPointAimWorldTarget = null;
@@ -696,7 +706,7 @@ namespace CheckersBrawl.Tests
                 string tactic = null, CrewBase doll = null)
             { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; _tactic = tactic; Doll = doll; }
             public override string ToString() =>
-                $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F2}" +
+                $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F6}" +
                 (_tactic == null ? "" : " tactic=" + _tactic);
         }
 
@@ -1048,6 +1058,7 @@ namespace CheckersBrawl.Tests
             {
                 EventBus.Subscribe(BattleEvents.TurnStarted, OnTurn);
                 EventBus.Subscribe(BattleEvents.ActionSelected, OnAction);
+                EventBus.Subscribe(BattleEvents.ThrowResolved, OnThrowResolved);
                 EventBus.Subscribe(BattleEvents.CrewDamaged, OnDamage);
                 EventBus.Subscribe(BattleEvents.CrewDied, OnDeath);
                 EventBus.Subscribe(BattleEvents.MatchFinished, OnFinish);
@@ -1056,6 +1067,7 @@ namespace CheckersBrawl.Tests
             {
                 EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurn);
                 EventBus.Unsubscribe(BattleEvents.ActionSelected, OnAction);
+                EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnThrowResolved);
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, OnDamage);
                 EventBus.Unsubscribe(BattleEvents.CrewDied, OnDeath);
                 EventBus.Unsubscribe(BattleEvents.MatchFinished, OnFinish);
@@ -1068,6 +1080,8 @@ namespace CheckersBrawl.Tests
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) PlayerShots++;
                 Log($"动作 team={p.TeamIndex} id={p.CrewId} {p.Kind}");
             }
+            void OnThrowResolved(ThrowFeedbackPayload p) =>
+                Log($"投掷结论 {p.Token} actor={p.CrewId} {p.Weapon} {p.End} hp={p.Damage} pushes={p.PushOnlyCount}");
             void OnDamage(CrewDamagedPayload p) => Log($"命中 team={p.TeamIndex} id={p.CrewId} -{p.Damage}, HP={p.Health}");
             void OnDeath(CrewDiedPayload p)
             {
