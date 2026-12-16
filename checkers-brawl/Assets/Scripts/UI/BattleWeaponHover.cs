@@ -21,7 +21,7 @@ namespace CheckersBrawl.UI
         readonly Vector3[] _corners = new Vector3[4];
         WeaponId _id;
         string _actionName;
-        Func<string> _actionDescription;
+        Func<string> _actionDescription, _compactActionDescription;
         Button _source;
         RectTransform _canvas, _viewport;
         RectTransform _tip;
@@ -37,11 +37,13 @@ namespace CheckersBrawl.UI
             _viewport = viewport != null ? viewport : canvas;
         }
 
-        public void BindAction(Button source, string title, Func<string> describe, RectTransform canvas, RectTransform viewport)
+        public void BindAction(Button source, string title, Func<string> describe, RectTransform canvas,
+            RectTransform viewport, Func<string> describeCompact = null)
         {
             Bind(source, default, canvas, viewport);
             _actionName = title;
             _actionDescription = describe;
+            _compactActionDescription = describeCompact;
         }
 
         bool CanShow => _source != null && _source.IsActive() &&
@@ -81,7 +83,7 @@ namespace CheckersBrawl.UI
 
             _title = UiKit.CreateText("Name", _tip, _actionName ?? UiTextRules.WeaponName(_id), UiSkin.Font.Body,
                 TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: false);
-            _hint = UiKit.CreateText("Use", _tip, _actionDescription?.Invoke() ?? UiTextRules.WeaponDescription(_id), UiSkin.Font.Hint,
+            _hint = UiKit.CreateText("Use", _tip, "", UiSkin.Font.Hint,
                 TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: true);
             _title.raycastTarget = _hint.raycastTarget = false;
             _tip.SetAsLastSibling();
@@ -100,13 +102,25 @@ namespace CheckersBrawl.UI
 
             if (force || low != _lastBoundsMin || high != _lastBoundsMax)
             {
+                _hint.text = _actionDescription?.Invoke() ?? UiTextRules.WeaponDescription(_id);
+                float usableW = Mathf.Min(MaxWidth, Mathf.Max(20f, high.x - low.x - Inset * 2f));
                 float preferred = Mathf.Max(_title.preferredWidth, _hint.preferredWidth) + 16f;
-                float w = Mathf.Floor(Mathf.Min(Mathf.Clamp(preferred, 110f, MaxWidth),
-                    Mathf.Max(20f, high.x - low.x - Inset * 2f)));
+                float w = Mathf.Floor(Mathf.Min(Mathf.Max(preferred, 110f), usableW));
                 float bodyW = w - 14f;
-                float bodyH = Mathf.Ceil(_hint.GetPreferredValues(_hint.text, bodyW, Mathf.Infinity).y) + 2f;
-                _tip.sizeDelta = new Vector2(w, 25f + bodyH);
-                UiKit.PlaceTopLeft(_title.rectTransform, 7f, 5f, new Vector2(bodyW, 16f));
+                float MeasureBody() => Mathf.Ceil(_hint.GetPreferredValues(_hint.text, bodyW, Mathf.Infinity).y);
+                float bodyH = MeasureBody() + 2f;
+                bool compact = _compactActionDescription != null && 25f + bodyH > high.y - low.y - Inset * 2f;
+                if (compact)
+                {
+                    // 按实际换行选择短稿，保留整格字体；不用裁切、滚动或缩字号硬塞。
+                    _hint.text = _compactActionDescription();
+                    w = Mathf.Floor(usableW);
+                    bodyW = w - 14f;
+                    bodyH = MeasureBody() + 1f;
+                }
+
+                _tip.sizeDelta = new Vector2(w, (compact ? 23f : 25f) + bodyH);
+                UiKit.PlaceTopLeft(_title.rectTransform, 7f, compact ? 4f : 5f, new Vector2(bodyW, 16f));
                 UiKit.PlaceTopLeft(_hint.rectTransform, 7f, 20f, new Vector2(bodyW, bodyH));
             }
 

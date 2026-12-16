@@ -126,26 +126,45 @@ namespace CheckersBrawl.UI
         static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
 
         internal static string DescribeDie(DieKind kind, int setNumber, int group, int available,
-            bool loaded, bool upgradedPair, bool pairing, bool free)
+            bool loaded, bool upgradedPair, bool pairing, bool free) =>
+            BuildDieHint(kind, setNumber, group, available, loaded, upgradedPair, pairing, free, compact: false);
+
+        internal static string DescribeCompactDie(DieKind kind, int setNumber, int group, int available,
+            bool loaded, bool upgradedPair, bool pairing, bool free) =>
+            BuildDieHint(kind, setNumber, group, available, loaded, upgradedPair, pairing, free, compact: true);
+
+        static string BuildDieHint(DieKind kind, int setNumber, int group, int available,
+            bool loaded, bool upgradedPair, bool pairing, bool free, bool compact)
         {
             DieFace low = DieFace.Resolve(kind, 1, loaded);
             DieFace high = DieFace.Resolve(kind, low.Sides, loaded);
             string effect = kind == DieKind.Percentile ? "随机伤一枚活棋，含自己与队友。"
                 : "投掷爆炸，点数是伤害上限。";
-            string roll = $"满面×2（{high.Score}）；";
-            if (low.IsDud) roll += "掷1落空。";
-            else
-            {
-                int bonusAt = 1;
+            int bonusAt = 1;
+            if (loaded)
                 while (!DieFace.Resolve(kind, bonusAt, true).GrantsBonus) bonusAt++;
-                roll += $"灌铅：1有效，{bonusAt}+加重锚。";
-            }
+            string roll = $"满面×2（{high.Score}）；" + (low.IsDud ? "掷1落空。" : $"灌铅：1有效，{bonusAt}+加重锚。");
             bool pair = upgradedPair && group >= 2;
             int spends = pair ? 2 : 1;
             string pick = pairing ? "是第二颗" : pair ? "先选两颗" : upgradedPair ? "余1，改投单颗" : "选一颗";
             string bill = free ? "永动免扣" : $"确认扣{spends}颗";
-            string last = !free && group <= spends ? "\n本次耗尽，骰组连同升级消失。" : "";
-            return $"{effect}\n{roll}\n组{setNumber}余{group} · 本格×{available} · {pick}，{bill}。{last}";
+            bool depleted = !free && group <= spends;
+            if (!compact)
+            {
+                string last = depleted ? "\n本次耗尽，骰组连同升级消失。" : "";
+                return $"{effect}\n{roll}\n组{setNumber}余{group} · 本格×{available} · {pick}，{bill}。{last}";
+            }
+
+            string use = kind == DieKind.Percentile ? "随机伤1枚活棋，含自己与队友" : "点数是爆炸伤害上限";
+            string odds = $"满面×2（{high.Score}） · " + (low.IsDud ? "掷1落空" : "1有效");
+            string amount = $"组{setNumber}余{group}";
+            if (available != group) amount += $" · 本格×{available}";
+            string stock = loaded
+                ? $"灌铅 {bonusAt}+加重锚" + (available == group ? " · " : "\n") + amount
+                : amount;
+            string action = upgradedPair && group == 1 ? "改投单颗" : pick;
+            string warning = depleted ? "\n骰组连同升级消失" : "";
+            return $"{use}\n{odds}\n{stock}\n{action}，{bill}{warning}";
         }
 
         static bool DiceFreeByFrame()
@@ -171,10 +190,11 @@ namespace CheckersBrawl.UI
         bool HasDiceControls => BattleApi.CurrentDiceSet != null &&
             ((BattleApi.SelectedDie?.NeedsPartner ?? false) || BattleApi.DiceSets.Count > 1);
 
-        void BindDiceHover(SketchButton button, string title, System.Func<string> description)
+        void BindDiceHover(SketchButton button, string title, System.Func<string> description,
+            System.Func<string> compactDescription = null)
         {
             var hover = button.gameObject.AddComponent<BattleWeaponHover>();
-            hover.BindAction(button, title, description, _canvasRect, _fieldViewport);
+            hover.BindAction(button, title, description, _canvasRect, _fieldViewport, compactDescription);
         }
 
         SketchButton CreateDiceControl(string name, TMPro.TMP_FontAsset font, out CanvasGroup gate)
@@ -191,16 +211,16 @@ namespace CheckersBrawl.UI
             return button;
         }
 
-        string DescribeSelectedDie(DieKind kind)
+        string DescribeSelectedDie(DieKind kind, bool compact = false)
         {
             var bag = BattleApi.CurrentDiceSet;
             if (bag == null) return "";
             var choice = BattleApi.SelectedDie;
             bool pairing = choice != null && choice.NeedsPartner;
             int count = pairing ? BattleApi.PartnerCount(choice, kind) : bag.DiceCount(kind);
-            return DescribeDie(kind, bag.DiceSetNumber, bag.AmmoRemaining, count,
+            return BuildDieHint(kind, bag.DiceSetNumber, bag.AmmoRemaining, count,
                 bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch), bag.HasBranch(RoguelikeCatalog.DoubleRollBranch),
-                pairing, DiceFreeByFrame());
+                pairing, DiceFreeByFrame(), compact);
         }
 
         string DescribeSet(int index)
@@ -333,7 +353,7 @@ namespace CheckersBrawl.UI
                         font, DieLabel(kind), UiSkin.Font.Tiny);
                     button.onClick.AddListener(() => BattleApi.SelectDie(kind));
                     BindDiceHover(button, kind == DieKind.Percentile ? "D% · 百分骰" : $"{DieLabel(kind)} · 赌徒骰组",
-                        () => DescribeSelectedDie(kind));
+                        () => DescribeSelectedDie(kind), () => DescribeSelectedDie(kind, compact: true));
                     var sprite = BattleApi.DieIcon(kind);
                     if (sprite != null)
                     {

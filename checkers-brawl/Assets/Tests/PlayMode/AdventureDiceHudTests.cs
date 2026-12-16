@@ -91,6 +91,18 @@ namespace CheckersBrawl.Tests
                 Does.Contain("改投单颗").And.Contain("扣1颗").And.Contain("升级消失"));
             Assert.That(Copy(DieKind.D4, 1, true, true, false, true),
                 Does.Contain("永动免扣").And.Not.Contain("升级消失"));
+
+            var compact = typeof(BattleHud).GetMethod("DescribeCompactDie", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(compact);
+            string Short(DieKind die, int group, int cell, bool pairing, bool free) =>
+                (string)compact.Invoke(null, new object[] { die, 3, group, cell, true, true, pairing, free });
+            string terminal = Short(DieKind.D4, 1, 1, false, false);
+            Assert.That(terminal.Split('\n').Length, Is.EqualTo(5));
+            Assert.That(terminal, Does.Contain("伤害上限").And.Contain("1有效").And.Contain("4+加重锚")
+                .And.Contain("组3余1").And.Contain("改投单颗").And.Contain("确认扣1颗").And.Contain("骰组连同升级消失"));
+            Assert.That(Short(DieKind.Percentile, 2, 1, true, false), Does.Contain("含自己与队友")
+                .And.Contain("76+加重锚").And.Contain("本格×1").And.Contain("确认扣2颗").And.Contain("骰组连同升级消失"));
+            Assert.That(Short(DieKind.D4, 1, 1, false, true), Does.Contain("永动免扣").And.Not.Contain("升级消失"));
         }
 
         [UnityTest]
@@ -303,7 +315,9 @@ namespace CheckersBrawl.Tests
                 Assert.AreSame(die.gameObject, ObserveRackHit(die, "下一输入帧"), "下一输入帧不能漏到 Plate");
                 Hit(die); // 末页缩短至末骰；下一输入帧必须真的可点，不等它最终就绪。
                 yield return PageTo(panel, "Die_D4", b => die = b);
-                yield return Hover(die, canvas, field, "D4 · 赌徒骰组", "改投单颗", "确认扣1颗", "骰组连同升级消失");
+                yield return Hover(die, canvas, field, "D4 · 赌徒骰组", "伤害上限", "4+加重锚",
+                    $"组{BattleApi.CurrentDiceSet.DiceSetNumber}余1",
+                    "改投单颗", "确认扣1颗", "骰组连同升级消失");
                 Click(die);
                 Assert.IsFalse(BattleApi.SelectedDie.NeedsPartner, "只剩最后一颗时双掷降为单掷");
                 yield return Until(() => Find<Button>(field, "ConfirmOperationButton").IsInteractable() &&
