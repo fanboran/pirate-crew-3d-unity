@@ -243,6 +243,8 @@ namespace CheckersBrawl.EditorTools.BuildSystem
 
             if (config.IsDemo)
                 CheckDemoInputs(config, problems);
+            if (config.Flavor == BuildFlavor.Release)
+                problems.AddRange(SceneKits.SceneKitBakeRegistry.RuntimeTerrainReadabilityProblems());
 
             string backendDetail;
             if (!PlayerPreset.CheckScriptingBackend(config.ScriptingBackend, out backendDetail))

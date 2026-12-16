@@ -15,6 +15,15 @@ namespace CheckersBrawl.Battle.Terrain
     {
         const string ProxyName = "TerrainCollider";
 
+        /// <summary>碰撞网格真源；编辑器出包门禁与运行时装配读取同一份引用。</summary>
+        public static Mesh MeshFor(TerrainSurfaceMarker marker)
+        {
+            if (marker == null) return null;
+            if (marker.collisionMesh != null) return marker.collisionMesh;
+            MeshFilter filter = marker.GetComponent<MeshFilter>();
+            return filter != null ? filter.sharedMesh : null;
+        }
+
         /// <summary>给实例子树里带 <see cref="TerrainSurfaceMarker"/> 的网格补上碰撞代理。重复调用幂等。</summary>
         public static int EnsureColliders(GameObject instance)
         {
@@ -26,12 +35,7 @@ namespace CheckersBrawl.Battle.Terrain
             for (int i = 0; i < markers.Length; i++)
             {
                 TerrainSurfaceMarker marker = markers[i];
-                Mesh mesh = marker.collisionMesh;
-                if (mesh == null)
-                {
-                    MeshFilter filter = marker.GetComponent<MeshFilter>();
-                    mesh = filter != null ? filter.sharedMesh : null;
-                }
+                Mesh mesh = MeshFor(marker);
                 if (mesh == null)
                     continue;
 

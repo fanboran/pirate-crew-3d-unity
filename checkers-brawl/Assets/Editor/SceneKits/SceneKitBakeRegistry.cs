@@ -5,6 +5,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using CheckersBrawl.Data;
+using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.SceneArt;
 using CheckersBrawl.Data.Levels;
 
@@ -179,6 +180,7 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 }
             }
 
+            if (requireCoverage) problems.AddRange(RuntimeTerrainReadabilityProblems());
             if (problems.Count > 0)
             {
                 throw new InvalidOperationException("[SceneKitBakeRegistry] 套件清单自检失败：\n"
@@ -298,6 +300,12 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 throw new InvalidOperationException("件载入失败：" + meta.PrefabPath + "（烘焙器没产出，或路径写错）");
             }
 
+            // Only source assets actually referenced by runtime Terrain markers keep a CPU copy.
+            // FBX sub-meshes share ModelImporter settings; don't enable read/write on props or laboratory assets.
+            KeepRuntimeCollisionMeshesReadable(prefab);
+            prefab = AssetDatabase.LoadAssetAtPath<GameObject>(meta.PrefabPath);
+            if (prefab == null) throw new InvalidOperationException("碰撞源重导入后件载入失败：" + meta.PrefabPath);
+
             EnsureFolder(KitFolder);
             string assetPath = KitFolder + "/" + meta.Key + ".asset";
             LevelSceneKit kit = AssetDatabase.LoadAssetAtPath<LevelSceneKit>(assetPath);
@@ -318,6 +326,77 @@ namespace CheckersBrawl.EditorTools.SceneKits
             for (int i = 0; i < meta.PieceIds.Length; i++)
                 data.pieces.Add(new SceneKitPieceBinding { pieceId = meta.PieceIds[i], prefab = prefab });
             EditorUtility.SetDirty(kit);
+        }
+
+        static void KeepRuntimeCollisionMeshesReadable(GameObject prefab)
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TerrainSurfaceMarker marker in prefab.GetComponentsInChildren<TerrainSurfaceMarker>(true))
+            {
+                Mesh mesh = TerrainSurfaceRules.MeshFor(marker);
+                if (mesh == null)
+                    throw new InvalidOperationException(prefab.name + "/" + marker.name + " 缺少碰撞网格");
+                string path = AssetDatabase.GetAssetPath(mesh);
+                if (!string.IsNullOrEmpty(path)) visited.Add(path);
+            }
+            // One reimport can invalidate the nested FBX prefab objects; collect all paths first.
+            foreach (string path in visited)
+            {
+                if (AssetImporter.GetAtPath(path) is ModelImporter importer && !importer.isReadable)
+                {
+                    importer.isReadable = true;
+                    importer.SaveAndReimport();
+                }
+            }
+        }
+
+        /// <summary>正式关卡独立包预检。编辑器运转并不能替代 FBX 的 Player 读写标志。</summary>
+        public static List<string> RuntimeTerrainReadabilityProblems()
+        {
+            var errors = new List<string>();
+            var catalog = AssetDatabase.LoadAssetAtPath<LevelSceneKitCatalog>(LevelSceneKitCatalog.AssetPath);
+            if (catalog == null)
+            {
+                errors.Add("出包缺正式关卡套件清单：" + LevelSceneKitCatalog.AssetPath);
+                return errors;
+            }
+            IReadOnlyList<LevelAssetPayload> levels = LevelAssetLibrary.Levels;
+            if (levels.Count == 0)
+                errors.Add("正式关卡资产库为空：" + LevelAssetLibrary.Diagnostic);
+            var checkedMeshes = new HashSet<Mesh>();
+            foreach (LevelAssetPayload level in levels)
+            {
+                int expectedSurfaces = 0;
+                if (level.bakedPieces != null)
+                foreach (BakedPieceEntry piece in level.bakedPieces)
+                {
+                    if (!catalog.TryFindPiece(level.levelNumber, piece.pieceId, out GameObject prefab) || prefab == null)
+                    {
+                        errors.Add($"关卡 {level.levelNumber}：没有件 {piece.instanceName} ({piece.pieceId})。");
+                        continue;
+                    }
+                    foreach (TerrainSurfaceMarker marker in prefab.GetComponentsInChildren<TerrainSurfaceMarker>(true))
+                    {
+                        expectedSurfaces++;
+                        Mesh mesh = TerrainSurfaceRules.MeshFor(marker);
+                        if (mesh == null)
+                        {
+                            errors.Add($"关卡 {level.levelNumber}：{prefab.name}/{marker.name} 没有碰撞网格。");
+                            continue;
+                        }
+                        if (!checkedMeshes.Add(mesh)) continue;
+                        string path = AssetDatabase.GetAssetPath(mesh);
+                        bool readable = !string.IsNullOrEmpty(path) && AssetImporter.GetAtPath(path) is ModelImporter model
+                            ? model.isReadable : mesh.isReadable;
+                        if (!readable)
+                            errors.Add($"关卡 {level.levelNumber}：{prefab.name}/{marker.name} 的正式碰撞网格 "
+                                + $"'{mesh.name}' 在 Player 不可读（{path}）。开启模型 Read/Write 或重烘套件。");
+                    }
+                }
+                if (expectedSurfaces == 0)
+                    errors.Add($"关卡 {level.levelNumber} ({level.assetName}) 没有正式地形碰撞标记。");
+            }
+            return errors;
         }
 
         static void RebuildCatalog(List<Entry> entries, bool requireAllKits)

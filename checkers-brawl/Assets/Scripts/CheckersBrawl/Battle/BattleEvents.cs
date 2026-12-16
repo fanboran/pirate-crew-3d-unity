@@ -26,6 +26,9 @@ namespace CheckersBrawl.Battle
         /// <summary>战斗开始（载荷 <see cref="BattleStartedPayload"/>）。</summary>
         public static readonly Event<BattleStartedPayload> BattleStarted = new();
 
+        /// <summary>正式关卡未能组队，载荷为面向玩家的错误说明；不是比赛胜负。</summary>
+        public static readonly Event<string> SetupFailed = new();
+
         /// <summary>回合开始（载荷 <see cref="TurnStartedPayload"/>）。</summary>
         public static readonly Event<TurnStartedPayload> TurnStarted = new();
 

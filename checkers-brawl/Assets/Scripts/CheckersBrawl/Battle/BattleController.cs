@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Roguelike;
@@ -95,6 +96,9 @@ namespace CheckersBrawl.Battle
         readonly BattlePhysicsWorld _physicsWorld = new BattlePhysicsWorld();
         int _obstaclesSyncedFrame = -1;
         bool _spawned;
+        bool _spawnFailed;
+        public bool SpawnFailed => _spawnFailed;
+        public string SpawnFailureReason { get; private set; }
         bool _matchFinished;
         RunObjective _objective;
         CrewBase _protectedFirst;
@@ -229,7 +233,7 @@ namespace CheckersBrawl.Battle
             turnManager != null ? turnManager.PickCenterTarget() : null;
 
         /// <summary>对局是否已结束。</summary>
-        public bool IsMatchOver => TurnRules.IsMatchOver(PlayerStanding, RivalStanding);
+        public bool IsMatchOver => _spawned && !_spawnFailed && TurnRules.IsMatchOver(PlayerStanding, RivalStanding);
 
         // ------------------------------------------------------------------
         // 生命周期
@@ -237,23 +241,46 @@ namespace CheckersBrawl.Battle
 
         void Awake()
         {
-            if (!BuildLevelSource())
+            // This is the formal Battle controller, not the legacy shoreline experiment.
+            // Set identity even on failure, and before any dependent scene component starts.
+            ambientDirector?.ApplyLevel(LevelSourceResolver.FallbackLevelNumber);
+            try
             {
-                RoguelikeRunApi.CancelRequest();
-                return;
-            }
+                if (!BuildLevelSource())
+                {
+                    FailSetup("没有找到正式关卡数据。");
+                    return;
+                }
+                ambientDirector?.ApplyLevel(LevelNumber);
+                if (turnManager == null)
+                {
+                    FailSetup("缺少回合控制器。");
+                    return;
+                }
 
-            RebuildSceneArt();
-            Physics.SyncTransforms();
-            _physicsWorld.Configure(
-                new SceneTerrainCollision(BattleLayers.TerrainMask),
-                _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
-            ApplyPhysicsConvention();
-            if (!SpawnTeams())
-            {
-                RoguelikeRunApi.CancelRequest();
-                return;
+                RebuildSceneArt();
+                Physics.SyncTransforms();
+                _physicsWorld.Configure(
+                    new SceneTerrainCollision(BattleLayers.TerrainMask),
+                    _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
+                if (!SpawnTeams(out string problem))
+                {
+                    FailSetup(problem);
+                    return;
+                }
+                ApplyPhysicsConvention();
+                BindMatchServices();
+                _spawned = true;
             }
+            catch (Exception error)
+            {
+                FailSetup("战场装配出现异常，请重新选关。");
+                Debug.LogException(error, this);
+            }
+        }
+
+        void BindMatchServices()
+        {
             bool preview = CommandLineOptions.Has(ToolFlags.RoguelikeBattle);
             if (RoguelikeRunApi.BattleRequested || preview)
             {
@@ -324,8 +351,13 @@ namespace CheckersBrawl.Battle
 
         void Start()
         {
-            // Awake 取不到关卡资产时已报错，这里不再往下推进（回合/结算都需要出战计划）。
-            if (_plan == null)
+            if (_spawnFailed)
+            {
+                EventBus.Publish(BattleEvents.SetupFailed, SpawnFailureReason);
+                StartCoroutine(LeaveFailedSetup());
+                return;
+            }
+            if (!_spawned)
                 return;
 
             if (waterPlane != null)
@@ -340,10 +372,38 @@ namespace CheckersBrawl.Battle
             LocalDuelTrace.TryAttach(this);
             EventBus.Publish(BattleEvents.BattleStarted, new BattleStartedPayload(LevelNumber, TeamCount));
 
-            if (turnManager != null)
-                turnManager.StartBattle();
-            else
-                global::CheckersBrawl.Core.Log.Error("[BattleController] 未接线 TurnManager，回合不会推进。");
+            turnManager.StartBattle();
+        }
+
+        void FailSetup(string detail)
+        {
+            _spawnFailed = true;
+            _spawned = false;
+            SpawnFailureReason = _plan != null ? $"关卡 {LevelNumber} 未能开始：{detail}" : $"战场未能开始：{detail}";
+            Log.Error("[BattleSetup] " + SpawnFailureReason);
+            RoguelikeRunApi.CancelRequest();
+            RoguelikeRunApi.AbortBattle(_runBinding);
+            Supplies?.Dispose();
+            foreach (CrewBase crew in _allCrews)
+                if (crew != null) crew.gameObject.SetActive(false);
+        }
+
+        // Allow the current LoadSceneAsync/fade to finish; never stack an empty battle as a return point.
+        IEnumerator LeaveFailedSetup()
+        {
+            float earliest = Time.realtimeSinceStartup + 1.10f;
+            float deadline = earliest + 3.0f;
+            while (Time.realtimeSinceStartup < earliest) yield return null;
+            while (this != null && Time.realtimeSinceStartup < deadline)
+            {
+                var loader = SceneLoader.Instance;
+                if (loader != null && !loader.IsLoading && loader.TryLeaveFailedBattle()) yield break;
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != SceneNames.Battle)
+                    yield break;
+                yield return null;
+            }
+            // If navigation is unavailable, leave state published so a caller can provide its Esc fallback.
+            Log.Warn("[BattleSetup] 自动返回未完成。 " + SpawnFailureReason);
         }
 
         void OnEnable()
@@ -507,13 +567,14 @@ namespace CheckersBrawl.Battle
             Time.fixedDeltaTime = LevelGeometry.FrameSeconds;
         }
 
-        bool SpawnTeams()
+        bool SpawnTeams(out string problem)
         {
+            problem = null;
             // 单一外观档；未接线时回落到方块预制体。
             CrewBase prefab = crewVisualPrefab != null ? crewVisualPrefab : crewPrefab;
             if (prefab == null)
             {
-                global::CheckersBrawl.Core.Log.Error("[BattleController] 未配置 CrewBase 预制体，无法生成出战单位。");
+                problem = "缺少出战棋子预制体。";
                 return false;
             }
 
@@ -538,8 +599,8 @@ namespace CheckersBrawl.Battle
             if (!CrewSpawnRules.TryPlan(_physicsWorld, requests, out Vector3[] positions, out int failed))
             {
                 var entry = entries[failed];
-                global::CheckersBrawl.Core.Log.Error($"[SpawnTeams] 关卡 {LevelNumber} {entry.TypeName} t{entry.TeamIndex} "
-                    + $"出生位（{entry.WorldPosition.x:F2}, {entry.WorldPosition.z:F2}）附近没有可站的碰撞面；停止组建战斗。");
+                problem = $"{entry.TypeName}（队伍 {entry.TeamIndex + 1}）出生点 "
+                    + $"({entry.WorldPosition.x:F2}, {entry.WorldPosition.z:F2}) 附近没有可站的碰撞面，请重新选关。";
                 return false;
             }
 
@@ -563,8 +624,11 @@ namespace CheckersBrawl.Battle
                 _teams[entry.TeamIndex].Add(crew);
             }
 
-            ambientDirector?.ApplyLevel(LevelNumber);
-            _spawned = true;
+            if (!_teams[0].AnyAlive || !_teams[1].AnyAlive)
+            {
+                problem = "缺少一个阵营的出战棋子。";
+                return false;
+            }
             return true;
         }
 
@@ -1110,7 +1174,7 @@ namespace CheckersBrawl.Battle
         public void CheckMatchOver()
         {
             // 先兑现已触箱的奖励，避免最后一击与短演出同帧导致已领物品消失。
-            if (_matchFinished || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive)
+            if (!_spawned || _spawnFailed || _matchFinished || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive)
                 return;
 
             bool team0Alive = PlayerStanding;
