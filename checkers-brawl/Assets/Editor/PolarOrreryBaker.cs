@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.EditorTools.SceneKits;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Rendering.PostLine;
+using CheckersBrawl.SceneArt;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Element = CheckersBrawl.SceneArt.PolarOrreryMotion.Element;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.EditorTools
+{
+    /// <summary>星仪套件。Blender 输出的各个运动枢轴均为本地坐标，站立面直接使用可见冰架。</summary>
+    [SceneKitBaker(PolarOrreryBaker.Key, PolarOrreryBaker.Number, new[] {1}, PolarOrreryBaker.Model, PolarOrreryBaker.Piece, "tools/blender/scene/polar/assemble.py")]
+    public static class PolarOrreryBaker
+    {
+        public const int Number = 6;
+        public const string Key = "polar_orrery";
+        public const string Model = "Assets/Art/Models/SceneKit/PolarOrrery.fbx";
+        public const string Piece = "Assets/Art/Models/SceneKit/PolarOrrery.prefab";
+        const string Materials = "Assets/Art/Materials/PolarOrrery";
+
+        public static void Bake()
+        {
+            var source = AssetImporter.GetAtPath(Model) as ModelImporter;
+            if (source == null) throw new FileNotFoundException(Model);
+            if (!source.useFileScale || !source.bakeAxisConversion || source.importAnimation ||
+                source.materialImportMode != ModelImporterMaterialImportMode.ImportStandard)
+            {
+                source.useFileScale = true;
+                source.bakeAxisConversion = true;
+                source.importAnimation = false;
+                source.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                source.SaveAndReimport();
+            }
+            if (!AssetDatabase.IsValidFolder(Materials))
+                AssetDatabase.CreateFolder("Assets/Art/Materials", "PolarOrrery");
+
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Model));
+            instance.name = "PolarOrrery";
+            try
+            {
+                var bodies = new List<PolarOrreryMotion.Body>();
+                var converted = new Dictionary<string, Material>();
+                Renderer sky = null;
+                int count = 0;
+                foreach (var r in instance.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string id = r.name;
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        string slot = mats[i].name;
+                        if (!converted.TryGetValue(slot, out var mapped))
+                        {
+                            mapped = MapMaterial(slot);
+                            converted.Add(slot, mapped);
+                        }
+                        mats[i] = mapped;
+                    }
+                    r.sharedMaterials = mats;
+                    if (id == "PolarBackdrop")
+                    {
+                        sky = r;
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                        r.receiveShadows = false;
+                        continue;
+                    }
+                    if (id.StartsWith("Shelf_")) count++;
+                    if (id.StartsWith("Shelf_") || id.StartsWith("Bastion_") || id == "Tropic")
+                        r.gameObject.AddComponent<TerrainSurfaceMarker>();
+                    if (id.StartsWith("Mist_") || id.StartsWith("Calves_") ||
+                        id.StartsWith("Sastrugi_") || id.StartsWith("Inlay_") || id.StartsWith("Chart_") || id == "Compass")
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                    if (id == "Heart" || id.StartsWith("Beacon_"))
+                        r.gameObject.AddComponent<OutlineSeparate>();
+                    else
+                        r.gameObject.AddComponent<OutlineGroup>();
+                    if (Moving(id, out var element))
+                        bodies.Add(new PolarOrreryMotion.Body { node = r.transform, origin = r.transform.localPosition,
+                            rotation = r.transform.localRotation, element = element });
+                }
+                if (sky == null || count == 0) throw new InvalidDataException("星幕后景或冰架缺失");
+                var snow = MakeSnow(instance.transform);
+                instance.AddComponent<PolarOrreryMotion>().Bind(bodies.ToArray(), sky, snow);
+                instance.AddComponent<SceneSunShadow>();
+                if (PrefabUtility.SaveAsPrefabAsset(instance, Piece) == null)
+                    throw new IOException("极夜星仪 prefab 写入失败");
+                Debug.Log($"[Polar] {count} 座冰架，{bodies.Count} 个运动部件。");
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        static bool Moving(string name, out Element element)
+        {
+            if (name.StartsWith("Mist_")) element = Element.Mist;
+            else if (name.StartsWith("Calves_")) element = Element.Ice;
+            else if (name.StartsWith("Pennon_")) element = Element.Pennon;
+            else if (name.StartsWith("Beacon_")) element = Element.Beacon;
+            else if (name == "Heart") element = Element.Heart;
+            else if (name == "Spin_Equator") element = Element.Meridian;
+            else if (name == "Spin_Ecliptic") element = Element.Ecliptic;
+            else if (name == "Spin_Orbit") element = Element.Orbit;
+            else if (name == "StarRay") element = Element.Ray;
+            else if (name == "Fin_L") element = Element.FinL;
+            else if (name == "Fin_R") element = Element.FinR;
+            else { element = default; return false; }
+            return true;
+        }
+
+        static Material MapMaterial(string name)
+        {
+            string[] parts = name.Split('_');
+            if (parts.Length != 3 || parts[0] != "Polar" || !ColorUtility.TryParseHtmlString("#" + parts[2], out Color c))
+                throw new InvalidDataException("未知极夜星仪材质：" + name);
+            string key = parts[1];
+            Material m;
+            switch (key)
+            {
+                case "Sky":
+                    m = NewMaterial("CheckersBrawl/PixelAuroraBackdrop");
+                    m.SetFloat("_Intensity",1.35f);
+                    m.SetFloat("_FlowSpeed",.65f);
+                    break;
+                case "Snow": case "Cornice": case "Rime":
+                case "Wall": case "Deep": case "Glass": case "Keel":
+                    m = NewMaterial("CheckersBrawl/PixelGlacierIce");
+                    bool powder = key == "Snow" || key == "Rime" || key == "Cornice";
+                    bool deep = key == "Deep" || key == "Keel";
+                    m.SetFloat("_SnowBlend", powder ? .92f : deep ? 0f : .14f);
+                    m.SetColor("_SnowColor", c);
+                    m.SetColor("_BaseColor", powder ? new Color(.51f,.85f,.99f) : c);
+                    m.SetColor("_ShadeColor", deep ? Hex("173567") : Hex("275E9E"));
+                    m.SetColor("_SubsurfaceColor", deep ? Hex("25BCCA") : Hex("38EED4"));
+                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    break;
+                default:
+                    m = PixelartMaterialFactory.Create("Polar_"+key,c,4f);
+                    if (key == "Core" || key == "Light" || key == "Gold")
+                    {
+                        m.SetFloat("_UseToneColors",1f);
+                        m.SetColor("_HighlightColor",key == "Core" ? Hex("C6FFF5") : Hex("FFF2BC"));
+                        m.SetColor("_ShadowColor",key == "Core" ? Hex("1394AD") :
+                            key == "Gold" ? Hex("B46940") : Hex("FFAF61"));
+                        m.SetColor("_RimLightColor",new Color(1,.99f,.8f,.55f));
+                    }
+                    break;
+            }
+            return Persist(m, key);
+        }
+
+        static Color Hex(string code)
+        {
+            if (!ColorUtility.TryParseHtmlString("#"+code, out var color)) throw new FormatException(code);
+            return color;
+        }
+
+        static Material NewMaterial(string name)
+        {
+            Shader shader = PixelartShaders.Load(name);
+            if (shader == null) throw new InvalidDataException("缺少着色器 " + name);
+            return new Material(shader);
+        }
+
+        static Material Persist(Material m, string key)
+        {
+            m.name = "Polar_" + key;
+            var path = Materials + "/" + m.name + ".mat";
+            var old = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (old == null)
+            {
+                AssetDatabase.CreateAsset(m, path);
+                return m;
+            }
+            EditorUtility.CopySerialized(m,old);
+            EditorUtility.SetDirty(old);
+            Object.DestroyImmediate(m);
+            return old;
+        }
+
+        static ParticleSystem MakeSnow(Transform parent)
+        {
+            var go = new GameObject("DiamondDust");
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition = new Vector3(2,12,0);
+            go.transform.localRotation = Quaternion.Euler(90,0,0);
+            var snow = go.AddComponent<ParticleSystem>();
+            snow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            snow.useAutoRandomSeed = false;
+            snow.randomSeed = 271828;
+            var main = snow.main;
+            main.playOnAwake = true;
+            main.duration = 20;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(12,17);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(.85f,1.14f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.038f,.092f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(.59f,.94f,1,.72f),Color.white);
+            main.maxParticles = 850;
+            var shape = snow.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(61,45,.2f);
+            var drift = snow.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.x = -.34f;
+            drift.y = 0;
+            drift.z = .16f;
+            var emission = snow.emission;
+            emission.rateOverTime = 43;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.sharedMaterial = Persist(PixelartMaterialFactory.CreateTransparentUnlit("Polar_Flake",Color.white,true), "Flake");
+            return snow;
+        }
+    }
+}

@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Data.Levels;
+using CheckersBrawl.EditorTools.SceneKits;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.SceneArt;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.EditorTools
+{
+    public static class PolarOrreryReview
+    {
+        const string ScenePath = "Assets/Scenes/Pixelart/PixelartPolarOrrery.unity";
+        const string Log = "[Polar]";
+
+        [MenuItem("CheckersBrawl/烘焙/极夜星仪")]
+        public static void Build()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            LevelDataMigrator.MigrateAll();
+            LevelAssetLibrary.Reset();
+            SceneKitBakeRegistry.BuildOne(PolarOrreryBaker.Key);
+            if (!LevelAssetLibrary.TryGetLevel(PolarOrreryBaker.Number, out var level))
+                throw new InvalidDataException("关卡未加载：" + LevelAssetLibrary.Diagnostic);
+            var kit = AssetDatabase.LoadAssetAtPath<LevelSceneKitCatalog>("Assets/Data/Levels/SceneKitCatalog.asset");
+            var placement = level.bakedPieces[0];
+            if (!kit.TryFindPiece(level.levelNumber, placement.pieceId, out var prefab))
+                throw new InvalidDataException("关卡套件未登记");
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            root.transform.position = new Vector3(placement.x,placement.y,placement.z);
+            root.transform.rotation = Quaternion.Euler(0,placement.yawDeg,0);
+            var sun = PixelartStageKit.CreateSunAndAmbient(null,true);
+            sun.shadowStrength = 1f;
+            RenderSettings.sun = sun;
+            int count = TerrainSurfaceRules.EnsureColliders(root);
+            Physics.SyncTransforms();
+            var target = root.transform.position + Vector3.up*4.55f;
+            var units = new GameObject("Crew");
+            var head = PixelartStageKit.CrewHead();
+            var red = PixelartStageKit.CrewRed();
+            var blue = PixelartStageKit.CrewBlue();
+            for (int i=0; i<level.units.Count; ++i)
+            {
+                var u = level.units[i];
+                Vector3 top = new Vector3(u.x,60,u.z);
+                if (!Physics.Raycast(top, Vector3.down, out var hit, 70, BattleLayers.TerrainMask)
+                    || hit.point.y <= level.waterWorldY)
+                    throw new InvalidDataException("出生点落空 " + top);
+                Vector3 d = target - hit.point;
+                var crew = PixelartStageKit.PlaceCrew(units.transform,u.typeName+"_"+i,hit.point,
+                    Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg, u.teamIndex == 0 ? red : blue, head, Log);
+                if (crew == null) throw new InvalidDataException("角色装配失败");
+                Debug.Log(Log+" 出生点 "+i+" "+hit.point+" "+hit.transform.parent.name);
+            }
+            var go = new GameObject("PolarCamera");
+            go.SetActive(false);
+            go.tag = "MainCamera";
+            var cam = go.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.nearClipPlane = .1f;
+            cam.farClipPlane = 180;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(.025f,.0625f,.125f);
+            Pose(cam,target,35,4,20.2f);
+            var rig = go.AddComponent<PixelartCameraRig>();
+            rig.deriveOrthographicSize = false;
+            rig.sun = sun;
+            rig.runInEditMode = true;
+            go.SetActive(true);
+            PixelartStageKit.AttachDebugOrbit(go,target);
+            if (!EditorSceneManager.SaveScene(root.scene,ScenePath)) throw new IOException(ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"{Log} 已保存 {ScenePath}，碰撞 {count}。");
+        }
+
+        static void Pose(Camera camera, Vector3 target, float pitch, float yaw, float size)
+        {
+            camera.orthographicSize = size;
+            camera.transform.rotation = Quaternion.Euler(pitch,yaw,0);
+            camera.transform.position = target - camera.transform.forward*60;
+        }
+
+        public static void BuildAndCapture()
+        {
+            Build();
+            Capture();
+        }
+
+        public static void Capture()
+        {
+            EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
+            var motion = Object.FindObjectOfType<PolarOrreryMotion>();
+            var cam = Camera.main;
+            var rig = cam.GetComponent<PixelartCameraRig>();
+            Vector3 c = motion.transform.position;
+            var rt = new RenderTexture(2560,1440,24);
+            var frame = new Texture2D(rt.width, rt.height, TextureFormat.RGB24,false);
+            var old = RenderTexture.active;
+            var folder = Path.GetFullPath("../temp/polar");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                rig.enabled=false;
+                cam.targetTexture=rt;
+                rig.enabled=true;
+                void Shot(string name, Vector3 aim,float angle,float azimuth,float halfHeight)
+                {
+                    Pose(cam, c+aim,angle,azimuth,halfHeight);
+                    motion.Sample(1.45f,azimuth);
+                    rig.PushLightGlobals();
+                    cam.Render();
+                    cam.Render();
+                    RenderTexture.active=rt;
+                    frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                    frame.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,name+".png"),frame.EncodeToPNG());
+                    Debug.Log(Log+" 实拍 "+name);
+                }
+                Shot("overview",new Vector3(0,4.25f,0),34,2,20.85f);
+                Shot("chart",new Vector3(0,2.8f,0),76,0,23.5f);
+                Shot("meridian",new Vector3(0,8.1f,14),26,13,7.5f);
+                Shot("arena",new Vector3(0,3.4f,.25f),30,7,7.5f);
+                Shot("station",new Vector3(-17,3.8f,-3.5f),30,24,7.5f);
+                Shot("drift",new Vector3(.5f,.5f,-14.2f),31,-9,7.5f);
+            }
+            finally
+            {
+                RenderTexture.active=old;
+                cam.targetTexture=null;
+                rt.Release();
+                Object.DestroyImmediate(rt);
+                Object.DestroyImmediate(frame);
+            }
+            if (!LevelAssetLibrary.TryGetLevel(PolarOrreryBaker.Number, out var data)) throw new InvalidDataException("关卡未加载");
+            Physics.SyncTransforms();
+            PolarOrreryRoutes.Check(motion.gameObject, data);
+            var report = LevelAssetValidator.Validate();
+            if (report.Errors.Count>0) throw new InvalidDataException(string.Join("\n",report.Errors));
+            Debug.Log(Log+" 关卡资产、套件、内容校验通过");
+        }
+    }
+}

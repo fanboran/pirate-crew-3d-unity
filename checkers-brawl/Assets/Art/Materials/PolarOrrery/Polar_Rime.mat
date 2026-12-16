@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Polar_Rime
+  m_Shader: {fileID: 4800000, guid: 4d92348eec1396942a21144480c7888a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CreaseMode: 2
+    - _NoOutline: 0
+    - _OutlinePriority: 64
+    - _SnowBlend: 0.92
+    m_Colors:
+    - _BaseColor: {r: 0.51, g: 0.85, b: 0.99, a: 1}
+    - _CrackColor: {r: 0.76, g: 0.96, b: 1, a: 1}
+    - _RimLightColor: {r: 0.47999996, g: 0.96, b: 0.92, a: 0.72}
+    - _ShadeColor: {r: 0.15294118, g: 0.36862746, b: 0.61960787, a: 1}
+    - _SnowColor: {r: 0.83137256, g: 0.94509804, b: 0.9843137, a: 1}
+    - _SnowShadowColor: {r: 0.43999997, g: 0.6, b: 0.8399999, a: 1}
+    - _SparkColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SubsurfaceColor: {r: 0.21960784, g: 0.93333334, b: 0.83137256, a: 1}
+  m_BuildTextureStacks: []
