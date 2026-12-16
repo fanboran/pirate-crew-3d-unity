@@ -34,6 +34,7 @@ namespace CheckersBrawl.Tests
         static readonly MethodInfo PickAt = typeof(BattleInteractionController).GetMethod("PickTeamCharacter", Private);
         static readonly MethodInfo PointAt = typeof(BattleInteractionController).GetMethod("HandlePointAimOperation", Private);
         static readonly MethodInfo PickSurface = typeof(BattleInteractionController).GetMethod("TryPickPointAimSurface", Private);
+        static readonly FieldInfo ProjectileVelocity = typeof(WeaponProjectile).GetField("_velocity", Private);
         static string _scratchSave;
 
         static bool Enabled => Application.isBatchMode && Environment.GetEnvironmentVariable(Enable) == "1";
@@ -68,7 +69,7 @@ namespace CheckersBrawl.Tests
             if (!Enabled) Assert.Ignore($"单独有图形批处理，显式设置 {Enable}=1 才录制。");
             Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
                 "需离屏图形设备（不加 -nographics）。");
-            Assert.That(new object[] { Intent, SelectAt, PickAt, PointAt, PickSurface }, Has.All.Not.Null);
+            Assert.That(new object[] { Intent, SelectAt, PickAt, PointAt, PickSurface, ProjectileVelocity }, Has.All.Not.Null);
             Assert.IsFalse(HotSeatSession.Active || RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
             string target = Environment.GetEnvironmentVariable(Output);
             if (string.IsNullOrWhiteSpace(target)) target = Path.Combine(Path.GetTempPath(), "pc3d-uncut-turn");
@@ -80,7 +81,6 @@ namespace CheckersBrawl.Tests
             Debug.Log("[UncutTurn] output=" + run);
 
             int oldFps = Time.captureFramerate, oldScale = PixelScaleService.AppliedUnit;
-            float oldTime = Time.timeScale;
             AimMode oldAim = AimSettings.Mode;
             int oldReview = ArtReviewCaptureOverride.LevelNumber;
             BattleInteractionController input = null;
@@ -130,7 +130,7 @@ namespace CheckersBrawl.Tests
                 pointer.Position = Vector2.one * -30f;
                 uiInput.inputOverride = pointer;
 
-                Time.timeScale = 1f;
+                Assert.That(Time.timeScale, Is.EqualTo(1f), "录制只从原生 1× 对局开始，不覆盖现有时钟。");
                 Time.captureFramerate = Fps;
                 using var film = new UncutTurnFilm(run, world, canvas);
                 // 不录工程导入、转场和 RT 尺寸适配；第一张就是正式对局可操作的静止开局。
@@ -148,7 +148,7 @@ namespace CheckersBrawl.Tests
                 Assert.That(canvas.pixelRect.height, Is.EqualTo(UncutTurnFilm.Height).Within(.1f));
                 Assert.That(canvas.scaleFactor, Is.EqualTo(2f).Within(.01f));
 
-                yield return Record(run, film, world, battle, input, hud, canvas, uiInput, pointer, remote);
+                yield return Record(run, film, world, director, battle, input, hud, canvas, uiInput, pointer, remote);
             }
             finally
             {
@@ -160,7 +160,6 @@ namespace CheckersBrawl.Tests
                 if (uiInput != null) uiInput.inputOverride = oldUiInput;
                 if (pointer != null) Object.Destroy(pointer);
                 Time.captureFramerate = oldFps;
-                Time.timeScale = oldTime;
                 PixelScaleService.SetScale(oldScale);
                 AimSettings.SetCached(oldAim);
                 ArtReviewCaptureOverride.LevelNumber = oldReview;
@@ -168,8 +167,9 @@ namespace CheckersBrawl.Tests
             }
         }
 
-        static IEnumerator Record(string run, UncutTurnFilm film, Camera world, BattleController battle,
-            BattleInteractionController input, BattleHud hud, Canvas canvas, StandaloneInputModule ui, UncutUguiInput pointer, bool remote)
+        static IEnumerator Record(string run, UncutTurnFilm film, Camera world, BattleCameraDriver director,
+            BattleController battle, BattleInteractionController input, BattleHud hud, Canvas canvas,
+            StandaloneInputModule ui, UncutUguiInput pointer, bool remote)
         {
             var red = battle.GetTeam(0);
             var blue = battle.GetTeam(1);
@@ -177,8 +177,8 @@ namespace CheckersBrawl.Tests
             int redStart = red.TotalTurnsTaken, blueStart = blue.TotalTurnsTaken;
             int sinceClick = -1, remoteBlast = -1, exits = 0;
             bool releasePending = false;
+            float reportedSpeed = 0f;
             using var evidence = new UncutTurnEvidence(run, world, battle, canvas);
-            float recordedFrom = Time.time;
             int engineStart = Time.frameCount;
             Beat beat = Beat.Opening;
             CrewBase actor = null;
@@ -194,6 +194,7 @@ namespace CheckersBrawl.Tests
                 trace.WriteLine(FormattableString.Invariant($"{liveFrame:00000}\t{liveFrame / (double)Fps:F3}\t{evt}\t{detail}"));
                 Debug.Log($"[UncutTurn] {liveFrame:00000} {evt} {detail}");
             }
+            var clock = new CaptureClock(director, engineStart, Mark);
             void Action(ActionSelectedPayload p)
             {
                 if (p.TeamIndex == 1 && p.Kind != BattleActionKind.EndGo) blueActions++;
@@ -202,10 +203,16 @@ namespace CheckersBrawl.Tests
                 Mark("action", $"{p.Kind} {evidence.Describe(p.TeamIndex, p.CrewId)}");
             }
             void Turn(TurnStartedPayload p) => Mark("turn", $"team={p.TeamNumber - 1} used_turns={p.TotalTurnsTaken}");
-            void Shot(float speed) { shots++; Mark("release", FormattableString.Invariant($"speed={speed:F2}")); }
+            void Shot(float speed)
+            {
+                shots++;
+                reportedSpeed = speed;
+                Mark("release", FormattableString.Invariant($"speed={speed:R}"));
+            }
             void Impact(ProjectileDetonatedPayload p)
             {
                 int eventFrame = Time.frameCount - engineStart;
+                clock.ObserveBlast(eventFrame);
                 if (remote && sinceClick >= 0 && p.Weapon == item && battle.CurrentTeam == red &&
                     remoteBlast < 0 && eventFrame > sinceClick)
                     remoteBlast = eventFrame;
@@ -238,10 +245,7 @@ namespace CheckersBrawl.Tests
                     $"pixel={canvas.scaleFactor} board_camera={world.name} mode={(remote ? "one_remote_click" : "no_remote_click")}");
                 for (; frame < MaxFrames; frame++)
                 {
-                    Assert.That(Time.frameCount - engineStart, Is.EqualTo(frame), "连续录制不能跳过引擎帧。");
-                    Assert.That(Time.time - recordedFrom, Is.EqualTo(frame / (float)Fps).Within(.035f),
-                        "视频时长须与真实 1× 游戏时钟一致。");
-                    Assert.That(Time.timeScale, Is.EqualTo(1f), "实战只录原速，不含调速或暂停。");
+                    clock.Sample(frame);
                     Assert.IsFalse(battle.IsMatchOver, $"对局提前结束；保留原帧，不冒充完整一轮。当前 {beat}");
                     int age = frame - beatAt;
                     if (releasePending)
@@ -322,9 +326,15 @@ namespace CheckersBrawl.Tests
                         case Beat.ReadItem when age >= 40:
                             ConfirmPreview(input, chosen, false);
                             int stock = actor.Inventory.CountUses(item);
+                            var prior = new HashSet<WeaponProjectile>(battle.AllProjectiles);
                             PlayPointer(pointer, ui, input, PointAt, targetPx);
                             Assert.AreEqual(1, redThrows);
-                            Assert.That(battle.AllProjectiles.Any(p => p != null && p.WeaponId == item), Is.True);
+                            var released = battle.AllProjectiles.FirstOrDefault(p => p != null && p.WeaponId == item && !prior.Contains(p));
+                            Assert.NotNull(released, "须从实际新生弹体读取方向与初速。");
+                            var launch = (Vector3)ProjectileVelocity.GetValue(released);
+                            Assert.That(launch.magnitude, Is.EqualTo(reportedSpeed).Within(.001f));
+                            Mark("red_launch", FormattableString.Invariant(
+                                $"item={item} unit={actor.CrewId} screen={targetPx.x:R},{targetPx.y:R} candidate={Precise(chosen)} actual_aim={Precise(input.AimTarget)} predicted={Precise(input.AimImpactHit.SurfacePoint)} origin={Precise(released.transform.position)} speed={launch.magnitude:R} velocity={Precise(launch)} direction={Precise(launch.normalized)}"));
                             if (stock != int.MaxValue) Assert.That(actor.Inventory.CountUses(item), Is.EqualTo(stock - 1));
                             input.ReviewPointAimScreenPosition = null;
                             Step(Beat.Blue, $"已出手，任自然物理和蓝方推进，剩余={actor.Inventory.CountUses(item)}");
@@ -354,6 +364,7 @@ namespace CheckersBrawl.Tests
                 }
                 Assert.IsTrue(completed, $"36 游戏秒内未自然完成一轮：{beat}, blue={blueActions}, releases={shots}。");
                 if (remote) Assert.That(sinceClick, Is.GreaterThanOrEqualTo(0), "未取得自然飞行中的有效点击窗口。");
+                clock.Finish(frame);
                 Mark("complete", $"frames={frame + 1} blue_actions={blueActions} releases={shots} " +
                     $"remote_queued_frame={sinceClick} same_item_blast_frame={remoteBlast} " +
                     $"blast_after_queue_frames={(remoteBlast < 0 ? -1 : remoteBlast - sinceClick)} exits={exits} no_cuts_no_audio");
@@ -366,6 +377,119 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, Impact);
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, Health);
                 EventBus.Unsubscribe(BattleEvents.CrewDied, Exit);
+            }
+        }
+
+        // 画幅时间由 captureDeltaTime 决定；墙钟由 unscaledTime 另记，PNG 写盘慢不等于游戏慢放。
+        // 只认可真实 CameraDriver 持有的短顿帧；测试从不写 timeScale 或生产镜头的字段。
+        sealed class CaptureClock
+        {
+            const double VideoStep = 1.0 / Fps;
+            const double Tolerance = .0015;
+            static readonly Type Driver = typeof(BattleCameraDriver);
+            static readonly FieldInfo Active = Driver.GetField("_hitStopActive", Private);
+            static readonly FieldInfo Remaining = Driver.GetField("_hitStopRemaining", Private);
+            static readonly FieldInfo SavedScale = Driver.GetField("_hitStopSavedTimeScale", Private);
+            static readonly FieldInfo ConfigScale = Driver.GetField("hitStopTimeScale", Private);
+            static readonly FieldInfo ConfigDuration = Driver.GetField("hitStopDurationSeconds", Private);
+            readonly BattleCameraDriver _director;
+            readonly int _firstEngineFrame;
+            readonly Action<string, string> _report;
+            readonly double _startWall = Time.unscaledTimeAsDouble, _startGame = Time.timeAsDouble;
+            readonly float _scale, _duration;
+            double _lastWall, _lastGame, _windowWall;
+            float _lastRemaining;
+            int _blastFrame = -2, _windowBlast = -2, _windowFrame = -1, _windows, _slowSteps;
+            bool _lastHeld;
+
+            internal CaptureClock(BattleCameraDriver director, int firstEngineFrame, Action<string, string> report)
+            {
+                Assert.That(new[] { Active, Remaining, SavedScale, ConfigScale, ConfigDuration }, Has.All.Not.Null,
+                    "生产顿帧状态的字段有改动，需重核所有权，不能放行未知变速。");
+                _director = director;
+                _firstEngineFrame = firstEngineFrame;
+                _report = report;
+                _scale = CameraFeelRules.ClampHitStopTimeScale((float)ConfigScale.GetValue(director));
+                _duration = CameraFeelRules.ClampHitStopDuration((float)ConfigDuration.GetValue(director));
+            }
+
+            internal void ObserveBlast(int frame) => _blastFrame = frame;
+
+            internal void Sample(int frame)
+            {
+                Assert.That(Time.frameCount - _firstEngineFrame, Is.EqualTo(frame), "连续录制不能跳过引擎帧。");
+                Assert.That(Time.captureDeltaTime, Is.EqualTo(VideoStep).Within(1e-6), "实际捕获步长不再是 24 fps。");
+                Assert.IsFalse(BattleApi.IsPaused || BattleUiBridge.ConfirmDialogOpen || Time.timeScale <= 0f,
+                    "暂停/确认层不能计入连续实战。");
+                double real = Time.unscaledTimeAsDouble, game = Time.timeAsDouble;
+                bool held = (bool)Active.GetValue(_director);
+                float remaining = held ? (float)Remaining.GetValue(_director) : 0f;
+                if (held)
+                {
+                    Assert.IsTrue(_duration > 0f && _scale < 1f && CameraFeelRules.IsHitStopSafe(_duration, _scale));
+                    Assert.That(Time.timeScale, Is.EqualTo(_scale).Within(1e-6),
+                        "变速值与正式 BattleCameraDriver 的顿帧不符。");
+                    Assert.That((float)SavedScale.GetValue(_director), Is.EqualTo(1f).Within(1e-6),
+                        "不能以顿帧名义接受此前的外部变速。");
+                    Assert.That(remaining, Is.GreaterThan(0f).And.LessThanOrEqualTo(_duration + 1e-6));
+                    bool retriggered = _windowFrame >= 0 && _blastFrame > _windowBlast &&
+                        remaining >= _lastRemaining;
+                    if (retriggered) CloseWindow(frame, real);
+                    if (_windowFrame < 0)
+                    {
+                        Assert.That(_blastFrame, Is.InRange(frame - 1, frame), "没有真实爆点事件的慢速不算命中顿帧。");
+                        _windowFrame = frame;
+                        _windowBlast = _blastFrame;
+                        _windowWall = real;
+                        _windows++;
+                        _report("hitstop_begin", FormattableString.Invariant(
+                            $"frame={frame} impact_frame={_blastFrame} unscaled_since_start={real - _startWall:F6} scale={_scale:F3} configured_s={_duration:F3}"));
+                    }
+                    else
+                    {
+                        Assert.That(remaining, Is.LessThan(_lastRemaining), "顿帧未按实际墙钟减时。");
+                    }
+                }
+                else
+                {
+                    Assert.That(Time.timeScale, Is.EqualTo(1f).Within(1e-6), "检测到非生产命中顿帧的外部变速。");
+                    if (_windowFrame >= 0) CloseWindow(frame, real);
+                }
+
+                if (frame > 0)
+                {
+                    double realStep = real - _lastWall;
+                    Assert.That(realStep, Is.GreaterThan(0d), "非缩放墙钟没有连续推进。");
+                    Assert.That(realStep, Is.EqualTo(Time.unscaledDeltaTime).Within(Tolerance),
+                        "墙钟增量与当前引擎的非缩放帧间隔不一致。");
+                    double gameStep = game - _lastGame;
+                    // FixedUpdate 可先开顿帧，LateUpdate 可在两次记录间恢复，故边界容许前/当前属生产的命中帧。
+                    if (Math.Abs(gameStep - VideoStep) > Tolerance)
+                    {
+                        Assert.IsTrue(held || _lastHeld, $"1× 帧的游戏时钟不符：{gameStep:F6} 秒。");
+                        Assert.That(gameStep, Is.EqualTo(VideoStep * _scale).Within(Tolerance),
+                            "非 1× 游戏步不是正式顿帧指定的缩放步。");
+                        _slowSteps++;
+                    }
+                }
+                _lastWall = real;
+                _lastGame = game;
+                _lastHeld = held;
+                _lastRemaining = remaining;
+            }
+
+            void CloseWindow(int frame, double real)
+            {
+                _report("hitstop_end", FormattableString.Invariant(
+                    $"start_frame={_windowFrame} end_frame={frame} scale={_scale:F3} unscaled_since_start={real - _startWall:F6} observed_wall_s={real - _windowWall:F6}"));
+                _windowFrame = -1;
+            }
+
+            internal void Finish(int lastFrame)
+            {
+                Assert.That(_windowFrame, Is.EqualTo(-1), "末帧前真实顿帧没有恢复到 1×。");
+                _report("clock_complete", FormattableString.Invariant(
+                    $"last_frame={lastFrame} unscaled_wall_s={_lastWall - _startWall:F6} scaled_game_s={_lastGame - _startGame:F6} video_s={(lastFrame + 1) * VideoStep:F6} hitstop_segments={_windows} scaled_ticks={_slowSteps}"));
             }
         }
 
@@ -536,6 +660,7 @@ namespace CheckersBrawl.Tests
 
         static string Pixel(Vector2 p) => FormattableString.Invariant($"{p.x:F1},{p.y:F1}");
         static string Point(Vector3 p) => FormattableString.Invariant($"{p.x:F2},{p.y:F2},{p.z:F2}");
+        static string Precise(Vector3 p) => FormattableString.Invariant($"{p.x:R},{p.y:R},{p.z:R}");
     }
 
     // 只替代 UGUI 采样所需的位置，使模块与战斗点击使用同一个离屏坐标。
