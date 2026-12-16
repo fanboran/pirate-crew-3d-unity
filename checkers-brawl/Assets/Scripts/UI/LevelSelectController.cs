@@ -31,6 +31,7 @@ namespace CheckersBrawl.UI
         readonly List<FormationPiece> _formation = new List<FormationPiece>();
         int _selectedSlot = -1;
         AttachmentId? _chosenLoot;
+        PieceState _replaceTarget;
         RoguelikeRunState _draft;
 
         [Header("引用（场景内直连）")]
@@ -316,6 +317,11 @@ namespace CheckersBrawl.UI
         /// <summary>重建选关列表。</summary>
         public void Refresh()
         {
+            if (!RoguelikeRunApi.HasPlayerRun || !RoguelikeRunApi.Run.HasPendingLoot)
+            {
+                _chosenLoot = null;
+                _replaceTarget = null;
+            }
             RefreshHeader();
             RebuildLevelList();
         }
@@ -346,7 +352,8 @@ namespace CheckersBrawl.UI
                 rect.sizeDelta = new Vector2(36f, 50f);
                 var item = rect.gameObject.AddComponent<FormationPiece>();
                 item.Bind(i, run.PieceCount, piece.Attachments, ready,
-                    ready || run.HasPendingLoot ? (System.Action<int>)ChoosePiece : null, SwapPieces);
+                    ready || (run.HasPendingLoot && _replaceTarget == null) ? (System.Action<int>)ChoosePiece : null, SwapPieces);
+                item.Select(piece == _replaceTarget);
                 _formation.Add(item);
                 var number = RuntimeUiBuilder.CreateText("Number", rect, piece.Id.ToString(), UiSkin.Font.Body,
                     TextAlignmentOptions.Center, UiSkin.TeamRedText, bodyFont);
@@ -364,11 +371,23 @@ namespace CheckersBrawl.UI
             if (InputBlocked) return;
             if (RoguelikeRunApi.HasPlayerRun && RoguelikeRunApi.Run.HasPendingLoot)
             {
-                if (!_chosenLoot.HasValue) return;
-                if (RoguelikeRunApi.TryClaimAttachment(RoguelikeRunApi.Run.Pieces[slot].Id, _chosenLoot.Value))
+                if (!_chosenLoot.HasValue || _replaceTarget != null) return;
+                var piece = RoguelikeRunApi.Run.Pieces[slot];
+                var item = _chosenLoot.Value;
+                if (RoguelikeRunApi.TryClaimAttachment(piece.Id, item))
                     Refresh();
+                else if (item == AttachmentId.SpringBoots && piece.HasAttachment(item))
+                {
+                    if (chapterNameText != null) chapterNameText.text = "已有弹簧靴，请换一名棋子";
+                }
+                else if (piece.Attachments.Count == RoguelikeRules.MaxAttachmentsPerPiece
+                    && CountItem(piece, item) < piece.Attachments.Count)
+                {
+                    _replaceTarget = piece;
+                    Refresh();
+                }
                 else if (chapterNameText != null)
-                    chapterNameText.text = "已满或已有弹簧靴，请换一名棋子";
+                    chapterNameText.text = "没有可替换的物件，请换一名棋子";
                 return;
             }
             if (_selectedSlot < 0 || _selectedSlot == slot)
@@ -405,13 +424,19 @@ namespace CheckersBrawl.UI
 
             int index = 0;
             AddRunRows(ref index);
+            if (_replaceTarget == null)
+                AddFreeBattleRows(ref index);
+            if (_layout != null)
+                _layout.SetListRows(index);
+        }
+
+        void AddFreeBattleRows(ref int index)
+        {
             foreach (var entry in BuildLevelList())
             {
                 int number = entry.LevelNumber;
                 AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button));
             }
-            if (_layout != null)
-                _layout.SetListRows(index);
         }
 
         void AddRow(int index, string label, System.Action<Button> action, string controlName = null)
@@ -430,11 +455,56 @@ namespace CheckersBrawl.UI
             RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
         }
 
+        void CancelReplacement()
+        {
+            _replaceTarget = null;
+            Refresh();
+        }
+
+        void AddReplacementRows(ref int index, PieceState piece, AttachmentId reward)
+        {
+            if (chapterNameText != null)
+                chapterNameText.text = $"棋子 {piece.Id} 已满    装备{RoguelikeCatalog.GetAttachment(reward).DisplayName}";
+            if (listTitleText != null) listTitleText.text = "选择要丢弃的一件物品";
+            var shown = new HashSet<AttachmentId>();
+            foreach (var old in piece.Attachments)
+            {
+                if (old == reward || !shown.Add(old)) continue;
+                var definition = RoguelikeCatalog.GetAttachment(old);
+                string loss = old switch
+                {
+                    AttachmentId.ArmorShell => CountItem(piece, old) > 1
+                        ? $"生命 -{definition.MaxHealthBonus}" : $"生命 -{definition.MaxHealthBonus}    恢复正常击退",
+                    AttachmentId.SpringBoots => "失去第二次跳跃",
+                    AttachmentId.FirstAidKit => "少一次免费复活",
+                    _ => definition.Description
+                };
+                AddRow(index++, $"丢弃{definition.DisplayName}    {loss}", button =>
+                {
+                    if (InputBlocked || _replaceTarget != piece || _chosenLoot != reward) return;
+                    Choose(button, RoguelikeRunApi.TryClaimAttachment(piece.Id, reward, old));
+                }, "Replace" + old);
+            }
+            AddRow(index++, "取消替换", _ => CancelReplacement(), "CancelReplacement");
+        }
+
+        static int CountItem(PieceState piece, AttachmentId item)
+        {
+            int total = 0;
+            foreach (var current in piece.Attachments)
+                if (current == item) total++;
+            return total;
+        }
+
         void AddRunRows(ref int index)
         {
             var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
             bool fresh = run == null || run.RunComplete;
-            if (fresh || !run.HasPendingLoot) _chosenLoot = null;
+            if (_replaceTarget != null && _chosenLoot.HasValue)
+            {
+                AddReplacementRows(ref index, _replaceTarget, _chosenLoot.Value);
+                return;
+            }
             if (chapterNameText != null)
                 chapterNameText.text = fresh ? "点选或拖动棋子换位" : run.HasPendingLoot ? (_chosenLoot.HasValue
                     ? $"点选棋子装备{RoguelikeCatalog.GetAttachment(_chosenLoot.Value).DisplayName}" : "先选战利品，再点选棋子") :
@@ -582,6 +652,11 @@ namespace CheckersBrawl.UI
 
         void OnBackClicked()
         {
+            if (_replaceTarget != null)
+            {
+                CancelReplacement();
+                return;
+            }
             RuntimeUiBuilder.ButtonFeedback(backButton, true, _motion);
             EventBus.Publish(SceneEvents.GoBack);
         }

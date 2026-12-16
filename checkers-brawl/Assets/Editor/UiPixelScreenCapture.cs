@@ -410,7 +410,7 @@ namespace CheckersBrawl.EditorTools
         {
             if (t == null) return;
             var ped = new UnityEngine.EventSystems.PointerEventData(
-                UnityEngine.EventSystems.EventSystem.current);
+                UnityEngine.EventSystems.EventSystem.current) { eligibleForClick = true };
             UnityEngine.EventSystems.ExecuteEvents.Execute(
                 t.gameObject, ped, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
         }
@@ -522,12 +522,23 @@ namespace CheckersBrawl.EditorTools
                     {
                         var run = RoguelikeRunApi.StartNewRun(7);
                         run.TryAttachItem(run.Pieces[0].Id, AttachmentId.FirstAidKit);
+                        bool replace = Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_REPLACE") == "1";
+                        if (replace)
+                        {
+                            run.TryAttachItem(run.Pieces[0].Id, AttachmentId.ArmorShell);
+                            run.TryAttachItem(run.Pieces[0].Id, AttachmentId.SpringBoots);
+                        }
                         run.TryAttachItem(run.Pieces[1].Id, AttachmentId.ArmorShell);
                         run.TryAttachItem(run.Pieces[2].Id, AttachmentId.SpringBoots);
                         RoguelikeRunApi.RequestBattle(1);
                         var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
                         RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]);
                         UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>().Refresh();
+                        if (replace)
+                        {
+                            ClickTransform(GameObject.Find("LootFirstAidKit").transform);
+                            ClickTransform(GameObject.Find("Piece" + run.Pieces[0].Id).transform);
+                        }
                     }
                     string overlayName = SessionState.GetString(OverlayKey, "");
                     // 像素比例走查（真用户路径）：第 60 帧起每帧点一枚真按钮，走完才轮到下面的截图帧。

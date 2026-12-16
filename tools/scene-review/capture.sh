@@ -52,6 +52,7 @@ set -u
 usage() {
   cat <<'EOF'
 用法:
+  bash tools/scene-review/capture.sh --loot-replace       # 满槽替换
   bash tools/scene-review/capture.sh --loot               # 战后分配
   bash tools/scene-review/capture.sh --level-select       # 选关入口 → temp/scene-review/level-select/LevelSelect.png
   bash tools/scene-review/capture.sh                      # 基准图 → temp/scene-review/canonical/battle.png
@@ -70,9 +71,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PROJ="${PC3D_PROJ:-$ROOT/checkers-brawl}"
 UNITY="${PC3D_UNITY:-F:/Unity/2022.3.62f1/Editor/Unity.exe}"
 
-if [ "$#" -eq 1 ] && { [ "$1" = "--level-select" ] || [ "$1" = "--loot" ]; }; then
+if [ "$#" -eq 1 ] && { [ "$1" = "--level-select" ] || [ "$1" = "--loot" ] || [ "$1" = "--loot-replace" ]; }; then
   NAME="level-select"
   if [ "$1" = "--loot" ]; then NAME="loot-select"; export PC3D_UI_CAPTURE_LOOT=1; fi
+  if [ "$1" = "--loot-replace" ]; then NAME="loot-replace"; export PC3D_UI_CAPTURE_LOOT=1 PC3D_UI_CAPTURE_REPLACE=1; fi
   OUT="temp/scene-review/$NAME"
   LOG="$TEMP/pc3d-capture-level-select.log"
   MODE="选关"
