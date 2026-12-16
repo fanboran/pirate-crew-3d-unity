@@ -475,12 +475,6 @@ namespace CheckersBrawl.EditorTools
                     list.Refresh();
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
-                foreach (var pawn in UnityEngine.Object.FindObjectsOfType<CheckersBrawl.UI.FormationPiece>())
-                {
-                    var renderer = pawn.canvasRenderer;
-                    Debug.Log($"[Formation] {pawn.name} vertices={pawn.VertexCount} culled={renderer.cull} " +
-                        $"color={renderer.GetColor()} pos={camera.WorldToScreenPoint(pawn.transform.position)}");
-                }
                 RenderTexture.active = target;
                 frame.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 frame.Apply();

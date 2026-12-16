@@ -18,13 +18,12 @@ namespace CheckersBrawl.UI
             base.Awake();
         }
 
-        public int VertexCount { get; private set; }
         public const int Step = 48;
         static readonly MeshData Body = CrewMeshFactory.Frustum(CrewMeshLibrary.BodyTopRadius,
             CrewMeshLibrary.BodyBottomRadius, CrewMeshLibrary.BodyHeight, CrewMeshLibrary.BodySides);
         static readonly MeshData Head = CrewMeshFactory.LowPolySphere(CrewMeshLibrary.HeadSphereRadius,
             CrewMeshLibrary.HeadSegments, CrewMeshLibrary.HeadRings);
-        static readonly Quaternion View = Quaternion.Euler(-22f, 24f, 0f);
+        static readonly Quaternion View = Quaternion.AngleAxis(-26f, Vector3.right) * Quaternion.AngleAxis(24f, Vector3.up);
         static readonly Vector3 Light = new Vector3(-0.55f, 0.68f, -0.48f).normalized;
         static readonly Color32 Mint = new Color32(111, 237, 191, 255);
         static readonly Color32 Amber = new Color32(255, 209, 104, 255);
@@ -108,7 +107,6 @@ namespace CheckersBrawl.UI
             float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
             DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
             DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
-            VertexCount = vh.currentVertCount;
             for (int i = 0; i < _kits; i++)
             {
                 float x = 8 + i * 6;
