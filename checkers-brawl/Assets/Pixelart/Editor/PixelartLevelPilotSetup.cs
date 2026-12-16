@@ -93,6 +93,8 @@ namespace CheckersBrawl.EditorTools
         static bool BuildOne(PixelartLevelScene.View view)
         {
             int level = view.LevelNumber;
+            if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartInkPass)
+                return InkPassBaker.BuildScene();
             if (level == SceneKits.SunfallBaker.Number) return SceneKits.SunfallBaker.BuildScene();
             if (level == PolarOrreryBaker.Number)
             {

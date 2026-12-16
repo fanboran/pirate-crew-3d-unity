@@ -75,6 +75,9 @@ namespace CheckersBrawl.Core
         /// <summary>零号交换机：直接进入战斗的独立关卡场景。</summary>
         public const string PixelartSwitchyard = "PixelartSwitchyard";
 
+        /// <summary>千嶂飞练：可直接进入战斗的独立关卡场景。</summary>
+        public const string PixelartInkPass = "PixelartInkPass";
+
         /// <summary>机械标准件示范场景。</summary>
         public const string PixelartMechDemo = "PixelartMechDemo";
 

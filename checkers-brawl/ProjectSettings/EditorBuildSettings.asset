@@ -74,4 +74,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartSwitchyard.unity
     guid: c85e26cc3796c0f40ac1b633d48283bd
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartInkPass.unity
+    guid: 7dda8147ff0eba048bedf4bf0786c939
   m_configObjects: {}
