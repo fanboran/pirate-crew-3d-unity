@@ -39,6 +39,14 @@ namespace CheckersBrawl.Rendering.PostLine
         public static readonly int PropsId = RenderGlobals.OutlinePropsId;
         public static readonly int RimId = RenderGlobals.OutlineRimId;
 
+        // 材质显式声明本通道才发状态。普通材质不写表、不启 shader 变体。
+        static readonly int StyleSpec = Shader.PropertyToID("_OutlineStyle");
+        static readonly int StylePrimary = Shader.PropertyToID("_OutlineStyleA");
+        static readonly int StyleSecondary = Shader.PropertyToID("_OutlineStyleB");
+        static readonly int StyleLut = Shader.PropertyToID("_PostLineStyles");
+        const int StyleWidth = 256; // index = existing object ID, 255 never allocated
+        public static bool HasStyles { get; private set; }
+
         /// <summary>「背景」的固定编号（清屏后解出来的值；不占空闲栈）。</summary>
         public const int BackgroundId = 127;
 
@@ -112,6 +120,10 @@ namespace CheckersBrawl.Rendering.PostLine
         /// <summary>边缘光色表（同上；材质色按线性存——屏后加法混色在线性域）。</summary>
         static readonly Vector4[] s_Rim = new Vector4[Capacity];
 
+        // 按需分配。普通关卡从启动至结束都未进入实验场时不占这套缓冲。
+        static Texture2D s_StyleTexture;
+        static Color[] s_StylePixels;
+
         /// <summary>复用的属性块（先 GetPropertyBlock 再 SetFloat，保留别人的属性）。</summary>
         static readonly MaterialPropertyBlock s_Block = new MaterialPropertyBlock();
 
@@ -166,6 +178,9 @@ namespace CheckersBrawl.Rendering.PostLine
                 s_Rim[i] = Vector4.zero;
             }
 
+            HasStyles = false;
+            if (s_StylePixels != null)
+                System.Array.Clear(s_StylePixels, 0, StyleWidth);
             int overflow = 0;
             string overflowSample = "";
 
@@ -240,6 +255,20 @@ namespace CheckersBrawl.Rendering.PostLine
                 if (!noOutline && primary.HasProperty(RenderGlobals.MaterialProps.RimLightColor))
                     s_Rim[id] = primary.GetColor(RenderGlobals.MaterialProps.RimLightColor).linear;
 
+                if (!noOutline && !isUnderwaterOutlined && primary.HasProperty(StyleSpec))
+                {
+                    Vector4 spec = primary.GetVector(StyleSpec);
+                    if (spec.x > 0.5f && spec.y > 0f)
+                    {
+                        // A point LUT keeps three large dynamic arrays out of the fullscreen shader.
+                        s_StylePixels ??= new Color[StyleWidth * 3];
+                        s_StylePixels[id] = new Color(spec.x, spec.y, spec.z, spec.w);
+                        s_StylePixels[StyleWidth + id] = primary.GetColor(StylePrimary).linear;
+                        s_StylePixels[StyleWidth * 2 + id] = primary.GetColor(StyleSecondary).linear;
+                        HasStyles = true;
+                    }
+                }
+
                 // 下发编号：沿用渲染器已有 property block，编号没变不重发。
                 // 下发的是码点（编号 − 127），shader 的 DepthNormals 通道做 / 127 写进 alpha。
                 int rendererId = renderer.GetInstanceID();
@@ -266,6 +295,22 @@ namespace CheckersBrawl.Rendering.PostLine
 
             Shader.SetGlobalVectorArray(PropsId, s_Props);
             Shader.SetGlobalVectorArray(RimId, s_Rim);
+            if (HasStyles)
+            {
+                if (s_StyleTexture == null)
+                {
+                    s_StyleTexture = new Texture2D(StyleWidth, 3, TextureFormat.RGBAFloat, false, true)
+                    {
+                        name = "PostLine Style Lookup",
+                        hideFlags = HideFlags.HideAndDontSave,
+                        filterMode = FilterMode.Point,
+                        wrapMode = TextureWrapMode.Clamp
+                    };
+                }
+                s_StyleTexture.SetPixelData(s_StylePixels, 0);
+                s_StyleTexture.Apply(false, false);
+                Shader.SetGlobalTexture(StyleLut, s_StyleTexture);
+            }
 
             if (!s_Logged)
             {

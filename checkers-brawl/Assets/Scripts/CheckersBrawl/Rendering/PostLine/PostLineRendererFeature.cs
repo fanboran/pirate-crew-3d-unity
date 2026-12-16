@@ -162,6 +162,8 @@ namespace CheckersBrawl.Rendering.PostLine
             readonly Material m_Downsample;
             readonly Material m_Outline;
             readonly Material m_Composite;
+            Material m_StyledComposite;
+            bool m_TriedStyledComposite;
             readonly Material m_Upscale;
 
             // 三张画布 RT（规格 §2.0 的 _LowResColor / _LowResOutline / _LowResComposite）。
@@ -449,9 +451,10 @@ namespace CheckersBrawl.Rendering.PostLine
 
                     // ---- Pass3 Composite（规格 §2.3）。必须在 Pass2 之后同一 Execute 内录制
                     // （§2.0 ⚠ 的 URP14 等价约束——结构性满足）。
-                    if (m_Composite != null)
+                    Material composite = CompositeMaterial();
+                    if (composite != null)
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResComposite, m_Composite, 0);
+                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResComposite, composite, 0);
                     }
                     else
                     {
@@ -479,9 +482,29 @@ namespace CheckersBrawl.Rendering.PostLine
                 CommandBufferPool.Release(cmd);
             }
 
+            Material CompositeMaterial()
+            {
+                if (!OutlineIdRegistry.HasStyles)
+                    return m_Composite;
+                if (!m_TriedStyledComposite)
+                {
+                    m_TriedStyledComposite = true;
+                    var shader = PixelartShaders.Load("Hidden/CheckersBrawl/PostLineStyledComposite");
+                    if (shader != null && shader.isSupported)
+                        m_StyledComposite = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                }
+                if (m_StyledComposite == null)
+                    return m_Composite;
+                m_StyledComposite.SetFloat(RenderGlobals.ZDeltaCutoffId, m_Settings.zDeltaCutoff);
+                m_StyledComposite.SetFloat(RenderGlobals.AngleZCutoffId, m_Settings.angleZCutoff);
+                m_StyledComposite.SetFloat(RenderGlobals.AngleZScaleId, m_Settings.angleZScale);
+                return m_StyledComposite;
+            }
+
             /// <summary>画布 RT 释放（feature Dispose 调；RTHandle 自管生命周期）。</summary>
             public void CleanupRenderTargets()
             {
+                if (m_StyledComposite != null) { CoreUtils.Destroy(m_StyledComposite); m_StyledComposite = null; }
                 if (m_LowResColor != null) { m_LowResColor.Release(); m_LowResColor = null; }
                 if (m_LowResOutline != null) { m_LowResOutline.Release(); m_LowResOutline = null; }
                 if (m_LowResComposite != null) { m_LowResComposite.Release(); m_LowResComposite = null; }

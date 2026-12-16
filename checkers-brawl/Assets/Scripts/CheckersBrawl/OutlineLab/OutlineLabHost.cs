@@ -1,0 +1,345 @@
+using System.Collections.Generic;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Debugging;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Rendering.PostLine;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace CheckersBrawl.OutlineLab
+{
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(200)]
+    public sealed partial class OutlineLabHost : MonoBehaviour
+    {
+        public const string SampleShaderName="CheckersBrawl/OutlineLabSpecimen";
+        const string MarkShaderName="CheckersBrawl/OutlineLabMark";
+        public const float HomeYaw=135f;
+        [SerializeField] Camera mainCamera;
+        [SerializeField] DebugOrbitCamera orbit;
+        [SerializeField] Light keyLight;
+        [SerializeField] GameObject specimenPrefab;
+        readonly List<Object> _owned=new List<Object>();
+        readonly List<Sample> _samples=new List<Sample>();
+        readonly List<Transform> _captions=new List<Transform>();
+        readonly List<GameObject> _overlays=new List<GameObject>();
+        readonly GameObject[] _pages=new GameObject[3];
+
+        static readonly int ClockId=Shader.PropertyToID("_PostLineStyleTime");
+        static readonly int StyleId=Shader.PropertyToID("_OutlineStyle");
+        static readonly int StyleA=Shader.PropertyToID("_OutlineStyleA");
+        static readonly int StyleB=Shader.PropertyToID("_OutlineStyleB");
+        static readonly int BaseId=Shader.PropertyToID("_BaseColor");
+        static readonly int TintId=Shader.PropertyToID("_TintColor");
+        static readonly int FinishId=Shader.PropertyToID("_Finish");
+        static readonly int LowId=Shader.PropertyToID("_LowChroma");
+        static readonly int RimId=Shader.PropertyToID("_RimLightColor");
+
+        Shader _specShader, _markShader;
+        Mesh _specimen;
+        Sample _probe, _stateProbe, _finishProbe;
+        Transform _shutter;
+        OutlineLabCaption _probeLegend, _stateLegend, _finishLegend;
+        Material _shell, _plinth, _ink, _softInk;
+        Font _font;
+        float _clock;
+        bool _ready, _low, _running=true, _hud=true, _layers=true, _obstruct, _returnToOrbit, _bypass;
+        int _page, _probeMode, _probeFinish, _stateMode, _finishView, _lightView;
+
+        public Camera MainCamera=>mainCamera;
+        public bool Ready=>_ready;
+        public int Page=>_page;
+        public bool ExternalClock{get;set;}
+        public int SpecimenCount=>_samples.Count;
+
+        public void Bind(Camera camera, DebugOrbitCamera orbitCamera, Light light, GameObject prefab)
+        {
+            mainCamera=camera;
+            orbit=orbitCamera;
+            keyLight=light;
+            specimenPrefab=prefab;
+        }
+
+        void Start()
+        {
+            _specShader=PixelartShaders.Load(SampleShaderName);
+            _markShader=PixelartShaders.Load(MarkShaderName);
+            if (_specShader==null || _markShader==null || mainCamera==null || orbit==null || keyLight==null)
+                throw new System.InvalidOperationException("Outline Lab: camera, light or shader not bound.");
+            OutlineIdRegistry.RegisterExtraShader(SampleShaderName);
+            _specimen=Own(OutlineLabMesh.Specimen());
+            _shell=FinishMaterial("Graphite stage", C(48,57,73));
+            _plinth=FinishMaterial("Blue slate base", C(70,85,99));
+            _ink=MarkMaterial(C(155,175,189,.8f));
+            _softInk=MarkMaterial(C(119,146,160,.52f));
+            BuildAtlas();
+            BuildFinishBench();
+            BuildStateBench();
+            Select(0);
+            _ready=true;
+        }
+
+        void OnDestroy()
+        {
+            foreach(var thing in _owned) if (thing!=null) Destroy(thing);
+            if (_font!=null) Destroy(_font);
+            Shader.SetGlobalFloat(ClockId,0);
+            OutlineIdRegistry.Invalidate();
+        }
+
+        void Update()
+        {
+            if (!_ready || ExternalClock) return;
+            if (_running) _clock+=Time.unscaledDeltaTime;
+            if (Input.GetKeyDown(KeyCode.Alpha1)) Select(0);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) Select(1);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) Select(2);
+            if (Input.GetKeyDown(KeyCode.Tab)) Select((_page+1)%3);
+            if (Input.GetKeyDown(KeyCode.C)) SetLow(!_low);
+            if (Input.GetKeyDown(KeyCode.B)) SetBypass(!_bypass);
+            if (Input.GetKeyDown(KeyCode.V)) SetOverlays(!_layers);
+            if (Input.GetKeyDown(KeyCode.F1)) _hud=!_hud;
+            if (Input.GetKeyDown(KeyCode.P)) _running=!_running;
+            if (Input.GetKeyDown(KeyCode.O) && _page==2) SetObstruction(!_obstruct);
+            if (Input.GetKeyDown(KeyCode.M))
+            {
+                if (_page==0) SetProbe(_probeMode,(_probeFinish+1)%4);
+                if (_page==1)
+                {
+                    _lightView=(_lightView+1)%3;
+                    SetLightAngle(32f+_lightView*62f);
+                }
+            }
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                if (_page==2) SetStateSelection((_stateMode+1)%6);
+                else if (_page==1) SetFinishView((_finishView+1)%4);
+                else SetProbe((_probeMode+1)%7,_probeFinish);
+            }
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                _clock=0;
+                SetLow(false);
+                SetBypass(false);
+                SetOverlays(true);
+                SetObstruction(false);
+                SetProbe(0,0);
+                SetStateSelection(0);
+                SetFinishView(0);
+                _lightView=0;
+                SetLightAngle(32f);
+                PixelartZoom.Reset();
+                SetView(HomeYaw);
+            }
+            if (Input.GetKeyDown(KeyCode.F))
+            {
+                _returnToOrbit=!_returnToOrbit;
+                SetView(_returnToOrbit ? HomeYaw+30f : HomeYaw);
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!_ready) return;
+            SetClock(_clock);
+        }
+
+        public void Select(int page)
+        {
+            _page=Mathf.Clamp(page,0,_pages.Length-1);
+            for(var i=0;i<_pages.Length;++i)
+                if (_pages[i]!=null) _pages[i].SetActive(i==_page);
+            _returnToOrbit=false;
+            SetView(HomeYaw);
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetView(float yaw)
+        {
+            orbit.Configure(new Vector3(0f,.63f,.32f),yaw,30f,54f);
+            UpdateCaptions();
+        }
+
+        public void SetClock(float time)
+        {
+            _clock=time;
+            Shader.SetGlobalFloat(ClockId,time);
+            UpdateCaptions();
+        }
+
+        void UpdateCaptions()
+        {
+            foreach(var t in _captions)
+                if (t.gameObject.activeInHierarchy) t.rotation=mainCamera.transform.rotation;
+        }
+
+        public void SetProbe(int mode,int finish)
+        {
+            _probeMode=Mathf.Clamp(mode,0,6);
+            _probeFinish=Mathf.Clamp(finish,0,3);
+            if (_probe==null) return;
+            _probe.Mode=_probeMode;
+            _probe.Finish=_probeFinish;
+            Apply(_probe);
+            if (_probeLegend!=null)
+                _probeLegend.Text="A/B   "+ModeLabels[_probeMode]+"  /  "+FinishLabels[_probeFinish];
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetFinishView(int view)
+        {
+            _finishView=Mathf.Clamp(view,0,3);
+            if (_finishProbe==null) return;
+            _finishProbe.Finish=_finishView==1 || _finishView==3 ? 0 : 3;
+            _finishProbe.Mode=_finishView==2 || _finishView==3 ? 0 : 3;
+            Apply(_finishProbe);
+            if (_finishLegend!=null)
+                _finishLegend.Text=new[]{"EDGE + SKIN","EDGE ONLY","SKIN ONLY","NEITHER"}[_finishView];
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetTestCaption(bool visible)
+        {
+            if (_probeLegend!=null) _probeLegend.gameObject.SetActive(visible);
+        }
+
+        public void SetBypass(bool value)
+        {
+            _bypass=value;
+            foreach(var s in _samples) Apply(s);
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetLow(bool value)
+        {
+            _low=value;
+            foreach(var s in _samples) Apply(s);
+            ApplyMarkers();
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetOverlays(bool value)
+        {
+            _layers=value;
+            foreach(var go in _overlays) go.SetActive(value);
+        }
+
+        public void SetObstruction(bool value)
+        {
+            _obstruct=value;
+            if (_shutter!=null) _shutter.gameObject.SetActive(value);
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void MoveShutter(float x)
+        {
+            if (_shutter!=null)
+            {
+                Vector3 p=_shutter.localPosition;
+                p.x=x;
+                _shutter.localPosition=p;
+            }
+        }
+
+        public void SetStateSelection(int index)
+        {
+            _stateMode=Mathf.Clamp(index,0,5);
+            if (_stateProbe==null) return;
+            ApplyStateProbe();
+            OutlineIdRegistry.Invalidate();
+        }
+
+        public void SetLightAngle(float yaw)
+        {
+            keyLight.transform.rotation=Quaternion.Euler(53f,yaw,0);
+            var rig=mainCamera.GetComponent<PixelartCameraRig>();
+            if (rig!=null) rig.PushLightGlobals();
+        }
+
+        void OnGUI()
+        {
+            if (!_ready || !_hud || ExternalClock) return;
+            if (_font==null) _font=Font.CreateDynamicFontFromOSFont(
+                new[]{"Microsoft YaHei","Noto Sans CJK SC","Arial"},17);
+            var name = new[] {"稀有度与流动描边","材质 / 表皮与轮廓分离","场景状态与遮挡"};
+            float scale=Mathf.Max(.65f,Mathf.Min(Screen.width/1440f,1.2f));
+            var style=new GUIStyle(GUI.skin.label)
+            {
+                font=_font,fontSize=17,alignment=TextAnchor.MiddleLeft,
+                normal={textColor=new Color(.91f,.95f,1f)}
+            };
+            Matrix4x4 old=GUI.matrix;
+            Color oldColor=GUI.color;
+            GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
+            GUI.color=new Color(.07f,.10f,.15f,.91f);
+            GUI.DrawTexture(new Rect(22,19,930,63),Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            GUI.Label(new Rect(37,22,905,25),"样本实验室  /  "+name[_page]+"     [1–3 / Tab] 换页    [右拖 / 滚轮] 检视",style);
+            string action=_page==2 ? "空格 改状态 · O 遮挡 · V 指示层" :
+                _page==1 ? "空格 换右侧对照 · M 转主光" : "空格 换 A/B 描边 · M 换表皮";
+            GUI.Label(new Rect(37,48,905,24),action+"     B 原描边   C 低色   P 暂停   F 侧视   R 复位" ,style);
+            GUI.matrix=old;
+            GUI.color=oldColor;
+        }
+
+        static Color C(int r,int g,int b,float a=1)=>new Color(r/255f,g/255f,b/255f,a);
+        T Own<T>(T thing) where T:Object
+        {
+            _owned.Add(thing);
+            return thing;
+        }
+
+        Material FinishMaterial(string name, Color color)
+        {
+            var m=Own(new Material(_specShader){name=name,hideFlags=HideFlags.DontSave});
+            m.SetColor(BaseId,color);
+            m.SetFloat("_Stamped",0);
+            return m;
+        }
+
+        Material MarkMaterial(Color color)
+        {
+            var m=Own(new Material(_markShader){hideFlags=HideFlags.DontSave});
+            m.SetColor(BaseId,color);
+            return m;
+        }
+
+        MeshRenderer MeshObject(Transform parent,string name,Vector3 p,Mesh mesh,Material material)
+        {
+            var go=new GameObject(name);
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition=p;
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial=material;
+            if (material.shader==_markShader)
+            {
+                renderer.shadowCastingMode=ShadowCastingMode.Off;
+                renderer.receiveShadows=false;
+            }
+            return renderer;
+        }
+
+        GameObject Section(int id,string name)
+        {
+            var go=new GameObject(name);
+            go.transform.SetParent(transform,false);
+            _pages[id]=go;
+            return go;
+        }
+
+        MeshRenderer Plate(Transform parent,string name,float x,float y,float z,float w,float d,float h,Material m)
+            => MeshObject(parent,name,new Vector3(x,y,z),Own(OutlineLabMesh.Plate(w,d,h)),m);
+
+        OutlineLabCaption Caption(Transform parent,string value,float x,float y,float z,float size,Color color)
+        {
+            var go=new GameObject("Caption "+value);
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition=new Vector3(x,y,z);
+            var t=go.AddComponent<OutlineLabCaption>();
+            t.Bind(MarkMaterial(color),size,value);
+            _captions.Add(go.transform);
+            return t;
+        }
+    }
+}

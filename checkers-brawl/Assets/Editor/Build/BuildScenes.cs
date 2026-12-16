@@ -92,6 +92,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         static readonly string[] _editorOnlyDeclaredSceneNames =
         {
             SceneNames.PosterStudio,   // 海报流水线的摄影棚，出图工具而非可玩实验场
+            SceneNames.OutlineLab,     // 从编辑器打开验收，不进入发行包或关卡清单
         };
 
         /// <summary>仅开发场景集 = <see cref="_editorOnlyDeclaredSceneNames"/>（发行包不含；Build Settings 的期望内容 = 发行集 + 本集）。</summary>
