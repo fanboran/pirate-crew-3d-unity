@@ -353,6 +353,7 @@ namespace CheckersBrawl.Battle
             // 暂停中：P 之外冻结一切玩法输入（Esc 由 EscapeRouter 在暂停层解析为恢复）。
             if (BattlePause.IsPaused || WaitingForReceipt)
             {
+                ClearParasolInput();
                 SetHoverTarget(null);
                 return;
             }
@@ -372,8 +373,8 @@ namespace CheckersBrawl.Battle
                     HandleOperation();
                     break;
                 case InteractionState.Executing:
-                    if (_intent.PrimaryPressed && !_intent.PausePressed)
-                        HandleExecutingWorldRelease(IsPointerOverUi());
+                    HandleExecutingPointer(ReviewExecutingPointer ?? _intent,
+                        !ReviewExecutingPointer.HasValue && IsPointerOverUi());
                     HandleExecuting();
                     break;
             }
@@ -663,6 +664,53 @@ namespace CheckersBrawl.Battle
                 _aimObstructed = true;
             }
             if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
+        }
+
+        ParasolFanGesture _parasolGesture;
+        WeaponProjectile _inputParasol;
+
+        /// <summary>PlayMode 替换执行态的指针设备，不跳过同一个战斗操作和真实伞轨迹。</summary>
+        public BattleIntentFrame? ReviewExecutingPointer { get; set; }
+
+        void HandleExecutingPointer(in BattleIntentFrame pointer, bool overUi)
+        {
+            // Existing quick commands on bananas/gulls still happen on press.
+            // A separate press-held-release gesture is reserved to a currently owned parasol.
+            var parasol = battle.CurrentPlayerParasol;
+            bool blocked = overUi || pointer.PausePressed || BattleUiBridge.ConfirmDialogOpen;
+            if (_inputParasol != parasol) ClearParasolInput();
+            if (parasol == null)
+            {
+                if (!blocked && pointer.PrimaryPressed) HandleExecutingWorldRelease(overUi);
+                return;
+            }
+
+            _inputParasol = parasol;
+            var action = _parasolGesture.Step(pointer.PrimaryPressed, pointer.PrimaryHeld, pointer.PrimaryReleased,
+                blocked, Time.unscaledDeltaTime);
+            if (action == ParasolGestureAction.Tap)
+            {
+                parasol.SetPlayerFan(Vector3.zero);
+                HandleExecutingWorldRelease(overUi);
+                return;
+            }
+            Vector3 fan = Vector3.zero;
+            if (action == ParasolGestureAction.Fan && parasol.IsParasolGliding)
+            {
+                var ray = AimRay(pointer.PointerScreenPosition);
+                Vector3 center = parasol.transform.position;
+                var canopyPlane = new Plane(Vector3.up, center);
+                if (canopyPlane.Raycast(ray, out float distance))
+                    fan = ParasolGlideRules.DirectionAwayFromPointer(center, ray.GetPoint(distance));
+            }
+            parasol.SetPlayerFan(fan);
+        }
+
+        void ClearParasolInput()
+        {
+            if (_inputParasol != null) _inputParasol.SetPlayerFan(Vector3.zero);
+            _inputParasol = null;
+            _parasolGesture = default;
         }
 
         /// <summary>战场左键执行期命令，UI、模态与非执行态均不投递；与玩家输入共用。</summary>
@@ -1309,6 +1357,7 @@ namespace CheckersBrawl.Battle
 
         void ResetAll()
         {
+            ClearParasolInput();
             ForgetFieldTarget();
             if (IsPlacementActive && _selected != null)
                 EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(

@@ -162,6 +162,11 @@ namespace CheckersBrawl.Battle
                 _interaction.SelectThrowSelf();
         }
 
+        /// <summary>现在是玩家自己的开伞阶段；HUD 可提示短点收伞，长按扇风。</summary>
+        public static bool ParasolFanAvailable => Exists(_battle) && _battle.CurrentPlayerParasol?.IsParasolGliding == true;
+
+        public static bool IsFanningParasol => Exists(_battle) && _battle.CurrentPlayerParasol?.IsPlayerFanning == true;
+
         /// <summary>直接结束本回合。</summary>
         public static void EndGo()
         {

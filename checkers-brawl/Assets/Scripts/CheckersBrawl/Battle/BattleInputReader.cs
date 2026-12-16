@@ -55,6 +55,9 @@ namespace CheckersBrawl.Battle
         ///（瞄准输入按住时相机基向量必须稳定）。</summary>
         public bool PrimaryHeld;
 
+        /// <summary>左键松开。飘伞只把执行态内的一次独立短点按当作收伞。</summary>
+        public bool PrimaryReleased;
+
         /// <summary>鼠标指针的屏幕坐标（px，原点左下）。点选/悬停拾取经它取指针位置，
         /// 消费方不得直读 <c>Input.mousePosition</c>（唯一采样点契约）。</summary>
         public Vector2 PointerScreenPosition;
@@ -160,6 +163,7 @@ namespace CheckersBrawl.Battle
 
             frame.PrimaryPressed = Input.GetMouseButtonDown(0);
             frame.PrimaryHeld = Input.GetMouseButton(0);
+            frame.PrimaryReleased = Input.GetMouseButtonUp(0);
             frame.PointerScreenPosition = Input.mousePosition;
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
             frame.AimModeTogglePressed = Input.GetKeyDown(KeyCode.Q);
