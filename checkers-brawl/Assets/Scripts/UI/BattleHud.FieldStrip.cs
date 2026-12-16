@@ -206,11 +206,12 @@ namespace CheckersBrawl.UI
             Vector2 size = FieldSize;
             if (size.x <= 0 || size.y <= 0) return;
             float reserved = _legend != null ? BattleGuideRules.PlaceAt(size.x, size.y).CommandReserve : 45f;
-            var plan = PlanRack(size.x, size.y, reserved, BattleApi.CurrentDiceSet != null, _rackItems.Count);
-            // 同一 76px 底盘内插骰组行，避免外悬页签撞到顶部单位条。普通库存完全沿用原次序与尺寸。
+            bool dice = BattleApi.CurrentDiceSet != null;
+            var plan = PlanRack(size.x, size.y, reserved, dice, _rackItems.Count);
+            // 骰组、32px 原生像素库存行和按键同占 76px，不挤入手册。普通库存保持原位。
             if (HasDiceControls)
-                plan = new RackPlan(plan.Width, 76f, plan.RowLeft, 44f, plan.RowWidth,
-                    plan.Slot, plan.Compact, plan.Paged, plan.Capacity, plan.Pages, 28f);
+                plan = new RackPlan(plan.Width, 76f, plan.RowLeft, 43f, plan.RowWidth,
+                    plan.Slot, plan.Compact, plan.Paged, plan.Capacity, plan.Pages, 32f);
             _rackPage = Mathf.Clamp(_rackPage, 0, plan.Pages - 1);
             panel.sizeDelta = new Vector2(plan.Width, plan.Height);
             LayoutRackHeader(panel, plan);
@@ -234,7 +235,7 @@ namespace CheckersBrawl.UI
                     new Vector2(plan.Slot, plan.RowHeight));
                 entry.Button.gameObject.SetActive(true);
                 if (entry.WeaponIndex >= 0)
-                    LayoutRackItem(slot, entry.WeaponIndex, plan.Slot);
+                    LayoutRackItem(slot, entry.WeaponIndex, plan.Slot, dice);
             }
 
             float pagerHeight = Mathf.Min(27f, plan.RowHeight - 4f);
@@ -266,13 +267,17 @@ namespace CheckersBrawl.UI
                 EventSystem.current.SetSelectedGameObject(null);
         }
 
-        void LayoutRackItem(RectTransform slot, int index, float width)
+        void LayoutRackItem(RectTransform slot, int index, float width, bool dice)
         {
             bool shortRow = slot.rect.height < RackSlotHeight;
-            float iconSize = shortRow ? 16f : 20f;
+            Vector2 iconSize = new Vector2(20f, 20f);
             if (slot.Find("WeaponIcon") is RectTransform icon)
-                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - iconSize) * .5f), shortRow ? 1f : 2f,
-                    new Vector2(iconSize, iconSize));
+            {
+                // 冒险短行留足图源本身的像素：普通 20px，落锚纹理是 24px。
+                if (dice && icon.TryGetComponent<Image>(out var image) && image.sprite != null)
+                    iconSize = image.sprite.rect.size;
+                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - iconSize.x) * .5f), dice ? 0f : 2f, iconSize);
+            }
             if (weaponAmmoTexts == null || index >= weaponAmmoTexts.Length ||
                 !(weaponAmmoTexts[index] is TextMeshProUGUI ammo)) return;
             int size = shortRow || ammo.text.Length > 2 ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
@@ -283,7 +288,9 @@ namespace CheckersBrawl.UI
             }
             ammo.alignment = TextAlignmentOptions.Center;
             ammo.overflowMode = TextOverflowModes.Overflow;
-            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, shortRow ? 16f : 21f, new Vector2(width - 2f, shortRow ? 11f : 14f));
+            float countTop = dice ? Mathf.Max(21f, iconSize.y) : 21f;
+            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, countTop,
+                new Vector2(width - 2f, Mathf.Min(14f, slot.rect.height - countTop)));
         }
 
 
@@ -319,7 +326,7 @@ namespace CheckersBrawl.UI
             }
             if (weaponDescText != null) weaponDescText.gameObject.SetActive(false);
             if (panel.Find("OrderDivider") is RectTransform split)
-                UiKit.PlaceTopLeft(split, plan.RowLeft, plan.RowTop - (HasDiceControls ? 2f : 3f),
+                UiKit.PlaceTopLeft(split, plan.RowLeft, plan.RowTop - (HasDiceControls ? 1f : 3f),
                     new Vector2(width - plan.RowLeft - 4f, 1f));
         }
 

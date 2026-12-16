@@ -6,6 +6,7 @@ using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
+using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
 using NUnit.Framework;
@@ -21,6 +22,51 @@ namespace CheckersBrawl.Tests
     public sealed class AdventureDiceHudTests
     {
         static readonly DieKind[] Faces = (DieKind[])Enum.GetValues(typeof(DieKind));
+        int? _previousScale;
+        bool _ownsRun;
+        RectTransform _viewport;
+        Transform _originalParent, _mountedField, _mountedMap;
+        int _fieldIndex, _mapIndex;
+
+        [UnityTearDown]
+        public IEnumerator RestoreAfterNestedFailure()
+        {
+            // UnityTest 的子迭代器中断时，外层 finally 未必执行。不能把这道窄框和 4× 留给下一用例。
+            RestoreScope();
+            yield return null;
+        }
+
+        void RestoreScope()
+        {
+            if (_viewport != null && _originalParent != null)
+            {
+                _viewport.SetAsLastSibling();
+                if (_mountedField != null) _mountedField.SetParent(_originalParent, false);
+                if (_mountedMap != null) _mountedMap.SetParent(_originalParent, false);
+                if (_fieldIndex < _mapIndex) RestoreIndices(_mountedField, _fieldIndex, _mountedMap, _mapIndex);
+                else RestoreIndices(_mountedMap, _mapIndex, _mountedField, _fieldIndex);
+                Object.Destroy(_viewport.gameObject);
+            }
+            _viewport = null;
+            if (_previousScale is int scale)
+            {
+                _previousScale = null;
+                PixelScaleService.SetScale(scale);
+            }
+            if (_ownsRun)
+            {
+                _ownsRun = false;
+                PendingLevel.ClearPending();
+                BattleApi.ForceResume();
+                RoguelikeRunApi.Reset();
+            }
+        }
+
+        static void RestoreIndices(Transform first, int firstIndex, Transform second, int secondIndex)
+        {
+            if (first != null) first.SetSiblingIndex(firstIndex);
+            if (second != null) second.SetSiblingIndex(secondIndex);
+        }
 
         [Test]
         public void DiceCopyMatchesEveryFaceAndTruePayment()
@@ -51,7 +97,6 @@ namespace CheckersBrawl.Tests
         public IEnumerator AdventureDiceHud_RealNarrowTabsPairCancelAndFinalGroup()
         {
             HeadlessFrustumNoise.Suppress();
-            int previousScale = PixelScaleService.AppliedUnit;
             try
             {
                 yield return SceneFlowTests.LoadBootstrapperFresh();
@@ -64,6 +109,7 @@ namespace CheckersBrawl.Tests
                 var maps = PendingLevel.RunMaps();
                 Assert.That(maps, Is.Not.Empty);
                 // 只布置库存条件；选、配、取消、正式投出和扣除仍用战斗的原生 UI。
+                _ownsRun = true;
                 var run = RoguelikeRunApi.StartNewRun(114, maps);
                 Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int first));
                 Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int pair));
@@ -90,22 +136,33 @@ namespace CheckersBrawl.Tests
                 var field = (RectTransform)panel.parent;
                 var map = canvas.GetComponentInChildren<BattleMinimap>(true).transform;
                 Assert.AreSame(field.parent, map.parent);
-                var viewport = (RectTransform)new GameObject("DiceQaViewport", typeof(RectTransform)).transform;
-                viewport.SetParent(canvas.transform, false);
+                _originalParent = field.parent;
+                _mountedField = field;
+                _mountedMap = map;
+                _fieldIndex = field.GetSiblingIndex();
+                _mapIndex = map.GetSiblingIndex();
+                var viewport = _viewport = (RectTransform)new GameObject("DiceQaViewport", typeof(RectTransform)).transform;
+                viewport.SetParent(_originalParent, false);
                 viewport.SetSiblingIndex(Mathf.Min(field.GetSiblingIndex(), map.GetSiblingIndex()));
                 foreach (var child in new[] { field.transform, map }.OrderBy(t => t.GetSiblingIndex()).ToArray())
                     child.SetParent(viewport, false);
                 viewport.anchorMin = viewport.anchorMax = viewport.pivot = Vector2.zero;
                 viewport.anchoredPosition = Vector2.zero;
+                _previousScale = PixelScaleService.AppliedUnit;
                 Assert.IsTrue(PixelScaleService.SetScale(4));
                 yield return null;
                 viewport.sizeDelta = new Vector2(160, 120);
-                float fit = Mathf.Min(1f, canvas.pixelRect.width / 640f, canvas.pixelRect.height / 480f);
-                viewport.localScale = new Vector3(fit, fit, 1);
+                viewport.localScale = Vector3.one;
                 yield return null;
+                Assert.That(canvas.pixelRect.width, Is.GreaterThanOrEqualTo(640f));
+                Assert.That(canvas.pixelRect.height, Is.GreaterThanOrEqualTo(480f), "不以缩小投影替代 640×480 真像素验收");
                 Assert.That(canvas.scaleFactor, Is.EqualTo(4f).Within(.01f));
 
                 var actor = battle.GetTeam(0).FirstAlive();
+                var addStock = typeof(WeaponInventory).GetMethod("AddFiniteSupply", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(addStock);
+                addStock.Invoke(actor.Inventory, new object[] { WeaponId.Banana });
+                addStock.Invoke(actor.Inventory, new object[] { WeaponId.Anchor });
                 Assert.IsTrue(input.SelectUnit(actor));
                 yield return Until(() => Ready(panel), "冒险库存未显示");
                 Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
@@ -116,12 +173,28 @@ namespace CheckersBrawl.Tests
                 Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
                 Assert.IsTrue(run.TryGetWeapon(pair, out var both));
                 int beforePair = both.AmmoRemaining;
+                foreach (var weapon in new[] { WeaponId.Banana, WeaponId.Anchor })
+                {
+                    Button stock = null;
+                    yield return PageTo(panel, "WeaponCell_" + weapon, b => stock = b);
+                    var icon = stock.transform.Find("WeaponIcon").GetComponent<Image>();
+                    int pixels = weapon == WeaponId.Anchor ? 24 : 20;
+                    NativeSprite(icon, pixels, canvas, field);
+                    var ammo = stock.transform.Find("Ammo").GetComponent<TMP_Text>();
+                    Assert.That(ammo.text, Is.EqualTo(actor.Inventory.CountUses(weapon).ToString()));
+                    MeshFits(ammo);
+                    Inside(ammo.rectTransform, (RectTransform)stock.transform);
+                    Assert.That(ammo.rectTransform.anchoredPosition.y,
+                        Is.LessThanOrEqualTo(icon.rectTransform.anchoredPosition.y - pixels), "余量字不压住图案");
+                }
 
                 // 按真实库存页把七颗逐一找到。每格的实悬停本身也不能拦住同一点击点。
                 foreach (var kind in Faces)
                 {
                     Button cell = null;
                     yield return PageTo(panel, "Die_" + kind, b => cell = b);
+                    if (kind is DieKind.D6 or DieKind.D20)
+                        NativeSprite(cell.transform.Find("DieIcon").GetComponent<Image>(), 20, canvas, field);
                     yield return Hover(cell, canvas, field,
                         kind == DieKind.Percentile ? "D% · 百分骰" : $"{kind} · 赌徒骰组",
                         kind == DieKind.Percentile ? "含自己与队友" : "伤害上限", "灌铅", "确认扣2颗");
@@ -134,6 +207,7 @@ namespace CheckersBrawl.Tests
                 Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair));
                 var cancelPair = Find<Button>(panel, "CancelPair");
                 Inside((RectTransform)cancelPair.transform, panel);
+                MeshFits(cancelPair.transform.Find("Label").GetComponent<TMP_Text>());
                 yield return Hover(cancelPair, canvas, field, "取消双骰配对", "尚未扣骰");
                 yield return DemoCapture.Observe("adventure-dice-pair");
                 Click(cancelPair);
@@ -152,8 +226,9 @@ namespace CheckersBrawl.Tests
                 Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair - 2), "真实双骰确认恰扣两颗");
                 RectTransform receipt = Find<RectTransform>(field, "DiceResult");
                 Assert.IsTrue(receipt.gameObject.activeInHierarchy);
-                Assert.That(receipt.rect.height, Is.GreaterThan(42f), "短画布的两颗结果应换成两行");
+                Assert.That(receipt.rect.height, Is.GreaterThan(43f), "短画布的两颗结果应换成两行");
                 CheckReceipt(receipt, field, "本次扣 2 颗");
+                NativeSprite(receipt.Find("SecondDie").GetComponent<Image>(), 20, canvas, field);
                 MeshFits(receipt.Find("Result").GetComponent<TMP_Text>());
                 MeshFits(receipt.Find("SecondResult").GetComponent<TMP_Text>());
 
@@ -182,10 +257,7 @@ namespace CheckersBrawl.Tests
             }
             finally
             {
-                PendingLevel.ClearPending();
-                BattleApi.ForceResume();
-                PixelScaleService.SetScale(previousScale);
-                RoguelikeRunApi.Reset();
+                RestoreScope();
             }
         }
 
@@ -196,6 +268,8 @@ namespace CheckersBrawl.Tests
                 var button = Find<Button>(panel, name);
                 Inside((RectTransform)button.transform, (RectTransform)panel);
                 Inside((RectTransform)button.transform, field);
+                if (name.StartsWith("DiceSet", StringComparison.Ordinal))
+                    MeshFits(button.transform.Find("Label").GetComponent<TMP_Text>());
                 Hit(button);
             }
         }
@@ -243,6 +317,30 @@ namespace CheckersBrawl.Tests
             ExecuteEvents.ExecuteHierarchy(hit, p, ExecuteEvents.pointerExitHandler);
             Assert.IsFalse(tip.gameObject.activeSelf);
             yield return null;
+        }
+
+        static void NativeSprite(Image image, int pixels, Canvas canvas, RectTransform frame)
+        {
+            canvas = canvas.rootCanvas;
+            var sprite = image.sprite;
+            Assert.NotNull(sprite, image.name);
+            Assert.That(sprite.rect.size, Is.EqualTo(new Vector2(pixels, pixels)), "实际源纹理 " + image.name);
+            Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point));
+            var rect = image.rectTransform;
+            Assert.That(rect.rect.size, Is.EqualTo(sprite.rect.size), "显示不再放缩图源 " + image.name);
+            Inside(rect, frame);
+            var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var span = RectTransformUtility.WorldToScreenPoint(cam, corners[2]) -
+                RectTransformUtility.WorldToScreenPoint(cam, corners[0]);
+            float screenPixels = pixels * 4f;
+            Assert.That(span.x, Is.EqualTo(screenPixels).Within(.05f), "真正屏幕投影宽 " + image.name);
+            Assert.That(span.y, Is.EqualTo(screenPixels).Within(.05f), "真正屏幕投影高 " + image.name);
+            Vector3 origin = frame.InverseTransformPoint(corners[0]);
+            Assert.That(origin.x, Is.EqualTo(Mathf.Round(origin.x)).Within(.05f), "水平整格 " + image.name);
+            Assert.That(origin.y, Is.EqualTo(Mathf.Round(origin.y)).Within(.05f), "竖直整格 " + image.name);
+            Debug.Log($"[DiceUI] {image.transform.parent.name}/{image.name} 源/版 {pixels}px，显示 {span.x:F0}×{span.y:F0}px");
         }
 
         static void CheckReceipt(RectTransform receipt, RectTransform frame, string content)

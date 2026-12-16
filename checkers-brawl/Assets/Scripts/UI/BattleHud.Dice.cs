@@ -89,7 +89,7 @@ namespace CheckersBrawl.UI
         internal static Vector2 DiceResultSize(float width, bool paired)
         {
             float w = Mathf.Max(1f, Mathf.Floor(Mathf.Min(paired ? 224f : 156f, width - 12f)));
-            return new Vector2(w, paired && w < 180f ? 61f : 42f);
+            return new Vector2(w, paired && w < 212f ? 67f : 43f);
         }
 
         void FitDiceResult(bool force = false)
@@ -99,25 +99,28 @@ namespace CheckersBrawl.UI
             _rollWidth = width;
             bool paired = _visibleRoll.Second.HasValue;
             var size = DiceResultSize(width, paired);
-            bool stacked = size.y > 42f;
+            bool stacked = paired && size.y > 43f;
             _rollPanel.sizeDelta = size;
             float lane = paired && !stacked ? Mathf.Floor(size.x * .5f) : size.x;
             void Line(Image icon, TMPro.TextMeshProUGUI label, float left, float top)
             {
-                UiKit.PlaceTopLeft(icon.rectTransform, left + 5f, top, new Vector2(16f, 16f));
-                float labelLeft = icon.enabled ? 24f : 6f;
-                UiKit.PlaceTopLeft(label.rectTransform, left + labelLeft, top,
+                Vector2 nativeSize = icon.enabled ? icon.sprite.rect.size : Vector2.zero;
+                UiKit.PlaceTopLeft(icon.rectTransform, left + 5f, top, nativeSize);
+                float labelLeft = icon.enabled ? 9f + nativeSize.x : 6f;
+                UiKit.PlaceTopLeft(label.rectTransform, left + labelLeft, top + 2f,
                     new Vector2(Mathf.Max(1f, lane - labelLeft - 4f), 16f));
             }
             Line(_rollIcon, _rollText, 0, 3f);
-            if (paired) Line(_rollSecondIcon, _rollSecondText, stacked ? 0 : lane, stacked ? 22f : 3f);
-            UiKit.PlaceTopLeft(_rollBill.rectTransform, 6f, stacked ? 42f : 23f, new Vector2(size.x - 12f, 15f));
+            if (paired) Line(_rollSecondIcon, _rollSecondText, stacked ? 0 : lane, stacked ? 27f : 3f);
+            UiKit.PlaceTopLeft(_rollBill.rectTransform, 6f, stacked ? 50f : 26f, new Vector2(size.x - 12f, 15f));
         }
 
         readonly Image[] _diceIcons = new Image[(int)DieKind.Percentile + 1];
         readonly SketchButton[] _diceButtons = new SketchButton[(int)DieKind.Percentile + 1];
         SketchButton _pairPrompt;
+        CanvasGroup _pairPromptGate;
         readonly SketchButton[] _setTabs = new SketchButton[3];
+        readonly CanvasGroup[] _setGates = new CanvasGroup[3];
         readonly int[] _setIds = new int[3];
 
         static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
@@ -174,6 +177,17 @@ namespace CheckersBrawl.UI
             hover.BindAction(button, title, description, _canvasRect, _fieldViewport);
         }
 
+        SketchButton CreateDiceControl(string name, TMPro.TMP_FontAsset font, out CanvasGroup gate)
+        {
+            var button = SketchButton.Create(weaponPanelRoot.transform, name, Vector2.up, Vector2.up,
+                Vector2.zero, new Vector2(40f, 14f), font, "", UiSkin.Font.Tiny);
+            gate = button.gameObject.AddComponent<CanvasGroup>();
+            // 和库存翻页同理：留着图元注册。翻页/配对切态的首帧也要能命中，不漏到 Plate。
+            button.image.canvasRenderer.cullTransparentMesh = false;
+            UiKit.Stretch(button.Label.rectTransform, 2f);
+            return button;
+        }
+
         string DescribeSelectedDie(DieKind kind)
         {
             var bag = BattleApi.CurrentDiceSet;
@@ -210,33 +224,33 @@ namespace CheckersBrawl.UI
                 var tab = _setTabs[i];
                 if (!show || (!carousel && i == 2))
                 {
-                    if (tab != null) tab.gameObject.SetActive(false);
+                    if (tab != null) SetRackArrow(tab, _setGates[i], false, false);
                     continue;
                 }
                 if (tab == null)
                 {
                     int index = i;
-                    tab = _setTabs[i] = SketchButton.Create(weaponPanelRoot.transform, "DiceSet" + i,
-                        Vector2.up, Vector2.up, Vector2.zero, new Vector2(40f, 16f), font, "", UiSkin.Font.Tiny);
+                    tab = _setTabs[i] = CreateDiceControl("DiceSet" + i, font, out _setGates[i]);
                     tab.onClick.AddListener(() => BattleApi.SwitchDiceSet(_setIds[index]));
                     BindDiceHover(tab, "切换骰组", () => DescribeSet(index));
                 }
                 var bag = carousel ? sets[(selected + i - 1 + sets.Count) % sets.Count] : sets[i];
                 _setIds[i] = bag.InstanceId;
                 tab.Sticky = bag == current;
-                tab.gameObject.SetActive(true);
+                SetRackArrow(tab, _setGates[i], true, true);
             }
         }
 
         // 与字段栏共用真实宽度。配对时替换同一行，多组不会在狭窄画幅把控件顶到小地图上。
         void FitDiceControls(float width)
         {
-            if (!HasDiceControls) return;
             const float top = 28f, height = 14f;
+            if (_pairPrompt != null)
+                UiKit.PlaceTopLeft((RectTransform)_pairPrompt.transform, 5f, top, new Vector2(width - 10f, height));
+            if (!HasDiceControls) return;
             var choice = BattleApi.SelectedDie;
             if (choice?.NeedsPartner == true && _pairPrompt != null)
             {
-                UiKit.PlaceTopLeft((RectTransform)_pairPrompt.transform, 5f, top, new Vector2(width - 10f, height));
                 UiTextUtil.SetText(_pairPrompt.Label, width < 155f ? $"{DieLabel(choice.Kind)} · 取消配对"
                     : $"已选 {DieLabel(choice.Kind)}  ·  选第二颗  /  点此取消");
                 return;
@@ -249,7 +263,7 @@ namespace CheckersBrawl.UI
             for (int i = 0; i < tabs; i++)
             {
                 var tab = _setTabs[i];
-                if (tab == null || !tab.gameObject.activeSelf) continue;
+                if (tab == null || !_setGates[i].blocksRaycasts) continue;
                 UiKit.PlaceTopLeft((RectTransform)tab.transform, 5f + i * stride, top,
                     new Vector2(stride - 2f, height));
                 foreach (var bag in sets)
@@ -271,15 +285,14 @@ namespace CheckersBrawl.UI
             var choice = BattleApi.SelectedDie;
             bool pairing = choice?.NeedsPartner == true;
             RefreshSetTabs(pairing, font);
-            if (pairing && _pairPrompt == null)
+            bool any = BattleApi.CurrentDiceSet != null;
+            if (any && _pairPrompt == null)
             {
-                _pairPrompt = SketchButton.Create(weaponPanelRoot.transform, "CancelPair", Vector2.up, Vector2.up,
-                    Vector2.zero, new Vector2(42f, 15f), font, "", UiSkin.Font.Tiny);
+                _pairPrompt = CreateDiceControl("CancelPair", font, out _pairPromptGate);
                 _pairPrompt.onClick.AddListener(() => BattleApi.CancelPair());
                 BindDiceHover(_pairPrompt, "取消双骰配对", () => "第一颗只做选择，尚未扣骰。取消后保留骰组和全部余量。");
             }
-            if (_pairPrompt != null) _pairPrompt.gameObject.SetActive(pairing);
-            bool any = BattleApi.CurrentDiceSet != null;
+            if (_pairPrompt != null) SetRackArrow(_pairPrompt, _pairPromptGate, pairing, pairing);
 
             for (int i = 0; i < _diceButtons.Length; i++)
             {
