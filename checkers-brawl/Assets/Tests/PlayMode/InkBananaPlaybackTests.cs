@@ -118,8 +118,27 @@ namespace CheckersBrawl.Tests
                 if (Environment.GetEnvironmentVariable("PC3D_L8_BANANA_SWEEP") == "1")
                     aim = FindNearbyPersistentShot(world, actor, aim, half, profile, stats, friction, bounce, evidence);
                 // 首选生产的屏幕拾取，再以世界表面输入兜底；均用实际点瞄解算、预览、确认和真弹。
-                bool screen = TrySetScreenPoint(input, world, actor, aim);
-                if (!screen) input.ReviewPointAimWorldTarget = aim;
+                bool screen = TrySetScreenPoint(input, world, actor, aim, evidence);
+                if (!screen)
+                {
+                    // 自由对局出生机位与长跑镜头可能不同。只把视口中心移到该点，
+                    // 不改变站位、布景、物理或投掷计算；再走真正的视口射线。
+                    var rig = Object.FindObjectOfType<BattleCameraDriver>();
+                    var camera = Camera.main;
+                    if (rig != null && camera != null)
+                    {
+                        float yaw = (float)typeof(BattleCameraDriver).GetField("_yaw", Private).GetValue(rig);
+                        rig.ApplyCaptureYaw(yaw, aim, CameraFraming.BaseDistance);
+                        yield return null;
+                        screen = TrySetScreenPoint(input, world, actor, aim, evidence);
+                    }
+                }
+                if (!screen)
+                {
+                    Assert.AreNotEqual("1", Environment.GetEnvironmentVariable("PC3D_L8_BANANA_REQUIRE_SCREEN"),
+                        "严格真鼠标回归未进入实际视口，不能用世界表面兜底替代");
+                    input.ReviewPointAimWorldTarget = aim;
+                }
                 yield return null;
                 yield return null;
                 Assert.IsTrue(input.IsOperationActive);
@@ -186,7 +205,8 @@ namespace CheckersBrawl.Tests
                 + $"\tactiveProjectiles={battle.AllProjectiles.Count(p => p != null && p.IsInFlight)}\ttimescale={F(Time.timeScale)}";
         }
 
-        static bool TrySetScreenPoint(BattleInteractionController input, BattlePhysicsWorld world, CrewBase actor, Vector3 aim)
+        static bool TrySetScreenPoint(BattleInteractionController input, BattlePhysicsWorld world, CrewBase actor,
+            Vector3 aim, List<string> evidence)
         {
             var camera = Camera.main;
             if (camera == null) return false;
@@ -195,9 +215,11 @@ namespace CheckersBrawl.Tests
             var cursor = PixelScaleContract.ViewToZoomed(view, camera.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));
             if (!camera.pixelRect.Contains(cursor)) return false;
             Ray ray = camera.ScreenPointToRay(view);
-            if (!world.Raycast(ray.origin, ray.direction, 500f, out var surface, out _, out bool water, actor.CrewId)
-                || water || Vector3.Distance(surface, aim) > .012f)
-                return false;
+            bool hit = world.Raycast(ray.origin, ray.direction, 500f, out var surface, out var normal,
+                out bool water, actor.CrewId);
+            evidence.Add($"screen_pick\texpected={V(aim)}\tactual={V(surface)}\t"
+                + $"normal={V(normal)}\tmatrixOrigin={V(ray.origin)}\thit={hit}\twater={water}");
+            if (!hit || water || Vector3.Distance(surface, aim) > .012f) return false;
             input.ReviewPointAimScreenPosition = cursor;
             return true;
         }
@@ -215,7 +237,11 @@ namespace CheckersBrawl.Tests
                     {
                         if (step == 0f && (x != 0 || z != 0) || step > 0f && x == 0 && z == 0) continue;
                         Vector3 aim = baseAim + new Vector3(x * step, 0f, z * step);
-                        Vector3 v = PointAimRules.SelectThrow(world, origin, new PointAimSurface(aim, Vector3.up), half,
+                        if (!world.TerrainCollision.Raycast(aim + Vector3.up * .5f, Vector3.down, 1f, out var surface)
+                            || Vector3.Distance(surface.SurfacePoint, aim) > .035f)
+                            continue;
+                        Vector3 v = PointAimRules.SelectThrow(world, origin,
+                            new PointAimSurface(surface.SurfacePoint, surface.Normal), half,
                             actor.CrewId, profile.TwangMax, gravity, samples, out _, out _);
                         if (!StandardThrowRules.TryReadWeaponParams(v, out var control)) continue;
                         v = StandardThrowRules.LaunchVelocity(control);
