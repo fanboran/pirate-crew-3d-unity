@@ -61,7 +61,7 @@ namespace CheckersBrawl.Battle
         const float MinimumWaveLength = 5f;
 
         public static bool Handles(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave
-            || id == WeaponId.VoodooDoll;
+            || id == WeaponId.VoodooDoll || id == WeaponId.Seagull;
 
         public static bool TryBuild(BattlePhysicsWorld world, WeaponId id, Vector3 owner, Vector3 pointer,
             out FieldWeaponPlan plan)
