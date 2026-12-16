@@ -27,6 +27,7 @@ namespace CheckersBrawl.Tests
     {
         const string AuditPath = "PC3D_STAGE_ORBIT_AUDIT_DIR";
         const string ForceDraw = "PC3D_STAGE_ORBIT_FORCE_DRAW";
+        const string Matched = "PC3D_STAGE_ORBIT_MATCHED";
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
         static string _startupSave;
 
@@ -82,6 +83,11 @@ namespace CheckersBrawl.Tests
                 yield return new WaitForSecondsRealtime(1.5f);
                 Assert.IsTrue(battle.AllCrews.Count == 8 && battle.AllCrews.All(c => c != null && c.Alive && c.IsGrounded),
                     "正式关 4+4 开局无首轮输入应都生还并有真实支撑");
+                if (level == 6 && Environment.GetEnvironmentVariable(Matched) == "1")
+                {
+                    yield return MeasureMatched(cam, injector, path);
+                    yield break;
+                }
                 File.WriteAllLines(Path.Combine(path, prefix + "-settings.txt"), new[]
                 {
                     $"editor={Application.isEditor}", $"screen={Screen.width}x{Screen.height}",
@@ -160,6 +166,123 @@ namespace CheckersBrawl.Tests
                 File.WriteAllText(Path.Combine(path, prefix + "-bounds.csv"), cuts.ToString());
                 Object.Destroy(injector);
                 PendingLevel.ClearPending();
+            }
+        }
+
+        // 固定开局方向 / 固定 R33 重扇区 / 真拖动经过同样方向。测试仅在显式有图批处理下
+        // 走既有 Battle，关闭主相机自动重复绘制，保留真实小地图。不同方向不可直接当成“运动开销”。
+        static IEnumerator MeasureMatched(Camera cam, OrbitIntent input, string path)
+        {
+            var data = new StringBuilder().AppendLine(
+                "phase,unity_frame,yaw_deg,x,y,z,ortho,manual_draw_cpu_ms,mini_renders_since_previous_sample," +
+                "previous_draw_calls,previous_triangles,previous_outline_scan_ns,previous_weather_motion_ns," +
+                "previous_snow_upload_ns,previous_canvas_config_ns,previous_gc_bytes");
+            RenderTexture priorTarget = cam.targetTexture;
+            bool wasEnabled = cam.enabled;
+            var target = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
+            int minimapRenders = 0;
+            int mainRenders = 0;
+            void TrackCamera(ScriptableRenderContext _, Camera candidate)
+            {
+                if (candidate == cam) mainRenders++;
+                else if (candidate != null && candidate.name == "MinimapTopViewCamera") minimapRenders++;
+            }
+            RenderPipelineManager.beginCameraRendering += TrackCamera;
+            cam.targetTexture = target;
+            cam.enabled = false;
+            float opening = ActualYaw(cam), peak = opening, nearestOpening = 360f, nearestPeak = 360f, rotation = 0f;
+            try
+            {
+                // 保证剖析标记先在真实渲染路径注册，再开始订阅；这帧不记样本。
+                cam.Render();
+                Assert.AreEqual(1, mainRenders, "受控相机未经过正式 SRP");
+                using var registry = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.PostLine.RegistryScan", 1);
+                using var motion = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.Polar.Motion", 1);
+                using var snow = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.Polar.SnowUpload", 1);
+                using var canvas = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "CheckersBrawl.PostLine.CanvasConfig", 1);
+                using var calls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count", 1);
+                using var triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
+                using var gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
+
+                foreach (string phase in new[] { "hold-opening", "hold-heavy-sector", "drag-same-angles" })
+                {
+                    if (phase == "hold-heavy-sector")
+                    {
+                        // 用真实拖动进入重扇区，再松手，让生产镜头平滑收口。
+                        // 不调用抓图的镜头强制锁定，也不更改场景物体可见性。
+                        double deadline = Time.realtimeSinceStartupAsDouble + 9d;
+                        input.Moving = true;
+                        while (Mathf.Abs(Mathf.DeltaAngle(ActualYaw(cam), 54f)) > 8f
+                            && Time.realtimeSinceStartupAsDouble < deadline)
+                            yield return null;
+                        Assert.LessOrEqual(Mathf.Abs(Mathf.DeltaAngle(ActualYaw(cam), 54f)), 8f,
+                            "真实拖动未经过 R33 重扇区");
+                        input.Moving = false;
+                        yield return new WaitForSecondsRealtime(.5f);
+                        peak = ActualYaw(cam);
+                    }
+                    else if (phase == "drag-same-angles")
+                    {
+                        input.Moving = true;
+                    }
+
+                    double start = Time.realtimeSinceStartupAsDouble, next = start;
+                    bool dragging = phase == "drag-same-angles";
+                    float pastYaw = ActualYaw(cam);
+                    int draws = 0;
+                    int prevMinimap = minimapRenders;
+                    while (Time.realtimeSinceStartupAsDouble - start < (dragging ? 7.5d : 1.8d))
+                    {
+                        yield return null;
+                        double now = Time.realtimeSinceStartupAsDouble;
+                        float yaw = ActualYaw(cam);
+                        if (dragging)
+                            rotation += Mathf.Abs(Mathf.DeltaAngle(pastYaw, yaw));
+                        pastYaw = yaw;
+                        if (now < next) continue;
+                        next = now + 1d / 40d;
+                        long previousCalls = Value(calls), previousTriangles = Value(triangles), previousRegistry = Value(registry);
+                        long previousMotion = Value(motion), previousSnow = Value(snow), previousCanvas = Value(canvas);
+                        long previousGc = Value(gc);
+                        int mainBefore = mainRenders;
+                        int miniBefore = minimapRenders;
+                        long began = Stopwatch.GetTimestamp();
+                        cam.Render();
+                        double ms = (Stopwatch.GetTimestamp() - began) * 1000d / Stopwatch.Frequency;
+                        Assert.AreEqual(1, mainRenders - mainBefore, "测量需恰好一次真实主相机提交");
+                        Vector3 at = cam.transform.position;
+                        Append(data, phase, Time.frameCount, yaw, at.x, at.y, at.z, cam.orthographicSize, ms,
+                            miniBefore - prevMinimap, previousCalls, previousTriangles, previousRegistry,
+                            previousMotion, previousSnow, previousCanvas, previousGc);
+                        prevMinimap = miniBefore;
+                        if (dragging)
+                        {
+                            nearestOpening = Mathf.Min(nearestOpening, Mathf.Abs(Mathf.DeltaAngle(yaw, opening)));
+                            nearestPeak = Mathf.Min(nearestPeak, Mathf.Abs(Mathf.DeltaAngle(yaw, peak)));
+                        }
+                        draws++;
+                    }
+                    Assert.Greater(draws, 20, phase + " 真实绘制样本不足");
+                }
+                Assert.GreaterOrEqual(rotation, 330f, "真实拖动扫描不足一周");
+                Assert.Less(nearestOpening, 8f, "拖动样本未覆盖开局静态角");
+                Assert.Less(nearestPeak, 8f, "拖动样本未覆盖重扇区静态角");
+            }
+            finally
+            {
+                input.Moving = false;
+                RenderPipelineManager.beginCameraRendering -= TrackCamera;
+                cam.targetTexture = priorTarget;
+                cam.enabled = wasEnabled;
+                RenderTexture.ReleaseTemporary(target);
+                File.WriteAllText(Path.Combine(path, "L06-matched-draw.csv"), data.ToString());
+                File.WriteAllLines(Path.Combine(path, "L06-matched-settings.txt"), new[]
+                {
+                    $"opening_yaw={opening:F3}; heavy_held_yaw={peak:F3}; swept_yaw={rotation:F3}; minimap_real_renders={minimapRenders}",
+                    $"gpu={SystemInfo.graphicsDeviceName}; actual_screen={Screen.width}x{Screen.height}; explicit_target=1280x720",
+                    "时间不是游玩 FPS 或 GPU 时间；previous_* 来自上一完成帧，不可强归因给当前 Camera.Render。",
+                    "只用实际一样的朝向、位置、正交尺幅配对；分析小地图是否采样另看 mini_renders_since_previous_sample。"
+                });
             }
         }
 
