@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace CheckersBrawl.Rendering.PostLine
@@ -146,8 +147,11 @@ namespace CheckersBrawl.Rendering.PostLine
             Scan();
         }
 
+        static readonly ProfilerMarker MeasureCost = new ProfilerMarker("CheckersBrawl.PostLine.RegistryScan");
+
         static void Scan()
         {
+            using var cost = MeasureCost.Auto();
             if (!s_StackReady)
             {
                 s_StackReady = true;
