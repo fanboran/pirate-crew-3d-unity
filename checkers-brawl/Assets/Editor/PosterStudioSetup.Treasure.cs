@@ -216,7 +216,7 @@ namespace CheckersBrawl.EditorTools
         }
 
         /// <summary>
-        /// 直接复制第二关（gem_map）平台上的 TinyGem 原件：pivot + 带本体材质的宝石网格，
+        /// 直接复制巨宝石金币岛（gem_map 画风试验场）平台上的 TinyGem 原件：pivot + 带本体材质的宝石网格，
         /// 尺寸/材质/层级保持关卡里的样子，不在副本上重算缩放或换材质。
         /// </summary>
         static List<GemPrototype> CollectGemTemplates()
@@ -230,7 +230,7 @@ namespace CheckersBrawl.EditorTools
             }
             catch (System.Exception error)
             {
-                Debug.LogWarning("[PosterStudioSetup] 打不开第二关场景，跳过小宝石: " + error.Message);
+                Debug.LogWarning("[PosterStudioSetup] 打不开巨宝石金币岛场景，跳过小宝石: " + error.Message);
                 return prototypes;
             }
 
@@ -267,7 +267,7 @@ namespace CheckersBrawl.EditorTools
             EditorSceneManager.CloseScene(level, true);
             holder.SetActive(false);
             holder.hideFlags = HideFlags.HideInHierarchy;
-            Debug.Log("[PosterStudioSetup] 小宝石原件 " + prototypes.Count + " 颗（第二关场景复制）");
+            Debug.Log("[PosterStudioSetup] 小宝石原件 " + prototypes.Count + " 颗（巨宝石金币岛场景复制）");
             return prototypes;
         }
 
@@ -284,7 +284,7 @@ namespace CheckersBrawl.EditorTools
         }
 
         /// <summary>
-        /// 小宝石 = 第二关 TinyGem 原件直接摆位：外圈台面随手撒，空中散几颗。
+        /// 小宝石 = 巨宝石金币岛试验场 TinyGem 原件直接摆位：外圈台面随手撒，空中散几颗。
         /// 尺寸与材质都保持关卡里的样子，只设位置/朝向。
         /// </summary>
         static void AddTinyGems(Transform parent, List<GemPrototype> prototypes, int count)

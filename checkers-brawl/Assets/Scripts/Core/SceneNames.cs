@@ -79,7 +79,7 @@ namespace CheckersBrawl.Core
         /// <summary>宝石板宝藏展示场。</summary>
         public const string PixelartGemSlab = "PixelartGemSlab";
 
-        /// <summary>巨宝石金币岛（第二关场景）。</summary>
+        /// <summary>巨宝石金币岛（画风试验场场景）。</summary>
         public const string PixelartGemMap = "PixelartGemMap";
 
         /// <summary>

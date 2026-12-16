@@ -92,7 +92,7 @@ namespace CheckersBrawl.Battle.Levels
             float contentSpanX = spanX + ArenaMarginMeters * 2f;
             float contentSpanZ = spanZ + ArenaMarginMeters * 2f;
 
-            // 固定比例优先；只有内容超过上限时才回退（当前四关都不会触发）。
+            // 固定比例优先；只有内容超过上限时才回退（现役正式关卡不会触发）。
             float scale = PixelsPerMeter;
             scale = Mathf.Min(scale, MaxContentWidth / contentSpanX);
             scale = Mathf.Min(scale, MaxContentHeight / contentSpanZ);
