@@ -58,8 +58,6 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 var steel = Paint("PixelMetal", "SunfallMetal");
                 steel.SetColor(Props.BaseColor, PixelartStageKit.Hex("565E6E"));
                 steel.SetFloat(Props.NoOutline, 0);
-                // 仅铁砧桥发红热边光。地热格的 PixelMetal 默认边光偏黄，这里改用熔谷的热红。
-                steel.SetColor(Props.RimLightColor, PixelartStageKit.Hex("FF2712"));
                 EditorUtility.SetDirty(steel);
                 var melt = Paint("PixelLavaSurface", "SunfallMelt");
                 melt.SetFloat(Props.NoOutline, 1);

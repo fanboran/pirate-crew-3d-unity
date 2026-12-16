@@ -173,11 +173,14 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 else if (r.name == "Walk_Span")
                 {
                     Material m = r.sharedMaterial;
-                    Vector4 rim = rims[id];
                     if (m.shader.name != "CheckersBrawl/PixelMetal" ||
-                        ColorUtility.ToHtmlStringRGB(m.GetColor(Props.BaseColor)) != "565E6E" ||
-                        p.z != 0 || rim.x < .94f || rim.y > .06f || rim.z > .03f || rim.w < .95f)
-                        throw new InvalidDataException(Tag + "铁砧桥黑钢或热红边光未送达 PostLine " + rim);
+                        ColorUtility.ToHtmlStringRGB(m.GetColor(Props.BaseColor)) != "565E6E" || p.z != 0)
+                        throw new InvalidDataException(Tag + "铁砧桥未继承地热格 Forge_Steel。");
+                    // 地热格只设置钢底色与描边开关。边光由 PixelMetal 默认值决定。
+                    int rimProperty = m.shader.FindPropertyIndex("_RimLightColor");
+                    Vector4 expectedRim = ((Color)m.shader.GetPropertyDefaultVectorValue(rimProperty)).linear;
+                    if ((rims[id] - expectedRim).sqrMagnitude > 1e-6f)
+                        throw new InvalidDataException(Tag + "铁砧桥暖金边光与地热格默认值不同 " + rims[id]);
                     metal++;
                 }
                 else
@@ -189,7 +192,7 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 }
             }
             if (rock == 0 || metal != 1 || molten != 2) throw new InvalidDataException(Tag + "场景结构不完整");
-            Debug.Log(Tag + "描边全局数组：玄武岩提亮 " + rock + "，铁砧桥黑钢红边 " + metal + "；熔岩海关、瀑布开。");
+            Debug.Log(Tag + "描边全局数组：玄武岩提亮 " + rock + "，铁砧桥原生暖金边光 " + metal + "；熔岩海关、瀑布开。");
         }
     }
 }
