@@ -222,11 +222,14 @@ namespace CheckersBrawl.Battle
         /// <summary>当前是否处于「远景模式」俯瞰。</summary>
         public bool OverviewActive => _overviewMode;
 
-        /// <summary>当前生效的视野倍率（默认中间态 = 1.5×，远景 = [2.4, 3.4]）。</summary>
+        /// <summary>当前生效的视野倍率。开场可小幅容纳双方，显式远景保持独立。</summary>
         public float CurrentOrthoScaleMultiplier => _overviewMultiplier;
 
         bool _overviewMode;
         bool _autoOverviewApplied;
+        bool _wholeOpeningVisible;
+        float _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
+        float _manualOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
         float _overviewMultiplier = CameraFraming.DefaultOrthoScaleMultiplier;
         bool _captureOrthoLocked;
         float _captureOrthoScale = 1f;
@@ -511,7 +514,8 @@ namespace CheckersBrawl.Battle
 
             float targetOverview = _captureOrthoLocked
                 ? _captureOrthoScale
-                : (_overviewMode ? ComputeOverviewScale() : CameraFraming.DefaultOrthoScaleMultiplier);
+                : _overviewMode ? ComputeOverviewScale()
+                : _ownership.IsManual ? _manualOrtho : _openingOrtho;
             if (!Mathf.Approximately(_overviewMultiplier, targetOverview))
             {
                 _overviewMultiplier = Mathf.Lerp(_overviewMultiplier, targetOverview,
@@ -655,9 +659,18 @@ namespace CheckersBrawl.Battle
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
             if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime))
                 _goalPosition = _cleanPosition;
+            // 场面若已自然略宽，首次导航从当前光学倍率接手，滚轮另走自己的裁切倍数。
+            _manualOrtho = !_overviewMode ? _overviewMultiplier : _openingOrtho;
+            ClearOpeningFrame();
             ResetShot();
             _pushInActive = false;
             _autoOverviewApplied = false;
+        }
+
+        void ClearOpeningFrame()
+        {
+            _wholeOpeningVisible = false;
+            _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
         }
 
         void ResetShot()
@@ -964,6 +977,8 @@ namespace CheckersBrawl.Battle
         {
             _ownership.ResumeDirection();
             _filmTime = 0f;
+            _manualOrtho = CameraFraming.DefaultOrthoScaleMultiplier;
+            ClearOpeningFrame();
             ResetShot();
             _overviewMode = false;
             _autoOverviewApplied = false;
@@ -1018,7 +1033,10 @@ namespace CheckersBrawl.Battle
             BattlePlan plan = battle != null ? battle.Plan : null;
             if (plan == null)
                 return CameraFraming.OverviewScaleFallback;
-            return CameraFraming.ComputeOverviewScale(plan.WorldWidth, plan.WorldDepth);
+            float normalView = _ownership.IsManual ? _manualOrtho : _openingOrtho;
+            // 高像素放大档的开场可比平常略宽；点「远景」仍应拉远，不能反向推近。
+            return Mathf.Min(CameraFraming.OverviewScaleMax, Mathf.Max(normalView * 1.10f,
+                CameraFraming.ComputeOverviewScale(plan.WorldWidth, plan.WorldDepth)));
         }
 
         void OnTurnEnded(int teamNumber)
@@ -1033,39 +1051,90 @@ namespace CheckersBrawl.Battle
             if (!CanDirectShot || payload.TotalTurnsTaken != 1 || battle == null)
                 return;
 
-            // 双方各一次交接；开局直接让第一位队长与近处队友入画，不先扫空场中心。
+            // 有界的对阵镜头：小布局给出双方占位，大图不把角色缩成远处按钮。
             CrewBase lead = battle.CurrentTurnCenterUnit;
-            if (lead == null || !lead.Alive)
+            if (lead == null || !lead.Alive ||
+                (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit))
                 return;
 
-            CrewBase nearest = null;
-            float nearestDistance = float.PositiveInfinity;
+            ClearOpeningFrame();
+            Quaternion rotation = ShotBasis();
+            Vector3 right = rotation * Vector3.right;
+            Vector3 up = rotation * Vector3.up;
+            var group = new CameraComposition.OpeningBounds();
+            CrewBase nearestAlly = null;
+            CrewBase nearestOpposition = null;
+            float allyDistance = float.PositiveInfinity;
+            float enemyDistance = float.PositiveInfinity;
             foreach (var pawn in battle.AllCrews)
             {
-                if (pawn == null || pawn == lead || !pawn.Alive || pawn.TeamIndex != lead.TeamIndex)
-                    continue;
+                if (pawn == null || !pawn.Alive) continue;
+                group.AddPawn(pawn.PhysicsCenter, pawn.WorldHalfExtents, right, up);
+                if (pawn == lead) continue;
                 float distance = (pawn.PhysicsCenter - lead.PhysicsCenter).sqrMagnitude;
-                if (distance < nearestDistance)
+                if (pawn.TeamIndex == lead.TeamIndex)
                 {
-                    nearestDistance = distance;
-                    nearest = pawn;
+                    if (distance >= allyDistance) continue;
+                    allyDistance = distance;
+                    nearestAlly = pawn;
+                }
+                else if (distance < enemyDistance)
+                {
+                    enemyDistance = distance;
+                    nearestOpposition = pawn;
                 }
             }
 
-            if (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit)
-                return;
-            Vector3? context = nearest != null ? nearest.PhysicsCenter : (Vector3?)null;
-            _goalPosition = ComposeShot(lead.PhysicsCenter, context, CameraComposition.EstablishingAnchor);
+            float artHeight = pixelRig != null && pixelRig.VisibleMeters > .01f
+                ? pixelRig.VisibleMeters
+                : PixelScaleContract.ReferenceVisibleMeters;
+            float height = artHeight * CameraFraming.DefaultOrthoScaleMultiplier;
+            float aspect = mainCamera != null ? mainCamera.aspect : 16f / 9f;
+            float normalZoom = Mathf.Max(1f, PixelartZoom.Current);
+            var visible = new Vector2(height * aspect, height) / normalZoom;
+            // 1080p 基准约 28 米，与当前屏幕像素档无关；从来不升到「远景」的 36–51 米。
+            float maxFullHeight = PixelScaleContract.ReferenceVisibleMeters *
+                CameraFraming.DefaultOrthoScaleMultiplier * 1.24f;
+            float maxOpeningOrtho = CameraFraming.OverviewScaleMax / 1.10f;
+            float ceiling = pixelRig != null ? Mathf.Max(1f, Mathf.Min(
+                maxFullHeight / height, maxOpeningOrtho / CameraFraming.DefaultOrthoScaleMultiplier)) : 1f;
+
+            if (nearestOpposition != null && CameraComposition.TryOpeningFrame(
+                lead.PhysicsCenter, group, right, up, visible, ceiling, out var focus, out float scale))
+            {
+                _wholeOpeningVisible = true;
+                _openingOrtho = CameraFraming.DefaultOrthoScaleMultiplier * scale;
+                _goalPosition = focus;
+            }
+            else
+            {
+                // 广场用局部对位。最近的对手本来能同框就带上；否则看己方近处队友。
+                var pair = new CameraComposition.OpeningBounds();
+                pair.AddPawn(lead.PhysicsCenter, lead.WorldHalfExtents, right, up);
+                if (nearestOpposition != null)
+                    pair.AddPawn(nearestOpposition.PhysicsCenter, nearestOpposition.WorldHalfExtents, right, up);
+                _goalPosition = nearestOpposition != null && CameraComposition.TryOpeningFrame(
+                    lead.PhysicsCenter, pair, right, up, visible, 1f, out focus, out _)
+                    ? focus
+                    : CameraComposition.Frame(lead.PhysicsCenter,
+                        nearestAlly != null ? nearestAlly.PhysicsCenter : (Vector3?)null,
+                        right, up, visible, CameraComposition.EstablishingAnchor);
+            }
+
             if (payload.TeamNumber == 1 && _filmTime == 0f)
             {
                 _cleanPosition = _goalPosition;
                 _cleanInitialized = true;
+                _overviewMultiplier = _openingOrtho;
+                if (pixelRig != null)
+                    pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
             }
         }
 
         void OnSelectionChanged(SelectionChangedPayload selection)
         {
-            if (!selection.Selected || !CanDirectShot || _followState == CameraFollowState.FollowProjectile ||
+            if (!selection.Selected || !CanDirectShot || _wholeOpeningVisible ||
+                _followState == CameraFollowState.FollowProjectile ||
                 _impact.IsActive(_filmTime))
                 return;
             // 可见的普通点选保持镜头不动。玩家主动选择经 UI 遮住/偏置的单位时才给一点构图空间。
@@ -1111,6 +1180,7 @@ namespace CheckersBrawl.Battle
             if (target == null)
                 return;
             _ownership.ResumeDirection();
+            ClearOpeningFrame();
             ResetShot();
             _goalPosition = CameraFraming.FocusTargetPoint(target.position);
             StartPushIn();
@@ -1125,6 +1195,7 @@ namespace CheckersBrawl.Battle
                 (_impact.IsActive(_filmTime) && _impact.Priority >= CameraComposition.Impact.Exit))
                 return;
 
+            ClearOpeningFrame();
             _impact = default;
             _impactCrew = null;
             switch (action.Kind)
