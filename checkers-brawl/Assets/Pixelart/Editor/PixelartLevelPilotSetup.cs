@@ -94,6 +94,8 @@ namespace CheckersBrawl.EditorTools
         {
             int level = view.LevelNumber;
             if (level == SceneKits.SunfallBaker.Number) return SceneKits.SunfallBaker.BuildScene();
+            if (view.SceneName == CheckersBrawl.Core.SceneNames.PixelartSwitchyard)
+                return SwitchyardBaker.BuildScene();
 
             PixelartStageKit.EnsureFolder("Assets/Art/Materials");
             PixelartStageKit.EnsureFolder(PixelartStageKit.MaterialFolder);

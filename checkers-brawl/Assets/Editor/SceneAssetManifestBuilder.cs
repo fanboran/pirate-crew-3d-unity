@@ -54,6 +54,10 @@ namespace CheckersBrawl.EditorTools
                 Source = "tools/blender/scene/cloudsea/assemble_cloudsea.py（Blender 无头总装；件 prefab 由 CloudSeaAssetBaker 烘焙）" },
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.prefab", Origin = "generated",
                 Source = "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/Switchyard.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/switchyard/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/Switchyard.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/SwitchyardBaker.cs" },
 
             // ---- SceneKit：Blender 手作主件（§19 样板）----
             new UpstreamEntry { PathInModels = "SceneKit/Flagship.fbx", Origin = "handmade",

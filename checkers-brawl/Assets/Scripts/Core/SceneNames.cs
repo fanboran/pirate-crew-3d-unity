@@ -66,6 +66,9 @@ namespace CheckersBrawl.Core
         /// <summary>云端漫步关卡试点场景（可玩试点）。</summary>
         public const string PixelartCloud = "PixelartCloud";
 
+        /// <summary>零号交换机：直接进入战斗的独立关卡场景。</summary>
+        public const string PixelartSwitchyard = "PixelartSwitchyard";
+
         /// <summary>机械标准件示范场景。</summary>
         public const string PixelartMechDemo = "PixelartMechDemo";
 
