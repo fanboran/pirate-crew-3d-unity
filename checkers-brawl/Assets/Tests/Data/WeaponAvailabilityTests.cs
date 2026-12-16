@@ -14,7 +14,9 @@ namespace CheckersBrawl.Tests.Data
                 bool expected = id == WeaponId.Cannonball || id == WeaponId.Dynamite
                     || id == WeaponId.Banana || id == WeaponId.PiecesOfEight
                     || id == WeaponId.WoodenCrate || id == WeaponId.GunpowderBarrel
-                    || id == WeaponId.Anchor || id == WeaponId.TidalWave;
+                    || id == WeaponId.Anchor || id == WeaponId.TidalWave
+                    || id == WeaponId.Mine || id == WeaponId.RumBottle
+                    || id == WeaponId.Boulder || id == WeaponId.VoodooDoll;
                 Assert.That(WeaponAvailability.IsPlayable(id), Is.EqualTo(expected), id.ToString());
             }
         }

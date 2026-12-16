@@ -60,13 +60,15 @@ namespace CheckersBrawl.Battle
         const int WaveLanes = 11;
         const float MinimumWaveLength = 5f;
 
-        public static bool Handles(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave;
+        public static bool Handles(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave
+            || id == WeaponId.VoodooDoll;
 
         public static bool TryBuild(BattlePhysicsWorld world, WeaponId id, Vector3 owner, Vector3 pointer,
             out FieldWeaponPlan plan)
         {
             plan = default;
-            if (world?.TerrainCollision == null || !Handles(id) || !Finite(owner) || !Finite(pointer) ||
+            if (world?.TerrainCollision == null || (id != WeaponId.Anchor && id != WeaponId.TidalWave) ||
+                !Finite(owner) || !Finite(pointer) ||
                 pointer.x < 0f || pointer.z < 0f || pointer.x > world.WorldWidth || pointer.z > world.WorldDepth)
                 return false;
 

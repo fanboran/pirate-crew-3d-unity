@@ -162,6 +162,10 @@ namespace CheckersBrawl.Battle
 
         FieldWeaponView _fieldCursor;
         Vector3 _fieldPointer;
+        CrewBase _dollTarget;
+        /// <summary>第一阶段已锁敌棋；第二阶段仍需合法目的地并单独确认。</summary>
+        public bool DollTargetLocked => _dollTarget != null;
+        public Vector3? ReviewDollPickerWorldPoint { get; set; }
         /// <summary>当前场地瞄点可确认；射程外、无支撑或被崖挡时不扣库存。</summary>
         public bool FieldTargetValid { get; private set; }
 
@@ -199,9 +203,17 @@ namespace CheckersBrawl.Battle
         public Vector3? ReviewPointAimWorldTarget { get; set; }
 
         /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
-        public float CurrentBlastRadiusMeters => _opModule == OperationModuleKind.FieldTarget ? 0f : _opIsWeapon
-            ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()))
-            : 0.65f;
+        public float CurrentBlastRadiusMeters
+        {
+            get
+            {
+                if (_opModule == OperationModuleKind.FieldTarget || IsPlacementActive) return 0f;
+                if (!_opIsWeapon) return .65f;
+                if (_opWeapon == WeaponId.Boulder || _opWeapon == WeaponId.RumBottle) return 0f;
+                if (_opWeapon == WeaponId.Mine) return ProjectileTriggerRules.ProximityRadiusUnits;
+                return LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()));
+            }
+        }
 
         /// <summary>
         /// 预览圈与实弹结算同源：取所选武器的爆炸尺寸，无爆炸的武器回落标准炸弹
@@ -469,7 +481,8 @@ namespace CheckersBrawl.Battle
             _aimHeightDelta = 0f;
             _aimFlightSeconds = 0f;
             _aimObstructed = false;
-            FieldTargetValid = false;
+            ForgetFieldTarget();
+            _aimObstructed = false;
             _state = InteractionRules.Advance(_state, InteractionTrigger.StartOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
                 _selected.CrewId, _opIsWeapon, _opWeapon, active: true, _opModule));
@@ -530,6 +543,11 @@ namespace CheckersBrawl.Battle
 
         void HandleFieldTarget()
         {
+            if (_opWeapon == WeaponId.VoodooDoll)
+            {
+                HandleDollTarget();
+                return;
+            }
             bool overUi = IsPointerOverUi();
             if (ReviewPointAimWorldTarget.HasValue)
                 RefreshFieldTarget(ReviewPointAimWorldTarget.Value);
@@ -572,7 +590,16 @@ namespace CheckersBrawl.Battle
 
         void ConfirmFieldTarget()
         {
-            if (!FieldTargetValid || !battle.TryUseFieldWeapon(_selected, _opWeapon, _fieldPointer)) return;
+            if (_opWeapon == WeaponId.VoodooDoll)
+            {
+                if (!_dollTarget)
+                {
+                    TryLockDollTarget();
+                    return;
+                }
+                if (!FieldTargetValid || !battle.TryUseDoll(_selected, _dollTarget, _fieldPointer)) return;
+            }
+            else if (!FieldTargetValid || !battle.TryUseFieldWeapon(_selected, _opWeapon, _fieldPointer)) return;
             ForgetFieldTarget();
             _state = InteractionRules.Advance(_state, InteractionTrigger.ConfirmOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
@@ -581,6 +608,7 @@ namespace CheckersBrawl.Battle
 
         void ForgetFieldTarget()
         {
+            _dollTarget = null;
             FieldTargetValid = false;
             if (_opModule == OperationModuleKind.FieldTarget)
             {
@@ -588,6 +616,100 @@ namespace CheckersBrawl.Battle
                 _aimObstructed = true;
             }
             if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
+        }
+
+        void HandleDollTarget()
+        {
+            bool blockedByUi = IsPointerOverUi();
+            bool confirm = _intent.ConfirmPressed || (_intent.PrimaryPressed && !blockedByUi);
+            if (_dollTarget != null && !battle.CanLinkDoll(_selected, _dollTarget)) ForgetFieldTarget();
+            if (_dollTarget == null)
+            {
+                if (!blockedByUi || ReviewDollPickerWorldPoint.HasValue)
+                {
+                    CrewBase hover = PickVisibleDoll();
+                    if (hover != null)
+                    {
+                        if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
+                        _fieldCursor.ShowDoll(_selected, hover, default, false, 0f);
+                    }
+                    else if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
+                }
+                if (confirm) TryLockDollTarget();
+                return;
+            }
+
+            if (ReviewPointAimWorldTarget.HasValue)
+                RefreshDollDestination(ReviewPointAimWorldTarget.Value);
+            else if (!blockedByUi && TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 point))
+                RefreshDollDestination(point);
+            else if (!blockedByUi)
+            {
+                FieldTargetValid = false;
+                _hasAim = false;
+                _aimObstructed = true;
+                _aimHit = BallisticHit.None;
+                if (_fieldCursor != null) _fieldCursor.ShowDoll(_selected, _dollTarget, default, false, 0f);
+            }
+
+            if (confirm) ConfirmFieldTarget();
+        }
+
+        void TryLockDollTarget()
+        {
+            _dollTarget = PickVisibleDoll();
+            FieldTargetValid = false;
+            if (_dollTarget == null) return;
+            if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
+            _fieldCursor.ShowDoll(_selected, _dollTarget, default, false, 0f);
+        }
+
+        CrewBase PickVisibleDoll()
+        {
+            if (battleCamera == null || _selected == null) return null;
+            Ray ray;
+            if (ReviewDollPickerWorldPoint.HasValue)
+            {
+                // Same visibility ray and first-hit rule; only the pointer device is substituted in review.
+                Vector3 p = battleCamera.WorldToViewportPoint(ReviewDollPickerWorldPoint.Value);
+                if (p.z <= 0f || p.x < 0f || p.x > 1f || p.y < 0f || p.y > 1f) return null;
+                ray = battleCamera.ViewportPointToRay(p);
+            }
+            else
+                ray = AimRay(_intent.PointerScreenPosition);
+
+            BattlePhysicsWorld world = battle.PhysicsWorld;
+            float first = world.Raycast(ray.origin, ray.direction, 500f, out var hit, out _, out _, _selected.CrewId)
+                ? Vector3.Distance(ray.origin, hit) : float.PositiveInfinity;
+            CrewBase picked = null;
+            var crews = battle.AllCrews;
+            for (int i = 0; i < crews.Count; i++)
+            {
+                var unit = crews[i];
+                if (!battle.CanLinkDoll(_selected, unit)) continue;
+                var box = new Bounds(unit.PhysicsCenter, unit.WorldHalfExtents * 2f);
+                if (!box.IntersectRay(ray, out float distance) || distance > first + .028f) continue;
+                first = distance;
+                picked = unit;
+            }
+            return picked;
+        }
+
+        void RefreshDollDestination(Vector3 pointer)
+        {
+            _fieldPointer = pointer;
+            FieldTargetValid = battle.TryPreviewDoll(_selected, _dollTarget, pointer, out var plan);
+            _aimObstructed = !FieldTargetValid;
+            _aimClamped = false;
+            _hasAim = FieldTargetValid;
+            _aimPoint = pointer;
+            _aimHit = FieldTargetValid ? plan.Destination : BallisticHit.None;
+            _aimFlightSeconds = FieldTargetValid ? plan.Seconds : 0f;
+            Vector3 delta = pointer - _dollTarget.transform.position;
+            _aimHorizontalDistance = new Vector2(delta.x, delta.z).magnitude;
+            _aimHeightDelta = delta.y;
+            if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
+            _fieldCursor.ShowDoll(_selected, _dollTarget, plan, FieldTargetValid, 0f);
         }
 
         Vector3 OperationLaunchOrigin(CrewBase crew)
@@ -748,19 +870,22 @@ namespace CheckersBrawl.Battle
         /// 屏幕指针 → 世界落点：使用三维 <see cref="BattlePhysicsWorld.Raycast"/> 遍历平台模型表面/崖面、
         /// 障碍盒与水面精确求交，解决 30° 俯视高台穿模问题；再夹进竞技场矩形。
         /// </summary>
+        Ray AimRay(Vector2 screenPosition)
+        {
+            int width = Mathf.Max(1, battleCamera.pixelWidth > 0 ? battleCamera.pixelWidth : Screen.width);
+            int height = Mathf.Max(1, battleCamera.pixelHeight > 0 ? battleCamera.pixelHeight : Screen.height);
+            var screenCenter = new Vector2(width * .5f, height * .5f);
+            Vector2 view = PixelScaleContract.ZoomToView(screenPosition, screenCenter, Mathf.Max(1f, PixelartZoom.Current));
+            return battleCamera.ViewportPointToRay(new Vector3(view.x / width, view.y / height));
+        }
+
         bool TryResolveAimTarget(Vector2 screenPosition, out Vector3 point)
         {
             point = default;
             if (battleCamera == null)
                 return false;
 
-            int width = battleCamera.pixelWidth > 0 ? battleCamera.pixelWidth : Screen.width;
-            int height = battleCamera.pixelHeight > 0 ? battleCamera.pixelHeight : Screen.height;
-            var screenCenter = new Vector2(width * 0.5f, height * 0.5f);
-            float zoom = Mathf.Max(1f, PixelartZoom.Current);
-            Vector2 view = PixelScaleContract.ZoomToView(screenPosition, screenCenter, zoom);
-            var viewport = new Vector3(view.x / width, view.y / height, 0f);
-            Ray ray = battleCamera.ViewportPointToRay(viewport);
+            Ray ray = AimRay(screenPosition);
 
             if (battle != null && battle.PhysicsWorld != null)
             {

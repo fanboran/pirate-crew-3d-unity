@@ -420,6 +420,15 @@ namespace CheckersBrawl.Battle
             Source = source;
         }
 
+        // 棋盘类指令没有出手角度；面板只读现场，不另做一份判定。
+        public bool IsPlacement => BattleApi.Exists(Source) && Source.IsPlacementActive;
+        public bool IsField => BattleApi.Exists(Source) && Source.CurrentModule == OperationModuleKind.FieldTarget;
+        public bool WaitingForPawn => IsField && Source.CurrentWeaponId == WeaponId.VoodooDoll && !Source.DollTargetLocked;
+        public bool TargetValid => IsPlacement ? Source.HasValidPlacementTarget : IsField && Source.FieldTargetValid;
+        public int PiecesLeft => IsPlacement ? Source.PlacementRemaining : 0;
+        public bool HasPlaced => IsPlacement && Source.HasCommittedPlacement;
+        public WeaponId Weapon => BattleApi.Exists(Source) ? Source.CurrentWeaponId : default;
+
         /// <summary>瞄准点水平距离（米）。</summary>
         public float HorizontalDistance => BattleApi.Exists(Source) ? Source.AimHorizontalDistance : 0f;
 
