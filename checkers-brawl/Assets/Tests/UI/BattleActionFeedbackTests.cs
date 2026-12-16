@@ -22,6 +22,18 @@ namespace CheckersBrawl.UI.Tests
             => feedback.Text(stage, BattleGuideAimWarning.None, coins);
 
         [Test]
+        public void WaterAndBoundaryKeepOriginalPieceNumberAfterTurnChangeAndResetBetweenBattles()
+        {
+            var feedback = Battle(1);
+            feedback.StartTurn(0);
+            Assert.That(feedback.ExitTitle(4, 0, CrewExitKind.Water), Is.EqualTo("红#12 落水"));
+            Assert.That(feedback.ExitTitle(3, 1, CrewExitKind.OutOfBounds), Is.EqualTo("蓝#2 出界"));
+            Assert.That(feedback.ExitTitle(4, 1, CrewExitKind.Water), Is.EqualTo("落水出局"));
+            feedback.StartBattle();
+            Assert.That(feedback.ExitTitle(4, 0, CrewExitKind.OutOfBounds), Is.EqualTo("界外出局"));
+        }
+
+        [Test]
         public void BananaShowsTheActualActorAndOnlyTheLiveClickStageOffersDetonation()
         {
             var feedback = Battle();

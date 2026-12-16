@@ -75,6 +75,8 @@ namespace CheckersBrawl.Tests
                     return (new Vector2(p.x, p.y) - Vector2.one * .5f).sqrMagnitude;
                 }).ToArray();
                 Assert.That(pawns.Length, Is.EqualTo(4));
+                int wetNumber = battle.GetTeam(0).IndexOf(pawns[2]) + 1;
+                int outsideNumber = battle.GetTeam(0).IndexOf(pawns[3]) + 1;
                 EventBus.Subscribe(BattleEvents.CrewDamaged, Hit);
                 EventBus.Subscribe(BattleEvents.CrewDied, Died);
                 EventBus.Subscribe(BattleEvents.CrewPushed, Pushed);
@@ -108,7 +110,7 @@ namespace CheckersBrawl.Tests
                 Assert.That(waterEvent.Cause, Is.EqualTo(CrewExitKind.Water));
                 Assert.That(waterEvent.RemainingHealth, Is.EqualTo(remaining));
                 var drowned = Cue(canvas, wet, "Exit");
-                Assert.That(Text(drowned, "Value"), Is.EqualTo("落水出局"));
+                AssertExitTitle(drowned, $"红#{wetNumber} 落水");
                 Assert.That(Text(drowned, "Detail"), Is.EqualTo($"余血损失 {remaining}"));
                 Assert.That(Text(Cue(canvas, wet, "Damage"), "Value"), Is.EqualTo("-33"),
                     "前一击与落水失去的余血不可合计");
@@ -154,7 +156,7 @@ namespace CheckersBrawl.Tests
                 Assert.That(outNotice.Cause, Is.EqualTo(CrewExitKind.OutOfBounds));
                 Assert.That(outNotice.Position.x + outside.ColliderCenterOffset.x, Is.GreaterThan(limit));
                 var outCue = Cue(canvas, outside, "Exit");
-                Assert.That(Text(outCue, "Value"), Is.EqualTo("界外出局"));
+                AssertExitTitle(outCue, $"红#{outsideNumber} 出界");
                 Assert.That(Text(outCue, "Detail"), Is.EqualTo($"余血损失 {offHealth}"));
                 Assert.That(health.Any(h => h.CrewId == outside.CrewId), Is.False);
                 yield return null;
@@ -176,6 +178,15 @@ namespace CheckersBrawl.Tests
             var r = canvas.Find($"ImpactReadouts/Impact_{kind}_{pawn.TeamIndex}_{pawn.CrewId}");
             Assert.NotNull(r, $"缺 {kind} 信号：{pawn.CrewId}");
             return (RectTransform)r;
+        }
+
+        static void AssertExitTitle(RectTransform cue, string expected)
+        {
+            Assert.That(Text(cue, "Value"), Is.EqualTo(expected));
+            var label = cue.Find("Value").GetComponent<MaskableGraphic>();
+            var preferred = (float)label.GetType().GetProperty("preferredWidth").GetValue(label);
+            Assert.That(preferred, Is.InRange(.1f, label.rectTransform.rect.width + .5f),
+                "原字号和原宽度必须容纳队伍、棋号和原因");
         }
 
         static string Text(RectTransform cue, string field)

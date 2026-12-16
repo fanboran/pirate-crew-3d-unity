@@ -25,11 +25,14 @@ namespace CheckersBrawl.UI
         {
             public readonly int Team;
             public readonly string Label;
+            public readonly string ShortLabel;
 
             public Seat(int team, int seatNumber, int runPieceId)
             {
                 Team = team;
-                Label = UiTextRules.CrewUnitLabel(team, runPieceId > 0 ? runPieceId : seatNumber);
+                int number = runPieceId > 0 ? runPieceId : seatNumber;
+                Label = UiTextRules.CrewUnitLabel(team, number);
+                ShortLabel = (team == 0 ? "红#" : "蓝#") + number;
             }
         }
 
@@ -187,6 +190,16 @@ namespace CheckersBrawl.UI
                 ThrowEndKind.Outside => "道具飞出场地",
                 _ => "已出手" // 不知道通用物件的效果时，不宣布“没命中”。
             };
+        }
+
+        // 水边提示可在换手后短暂留屏。只读本场开局已冻结的编号，不能由当前回合、剩余排序或交错 ID 推断。
+        public string ExitTitle(int crewId, int team, CrewExitKind cause)
+        {
+            if (cause != CrewExitKind.Water && cause != CrewExitKind.OutOfBounds) return "出局";
+            bool water = cause == CrewExitKind.Water;
+            if (!_seats.TryGetValue(crewId, out Seat seat) || seat.Team != team)
+                return water ? "落水出局" : "界外出局";
+            return seat.ShortLabel + (water ? " 落水" : " 出界");
         }
 
         string ExitText()

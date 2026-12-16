@@ -149,13 +149,12 @@ namespace CheckersBrawl.UI
             var cue = StartImpact(ImpactKind.Exit, exit.TeamIndex, exit.CrewId, exit.Position);
             if (cue == null) return;
             cue.Terminal = true;
-            var kind = exit.Cause == CrewExitKind.Water ? "落水出局" :
-                exit.Cause == CrewExitKind.OutOfBounds ? "界外出局" : "出局";
+            var kind = _guideFeedback.ExitTitle(exit.CrewId, exit.TeamIndex, exit.Cause);
             string detail = (exit.Cause == CrewExitKind.Water || exit.Cause == CrewExitKind.OutOfBounds) &&
                 exit.RemainingHealth > 0 ? $"余血损失 {exit.RemainingHealth}" : "";
             var color = exit.Cause == CrewExitKind.Water ? new Color32(166, 230, 255, 255)
                 : new Color32(255, 213, 127, 255);
-            StyleImpact(cue, kind, detail, color, detail.Length > 0 ? 88f : 70f, 1.46f);
+            StyleImpact(cue, kind, detail, color, detail.Length > 0 || kind.Contains("#") ? 88f : 70f, 1.46f);
         }
 
         void LateUpdate()
