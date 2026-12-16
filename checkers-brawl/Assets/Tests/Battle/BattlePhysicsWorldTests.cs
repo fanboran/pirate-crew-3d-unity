@@ -255,6 +255,32 @@ namespace CheckersBrawl.Battle.Tests
             Assert.Fail($"支撑上持续自激：位置 {p:F6}，速度 {v:F6}");
         }
 
+        [Test]
+        public void BananaFlatContactAlwaysSettlesAcrossEntrySpeedsAndSubstepPhases()
+        {
+            var world = OnFlatGround();
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            var half = Vector3.one * .5f;
+            int longest = 0;
+            for (int h = 0; h <= 20; ++h)
+            for (int s = 0; s <= 25; ++s)
+            {
+                var p = new Vector3(4f, 1f + (h + .5f) * .02f, 4f);
+                var v = Vector3.down * (s * .6f);
+                bool stable = false;
+                for (int i = 1; i <= 300; ++i)
+                {
+                    bool contact = DropStep(world, ref p, ref v, half, stats, out var hit);
+                    if (!contact || hit.Kind != BallisticHitKind.Floor || v.y != 0f) continue;
+                    longest = Mathf.Max(longest, i);
+                    stable = true;
+                    break;
+                }
+                if (!stable) Assert.Fail($"微跳未收敛：h={h}, s={s}, y={p.y:F6}, vy={v.y:F6}");
+            }
+            TestContext.WriteLine($"在原 25 Hz 步进下 546 个落地相位/入射速度组合最大 {longest} 步触地停稳。");
+        }
+
         static BattlePhysicsWorld OnFlatGround()
         {
             var world = new BattlePhysicsWorld();

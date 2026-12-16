@@ -365,30 +365,31 @@ namespace CheckersBrawl.Battle
                 if (stopOnContact)
                     return true;
 
-                // 弹跳与摩擦（使用既有 ProjectileContactRules 口径）
-                if (hit.Kind == BallisticHitKind.Floor)
-                {
+                // 法向只反转一次。旧二维系数 -0.4 已经包含反向，不能再乘给
+                // 整个 Reflect 结果，否则物件会被送回墙内，连下落速度也会翻向。
+                float incomingY = -velocity.y;
+                bool supported = hit.Kind == BallisticHitKind.Floor;
+                if (supported)
                     velocity = ProjectileContactRules.IntegrateGroundVelocity(velocity, friction, bounce);
-                    // 半隐式积分先扣下一步重力再位移。若一次反弹连下一步都无法继续升高，
-                    // 它只是支撑接触的亚步抖动：香蕉会被 0.8 弹性反复补成约 .53m/s，
-                    // 永远达不到静止引信。只消掉接触的竖向残速，保留可见弹跳与水平摩擦。
-                    if (Mathf.Abs(velocity.y) < 0.4f ||
-                        (velocity.y > 0f && velocity.y <= -gravityY * dt))
-                        velocity.y = 0f;
-                }
                 else if (hit.Kind == BallisticHitKind.Wall || hit.Kind == BallisticHitKind.Ceiling
                     || hit.Kind == BallisticHitKind.Obstacle)
                 {
-                    // 仅对指向障碍内侧的速度分量反弹
                     float into = Vector3.Dot(velocity, hit.Normal);
                     if (into < 0f)
                     {
                         if (Mathf.Abs(hit.Normal.y) > 0.5f)
+                        {
                             velocity.y *= -Mathf.Clamp01(bounce);
+                            supported = hit.Normal.y > 0.5f;
+                        }
                         else
-                            velocity = Vector3.Reflect(velocity, hit.Normal) * Ballistics.WallBounceScale;
+                            velocity += (Ballistics.WallBounceScale - 1f) * Vector3.Project(velocity, hit.Normal);
                     }
                 }
+
+                if (supported)
+                    velocity.y = LimitSupportRebound(incomingY, velocity.y, gravityY, dt,
+                        remaining * Mathf.Clamp01(1f - hit.TimeFraction));
 
                 remaining *= Mathf.Clamp01(1f - hit.TimeFraction);
                 if (remaining < 1e-3f || velocity.sqrMagnitude < 1e-5f)
@@ -396,6 +397,29 @@ namespace CheckersBrawl.Battle
             }
 
             return hadHit;
+        }
+
+        // 自由步进先扣重力再位移，半步居中后的 (v - g·dt/2)² + 2g·高度 为离散守恒量（g 取正）。
+        // 若很早就撞上支撑，整步重力先加给入射，剩余时间却按完整弹速继续上升，能反复补回
+        // 碰撞损失。例：25Hz、弹性 .8，竖速 3.2→2→.8→-.4→-1.6→-2.8→3.2 循环。
+        // 用实弹的回弹率 e 限制保留能量（比理想 e² 宽松），不额外损耗正常的大跳。
+        static float LimitSupportRebound(float incoming, float rebound, float gravityY, float dt, float leftover)
+        {
+            float step = -gravityY * dt;
+            if (Mathf.Abs(rebound) < .4f || (rebound > 0f && rebound <= step)) return 0f;
+            if (step <= 0f || incoming <= 0f || rebound <= 0f || rebound >= incoming) return rebound;
+
+            float before = incoming - .5f * step;
+            float after = rebound - .5f * step;
+            // 接触前到地距离 = incoming·dt·(1-leftover)，之后还要计入安全隙和余下步长。
+            float budget = (rebound / incoming) * (before * before + 2f * step * incoming * (1f - leftover))
+                + 2f * gravityY * SurfaceSkinOffset;
+            if (after * after + 2f * step * rebound * leftover <= budget) return rebound;
+
+            // 解剩余位移和速度共同满足上界的正根。下步不能再上升的微弹按现有贴地规则处理。
+            float radicand = budget - step * step * leftover * (1f - leftover);
+            float adjusted = Mathf.Sqrt(Mathf.Max(0f, radicand)) + step * (.5f - leftover);
+            return adjusted > step && adjusted >= .4f ? Mathf.Min(rebound, adjusted) : 0f;
         }
 
         // ------------------------------------------------------------------
