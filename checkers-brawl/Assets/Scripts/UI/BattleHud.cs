@@ -782,9 +782,10 @@ namespace CheckersBrawl.UI
 
                 int id = i;
                 bool owned = selection.Unit.OwnsWeapon(id);
-                bool usable = owned && WeaponAvailability.IsPlayable((WeaponId)id);
+                int uses = owned ? selection.Unit.RemainingUses((WeaponId)id) : 0;
+                bool usable = owned && uses > 0 && WeaponAvailability.IsPlayable((WeaponId)id);
 
-                // 仅横排展示当前单位实际拥有且可用的武器图标，隐藏其余灰色禁用字格。
+                // 库存先按真可用项收集，展示层再按画布分页。
                 weaponButtons[i].gameObject.SetActive(usable);
                 weaponButtons[i].interactable = usable;
 
@@ -800,7 +801,6 @@ namespace CheckersBrawl.UI
 
                     if (weaponAmmoTexts != null && i < weaponAmmoTexts.Length && weaponAmmoTexts[i] != null)
                     {
-                        int uses = selection.Unit.RemainingUses((WeaponId)id);
                         string ammoLabel = uses > 0 && uses != int.MaxValue ? uses.ToString() : string.Empty;
                         UiTextUtil.SetText(weaponAmmoTexts[i], ammoLabel);
                     }
@@ -816,6 +816,7 @@ namespace CheckersBrawl.UI
                         UiKit.ApplyThemeButton(weaponButtons[i], weaponFrames[i], sticky: chosen);
                 }
             }
+            CacheRack(selection.Unit);
             FitOrders();
         }
 
