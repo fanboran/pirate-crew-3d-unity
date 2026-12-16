@@ -107,6 +107,29 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void ReactionHoldsAtReadablyStableSubjectAndMovesBeforeItTouchesHud()
+        {
+            var size = new Vector2(20f, 12f);
+            Assert.That(CameraComposition.ReactionFits(Vector3.zero, Vector3.right * 2f,
+                Vector3.zero, Vector3.right, Vector3.up, size), Is.True);
+            Assert.That(CameraComposition.ReactionFits(Vector3.right * 4f, Vector3.right * 6f,
+                Vector3.zero, Vector3.right, Vector3.up, size), Is.False);
+            Assert.That(CameraComposition.ReactionFits(Vector3.up * -3f, Vector3.up * -4f,
+                Vector3.zero, Vector3.right, Vector3.up, size), Is.False);
+        }
+
+        [Test]
+        public void ReactionKeepsTheImpactBankOnlyWhileItFitsOtherwiseKeepsTheTravelContext()
+        {
+            var size = new Vector2(20f, 12f);
+            Vector3 from = Vector3.zero, trail = Vector3.right * 14f;
+            Assert.That(CameraComposition.ReactionContext(Vector3.right * 5f, from, trail,
+                Vector3.right, Vector3.up, size), Is.EqualTo(from));
+            Assert.That(CameraComposition.ReactionContext(Vector3.right * 18f, from, trail,
+                Vector3.right, Vector3.up, size), Is.EqualTo(trail));
+        }
+
+        [Test]
         public void Lead_HasBoundAndKeepsDirection()
         {
             Vector3 lead = CameraComposition.Anticipation(new Vector3(-60f, 9f, 0f), pawn: false);
