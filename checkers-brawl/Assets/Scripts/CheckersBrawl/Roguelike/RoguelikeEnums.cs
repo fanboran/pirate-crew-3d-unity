@@ -245,24 +245,6 @@ namespace CheckersBrawl.Roguelike
     }
 
     /// <summary>
-    /// 4 套大地图立体岛群主题。
-    /// </summary>
-    public enum MapTheme
-    {
-        /// <summary>云端漫步。</summary>
-        CloudWalk = 0,
-
-        /// <summary>暮秋樱庭。</summary>
-        AutumnGarden = 1,
-
-        /// <summary>极光冰川。</summary>
-        AuroraGlacier = 2,
-
-        /// <summary>炽沙风蚀台。</summary>
-        BurningSand = 3,
-    }
-
-    /// <summary>
     /// 路线门明示的奖励类型。
     /// </summary>
     public enum RewardType

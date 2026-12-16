@@ -326,20 +326,14 @@ namespace CheckersBrawl.Tests
             yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
             yield return SceneFlowTests.WaitForTransitionEnd();
 
-            var run = RoguelikeRunApi.StartNewRun(7);
+            var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
             try
             {
                 int thirdId = run.Pieces[2].Id;
                 ClickPiece(thirdId);
                 ClickPiece(run.Pieces[3].Id);
                 Assert.AreEqual(thirdId, run.Pieces[3].Id);
-                int level = 0;
-                foreach (var candidate in LevelAssetLibrary.Levels)
-                    if (PendingLevel.FitsSquad(candidate, run.PieceCount))
-                    {
-                        level = candidate.levelNumber;
-                        break;
-                    }
+                int level = run.CurrentMapNumber;
                 Assert.Greater(level, 0);
                 Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
@@ -362,10 +356,12 @@ namespace CheckersBrawl.Tests
                 ClickPiece(protectedId);
                 Assert.IsFalse(run.HasPendingLoot);
                 CollectionAssert.Contains(run.GetAttachmentsAtSlot(0), AttachmentId.FirstAidKit);
-                RouteDoor next = null;
-                foreach (var door in run.RouteDoors)
-                    if (!door.IsWorkshop) next = door;
-                Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(next));
+                RouteDoor next = run.RouteDoors[0];
+                Assert.AreNotEqual(level, next.MapNumber);
+                Assert.AreNotEqual(next.MapNumber, run.RouteDoors[1].MapNumber);
+                yield return null;
+                ClickRewardRow("Route" + next.MapNumber);
+                Assert.AreEqual(next.MapNumber, run.CurrentMapNumber);
                 Assert.AreEqual(2, run.CurrentLevel);
                 UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
                 yield return null;
@@ -382,11 +378,13 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.ArmorShell));
                 Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.SpringBoots));
                 _finishedPayload = null;
-                Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
+                Assert.IsFalse(PendingLevel.TryEnterRunBattle(level));
+                ClickRewardRow("EnterRunBattle");
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
                 yield return SceneFlowTests.WaitForTransitionEnd();
                 battle = UnityEngine.Object.FindObjectOfType<BattleController>();
                 Assert.IsTrue(battle.IsPlayerRunBattle);
+                Assert.AreEqual(next.MapNumber, battle.LevelNumber);
                 var protectedCrew = battle.GetTeam(0).Characters[1];
                 var equipped = battle.GetTeam(0).Characters[0];
                 Assert.AreEqual(protectedCrew.MaxHealth + 40, equipped.MaxHealth);

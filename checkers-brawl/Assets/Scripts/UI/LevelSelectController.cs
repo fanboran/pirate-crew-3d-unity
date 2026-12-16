@@ -14,11 +14,7 @@ using CheckersBrawl.UI.Skin;
 namespace CheckersBrawl.UI
 {
     /// <summary>
-    /// 出海选关界面：**单列表**列出全部可玩关卡（关卡=唯一概念），
-    /// **按关卡号升序**排，点任意一行即出战。没有页签/章节/解锁链——全部内容都可直接打。
-    ///
-    /// 【加载行为】行 → <see cref="PendingLevel.SetPending"/>（单一待战槽），
-    /// Battle 侧由 <c>LevelSourceResolver</c> 解析为该关的关卡资产（关卡自带布阵，不消耗编成阵容）。
+    /// 编成与路线共用一张战役页。闯关固定本局选择的战场，自由对战可独立选取全表。
     ///
     /// 【结算弹窗】战役结算链**占位冻结休眠**（无数据来源；星级/跨关卡玩法尚未设计，
     /// 见 docs/项目/待办/地图重做.md），弹窗管线保留；解冻时需一并修弹窗几何错位。
@@ -409,7 +405,11 @@ namespace CheckersBrawl.UI
         {
             if (InputBlocked) return;
             if (!RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.Run.RunComplete)
-                RoguelikeRunApi.StartNewRun(System.Environment.TickCount);
+            {
+                var maps = PendingLevel.RunMaps();
+                if (maps.Count == 0) return;
+                RoguelikeRunApi.StartNewRun(System.Environment.TickCount, maps);
+            }
             if (RoguelikeRunApi.TrySwapFormation(from, to))
                 Refresh();
         }
@@ -424,7 +424,8 @@ namespace CheckersBrawl.UI
 
             int index = 0;
             AddRunRows(ref index);
-            if (_replaceTarget == null)
+            if (_replaceTarget == null && (!RoguelikeRunApi.HasPlayerRun ||
+                !(RoguelikeRunApi.Run.HasPendingLoot || RoguelikeRunApi.Run.HasPendingRoute || RoguelikeRunApi.Run.WorkshopPending)))
                 AddFreeBattleRows(ref index);
             if (_layout != null)
                 _layout.SetListRows(index);
@@ -435,7 +436,7 @@ namespace CheckersBrawl.UI
             foreach (var entry in BuildLevelList())
             {
                 int number = entry.LevelNumber;
-                AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button));
+                AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button), "FreeBattle" + number);
             }
         }
 
@@ -586,46 +587,60 @@ namespace CheckersBrawl.UI
 
             if (!fresh && run.HasPendingRoute)
             {
-                if (listTitleText != null) listTitleText.text = "选择路线";
-                // 共用战斗地图时，按实际可领取的奖励合并入口。
-                bool standardShown = false;
+                bool finale = run.RouteTargetChapter == RoguelikeRules.ChapterCount
+                    && run.RouteTargetLevel == RoguelikeRules.LevelsPerChapter;
+                if (listTitleText != null)
+                    listTitleText.text = $"选择路线    {run.RouteTargetChapter} - {run.RouteTargetLevel}";
+                if (chapterNameText != null)
+                    chapterNameText.text = "选定战场后调整站位";
                 foreach (var door in run.RouteDoors)
                 {
-                    bool finale = door.TargetChapter == RoguelikeRules.ChapterCount &&
-                        door.TargetLevel == RoguelikeRules.LevelsPerChapter;
-                    bool upgrade = !finale && door.RewardType == RewardType.BuildTreeUpgrade && run.HasDiceUpgradeTarget;
-                    if (!door.IsWorkshop && !upgrade)
+                    if (door.IsWorkshop)
                     {
-                        if (standardShown) continue;
-                        standardShown = true;
+                        AddRow(index++, "整备工坊    每章一次，保留两条路线",
+                            button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)), "VisitWorkshop");
+                        continue;
                     }
-                    string reward = finale ? "最终战" : upgrade ? "骰组进化" : "战利品";
-                    string title = door.IsWorkshop ? "整备工坊" :
-                        $"第 {door.TargetChapter} 章   第 {door.TargetLevel} 关    {reward}";
-                    AddRow(index++, title, button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)));
+                    if (!LevelAssetLibrary.TryGetLevel(door.MapNumber, out var map)) continue;
+                    string reward = finale ? "最终战" : door.RewardType == RewardType.BuildTreeUpgrade
+                        ? run.HasDiceUpgradeTarget ? "骰组进化" : "赌徒骰组"
+                        : "战利品";
+                    string title = $"{NodeName(door.NodeType)}    {map.displayName}    {reward}";
+                    AddRow(index++, title, button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)),
+                        "Route" + door.MapNumber);
                 }
                 return;
             }
 
-            if (listTitleText != null) listTitleText.text = UiStrings.LevelListTitle;
-            int count = fresh ? RoguelikeRules.InitialPieceCount : run.PieceCount;
-            foreach (var level in LevelAssetLibrary.Levels)
+            if (listTitleText != null) listTitleText.text = fresh ? "选择玩法" : "确认出战";
+            var maps = fresh ? PendingLevel.RunMaps() : null;
+            int number = fresh ? (maps.Count > 0 ? maps[0] : 0) : run.CurrentMapNumber;
+            if (!LevelAssetLibrary.TryGetLevel(number, out var level) ||
+                !PendingLevel.FitsSquad(level, fresh ? RoguelikeRules.InitialPieceCount : run.PieceCount))
             {
-                if (!PendingLevel.FitsSquad(level, count))
-                    continue;
-                string title = fresh ? "开始闯关" : "继续闯关";
-                AddRow(index++, title + "    " + level.displayName, button =>
-                {
-                    if (fresh)
-                        RoguelikeRunApi.StartNewRun(System.Environment.TickCount);
-                    bool started = PendingLevel.TryEnterRunBattle(level.levelNumber);
-                    RuntimeUiBuilder.ButtonFeedback(button, started, _motion);
-                    if (!started && statusText != null)
-                        statusText.text = "无法进入关卡，请重试。";
-                });
-                break;
+                if (statusText != null) statusText.text = "战场不可用，无法确认出战。";
+                return;
             }
+            string action = fresh ? "开始闯关" : "继续闯关";
+            string detail = fresh ? "三章十二战" : NodeName(run.CurrentNode);
+            AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
+            {
+                if (InputBlocked) return;
+                if (fresh)
+                    RoguelikeRunApi.StartNewRun(System.Environment.TickCount, maps);
+                bool started = PendingLevel.TryEnterRunBattle(number);
+                RuntimeUiBuilder.ButtonFeedback(button, started, _motion);
+                if (!started && statusText != null)
+                    statusText.text = "无法进入关卡，请重试。";
+            }, "EnterRunBattle");
         }
+
+        static string NodeName(NodeType type) => type switch
+        {
+            NodeType.Elite => "精英",
+            NodeType.Boss => "首领",
+            _ => "普通"
+        };
 
         void Choose(Button button, bool success)
         {

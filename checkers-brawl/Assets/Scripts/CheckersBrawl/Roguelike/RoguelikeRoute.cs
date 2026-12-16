@@ -10,13 +10,13 @@ namespace CheckersBrawl.Roguelike
     {
         internal RouteDoor(
             NodeType nodeType,
-            MapTheme theme,
+            int mapNumber,
             RewardType rewardType,
             int targetChapter,
             int targetLevel)
         {
             NodeType = nodeType;
-            Theme = theme;
+            MapNumber = mapNumber;
             RewardType = rewardType;
             TargetChapter = targetChapter;
             TargetLevel = targetLevel;
@@ -25,8 +25,8 @@ namespace CheckersBrawl.Roguelike
         /// <summary>节点强度/类型。</summary>
         public NodeType NodeType { get; }
 
-        /// <summary>地图主题。</summary>
-        public MapTheme Theme { get; }
+        /// <summary>正式关卡号。工坊与未绑定关卡表的纯规则推演为 0。</summary>
+        public int MapNumber { get; }
 
         /// <summary>奖励类型。</summary>
         public RewardType RewardType { get; }
@@ -46,16 +46,6 @@ namespace CheckersBrawl.Roguelike
     /// </summary>
     public static class RoguelikeRouteRules
     {
-        static readonly NodeType[] NormalNodeSequence = { NodeType.Normal };
-
-        static readonly RewardType[] AllRewards =
-        {
-            RewardType.NewWeaponFrame,
-            RewardType.BreakFrameOrAttachment,
-            RewardType.BuildTreeUpgrade,
-            RewardType.ReinforceOrSpare,
-        };
-
         /// <summary>章节与关号是否在 3 × 4 范围内（1 基）。</summary>
         public static bool IsValidStage(int chapter, int level)
         {
@@ -93,17 +83,6 @@ namespace CheckersBrawl.Roguelike
             return level == RoguelikeRules.BossLevelWithinChapter;
         }
 
-        /// <summary>
-        /// 关卡地图主题：4 套主题按 12 关总序轮转。
-        /// 【提案/待定】设计只给了 4 套主题与 3 章×4 关结构，未指定每关对应哪套主题；
-        /// 此处按总关序轮转，表现层可替换为固定关卡表而不影响本规则结构的可测性。
-        /// </summary>
-        public static MapTheme ThemeForStage(int chapter, int level)
-        {
-            int stageIndex = ToStageIndex(chapter, level);
-            return (MapTheme)(stageIndex % 4);
-        }
-
         /// <summary>由局种子与目标关卡推导路线门生成种子（确定性）。</summary>
         public static int DoorSeed(int runSeed, int chapter, int level)
         {
@@ -118,74 +97,39 @@ namespace CheckersBrawl.Roguelike
         }
 
         /// <summary>
-        /// 为指定目标关卡生成 2~3 扇路线门（同种子结果确定）。
-        ///
-        /// 规则：
-        ///   · 目标是章末 Boss 关（关号 4）时，所有门类型为 <see cref="NodeType.Boss"/>（奖励类型仍可选）；
-        ///   · 目标是普通关时至少保证 1 扇战斗门（普通/精英）；allowWorkshop 为真时额外挂 1 扇
-        ///     整备工坊门（非战斗，不推进战斗关号，由状态机在工坊结业后重发战斗门）；
-        ///   · 门的主题取目标关卡主题，奖励类型在 4 类中无重复抽取。
-        /// 【提案/待定】Boss 关仍保持 2~3 扇门（仅奖励类型不同）；工坊门在允许时固定出现 1 扇。
+        /// 两条实战路线和可选工坊。工坊不消耗关号，也不洗掉已经看见的战场。
+        /// 地图先在本局内按近期使用情况筛选，再由关卡种子打散同优先级的候选。
         /// </summary>
         public static IReadOnlyList<RouteDoor> BuildDoors(
-            int targetChapter, int targetLevel, int seed, bool allowWorkshop = true)
+            int targetChapter, int targetLevel, int seed, bool allowWorkshop = true,
+            IReadOnlyList<int> mapRotation = null, int unvisitedCount = 0)
         {
             if (!IsValidStage(targetChapter, targetLevel))
                 throw new ArgumentOutOfRangeException(nameof(targetChapter), targetChapter + "/" + targetLevel, "目标关卡越界");
 
-            var rng = new Random(seed);
-            int count = RoguelikeRules.MinRouteDoors
-                        + rng.Next(RoguelikeRules.MaxRouteDoors - RoguelikeRules.MinRouteDoors + 1);
-
-            var nodes = new List<NodeType>(count);
-            bool bossTarget = IsBossLevel(targetLevel);
-            if (bossTarget)
+            int first = 0, second = 0;
+            if (mapRotation != null && mapRotation.Count != 0)
             {
-                for (int i = 0; i < count; i++)
-                    nodes.Add(NodeType.Boss);
-            }
-            else
-            {
-                nodes.Add(NormalNodeSequence[0]);
-                if (count >= 3)
-                    nodes.Add(NodeType.Elite);
-                if (allowWorkshop)
-                    nodes.Add(NodeType.Workshop);
-
-                while (nodes.Count < count)
-                    nodes.Add(rng.Next(2) == 0 ? NodeType.Normal : NodeType.Elite);
+                var rng = new Random(seed);
+                // 队尾是本场。新图不足两张时，从最久没去的战场补足。
+                int count = Math.Min(mapRotation.Count, Math.Max(2, unvisitedCount));
+                int a = rng.Next(count);
+                int b = count == 1 ? a : (a + 1 + rng.Next(count - 1)) % count;
+                first = mapRotation[a];
+                second = mapRotation[b];
             }
 
-            Shuffle(nodes, rng);
-
-            var rewards = new List<RewardType>(AllRewards.Length);
-            rewards.AddRange(AllRewards);
-            Shuffle(rewards, rng);
-
-            MapTheme theme = ThemeForStage(targetChapter, targetLevel);
-            var doors = new List<RouteDoor>(count);
-            for (int i = 0; i < count; i++)
+            bool boss = IsBossLevel(targetLevel);
+            var doors = new List<RouteDoor>(RoguelikeRules.MaxRouteDoors)
             {
-                doors.Add(new RouteDoor(
-                    nodes[i],
-                    theme,
-                    rewards[i % rewards.Count],
-                    targetChapter,
-                    targetLevel));
-            }
-
+                new RouteDoor(boss ? NodeType.Boss : NodeType.Normal,
+                    first, RewardType.BreakFrameOrAttachment, targetChapter, targetLevel),
+                new RouteDoor(boss ? NodeType.Boss : NodeType.Elite,
+                    second, RewardType.BuildTreeUpgrade, targetChapter, targetLevel)
+            };
+            if (!boss && allowWorkshop)
+                doors.Add(new RouteDoor(NodeType.Workshop, 0, RewardType.ReinforceOrSpare, targetChapter, targetLevel));
             return doors;
-        }
-
-        static void Shuffle<T>(List<T> list, Random rng)
-        {
-            for (int i = list.Count - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                T temp = list[i];
-                list[i] = list[j];
-                list[j] = temp;
-            }
         }
     }
 }

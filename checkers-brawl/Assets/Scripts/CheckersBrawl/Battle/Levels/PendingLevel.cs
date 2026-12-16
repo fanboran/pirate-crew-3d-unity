@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.Data;
@@ -40,6 +41,27 @@ namespace CheckersBrawl.Battle.Levels
                 if (unit.teamIndex == 1) blue++;
             }
             return red >= pieceCount && blue > 0;
+        }
+
+        /// <summary>锁定可容纳完整开局小队的正式战场。首场优先人数较少的对手，其余由路线调度。</summary>
+        public static List<int> RunMaps()
+        {
+            var maps = new List<int>();
+            int fewest = int.MaxValue;
+            foreach (var level in LevelAssetLibrary.Levels)
+            {
+                if (!FitsSquad(level, RoguelikeRules.InitialPieceCount)) continue;
+                int blue = 0;
+                foreach (var unit in level.units)
+                    if (unit.teamIndex == 1) blue++;
+                if (blue < fewest)
+                {
+                    maps.Insert(0, level.levelNumber);
+                    fewest = blue;
+                }
+                else maps.Add(level.levelNumber);
+            }
+            return maps;
         }
 
         /// <summary>编成确认入口。仅对本次切场保留预约，进场后由战斗控制器持有结算凭据。</summary>

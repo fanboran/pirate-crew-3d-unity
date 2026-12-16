@@ -42,11 +42,6 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.That(RoguelikeRouteRules.TryGetStage(12, out _, out _), Is.False);
             Assert.Throws<ArgumentOutOfRangeException>(() => RoguelikeRouteRules.ToStageIndex(0, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => RoguelikeRouteRules.ToStageIndex(1, 5));
-
-            Assert.That(RoguelikeRouteRules.ThemeForStage(1, 1), Is.EqualTo(MapTheme.CloudWalk));
-            Assert.That(RoguelikeRouteRules.ThemeForStage(1, 2), Is.EqualTo(MapTheme.AutumnGarden));
-            Assert.That(RoguelikeRouteRules.ThemeForStage(1, 3), Is.EqualTo(MapTheme.AuroraGlacier));
-            Assert.That(RoguelikeRouteRules.ThemeForStage(1, 4), Is.EqualTo(MapTheme.BurningSand));
         }
 
         [Test]
@@ -128,11 +123,11 @@ namespace CheckersBrawl.Roguelike.Tests
                         RouteDoor a = first[i];
                         RouteDoor b = second[i];
                         Assert.That(b.NodeType, Is.EqualTo(a.NodeType));
-                        Assert.That(b.Theme, Is.EqualTo(a.Theme));
+                        Assert.That(b.MapNumber, Is.EqualTo(a.MapNumber));
                         Assert.That(b.RewardType, Is.EqualTo(a.RewardType));
                         Assert.That(a.TargetChapter, Is.EqualTo(chapter));
                         Assert.That(a.TargetLevel, Is.EqualTo(level));
-                        Assert.That(a.Theme, Is.EqualTo(RoguelikeRouteRules.ThemeForStage(chapter, level)));
+                        Assert.That(a.MapNumber, Is.Zero, "纯规则推演不自行编造关卡号");
                         Assert.That(rewards.Add(a.RewardType), Is.True, "同组路线门奖励类型不重复");
 
                         if (a.IsWorkshop)

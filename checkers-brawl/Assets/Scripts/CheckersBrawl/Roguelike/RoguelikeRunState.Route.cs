@@ -20,6 +20,50 @@ namespace CheckersBrawl.Roguelike
         int _routeTargetChapter;
         int _routeTargetLevel;
         bool _routePrepared;
+        int _workshopChapter;
+        readonly List<int> _mapRotation = new List<int>();
+        int _unvisitedCount;
+
+        /// <summary>冒险实战使用的关卡资产号，独立于章内进度；未绑定关卡清单时为 0。</summary>
+        public int CurrentMapNumber { get; private set; }
+
+        /// <summary>已锁定的本场规则；整备不会改写它。</summary>
+        public NodeType CurrentNode { get; private set; } = NodeType.Normal;
+
+        internal void BindMaps(IReadOnlyList<int> numbers)
+        {
+            if (numbers == null) return;
+            if (numbers.Count == 0)
+                throw new ArgumentException("闯关需要可容纳小队的战场", nameof(numbers));
+            foreach (int number in numbers)
+            {
+                if (number <= 0 || _mapRotation.Contains(number))
+                    throw new ArgumentException("战场号必须为不重复的正数", nameof(numbers));
+                _mapRotation.Add(number);
+            }
+            _unvisitedCount = _mapRotation.Count;
+            VisitMap(_mapRotation[0]);
+        }
+
+        void VisitMap(int mapNumber)
+        {
+            if (mapNumber == 0) return;
+            int index = _mapRotation.IndexOf(mapNumber);
+            if (index < 0) throw new InvalidOperationException("目标不属于本局战场");
+            if (index < _unvisitedCount) _unvisitedCount--;
+            _mapRotation.RemoveAt(index);
+            _mapRotation.Add(mapNumber);
+            CurrentMapNumber = mapNumber;
+        }
+
+        void OfferDoors()
+        {
+            int seed = RoguelikeRouteRules.DoorSeed(Seed, _routeTargetChapter, _routeTargetLevel);
+            var doors = RoguelikeRouteRules.BuildDoors(_routeTargetChapter, _routeTargetLevel, seed,
+                _workshopChapter != _routeTargetChapter, _mapRotation, _unvisitedCount);
+            _routeDoors.Clear();
+            _routeDoors.AddRange(doors);
+        }
 
         /// <summary>当前章节（1..3）。</summary>
         public int CurrentChapter { get; private set; }
@@ -115,12 +159,7 @@ namespace CheckersBrawl.Roguelike
             _routeTargetLevel = nextLevel;
             _routePrepared = true;
 
-            int doorSeed = RoguelikeRouteRules.DoorSeed(Seed, nextChapter, nextLevel);
-            IReadOnlyList<RouteDoor> doors =
-                RoguelikeRouteRules.BuildDoors(nextChapter, nextLevel, doorSeed, allowWorkshop: true);
-            for (int i = 0; i < doors.Count; i++)
-                _routeDoors.Add(doors[i]);
-
+            OfferDoors();
             return true;
         }
 
@@ -142,6 +181,8 @@ namespace CheckersBrawl.Roguelike
                 return true;
             }
 
+            VisitMap(door.MapNumber);
+            CurrentNode = door.NodeType;
             CurrentReward = door.RewardType;
             CurrentChapter = door.TargetChapter;
             CurrentLevel = door.TargetLevel;
@@ -245,14 +286,8 @@ namespace CheckersBrawl.Roguelike
             if (!_routePrepared)
                 return;
 
-            // 工坊已访问过，同目标关重发纯战斗路线门（允许再次出现 2~3 扇 Combat 门）。
-            int doorSeed = unchecked(RoguelikeRouteRules.DoorSeed(Seed, _routeTargetChapter, _routeTargetLevel) + 1);
-            IReadOnlyList<RouteDoor> doors =
-                RoguelikeRouteRules.BuildDoors(_routeTargetChapter, _routeTargetLevel, doorSeed, allowWorkshop: false);
-
-            _routeDoors.Clear();
-            for (int i = 0; i < doors.Count; i++)
-                _routeDoors.Add(doors[i]);
+            _workshopChapter = _routeTargetChapter;
+            OfferDoors();
         }
     }
 }

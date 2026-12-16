@@ -336,28 +336,76 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.That(RoguelikeRunApi.Run.ReviveQuota, Is.EqualTo(RoguelikeRules.InitialReviveQuota));
         }
 
-        [Test]
-        public void FullRoute_RequiresLootAndDoor_GrantsBossAndCompletion()
+        [TestCase(0, 0)]
+        [TestCase(11, 1)]
+        [TestCase(19, 2)]
+        public void FullRoute_LocksTheChosenMapAndGivesOneWorkshopPerChapter(int seed, int path)
         {
-            var run = RoguelikeRunApi.StartNewRun();
+            var maps = new[] { 1, 5, 6, 7, 8, 9, 11 };
+            var run = RoguelikeRunApi.StartNewRun(seed, maps);
+            var visited = new System.Collections.Generic.HashSet<int>();
+            int workshops = 0;
             for (int i = 0; i < RoguelikeRules.TotalBattleLevels; i++)
             {
-                Assert.That(RoguelikeRunApi.RequestBattle(7), Is.True);
-                var binding = RoguelikeRunApi.BeginBattle(7, run.PieceCount, true, false);
-                Assert.That(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]), Is.True);
-                run.ClearPendingLoot();
-                Assert.That(RoguelikeRunApi.RequestBattle(7), Is.False);
-                if (run.RunComplete)
-                    break;
-                int door = 0;
-                while (door < run.RouteDoors.Count && run.RouteDoors[door].IsWorkshop)
-                    door++;
-                Assert.That(run.TrySelectDoor(door), Is.True);
+                int number = run.CurrentMapNumber;
+                Assert.Contains(number, maps);
+                visited.Add(number);
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(number));
+                var binding = RoguelikeRunApi.BeginBattle(number, run.PieceCount, true, false);
+                Assert.IsNotNull(binding);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]));
+                Assert.IsFalse(RoguelikeRunApi.RequestBattle(number));
+                if (run.RunComplete) break;
+                Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[0]));
+                Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+                var left = run.RouteDoors[0];
+                var right = run.RouteDoors[1];
+                Assert.AreNotEqual(number, left.MapNumber);
+                Assert.AreNotEqual(number, right.MapNumber);
+                Assert.AreNotEqual(left.MapNumber, right.MapNumber);
+                if (run.RouteDoors.Count == 3)
+                {
+                    Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[2]));
+                    Assert.IsTrue(RoguelikeRunApi.TryWorkshopResupply());
+                    Assert.IsFalse(RoguelikeRunApi.TryWorkshopResupply());
+                    Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(left));
+                    Assert.AreEqual(2, run.RouteDoors.Count);
+                    Assert.AreEqual(left.MapNumber, run.RouteDoors[0].MapNumber);
+                    Assert.AreEqual(right.MapNumber, run.RouteDoors[1].MapNumber);
+                    workshops++;
+                }
+
+                var door = run.RouteDoors[path == 2 ? i % 2 : path];
+                Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(door));
+                Assert.AreEqual(door.MapNumber, run.CurrentMapNumber);
+                Assert.AreEqual(door.NodeType, run.CurrentNode);
+                Assert.AreEqual(run.IsCurrentBossLevel, run.CurrentNode == NodeType.Boss);
+                Assert.IsFalse(RoguelikeRunApi.RequestBattle(number), "不能借旧入口把路线换回上一张地图");
             }
+            Assert.AreEqual(RoguelikeRules.ChapterCount, workshops);
+            Assert.GreaterOrEqual(visited.Count, maps.Length - 1);
             Assert.That(run.CurrentStageIndex, Is.EqualTo(RoguelikeRules.TotalBattleLevels - 1));
             Assert.That(run.RunComplete && !run.HasPendingRoute, Is.True);
             Assert.That(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.DefeatChapterBoss), Is.True);
             Assert.That(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.CompleteRun), Is.True);
+        }
+
+        [Test]
+        public void EliteLoot_OffersASetWithoutRequiringACasualtyOrGrantingTheUnlock()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7, new[] { 1, 5, 7 });
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, new bool[4]));
+            Assert.IsFalse(RoguelikeRunApi.CanClaimDiceSet);
+            Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[1]));
+            Assert.AreEqual(NodeType.Elite, run.CurrentNode);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(run.CurrentMapNumber));
+            var second = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(second, true, new bool[4]));
+            Assert.IsTrue(RoguelikeRunApi.TryClaimDiceSet());
+            Assert.IsFalse(RoguelikeRunApi.Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice));
         }
 
         [Test]

@@ -45,6 +45,8 @@ namespace CheckersBrawl.Roguelike
         {
             if (levelNumber <= 0 || !CanEnterBattle || _activePieceIds != null || BattleRequested)
                 return false;
+            if (_run.CurrentMapNumber != 0 && levelNumber != _run.CurrentMapNumber)
+                return false;
             _requestedLevel = levelNumber;
             _requestedPieces = CapturePieces();
             return true;
@@ -268,7 +270,7 @@ namespace CheckersBrawl.Roguelike
         }
 
         public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot && !HasDiceUpgradeLoot
-            && Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice);
+            && (Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice) || _run.CurrentReward == RewardType.BuildTreeUpgrade);
 
         /// <summary>整套归全队，与本次挂件奖励互斥。</summary>
         public static bool TryClaimDiceSet()
@@ -341,10 +343,12 @@ namespace CheckersBrawl.Roguelike
         }
 
         /// <summary>开始一局新肉鸽局并替换当前局状态。</summary>
-        public static RoguelikeRunState StartNewRun(int seed = DefaultSeed)
+        public static RoguelikeRunState StartNewRun(int seed = DefaultSeed, IReadOnlyList<int> maps = null)
         {
+            var next = new RoguelikeRunState(seed);
+            next.BindMaps(maps);
             AbandonRun();
-            _run = new RoguelikeRunState(seed);
+            _run = next;
             return _run;
         }
 
