@@ -300,9 +300,16 @@ namespace CheckersBrawl.Tests
             var ammo = slot.transform.Find("Ammo").GetComponent<MaskableGraphic>();
             int uses = pawn.Inventory.CountUses(id);
             string expected = uses == int.MaxValue ? string.Empty : uses.ToString();
+            if (id == WeaponId.PiecesOfEight)
+            {
+                int remaining = pawn.CoinThrowsRemaining;
+                int unopened = pawn.Inventory.ToWeaponIdList().Count(item => item == WeaponId.PiecesOfEight);
+                expected = remaining > 0 ? $"{remaining}枚" :
+                    uses == int.MaxValue ? string.Empty : $"{unopened}份";
+            }
             Assert.That(ammo.GetType().GetProperty("text")?.GetValue(ammo), Is.EqualTo(expected),
-                "余量须对应真实库存，无限不得显示虚假次数：" + id);
-            if (uses == int.MaxValue) return;
+                "余量须对应真实库存；金币未开按份，开启后按枚；无限不得显示虚假份数：" + id);
+            if (expected.Length == 0) return;
             Assert.That(ammo.isActiveAndEnabled && !ammo.canvasRenderer.cull && ammo.color.a > 0f, Is.True,
                 "余量不是仅有字符串，角标必须能绘制：" + id);
             ammo.GetType().GetMethod("ForceMeshUpdate", new[] { typeof(bool), typeof(bool) })
@@ -311,6 +318,19 @@ namespace CheckersBrawl.Tests
             Assert.That(bounds.size.x, Is.GreaterThan(0f).And.LessThanOrEqualTo(ammo.rectTransform.rect.width + 1f),
                 "余量字形须生成并完整放下：" + id);
             CheckInside(ammo.rectTransform, (RectTransform)slot.transform, "余量位置不能溢出道具格：" + id);
+        }
+
+        internal static IEnumerator CheckLiveCoinRack(CrewBase pawn)
+        {
+            var hud = Object.FindObjectOfType<BattleHud>();
+            Assert.That(hud, Is.Not.Null);
+            var canvas = hud.GetComponentInParent<Canvas>();
+            Assert.That(canvas, Is.Not.Null);
+            var panel = canvas.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "WeaponPanel");
+            yield return Until(() => Ready(panel), "连续金币库存栏没有重新出现");
+            CollectionAssert.AreEqual(new[] { WeaponId.PiecesOfEight }, VisibleCells(panel),
+                "同组连掷期间只能显示金币");
+            CheckStock(panel, canvas, pawn, WeaponId.PiecesOfEight);
         }
 
         static string LabelText(Transform root, string name)
