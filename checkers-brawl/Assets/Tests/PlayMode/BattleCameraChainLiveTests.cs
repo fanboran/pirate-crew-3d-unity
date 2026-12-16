@@ -141,10 +141,84 @@ namespace CheckersBrawl.Tests
             Assert.That(Vector3.Distance(before, _driver.FocusPoint), Is.GreaterThan(1.5f));
 
             // The real overview command takes ownership even during this final hold.
+            Vector3 seenFocus = _driver.FocusPoint;
             EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            Assert.That(Vector3.Distance(_driver.GoalPosition, seenFocus), Is.LessThan(.02f),
+                "接管从当前画面开始，不能退回击飞前的旧焦点");
             yield return null;
             Assert.IsTrue(_driver.IsManualCamera);
             Assert.That(_driver.ReactionCrewId, Is.EqualTo(-1));
+        }
+
+        [UnityTest]
+        public IEnumerator WaterExitKeepsSplashThenPresentsAnUnselectedPawnForNewHumanTurn()
+        {
+            yield return LoadMap(8);
+            var turns = Object.FindObjectOfType<TurnManager>();
+            Assert.NotNull(turns);
+            var red = _battle.GetTeam(0);
+            _battle.GetTeam(1).AiControlled = false;
+            turns.RequestEndTurn();
+            Assert.AreEqual(1, turns.CurrentTeam.TeamIndex);
+            var victim = red.FirstAlive();
+            var world = _battle.PhysicsWorld;
+            var corners = new[]
+            {
+                new Vector2(2f, 2f), new Vector2(2f, world.WorldDepth - 2f),
+                new Vector2(world.WorldWidth - 2f, 2f),
+                new Vector2(world.WorldWidth - 2f, world.WorldDepth - 2f),
+            };
+            bool IsWater(Vector2 q)
+            {
+                world.SampleSurfaceY(q.x, q.y, out bool wet, out bool absent);
+                return wet || absent;
+            }
+
+            var isolated = corners.Where(IsWater).OrderByDescending(q =>
+                red.Characters.Where(c => c != victim && c.Alive).Min(c =>
+                    (new Vector2(c.PhysicsCenter.x, c.PhysicsCenter.z) - q).sqrMagnitude)).ToArray();
+            Assert.That(isolated, Is.Not.Empty, "需要真实的场边水面");
+            var xz = isolated[0];
+            float top = world.WaterWorldY + 1.65f;
+            _fixture = new GameObject("Temporary lip above real L8 water") { layer = BattleLayers.Terrain };
+            _fixture.transform.position = new Vector3(xz.x, top - .5f, xz.y);
+            var lip = _fixture.AddComponent<BoxCollider>();
+            lip.size = new Vector3(2f, 1f, 2f);
+            Vector3 pivot = new Vector3(xz.x, top + victim.WorldHalfExtents.y + .006f, xz.y) - victim.ColliderCenterOffset;
+            if (victim.Body != null) victim.Body.position = pivot;
+            victim.transform.position = pivot;
+            Physics.SyncTransforms();
+            for (int i = 0; i < 6; i++) yield return new WaitForFixedUpdate();
+            Assert.IsTrue(victim.IsGrounded);
+            EventBus.Publish(BattleEvents.CameraFocusRequested, victim.transform);
+            yield return new WaitForSecondsRealtime(.65f);
+            Assert.IsTrue(FullyReadable(victim));
+            Assert.IsFalse(red.Characters.Any(c => c != victim && c.Alive && FullyReadable(c)),
+                "夹具必须先复现退场镜头附近没有其他可点红棋");
+
+            lip.enabled = false;
+            Physics.SyncTransforms();
+            float lostBy = Time.realtimeSinceStartup + 3f;
+            while (victim.Alive && Time.realtimeSinceStartup < lostBy) yield return null;
+            Assert.IsFalse(victim.Alive);
+            Assert.IsTrue(victim.Drowned && !victim.WentOutOfBounds, "须走真实触水，而不是测试广播出局");
+            Assert.That(_driver.ReactionCrewId, Is.EqualTo(victim.CrewId));
+            turns.RequestEndTurn();
+            Assert.AreSame(red, turns.CurrentTeam);
+            float handoffStart = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(.18f);
+            Assert.That(_driver.ReactionCrewId, Is.EqualTo(victim.CrewId), "红方开回合不打断仍在播的入水尾奏");
+
+            CrewBase found = null;
+            while (Time.realtimeSinceStartup - handoffStart < 1.23f)
+            {
+                found = red.Characters.FirstOrDefault(c => c.Alive && c.IsGrounded && FullyReadable(c));
+                if (found != null) break;
+                yield return null;
+            }
+            Assert.IsNotNull(found, "同一镜头应在红回合重新提供实际可读可选棋子，不永远停在水面");
+            Assert.IsNull(red.SelectedCharacter, "摄影不能替玩家预选棋子");
+            Assert.IsTrue(_input.SelectUnit(found));
         }
 
         static bool FullyReadable(CrewBase pawn)

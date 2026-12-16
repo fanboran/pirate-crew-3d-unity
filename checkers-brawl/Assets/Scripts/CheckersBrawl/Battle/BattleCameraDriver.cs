@@ -675,7 +675,8 @@ namespace CheckersBrawl.Battle
                 return;
 
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
-            if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime))
+            if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
+                _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _filmTime < _handoffUntil)
                 _goalPosition = _cleanPosition;
             // 场面若已自然略宽，首次导航从当前光学倍率接手，滚轮另走自己的裁切倍数。
             _manualOrtho = !_overviewMode ? _overviewMultiplier : _openingOrtho;
