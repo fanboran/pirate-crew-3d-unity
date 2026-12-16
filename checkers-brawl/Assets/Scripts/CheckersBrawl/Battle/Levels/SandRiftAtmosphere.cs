@@ -9,7 +9,6 @@ namespace CheckersBrawl.Battle.Levels
     [DisallowMultipleComponent]
     public sealed class SandRiftAtmosphere : MonoBehaviour
     {
-        public Transform gnomon;
         public Transform[] sunScales;
         public Renderer[] details, backCurtain;
         public Shader stampShader;
@@ -28,7 +27,6 @@ namespace CheckersBrawl.Battle.Levels
         readonly Dictionary<CrewBase, Vector3> _planted = new Dictionary<CrewBase, Vector3>();
         readonly Dictionary<Transform, Scale> _scales = new Dictionary<Transform, Scale>();
         BattleController _battle;
-        Quaternion _rotation;
         Material _brush;
         RenderTexture _field, _buffer;
         Texture _oldField;
@@ -58,6 +56,7 @@ namespace CheckersBrawl.Battle.Levels
                 _floor = deck.GetComponentInChildren<MeshCollider>();
                 _rim = deck.GetComponent<Renderer>();
                 var slots = _rim.sharedMaterials;
+                _band = -1;
                 for (int i = 0; i < slots.Length; i++)
                     if (slots[i].name == "Turquoise") _band = i;
             }
@@ -68,9 +67,12 @@ namespace CheckersBrawl.Battle.Levels
                 if (Occupied && !_armed)
                 {
                     _armed = true;
-                    _rim.GetPropertyBlock(_paint, _band);
-                    _paint.SetColor("_BaseColor", new Color(1, .25f, .09f));
-                    _rim.SetPropertyBlock(_paint, _band);
+                    if (_band >= 0)
+                    {
+                        _rim.GetPropertyBlock(_paint, _band);
+                        _paint.SetColor("_BaseColor", new Color(1, .25f, .09f));
+                        _rim.SetPropertyBlock(_paint, _band);
+                    }
                 }
                 if (!_armed || Occupied || inFlight) return;
                 if (!_sinking)
@@ -90,7 +92,6 @@ namespace CheckersBrawl.Battle.Levels
             if (_battle == null) return;
             foreach (var r in details) r.gameObject.layer = 0;
             foreach (var tr in sunScales) _scales.Add(tr, new Scale(tr));
-            _rotation = gnomon.localRotation;
             ApplySun();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             Wind();
@@ -233,7 +234,6 @@ namespace CheckersBrawl.Battle.Levels
         void LateUpdate()
         {
             if (_battle == null) return;
-            gnomon.localRotation = Quaternion.AngleAxis(Time.time * 7, Axis) * _rotation;
             int count = 0;
             bool inFlight = false;
             foreach (var scale in _scales.Values) scale.Occupied = false;

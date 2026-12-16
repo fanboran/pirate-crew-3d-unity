@@ -83,50 +83,43 @@ def terraces():
             terrace_body(piece,b)
             piece.emit("Bank_"+b.name)
             continue
-        # 铜秤的腰部已经被风磨穿，露出的承力骨架指向唯一安全的落点。
-        x,y,h=b.u,b.v,b.height
-        north=b.name=="Star"
-        section=[]
-        for k,z,m in [(1.14,-.7,"Shadow"),(.97,.04,"Warm"),(.93,.11,"Brass"),
-                      (.76,.18,"Warm"),(.52,.36,"Light"),(.43,.45,"Brass"),
-                      (.47,.57,"Turquoise"),(.56,.72,"Brass"),(.72,.82,"Light"),
-                      (.96,.9,"Warm"),(1,.92,"Brass"),(1,.972,"Turquoise"),
-                      (.969,.99,"Brass"),(.93,1,"Brass"),(.83,1,"Turquoise"),
-                      (.795,1,"Gold"),(.79,1,"Sand")]:
-            wave=.03 if 0<z<.82 else 0
-            r=[k+wave*sin(i*TAU/72*(8 if north else 6)) for i in range(72)]
-            section.append((m,[(x+r[i]*b.a*cos(i*TAU/72),y+r[i]*b.a*sin(i*TAU/72),z*h)
-                               for i in range(72)]))
-        piece.loft(section)
-        for j in range(8 if north else 6):
-            t=j*TAU/(8 if north else 6)
-            k=len(piece.vertices)
-            for angle,r in [(t-.06,.791),(t,.65 if north else .7),(t+.06,.791)]:
-                piece.vertices.append((x+cos(angle)*b.a*r,y+sin(angle)*b.a*r,h+.009))
-            piece.face((k,k+1,k+2),"Turquoise",False)
-        # 侧壁的金属束圈、卷足与圆盘一起下沉。只做细环，不改变可用落点的边界。
-        for i in range(8 if north else 6):
-            a=i*TAU/(8 if north else 6)
-            line=[(x+b.a*k*cos(a),y+b.a*k*sin(a),h*u) for k,u in
-                  [(.76,.18),(.56,.36),(.502,.48),(.52,.57),(.62,.72),(.77,.82),(.97,.90)]]
-            for u,v in zip(line,line[1:]):
-                piece.rod(u,v,.082,"Brass",.073,8)
-        piece.ring(x,y,h*.55,b.a*.485,.086,"Gold")
+        # 可退入槽口的风化石闸：沿折裂面走层理，整块退下去，侧面不做铜腿。
+        x, y, h = b.u, b.v, b.height
+        north = b.name == "Star"
+        bands = []
+        for f, rad, col in [
+            (-.07, .91, "Shadow"), (.15, .92, "Warm"), (.27, .86, "Warm"),
+            (.34, .78, "Light"), (.51, .82, "Warm"), (.59, .83, "Shadow"),
+            (.69, .86, "Light"), (.74, .84, "Shadow"), (.78, .96, "Warm"),
+            (.89, 1.01, "Light"), (.97, 1.013, "Apron"), (1, 1, "Sand")]:
+            ring=[]
+            for j in range(72):
+                t = TAU*j/72
+                u,v = b.point(t, rad)
+                q = max(0, sin(pi*f))
+                ring.append((u+.17*(1-f), v-.24*(1-f),
+                             h*f+q*(.093*sin(t*4)+.05*cos(t*7))))
+            bands.append((col,ring))
+        piece.loft(bands)
+        # 青色只留在能判断启用状态的铜榫。不同缺口仍共享同一机制颜色。
+        for i,t in enumerate((.02,1.02,2.91,4.13,5.6) if north else (.39,1.75,2.49,3.69,5.28)):
+            edge=[b.point(t+dt,r) for dt,r in [(-.093,.92),(.093,.92),(.069,.68),(-.069,.68)]]
+            piece.loft([("Brass", [(u,v,h+.002) for u,v in edge]),
+                        ("Turquoise", [(u,v,h+.028) for u,v in edge])],False)
         piece.emit("Bank_"+b.name,(x,y,0))
-
 
 
 def range_behind():
     sea = Carving()
     sea.block(0,0,-1.5,285,285,1.15,"Sea")
     sea.emit("DuneSea")
-    # 日门两肩的岩塔接出跨越断口的风蚀穹顶。
+    # 同一条层岩被掏成强弱两个风口，朝驿道方向逐渐降下。
     gate = Carving()
     for u,v,h,a,b in [(-4,26,14,4.2,3.8),(13.3,26,12,4.4,4),
                         (-7,28,17,1.9,2.8),(-1.7,26,10,2.35,2.1),
                         (16,28,14.6,2.7,2.2),(12,23,7.9,2.4,2.4)]:
         strata(gate,Bank("",u,v,h,a,b,.2),True)
-    arch(gate,4.8,26,9.5,8.5,11,1.68)
+    arch(gate,4.8,26,7.75,8.6,10.2,1.85,.035)
     # 风眼并非柱头托拱。由最薄的风口向两端逐层靠紧，右手岩壁被冲出第二个破口。
     strata(gate,Bank("",-6.2,26,14.9,2.1,3.8,-.4),True)
     strata(gate,Bank("",15.25,24.5,10.8,2.2,2.4,.43),True)

@@ -37,7 +37,16 @@ class Bank:
 
     def point(self, t, s=1):
         p = self.u * .39
-        r = 1 if self.scale else 1 + .076*sin(t*3+p) + .047*cos(t*5-p) + .029*cos(t*7+p)
+        if self.scale:
+            # 近矩形的断槽石，边角不宜比原落点突出太多。Mesh 与黄金关卡使用同一条边界。
+            f = .43 if self.name == "Star" else .52
+            deform = .955 + .067*sin(t*3+p) + .024*cos(t*5)
+            def chamfer(w):
+                return (abs(w)**f) * (1 if w >= 0 else -1)
+            x, y = self.a*chamfer(cos(t)), self.b*chamfer(sin(t))
+            return (self.u + s*deform*(x*cos(self.tilt) - y*sin(self.tilt)),
+                    self.v + s*deform*(x*sin(self.tilt) + y*cos(self.tilt)))
+        r = 1 + .076*sin(t*3+p) + .047*cos(t*5-p) + .029*cos(t*7+p)
         x = self.a * cos(t) * s * r
         y = self.b * sin(t) * s * r
         return (self.u + x*cos(self.tilt) - y*sin(self.tilt),
@@ -48,7 +57,7 @@ class Bank:
         return [self.point(i*pi/24) for i in range(48)]
 
 
-# 大风口的两条背鳍；西侧分叉走高，东侧渐没入沉舟港。
+# 大风口的两条背鳍；西侧分叉走高，东侧渐低到贴壁驿站。
 SHORES = [
     Bank("Silo", -34, 6, 4, 4.2, 3.6, .5),
     Bank("Cistern", -27, 13, 5.5, 5.1, 3.8, .48),
@@ -65,14 +74,14 @@ SHORES = [
     Bank("Court", -24, 3, 4, 5.2, 3.7, .15),
     Bank("Scribes", -16, 6, 5.5, 3.1, 2.85, .34),
     Bank("Scar", -8, 9, 6, 4.7, 2.5, .16),
-    Bank("Star", 0, 4, 5, 2.62, 2.62, 0),
+    Bank("Star", 0, 4, 5, 2.78, 2.31, -.52),
     Bank("Fork", 8, 2, 4, 5.1, 2.9, .46),
     Bank("Beacon", 18, 2, 3, 4, 3.15, -.66),
     Bank("Reef", 29, -3, 1.5, 5.65, 2.8, -1),
     Bank("Slip", 23, -11, 2, 5.7, 4.4, .62),
     Bank("Bones", 14, -6, 2.5, 4.5, 2.1, .22),
     Bank("Well", 6, -8, 3.5, 3.6, 3.35, 0),
-    Bank("Moon", -4, -6, 3.5, 2.72, 2.72, 0),
+    Bank("Moon", -4, -6, 3.5, 2.77, 2.44, -.31),
     # 左侧狭堤以外，反向羊角沙丘围出内陆洼地。
     Bank("Bell", -13, -3, 4, 4.6, 3.3, -.47),
     Bank("Scale", -20, -9, 3, 3.8, 2.5, .49),

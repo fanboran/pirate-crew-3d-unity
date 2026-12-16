@@ -190,16 +190,15 @@ namespace CheckersBrawl.EditorTools
                     if (land) shores++;
                     else details.Add(r);
                     if (key == "Bank_Star" || key == "Bank_Moon") keys.Add(r.transform);
-                    if (key == "Gnomon") sky.gnomon = r.transform;
-                    if (key.StartsWith("Backdrop_", StringComparison.Ordinal) || key == "Gnomon" || key == "Moorings")
+                    if (key.StartsWith("Backdrop_", StringComparison.Ordinal))
                         curtain.Add(r);
                     if (key == "DuneSea")
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     r.gameObject.AddComponent<OutlineGroup>();
                 }
                 if (shores != Read<LevelDefinition>(LevelPath).Data.terrain.islands.Count ||
-                    sky.gnomon == null || keys.Count != 2)
-                    throw new InvalidOperationException("[SandRift] 站面、日轮或沉台导入失败");
+                    keys.Count != 2)
+                    throw new InvalidOperationException("[SandRift] 站面或沉台导入失败");
                 sky.details = details.ToArray();
                 sky.backCurtain = curtain.ToArray();
                 sky.sunScales = keys.ToArray();

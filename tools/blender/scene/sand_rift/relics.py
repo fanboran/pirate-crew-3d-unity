@@ -1,139 +1,10 @@
-"""在风的上游造帆、下游筑仓。金线只出现在授时、称量和携带货物的器物上。"""
+"""连仓的商道经风口落到崖下。棚、石槽、铺面与木作沿各自实际的坡脚装配。"""
 from random import Random
 from math import cos, sin, pi
 from carve import Carving, TAU
 from yardang import arch
 
 rng = Random(226)
-
-
-def solar():
-    x,y,z = 4.6,25.6,14.2
-    sun=Carving()
-    sun.ring(x,y,z,4.94,.19,"Gold",True)
-    sun.ring(x,y,z,4.54,.28,"Turquoise",True)
-    sun.ring(x,y-.28,z,4.32,.12,"Gold",True)
-    sun.ring(x,y,z,2.48,.09,"Gold",True)
-    sun.rod((x,y-.4,z),(x,y+.4,z),1.79,"Gold",n=64)
-    sun.rod((x,y-.68,z),(x,y-.38,z),1.48,"Sun",1.65,64)
-    for i in range(24):
-        t=TAU*i/24
-        def radial(r,offset=0):
-            return (x+r*cos(t+offset),y-.25,z+r*sin(t+offset))
-        for a,b in [(1.67,3.75 if i%3==0 else 2.7),(4.23,5.65 if i%3==0 else 5.02)]:
-            sun.rod(radial(a),radial(b),.23 if i%3==0 else .11,"Gold",.035,6)
-        if i%3==0:
-            sun.rod(radial(2.46,.18),radial(3.75),.07,"Gold")
-            sun.rod(radial(2.46,-.18),radial(3.75),.07,"Gold")
-    sun.ring(x,y-.71,z,1.39,.073,"Linen",True)
-    sun.rod((x,y-.73,z),(x,y-.69,z),1.17,"Linen",1.17,64)
-    for j in range(12):
-        t=TAU*j/12
-        sun.rod((x+cos(t)*.87,y-.75,z+sin(t)*.87),
-                (x+cos(t)*1.12,y-.75,z+sin(t)*1.12),.055,"Sun",.015)
-    sun.emit("Gnomon",(x,y,z))
-    frame=Carving()
-    for side in (-1,1):
-        frame.rod((x,y+.4,z),(x+side*8.2,y+.4,z+2),.21,"Shadow")
-        frame.rod((x+side*6.2,y+.4,z+1.6),(x+side*6.2,y+.4,z-3.3),.045,"Gold")
-        frame.rod((x+side*6.2,y+.4,z-3.3),(x+side*6.2,y+.4,z-4.55),.38,"Gold",.05)
-    frame.emit("Backdrop_Spindle")
-
-
-def sail(g,x,y,z,w,h):
-    g.rod((x,y,z),(x,y,z+h+.75),.20,"Wood",.11)
-    for height,width in [(.36,.6),(.93,1)]:
-        a,b=x-.67*w*width,x+.33*w*width
-        g.rod((a,y,z+h*height),(b,y,z+h*height),.11,"Wood")
-    strips=[]
-    for i in range(27):
-        t=i/26
-        s=.6+.4*t
-        line=[]
-        for j in range(24):
-            u=j/23
-            line.append((x+(u-.67)*s*w-sin(pi*t)*w*.17,
-                         y-.08-sin(pi*t)*w*(.24+.08*sin(pi*u)),
-                         z+h*(.36+.57*t)-.2*sin(u*pi)))
-        slot="Linen" if i in (2,3,23,24) else "Turquoise"
-        strips.append((slot,line+[(a,b+.07,c) for a,b,c in line[::-1]]))
-    g.loft(strips)
-    # 把日轮的八道刻线绣进帆里。图案的深度取自同一张鼓起的曲面。
-    def on(u,t):
-        s=.6+.4*t
-        return (x+(u-.67)*s*w-sin(pi*t)*w*.17,
-                y-.158-sin(pi*t)*w*(.24+.08*sin(pi*u)),
-                z+h*(.36+.57*t)-.2*sin(u*pi))
-    for i in range(32):
-        t=i*TAU/32
-        a=on(.5+.128*cos(t),.47+.153*sin(t))
-        tip=on(.5+.128*cos(t+TAU/32),.47+.153*sin(t+TAU/32))
-        g.rod(a,tip,.011*w,"Linen",n=6)
-        if i%4==0:
-            g.rod(on(.5+.153*cos(t),.47+.185*sin(t)),
-                  on(.5+.218*cos(t),.47+.253*sin(t)),.019*w,"Sun",.012,6)
-    g.rod((x,y,z+h+.72),(x-w*.55,y,z+h+.27),.25,"Red",.02)
-
-
-def vessel():
-    g=Carving()
-    x,y=30,25.5
-    # 从龙骨、舷弦及翘首共同取样，避免用平贴的长方形拼船。
-    bands=[]
-    for i in range(65):
-        t=i/32-1
-        w=.1+3.3*(1-t*t)
-        h=2.6+2.4*t**4
-        sec=[]
-        for u,v in [(-1,1),(-.94,.76),(-.73,.25),(-.35,0),(.35,0),(.73,.25),(.94,.76),(1,1)]:
-            sec.append((x+t*(10+v*1.5),y+w*u,-.84+h*v))
-        bands.append(("Wood" if i%7 else "Shadow",sec))
-        if i:
-            for j in (0,-1):
-                g.rod(bands[i-1][1][j],sec[j],.13,"Gold")
-    g.loft(bands)
-    sail(g,x-2,y,1.66,9.4,13.2)
-    # 后桅的小三角帆顶角向前倾，不是主帆等比复制。
-    g.rod((x+5,y,1.73),(x+5,y,9.45),.16,"Wood",.07)
-    g.loft([("Linen",[(x+5,y-.09,3.74),(x+5,y-.09,9.22),(x+9.9,y-.09,4.52)]),
-            ("Linen",[(x+5,y+.04,3.74),(x+5,y+.04,9.22),(x+9.9,y+.04,4.52)])])
-    g.rod((x+5,y-.1,3.74),(x+9.9,y-.1,4.52),.156,"Turquoise")
-    g.rod((x+5,y-.1,9.22),(x+9.9,y-.1,4.52),.126,"Turquoise")
-    for u in (-10.5,10.5):
-        g.rod((x+u,y,3.4),(x-2,y,14),.053,"Wood")
-    for i in range(-10,11):
-        t=i/11
-        width=.1+3.3*(1-t*t)
-        deck=1.76+2.4*t**4
-        g.block(x+i,y,deck-.05,.94,2*width-.06,.12,"Deck" if i%4 else "Adobe")
-        g.rod((x+i,y-width,deck-.05),(x+i,y-width,deck+.81),.08,"Wood")
-        if i>-10:
-            g.rod(post,(x+i,y-width,deck+.78),.075,"Brass")
-        post=(x+i,y-width,deck+.78)
-    for j in range(3):
-        g.block(x-6+j*1.44,y,1.97,1.3,1.7,1.3,"Wood",.1)
-        g.block(x-6+j*1.44,y,2.11,.23,1.75,1.22,"Brass",.1)
-    # 舷窗用遮檐而非黑贴片；桅杆伸出瞭望巢。
-    for j in range(-7,9,2):
-        t=j/11.5
-        width=.1+3.3*(1-t*t)
-        g.rod((x+j,y-width+.3,1.15),(x+j,y-width-.22,1.15),.31,"Brass",n=16)
-        g.rod((x+j,y-width-.22,1.15),(x+j,y-width-.26,1.15),.204,"Shadow",n=16)
-    g.rod((x-2,y,14.6),(x-2,y,15.35),.45,"Wood",.81,18)
-    g.ring(x-2,y,15.33,.8,.071,"Brass")
-    g.rod((x-2,y,14.87),(x-2,y,16.58),.116,"Wood",.061)
-    g.rod((x+5,y,9.32),(x+5,y,10.23),.078,"Wood",.06)
-    for j in range(8):
-        xx=x+5+j*.55
-        zz=10.2-j*.58
-        g.rod((xx,y,zz),(xx-.44,y,zz-.49),.143,"Red" if j%2 else "Brass",.014,6)
-    g.rod((x+5,y,10.2),(x+9.4,y,5.56),.025,"Wood")
-    g.emit("Backdrop_Ship")
-    booms=Carving()
-    for u in (32,34.5):
-        booms.rod((u,y-2.68,2.54),(u-1.1,18.75,3.04),.093,"Wood")
-        booms.rod((u-1.1,18.75,2.2),(u-1.1,18.75,3.23),.135,"Wood")
-    booms.emit("Moorings")
 
 
 def lodge(g,x,y,h,w,t):
@@ -241,8 +112,120 @@ def palms(g,x,y,z,h):
             prev=pt
 
 
+def escarpment_stop():
+    """崖壁和驿舍共用一块层岩；屋顶贴着岸走，而不在沙海上单独竖一个地标。"""
+    from plates import Platform
+    from yardang import terrace_body
+    g = Carving()
+    terrace_body(g, Platform("Stop", 8.6, [
+        (20.0,23.7),(22.5,25.1),(26.9,25),(30.2,27.7),(34.4,28.4),
+        (38.7,28),(41.1,25.7),(39.8,23.95),(36.8,24.09),(32.9,24.7),
+        (30.3,24.4),(27.8,23.73),(24.9,23.45),(22.4,22.85)
+    ]))
+    terrace_body(g, Platform("Apron", 2.48, [
+        (20.8,20),(24.9,20),(27.9,19.5),(31.3,20.1),(34.8,21.2),
+        (38.4,21.1),(39,24.6),(34.5,25.1),(28,24.8),(22.4,22.7)
+    ]))
+    # 从前方能看见廊下是路，不是将黑色窗片贴在沙面上。后墙嵌在母岩里。
+    for x,y,z,w,h in [(25.35,22.21,2.36,3.93,3.94),(32.83,23.33,2.36,6.55,4.22),(38,22.4,2.35,2.45,3.69)]:
+        front=y-1.3
+        g.block(x,y,z,w,2.9,h,"Adobe",taper=.89)
+        g.block(x,front+.015,z+h-.45,w+.64,1.27,.27,"Light",taper=.86)
+        g.block(x,y-.37,z+h-.14,w+.16,1.9,.23,"Warm",taper=.82)
+        g.block(x,front-.28,z-.04,w+.65,.94,.15,"Light")
+        for j in range(1 if w<4 else 2):
+            u=x+((j+.5)/(1 if w<4 else 2)-.5)*w*.95
+            g.block(u,front-.33,z+.11,1.38,.28,1.87,"Shadow")
+            g.block(u,front-.54,z+1.94,1.74,.31,.19,"Wood")
+            g.block(u,front-.68,z+.45,1.23,.1,.12,"Warm")
+            for k in (-1,1):
+                g.block(u+k*.75,front-.45,z,.19,.53,2.13,"Light",taper=.82)
+            g.block(u,front-.26,z+2.69,.53,.21,.33,"Shadow")
+        for k in (-1,1):
+            g.rod((x+k*w*.43,front-.72,z+h-.22),(x+k*w*.43,y+.6,z+h-.33),.12,"Wood",.09)
+    # 异形檐不是帆：低跨、顺驿道，与临岩屋身相接。
+    bands = []
+    for i in range(46):
+        t=i/45
+        u=29.45+7.05*t
+        v=19.72+.5*t
+        z=4.6+.52*t-.24*sin(pi*t)
+        bands.append(("Red" if 8<i<12 or 31<i<34 else "LinenSand",
+                      [(u,v,z),(u,v+2.35,z+.55),(u,v+2.35,z+.46),(u,v,z-.075)]))
+    g.loft(bands)
+    for x,v,top in [(29.45,19.72,4.6),(33.0,19.98,4.62),(36.5,20.25,5.12)]:
+        g.rod((x,v,2.42),(x,v,top+.1),.088,"Wood",.076)
+        g.rod((x,v,top-.63),(x,v+.54,top+.1),.062,"Wood")
+    g.emit("Backdrop_EscarpmentStop")
+
+
+def rift_approaches():
+    """两岸旧铺面在缝边戛然而止。正面只留截断的材料方向，不给无碰撞的沙沟画落脚点。"""
+    from layout import SHORES
+    from plates import LAND
+    from math import atan2, hypot
+    guides = Carving()
+    banks={p.name:p for p in LAND}
+
+    def contains(x,y,ring):
+        inside=False
+        a,b=ring[-1]
+        for c,d in ring:
+            if (b>y)!=(d>y) and x<(c-a)*(y-b)/(d-b)+a:
+                inside=not inside
+            a,b=c,d
+        return inside
+
+    for name,u,v,tgt,phase in [
+        ("Post",-8,9,"Star",0), ("Fork",8,2,"Star",1),
+        ("Bell",-13,-3,"Moon",2), ("Well",6,-8,"Moon",3)]:
+        t=banks[tgt]
+        ring=banks[name].ring
+        h=banks[name].height
+        dx,dy=t.u-u,t.v-v
+        q=hypot(dx,dy)
+        f,g=dx/q,dy/q
+        # 由当前承重面找走向槽口的第一个边缘，不能凭俯视印象摆到轮廓外。
+        edge=0
+        for n in range(int(q*24)):
+            w=n/24
+            if not contains(u+f*w,v+g*w,ring): break
+            edge=w
+        yaw=atan2(g,f)
+        for j in range(5):
+            w=edge-.56-j*.515
+            for k in (-1,1):
+                side=k*(.34+phase*.043)
+                x,y=u+f*w-g*side,v+g*w+f*side
+                length=.43 if (j+phase)%3 else .31
+                width=.23 if (j+k+phase)%3 else .29
+                if all(contains(x+f*d-g*e,y+g*d+f*e,ring)
+                       for d in (-length*.6,length*.6) for e in (-width*.65,width*.65)):
+                    guides.block(x,y,h-.063,length,width,.078,
+                                 "Amber" if (j+k)%3 else "LinenSand",yaw,.83)
+    guides.emit("RiftPavement")
+
+    # 低一层固定断槽随地形弯折；落脚板消失仍留一处明确的空槽，
+    # 槽口是裸露在沙海的层岩而非可跳的第三块台面。
+    for b in [p for p in SHORES if p.scale]:
+        bed=Carving()
+        bands=[]
+        side=1 if b.name=="Star" else -1
+        for h,rad,col in [(-.55,1.24,"Warm"),(.03,1.18,"Warm"),
+                          (.41,1.10,"Light"),(.69,1.07,"Warm"),(.76,.98,"Light")]:
+            line=[]
+            for j in range(42):
+                t=TAU*j/42
+                # 窄的槽背和泄沙面不互相复制。
+                x,y=b.point(t,rad+.094*sin(t*3+side))
+                line.append((x+.47*h*side,y+.51*h,.46*h+.11*sin(t+side)*max(h,0)))
+            bands.append((col,line))
+        bed.loft(bands)
+        bed.emit("RiftSocket_"+b.name)
+
+
 def objects():
-    # 在东风下，船、驿道、流沙巨骨和秤各有自己的尺度。没有按台面数配给道具。
+    # 山口两侧保留驿道、岩槽、耕植和装卸件的相对尺度。
     from plates import LAND
     def top(name):
         return next(p.height for p in LAND if p.name == name)
@@ -255,21 +238,6 @@ def objects():
         x=-10.07+j*.27
         small.rod((x,14.08,6.95),(x+.1,14.08,7.42+j*.29),.34,"Warm",.25)
     small.emit("Cover_Sill")
-    # 东缘只露出沉船的一侧肋骨。由深至浅，肋板的方向接续残留龙骨。
-    rib=Carving()
-    roots=[]
-    for j in range(7):
-        q=j/6
-        u,v=20.4+2.2*sin(q*pi*.68),-21.5+8.1*q
-        roots.append((u,v,1.53))
-        a=.47+sin(pi*q)*1.2
-        prev=(u,v,1.22)
-        for i in range(7):
-            t=(i+1)/7
-            pt=(u+a*(1-cos(t*1.5)),v-.28*t,1.4+a*1.31*sin(t*1.5))
-            rib.rod(prev,pt,.13-.055*t,"Wood",.094-.04*t,10)
-            prev=pt
-    rib.emit("Cover_Hulk")
     # 几根圣柱指示高路的断口；只留一座完整帽尖。
     for j,(x,y,z,h,r) in enumerate([(-4,16.4,7,3.3,.7),(-6,18.4,7,1.55,.59),
                                    (3.62,11.3,5.5,1.85,.67),(5,14,5.5,1,.89)]):
@@ -305,7 +273,7 @@ def objects():
                     (14.55,-5.27,3,2.62),(16.9,-5.44,3,3.42)]:
         palms(grove,x,y,z,h)
     grove.emit("Orchard")
-    # 担架、包裹、绳索与并排的滑轨围出卸货区。仓中整箱，岸上拆包，滩边只剩残船。
+    # 担架、包裹、绳索与并排的滑轨围出卸货区。仓中整箱，岸上拆包，低岸是成捆的行李。
     for j,(x,y,h,w,c) in enumerate([(26,8,2,2.8,3),(36,16,2.5,1.7,2),(25,-10.7,1.5,2.3,1)]):
         g=Carving()
         g.block(x,y,h-.03,w,1.7,.22,"Deck")
@@ -319,13 +287,11 @@ def objects():
                 for s in (-1,1):
                     g.block(a,y+s*.38,h+.14,w/c,.083,.97+.16*i,"Brass" if j==0 else "Red")
         g.emit("Cover_Wharf_%d"%j)
-    # 损毁船骨向岸上延续一条斜向龙骨，桅头的信号结也被风拽向左。
-    keel=Carving()
-    for a,b in zip(roots,roots[1:]):
-        keel.rod(a,b,.17,"Wood",.161,10)
-    keel.rod((26.12,-10.14,1.4),(26.36,-10.14,4.36),.125,"Wood",.059)
-    keel.rod((26.36,-10.14,4.36),(24.65,-10.21,4.17),.23,"Red",.019,6)
-    keel.emit("Cover_Tiller")
+    # 低岸旗头只报风向。放在行进线之外，放开 Tail 到 Slip / Steps 的肩部。
+    staff=Carving()
+    staff.rod((26.12,-10.14,1.4),(26.36,-10.14,4.36),.125,"Wood",.059)
+    staff.rod((26.36,-10.14,4.36),(24.65,-10.21,4.17),.23,"Red",.019,6)
+    staff.emit("Cover_WindStaff")
     # 靠外的石头已经散为一列风蚀残柱，所有小开口均落在坡脚，不占站面中心。
     for j,(x,y,h,rad,tilt) in enumerate([(-36,-13,2.3,2,.1),(-39,-13,4.3,1.76,.38),
                                         (33,-12,2.06,2.5,-.61),(35.88,-11,3.66,1.49,.7),
@@ -375,7 +341,7 @@ def objects():
 
 
 def terrace_work():
-    solar()
     town()
-    vessel()
+    escarpment_stop()
     objects()
+    rift_approaches()
