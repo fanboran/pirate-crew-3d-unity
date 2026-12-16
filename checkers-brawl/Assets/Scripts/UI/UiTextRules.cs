@@ -34,18 +34,18 @@ namespace CheckersBrawl.UI
                 case WeaponId.Dynamite: return "鸣铃";
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
-                // 「水雷」是裁决值（UiSkin.WeaponColor(Mine) 行内注：水雷玩法语义保留不换）；
+                // 「萤石」是裁决值（UiSkin.WeaponColor(Mine) 行内注：萤石玩法语义保留不换）；
                 // 本类为武器中文名单一真源。
-                case WeaponId.Mine: return "水雷";
+                case WeaponId.Mine: return "萤石";
                 case WeaponId.ParachuteBomb: return "降落伞炸弹";
-                case WeaponId.RumBottle: return "朗姆酒瓶";
+                case WeaponId.RumBottle: return "染色瓶";
                 case WeaponId.PiecesOfEight: return "八枚金币";  // 【AI 提案】名
                 case WeaponId.GunpowderBarrel: return "幻彩块";
                 case WeaponId.WoodenCrate: return "战术木箱";
                 case WeaponId.Anchor: return "落锚";
                 case WeaponId.Seagull: return "海鸥";            // 【AI 提案】名
                 case WeaponId.TidalWave: return "潮涌";      // 【AI 提案】名
-                case WeaponId.VoodooDoll: return "巫毒娃娃";
+                case WeaponId.VoodooDoll: return "影偶";
                 case WeaponId.Cannon: return "加农炮";
                 case WeaponId.SweepingFlame: return "扫射火焰";
                 default: return "未知武器";
@@ -64,15 +64,15 @@ namespace CheckersBrawl.UI
                 case WeaponId.Dynamite:
                     return "落地滚动，停稳时释放一圈冲击。";
                 case WeaponId.Boulder:
-                    return "越滚越快，碾到谁就把谁推开，伤害看滚速。";
+                    return "沿地形滚动，越快推得越远；停住或落水后消失。";
                 case WeaponId.Banana:
                     return "落地能弹跳；飞行中再点一下释放，停稳自动触发。";
                 case WeaponId.Mine:
-                    return "放好就藏起来，敌人一走近移动就会引爆。";
+                    return "站稳后守住一小片地面，同层棋子经过会被光波推开。";
                 case WeaponId.ParachuteBomb:
                     return "缓慢下降，从正上方砸掩体后的敌人；按住鼠标当扇子左右吹。";
                 case WeaponId.RumBottle:
-                    return "碎裂溅射，落在地上还会烧出一片左右蔓延的火。";
+                    return "落地铺开两道色线，踩到会受伤；跳过去能躲开。";
                 case WeaponId.PiecesOfEight:
                     return "一枚金币就是一次投掷，这件武器一共能用 8 次。";
                 case WeaponId.GunpowderBarrel:
@@ -86,11 +86,11 @@ namespace CheckersBrawl.UI
                 case WeaponId.TidalWave:
                     return "低处卷过一道潮涌。站上高处或躲到岸壁后可避开。";
                 case WeaponId.VoodooDoll:
-                    return "先点一个敌人锁定，再抛出木偶，那个敌人会跟着被甩飞。";
+                    return "先点选看得见的敌棋，再选让它跳往的地点。";
                 case WeaponId.Cannon:
                     return "拖到圈里摆好，拉尾部销钉调角度蓄力，松手开炮。";
                 case WeaponId.SweepingFlame:
-                    return "朗姆酒瓶落地后烧出的火焰，一路蔓延持续灼伤。";
+                    return "染色瓶落地后烧出的火焰，一路蔓延持续灼伤。";
                 default:
                     return string.Empty;
             }

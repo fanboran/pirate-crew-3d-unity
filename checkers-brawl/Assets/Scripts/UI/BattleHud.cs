@@ -946,6 +946,34 @@ namespace CheckersBrawl.UI
             }
         }
 
+        void RefreshBoardReadout(BattleAimView aim, bool force)
+        {
+            // 不把无弹道动作显示成 0°/0%；面板的确认、取消仍走同一业务入口。
+            bool pick = aim.WaitingForPawn;
+            bool valid = aim.TargetValid;
+            int state = 100 + (int)aim.Weapon * 64 + aim.PiecesLeft * 8
+                + (pick ? 4 : 0) + (valid ? 2 : 0) + (aim.HasPlaced ? 1 : 0);
+            if (!force && _lastReadoutStatus == state) return;
+            _lastReadoutStatus = state;
+            if (operationPrimaryIcon != null)
+                operationPrimaryIcon.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(aim.Weapon);
+            if (operationTertiaryIcon != null) operationTertiaryIcon.gameObject.SetActive(false);
+            if (yawReadoutText != null) yawReadoutText.gameObject.SetActive(false);
+            if (operationSecondaryIcon != null)
+                operationSecondaryIcon.sprite = aim.HasPlaced ? opStatusOkSprite : opDistanceSprite;
+            if (operationStatusIcon != null)
+                operationStatusIcon.sprite = pick ? opDistanceSprite : valid ? opStatusOkSprite : opStatusBlockedSprite;
+            if (confirmOperationButton != null) confirmOperationButton.interactable = valid;
+            UpdateOperationGauge(aim.IsPlacement ? aim.PiecesLeft / (aim.Weapon == WeaponId.WoodenCrate ? 3f : 2f)
+                : aim.Weapon == WeaponId.VoodooDoll ? (pick ? .5f : 1f) : valid ? 1f : 0f);
+            UiTextUtil.SetText(powerReadoutText, aim.IsPlacement ? "余 " + aim.PiecesLeft :
+                pick ? "选敌棋" : aim.Weapon == WeaponId.TidalWave ? "选潮向" : "选落点");
+            UiTextUtil.SetColor(powerReadoutText, PixelSkin.PaperWhite);
+            if (elevationReadoutText != null)
+                UiTextUtil.SetText(elevationReadoutText, aim.HasPlaced ? "Esc 收工" :
+                    pick ? "点选" : valid ? (aim.IsPlacement ? "可放置" : "可确认") : "无效");
+        }
+
         /// <summary>
         /// 动态参数读数与命中状态：
         /// · 选点瞄准 = 图标 + 8格俯视距离条 + xx.xm，副行高差图标 + ±x.xm（不显示滞空）；
@@ -957,6 +985,13 @@ namespace CheckersBrawl.UI
             if (!BattleApi.Selection.IsBound || powerReadoutText == null)
                 return;
 
+            BattleAimView aim = BattleApi.Aim;
+            if (aim.IsPlacement || aim.IsField)
+            {
+                RefreshBoardReadout(aim, force);
+                return;
+            }
+            if (force && confirmOperationButton != null) confirmOperationButton.interactable = true;
             bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
             if (_lastReadoutPointMode != isPoint)
             {
@@ -965,7 +1000,6 @@ namespace CheckersBrawl.UI
                 RefreshOperationHeader();
             }
 
-            BattleAimView aim = BattleApi.Aim;
             if (isPoint)
             {
                 int distDeci = Mathf.RoundToInt(aim.HorizontalDistance * 10f);

@@ -12,7 +12,7 @@ namespace CheckersBrawl.Battle.Tests
         public void DrawsOneToThreeUniformlyWithReplacementAndRealWeaponsOnly()
         {
             var inventory = new WeaponInventory(new[] { new WeaponStack(WeaponId.Cannonball, 10) });
-            var map = new[] { new WeaponStack(WeaponId.Dynamite, 10), new WeaponStack(WeaponId.Boulder, 30) };
+            var map = new[] { new WeaponStack(WeaponId.Dynamite, 10), new WeaponStack(WeaponId.SweepingFlame, 30) };
             var counts = new int[4];
             var loot = new int[17];
             bool repeated = false;
@@ -35,8 +35,9 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(loot[(int)WeaponId.Dynamite], Is.GreaterThan(loot[(int)WeaponId.Banana]));
             Assert.That(loot[(int)WeaponId.Banana], Is.GreaterThan(loot[(int)WeaponId.PiecesOfEight]));
             Assert.That(loot[(int)WeaponId.PiecesOfEight], Is.Positive);
-            Assert.That(loot[(int)WeaponId.Boulder], Is.Zero);
-            foreach (var id in new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate, WeaponId.GunpowderBarrel })
+            Assert.That(loot[(int)WeaponId.SweepingFlame], Is.Zero);
+            foreach (var id in new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate, WeaponId.GunpowderBarrel,
+                                        WeaponId.RumBottle, WeaponId.Mine, WeaponId.Boulder, WeaponId.VoodooDoll })
                 Assert.Greater(loot[(int)id], 0, id.ToString());
         }
 
@@ -106,7 +107,7 @@ namespace CheckersBrawl.Battle.Tests
         {
             var inventory = new WeaponInventory(new[] { new WeaponStack(WeaponId.Cannonball, 10) });
             var receipt = new SupplyReceipt();
-            Assert.That(receipt.TryStart(inventory, new[] { WeaponId.Boulder }, .35f), Is.False);
+            Assert.That(receipt.TryStart(inventory, new[] { WeaponId.SweepingFlame }, .35f), Is.False);
             Assert.That(receipt.TryStart(inventory, new[] { WeaponId.Cannonball }, .35f), Is.False);
             Assert.That(receipt.TryStart(inventory, Array.Empty<WeaponId>(), .35f), Is.False);
             Assert.That(receipt.Pending, Is.False);
@@ -126,7 +127,7 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(ProjectileTriggerRules.ShouldDetonateThisFrame(banana.Trigger, clicked), Is.True);
             ProjectileContactRules.Resolve(WeaponId.Banana, out _, out float bounce);
             Assert.That(bounce, Is.EqualTo(0.8f));
-            Assert.That(WeaponAvailability.IsPlayable(WeaponId.Boulder), Is.False);
+            Assert.That(WeaponAvailability.IsPlayable(WeaponId.SweepingFlame), Is.False);
         }
     }
 }

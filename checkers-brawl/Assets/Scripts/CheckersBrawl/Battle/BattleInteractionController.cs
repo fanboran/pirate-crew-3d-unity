@@ -203,9 +203,17 @@ namespace CheckersBrawl.Battle
         public Vector3? ReviewPointAimWorldTarget { get; set; }
 
         /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
-        public float CurrentBlastRadiusMeters => _opModule == OperationModuleKind.FieldTarget ? 0f : _opIsWeapon
-            ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()))
-            : 0.65f;
+        public float CurrentBlastRadiusMeters
+        {
+            get
+            {
+                if (_opModule == OperationModuleKind.FieldTarget || IsPlacementActive) return 0f;
+                if (!_opIsWeapon) return .65f;
+                if (_opWeapon == WeaponId.Boulder || _opWeapon == WeaponId.RumBottle) return 0f;
+                if (_opWeapon == WeaponId.Mine) return ProjectileTriggerRules.ProximityRadiusUnits;
+                return LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()));
+            }
+        }
 
         /// <summary>
         /// 预览圈与实弹结算同源：取所选武器的爆炸尺寸，无爆炸的武器回落标准炸弹
