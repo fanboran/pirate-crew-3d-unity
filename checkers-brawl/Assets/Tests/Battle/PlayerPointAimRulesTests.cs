@@ -154,19 +154,68 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(Vector3.Distance(chosen, expected), Is.LessThan(.002f));
         }
 
+        [TestCase(false, false, 0f, .41f)]
+        [TestCase(true, false, 0f, 1.13f)]
+        [TestCase(false, true, 0f, 1.13f)]
+        [TestCase(false, false, .004f, 1.13f)]
+        public void OnlyProvenLocalFlatFootingIgnoresCornerDistanceForTheClearWindow(
+            bool openSeam, bool exposedCorner, float centreOffset, float expectedTime)
+        {
+            // R71: the same floor centre, but one sampled witness clears .40 and another does not.
+            var origin = new Vector3(48.83997f, 6.252f, 24.0899963f);
+            var target = new Vector3(43.88869f, 5f, 29.04029f);
+            var half = Vector3.one * .5f;
+            int TerrainUnder(Vector3 surface)
+            {
+                Vector3 delta = surface - target;
+                if (openSeam && delta.z > .18f && delta.z < .25f && Mathf.Abs(delta.x) < .05f) return 0;
+                if (exposedCorner && delta.x < -.4f && delta.z < -.4f) return 0;
+                return delta.z >= .40f ? 17 : 31; // two separate coplanar supports at a real seam
+            }
+
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FloorWitness((high, hit) =>
+            {
+                var witness = high ? new Vector3(43.6769562f, 5f, 29.2519779f)
+                    : new Vector3(43.896946f, 5f, 29.4719658f);
+                var centre = hit.Point + (high ? Vector3.zero : Vector3.right * centreOffset);
+                return new BallisticHit(hit.Kind, hit.TimeFraction, centre, witness, hit.Normal,
+                    terrainColliderId: TerrainUnder(witness));
+            }, TerrainUnder, alternativeStep: .175f), -1f, 80f, 80f);
+
+            Vector3 expected = PointAimRules.VelocityAtTime(target + half.y * Vector3.up - origin, G, expectedTime);
+            Vector3 chosen = PointAimRules.SelectThrow(world, origin, new PointAimSurface(target, Vector3.up),
+                half, 0, Max, G, _arc, out _, out bool clamped);
+            Assert.IsFalse(clamped);
+            Assert.That(Vector3.Distance(chosen, expected), Is.LessThan(.002f));
+        }
+
         sealed class FloorWitness : ITerrainCollision
         {
             readonly FlatPlaneTerrain _floor = new(5f);
             readonly System.Func<bool, BallisticHit, BallisticHit> _reportContact;
+            readonly System.Func<Vector3, int> _terrainUnder;
+            readonly float _alternativeStep;
 
-            public FloorWitness(System.Func<bool, BallisticHit, BallisticHit> reportContact)
+            public FloorWitness(System.Func<bool, BallisticHit, BallisticHit> reportContact,
+                System.Func<Vector3, int> terrainUnder = null, float alternativeStep = .257f)
             {
                 _reportContact = reportContact;
+                _terrainUnder = terrainUnder;
+                _alternativeStep = alternativeStep;
             }
 
             public float MaxHeight => _floor.MaxHeight;
-            public bool Raycast(Vector3 p, Vector3 dir, float distance, out BallisticHit hit) =>
-                _floor.Raycast(p, dir, distance, out hit);
+            public bool Raycast(Vector3 p, Vector3 dir, float distance, out BallisticHit hit)
+            {
+                if (!_floor.Raycast(p, dir, distance, out hit)) return false;
+                if (_terrainUnder == null) return true;
+                int id = _terrainUnder(hit.SurfacePoint);
+                if (id == 0) return false;
+                hit = new BallisticHit(hit.Kind, hit.TimeFraction, hit.Point, hit.SurfacePoint, hit.Normal,
+                    terrainColliderId: id);
+                return true;
+            }
             public bool SampleTopY(float x, float z, float fromY, out float y) =>
                 _floor.SampleTopY(x, z, fromY, out y);
 
@@ -174,7 +223,7 @@ namespace CheckersBrawl.Battle.Tests
             {
                 if (!_floor.BoxCast(p0, p1, half, out hit)) return false;
                 float step = Mathf.Abs(p1.x - p0.x);
-                bool highAlternative = step > .235f && step < .275f; // the .77s arc
+                bool highAlternative = Mathf.Abs(step - _alternativeStep) < .012f;
                 hit = _reportContact(highAlternative, hit);
                 return true;
             }

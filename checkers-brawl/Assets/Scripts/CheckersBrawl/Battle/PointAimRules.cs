@@ -153,8 +153,9 @@ namespace CheckersBrawl.Battle
             Vector3 best = At(primary);
             if (world == null) return best;
             Vector3 surfacePoint = target;
+            bool allowFloorProof = !clamped && !surface.Water;
             float leastError = ThrowError(world, origin, best, surfacePoint, half, crew, gravity, n, samples,
-                out BallisticHit bestHit);
+                allowFloorProof, out BallisticHit bestHit);
             if (leastError <= ClearTargetError) return best;
 
             // Search the same target with the remaining flight times. Deliberate fast/low
@@ -174,7 +175,7 @@ namespace CheckersBrawl.Battle
                 Vector3 candidate = At(steps);
                 if (candidate.sqrMagnitude > speed * speed || !StandardThrowRules.IsLegalWeaponVelocity(candidate)) return false;
                 float error = ThrowError(world, origin, candidate, surfacePoint, half, crew, gravity, n, samples,
-                    out BallisticHit hit);
+                    allowFloorProof, out BallisticHit hit);
                 if (error >= leastError) return false;
                 bool clearsTarget = error <= ClearTargetError;
                 // An equivalent first contact does not earn a new arc for a sub-millimetre score change.
@@ -238,12 +239,66 @@ namespace CheckersBrawl.Battle
         }
 
         static float ThrowError(BattlePhysicsWorld world, Vector3 origin, Vector3 velocity, Vector3 target,
-            Vector3 half, int crew, float gravity, Vector3 desiredNormal, Vector3[] samples, out BallisticHit hit)
+            Vector3 half, int crew, float gravity, Vector3 desiredNormal, Vector3[] samples,
+            bool allowFloorProof, out BallisticHit hit)
         {
             if (!ThrowTrajectory.Simulate(world, origin, velocity, half, gravity, true, 0f, 0f,
                 0, crew, samples, out _, out hit, out _))
                 return float.PositiveInfinity;
-            return Vector3.Distance(hit.SurfacePoint, target) + (desiredNormal.y > .65f && hit.Normal.y < .45f ? .75f : 0f);
+
+            float error = Vector3.Distance(hit.SurfacePoint, target)
+                + (desiredNormal.y > .65f && hit.Normal.y < .45f ? .75f : 0f);
+            if (!allowFloorProof || error <= ClearTargetError || hit.Kind != BallisticHitKind.Floor
+                || hit.TerrainColliderId == 0 || !FlatUp(hit.Normal) || !FlatUp(desiredNormal))
+                return error;
+
+            Vector3 bottom = hit.Point - Vector3.up * half.y;
+            float centreError = Vector3.Distance(bottom, target);
+            if (centreError > FirstContactTieDistance) return error;
+
+            // PhysX may name any corner of the box contact patch, even on joined coplanar slabs.
+            // Only accept the exact bottom centre if the live terrain also proves its local footing.
+            return ProvesFlatFooting(world.TerrainCollision, target, bottom, half, hit) ? centreError : error;
+        }
+
+        static bool FlatUp(Vector3 normal) => (normal - Vector3.up).sqrMagnitude <= 1e-6f;
+
+        static bool ProvesFlatFooting(Terrain.ITerrainCollision terrain, Vector3 target, Vector3 bottom,
+            Vector3 half, BallisticHit hit)
+        {
+            Vector3 witness = hit.SurfacePoint;
+            if (terrain == null || Mathf.Abs(witness.y - target.y) > FirstContactTieDistance
+                || Mathf.Abs(witness.x - bottom.x) > half.x + FirstContactTieDistance
+                || Mathf.Abs(witness.z - bottom.z) > half.z + FirstContactTieDistance)
+                return false;
+
+            int support = ColliderAt(target);
+            if (support == 0 || ColliderAt(bottom) != support || ColliderAt(witness) != hit.TerrainColliderId)
+                return false;
+
+            bool IsDeck(Vector3 point)
+            {
+                int id = ColliderAt(point);
+                return id == support || id == hit.TerrainColliderId;
+            }
+
+            for (int i = 1; i <= 3; i++)
+                if (!IsDeck(Vector3.Lerp(bottom, witness, i * .25f))) return false;
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                    if (!IsDeck(bottom + new Vector3(x * half.x, 0f, z * half.z))) return false;
+            return true;
+
+            int ColliderAt(Vector3 point)
+            {
+                const float lift = .025f;
+                point.y = target.y;
+                if (!terrain.Raycast(point + Vector3.up * lift, Vector3.down, 2f * lift, out BallisticHit supportingHit)
+                    || supportingHit.Kind != BallisticHitKind.Floor || !FlatUp(supportingHit.Normal)
+                    || Mathf.Abs(supportingHit.SurfacePoint.y - target.y) > FirstContactTieDistance)
+                    return 0;
+                return supportingHit.TerrainColliderId;
+            }
         }
     }
 }
