@@ -366,8 +366,11 @@ namespace CheckersBrawl.Battle
                 if (hit.Kind == BallisticHitKind.Floor)
                 {
                     velocity = ProjectileContactRules.IntegrateGroundVelocity(velocity, friction, bounce);
-                    // 若垂向微弹跳低于噪音门限则吸在地面（避免无休止微震）
-                    if (Mathf.Abs(velocity.y) < 0.4f)
+                    // 半隐式积分先扣下一步重力再位移。若一次反弹连下一步都无法继续升高，
+                    // 它只是支撑接触的亚步抖动：香蕉会被 0.8 弹性反复补成约 .53m/s，
+                    // 永远达不到静止引信。只消掉接触的竖向残速，保留可见弹跳与水平摩擦。
+                    if (Mathf.Abs(velocity.y) < 0.4f ||
+                        (velocity.y > 0f && velocity.y <= -gravityY * dt))
                         velocity.y = 0f;
                 }
                 else if (hit.Kind == BallisticHitKind.Wall || hit.Kind == BallisticHitKind.Ceiling
