@@ -4,8 +4,7 @@ namespace CheckersBrawl.Audio
     /// 音频总线分类（音量分组）。Master 是总闸，其余三类各自独立。
     ///
     /// 【为什么是这四个】直接对应「设置 → 音频」里玩家能理解的四个滑条，
-    /// 也是音频资产的三条落地目录（Sfx / Ambient / Music，见 AudioAssetBuilder）：
-    /// 分类与目录、与播放上限、与导入压缩策略一一对应，不引入第二套口径。
+    /// 对应三类音频的独立播放上限与增益；文件只按分类前缀命名。
     /// </summary>
     public enum AudioCategory
     {

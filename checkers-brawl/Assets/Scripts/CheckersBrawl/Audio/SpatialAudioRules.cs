@@ -12,7 +12,7 @@ namespace CheckersBrawl.Audio
     ///     minDistance→maxDistance 线性降到 0，超过 maxDistance 静音。
     ///     AudioService 就按这套值设置 AudioSource，因此本函数不是「示意」而是**实际口径**，
     ///     测试对它的单调性断言等于对实机衰减的断言。
-    ///   · 空间音必须用单声道片段（见 <see cref="Synth.AudioBuffer"/> 注释）。
+    ///   · 3D 点声源应使用单声道实录片段。
     ///
     /// 【为什么用 Linear 而不是 Logarithmic】Logarithmic（Unity 默认）的音量公式
     /// 没有公开精确表达式，无法用纯函数精确建模；Linear 公式确定、可测、可预期，

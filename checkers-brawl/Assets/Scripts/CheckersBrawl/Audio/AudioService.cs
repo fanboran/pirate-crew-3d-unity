@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using CheckersBrawl.Core;
 using Event = CheckersBrawl.Events.Event;   // 消解与 UnityEngine.Event 的二义性（CS0104）
-using CheckersBrawl.Audio.Synth;
 using CheckersBrawl.Battle;
 using UnityEngine;
 
@@ -28,7 +27,7 @@ namespace CheckersBrawl.Audio
     ///      <see cref="PlaySfx"/>（3D）、<see cref="PlaySfx2D"/>、<see cref="PlayUi"/>、
     ///      <see cref="PlayAmbient"/>、<see cref="StartAmbientBed"/>、<see cref="PlayMusic"/> 等。
     ///
-    /// 【素材来源】程序化合成 + 隔壁 Game-2 自产 WAV 搬运（见 <see cref="Game2AudioAssets"/>）：
+    /// 【素材来源】只加载已导入的正式音频片段，找不到就不播放。
     /// 每个 id 解析成一组「变奏」剪辑，播放时随机取一个；同一段素材反复出现的问题
     /// 再由 <see cref="AudioVariation"/>（±8% 音高 / ±10% 音量）进一步打散。
     ///
@@ -43,13 +42,12 @@ namespace CheckersBrawl.Audio
     ///
     /// 【播放闸门】同音效 50 ms 去抖 + 每分类并发上限，见 <see cref="PlaybackGate"/>。
     ///
-    /// 【剪辑来源优先级】Resources 约定路径（主变奏 + 变奏）→ **运行时合成回退**（<c>AudioClip.Create</c>）。
-    /// 纯外部素材（如底床垫底）没有合成实现，缺失时静默。
+    /// 【剪辑读取】<c>Resources</c> 中的主片段与已登记变奏均可独立缺省。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class AudioService : MonoBehaviour
     {
-        /// <summary>音效资产在 Resources 下的约定目录（若团队选择资产播放）。
+        /// <summary>音效资产在 Resources 下的约定目录。
         /// 字符串唯一来源见 <see cref="SfxCatalog.AssetLoadPrefix"/>，本名保留供既有调用方使用。</summary>
         public const string ResourcesPrefix = SfxCatalog.AssetLoadPrefix;
 
@@ -63,9 +61,9 @@ namespace CheckersBrawl.Audio
         /// 满力 = <see cref="StandardThrowRules.MaxLaunchSpeed"/> 归一，映射到音高/音量。</summary>
         public const float WhooshFullLaunchSpeed = StandardThrowRules.MaxLaunchSpeed;
 
-        // ---- 事件入口的调用侧音量缩放（乘在配方 DefaultVolume 之上，提案/待定）----
-        // 待并入 SfxRecipe 配平：配平后改配方 DefaultVolume 并删除本组常量——
-        // 不直接改配方表，避免影响同 id 其它触发路径的整体响度漂移。
+        // ---- 事件入口的调用侧音量缩放（乘在播放参数 DefaultVolume 之上，提案/待定）----
+        // 待并入 SfxRecipe 配平：配平后改播放参数 DefaultVolume 并删除本组常量——
+        // 不直接改播放参数表，避免影响同 id 其它触发路径的整体响度漂移。
         /// <summary>crew_damaged 受击音（FleshHit）的调用侧缩放。</summary>
         const float FleshHitVolumeScale = 0.85f;
 
@@ -87,7 +85,7 @@ namespace CheckersBrawl.Audio
         ///
         /// 【为什么要能对外读】音频是「发了事件没人播」最难发现的静默故障：
         /// 频道接错、订阅表漏项在运行时都不报错。把它暴露成可枚举的静态数据后，
-        /// 测试能直接断言「每条搬运映射的目标频道确实有人订阅」。
+        /// 测试能直接断言玩法事件的目标频道确实有人订阅。
         /// </summary>
         static readonly Event[] Channels =
         {
@@ -126,12 +124,8 @@ namespace CheckersBrawl.Audio
         readonly AudioLimiter _limiter = new AudioLimiter();
         readonly AudioDucker _ducker = new AudioDucker();
 
-        /// <summary>按 id 缓存的剪辑组：搬运素材的多个变奏都放这里，播放时随机取一个。</summary>
+        /// <summary>按 id 缓存已加载剪辑，空组也会缓存。</summary>
         readonly Dictionary<SfxId, AudioClip[]> _clips = new Dictionary<SfxId, AudioClip[]>();
-
-        /// <summary>运行时合成的剪辑（<c>AudioClip.Create</c> 产物，非资产）：OnDestroy 时显式销毁；
-        /// Resources 来的剪辑归 Unity 资产系统所有，不在此列。</summary>
-        readonly List<AudioClip> _synthClips = new List<AudioClip>();
 
         /// <summary>正在循环播放的源（环境底床 3 层 + 音乐之外的循环音）；值含层权重。</summary>
         readonly Dictionary<SfxId, LoopVoice> _loopSources = new Dictionary<SfxId, LoopVoice>();
@@ -219,7 +213,7 @@ namespace CheckersBrawl.Audio
             BuildSources();
             SubscribeEvents();
 
-            global::CheckersBrawl.Core.Log.Info("[AudioService] 已启动：音效 " + SfxCatalog.Count + " 条配方，"
+            global::CheckersBrawl.Core.Log.Info("[AudioService] 已启动：音效 " + SfxCatalog.Count + " 个槽位，"
                       + "播放池 " + VoicePoolSize + " 路。");
         }
 
@@ -230,21 +224,9 @@ namespace CheckersBrawl.Audio
             StopAllLoops();
             StopMusicInternal();
             StopVoicePool();
-            DestroySynthClips();
 
             if (_instance == this)
                 _instance = null;
-        }
-
-        /// <summary>销毁运行时合成的剪辑（<c>AudioClip.Create</c> 产物不是资产，不销毁就是泄漏）。</summary>
-        void DestroySynthClips()
-        {
-            for (int i = 0; i < _synthClips.Count; i++)
-            {
-                if (_synthClips[i] != null)
-                    Destroy(_synthClips[i]);
-            }
-            _synthClips.Clear();
         }
 
         /// <summary>
@@ -906,7 +888,7 @@ namespace CheckersBrawl.Audio
 
         /// <summary>
         /// 首播被拒的底床层在 Update 节流点重试：成功即清掉待重试标记进常规管理；
-        /// 一直失败也只是每 0.25s 一次字典/增益查询（资产缺失的告警在剪辑解析处只发一次，不刷屏）。
+        /// 一直失败也只是每 0.25s 一次字典/增益查询；缺资产的空剪辑组会缓存。
         /// </summary>
         void RetryPendingBedLayers()
         {
@@ -1030,79 +1012,22 @@ namespace CheckersBrawl.Audio
             return clips[_variationRng.Next(clips.Length)];
         }
 
-        /// <summary>
-        /// 剪辑组解析优先级：Resources 约定路径
-        /// （主变奏 + <c>_2</c>/<c>_3</c>… 变奏，见 <see cref="Game2AudioAssets.TargetFileNames"/>）
-        /// → 运行时合成回退。结果（含空数组）会缓存，避免每次播放都查找。
-        /// </summary>
+        /// <summary>按 id 只读正式剪辑，包含未配置的空列表。Unity 资产归引擎管理。</summary>
         AudioClip[] ResolveClips(SfxId id)
         {
             if (_clips.TryGetValue(id, out AudioClip[] cached))
                 return cached;
 
-            string[] names = Game2AudioAssets.TargetFileNames(id);
-            var resolved = new List<AudioClip>(names.Length);
-
-            for (int i = 0; i < names.Length; i++)
-            {
-                AudioClip clip = Resources.Load<AudioClip>(ResourcesPrefix + names[i]);
-                if (clip != null)
-                    resolved.Add(clip);
-            }
-
-            // 搬运登记的 id 有变奏没解析到 → 多半是资产没拷全，早点告警（否则只是少几个变奏，静默无声）
-            if (Game2AudioAssets.IsPorted(id) && resolved.Count < names.Length)
-            {
-                global::CheckersBrawl.Core.Log.Warn("[AudioService] " + id + " 的变奏资产缺 " + (names.Length - resolved.Count)
-                                 + "/" + names.Length + " 个（已解析到的变奏仍会播放）；"
-                                 + "请跑 CheckersBrawl/音频/生成程序化音频资产（幂等）或检查 Resources/CheckersBrawlAudio。");
-            }
-
-            // 声音内容已清空（Resources/CheckersBrawlAudio 的 wav 全部移除）：wav 缺失时
-            // 不再走运行时合成回退——合成音也是被清掉的内容。恢复声音时删掉本守卫即可。
-            if (resolved.Count == 0)
-            {
-                AudioClip[] none = new AudioClip[0];
-                _clips[id] = none;
-                return none;
-            }
-
-            AudioClip[] result = resolved.ToArray();
-            _clips[id] = result;
-            return result;
+            AudioClip[] resolved = AudioClipLookup.Load<AudioClip>(id, LoadResourceClip);
+            _clips[id] = resolved;
+            return resolved;
         }
 
-        /// <summary>
-        /// 运行时合成回退：用 <c>AudioClip.Create</c> 现场生成 PCM。
-        /// 与离线 wav 资产同源（都走 <see cref="SynthRenderer"/>），因此两条路出声一致。
-        /// </summary>
-        AudioClip BuildRuntimeClip(SfxId id)
+        static AudioClip LoadResourceClip(string path)
         {
-            // 纯外部素材（如底床垫底）没有合成实现：资产缺失就静音，而不是回落成别的音色
-            if (!SynthRenderer.CanRender(id))
-            {
-                global::CheckersBrawl.Core.Log.Warn("[AudioService] " + id + " 是外部搬运素材且资产缺失，本次静音（无合成回退）。");
-                return null;
-            }
-
-            try
-            {
-                float[] pcm = SynthRenderer.CreateRuntimeClipBody(id, out int sampleRate, out int channels);
-                if (pcm == null || pcm.Length == 0 || channels <= 0)
-                    return null;
-
-                AudioClip clip = AudioClip.Create(
-                    SfxCatalog.AssetFileName(id), pcm.Length / channels, channels, sampleRate, false);
-                clip.SetData(pcm, 0);
-                // 非 AssetDatabase 资产，Unity 不会替我们卸载：登记下来，OnDestroy 统一销毁。
-                _synthClips.Add(clip);
-                return clip;
-            }
-            catch (Exception e)
-            {
-                global::CheckersBrawl.Core.Log.Error("[AudioService] 运行时合成失败 " + id + ": " + e.Message);
-                return null;
-            }
+            AudioClip clip = Resources.Load<AudioClip>(path);
+            // 明确使用 Unity 对象的 null 语义，再传回纯 C# 查找器。
+            return clip != null ? clip : null;
         }
 
         // ==================================================================
