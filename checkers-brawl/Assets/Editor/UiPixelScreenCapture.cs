@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using CheckersBrawl.Core;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.EditorTools.BuildSystem;
 
 namespace CheckersBrawl.EditorTools
@@ -515,6 +516,19 @@ namespace CheckersBrawl.EditorTools
                     break;
                 case 2:
                     UiShowcaseSceneSetup.ForceGameViewSizePublic(1920, 1080);
+                    if (sceneName == SceneNames.LevelSelect && Application.isBatchMode && EditorApplication.isPlaying
+                        && Time.frameCount >= 30 && Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_LOOT") == "1"
+                        && !RoguelikeRunApi.HasPlayerRun)
+                    {
+                        var run = RoguelikeRunApi.StartNewRun(7);
+                        run.TryAttachItem(run.Pieces[0].Id, AttachmentId.FirstAidKit);
+                        run.TryAttachItem(run.Pieces[1].Id, AttachmentId.ArmorShell);
+                        run.TryAttachItem(run.Pieces[2].Id, AttachmentId.SpringBoots);
+                        RoguelikeRunApi.RequestBattle(1);
+                        var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                        RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]);
+                        UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>().Refresh();
+                    }
                     string overlayName = SessionState.GetString(OverlayKey, "");
                     // 像素比例走查（真用户路径）：第 60 帧起每帧点一枚真按钮，走完才轮到下面的截图帧。
                     bool pixelWalkthrough = PixelScaleScript(overlayName, false).Length > 0;

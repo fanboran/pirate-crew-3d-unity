@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI.Skin;
 using CheckersBrawl.Visual;
 using UnityEngine;
@@ -27,7 +29,8 @@ namespace CheckersBrawl.UI
         static readonly Vector3 Light = new Vector3(-0.55f, 0.68f, -0.48f).normalized;
         static readonly Color32 Mint = new Color32(111, 237, 191, 255);
         static readonly Color32 Amber = new Color32(255, 209, 104, 255);
-        int _slot, _count, _kits;
+        int _slot, _count;
+        IReadOnlyList<AttachmentId> _items;
         bool _canSwap, _selected, _hover, _dragging;
         Vector2 _home, _press;
         Action<int> _choose;
@@ -35,11 +38,11 @@ namespace CheckersBrawl.UI
 
         public static float Offset(int slot, int count) => (slot - (count - 1) * 0.5f) * Step;
 
-        public void Bind(int slot, int count, int kits, bool canSwap, Action<int> choose, Action<int, int> swap)
+        public void Bind(int slot, int count, IReadOnlyList<AttachmentId> items, bool canSwap, Action<int> choose, Action<int, int> swap)
         {
             _slot = slot;
             _count = count;
-            _kits = kits;
+            _items = items;
             _canSwap = canSwap;
             _choose = choose;
             _swap = swap;
@@ -107,11 +110,28 @@ namespace CheckersBrawl.UI
             float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
             DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
             DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
-            for (int i = 0; i < _kits; i++)
+            if (_items == null) return;
+            for (int i = 0; i < _items.Count; i++)
             {
-                float x = 8 + i * 6;
-                Box(vh, x, lift - 3, 5, 1, Mint);
-                Box(vh, x + 2, lift - 5, 1, 5, Mint);
+                float y = lift + 5 - i * 7;
+                Box(vh, 10, y - 1, 7, 7, ink);
+                switch (_items[i])
+                {
+                    case AttachmentId.FirstAidKit:
+                        Box(vh, 11, y + 2, 5, 1, Mint);
+                        Box(vh, 13, y, 1, 5, Mint);
+                        break;
+                    case AttachmentId.ArmorShell:
+                        var blue = new Color32(119, 203, 255, 255);
+                        Box(vh, 11, y + 2, 5, 3, blue);
+                        Box(vh, 12, y + 1, 3, 1, blue);
+                        Box(vh, 13, y, 1, 1, blue);
+                        break;
+                    case AttachmentId.SpringBoots:
+                        Box(vh, 11, y, 5, 2, Amber);
+                        Box(vh, 11, y + 2, 3, 3, Amber);
+                        break;
+                }
             }
         }
 

@@ -92,6 +92,24 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.That(RoguelikeRunApi.LastBattle, Is.Null);
         }
 
+        [TestCase(AttachmentId.ArmorShell)]
+        [TestCase(AttachmentId.SpringBoots)]
+        public void FirstVictory_OffersUnlockedItemOnce(AttachmentId item)
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            int id = run.Pieces[0].Id;
+            Assert.IsTrue(run.TryAttachItem(id, AttachmentId.SpringBoots));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, new bool[4]));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, AttachmentId.SpringBoots));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, AttachmentId.SniperScope));
+            Assert.IsTrue(run.HasPendingLoot);
+            Assert.IsTrue(RoguelikeRunApi.TryClaimAttachment(first[1], item));
+            Assert.IsTrue(run.Pieces[1].HasAttachment(item));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, AttachmentId.FirstAidKit));
+        }
+
         [Test]
         public void TwoBattles_RewardFollowsPieceAndProtectsQuotaOnce()
         {
@@ -104,9 +122,9 @@ namespace CheckersBrawl.Roguelike.Tests
                 if (!option.IsWorkshop) door = option;
             Assert.NotNull(door);
             Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(door));
-            Assert.IsFalse(RoguelikeRunApi.TryClaimFirstAid(-1));
-            Assert.IsTrue(RoguelikeRunApi.TryClaimFirstAid(first[0]));
-            Assert.IsFalse(RoguelikeRunApi.TryClaimFirstAid(first[1]));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(-1, AttachmentId.FirstAidKit));
+            Assert.IsTrue(RoguelikeRunApi.TryClaimAttachment(first[0], AttachmentId.FirstAidKit));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(first[1], AttachmentId.FirstAidKit));
             Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(door));
             Assert.IsFalse(RoguelikeRunApi.TryChooseDoor(door));
             run.TrySwapPieces(0, 2);

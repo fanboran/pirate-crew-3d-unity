@@ -9,6 +9,18 @@ namespace CheckersBrawl.Combat.Tests
     [TestFixture]
     public class TurnRulesTests
     {
+        [Test]
+        public void ExtraJump_LocksSelectionAndAllowsOnlyTwoJumps()
+        {
+            var first = TurnRules.ApplyThrowSelf(ActionState.Start, true);
+            Assert.IsFalse(TurnRules.CanSwitchSelection(first));
+            Assert.IsTrue(first.CanThrow);
+            var second = TurnRules.ApplyThrowSelf(first, true);
+            Assert.IsFalse(second.CanThrow);
+            Assert.IsTrue(second.CanShoot);
+            Assert.IsFalse(TurnRules.ApplyThrowSelf(TurnRules.ApplyEndGo(ActionState.Start), true).CanThrow);
+        }
+
         // ------------------------------------------------------------------
         // IsTurnComplete（§3.2）
         // ------------------------------------------------------------------

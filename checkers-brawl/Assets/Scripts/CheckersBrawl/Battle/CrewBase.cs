@@ -59,6 +59,8 @@ namespace CheckersBrawl.Battle
         bool _selected;
         bool _hovered;
         bool _thrown;
+        bool _extraJump;
+        bool _reducesKnockback;
         bool _weaponFired;
 
         // ---- 确定性物理（绑定 BattleController 后切入，与弹体同源走 BattlePhysicsWorld）----
@@ -130,8 +132,16 @@ namespace CheckersBrawl.Battle
         /// <summary>当前生命值。</summary>
         public int Health => _health;
 
-        /// <summary>最大生命值（§4.1 = 100）。</summary>
+        /// <summary>含物件加成的最大生命值。</summary>
         public int MaxHealth => maxHealth;
+
+        internal void SetRunBonuses(int healthBonus, bool extraJump, bool reducesKnockback)
+        {
+            maxHealth = CrewCatalog.MaxHealth + healthBonus;
+            _health = maxHealth;
+            _extraJump = extraJump;
+            _reducesKnockback = reducesKnockback;
+        }
 
         /// <summary>是否存活。</summary>
         public bool Alive => _alive;
@@ -296,9 +306,8 @@ namespace CheckersBrawl.Battle
             teamIndex = entry.TeamIndex;
             luck = entry.Luck;
 
-            maxHealth = CrewCatalog.MaxHealth;   // §4.1 所有单位统一 100
+            SetRunBonuses(0, false, false);
             weight = CrewCatalog.Weight;         // §4.1 统一 1
-            _health = maxHealth;
             _alive = true;
             _evilness = 0;
             _action = ActionState.Start;
@@ -474,10 +483,10 @@ namespace CheckersBrawl.Battle
                 visualAnimator.ResetMotionState();
         }
 
-        /// <summary>§3.4 抛自己（主动跳跃）：thrown=true、canThrow=false（回合继续）。</summary>
+        /// <summary>主动跳跃后锁定行动者，由回合规则决定能否再跳。</summary>
         public void MarkThrowSelf()
         {
-            _action = TurnRules.ApplyThrowSelf(_action);
+            _action = TurnRules.ApplyThrowSelf(_action, _extraJump);
             _thrown = true;
             _jumpActive = true;
             _jumpGraceSeconds = LaunchGroundGraceSeconds;
@@ -573,6 +582,9 @@ namespace CheckersBrawl.Battle
         /// </summary>
         public void ApplyImpulseDelta(Vector3 worldDeltaVelocity)
         {
+            if (_reducesKnockback)
+                worldDeltaVelocity *= 0.5f;
+
             if (UseDeterministicPhysics)
             {
                 _simPosition = PhysicsCenter;

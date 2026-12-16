@@ -130,11 +130,11 @@ namespace CheckersBrawl.Combat
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// 抛自己：thrown=true、canThrow=false；canShoot 保持 true → 回合继续。
+        /// 首次跳跃后锁定行动者，额外跳跃只保留一次，射击资格不变。
         /// </summary>
-        public static ActionState ApplyThrowSelf(ActionState state)
+        public static ActionState ApplyThrowSelf(ActionState state, bool extraJump = false)
         {
-            return new ActionState(true, state.Fired, false, state.CanShoot);
+            return new ActionState(true, state.Fired, state.CanThrow && extraJump && !state.Thrown, state.CanShoot);
         }
 
         /// <summary>

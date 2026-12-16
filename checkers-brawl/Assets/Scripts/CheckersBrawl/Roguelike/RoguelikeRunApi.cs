@@ -145,10 +145,20 @@ namespace CheckersBrawl.Roguelike
         static bool CanChoose => HasPlayerRun && !_run.RunComplete && LastBattle != null
             && !BattleRequested && _activePieceIds == null;
 
-        /// <summary>每次胜利只分配一件急救备件，挂载失败时保留本次选择。</summary>
-        public static bool TryClaimFirstAid(int pieceId)
+        public static IReadOnlyList<AttachmentId> LootPool { get; } = System.Array.AsReadOnly(new[]
         {
-            if (!CanChoose || !_run.HasPendingLoot || !_run.TryAttachItem(pieceId, AttachmentId.FirstAidKit))
+            AttachmentId.FirstAidKit, AttachmentId.ArmorShell, AttachmentId.SpringBoots
+        });
+
+        /// <summary>只可领取池中已解锁的物件，挂载失败时保留本次选择。</summary>
+        public static bool TryClaimAttachment(int pieceId, AttachmentId item)
+        {
+            if (!CanChoose || !_run.HasPendingLoot || !Unlocks.IsUnlocked(item))
+                return false;
+            bool offered = false;
+            foreach (var candidate in LootPool)
+                if (candidate == item) offered = true;
+            if (!offered || !_run.TryAttachItem(pieceId, item))
                 return false;
             _run.ClearPendingLoot();
             return true;

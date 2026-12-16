@@ -237,6 +237,11 @@ namespace CheckersBrawl.Tests
 
                 int protectedId = run.Pieces[0].Id;
                 ClickPiece(protectedId);
+                Assert.IsTrue(run.HasPendingLoot);
+                Assert.IsTrue(ExecuteEvents.Execute(GameObject.Find("LootFirstAidKit"),
+                    new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler));
+                yield return null;
+                ClickPiece(protectedId);
                 Assert.IsFalse(run.HasPendingLoot);
                 CollectionAssert.Contains(run.GetAttachmentsAtSlot(0), AttachmentId.FirstAidKit);
                 RouteDoor next = null;
@@ -256,6 +261,8 @@ namespace CheckersBrawl.Tests
                 ExecuteEvents.Execute(source, drag, ExecuteEvents.endDragHandler);
                 Assert.IsFalse(drag.eligibleForClick);
                 Assert.AreEqual(protectedId, run.Pieces[1].Id);
+                Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.ArmorShell));
+                Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.SpringBoots));
                 _finishedPayload = null;
                 Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
@@ -263,6 +270,14 @@ namespace CheckersBrawl.Tests
                 battle = UnityEngine.Object.FindObjectOfType<BattleController>();
                 Assert.IsTrue(battle.IsPlayerRunBattle);
                 var protectedCrew = battle.GetTeam(0).Characters[1];
+                var equipped = battle.GetTeam(0).Characters[0];
+                Assert.AreEqual(protectedCrew.MaxHealth + 40, equipped.MaxHealth);
+                Assert.AreEqual(equipped.MaxHealth, equipped.Health);
+                equipped.MarkThrowSelf();
+                Assert.IsTrue(equipped.CurrentAction.CanThrow);
+                equipped.MarkThrowSelf();
+                Assert.IsFalse(equipped.CurrentAction.CanThrow);
+                equipped.ResetForTurnStart();
                 protectedCrew.SubtractHealth(protectedCrew.Health);
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第二场未结算");

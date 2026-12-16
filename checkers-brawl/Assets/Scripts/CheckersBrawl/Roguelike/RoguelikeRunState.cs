@@ -201,7 +201,8 @@ namespace CheckersBrawl.Roguelike
                 return false;
             if (!TryGetPiece(pieceId, out PieceState piece))
                 return false;
-            if (piece.AttachmentsMutable.Count >= RoguelikeRules.MaxAttachmentsPerPiece)
+            if (piece.AttachmentsMutable.Count >= RoguelikeRules.MaxAttachmentsPerPiece
+                || (attachmentId == AttachmentId.SpringBoots && piece.HasAttachment(attachmentId)))
                 return false;
 
             piece.AttachmentsMutable.Add(attachmentId);
