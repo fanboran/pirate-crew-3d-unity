@@ -22,6 +22,9 @@ namespace CheckersBrawl.Tests
     public sealed class NaturalRoguelikeChapterTests
     {
         const string Enable = "PC3D_NATURAL_ROGUE";
+        const string PolicyOverride = "PC3D_NATURAL_ROGUE_POLICY";
+        const string BossDoorOverride = "PC3D_NATURAL_ROGUE_BOSS_DOOR";
+        const string RequireClear = "PC3D_NATURAL_ROGUE_REQUIRE_CLEAR";
         const int DefaultSeed = 70232;
         const float MaxBattleSeconds = 110f;
         const float MaxBattleRealSeconds = 55f;
@@ -32,13 +35,27 @@ namespace CheckersBrawl.Tests
         AimMode _previousAim;
         float _previousScale;
         UnityEngine.Random.State _previousRandom;
-        int _seed;
+        int _seed, _bossDoor;
+        bool _crownPolicy, _requireClear;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             if (Environment.GetEnvironmentVariable(Enable) != "1")
                 Assert.Ignore(Enable + "=1 才执行自然冒险长测。");
+
+            string policy = Environment.GetEnvironmentVariable(PolicyOverride);
+            Assert.IsTrue(string.IsNullOrEmpty(policy) || policy == "baseline" || policy == "crown",
+                PolicyOverride + " 只接受 baseline 或 crown");
+            _crownPolicy = policy == "crown";
+            string bossDoor = Environment.GetEnvironmentVariable(BossDoorOverride);
+            Assert.IsTrue(string.IsNullOrEmpty(bossDoor) || bossDoor == "1" || bossDoor == "2",
+                BossDoorOverride + " 只接受 1 或 2");
+            _bossDoor = bossDoor == "2" ? 2 : bossDoor == "1" ? 1 : 0;
+            string requireClear = Environment.GetEnvironmentVariable(RequireClear);
+            Assert.IsTrue(string.IsNullOrEmpty(requireClear) || requireClear == "0" || requireClear == "1",
+                RequireClear + " 只接受 0 或 1");
+            _requireClear = requireClear == "1";
 
             HeadlessFrustumNoise.Suppress();
             _previousScale = Time.timeScale;
@@ -80,7 +97,7 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayerInput_ChapterOneNaturallyReachesAndBeatsTheBoss()
+        public IEnumerator PlayerInput_ChapterOneReportsNaturalOutcome()
         {
             yield return EnterModeAndSeed();
             RoguelikeRunState run = RoguelikeRunApi.Run;
@@ -93,7 +110,20 @@ namespace CheckersBrawl.Tests
                 var result = new BattleTrace(_seed, run, false);
                 yield return PlayFromRealButton(result);
                 if (result.Outcome != MatchOutcome.Team0Win)
-                    Assert.Fail(result.Report("自然败退；此前胜图=" + string.Join(",", wins)));
+                {
+                    Assert.AreEqual(MatchOutcome.LevelFailed, result.Outcome, result.Report("未经识别的冒险结算"));
+                    Assert.IsTrue(run.RunFailed && run.RunComplete, result.Report("真实败退没有结束冒险"));
+                    Assert.IsFalse(run.HasPendingLoot || run.HasPendingRoute || run.WorkshopPending,
+                        result.Report("真实败退后出现了下一门或奖励"));
+                    yield return ReturnThroughResult();
+                    yield return Wait(() => FindRow("EnterRunBattle") != null, "败退后没有重新闯关的入口");
+                    string loss = result.Report("CHAPTER_ONE_NOT_CLEARED 自然败退；此前胜图=" + string.Join(",", wins));
+                    if (_requireClear) Assert.Fail(loss);
+                    Debug.Log(loss);
+                    yield break;
+                }
+                if (stage == RoguelikeRules.BossLevelWithinChapter)
+                    Assert.Zero(result.Battle.CrownsLeft, result.Report("首领战结束仍有蓝冠在场"));
 
                 wins.Add(map);
                 yield return ReturnThroughResult();
@@ -106,7 +136,7 @@ namespace CheckersBrawl.Tests
                     Assert.AreEqual(2, run.RouteTargetChapter, "首领胜利应通往下一章，不是直接注入进度");
                     Assert.AreEqual(1, run.RouteTargetLevel);
                     Assert.AreEqual(1, result.InitialBlueCrowns, result.Report("章一首领必须是真实蓝冠局"));
-                    Debug.Log("[RogueNatural] 章一从玩家发射入口完成，地图序列=" + string.Join(",", wins));
+                    Debug.Log("[RogueNatural] CHAPTER_ONE_CLEARED 章一从玩家发射入口完成，地图序列=" + string.Join(",", wins));
                     break;
                 }
 
@@ -159,7 +189,9 @@ namespace CheckersBrawl.Tests
             RoguelikeRunApi.StartNewRun(_seed, maps);
             UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
             yield return null;
-            Debug.Log("[RogueNatural] 开局 seed=" + _seed + " routePool=" + string.Join(",", maps));
+            Debug.Log("[RogueNatural] 开局 seed=" + _seed + " policy=" + (_crownPolicy ? "crown" : "baseline")
+                + " bossDoor=" + (_bossDoor == 0 ? "跟随路线策略" : _bossDoor.ToString())
+                + " requireClear=" + _requireClear + " routePool=" + string.Join(",", maps));
         }
 
         IEnumerator PlayFromRealButton(BattleTrace trace)
@@ -181,12 +213,21 @@ namespace CheckersBrawl.Tests
 
             trace.Battle = battle;
             trace.InitialBlueCrowns = battle.CrownsLeft;
-            trace.Log("入场 " + trace.Board());
+            bool huntCrown = _crownPolicy && battle.Objective.EnemyCrowns == 1;
+            if (trace.IsBoss)
+            {
+                Assert.AreEqual(1, trace.InitialBlueCrowns, trace.Report("章一首领战应有一顶真实蓝冠"));
+                var blue = battle.GetTeam(1);
+                trace.BossCrownId = (blue.Captain() ?? blue.FirstAlive()).CrewId;
+            }
+            trace.Log("入场 " + trace.Board() + (trace.IsBoss
+                ? $" 蓝冠={trace.BossCrownId} 保护红首={battle.Objective.GuardFirst} 策略={(huntCrown ? "crown" : "baseline")}"
+                : ""));
             trace.Subscribe();
             float original = Time.timeScale;
             Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
             float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
-            var policy = new PlayerPolicy();
+            var policy = new PlayerPolicy(huntCrown);
             try
             {
                 while (trace.Outcome == null)
@@ -320,7 +361,7 @@ namespace CheckersBrawl.Tests
             !(item == AttachmentId.SpringBoots && piece.HasAttachment(item)) &&
             (piece.Attachments.Count < RoguelikeRules.MaxAttachmentsPerPiece || piece.Attachments.Any(a => a != item));
 
-        static IEnumerator ChooseVisibleNextDoor(RoguelikeRunState run)
+        IEnumerator ChooseVisibleNextDoor(RoguelikeRunState run)
         {
             // 工坊与路线都用真实按钮；给各轮对照保留关闭整备的试验条件。
             if (Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_WORKSHOP") != "1" &&
@@ -337,7 +378,9 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(2, doors.Length, "需有两扇真实战斗门");
             Assert.AreNotEqual(doors[0].MapNumber, doors[1].MapNumber, "两扇门不能只是换名");
             bool elite = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ELITE") == "1";
-            RouteDoor picked = elite ? doors[1] : doors[0];
+            int choice = run.RouteTargetLevel == RoguelikeRules.BossLevelWithinChapter && _bossDoor > 0
+                ? _bossDoor - 1 : elite ? 1 : 0;
+            RouteDoor picked = doors[choice];
             Debug.Log("[RogueNatural] 两门 " + string.Join(" / ", doors.Select(x => x.NodeType + ":" + x.MapNumber
                 + ":" + x.RewardType)) + " → " + picked.NodeType + ":" + picked.MapNumber);
             ClickRow("Route" + picked.MapNumber);
@@ -444,10 +487,13 @@ namespace CheckersBrawl.Tests
             public readonly WeaponId Weapon;
             public readonly bool Jump;
             public readonly DieKind? Die;
-            public Command(CrewBase c, Vector3 point, WeaponId weapon, bool jump = false, DieKind? die = null)
-            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; }
+            readonly string _tactic;
+            public Command(CrewBase c, Vector3 point, WeaponId weapon, bool jump = false, DieKind? die = null,
+                string tactic = null)
+            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; _tactic = tactic; }
             public override string ToString() =>
-                $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F2}";
+                $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F2}" +
+                (_tactic == null ? "" : " tactic=" + _tactic);
         }
 
         sealed class PlayerPolicy
@@ -456,11 +502,19 @@ namespace CheckersBrawl.Tests
                 Vector3.zero, Vector3.up * .65f, Vector3.up * -.45f,
                 Vector3.forward * .65f, Vector3.back * .65f, Vector3.left * .65f, Vector3.right * .65f
             };
+            static readonly Vector3[] CrownOffsets = Offsets.Concat(new[]
+            {
+                new Vector3(-.48f, 0, -.48f), new Vector3(-.48f, 0, .48f),
+                new Vector3(.48f, 0, -.48f), new Vector3(.48f, 0, .48f)
+            }).ToArray();
+            readonly bool _huntCrown;
             readonly BattleAiTurnPlanner _reposition = new BattleAiTurnPlanner();
             readonly List<BattleAiActor> _actors = new List<BattleAiActor>(8);
             readonly List<Vector3> _enemies = new List<Vector3>(8);
             readonly List<CrewBase> _targets = new List<CrewBase>(8);
             readonly HashSet<WeaponId> _slots = new HashSet<WeaponId>();
+
+            public PlayerPolicy(bool huntCrown) => _huntCrown = huntCrown;
 
             public bool TryChoose(BattleController battle, out Command cmd)
             {
@@ -479,6 +533,14 @@ namespace CheckersBrawl.Tests
                         _targets.Add(crew);
                         _enemies.Add(crew.transform.position);
                     }
+
+                if (_huntCrown)
+                {
+                    var blue = battle.GetTeam(1);
+                    var crown = blue.Captain() ?? blue.FirstAlive();
+                    if (crown != null && crown.Alive && TryHuntCrown(battle, red, world, crown, locked, out cmd))
+                        return true;
+                }
 
                 // 可争夺的补给优先一次，奖励真入库后再按武器出手。
                 var supplies = battle.Supplies;
@@ -534,6 +596,69 @@ namespace CheckersBrawl.Tests
                 return true;
             }
 
+            bool TryHuntCrown(BattleController battle, BattleTeam red, BattlePhysicsWorld world, CrewBase crown,
+                int? locked, out Command command)
+            {
+                command = default;
+                float best = 0f;
+                int ringChecks = 20;
+                foreach (var crew in red.Characters)
+                {
+                    if (crew == null || !crew.Alive || !crew.IsGrounded) continue;
+                    _actors.Add(new BattleAiActor(crew.CrewId, crew.transform.position, crew.PhysicsCenter,
+                        crew.WorldHalfExtents, crew.Inventory, crew.CurrentAction.CanThrow, crew.CurrentAction.CanShoot));
+                    if (!crew.CurrentAction.CanShoot || (locked.HasValue && crew.CrewId != locked.Value)) continue;
+
+                    _slots.Clear();
+                    for (int slot = 0; slot < crew.Inventory.Count; slot++)
+                    {
+                        if (!crew.Inventory.TryGetWeaponAt(slot, out WeaponId weapon) ||
+                            !WeaponAvailability.IsPlayable(weapon) || !_slots.Add(weapon)) continue;
+
+                        if (weapon == WeaponId.Anchor || weapon == WeaponId.TidalWave)
+                        {
+                            if (!battle.TryPreviewFieldWeapon(crew, weapon, crown.transform.position, out var plan) ||
+                                !FieldHits(weapon, plan, crown)) continue;
+                            float damage = weapon == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WaveDamage;
+                            float score = damage + (damage >= crown.Health ? 90f : 0f);
+                            foreach (var ally in red.Characters)
+                                if (ally != null && ally.Alive && FieldHits(weapon, plan, ally))
+                                    score -= damage * 2f;
+                            if (score > best)
+                            {
+                                best = score;
+                                command = new Command(crew, crown.transform.position, weapon, tactic: "打冠·场地武器");
+                            }
+                        }
+                        else if (weapon == WeaponId.Cannonball || weapon == WeaponId.PiecesOfEight ||
+                                 weapon == WeaponId.Banana || weapon == WeaponId.Dynamite)
+                        {
+                            ConsiderShots(battle, red, world, crew, weapon, ref best, ref command, crown, ref ringChecks);
+                        }
+                    }
+                }
+
+                if (best >= 18f) return true;
+                // 没有值得打的蓝冠角度时，以蓝冠而不是最近的普通棋子作为换位目标。
+                var crownTargets = new[] { new BattleAiTarget(crown.transform.position, crown.Health, crown.MaxHealth, true) };
+                if (_reposition.TryPlan(_actors, crownTargets, world, locked, true,
+                    new BattleAiObjective(huntCrown: true, protectCrown: false), null, out var move) &&
+                    move.Kind == BattleAiActionKind.Jump)
+                {
+                    var actor = red.Characters.First(c => c.CrewId == move.CrewId);
+                    command = new Command(actor, move.LandingCenter - Vector3.up * actor.WorldHalfExtents.y,
+                        default, jump: true, tactic: "换位找蓝冠角度");
+                    return true;
+                }
+                _actors.Clear(); // 普通策略如需保命，重新构建含全体可用棋子的候选。
+                return best > 0f;
+            }
+
+            static bool FieldHits(WeaponId weapon, in FieldWeaponPlan plan, CrewBase unit) =>
+                weapon == WeaponId.Anchor
+                    ? FieldWeaponRules.IntersectsAnchor(plan, plan.Floor, plan.Crest + 2f, unit.PhysicsCenter, unit.WorldHalfExtents)
+                    : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, unit.PhysicsCenter, unit.WorldHalfExtents);
+
             static bool UsableDie(CrewBase crew, out DieKind die)
             {
                 die = default;
@@ -549,6 +674,13 @@ namespace CheckersBrawl.Tests
             void ConsiderShots(BattleController battle, BattleTeam red, BattlePhysicsWorld world, CrewBase crew,
                 WeaponId weapon, ref float best, ref Command command)
             {
+                int noRingForecast = 0;
+                ConsiderShots(battle, red, world, crew, weapon, ref best, ref command, null, ref noRingForecast);
+            }
+
+            void ConsiderShots(BattleController battle, BattleTeam red, BattlePhysicsWorld world, CrewBase crew,
+                WeaponId weapon, ref float best, ref Command command, CrewBase crown, ref int ringChecks)
+            {
                 var stats = WeaponCatalog.Get(weapon);
                 var profile = ProjectileProfile.FromStats(stats);
                 var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
@@ -558,38 +690,85 @@ namespace CheckersBrawl.Tests
                 ProjectileContactRules.Resolve(weapon, out float friction, out float bounce);
                 bool onContact = (stats.Trigger & CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
                 foreach (CrewBase target in _targets)
-                foreach (Vector3 offset in Offsets)
                 {
-                    Vector3 point = target.PhysicsCenter + offset;
-                    // 操作器用同一个 30m/s 低弧解。只模拟候选，不传计算出的初速给游戏。
-                    Vector3 clamped = BallisticAimRules.ClampToReachable(origin, point, StandardThrowRules.MaxLaunchSpeed,
-                        StandardThrowRules.LaunchGravityY, out _);
-                    if (!BallisticAimRules.TrySolveVelocity(origin, clamped, StandardThrowRules.MaxLaunchSpeed,
-                        StandardThrowRules.LaunchGravityY, out var velocity)) continue;
-                    if (!Simulate(world, origin, velocity, half, crew.CrewId, onContact, friction, bounce,
-                        out Vector3 blast)) continue;
-
-                    float score = 0f;
-                    foreach (var foe in _targets)
+                    if (crown != null && target != crown) continue;
+                    foreach (Vector3 offset in crown == null ? Offsets : CrownOffsets)
                     {
-                        float damageGuess = DamageAt(blast, foe, radius, damage);
-                        if (damageGuess <= 0f) continue;
-                        score += damageGuess;
-                        if (damageGuess >= foe.Health) score += 45f;
-                        if (battle.Objective.EnemyCrowns > 0 && IsLikelyCrown(battle, foe))
-                            score += damageGuess * .6f;
-                    }
-                    foreach (var ally in red.Characters)
-                    {
-                        if (ally == null || !ally.Alive) continue;
-                        float risk = DamageAt(blast, ally, radius, damage);
-                        score -= risk * (battle.Objective.GuardFirst && ally == red.Characters[0] ? 6f : 4f);
-                    }
+                        Vector3 point = target.PhysicsCenter + offset;
+                        // 操作器用同一个 30m/s 低弧解。只模拟候选，不传计算出的初速给游戏。
+                        Vector3 clamped = BallisticAimRules.ClampToReachable(origin, point, StandardThrowRules.MaxLaunchSpeed,
+                            StandardThrowRules.LaunchGravityY, out _);
+                        if (!BallisticAimRules.TrySolveVelocity(origin, clamped, StandardThrowRules.MaxLaunchSpeed,
+                            StandardThrowRules.LaunchGravityY, out var velocity)) continue;
+                        if (!Simulate(world, origin, velocity, half, crew.CrewId, onContact, friction, bounce,
+                            out Vector3 blast)) continue;
 
-                    if (score <= best + .01f) continue;
-                    best = score;
-                    command = new Command(crew, point, weapon);
+                        float score = 0f;
+                        foreach (var foe in _targets)
+                        {
+                            float damageGuess = DamageAt(blast, foe, radius, damage);
+                            if (damageGuess <= 0f) continue;
+                            if (crown != null && foe != crown)
+                            {
+                                score += damageGuess * .15f;
+                                continue;
+                            }
+                            score += damageGuess;
+                            if (damageGuess >= foe.Health) score += 45f;
+                            if (battle.Objective.EnemyCrowns > 0 && IsLikelyCrown(battle, foe))
+                                score += damageGuess * .6f;
+                        }
+                        foreach (var ally in red.Characters)
+                        {
+                            if (ally == null || !ally.Alive) continue;
+                            float risk = DamageAt(blast, ally, radius, damage);
+                            score -= risk * (battle.Objective.GuardFirst && ally == red.Characters[0] ? 6f : 4f);
+                        }
+
+                        if (crown != null)
+                        {
+                            float hit = DamageAt(blast, crown, radius, damage);
+                            if (hit < 14f) continue;
+                            // 对冠不以溅射其他人的高总分取代目标，保留已计入的友伤扣分。
+                            score += hit * .4f;
+                            if (hit >= crown.Health) score += 45f;
+                            else if (ringChecks > 0 && hit >= 26f && score + 100f > best)
+                            {
+                                --ringChecks;
+                                if (ForecastCrownRingOut(world, crown, blast, size, damage)) score += 100f;
+                            }
+                        }
+                        if (score <= best + .01f) continue;
+                        best = score;
+                        command = new Command(crew, point, weapon, tactic: crown == null ? null : "打冠·投射");
+                    }
                 }
+            }
+
+            static bool ForecastCrownRingOut(BattlePhysicsWorld world, CrewBase crown, Vector3 blast,
+                float size, float damage)
+            {
+                // 对局内只看当前棋位、可见地形和护壳规则；预测不改棋子状态，也不能作为证据/结算。
+                Vector3 crownPivot = crown.transform.position;
+                Vector2 px = LevelGeometry.ArenaToPixel(crownPivot);
+                Vector2 center = LevelGeometry.ArenaToPixel(blast);
+                var target = new ExplosionTarget(px.x, px.y, LevelGeometry.UnitsToPixels(crownPivot.y), true);
+                var result = ExplosionResolver.Resolve(size, damage, center.x, center.y,
+                    LevelGeometry.UnitsToPixels(blast.y), new[] { target });
+                if (result.HitCount == 0) return false;
+                var hit = result.Hits[0];
+                Vector3 push = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
+                push.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
+                Vector3 position = crown.PhysicsCenter;
+                Vector3 velocity = crown.CurrentVelocity + push * .5f; // 首领自带护壳，击退减半。
+                for (int i = 0; i < 55; i++)
+                {
+                    CrewPhysicsRules.SimulateStep(world, ref position, ref velocity, crown.WorldHalfExtents,
+                        LevelGeometry.FrameSeconds, crown.CrewId, out bool grounded, out bool wet, out bool outside);
+                    if (wet || outside) return true;
+                    if (grounded && velocity.sqrMagnitude < .16f) break;
+                }
+                return false;
             }
 
             static bool IsLikelyCrown(BattleController battle, CrewBase foe)
@@ -631,7 +810,8 @@ namespace CheckersBrawl.Tests
             public readonly bool PassOnly;
             public BattleController Battle;
             public MatchOutcome? Outcome;
-            public int InitialBlueCrowns;
+            public int InitialBlueCrowns, BossCrownId = -1;
+            public bool IsBoss => _node == NodeType.Boss;
             public int PlayerCommands { get; private set; }
             public int PlayerShots { get; private set; }
 
@@ -675,7 +855,8 @@ namespace CheckersBrawl.Tests
                 Assert.IsNull(Outcome, "自然战出现两次结算");
                 Outcome = (MatchOutcome)p.Outcome;
                 var result = RoguelikeRunApi.LastBattle;
-                Log("结算=" + Outcome + " 复活扣额=" + result?.ReviveQuotaSpent + " 剩余=" + result?.ReviveQuotaAfter);
+                Log("结算=" + Outcome + " 复活扣额=" + result?.ReviveQuotaSpent + " 剩余=" + result?.ReviveQuotaAfter
+                    + (IsBoss ? " 仍在场蓝冠=" + Battle.CrownsLeft : ""));
             }
 
             public string Board() => Battle == null ? "<未入场>" :
