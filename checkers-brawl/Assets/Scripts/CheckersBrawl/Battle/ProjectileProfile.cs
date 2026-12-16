@@ -150,7 +150,11 @@ namespace CheckersBrawl.Battle
                 halfDepth = CoinHalfWidth;
             }
 
-            float mass = StandardBombRules.Weight;
+            bool boulder = stats.Id == WeaponId.Boulder;
+            if (boulder)
+                half = halfHeight = halfDepth = BoulderHalfSize;
+
+            float mass = boulder ? stats.Weight : StandardBombRules.Weight;
             ProjectileTriggerRules.ResolveExplosionParams(
                 stats, out float explosionSize, out float explosionMaxDamage);
 
@@ -168,11 +172,14 @@ namespace CheckersBrawl.Battle
                 0,
                 stats.MaxReuses > 0 ? stats.MaxReuses : 1,
                 hitsTiles: true,
-                hasExplosion: true,
+                hasExplosion: !boulder,
                 explosionSize,
                 explosionMaxDamage,
                 ProjectileShape.Sphere);
         }
+
+        /// <summary>巨石可见直径 1.44 m，飞行与滚动共用同一碰撞体和预览。</summary>
+        public const float BoulderHalfSize = 0.72f;
 
         /// <summary>大号金币碰撞半宽（米）：视觉模型 0.42 m 直径（0.5× 缩放），碰撞保留 0.84 m 宽以维持原命中手感。</summary>
         public const float CoinHalfWidth = 0.42f;
