@@ -24,8 +24,8 @@ namespace CheckersBrawl.UI
     {
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
-        const string FormationHint = "拖动或点选换位 · 岗位道具随席位换";
-        const string DiceRouteHint = "战后有可升骰组才进化，否则选战利品";
+        const string FormationHint = "换席就换岗位道具";
+        const string DiceRouteHint = "有可升骰组才进化，否则选战利品";
         ScreenStackLayout _layout;
         readonly List<FormationPiece> _formation = new List<FormationPiece>();
         int _selectedSlot = -1;
@@ -606,6 +606,7 @@ namespace CheckersBrawl.UI
                         : $"额度 {run.ReviveQuota}   急救优先，从左到右复活，超额永久减员";
                 }
                 else fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
+                    : run.HasPendingRoute ? $"已过 {run.CurrentChapter}-{run.CurrentLevel}    小队 {run.PieceCount} 人    复活 {run.ReviveQuota}"
                     : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
             }
 

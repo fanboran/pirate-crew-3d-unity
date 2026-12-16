@@ -3,6 +3,7 @@ using System;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI.Controls;
 using CheckersBrawl.UI.Skin;
 using TMPro;
 using UnityEngine;
@@ -22,14 +23,19 @@ namespace CheckersBrawl.UI
 
         RectTransform _manifest, _lobby, _actions, _wall, _rule, _bottomRule, _inset, _squadBackground;
         TextMeshProUGUI _name, _mode, _tip, _chapter;
+        RectTransform _manifestScroll;
+        Image _manifestPlate;
+        Sprite _manifestWindow;
+        Vector2 _manifestOffsetMin, _manifestOffsetMax;
+        readonly string[] _expeditionHints = new string[3];
         RawImage _vista;
         readonly Image[] _track = new Image[RoguelikeRules.ChapterCount * RoguelikeRules.LevelsPerChapter];
-        bool _wide;
+        bool _wide, _micro;
         Vector2 _viewport;
         int _actualRows;
         int _homeMap;
         int _previewMap;
-        float CurrentRowHeight => !_wide ? RowHeight : _viewport.y >= 426 ? 30f : 22f;
+        float CurrentRowHeight => _micro ? 26f : !_wide ? RowHeight : _viewport.y >= 426 ? 30f : 22f;
 
         static RectTransform Block(string name, Transform parent, Color tint)
         {
@@ -53,6 +59,14 @@ namespace CheckersBrawl.UI
             _manifest = root.Find("LevelList") as RectTransform;
             _actions = (RectTransform)backButton.transform.parent;
             if (_manifest == null || _actions == null) return;
+            _manifestScroll = _manifest.Find("ListScroll") as RectTransform;
+            _manifestPlate = _manifest.Find("Plate")?.GetComponent<Image>();
+            if (_manifestPlate != null) _manifestWindow = _manifestPlate.sprite;
+            if (_manifestScroll != null)
+            {
+                _manifestOffsetMin = _manifestScroll.offsetMin;
+                _manifestOffsetMax = _manifestScroll.offsetMax;
+            }
             var ground = Block("NavigationInk", root, Navy);
             ground.SetSiblingIndex(titleText.transform.GetSiblingIndex());
             UiKit.Stretch(ground);
@@ -80,8 +94,11 @@ namespace CheckersBrawl.UI
 
         void LateUpdate()
         {
-            if (_wall != null && _lobby != null && _viewport != _lobby.rect.size)
-                ArrangeManifest();
+            if (_wall != null && _lobby != null)
+            {
+                if (_viewport != _lobby.rect.size) ArrangeManifest();
+                if (_micro && HaveMicroHintsChanged()) ArrangeMicroManifest();
+            }
             UpdateFormationPreview();
         }
 
@@ -90,8 +107,10 @@ namespace CheckersBrawl.UI
             if (_wall == null || _lobby == null) return;
             _viewport = _lobby.rect.size;
             _wide = _viewport.x >= 628 && _viewport.y >= 330;
+            _micro = _viewport.x < 320 || _viewport.y < 248;
             _wall.gameObject.SetActive(_wide);
-            if (_layout != null) _layout.enabled = !_wide;
+            if (_layout != null) _layout.enabled = !_wide && !_micro;
+            ApplyMicroStyle();
             // 切档不重建可点击对象，避免换分辨率时吞掉键盘焦点、拖拽或滚动位置。
             if (levelListContainer != null)
                 foreach (Transform row in levelListContainer)
@@ -99,6 +118,11 @@ namespace CheckersBrawl.UI
                     if (!row.TryGetComponent(out LayoutElement size)) continue;
                     size.minHeight = size.preferredHeight = CurrentRowHeight;
                 }
+            if (_micro)
+            {
+                ArrangeMicroManifest();
+                return;
+            }
             if (!_wide)
             {
                 var anchor = new Vector2(.5f, 1f);
@@ -156,6 +180,123 @@ namespace CheckersBrawl.UI
                 Box(_track[i].rectTransform, cut + 10 + i * step + 8 * (i / RoguelikeRules.LevelsPerChapter),
                     rail, step - 2, 4);
             CropVista();
+        }
+
+        bool HaveMicroHintsChanged() =>
+            _expeditionHints[0] != chapterNameText.text ||
+            _expeditionHints[1] != statusText.text ||
+            _expeditionHints[2] != fixedArenaHintText.text;
+
+        void ApplyMicroStyle()
+        {
+            if (_manifestPlate != null)
+                _manifestPlate.sprite = _micro ? PixelSkin.Ase("menu") : _manifestWindow;
+            if (_manifestScroll != null)
+            {
+                _manifestScroll.offsetMin = _micro ? new Vector2(3, 3) : _manifestOffsetMin;
+                _manifestScroll.offsetMax = _micro ? new Vector2(-3, -3) : _manifestOffsetMax;
+            }
+            listTitleText.gameObject.SetActive(!_micro);
+            titleText.gameObject.SetActive(!_micro);
+            if (!_micro)
+            {
+                statusText.gameObject.SetActive(true);
+                fixedArenaHintText.gameObject.SetActive(true);
+                chapterNameText.gameObject.SetActive(true);
+                if (_formation.Count > 0)
+                {
+                    ((RectTransform)chapterContainer).sizeDelta = new Vector2(FormationPiece.Step * _formation.Count, 50);
+                    foreach (var piece in _formation)
+                    {
+                        piece.Arrange(FormationPiece.Step, 50);
+                        var number = piece.transform.Find("Number")?.GetComponent<TextMeshProUGUI>();
+                        if (number == null) continue;
+                        CompactText(number, UiSkin.Font.Body);
+                        number.rectTransform.anchoredPosition = new Vector2(14, -13);
+                    }
+                }
+            }
+            CompactText(chapterNameText, UiSkin.Font.Section);
+            CompactText(statusText, UiSkin.Font.Hint);
+            CompactText(fixedArenaHintText, UiSkin.Font.Hint);
+
+            if (levelListContainer != null)
+                foreach (Transform row in levelListContainer)
+                {
+                    var label = row.Find("Label")?.GetComponent<TextMeshProUGUI>();
+                    if (label == null) continue;
+                    CompactText(label, UiSkin.Font.Body);
+                    label.enableWordWrapping = _micro;
+                    var box = label.rectTransform;
+                    box.sizeDelta = new Vector2(box.sizeDelta.x, CurrentRowHeight);
+                    if (row.Find("Mode")?.GetComponent<TextMeshProUGUI>() is TextMeshProUGUI side)
+                    {
+                        CompactText(side, UiSkin.Font.Hint);
+                        side.gameObject.SetActive(!_micro);
+                    }
+                }
+
+            void CompactText(TextMeshProUGUI text, int fullSize)
+            {
+                int size = _micro ? UiSkin.Font.Tiny : fullSize;
+                text.font = UiKit.ResolvePixelFont(size, text.font);
+                text.fontSize = size;
+            }
+        }
+
+        void ArrangeMicroManifest()
+        {
+            const int margin = 4, pawnHeight = 30, actionsHeight = 24;
+            int width = Mathf.Max(1, Mathf.FloorToInt(_viewport.x) - margin * 2);
+            int bottom = Mathf.FloorToInt(_viewport.y) - margin;
+            bool hasPawns = _formation.Count > 0;
+            int headerHeight = hasPawns ? pawnHeight : 16;
+            Box(headerText.rectTransform, margin, margin, width, headerHeight);
+            var strip = (RectTransform)chapterContainer;
+            int step = hasPawns ? Mathf.Min(FormationPiece.Step, Mathf.Max(1, width / _formation.Count)) : 1;
+            if (hasPawns)
+            {
+                strip.sizeDelta = new Vector2(step * _formation.Count, pawnHeight);
+                foreach (var piece in _formation)
+                {
+                    piece.Arrange(step, pawnHeight);
+                    var number = piece.transform.Find("Number")?.GetComponent<TextMeshProUGUI>();
+                    if (number == null) continue;
+                    number.font = UiKit.ResolvePixelFont(UiSkin.Font.Tiny, bodyFont);
+                    number.fontSize = UiSkin.Font.Tiny;
+                    number.rectTransform.anchoredPosition = new Vector2(12, -9);
+                }
+            }
+            int y = margin + headerHeight + 1;
+            Stack(chapterNameText, true);
+            Stack(statusText, true);
+
+            // 先留出棋子、关卡行与返回；宽裕时才常驻一般状态。
+            const int minList = 32;
+            int footer = bottom - actionsHeight;
+            bool showHint = footer - y - minList >= TextHeight(fixedArenaHintText);
+            Stack(fixedArenaHintText, showHint);
+            Box(_manifest, margin, y, width, Mathf.Max(1, footer - y));
+            Box(_actions, margin, footer, width, actionsHeight);
+            _expeditionHints[0] = chapterNameText.text;
+            _expeditionHints[1] = statusText.text;
+            _expeditionHints[2] = fixedArenaHintText.text;
+            _manifestScroll?.GetComponent<UiScrollList>()?.Refresh();
+
+            int TextHeight(TMP_Text text) => string.IsNullOrEmpty(text.text) ? 0
+                : Mathf.CeilToInt(text.GetPreferredValues(text.text, width, 4096).y) + 2;
+
+            void Stack(TextMeshProUGUI text, bool visible)
+            {
+                int height = TextHeight(text);
+                text.gameObject.SetActive(visible && height > 0);
+                if (!visible || height <= 0) return;
+                Box(text.rectTransform, margin, y, width, height);
+                y += height;
+            }
+
+            static void Box(RectTransform rect, int x, int y, int w, int h) =>
+                UiKit.PlaceTopLeft(rect, x, y, new Vector2(w, h));
         }
 
         void CropVista()
@@ -280,7 +421,7 @@ namespace CheckersBrawl.UI
                 var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
                 _tip.text = free ? "使用这张地图的初始阵容，不改变闯关进度。"
                     : begin ? run != null && !run.RunComplete ? GoalText(RunObjective.For(run.CurrentNode, run.CurrentChapter))
-                        : "把蓝棋打下场。指向棋子可查看所在席位的岗位道具。"
+                        : "把蓝棋打下场。悬停看席位道具。"
                     : statusText.text;
                 if (route && run != null)
                     foreach (var option in run.RouteDoors)

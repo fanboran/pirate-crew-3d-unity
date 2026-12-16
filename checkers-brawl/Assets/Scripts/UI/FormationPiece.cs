@@ -35,6 +35,7 @@ namespace CheckersBrawl.UI
         IReadOnlyList<AttachmentId> _items;
         bool _canSwap, _selected, _hover, _focused, _mouseFocus, _dragging;
         Vector2 _home, _press;
+        int _step = Step;
         Action<int> _choose;
         Action<int, int> _swap;
         internal Action<FormationPiece, bool> Inspect;
@@ -49,9 +50,17 @@ namespace CheckersBrawl.UI
             _canSwap = canSwap;
             _choose = choose;
             _swap = swap;
-            _home = new Vector2(Offset(slot, count), -25f);
-            rectTransform.anchoredPosition = _home;
+            Arrange(Step, 50);
             raycastTarget = choose != null;
+            SetVerticesDirty();
+        }
+
+        internal void Arrange(int step, int height)
+        {
+            _step = step;
+            _home = new Vector2(Mathf.Round((_slot - (_count - 1) * .5f) * step), -height / 2f);
+            if (!_dragging) rectTransform.anchoredPosition = _home;
+            rectTransform.sizeDelta = new Vector2(Mathf.Min(36, step), height);
             SetVerticesDirty();
         }
 
@@ -116,8 +125,9 @@ namespace CheckersBrawl.UI
             _dragging = false;
             rectTransform.anchoredPosition = _home;
             RefreshInspection();
-            if (!Local(e, e.position, out var p) || Mathf.Abs(p.y - _home.y) > 25f) return;
-            int target = Mathf.RoundToInt((p.x - Offset(0, _count)) / Step);
+            if (!Local(e, e.position, out var p) ||
+                Mathf.Abs(p.y - _home.y) > rectTransform.rect.height * .5f) return;
+            int target = Mathf.RoundToInt(p.x / _step + (_count - 1) * .5f);
             if (target >= 0 && target < _count && target != _slot)
                 _swap?.Invoke(_slot, target);
         }
@@ -126,17 +136,19 @@ namespace CheckersBrawl.UI
         {
             vh.Clear();
             Color32 ink = new Color32(24, 23, 33, 255);
-            Box(vh, -10, -21, 20, 3, ink);
-            Box(vh, -7, -22, 14, 5, ink);
+            bool compact = rectTransform.rect.height < 40;
+            int baseY = compact ? -12 : -21;
+            Box(vh, -10, baseY, 20, 3, ink);
+            Box(vh, -7, baseY - 1, 14, 5, ink);
             if (_selected || Inspected || _dragging)
-                Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
+                Box(vh, -9, baseY - 1, 18, 2, _selected || _dragging ? Amber : Mint);
             float lift = _selected || _dragging ? 4f : Inspected ? 2f : 0f;
-            DrawPawn(vh, lift, 1f, UiSkin.TeamRed, new Color32(255, 204, 143, 255), ink);
+            DrawPawn(vh, compact ? lift + 1 : lift, compact ? .58f : 1f, UiSkin.TeamRed, new Color32(255, 204, 143, 255), ink);
 
             if (_items == null) return;
             for (int i = 0; i < _items.Count; i++)
             {
-                float y = lift + 5 - i * 7;
+                float y = compact ? 4 - i * 7 : lift + 5 - i * 7;
                 Box(vh, 10, y - 1, 7, 7, ink);
                 switch (_items[i])
                 {

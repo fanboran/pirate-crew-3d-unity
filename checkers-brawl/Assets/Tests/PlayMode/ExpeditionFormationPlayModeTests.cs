@@ -10,6 +10,7 @@ using CheckersBrawl.Campaign;
 using CheckersBrawl.Core;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
+using CheckersBrawl.UI.Controls;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -24,6 +25,7 @@ namespace CheckersBrawl.Tests
     public sealed class ExpeditionFormationPlayModeTests
     {
         string _saveRoot, _originalSaveRoot;
+        int _oldScale;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -37,6 +39,8 @@ namespace CheckersBrawl.Tests
             StringAssert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(_originalSaveRoot));
             _saveRoot = Path.Combine(Path.GetTempPath(), "pc3d-formation-ui-" + Guid.NewGuid().ToString("N"));
             SaveManager.Instance.SaveRootPath = _saveRoot;
+            _oldScale = PixelScaleService.AppliedUnit;
+            Assert.IsTrue(PixelScaleService.SetScale(2));
             RoguelikeRunApi.Reset();
             PendingLevel.ClearPending();
             HotSeatSession.Exit();
@@ -55,6 +59,7 @@ namespace CheckersBrawl.Tests
         {
             if (_saveRoot != null)
             {
+                PixelScaleService.SetScale(_oldScale);
                 RoguelikeRunApi.Reset();
                 PendingLevel.ClearPending();
                 HotSeatSession.Exit();
@@ -69,7 +74,7 @@ namespace CheckersBrawl.Tests
         public IEnumerator Formation_HoverAndFocusReadRealSeat_LoadoutSwapsAndNeverBlocksInput()
         {
             var hint = NamedText("ChapterNameText");
-            StringAssert.Contains("岗位道具随席位换", hint.text);
+            StringAssert.Contains("换席就换岗位道具", hint.text);
             AssertFits(hint);
             AssertFits(NamedText("FixedArenaHint"));
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun, "浏览和查看岗位不应私自开启冒险");
@@ -156,6 +161,7 @@ namespace CheckersBrawl.Tests
             AssertFits(hint);
             AssertFits(NamedText("FixedArenaHint"));
             Assert.IsNull(GameObject.Find("FormationSeatPreview"));
+            StringAssert.Contains("已过 1-1", NamedText("FixedArenaHint").text);
             yield return DemoCapture.Observe("46-formation-route-condition");
             Click(row);
             yield return null;
@@ -201,8 +207,63 @@ namespace CheckersBrawl.Tests
             AssertFits(fixedGoal);
             AssertFits(hint);
             Enter(Piece(nextLeader));
-            VisibleRole(nextLeader, 0, run.PieceCount);
+            var role = VisibleRole(nextLeader, 0, run.PieceCount);
+            if (GameObject.Find("Lookout") != null)
+            {
+                var panel = (RectTransform)role.transform.parent;
+                Assert.IsFalse(ScreenRect(panel).Overlaps(ScreenRect(hint.rectTransform)), "浮层不能盖住新护冠身份");
+                Assert.IsFalse(ScreenRect(panel).Overlaps(ScreenRect((RectTransform)Find("EnterRunBattle", "出战行").transform)),
+                    "浮层不能盖住出战");
+            }
             yield return DemoCapture.Observe("47-formation-crown-after");
+        }
+
+        [UnityTest]
+        public IEnumerator FourTimesPixels_FirstScreenCanStillInspectSwapScrollAndLeave()
+        {
+            Assert.IsTrue(PixelScaleService.SetScale(4));
+            yield return null;
+            yield return null;
+            var first = Piece(1);
+            var second = Piece(2);
+            var hint = NamedText("ChapterNameText");
+            StringAssert.Contains("换席就换岗位道具", hint.text);
+            AssertFits(hint);
+            Enter(first);
+            AssertPreviewDoesNotCatchRay(VisibleRole(1, 0, RoguelikeRules.InitialPieceCount));
+            var drop = PointerFor(second).position;
+            var drag = PointerFor(first);
+            Assert.IsTrue(ExecuteEvents.Execute(first, drag, ExecuteEvents.beginDragHandler));
+            drag.position = drop;
+            ExecuteEvents.Execute(first, drag, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(first, drag, ExecuteEvents.endDragHandler);
+            yield return null;
+            var run = RoguelikeRunApi.Run;
+            Assert.AreEqual(1, run.Pieces[1].Id);
+            Enter(Piece(1));
+            AssertFits(VisibleRole(1, 1, run.PieceCount));
+            yield return DemoCapture.Observe("48-formation-four-times");
+
+            var list = Find("ListScroll", "正式关卡滚动列表").GetComponent<AseView>();
+            Assert.IsNotNull(list);
+            var target = Find("HotSeatEntry", "同机双人入口");
+            var viewport = list.Viewport;
+            var row = (RectTransform)target.transform;
+            float at = viewport.rect.yMax - viewport.InverseTransformPoint(row.TransformPoint(row.rect.center)).y;
+            list.SetViewScroll(new Vector2Int(0, Mathf.Max(0,
+                Mathf.RoundToInt(list.ViewScroll.y + at - viewport.rect.height / 2))));
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            Click(target);
+            yield return null;
+            Assert.IsTrue(HotSeatSession.Active);
+            Assert.IsNull(GameObject.Find("FormationSeatPreview"));
+            Click(BoundControl(Object.FindObjectOfType<LevelSelectController>(), "backButton"));
+            yield return null;
+            Assert.IsFalse(HotSeatSession.Active);
+            Assert.AreEqual(1, run.Pieces[1].Id);
+            Click(BoundControl(Object.FindObjectOfType<LevelSelectController>(), "backButton"));
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
         }
 
         static GameObject BoundControl(Component controller, string field)
@@ -274,10 +335,10 @@ namespace CheckersBrawl.Tests
             Assert.IsNotNull(role);
             var lines = role.text.Split('\n');
             Assert.AreEqual(3, lines.Length);
-            Assert.AreEqual($"{id} 号 · 第 {slot + 1} 席岗位道具", lines[0]);
+            Assert.AreEqual($"{id} 号 · 第 {slot + 1} 席", lines[0]);
             Assert.AreEqual(string.Join("、", BattleOpeningKit.ForSeat(slot, count)
                 .Select(w => UiTextRules.WeaponName(w))), lines[1]);
-            StringAssert.Contains("挂件仍随棋子", lines[2]);
+            StringAssert.Contains("挂件跟棋子", lines[2]);
             AssertFits(role);
             return role;
         }
@@ -299,6 +360,13 @@ namespace CheckersBrawl.Tests
             foreach (var corner in corners)
                 Assert.IsTrue(canvasArea.rect.Contains(canvasArea.InverseTransformPoint(corner)),
                     "岗位浮层超出选关画布");
+        }
+
+        static Rect ScreenRect(RectTransform item)
+        {
+            var min = RectTransformUtility.WorldToScreenPoint(null, item.TransformPoint(item.rect.min));
+            var max = RectTransformUtility.WorldToScreenPoint(null, item.TransformPoint(item.rect.max));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
         static void AssertFits(TMP_Text label)

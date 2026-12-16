@@ -35,7 +35,7 @@ namespace CheckersBrawl.UI
             foreach (var weapon in BattleOpeningKit.ForSeat(slot, widthInSeats))
                 weapons.Add(UiTextRules.WeaponName(weapon));
             string contents = weapons.Count == 0 ? "本席只用战场常备道具" : string.Join("、", weapons);
-            return $"{id} 号 · 第 {slot + 1} 席岗位道具\n{contents}\n换席会换道具，挂件仍随棋子。";
+            return $"{id} 号 · 第 {slot + 1} 席\n{contents}\n换席换道具，挂件跟棋子。";
         }
 
         void ShowFormationPreview(FormationPiece source, int id, int slot, int count)
@@ -81,9 +81,18 @@ namespace CheckersBrawl.UI
             var parent = (RectTransform)_formationPreview.parent;
             var bounds = parent.rect;
             var source = _examinedPiece.rectTransform;
-            float width = Mathf.Floor(Mathf.Min(264f, bounds.width - margin * 2f));
+            bool besideFormation = _wide && _inset != null;
+            float width = Mathf.Floor(Mathf.Min(264f, besideFormation
+                ? _inset.rect.width - 20 : bounds.width - margin * 2f));
             float textWidth = width - pad * 2f;
             if (textWidth < 32) return;
+            int fontSize = _micro ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
+            if (!Mathf.Approximately(_formationPreviewText.fontSize, fontSize))
+            {
+                _formationPreviewText.font = UiKit.ResolvePixelFont(fontSize, bodyFont);
+                _formationPreviewText.fontSize = fontSize;
+                _formationPreviewWidth = -1;
+            }
             if (width != _formationPreviewWidth)
             {
                 float textHeight = Mathf.Ceil(_formationPreviewText.GetPreferredValues(
@@ -97,9 +106,22 @@ namespace CheckersBrawl.UI
 
             var under = (Vector2)parent.InverseTransformPoint(source.TransformPoint(new Vector3(source.rect.center.x, source.rect.yMin)));
             var over = (Vector2)parent.InverseTransformPoint(source.TransformPoint(new Vector3(source.rect.center.x, source.rect.yMax)));
-            float x = Mathf.Clamp(under.x - width * .5f, bounds.xMin + margin, bounds.xMax - width - margin);
-            float y = under.y - height - 3;
-            if (y < bounds.yMin + margin) y = over.y + 3;
+            float x, y;
+            if (besideFormation)
+            {
+                // 展览页右侧画框可以叠悬浮信息；左侧的护冠身份与出战按钮须一直露出。
+                var frame = parent.InverseTransformPoint(_inset.TransformPoint(_inset.rect.center));
+                x = frame.x - width * .5f;
+                y = frame.y - height * .5f;
+            }
+            else
+            {
+                x = under.x - width * .5f;
+                y = under.y - height - 3;
+                float above = over.y + 3;
+                if (above + height <= bounds.yMax - margin || y < bounds.yMin + margin) y = above;
+            }
+            x = Mathf.Clamp(x, bounds.xMin + margin, bounds.xMax - width - margin);
             y = Mathf.Clamp(y, bounds.yMin + margin, Mathf.Max(bounds.yMin + margin, bounds.yMax - height - margin));
             _formationPreview.anchoredPosition = new Vector2(Mathf.Round(x - bounds.xMin), Mathf.Round(y - bounds.yMin));
         }
