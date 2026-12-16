@@ -237,7 +237,6 @@ namespace CheckersBrawl.Battle
             _v.Add(a); _v.Add(b); _v.Add(c);
             _c.Add(ca); _c.Add(cb); _c.Add(cc);
             _t.Add(i); _t.Add(i + 1); _t.Add(i + 2);
-            _t.Add(i); _t.Add(i + 2); _t.Add(i + 1);
         }
 
         static Color32 Fade(Color32 c, float opacity)
