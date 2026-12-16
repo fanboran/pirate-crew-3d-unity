@@ -657,6 +657,13 @@ namespace CheckersBrawl.Tests
                 return !wet && !absent;
             }
 
+            public bool SeenFromCurrentView(CrewBase enemy) =>
+                _allies.Any(actor => actor.IsGrounded && (actor.CurrentAction.CanShoot || actor.CurrentAction.CanThrow)
+                    && VisibleEnemy(actor, enemy));
+
+            public string ReadableEnemyIds() =>
+                string.Join(",", _foes.Where(SeenFromCurrentView).Select(enemy => enemy.CrewId));
+
             bool KnownForSurvey(CrewBase actor, CrewBase target) =>
                 !_surveying || VisibleEnemy(actor, target);
 

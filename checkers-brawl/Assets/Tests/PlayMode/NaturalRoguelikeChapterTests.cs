@@ -255,6 +255,8 @@ namespace CheckersBrawl.Tests
             if (shotFirst) trace.Log("战术对照：实攻优先，落地后按同棋当前视图重选");
             if (rearSupport && tactical != null)
                 trace.Log("护冠对照：查看身后的可见宽面，只测试玩家可尝试的判断，不保证接住真实击退");
+            bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
+                RoguelikeRunApi.Run.GetAttachmentsAtSlot(0).Contains(AttachmentId.SpringBoots);
             bool checkedLoadout = false;
             int refocusTurn = -1;
             int reportedBootsTurn = -1;
@@ -360,11 +362,24 @@ namespace CheckersBrawl.Tests
                         if (tactical != null && refocusTurn != battle.CurrentTeam.TotalTurnsTaken)
                         {
                             refocusTurn = battle.CurrentTeam.TotalTurnsTaken;
-                            trace.Log("当前视角没有正收益动作；点真实居中，重新观察一次");
                             var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
-                            Click(SerializedButton(hud, "centerButton"), "真实玩家居中");
+                            var beforeFocus = team.SelectedCharacter;
+                            string visibleBefore = bootsFocus ? tactical.ReadableEnemyIds() : null;
+                            var foe = bootsFocus && hud != null ? FocusUnseenEnemy(hud, battle, tactical) : null;
+                            if (foe == null)
+                            {
+                                trace.Log("当前视角没有正收益动作；点真实居中，重新观察一次");
+                                Click(SerializedButton(hud, "centerButton"), "真实玩家居中");
+                            }
+                            else
+                                trace.Log($"远景与原视图没有正收益动作；真实点击未看清的蓝棋血条 id={foe.CrewId}，此前可见=[{visibleBefore}]");
                             tactical.Accepted(); // view changed; previously unavailable buttons/points may now be reachable
                             yield return new WaitForSecondsRealtime(.35f);
+                            if (foe != null)
+                            {
+                                Assert.AreSame(beforeFocus, team.SelectedCharacter, "点击血条只移动玩家镜头，不得换棋");
+                                trace.Log($"血条取景后可见=[{tactical.ReadableEnemyIds()}]；下一帧按真实视口重选");
+                            }
                             continue;
                         }
                         var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();

@@ -181,6 +181,46 @@ namespace CheckersBrawl.Tests
             }
         }
 
+        // The ordinary Center button just looks back at the nearest red pawn.
+        // Spend the same single retry on an unread enemy's real health-bar button instead.
+        static CrewBase FocusUnseenEnemy(BattleHud hud, BattleController battle, TacticalPlayerPolicy tactical)
+        {
+            var bar = typeof(BattleHud).GetField("teamBarBlue", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(hud) as BattleHud.TeamBarView;
+            var events = EventSystem.current;
+            if (bar?.segments == null || events == null) return null;
+            var hits = new List<RaycastResult>(12);
+            int slot = 0;
+            foreach (CrewBase foe in battle.GetTeam(1).Characters)
+            {
+                if (foe == null) continue;
+                if (slot >= bar.segments.Length) break;
+                var button = bar.segments[slot++]?.button;
+                if (!foe.Alive || button == null || !button.isActiveAndEnabled || !button.IsInteractable() ||
+                    tactical.SeenFromCurrentView(foe)) continue;
+                var graphic = button.targetGraphic;
+                if (graphic == null || graphic.canvas == null) continue;
+                var canvas = graphic.canvas.rootCanvas;
+                var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                var rect = (RectTransform)button.transform;
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+                var pointer = new PointerEventData(events)
+                {
+                    button = PointerEventData.InputButton.Left,
+                    position = screen,
+                    pressPosition = screen,
+                    eligibleForClick = true
+                };
+                events.RaycastAll(pointer, hits);
+                if (hits.Count == 0 || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject)
+                    != button.gameObject) continue;
+                pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+                if (ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler))
+                    return foe;
+            }
+            return null;
+        }
+
         static bool FindUncoveredPointer(Rect viewport, List<RaycastResult> hits, out Vector2 point)
         {
             // Find empty screen space after the operation card really appears, not a
