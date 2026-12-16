@@ -51,6 +51,7 @@ namespace CheckersBrawl.Battle
         readonly BattleAiTurnPlanner _ai = new BattleAiTurnPlanner();
         readonly List<BattleAiActor> _aiActors = new List<BattleAiActor>(8);
         readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
+        readonly List<BattleAiFieldOption> _aiFields = new List<BattleAiFieldOption>(8);
         bool _aiRepositioned;
 
         /// <summary>当前行动队伍。</summary>
@@ -175,8 +176,20 @@ namespace CheckersBrawl.Battle
             if (!locked.HasValue && !_aiRepositioned && battle.Supplies != null &&
                 battle.Supplies.TryJump(_currentTeam, out var reachable))
                 supply = reachable;
+            _aiFields.Clear();
+            if (!battle.IsFieldWeaponActive)
+            {
+                for (int i = 0; i < members.Count; i++)
+                {
+                    CrewBase crew = members[i];
+                    if (crew == null || !crew.Alive || (locked.HasValue && crew.CrewId != locked.Value))
+                        continue;
+                    AddFieldCandidate(crew, WeaponId.Anchor, members);
+                    AddFieldCandidate(crew, WeaponId.TidalWave, members);
+                }
+            }
             if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned,
-                    objective, supply, out var plan))
+                    objective, supply, _aiFields, out var plan))
                 return false;
 
             for (int i = 0; i < members.Count; i++)
@@ -184,6 +197,10 @@ namespace CheckersBrawl.Battle
                 CrewBase crew = members[i];
                 if (crew == null || !crew.Alive || crew.CrewId != plan.CrewId) continue;
                 if (!battle.SelectCharacter(crew)) return false;
+
+                // The real field action owns its inventory payment, action marker and broadcast.
+                if (plan.Kind == BattleAiActionKind.FieldWeapon)
+                    return battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
 
                 BattleActionKind action;
                 if (plan.Kind == BattleAiActionKind.Jump)
@@ -210,6 +227,26 @@ namespace CheckersBrawl.Battle
                 return true;
             }
             return false;
+        }
+
+        void AddFieldCandidate(CrewBase owner, WeaponId id, IReadOnlyList<CrewBase> allies)
+        {
+            if (!battle.TryPlanFieldWeapon(owner, id, out Vector3 aim, out float score) ||
+                !battle.TryPreviewFieldWeapon(owner, id, aim, out var geometry))
+                return;
+            for (int i = 0; i < allies.Count; i++)
+            {
+                CrewBase ally = allies[i];
+                if (ally == null || !ally.Alive || !battle.HasCrown(ally)) continue;
+                bool harmsOwnCrown = id == WeaponId.Anchor
+                    ? FieldWeaponRules.IntersectsAnchor(geometry, geometry.Floor, geometry.Crest + 2f,
+                        ally.PhysicsCenter, ally.WorldHalfExtents)
+                    : FieldWeaponRules.IntersectsWave(geometry, 0f, geometry.Length,
+                        ally.PhysicsCenter, ally.WorldHalfExtents);
+                // A kill elsewhere cannot justify sweeping away the objective we must defend.
+                if (harmsOwnCrown) return;
+            }
+            _aiFields.Add(new BattleAiFieldOption(owner.CrewId, id, aim, score));
         }
 
         /// <summary>§3.2 finishTurn + §3.3 回合交替。</summary>

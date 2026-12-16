@@ -121,6 +121,63 @@ namespace CheckersBrawl.Tests.Battle
                 "护冠者不应为补给落到对手身前；当前没有可模拟的武器也不能假装会用");
         }
 
+        [TestCase(WeaponId.Anchor, 88f)]
+        [TestCase(WeaponId.TidalWave, 97f)]
+        public void SafeFieldOptionCompetesWithARealCannonAndDoesNotSpendOnPlanning(WeaponId id, float score)
+        {
+            var pawn = Pawn(1, 10f, 20f, false,
+                new WeaponStack(WeaponId.Cannonball, 10), new WeaponStack(id, 1));
+            var target = new BattleAiTarget(new Vector3(18f, 0f, 20f), 20, 100, false);
+            var world = Board(target);
+            Assert.IsTrue(FieldWeaponRules.TryBuild(world, id, pawn.Pivot, target.Pivot, out _));
+            var planner = new BattleAiTurnPlanner();
+            Assert.IsTrue(planner.TryPlan(new[] { pawn }, new[] { target }, world, null, true,
+                default, null, out var cannon));
+            Assert.AreEqual(BattleAiActionKind.Shoot, cannon.Kind);
+            var actionable = new BattleAiFieldOption(pawn.CrewId, id, target.Pivot, score);
+            Assert.IsTrue(planner.TryPlan(new[] { pawn }, new[] { target }, world, null, true,
+                default, null, new[] { actionable }, out var ability));
+            Assert.AreEqual(BattleAiActionKind.FieldWeapon, ability.Kind);
+            Assert.AreEqual(target.Pivot, ability.FieldAim);
+            Assert.AreEqual(Vector3.zero, ability.Velocity);
+            Assert.AreEqual(1, pawn.Inventory.CountUses(id), "只比较不会扣弹");
+            Assert.That(pawn.Inventory.HasEquipped, Is.False, "只比较不会替玩家或执行器换武器");
+        }
+
+        [Test]
+        public void AfterTheJumpOnlyLockedPawnCanUseAFieldAbilityAndItMustHaveAmmo()
+        {
+            var first = Pawn(1, 10f, 20f);
+            var other = Pawn(2, 11f, 29f, false, new WeaponStack(WeaponId.Anchor, 1));
+            var target = new BattleAiTarget(new Vector3(18f, 0f, 20f), 20, 100, false);
+            var options = new[]
+            {
+                new BattleAiFieldOption(first.CrewId, WeaponId.Anchor, target.Pivot, 200f),
+                new BattleAiFieldOption(other.CrewId, WeaponId.Anchor, target.Pivot, 200f),
+                new BattleAiFieldOption(first.CrewId, WeaponId.VoodooDoll, target.Pivot, 200f),
+            };
+            var planner = new BattleAiTurnPlanner();
+            var world = Board(target);
+            Assert.IsTrue(planner.TryPlan(new[] { first, other }, new[] { target }, world, first.CrewId,
+                false, default, null, options, out var action));
+            Assert.AreEqual(first.CrewId, action.CrewId);
+            Assert.AreEqual(BattleAiActionKind.Shoot, action.Kind);
+            Assert.AreEqual(1, other.Inventory.CountUses(WeaponId.Anchor));
+        }
+
+        [Test]
+        public void MarginalFieldEffectDoesNotBurnTheLastRoundAgainstAFreeFinish()
+        {
+            var pawn = Pawn(1, 10f, 20f, false,
+                new WeaponStack(WeaponId.Cannonball, 10), new WeaponStack(WeaponId.TidalWave, 1));
+            var target = new BattleAiTarget(new Vector3(17f, 0f, 20f), 6, 100, false);
+            var option = new BattleAiFieldOption(pawn.CrewId, WeaponId.TidalWave, target.Pivot, 12f);
+            var planner = new BattleAiTurnPlanner();
+            Assert.IsTrue(planner.TryPlan(new[] { pawn }, new[] { target }, Board(target), null, true,
+                default, null, new[] { option }, out var action));
+            Assert.AreEqual(WeaponId.Cannonball, action.Weapon);
+        }
+
         [TestCase(WeaponId.Anchor)]
         [TestCase(WeaponId.TidalWave)]
         [TestCase(WeaponId.WoodenCrate)]
