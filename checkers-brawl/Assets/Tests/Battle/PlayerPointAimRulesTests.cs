@@ -1,0 +1,93 @@
+using CheckersBrawl.Battle.Terrain;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace CheckersBrawl.Battle.Tests
+{
+    public sealed class PlayerPointAimRulesTests
+    {
+        const float G = StandardThrowRules.LaunchGravityY;
+        const float Max = StandardThrowRules.MaxLaunchSpeed;
+        readonly Vector3[] _arc = new Vector3[StandardThrowRules.PreviewMaxSteps];
+
+        [Test]
+        public void ExactTimeInverseUsesTheRealPartialSweep()
+        {
+            Vector3 delta = new Vector3(6f, 1.7f, -3f);
+            const float duration = .513f;
+            float step = LevelGeometry.FrameSeconds;
+            int n = Mathf.FloorToInt(duration / step);
+            Vector3 velocity = PointAimRules.VelocityAtTime(delta, G, duration);
+            ThrowTrajectory.Predict(Vector3.zero, velocity, G, _arc, n + 1);
+            Vector3 at = Vector3.Lerp(_arc[n - 1], _arc[n], (duration - n * step) / step);
+            Assert.That(Vector3.Distance(at, delta), Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void NearLevelAndLowerShotsUseDifferentAnglesAndStayWithinTheSameEnvelope()
+        {
+            var lower = new PointAimSurface(new Vector3(10f, .3f, 10f), Vector3.up);
+            var level = new PointAimSurface(new Vector3(10f, 4f, 10f), Vector3.up);
+            var origin = new Vector3(4f, 4.8f, 10f);
+            var half = Vector3.one * .5f;
+
+            var nearby = PointAimRules.SelectThrow(null, origin, level, half, 0, Max, G, _arc,
+                out Vector3 target, out bool clamped);
+            Assert.IsFalse(clamped);
+            Assert.That(target, Is.EqualTo(level.Point));
+            Assert.That(nearby.magnitude, Is.LessThanOrEqualTo(Max * StandardThrowRules.DefaultPower));
+            Assert.That(BallisticAimRules.ToThrowParams(nearby).ElevationDegrees, Is.GreaterThan(10f));
+
+            var downward = PointAimRules.SelectThrow(null, origin, lower, half, 0, Max, G, _arc,
+                out _, out clamped);
+            Assert.IsFalse(clamped);
+            Assert.That(downward.y, Is.LessThan(0f));
+
+            var unreachable = new PointAimSurface(level.Point + Vector3.right * 80f, Vector3.up);
+            var boundary = PointAimRules.SelectThrow(null, origin, unreachable, half, 0, Max, G, _arc,
+                out Vector3 cap, out clamped);
+            Assert.IsTrue(clamped);
+            Assert.That(boundary.magnitude, Is.LessThanOrEqualTo(Max + .0001f));
+            Assert.That(cap.x - origin.x, Is.InRange(29f, 31f));
+        }
+
+        [Test]
+        public void ShortRaisedShelfChoosesRealClearanceRatherThanHittingTheFrontWall()
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(1f, 6f, 6.2f, 16f, 3f);
+            terrain.AddPlatform(7.2f, 6f, 13f, 16f, 5.1f);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 35f, 35f);
+            var half = new Vector3(.38f, .42f, .38f);
+            Vector3 start = new Vector3(5f, 3f + half.y, 12f);
+            Vector3 target = new Vector3(10.5f, 5.1f, 12f);
+
+            Vector3 old = JumpRules.LaunchVelocity(start, target + Vector3.up * half.y);
+            Assert.That(JumpRules.PredictLanding(world, start, old, half, 0, _arc,
+                out _, out BallisticHit blockedHit, out _, out bool blocked), Is.True);
+            Assert.That(blocked || Vector3.Distance(blockedHit.SurfacePoint, target) > .6f, Is.True,
+                "R22 low/continuous solution must fail this exact lip.");
+            Vector3 aimed = PointAimRules.SelectJump(world, start, target, half, 0, _arc);
+            Assert.That(JumpRules.PredictLanding(world, start, aimed, half, 0, _arc,
+                out _, out BallisticHit hit, out _, out blocked), Is.True);
+            Assert.That(hit.Kind, Is.EqualTo(BallisticHitKind.Floor));
+            Assert.That(blocked, Is.False);
+            Assert.That(Vector3.Distance(hit.SurfacePoint, target), Is.LessThan(.35f));
+            Assert.That(aimed.magnitude, Is.LessThan(JumpRules.MaxLaunchSpeed * 1.05f));
+        }
+
+        [Test]
+        public void ManualAimCanSelectFortyFiveDegreesWithoutBecomingARequiredPreset()
+        {
+            var initial = StandardThrowRules.Initial(20f);
+            var at45 = StandardThrowRules.Advance(initial, 0, 1, 0,
+                (45f - initial.ElevationDegrees) / StandardThrowRules.ElevationRateDegreesPerSecond);
+            var v = StandardThrowRules.LaunchVelocity(at45);
+            Assert.That(at45.ElevationDegrees, Is.EqualTo(45f).Within(.001f));
+            Assert.That(v.y, Is.EqualTo(new Vector2(v.x, v.z).magnitude).Within(.001f));
+            var steeper = StandardThrowRules.Advance(at45, 0, 1, 0, .4f);
+            Assert.That(steeper.ElevationDegrees, Is.GreaterThan(45f));
+        }
+    }
+}
