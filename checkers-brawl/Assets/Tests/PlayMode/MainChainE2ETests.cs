@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using CheckersBrawl.Data.Levels;
+using static CheckersBrawl.Tests.DemoCapture;
 
 namespace CheckersBrawl.Tests
 {
@@ -204,6 +205,7 @@ namespace CheckersBrawl.Tests
         {
             yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
             yield return SceneFlowTests.WaitForTransitionEnd();
+            yield return Observe("01-menu");
             var menu = UnityEngine.Object.FindObjectOfType<MainMenuController>();
             var start = typeof(MainMenuController).GetField("battleButton",
                 BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(menu) as Component;
@@ -211,7 +213,9 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(ExecuteEvents.Execute(start.gameObject, new PointerEventData(EventSystem.current),
                 ExecuteEvents.pointerClickHandler));
 
-            foreach (int id in new[] { 6, 8, 9, 11 })
+            var arenaIds = string.IsNullOrEmpty(EvidenceDir) ? new[] { 6, 8, 9, 11 }
+                : new[] { 6, 8, 9, 7, 5, 11 };
+            foreach (int id in arenaIds)
             {
                 yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
                 yield return SceneFlowTests.WaitForTransitionEnd();
@@ -220,6 +224,7 @@ namespace CheckersBrawl.Tests
                     .OrderBy(x => x.GetSiblingIndex()).Select(x => x.name).ToArray();
                 CollectionAssert.AreEqual(new[] { "FreeBattle1", "FreeBattle5", "FreeBattle6",
                     "FreeBattle7", "FreeBattle8", "FreeBattle9", "FreeBattle11" }, rows);
+                if (id == 6) yield return Observe("02-hall");
                 ClickRewardRow("FreeBattle" + id);
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
                 yield return SceneFlowTests.WaitForTransitionEnd();
@@ -235,6 +240,19 @@ namespace CheckersBrawl.Tests
                 for (int faction = 0; faction <= 1; faction++)
                     Assert.AreEqual(4, battle.AllCrews.Count(c => c != null && c.TeamIndex == faction));
                 Debug.Log($"[DEMO7] native menu/Battle/SceneKit {id} with 4+4 crews");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                {
+                    var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+                    yield return WaitForTrue(() => !battle.IsAnythingActive(), "开局未停稳：" + id);
+                    Assert.IsTrue(input.SelectUnit(battle.GetTeam(0).Characters.First(c => c.Alive)));
+                    yield return Observe("03-free-" + id);
+                    if (id == 8)
+                    {
+                        BattleApi.SelectThrowSelf();
+                        yield return Observe("03-aim-" + id);
+                        BattleApi.CancelOperation();
+                    }
+                }
                 if (id != 11) EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
             }
         }
@@ -371,6 +389,7 @@ namespace CheckersBrawl.Tests
             var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
             try
             {
+                yield return Observe("04-ready");
                 int thirdId = run.Pieces[2].Id;
                 ClickPiece(thirdId);
                 ClickPiece(run.Pieces[3].Id);
@@ -383,13 +402,26 @@ namespace CheckersBrawl.Tests
                 var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
                 Assert.IsTrue(battle.IsPlayerRunBattle);
                 Assert.AreEqual(run.PieceCount, battle.GetTeam(0).Characters.Count);
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "首战未停稳");
+                Assert.IsTrue(battle.AllCrews.All(c => c != null && c.Alive && !c.Drowned),
+                    "首战开场未输入，队员意外死亡");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                {
+                    var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+                    Debug.Log("[DEMO] opening=" + level + " alive=" +
+                        string.Join(",", battle.AllCrews.Select(c => c.CrewId + ":" + c.Alive)));
+                    Assert.IsTrue(input.SelectUnit(battle.GetTeam(0).Characters.First(c => c.Alive)));
+                    yield return Observe("05-first-battle");
+                }
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第一场未结算");
+                yield return Observe("06-aftermath");
                 Assert.IsTrue(run.HasPendingLoot);
                 EventBus.Publish(SceneEvents.GoBack);
                 yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
                 yield return SceneFlowTests.WaitForTransitionEnd();
 
+                yield return Observe("07-reward");
                 int protectedId = run.Pieces[0].Id;
                 ClickPiece(protectedId);
                 Assert.IsTrue(run.HasPendingLoot);
@@ -402,6 +434,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreNotEqual(level, next.MapNumber);
                 Assert.AreNotEqual(next.MapNumber, run.RouteDoors[1].MapNumber);
                 yield return null;
+                yield return Observe("08-route");
                 ClickRewardRow("Route" + next.MapNumber);
                 Assert.AreEqual(next.MapNumber, run.CurrentMapNumber);
                 Assert.AreEqual(2, run.CurrentLevel);

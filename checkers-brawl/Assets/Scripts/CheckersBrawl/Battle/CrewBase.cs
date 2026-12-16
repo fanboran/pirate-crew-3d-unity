@@ -358,10 +358,14 @@ namespace CheckersBrawl.Battle
             {
                 body.useGravity = false;
                 body.constraints = RigidbodyConstraints.FreezeAll;
-                body.isKinematic = true;
+                // 先清理动态刚体的惯性，已绑定模拟的刚体禁止再写 PhysX 速度。
+                if (!body.isKinematic)
+                {
+                    body.velocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                    body.isKinematic = true;
+                }
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.velocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
             }
             else
             {
