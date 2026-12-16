@@ -47,8 +47,13 @@ namespace CheckersBrawl.UI
             {
                 _initialFocusDone = true;
                 Collect(CurrentScope(), _candidates);
-                if (_candidates.Count > 0)
-                    EventSystem.current.SetSelectedGameObject(_candidates[0].gameObject);
+                // 棋子可用 Tab 查看岗位并换位，但不抢选关页原来的默认操作焦点。
+                foreach (var first in _candidates)
+                {
+                    if (first.TryGetComponent<FormationPiece>(out _)) continue;
+                    EventSystem.current.SetSelectedGameObject(first.gameObject);
+                    break;
+                }
                 _candidates.Clear();
             }
 

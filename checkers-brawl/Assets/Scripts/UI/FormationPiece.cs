@@ -12,7 +12,8 @@ namespace CheckersBrawl.UI
     /// <summary>将战斗单位的两个凸网格正交投影到画布，按面着色。编成页无需额外相机。</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class FormationPiece : MaskableGraphic, IPointerClickHandler, IBeginDragHandler,
-        IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
+        IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler,
+        ISelectHandler, IDeselectHandler, ISubmitHandler
     {
         protected override void Awake()
         {
@@ -32,10 +33,11 @@ namespace CheckersBrawl.UI
         static readonly Color32 Amber = new Color32(255, 209, 104, 255);
         int _slot, _count;
         IReadOnlyList<AttachmentId> _items;
-        bool _canSwap, _selected, _hover, _dragging;
+        bool _canSwap, _selected, _hover, _focused, _mouseFocus, _dragging;
         Vector2 _home, _press;
         Action<int> _choose;
         Action<int, int> _swap;
+        internal Action<FormationPiece, bool> Inspect;
 
         public static float Offset(int slot, int count) => (slot - (count - 1) * 0.5f) * Step;
 
@@ -59,8 +61,28 @@ namespace CheckersBrawl.UI
             SetVerticesDirty();
         }
 
-        public void OnPointerEnter(PointerEventData e) { _hover = true; SetVerticesDirty(); }
-        public void OnPointerExit(PointerEventData e) { _hover = false; SetVerticesDirty(); }
+        public void OnPointerEnter(PointerEventData e) { _hover = true; RefreshInspection(); }
+        public void OnPointerExit(PointerEventData e) { _hover = false; RefreshInspection(); }
+        public void OnSelect(BaseEventData e)
+        {
+            _focused = true;
+            _mouseFocus = e is PointerEventData;
+            RefreshInspection();
+        }
+        public void OnDeselect(BaseEventData e) { _focused = _mouseFocus = false; RefreshInspection(); }
+
+        bool Inspected => _hover || (_focused && !_mouseFocus);
+
+        public void OnSubmit(BaseEventData e)
+        {
+            if (_canSwap && !_dragging) _choose?.Invoke(_slot);
+        }
+
+        void RefreshInspection()
+        {
+            SetVerticesDirty();
+            Inspect?.Invoke(this, !_dragging && Inspected);
+        }
 
         public void OnPointerClick(PointerEventData e)
         {
@@ -79,7 +101,7 @@ namespace CheckersBrawl.UI
             e.eligibleForClick = false;
             _dragging = true;
             rectTransform.SetAsLastSibling();
-            SetVerticesDirty();
+            RefreshInspection();
         }
 
         public void OnDrag(PointerEventData e)
@@ -93,7 +115,7 @@ namespace CheckersBrawl.UI
             if (!_dragging) return;
             _dragging = false;
             rectTransform.anchoredPosition = _home;
-            SetVerticesDirty();
+            RefreshInspection();
             if (!Local(e, e.position, out var p) || Mathf.Abs(p.y - _home.y) > 25f) return;
             int target = Mathf.RoundToInt((p.x - Offset(0, _count)) / Step);
             if (target >= 0 && target < _count && target != _slot)
@@ -106,9 +128,9 @@ namespace CheckersBrawl.UI
             Color32 ink = new Color32(24, 23, 33, 255);
             Box(vh, -10, -21, 20, 3, ink);
             Box(vh, -7, -22, 14, 5, ink);
-            if (_selected || _hover || _dragging)
+            if (_selected || Inspected || _dragging)
                 Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
-            float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
+            float lift = _selected || _dragging ? 4f : Inspected ? 2f : 0f;
             DrawPawn(vh, lift, 1f, UiSkin.TeamRed, new Color32(255, 204, 143, 255), ink);
 
             if (_items == null) return;

@@ -165,6 +165,26 @@ namespace CheckersBrawl.Battle.Tests
             CollectionAssert.AreEquivalent(CoverAndEdges, bag.ToWeaponIdList().Skip(1));
         }
 
+        [Test]
+        public void FormationPreviewUsesTheSameRoleAsTheActualSeatAfterSwapAndLoss()
+        {
+            var run = new Roguelike.RoguelikeRunState(0, 0, 4);
+            var moved = run.Pieces[0];
+            Assert.IsTrue(run.TrySwapPieces(0, 1));
+            Assert.AreSame(moved, run.Pieces[1]);
+            Assert.That(BattleOpeningKit.ForSeat(1, run.PieceCount), Is.EquivalentTo(ShoreControl));
+
+            // 减员发生在左边：棋号不变，但余下首席承接原第四席，符合实战发放。
+            run.ResolveVictory(new[] { run.Pieces[0].Id });
+            Assert.AreSame(moved, run.Pieces[0]);
+            var preview = BattleOpeningKit.ForSeat(0, run.PieceCount).ToArray();
+            var actual = new WeaponInventory();
+            BattleOpeningKit.ApplyTo(actual, 0, run.PieceCount);
+            Assert.That(preview, Is.EqualTo(actual.ToWeaponIdList()));
+            Assert.That(preview, Is.EquivalentTo(AirAndWind.Concat(RelayAndDisplacement)));
+            Assert.That(BattleOpeningKit.ForSeat(3, run.PieceCount), Is.Empty);
+        }
+
         static (WeaponId Item, int Uses, bool Infinite)[] Snapshot(WeaponInventory bag) =>
             bag.ToWeaponIdList().Select((id, slot) => (id, bag.UsesRemainingAt(slot), bag.IsInfiniteAt(slot))).ToArray();
     }

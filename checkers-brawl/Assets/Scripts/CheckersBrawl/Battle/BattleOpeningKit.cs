@@ -22,13 +22,22 @@ namespace CheckersBrawl.Battle
                 if (units[slot] != null) ApplyTo(units[slot].Inventory, slot, units.Count);
         }
 
-        public static void ApplyTo(WeaponInventory bag, int slot, int count)
+        /// <summary>只读枚举一个实战席位的岗位道具，含减员后并入该席的职责；不读取或改变棋子库存。</summary>
+        public static System.Collections.Generic.IEnumerable<WeaponId> ForSeat(int slot, int count)
         {
-            if (bag == null || slot < 0 || slot >= count) return;
+            if (slot < 0 || slot >= count) yield break;
             for (int i = slot; i < System.Math.Max(count, Sets.Length); i += count)
                 foreach (var id in Sets[i % Sets.Length])
-                    if (WeaponAvailability.IsPlayable(id) && !bag.Contains(id))
-                        bag.AddFiniteSupply(id);
+                    if (WeaponAvailability.IsPlayable(id))
+                        yield return id;
+        }
+
+        public static void ApplyTo(WeaponInventory bag, int slot, int count)
+        {
+            if (bag == null) return;
+            foreach (var id in ForSeat(slot, count))
+                if (!bag.Contains(id))
+                    bag.AddFiniteSupply(id);
         }
     }
 }

@@ -24,6 +24,8 @@ namespace CheckersBrawl.UI
     {
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
+        const string FormationHint = "拖动或点选换位 · 岗位道具随席位换";
+        const string DiceRouteHint = "战后有可升骰组才进化，否则选战利品";
         ScreenStackLayout _layout;
         readonly List<FormationPiece> _formation = new List<FormationPiece>();
         int _selectedSlot = -1;
@@ -328,6 +330,7 @@ namespace CheckersBrawl.UI
         /// <summary>重建选关列表。</summary>
         public void Refresh()
         {
+            HideFormationPreview();
             if (!RoguelikeRunApi.HasPlayerRun || !RoguelikeRunApi.Run.HasPendingLoot)
             {
                 _chosenLoot = null;
@@ -384,6 +387,7 @@ namespace CheckersBrawl.UI
                 var item = rect.gameObject.AddComponent<FormationPiece>();
                 item.Bind(i, run.PieceCount, piece.Attachments, ready,
                     ready || (run.HasPendingLoot && _replaceTarget == null) ? (System.Action<int>)ChoosePiece : null, SwapPieces);
+                if (ready) EnableFormationInspection(item, piece.Id, i, run.PieceCount);
                 item.Select(piece == _replaceTarget);
                 _formation.Add(item);
                 var number = RuntimeUiBuilder.CreateText("Number", rect, piece.Id.ToString(), UiSkin.Font.Body,
@@ -433,7 +437,12 @@ namespace CheckersBrawl.UI
             for (int i = 0; i < _formation.Count; i++)
                 _formation[i].Select(i == slot);
             if (chapterNameText != null)
-                chapterNameText.text = slot < 0 ? "点选或拖动棋子换位" : "选择另一名棋子交换位置";
+                chapterNameText.text = slot < 0
+                    ? RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete
+                        && RunObjective.For(RoguelikeRunApi.Run.CurrentNode, RoguelikeRunApi.Run.CurrentChapter).GuardFirst
+                        ? $"保护 {RoguelikeRunApi.Run.Pieces[0].Id} 号 · 排首戴冠"
+                        : FormationHint
+                    : "再选一枚，交换席位和岗位道具";
         }
 
         void SwapPieces(int from, int to)
@@ -583,10 +592,10 @@ namespace CheckersBrawl.UI
                 return;
             }
             if (chapterNameText != null)
-                chapterNameText.text = fresh ? "点选或拖动棋子换位" : run.HasPendingLoot ? (_chosenLoot.HasValue
+                chapterNameText.text = fresh ? FormationHint : run.HasPendingLoot ? (_chosenLoot.HasValue
                     ? $"点选棋子装备{RoguelikeCatalog.GetAttachment(_chosenLoot.Value).DisplayName}" : RoguelikeRunApi.CanClaimDiceSet
                         ? "骰组直接领取，挂件需选择棋子" : "先选战利品，再点选棋子") :
-                    run.WorkshopPending ? "本次可选一项整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
+                    run.WorkshopPending ? "本次可选一项整备" : run.HasPendingRoute ? "下一站" : FormationHint;
             if (fixedArenaHintText != null)
             {
                 // 只有当额度可能不够时才打断常规整备信息。选择王冠仍沿用上方原提示。
@@ -661,7 +670,7 @@ namespace CheckersBrawl.UI
                 if (listTitleText != null)
                     listTitleText.text = $"选择路线    {run.RouteTargetChapter} - {run.RouteTargetLevel}";
                 if (chapterNameText != null)
-                    chapterNameText.text = "选定战场后调整站位";
+                    chapterNameText.text = finale ? "选定战场后调整站位" : DiceRouteHint;
                 foreach (var door in run.RouteDoors)
                 {
                     if (door.IsWorkshop)
@@ -672,8 +681,7 @@ namespace CheckersBrawl.UI
                     }
                     if (!LevelAssetLibrary.TryGetLevel(door.MapNumber, out var map)) continue;
                     string reward = finale ? "最终战" : door.RewardType == RewardType.BuildTreeUpgrade
-                        ? run.HasDiceUpgradeTarget ? "骰组进化" : "赌徒骰组"
-                        : "战利品";
+                        ? "骰组路线" : "战利品";
                     string title = $"{NodeName(door.NodeType)}    {map.displayName}    {reward}";
                     AddRow(index++, title, button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)),
                         "Route" + door.MapNumber);
@@ -693,7 +701,7 @@ namespace CheckersBrawl.UI
             string action = fresh ? "开始闯关" : "继续闯关";
             var goal = RunObjective.For(fresh ? NodeType.Normal : run.CurrentNode, fresh ? 1 : run.CurrentChapter);
             if (!fresh && goal.GuardFirst && chapterNameText != null)
-                chapterNameText.text = $"保护 {run.Pieces[0].Id} 号    拖到排首更换王冠";
+                chapterNameText.text = $"保护 {run.Pieces[0].Id} 号 · 换席改王冠和道具";
             string detail = fresh ? "三章十二战" : NodeName(run.CurrentNode);
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {

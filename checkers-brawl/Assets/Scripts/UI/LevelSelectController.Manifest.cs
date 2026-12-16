@@ -80,8 +80,9 @@ namespace CheckersBrawl.UI
 
         void LateUpdate()
         {
-            if (_wall == null || _lobby == null || _viewport == _lobby.rect.size) return;
-            ArrangeManifest();
+            if (_wall != null && _lobby != null && _viewport != _lobby.rect.size)
+                ArrangeManifest();
+            UpdateFormationPreview();
         }
 
         void ArrangeManifest()
@@ -278,7 +279,7 @@ namespace CheckersBrawl.UI
                 var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
                 _tip.text = free ? "使用这张地图的初始阵容，不改变闯关进度。"
                     : begin ? run != null && !run.RunComplete ? GoalText(RunObjective.For(run.CurrentNode, run.CurrentChapter))
-                        : "把蓝棋打下场。战后选一份奖励，带着小队奔赴下一站。"
+                        : "把蓝棋打下场。指向棋子可查看所在席位的岗位道具。"
                     : statusText.text;
                 if (route && run != null)
                     foreach (var option in run.RouteDoors)
