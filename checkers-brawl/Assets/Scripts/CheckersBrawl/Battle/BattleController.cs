@@ -38,7 +38,7 @@ namespace CheckersBrawl.Battle
     /// <see cref="LevelSource"/> 注入。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleController : MonoBehaviour
+    public sealed partial class BattleController : MonoBehaviour
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] CrewBase crewPrefab;
@@ -733,6 +733,7 @@ namespace CheckersBrawl.Battle
 
             // §5.3：对箱体以距离判定命中即 box.explode()（炸药桶连锁）。
             // 近似：以爆心球形 OverlapSphere 扫描场上的可连锁弹体（文档为 AABB 最近点距离）。
+            PulsePlacedProps(worldCenter, radiusWorld, caster);
             TriggerChainReactions(worldCenter, radiusWorld, source);
 
             LogExplosionDiagnostics(worldCenter, radiusWorld, result);
@@ -825,8 +826,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 跨回合常驻物注册表（放置物域纯数据，与弹体域 _projectiles 分立）：
-        /// 将来 mine/gunpowderBarrel/woodenCrate/cannon 放置时经
-        /// <see cref="PersistentObjectHandle"/> 登记；回合边界不清理（容器语义）。
+        /// 已部署场景物按实体位置登记；回合边界不清理。
         /// </summary>
         public PersistentObjectRegistry PersistentObjects { get; } = new PersistentObjectRegistry();
 
