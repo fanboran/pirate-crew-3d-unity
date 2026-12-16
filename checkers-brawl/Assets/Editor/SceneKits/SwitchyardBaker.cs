@@ -87,6 +87,9 @@ namespace CheckersBrawl.EditorTools
             west.SetFloat("_Housing", 2);
             east.SetFloat("_Housing", 3);
             Material rain = Paint("GreenRain", "PixelCyberVoid");
+            // 全屏雨幕不写深度。正式 Battle 的天空盒画在不透明体之后，
+            // 要在天空盒之后、透明前景之前画，仍靠远深度测试保留棋盘与棋子。
+            rain.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 80;
             rain.SetColor("_BaseColor", PixelartStageKit.Hex("03140A"));
             rain.SetColor("_GridColor", PixelartStageKit.Hex("082914"));
             rain.SetColor("_EmblemColor", PixelartStageKit.Hex("14B84D"));
