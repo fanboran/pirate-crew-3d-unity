@@ -20,7 +20,7 @@ namespace CheckersBrawl.Tests
             if (Environment.GetEnvironmentVariable("PC3D_DOLL") != "1")
                 Assert.Ignore("正式配装合入后启用 PC3D_DOLL=1。");
             HeadlessFrustumNoise.Suppress();
-            int map = int.TryParse(Environment.GetEnvironmentVariable("PC3D_FIELD_MAP"), out var value) ? value : 1;
+            int map = int.TryParse(Environment.GetEnvironmentVariable("PC3D_DOLL_MAP"), out var value) ? value : 6;
             Assert.That(PendingLevel.SetPending(map), Is.True);
             try
             {
@@ -37,12 +37,16 @@ namespace CheckersBrawl.Tests
                 int ammo = actor.Inventory.CountUses(WeaponId.VoodooDoll);
                 Assert.That(ammo, Is.GreaterThan(0).And.LessThan(int.MaxValue));
                 Assert.That(input.SelectUnit(actor), Is.True);
+                // 普通玩家可以切全图找目标。先等待镜头过渡，仍按实际第一命中与遮挡判定。
+                EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+                yield return new WaitForSeconds(1.05f);
                 Assert.That(BattleApi.SelectWeapon((int)WeaponId.VoodooDoll), Is.True);
 
                 CrewBase target = null;
                 Vector3 aim = default;
                 foreach (CrewBase candidate in blue.Characters)
                 {
+                    Debug.Log($"[Doll] from={actor.PhysicsCenter} to={candidate.PhysicsCenter} link={battle.CanLinkDoll(actor, candidate)}");
                     if (!battle.CanLinkDoll(actor, candidate) ||
                         !FindMove(battle, actor, candidate, out aim)) continue;
                     input.ReviewDollPickerWorldPoint = candidate.PhysicsCenter;

@@ -209,7 +209,7 @@ namespace CheckersBrawl.Battle
             {
                 if (_opModule == OperationModuleKind.FieldTarget || IsPlacementActive) return 0f;
                 if (!_opIsWeapon) return .65f;
-                if (_opWeapon == WeaponId.Boulder || _opWeapon == WeaponId.RumBottle) return 0f;
+                if (_opWeapon == WeaponId.Boulder || _opWeapon == WeaponId.RumBottle || _opWeapon == WeaponId.CherryBomb) return 0f;
                 if (_opWeapon == WeaponId.Mine) return ProjectileTriggerRules.ProximityRadiusUnits;
                 return LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()));
             }

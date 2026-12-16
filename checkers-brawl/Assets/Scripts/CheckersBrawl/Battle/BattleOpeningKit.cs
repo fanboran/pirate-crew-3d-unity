@@ -10,7 +10,7 @@ namespace CheckersBrawl.Battle
         {
             new[] { WeaponId.Anchor, WeaponId.Banana, WeaponId.Boulder },
             new[] { WeaponId.TidalWave, WeaponId.Dynamite, WeaponId.RumBottle },
-            new[] { WeaponId.WoodenCrate, WeaponId.Banana, WeaponId.Mine },
+            new[] { WeaponId.WoodenCrate, WeaponId.CherryBomb, WeaponId.Mine },
             new[] { WeaponId.GunpowderBarrel, WeaponId.Dynamite, WeaponId.VoodooDoll }
         };
 

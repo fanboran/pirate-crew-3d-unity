@@ -16,7 +16,7 @@ namespace CheckersBrawl.Data
                 || id == WeaponId.WoodenCrate || id == WeaponId.GunpowderBarrel
                 || id == WeaponId.Anchor || id == WeaponId.TidalWave
                 || id == WeaponId.Mine || id == WeaponId.RumBottle
-                || id == WeaponId.Boulder || id == WeaponId.VoodooDoll;
+                || id == WeaponId.Boulder || id == WeaponId.VoodooDoll || id == WeaponId.CherryBomb;
         }
     }
 }

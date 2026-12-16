@@ -30,7 +30,7 @@ namespace CheckersBrawl.UI
             switch (id)
             {
                 case WeaponId.Cannonball: return "炸弹";        // 【AI 提案】名
-                case WeaponId.CherryBomb: return "樱桃炸弹";
+                case WeaponId.CherryBomb: return "双生果";
                 case WeaponId.Dynamite: return "鸣铃";
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
@@ -60,7 +60,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Cannonball:
                     return "保底武器：每回合没武器时自动补发；撞到瓦片或敌人即爆。";
                 case WeaponId.CherryBomb:
-                    return "接触即爆，威力最小，最适合练手的入门武器。";
+                    return "着陆向两侧分出滚果，珊瑚果推得远，青露果推得轻。";
                 case WeaponId.Dynamite:
                     return "落地滚动，停稳时释放一圈冲击。";
                 case WeaponId.Boulder:
