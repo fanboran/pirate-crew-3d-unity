@@ -72,7 +72,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.ParachuteBomb:
                     return "下降张伞，随风缓落。点击场地能提前收伞。";
                 case WeaponId.RumBottle:
-                    return "落地铺开两道色线，踩到会受伤；跳过去能躲开。";
+                    return "直击扣血，碰到干地铺两道色线。每回合只伤一次，跳过可躲。";
                 case WeaponId.PiecesOfEight:
                     return "一枚金币就是一次投掷，这件武器一共能用 8 次。";
                 case WeaponId.GunpowderBarrel:
@@ -90,7 +90,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Cannon:
                     return "拖到圈里摆好，拉尾部销钉调角度蓄力，松手开炮。";
                 case WeaponId.SweepingFlame:
-                    return "染色瓶落地后烧出的火焰，一路蔓延持续灼伤。";
+                    return "染色瓶留下的色线。踩到会受伤，跳过可躲。";
                 default:
                     return string.Empty;
             }

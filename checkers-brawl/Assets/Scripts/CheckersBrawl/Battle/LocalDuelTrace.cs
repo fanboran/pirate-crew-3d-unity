@@ -117,6 +117,7 @@ namespace CheckersBrawl.Battle
             EventBus.Subscribe(BattleEvents.CrewDamaged, Hit);
             EventBus.Subscribe(BattleEvents.CrewDied, Out);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, Impact);
+            EventBus.Subscribe(BattleEvents.DyeBottleImpact, Dye);
             EventBus.Subscribe(BattleEvents.MatchFinished, Finish);
             if (_battle.Supplies != null)
             {
@@ -216,6 +217,12 @@ namespace CheckersBrawl.Battle
         }
         void Hit(CrewDamagedPayload p) => Row("hit", ById(p.CrewId), "damage=" + F(p.Damage) + " remaining=" + p.Health);
         void Impact(ProjectileDetonatedPayload p) => Row("impact", null, $"item={p.Weapon} at={V(p.Position)}");
+        void Dye(DyeBottleImpactPayload p)
+        {
+            string paint = p.PaintPoint is Vector3 point ? V(point) : "-";
+            Row("dye", p.CrewId >= 0 ? ById(p.CrewId) : null,
+                $"contact={p.ContactKind} at={V(p.Position)} direct={p.Damage} paint={paint}");
+        }
         void Out(CrewDiedPayload p)
         {
             var unit = ById(p.CrewId);
@@ -246,6 +253,7 @@ namespace CheckersBrawl.Battle
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, Hit);
                 EventBus.Unsubscribe(BattleEvents.CrewDied, Out);
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, Impact);
+                EventBus.Unsubscribe(BattleEvents.DyeBottleImpact, Dye);
                 EventBus.Unsubscribe(BattleEvents.MatchFinished, Finish);
                 if (_battle != null && _battle.Supplies != null)
                 {
