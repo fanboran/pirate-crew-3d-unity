@@ -32,30 +32,22 @@ def fissure(x,y,length,a,width,c,z,n=6):
 
 
 def bridge(d):
-    # 仅剩的一跨铁砧桥：磨损黑钢，两个浅色桥头。栈板和铆钉不参与落地。
-    p,z=d.points,d.z
+    # 源自地热格的 AnvilBridge：单块通长黑钢，上下各一圈 14 cm 倒角。
+    # 沿两端岩柱高差锻成一整片斜面，不在外面另贴一层遮挡边光的栈板。
+    p=d.points
     x,y=centroid(p)
-    slab(FLOOR+d.id,p,z-.38,z,IRON)
-    a=.128
-    def point(u,v):
-        i,j=rotate(u,v,a)
-        return x+i,y+j
-    for j in range(-8,9):
-        u,v=point(.598*j,0)
-        cap('BridgeInsets',box(u,v,.51,1.53,.073,a),z+.018,IRON)
-        for s in (-1,1):
-            u,v=point(.598*j,s*.67)
-            cap('AmberPipe',circle(u,v,.047,6),z+.028,GLOW)
-    for s in (-1,1):
-        start,end=point(-5.48,.88*s),point(5.48,.88*s)
-        beam('BridgeLugs',(*start,z-.28),(*end,z-.28),.145,IRON,8)
-        for u in [-5.17,-3,3,5.17]:
-            px,py=point(u,s*.87)
-            slab('AmberPipe',box(px,py,.21,.26,.03,a),z-.59,z+.03,IRON,IRON,.047)
-        cable('BridgeLugs',[(*start,z-.36),(*point(0,.88*s),z-1.1),(*end,z-.36)],.12,IRON)
-        for j in range(-8,9):
-            u,v=point(.59*j,s*.88)
-            beam('BridgeLugs',(u,v,z-.98+.07*abs(j)),(u,v,z-.34),.063,IRON,5)
+    a=atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])
+    dims=[rotate(u-x,v-y,-a) for u,v in p]
+    w=max(u for u,v in dims)*2
+    h=max(v for u,v in dims)*2
+    banks={q.id:q.z for q in platforms if q.id in ('Prong','Lip')}
+    slope=(banks['Prong']-banks['Lip'])/w
+    def profile(loop,depth):
+        return [(u,v,d.z-depth+slope*rotate(u-x,v-y,-a)[0]) for u,v in loop]
+    bevel=.14
+    inner=box(x,y,w-2*bevel,h-2*bevel,bevel*.65,a)
+    loft(FLOOR+d.id,[profile(inner,.50),profile(p,.50-bevel),
+                     profile(p,bevel),profile(inner,0)],[IRON],IRON,IRON)
 
 
 def body(d):

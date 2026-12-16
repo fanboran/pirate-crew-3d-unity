@@ -18,21 +18,7 @@ namespace CheckersBrawl.EditorTools.SceneKits
             int status = 0;
             try
             {
-                SunfallBaker.Build();
-                EditorSceneManager.OpenScene(SunfallBaker.Scene);
-                var rig = Object.FindObjectOfType<PixelartCameraRig>();
-                if (rig == null) throw new InvalidDataException(Tag + "重开场景失败");
-                var camera = rig.GetComponent<Camera>();
-                string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../temp/caldera"));
-                Directory.CreateDirectory(folder);
-                Shot(camera, rig, folder, "whole", 0, 0, 7.75f, 33, 45, 21.35f, 3200, 1960);
-                Shot(camera, rig, folder, "plan", 0, 0, 2, 87, 45, 24, 3000, 2160);
-                Shot(camera, rig, folder, "ford", -2, -2, 3.35f, 30, 45, 7.5f, 1920, 1080);
-                Shot(camera, rig, folder, "crater", -9.7f, 18, 10.7f, 24, 45, 9.25f, 2160, 1440);
-                Shot(camera, rig, folder, "west", -16, .5f, 3.4f, 30, 45, 7.5f, 1920, 1080);
-                Shot(camera, rig, folder, "east", 15, 1.7f, 3.7f, 30, 45, 7.5f, 1920, 1080);
-                Shot(camera, rig, folder, "delta", 4.2f, -13, 2.2f, 30, 45, 7.5f, 1920, 1080);
-                Debug.Log(Tag + "实机抓帧完成：" + folder);
+                BuildAndVerify();
             }
             catch (Exception err)
             {
@@ -40,6 +26,28 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 status = 1;
             }
             if (Application.isBatchMode) EditorApplication.Exit(status);
+        }
+
+        public static void BuildAndVerify()
+        {
+            SunfallBaker.Build();
+            EditorSceneManager.OpenScene(SunfallBaker.Scene);
+            var rig = Object.FindObjectOfType<PixelartCameraRig>();
+            if (rig == null) throw new InvalidDataException(Tag + "重开场景失败");
+            var camera = rig.GetComponent<Camera>();
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../temp/sunfall-anvil"));
+            Directory.CreateDirectory(folder);
+            Shot(camera, rig, folder, "whole", 0, 0, 7.75f, 33, 45, 21.35f, 3200, 1960);
+            Shot(camera, rig, folder, "plan", 0, 0, 2, 87, 45, 24, 3000, 2160);
+            Shot(camera, rig, folder, "ford", -2, -2, 3.35f, 30, 45, 7.5f, 1920, 1080);
+            Shot(camera, rig, folder, "bridge", -6.16f, 11.94f, 5.12f, 30, 45, 7.5f, 1920, 1080);
+            Shot(camera, rig, folder, "anvil", -6.16f, 11.94f, 5.12f, 30, 45, 5f, 1920, 1080);
+            Shot(camera, rig, folder, "crater", -9.7f, 18, 10.7f, 24, 45, 9.25f, 2160, 1440);
+            Shot(camera, rig, folder, "west", -16, .5f, 3.4f, 30, 45, 7.5f, 1920, 1080);
+            Shot(camera, rig, folder, "east", 15, 1.7f, 3.7f, 30, 45, 7.5f, 1920, 1080);
+            Shot(camera, rig, folder, "delta", 4.2f, -13, 2.2f, 30, 45, 7.5f, 1920, 1080);
+            Debug.Log(Tag + "实机抓帧完成：" + folder);
+            SunfallAudit.Verify();
         }
 
         static void Shot(Camera cam, PixelartCameraRig rig, string dir, string name,

@@ -58,6 +58,8 @@ namespace CheckersBrawl.EditorTools.SceneKits
                 var steel = Paint("PixelMetal", "SunfallMetal");
                 steel.SetColor(Props.BaseColor, PixelartStageKit.Hex("565E6E"));
                 steel.SetFloat(Props.NoOutline, 0);
+                // 仅铁砧桥发红热边光。地热格的 PixelMetal 默认边光偏黄，这里改用熔谷的热红。
+                steel.SetColor(Props.RimLightColor, PixelartStageKit.Hex("FF2712"));
                 EditorUtility.SetDirty(steel);
                 var melt = Paint("PixelLavaSurface", "SunfallMelt");
                 melt.SetFloat(Props.NoOutline, 1);
@@ -83,9 +85,9 @@ namespace CheckersBrawl.EditorTools.SceneKits
                     Material m;
                     switch (r.name)
                     {
-                        case "Walk_Span": case "BridgeLugs": m = steel; break;
-                        case "BridgeInsets": case "Scarp": m = edge; break;
-                        case "AmberPipe": case "Crust": case "Fissures": m = piping; break;
+                        case "Walk_Span": m = steel; break;
+                        case "Scarp": m = edge; break;
+                        case "Crust": case "Fissures": m = piping; break;
                         case "Walk_Vent": case "Walk_Tail": case "Walk_Estuary":
                         case "Walk_Flow": case "Walk_Cascade": case "Oxide": m = warm; break;
                         case "Walk_Crater": case "Walk_Horn": case "Walk_Lee":
