@@ -553,12 +553,12 @@ namespace CheckersBrawl.UI
                     if (bag.WeaponId != RoguelikeWeaponId.GamblerDice) continue;
                     hasDice = true;
                     int id = bag.InstanceId;
-                    string set = $"骰组 {bag.DiceSetNumber}（余 {bag.AmmoRemaining} 颗）";
+                    string set = $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}";
                     if (!bag.HasBranch(RoguelikeCatalog.DoubleRollBranch))
-                        AddRow(index++, $"双骰连掷    {set}    一次选两颗",
+                        AddRow(index++, $"{set}    双骰连掷    一次选两颗",
                             button => Choose(button, RoguelikeRunApi.TryWorkshopDoubleRoll(id)), "DoubleRoll" + id);
                     if (!bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))
-                        AddRow(index++, $"灌铅底面    {set}    保底 1 点，高点落锚",
+                        AddRow(index++, $"{set}    灌铅底面    保底1点，高点落锚",
                             button => Choose(button, RoguelikeRunApi.TryWorkshopLoadedDice(id)), "LoadedDice" + id);
                 }
                 string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";

@@ -820,19 +820,21 @@ namespace CheckersBrawl.Battle
                     marker = new GameObject("DiceBonus").AddComponent<SpriteRenderer>();
                     marker.transform.SetParent(transform, false);
                     marker.sprite = _bonusSprite;
+                    marker.sortingOrder = 1;
                     marker.transform.localScale = Vector3.one * (2f / _bonusSprite.bounds.size.y);
                 }
                 const float duration = 0.32f;
+                Vector3 badge = point + Vector3.up * 5f;
                 for (float age = 0; age < duration; age += Time.deltaTime)
                 {
                     if (marker != null)
                     {
-                        marker.transform.position = point + Vector3.up * (1f + 8f * (1 - age / duration));
+                        marker.transform.position = badge + Vector3.up * (6f * (1 - age / duration));
                         if (Camera.main != null) marker.transform.rotation = Camera.main.transform.rotation;
                     }
                     yield return null;
                 }
-                if (marker != null) marker.transform.position = point + Vector3.up;
+                if (marker != null) marker.transform.position = badge;
                 var definition = WeaponCatalog.Get(WeaponId.Anchor);
                 float radius = LevelGeometry.PixelsToUnits(definition.AabbRadius);
                 float height = LevelGeometry.PixelsToUnits(64f);

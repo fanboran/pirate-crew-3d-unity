@@ -135,6 +135,10 @@ namespace CheckersBrawl.EditorTools
             else if (stage == DiceStep.Workshop)
             {
                 if (elapsed < 20) return false;
+                foreach (var label in UnityEngine.Object.FindObjectsOfType<TMPro.TextMeshProUGUI>())
+                    if ((label.text.Contains("灌铅底面") || label.text.Contains("双骰连掷")) &&
+                        (label.textInfo.lineCount > 1 || label.isTextOverflowing))
+                        throw new InvalidOperationException("工坊选项越界 " + label.text);
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "workshop.png"));
                 SetDiceStep(DiceStep.EnterBattle);
             }
