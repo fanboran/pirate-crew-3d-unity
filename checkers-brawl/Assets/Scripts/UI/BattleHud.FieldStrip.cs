@@ -1,5 +1,6 @@
 using CheckersBrawl.Battle;
 using CheckersBrawl.UI.Skin;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -86,36 +87,267 @@ namespace CheckersBrawl.UI
             return piece;
         }
 
+
+        const float RackSlotHeight = 36f;
+        const float RackGap = 2f;
+        const float RackPagerWidth = 15f;
+        readonly System.Collections.Generic.List<RackEntry> _rackItems =
+            new System.Collections.Generic.List<RackEntry>(24);
+        BattleUnitView _rackOwner;
+        int _rackPage;
+        RectTransform _rackGrid;
+        Button _rackPrevious, _rackNext;
+        TextMeshProUGUI _rackPageText;
+
+        readonly struct RackEntry
+        {
+            public readonly Button Button;
+            public readonly int WeaponIndex;
+            public RackEntry(Button button, int weaponIndex)
+            {
+                Button = button;
+                WeaponIndex = weaponIndex;
+            }
+        }
+
+        readonly struct RackPlan
+        {
+            public readonly float Width, Height, RowLeft, RowTop, RowWidth, Slot;
+            public readonly bool Compact, Paged;
+            public readonly int Capacity, Pages;
+            public RackPlan(float width, float height, float rowLeft, float rowTop, float rowWidth,
+                float slot, bool compact, bool paged, int capacity, int pages)
+            {
+                Width = width; Height = height; RowLeft = rowLeft; RowTop = rowTop; RowWidth = rowWidth;
+                Slot = slot; Compact = compact; Paged = paged; Capacity = capacity; Pages = pages;
+            }
+        }
+
+        // 仅消费实际画布与当前库存；缩放档变化没有第二套固定宽度。
+        static RackPlan PlanRack(float canvasWidth, float canvasHeight, bool legend, bool dice, int entries)
+        {
+            const float LeftInset = 8f;
+            float cameraGutter = legend ? 211f : 45f;
+            float width = Mathf.Min(588f, Mathf.Max(66f, Mathf.Floor(canvasWidth - LeftInset - cameraGutter)));
+            bool compact = width < 330f || canvasHeight < 160f;
+            float rowLeft = compact ? 4f : 75f;
+            float rowTop = compact ? (width < 150f ? 32f : 40f) : 30f;
+            float rowWidth = width - rowLeft - (compact ? 4f : 70f);
+            float slot = dice ? 38f : 26f;
+            int plain = Mathf.Max(1, Mathf.FloorToInt((rowWidth + RackGap) / (slot + RackGap)));
+            bool paged = entries > plain;
+            float available = rowWidth - (paged ? 2f * (RackPagerWidth + RackGap) : 0f);
+            int capacity = Mathf.Max(1, Mathf.FloorToInt((available + RackGap) / (slot + RackGap)));
+            int pages = Mathf.Max(1, (entries + capacity - 1) / capacity);
+            return new RackPlan(width, rowTop + RackSlotHeight + 5f, rowLeft, rowTop, rowWidth,
+                slot, compact, paged, capacity, pages);
+        }
+
+        void CacheRack(BattleUnitView unit)
+        {
+            if (!_rackOwner.Equals(unit))
+            {
+                _rackOwner = unit;
+                _rackPage = 0;
+            }
+            _rackItems.Clear();
+            for (int i = 0; i < weaponButtons.Length; i++)
+            {
+                var button = weaponButtons[i];
+                if (button != null && button.gameObject.activeSelf && button.interactable)
+                    _rackItems.Add(new RackEntry(button, i));
+            }
+            foreach (var die in _diceButtons)
+                if (die != null && die.gameObject.activeSelf && die.interactable)
+                    _rackItems.Add(new RackEntry(die, -1));
+        }
+
+        void EnsureRackControls(RectTransform panel, RectTransform grid)
+        {
+            if (_rackPrevious != null) return;
+            var box = grid.GetComponent<HorizontalLayoutGroup>();
+            if (box != null) box.enabled = false;
+            var stamp = UiKit.CreateRect("OrderDivider", panel);
+            var image = stamp.gameObject.AddComponent<Image>();
+            image.color = PixelSkin.Ink;
+            image.raycastTarget = false;
+
+            Button PageArrow(string name, string glyph, int step)
+            {
+                var button = SketchButton.Create(panel, name, Vector2.up, Vector2.up,
+                    Vector2.zero, new Vector2(RackPagerWidth, 25f), null, glyph, UiSkin.Font.Body);
+                if (button.Label != null) UiKit.Stretch(button.Label.rectTransform);
+                button.onClick.AddListener(() => { _rackPage += step; FitOrders(); });
+                return button;
+            }
+            _rackPrevious = PageArrow("InventoryPrevious", "<", -1);
+            _rackNext = PageArrow("InventoryNext", ">", 1);
+            _rackPageText = UiKit.CreateText("InventoryPage", panel, "", UiSkin.Font.Hint,
+                TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
+        }
+
         void FitOrders()
         {
             if (weaponPanelRoot == null || weaponButtons == null || weaponButtons.Length == 0 ||
                 weaponButtons[0] == null || _hpNumber == null) return;
             var panel = (RectTransform)weaponPanelRoot.transform;
-            var grid = (RectTransform)weaponButtons[0].transform.parent;
-            int actions = 0;
+            if (_rackGrid == null) _rackGrid = weaponButtons[0].transform.parent as RectTransform;
+            if (_rackGrid == null) return;
+            EnsureRackControls(panel, _rackGrid);
+
+            Vector2 size = _canvasRect != null ? _canvasRect.rect.size : new Vector2(960, 540);
+            if (size.x <= 0 || size.y <= 0) return;
+            bool legend = _legend != null && size.x >= 520f && size.y >= ShortCanvasHeight;
+            var plan = PlanRack(size.x, size.y, legend, BattleApi.CurrentDiceSet != null, _rackItems.Count);
+            _rackPage = Mathf.Clamp(_rackPage, 0, plan.Pages - 1);
+            panel.sizeDelta = new Vector2(plan.Width, plan.Height);
+            LayoutRackHeader(panel, plan);
+
+            float inset = plan.Paged ? RackPagerWidth + RackGap : 0f;
+            UiKit.PlaceTopLeft(_rackGrid, plan.RowLeft + inset, plan.RowTop,
+                new Vector2(plan.RowWidth - inset * 2f, RackSlotHeight));
+
             foreach (var button in weaponButtons)
-                if (button != null && button.gameObject.activeSelf) actions++;
-            bool dice = BattleApi.CurrentDiceSet != null;
-            float width = Mathf.Max(dice ? 296f : 232f, 144f + 30f * actions);
-            panel.sizeDelta = new Vector2(width, 74f);
-            UiKit.PlaceTopLeft(grid, 75, 32, new Vector2(width - 146, 28));
-            if (throwSelfButton != null)
-                UiKit.PlaceTopLeft((RectTransform)throwSelfButton.transform, width - 66, 32, new Vector2(28, 28));
-            if (endGoButton != null)
-                UiKit.PlaceTopLeft((RectTransform)endGoButton.transform, width - 36, 32, new Vector2(28, 28));
-            if (weaponNameText != null)
-                UiKit.PlaceTopLeft(weaponNameText.rectTransform, 232, 8, new Vector2(56f, 14f));
-            if (weaponDescText != null) weaponDescText.gameObject.SetActive(false);
-            if (weaponNameText != null) weaponNameText.gameObject.SetActive(width >= 296);
-            var split = panel.Find("OrderDivider") as RectTransform;
-            if (split == null)
+                if (button != null) button.gameObject.SetActive(false);
+            foreach (var button in _diceButtons)
+                if (button != null) button.gameObject.SetActive(false);
+            int first = _rackPage * plan.Capacity;
+            int last = Mathf.Min(_rackItems.Count, first + plan.Capacity);
+            for (int i = first; i < last; i++)
             {
-                split = UiKit.CreateRect("OrderDivider", panel);
-                var shade = split.gameObject.AddComponent<Image>();
-                shade.color = PixelSkin.Ink;
-                shade.raycastTarget = false;
+                var entry = _rackItems[i];
+                var slot = (RectTransform)entry.Button.transform;
+                if (slot.parent != _rackGrid) slot.SetParent(_rackGrid, false);
+                UiKit.PlaceTopLeft(slot, (i - first) * (plan.Slot + RackGap), 0f,
+                    new Vector2(plan.Slot, RackSlotHeight));
+                entry.Button.gameObject.SetActive(true);
+                if (entry.WeaponIndex >= 0)
+                    LayoutRackItem(slot, entry.WeaponIndex, plan.Slot);
             }
-            UiKit.PlaceTopLeft(split, 75, 25, new Vector2(width - 83, 1));
+
+            _rackPrevious.gameObject.SetActive(plan.Paged);
+            _rackNext.gameObject.SetActive(plan.Paged);
+            _rackPrevious.interactable = _rackPage > 0;
+            _rackNext.interactable = _rackPage + 1 < plan.Pages;
+            UiKit.PlaceTopLeft((RectTransform)_rackPrevious.transform, plan.RowLeft, plan.RowTop + 4f,
+                new Vector2(RackPagerWidth, 27f));
+            UiKit.PlaceTopLeft((RectTransform)_rackNext.transform, plan.RowLeft + plan.RowWidth - RackPagerWidth,
+                plan.RowTop + 4f, new Vector2(RackPagerWidth, 27f));
+            bool showPage = plan.Paged && (!plan.Compact || plan.Width >= 168f);
+            _rackPageText.gameObject.SetActive(showPage);
+            if (showPage)
+            {
+                _rackPageText.text = $"{_rackPage + 1}/{plan.Pages}";
+                UiKit.PlaceTopLeft(_rackPageText.rectTransform,
+                    plan.Width - (plan.Compact ? 92f : 41f), 7f, new Vector2(34f, 14f));
+            }
+
+            FitRackDiceTabs(plan.Width);
+        }
+
+        void LayoutRackItem(RectTransform slot, int index, float width)
+        {
+            if (slot.Find("WeaponIcon") is RectTransform icon)
+                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - 20f) * .5f), 2f, new Vector2(20, 20));
+            if (weaponAmmoTexts == null || index >= weaponAmmoTexts.Length ||
+                !(weaponAmmoTexts[index] is TextMeshProUGUI ammo)) return;
+            int size = ammo.text.Length > 2 ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
+            if (ammo.fontSize != size)
+            {
+                ammo.font = UiKit.ResolvePixelFont(size, ammo.font);
+                ammo.fontSize = size;
+            }
+            ammo.alignment = TextAlignmentOptions.Center;
+            ammo.overflowMode = TextOverflowModes.Overflow;
+            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, 21f, new Vector2(width - 2f, 14f));
+        }
+
+
+        void LayoutRackHeader(RectTransform panel, RackPlan plan)
+        {
+            float width = plan.Width;
+            float avatar = plan.Compact ? (width < 150f ? 23f : 32f) : 60f;
+            float nameX = plan.Compact ? avatar + 8f : 75f;
+            float action = plan.Compact ? 22f : 28f;
+            float end = width - action - (plan.Compact ? 4f : 8f);
+            float jump = end - action - 2f;
+            float actionTop = plan.Compact ? 5f : plan.RowTop + 4f;
+            if (weaponPortrait != null)
+                UiKit.PlaceTopLeft((RectTransform)weaponPortrait.transform.parent, plan.Compact ? 4f : 7f,
+                    plan.Compact ? 4f : 7f, new Vector2(avatar, avatar));
+            if (unitNameText != null)
+                UiKit.PlaceTopLeft(unitNameText.rectTransform, nameX, 5f,
+                    new Vector2(plan.Compact ? Mathf.Clamp(jump - nameX - 2f, 18f, 41f) : 41f, 14f));
+            if (unitHpBar?.track != null)
+            {
+                float hpX = plan.Compact ? nameX : 117f;
+                float hpWidth = plan.Compact ? Mathf.Clamp(jump - nameX - 2f, 14f, 102f) : 67f;
+                UiKit.PlaceTopLeft(unitHpBar.track.rectTransform, hpX, plan.Compact ? 20f : 8f,
+                    new Vector2(hpWidth, plan.Compact ? 8f : 12f));
+            }
+            bool showHealthNumber = !plan.Compact || (width > 247f && (!plan.Paged || width > 295f));
+            _hpNumber.gameObject.SetActive(showHealthNumber);
+            if (showHealthNumber)
+                UiKit.PlaceTopLeft(_hpNumber.rectTransform, plan.Compact ? 144f : 189f, 7f, new Vector2(49, 14));
+
+            if (throwSelfButton != null)
+                UiKit.PlaceTopLeft((RectTransform)throwSelfButton.transform, jump, actionTop, new Vector2(action, action));
+            if (endGoButton != null)
+                UiKit.PlaceTopLeft((RectTransform)endGoButton.transform, end, actionTop, new Vector2(action, action));
+            if (weaponNameText != null)
+            {
+                weaponNameText.gameObject.SetActive(!plan.Compact && width >= 340f);
+                UiKit.PlaceTopLeft(weaponNameText.rectTransform, 234f, 7f,
+                    new Vector2(Mathf.Max(57f, width - 288f), 14f));
+            }
+            if (weaponDescText != null) weaponDescText.gameObject.SetActive(false);
+            if (panel.Find("OrderDivider") is RectTransform split)
+                UiKit.PlaceTopLeft(split, plan.RowLeft, plan.RowTop - 3f,
+                    new Vector2(width - plan.RowLeft - 4f, 1f));
+        }
+
+        bool _rackNarrowDiceTabs;
+        void FitRackDiceTabs(float width)
+        {
+            bool compact = width < 298f;
+            bool pairing = _pairPrompt != null && _pairPrompt.gameObject.activeSelf;
+            if (!compact)
+            {
+                if (_rackNarrowDiceTabs) RefreshSetTabs(pairing);
+                if (pairing)
+                {
+                    var rect = (RectTransform)_pairPrompt.transform;
+                    UiKit.SetAnchored(rect, new Vector2(0f, 1f), new Vector2(292f, 20f), new Vector2(2f, 37f));
+                    var choice = BattleApi.SelectedDie;
+                    if (choice != null) UiTextUtil.SetText(_pairPrompt.Label, $"已选 {DieLabel(choice.Kind)}    选第二颗    点此取消");
+                }
+                _rackNarrowDiceTabs = false;
+                return;
+            }
+            _rackNarrowDiceTabs = true;
+            if (pairing)
+            {
+                var rect = (RectTransform)_pairPrompt.transform;
+                UiKit.PlaceTopLeft(rect, 2f, -22f, new Vector2(width - 4f, 20f));
+                UiTextUtil.SetText(_pairPrompt.Label, "选第二颗 · 取消");
+            }
+            int count = 0;
+            foreach (var tab in _setTabs)
+                if (tab != null && tab.gameObject.activeSelf) count++;
+            if (count == 0) return;
+            float stride = Mathf.Floor((width - 4f) / count);
+            int n = 0;
+            for (int i = 0; i < _setTabs.Length; i++)
+            {
+                var tab = _setTabs[i];
+                if (tab == null || !tab.gameObject.activeSelf) continue;
+                UiKit.PlaceTopLeft((RectTransform)tab.transform, 2f + n++ * stride, -22f,
+                    new Vector2(stride - 1f, 20f));
+                int number = i + 1;
+                foreach (var set in BattleApi.DiceSets)
+                    if (set.InstanceId == _setIds[i]) { number = set.DiceSetNumber; break; }
+                UiTextUtil.SetText(tab.Label, $"骰{number}");
+            }
         }
 
         void LayoutField(float width, float height)
@@ -141,6 +373,7 @@ namespace CheckersBrawl.UI
             if (overviewButton != null)
                 UiKit.SetAnchored((RectTransform)overviewButton.transform, Vector2.right,
                     new Vector2(32, 25), new Vector2(right, 35));
+            FitOrders();
         }
 
         void ArrangeSide(TeamBarView bar, int side)
