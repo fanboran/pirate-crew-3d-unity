@@ -308,8 +308,7 @@ namespace CheckersBrawl.UI
 
         void ApplyCanvasTier()
         {
-            if (_canvasRect == null) return;
-            var size = _canvasRect.rect.size;
+            var size = FieldSize;
             if (size.x <= 0 || size.y <= 0 || size == _lastFieldSize) return;
             _lastFieldSize = size;
             LayoutField(size.x, size.y);
