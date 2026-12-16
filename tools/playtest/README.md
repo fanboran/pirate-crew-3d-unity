@@ -18,3 +18,27 @@ py -3.12 tools/playtest/summarize_duel.py 'C:\路径\battle.tsv'
 ```powershell
 py -3.12 -B -m unittest discover -s tools/playtest -v
 ```
+
+## 千嶂飞练：一镜到底回合对照
+
+在隔离的 Windows QA 工程，用带图形设备的 `-batchmode` 单独运行 PlayMode
+`CheckersBrawl.Tests.UncutFormalTurnTests.L08_InkPass_UncutRedJumpThrowBlueAndRed`。
+逐帧记录 1280×720、游戏原速、24 fps；没有桌面或音轨。环境变量 `PC3D_UNCUT_TURN=1`
+启用，`PC3D_UNCUT_TURN_DIR` 指定本次本机输出根，两次分别新建子目录。
+默认不点飞行中的香蕉；仅另一轮加 `PC3D_UNCUT_REMOTE=1`，沿同一开局、同一出手动作，
+用生产指针投递一次战场点击。它不是命中或损血测试，任何效果仍须战斗事件作证。
+
+- `timeline.tsv` 标出选棋、释放、蓝方进攻、受伤、出界与恢复红方操作。远程点击的排队帧
+  和引爆事件分开记录；无引爆、无落水或无出界事件，都不从画面或空白补记。
+- `hud.tsv` 按变化记录生产 HUD 的有效文本，供对回画面，不从游戏逻辑推导提示语。
+- `projection.tsv` 用真实 Battle 相机投影，每帧记录棋子队号、队内席位（从 1 起）、中心像素与
+  深度，坐标原点在画幅左下。包围范围与画幅相交只说明没有被镜头完全裁出去，不等于未被地形遮挡；
+  掉出镜头和真实退出棋盘不是同一件事。
+
+将参数指向具体的已完成子目录（可选 `-FfmpegPath` 指向本机 FFmpeg）：
+
+```powershell
+& ./tools/playtest/join_uncut_frames.ps1 -RunDirectory 'C:/路径/L08-uncut-本次子目录'
+```
+
+脚本核对 `complete` 和所有连续原帧，编码后逐帧解码验证，未补帧、裁剪或重定时，不覆盖旧成片。

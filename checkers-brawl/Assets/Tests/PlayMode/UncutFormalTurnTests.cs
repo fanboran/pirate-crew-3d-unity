@@ -25,6 +25,8 @@ namespace CheckersBrawl.Tests
     public sealed class UncutFormalTurnTests
     {
         const string Enable = "PC3D_UNCUT_TURN", Output = "PC3D_UNCUT_TURN_DIR";
+        const string Remote = "PC3D_UNCUT_REMOTE";
+        const int RemoteDelayFrames = 9;
         const int Level = 8, Fps = 24, MaxFrames = 36 * Fps;
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly FieldInfo Intent = typeof(BattleInteractionController).GetField("_intent", Private);
@@ -70,9 +72,10 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(HotSeatSession.Active || RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
             string target = Environment.GetEnvironmentVariable(Output);
             if (string.IsNullOrWhiteSpace(target)) target = Path.Combine(Path.GetTempPath(), "pc3d-uncut-turn");
+            bool remote = Environment.GetEnvironmentVariable(Remote) == "1";
             string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
             string run = Path.Combine(Path.GetFullPath(target),
-                $"L08-uncut-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
+                $"L08-uncut-{(remote ? "remote-" : "")}{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
             Directory.CreateDirectory(run);
             Debug.Log("[UncutTurn] output=" + run);
 
@@ -145,11 +148,15 @@ namespace CheckersBrawl.Tests
                 Assert.That(canvas.pixelRect.height, Is.EqualTo(UncutTurnFilm.Height).Within(.1f));
                 Assert.That(canvas.scaleFactor, Is.EqualTo(2f).Within(.01f));
 
-                yield return Record(run, film, world, battle, input, hud, canvas, uiInput, pointer);
+                yield return Record(run, film, world, battle, input, hud, canvas, uiInput, pointer, remote);
             }
             finally
             {
-                if (input != null) input.ReviewPointAimScreenPosition = null;
+                if (input != null)
+                {
+                    input.ReviewPointAimScreenPosition = null;
+                    input.ReviewExecutingPointer = null;
+                }
                 if (uiInput != null) uiInput.inputOverride = oldUiInput;
                 if (pointer != null) Object.Destroy(pointer);
                 Time.captureFramerate = oldFps;
@@ -162,12 +169,15 @@ namespace CheckersBrawl.Tests
         }
 
         static IEnumerator Record(string run, UncutTurnFilm film, Camera world, BattleController battle,
-            BattleInteractionController input, BattleHud hud, Canvas canvas, StandaloneInputModule ui, UncutUguiInput pointer)
+            BattleInteractionController input, BattleHud hud, Canvas canvas, StandaloneInputModule ui, UncutUguiInput pointer, bool remote)
         {
             var red = battle.GetTeam(0);
             var blue = battle.GetTeam(1);
             int frame = 0, beatAt = 0, blueActions = 0, shots = 0, jumpActions = 0, redThrows = 0;
             int redStart = red.TotalTurnsTaken, blueStart = blue.TotalTurnsTaken;
+            int sinceClick = -1, remoteBlast = -1, exits = 0;
+            bool releasePending = false;
+            using var evidence = new UncutTurnEvidence(run, world, battle, canvas);
             float recordedFrom = Time.time;
             int engineStart = Time.frameCount;
             Beat beat = Beat.Opening;
@@ -189,12 +199,26 @@ namespace CheckersBrawl.Tests
                 if (p.TeamIndex == 1 && p.Kind != BattleActionKind.EndGo) blueActions++;
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.ThrowSelf) jumpActions++;
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) redThrows++;
-                Mark("action", $"team={p.TeamIndex} unit={p.CrewId} {p.Kind}");
+                Mark("action", $"{p.Kind} {evidence.Describe(p.TeamIndex, p.CrewId)}");
             }
             void Turn(TurnStartedPayload p) => Mark("turn", $"team={p.TeamNumber - 1} used_turns={p.TotalTurnsTaken}");
             void Shot(float speed) { shots++; Mark("release", FormattableString.Invariant($"speed={speed:F2}")); }
-            void Impact(ProjectileDetonatedPayload p) => Mark("impact", $"item={p.Weapon} xyz={Point(p.Position)}");
-            void Health(CrewDamagedPayload p) => Mark("damage", $"unit={p.CrewId} removed={p.HealthRemoved}");
+            void Impact(ProjectileDetonatedPayload p)
+            {
+                int eventFrame = Time.frameCount - engineStart;
+                if (remote && sinceClick >= 0 && p.Weapon == item && battle.CurrentTeam == red &&
+                    remoteBlast < 0 && eventFrame > sinceClick)
+                    remoteBlast = eventFrame;
+                Mark("impact", $"item={p.Weapon} {evidence.WorldPoint(p.Position)}");
+            }
+            void Health(CrewDamagedPayload p) =>
+                Mark("damage", $"removed={p.HealthRemoved} {evidence.Describe(p.TeamIndex, p.CrewId)}");
+            void Exit(CrewDiedPayload p)
+            {
+                exits++;
+                Mark("exit", $"cause={p.Cause} remaining_hp={p.RemainingHealth} " +
+                    evidence.Describe(p.TeamIndex, p.CrewId, p.Position));
+            }
             void Step(Beat next, string detail)
             {
                 Mark(next.ToString(), detail);
@@ -207,10 +231,11 @@ namespace CheckersBrawl.Tests
             EventBus.Subscribe(BattleEvents.ShotReleased, Shot);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, Impact);
             EventBus.Subscribe(BattleEvents.CrewDamaged, Health);
+            EventBus.Subscribe(BattleEvents.CrewDied, Exit);
             try
             {
                 Mark("first_frame", $"level={Level} red_player blue_cpu 1280x720 fps={Fps} " +
-                    $"pixel={canvas.scaleFactor} board_camera={world.name}");
+                    $"pixel={canvas.scaleFactor} board_camera={world.name} mode={(remote ? "one_remote_click" : "no_remote_click")}");
                 for (; frame < MaxFrames; frame++)
                 {
                     Assert.That(Time.frameCount - engineStart, Is.EqualTo(frame), "连续录制不能跳过引擎帧。");
@@ -219,6 +244,30 @@ namespace CheckersBrawl.Tests
                     Assert.That(Time.timeScale, Is.EqualTo(1f), "实战只录原速，不含调速或暂停。");
                     Assert.IsFalse(battle.IsMatchOver, $"对局提前结束；保留原帧，不冒充完整一轮。当前 {beat}");
                     int age = frame - beatAt;
+                    if (releasePending)
+                    {
+                        // 脚本从 Update 后推进，同一覆盖只留给接下来一次生产 Update。
+                        input.ReviewExecutingPointer = null;
+                        releasePending = false;
+                        Mark("remote_update_elapsed", $"button was queued at frame {sinceClick}");
+                    }
+
+                    if (remote && beat == Beat.Blue && age >= RemoteDelayFrames && sinceClick < 0 &&
+                        battle.CurrentTeam == red && input.State == InteractionState.Executing &&
+                        battle.AllProjectiles.FirstOrDefault(p => p != null && p.WeaponId == item && p.IsInFlight)
+                        is WeaponProjectile flying)
+                    {
+                        Vector2 at = RemoteBoardPoint(world, evidence.Project(flying.transform.position));
+                        Assert.IsFalse(HitsUi(at)); // ReviewExecutingPointer 不应越过正常 UGUI 判定。
+                        input.ReviewExecutingPointer = new BattleIntentFrame
+                        {
+                            PointerScreenPosition = at, PrimaryPressed = true, PrimaryHeld = true
+                        };
+                        sinceClick = frame;
+                        releasePending = true;
+                        Mark("remote_press_queued", $"next_update frame={frame + 1} screen={Pixel(at)} item={item} " +
+                            evidence.WorldPoint(flying.transform.position));
+                    }
                     switch (beat)
                     {
                         case Beat.Opening when age >= 38:
@@ -226,6 +275,8 @@ namespace CheckersBrawl.Tests
                                 "默认战斗取景中没有能以屏幕点选并持有常规投掷物的红棋。");
                             PlayPointer(pointer, ui, input, SelectAt, pawnAt);
                             Assert.AreSame(actor, input.SelectedCharacter, "屏幕位置必须真实落在红棋。");
+                            if (remote) Assert.AreEqual(WeaponId.Banana, item,
+                                "两条都沿用相同开局选人。若新镜头选到别的棋，不能把非香蕉当成空中引爆对照。");
                             Step(Beat.ConsiderJump, $"unit={actor.CrewId} at={Pixel(pawnAt)} item={item}");
                             break;
                         case Beat.ConsiderJump when age >= 31:
@@ -297,11 +348,15 @@ namespace CheckersBrawl.Tests
                     }
 
                     film.Save(frame);
+                    evidence.Frame(frame, Fps);
                     if (completed) break;
                     yield return null;
                 }
                 Assert.IsTrue(completed, $"36 游戏秒内未自然完成一轮：{beat}, blue={blueActions}, releases={shots}。");
-                Mark("complete", $"frames={frame + 1} blue_actions={blueActions} releases={shots} no_cuts_no_audio");
+                if (remote) Assert.That(sinceClick, Is.GreaterThanOrEqualTo(0), "未取得自然飞行中的有效点击窗口。");
+                Mark("complete", $"frames={frame + 1} blue_actions={blueActions} releases={shots} " +
+                    $"remote_queued_frame={sinceClick} same_item_blast_frame={remoteBlast} " +
+                    $"blast_after_queue_frames={(remoteBlast < 0 ? -1 : remoteBlast - sinceClick)} exits={exits} no_cuts_no_audio");
             }
             finally
             {
@@ -310,6 +365,7 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.ShotReleased, Shot);
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, Impact);
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, Health);
+                EventBus.Unsubscribe(BattleEvents.CrewDied, Exit);
             }
         }
 
@@ -406,6 +462,22 @@ namespace CheckersBrawl.Tests
             screen = PixelScaleContract.ViewToZoomed((Vector2)px, view.center, Mathf.Max(1f, PixelartZoom.Current));
             return px.z > 0f && screen.x > 16 && screen.x < view.width - 16 &&
                 screen.y > 30 && screen.y < view.height - 30 && !HitsUi(screen);
+        }
+
+        static Vector2 RemoteBoardPoint(Camera camera, Vector3 projectile)
+        {
+            Rect view = camera.pixelRect;
+            Vector2 px = projectile;
+            if (projectile.z > camera.nearClipPlane && view.Contains(px) && !HitsUi(px)) return px;
+            // 这项生产操作的左键是战场指令，不要求点中弹体；避开所有 HUD / 非战场空间。
+            foreach (var xy in new[] { new Vector2(.50f, .48f), new Vector2(.40f, .46f),
+                new Vector2(.60f, .49f), new Vector2(.50f, .35f), new Vector2(.35f, .50f),
+                new Vector2(.65f, .55f) })
+            {
+                px = view.min + Vector2.Scale(view.size, xy);
+                if (!HitsUi(px)) return px;
+            }
+            throw new InvalidOperationException("找不到画幅内未被 HUD 覆盖的战场点击点。");
         }
 
         static bool HitsUi(Vector2 screen)
