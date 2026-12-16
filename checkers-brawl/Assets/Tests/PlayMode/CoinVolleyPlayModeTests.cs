@@ -89,6 +89,7 @@ namespace CheckersBrawl.Tests
                     Assert.That(BattleApi.Selection.Unit.CrewId, Is.EqualTo(_red.CrewId));
                     Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(8 - i));
                     Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.Zero, "开封后显示余枚而非未开封库存");
+                    yield return WeaponRackLiveTests.CheckLiveCoinRack(_red);
                     Assert.That(_input.SelectUnit(_battle.GetTeam(0).Characters[1]), Is.False);
                     Assert.That(_input.SelectThrowSelf(), Is.False);
                     Assert.That(BattleApi.SelectWeapon((int)WeaponId.Cannonball), Is.False);
@@ -119,6 +120,7 @@ namespace CheckersBrawl.Tests
             yield return Until(() => BattleApi.Selection.IsSelectedIdle, "投完第一枚未回浏览");
             Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(7));
             Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(1));
+            yield return WeaponRackLiveTests.CheckLiveCoinRack(_red);
 
             Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
             BattleApi.CancelOperation();
