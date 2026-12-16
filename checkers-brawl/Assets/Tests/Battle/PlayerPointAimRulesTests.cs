@@ -52,6 +52,24 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void DropDirectlyUnderfootRetainsMinimumLiftAndARealApex()
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(1f, 1f, 9f, 9f, 3f);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 12f, 12f);
+            var body = new Vector3(.3f, .25f, .3f);
+            var start = new Vector3(4f, 3.25f, 4f);
+            var v = PointAimRules.SelectJump(world, start, start + Vector3.down, body, 0, _arc);
+            Assert.AreEqual(JumpRules.MinDownwardJumpUpVelocity, v.y, .001f);
+            Assert.IsTrue(JumpRules.PredictLanding(world, start, v, body, 0, _arc,
+                out _, out var hit, out float time, out _));
+            Assert.That(_arc[3].y, Is.GreaterThan(start.y + .4f));
+            Assert.That(time, Is.EqualTo(9 * LevelGeometry.FrameSeconds).Within(.001f));
+            Assert.That(Vector3.Distance(hit.Point, start), Is.LessThan(.003f));
+        }
+
+        [Test]
         public void ShortRaisedShelfChoosesRealClearanceRatherThanHittingTheFrontWall()
         {
             var terrain = new StaticBoxTerrain();

@@ -67,6 +67,9 @@ namespace CheckersBrawl.Battle
             float normalTime = distance > .001f
                 ? distance / new Vector2(normal.x, normal.z).magnitude : JumpRules.FlightTimeForDistance(distance);
             Vector3 best = VelocityAtTime(delta, StandardThrowRules.LaunchGravityY, normalTime);
+            // Picking straight down has no XZ flight time to recover. The inverse at
+            // MinFlightTime must respect the same minimum lift as every later candidate.
+            best.y = Mathf.Max(JumpRules.MinDownwardJumpUpVelocity, best.y);
             float leastError = JumpError(world, origin, best, surface, half, crew, samples);
             if (leastError <= ClearTargetError || world == null) return best;
             // Do not create a more powerful jump to bypass a cliff. Prefer reallocating the
