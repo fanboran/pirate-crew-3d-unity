@@ -9,6 +9,7 @@ using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.SceneArt;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -22,15 +23,16 @@ namespace CheckersBrawl.Tests
     public sealed class FlywheelRepeatPressureLiveTests
     {
         const string OptIn = "PC3D_FLYWHEEL_REPEAT_LIVE";
+        const string FixtureOptIn = "PC3D_FLYWHEEL_REPEAT_R98_FIXTURE";
         const int BlueTurnLimit = 26;
         static string _saveRoot;
 
-        static bool Enabled => Application.isBatchMode && Environment.GetEnvironmentVariable(OptIn) == "1";
+        static bool Enabled(string flag) => Application.isBatchMode && Environment.GetEnvironmentVariable(flag) == "1";
 
         [GameBootstrap(GameBootstrapPhase.ResetStatics, order: -90)]
         static void IsolateSaveBeforeAwake()
         {
-            if (!Enabled) return;
+            if (!Enabled(OptIn) && !Enabled(FixtureOptIn)) return;
             _saveRoot = Path.Combine(Path.GetTempPath(), "pc3d-flywheel-repeat-save-" + Guid.NewGuid().ToString("N"));
             var host = new GameObject("FlywheelRepeatIsolatedServices");
             host.SetActive(false);
@@ -75,9 +77,15 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest, Timeout(160000)]
-        public IEnumerator L09_TwoCompletedRealChipsThenCompareAndExecuteAUsefulSamePawnJump()
+        public IEnumerator L09_TwoCompletedRealChipsThenCompareAndExecuteAUsefulSamePawnJump() => Run(false);
+
+        [UnityTest, Timeout(160000)]
+        public IEnumerator L09_R98T18Snapshot_TwoRealChipsThenOneUsefulSamePawnHop() => Run(true);
+
+        static IEnumerator Run(bool fixture)
         {
-            if (!Enabled) Assert.Ignore($"独立原生批显式设置 {OptIn}=1；自由对战空投按真实种子变化。");
+            string flag = fixture ? FixtureOptIn : OptIn;
+            if (!Enabled(flag)) Assert.Ignore($"独立原生批显式设置 {flag}=1；自由对战空投种子不注入。");
             HeadlessFrustumNoise.Suppress();
             yield return SceneFlowTests.LoadBootstrapperFresh();
             yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
@@ -101,6 +109,7 @@ namespace CheckersBrawl.Tests
             Assert.That(red.AiControlled, Is.False);
             Assert.That(blue.AiControlled, Is.True);
             Assert.That(battle.AllCrews.Count, Is.EqualTo(8));
+            if (fixture) yield return RestoreR98Snapshot(battle, turns, red, blue);
 
             // Production history is read, never seeded or changed. Actual HP events below
             // independently corroborate the token that generated each sample.
@@ -175,7 +184,8 @@ namespace CheckersBrawl.Tests
                 yield return new WaitForSeconds(.8f);
                 int checkedTurns = 0;
                 float deadline = Time.realtimeSinceStartup + 85f;
-                while (Time.realtimeSinceStartup < deadline && completed.Count <= BlueTurnLimit)
+                int maxBlue = fixture ? 3 : BlueTurnLimit;
+                while (Time.realtimeSinceStartup < deadline && completed.Count <= maxBlue)
                 {
                     if (battle.IsMatchOver && current != null && !battle.IsAnythingActive())
                     {
@@ -186,6 +196,17 @@ namespace CheckersBrawl.Tests
                     {
                         int index = checkedTurns++;
                         Turn now = completed[index];
+                        if (fixture && index < 2)
+                        {
+                            Assert.That(now.Number, Is.EqualTo(9 + index));
+                            Assert.That(now.TryReadChip(out var actualChip), Is.True,
+                                $"夹具第 {now.Number} 队回没有如实复现原来的实际小伤。");
+                            Assert.That(actualChip.CrewId, Is.EqualTo(7));
+                            Assert.That(actualChip.VictimId, Is.EqualTo(4));
+                            Assert.That(Vector3.Distance(actualChip.Impact.Value,
+                                new Vector3(51.068f, 3.746f, 13.507f)), Is.LessThan(.15f),
+                                "夹具不能用不同角度、时序或爆点的一小发冒充同一墙位。");
+                        }
                         if (index < 2 || !now.History.HasValue || !now.Baseline.HasValue || !now.WithHistory.HasValue ||
                             !completed[index - 2].TryReadChip(out var first) || !completed[index - 1].TryReadChip(out var second))
                             continue;
@@ -231,14 +252,15 @@ namespace CheckersBrawl.Tests
                         positive = now;
                         break;
                     }
-                    if (positive != null || (battle.IsMatchOver && current == null)) break;
+                    if (positive != null || (fixture && completed.Count >= maxBlue) ||
+                        (battle.IsMatchOver && current == null)) break;
                     if (turns.CurrentTeam == red && !red.IsTurnComplete && !battle.IsAnythingActive() &&
                         input.State != InteractionState.Executing)
                     {
                         var actor = red.FirstAlive();
                         if (actor != null && (input.SelectedCharacter == actor || input.SelectUnit(actor)))
                         {
-                            if (redThrows == 0 && !askedToFire && BattleApi.SelectWeapon((int)WeaponId.Cannonball))
+                            if (!fixture && redThrows == 0 && !askedToFire && BattleApi.SelectWeapon((int)WeaponId.Cannonball))
                             {
                                 askedToFire = true;
                                 input.ReviewPointAimWorldTarget = blue.FirstAlive().transform.position;
@@ -247,12 +269,14 @@ namespace CheckersBrawl.Tests
                                 BattleApi.ConfirmOperation();
                                 input.ReviewPointAimWorldTarget = null;
                             }
-                            else if (redThrows > 0) BattleApi.EndGo();
+                            else if (fixture || redThrows > 0) BattleApi.EndGo();
                         }
                     }
                     yield return null;
                 }
-                Assert.That(redThrows, Is.EqualTo(1), "用真正的首发打开自然对局，不通过提前扣血布置目标");
+                Assert.That(redThrows, Is.EqualTo(fixture ? 0 : 1),
+                    fixture ? "定局夹具只按正常入口过手，之后不改变血量。"
+                            : "用真正的首发打开自然对局，不通过提前扣血布置目标");
                 Assert.That(positive, Is.Not.Null,
                     $"没有得到真实替代动作证据。蓝方已完成 {completed.Count} 队回；" +
                     $"实际保留擦炮 {observedFallback} 次；history={completed.Count(x => x.History.HasValue)}。" +
@@ -272,6 +296,135 @@ namespace CheckersBrawl.Tests
                 EventBus.Unsubscribe(BattleEvents.CrewDied, OnExit);
                 PendingLevel.ClearPending();
             }
+        }
+
+
+        // Explicit fixture, not an R98 replay. Observed pre-action data are kept as data
+        // (feet, HP and complete stock); unknown RNG state is never supplied to the game.
+        sealed class RecordedSeat
+        {
+            internal readonly int Id, Health;
+            internal readonly Vector3 Feet;
+            internal readonly WeaponId[] Stock;
+            internal RecordedSeat(int id, int health, float x, float y, float z, params WeaponId[] stock)
+            {
+                Id = id;
+                Health = health;
+                Feet = new Vector3(x, y, z);
+                Stock = stock;
+            }
+        }
+
+        static readonly RecordedSeat[] R98Seats =
+        {
+            new RecordedSeat(0, 30, 17.689f, 4.754f, 23.287f,
+                WeaponId.Anchor, WeaponId.Banana, WeaponId.Boulder, WeaponId.Seagull),
+            new RecordedSeat(1, 81, 38.307f, 3.004f, 48.184f, WeaponId.Boulder),
+            new RecordedSeat(3, 100, 11f, 5.504f, 42.4f,
+                WeaponId.TidalWave, WeaponId.Dynamite, WeaponId.RumBottle),
+            new RecordedSeat(4, 70, 50.877f, 2.504f, 11.726f,
+                WeaponId.WoodenCrate, WeaponId.CherryBomb, WeaponId.Mine),
+            new RecordedSeat(5, 100, 29.7f, 3.504f, 52.7f,
+                WeaponId.WoodenCrate, WeaponId.CherryBomb, WeaponId.Mine),
+            // Duplicate packages are real: the two pickups on team turns 10 and 14 remain
+            // in receipt order. The intermediate Dynamite was actually spent on turn 10.
+            new RecordedSeat(7, 100, 52.54f, 1.503f, 27.248f,
+                WeaponId.GunpowderBarrel, WeaponId.ParachuteBomb, WeaponId.VoodooDoll, WeaponId.GunpowderBarrel,
+                WeaponId.TidalWave, WeaponId.Seagull, WeaponId.Anchor, WeaponId.TidalWave),
+        };
+
+        static IEnumerator RestoreR98Snapshot(BattleController battle, TurnManager turns, BattleTeam red, BattleTeam blue)
+        {
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            var stock = typeof(CrewBase).GetField("_inventory", Private);
+            var hp = typeof(CrewBase).GetField("_health", Private);
+            var alive = typeof(CrewBase).GetField("_alive", Private);
+            var drops = typeof(BattleSupply).GetField("_dropCount", Private);
+            var nextDrop = typeof(BattleSupply).GetField("_nextDropTurn", Private);
+            var startDescent = typeof(BattleSupply).GetMethod("StartDescent", Private);
+            var ferry = Object.FindObjectOfType<FlywheelFerry>();
+            Assert.That(new object[] { stock, hp, alive, drops, nextDrop, startDescent, ferry, battle.Supplies },
+                Has.All.Not.Null);
+            Assert.That(turns.CurrentTeam, Is.SameAs(red));
+            Assert.That(red.TotalTurnsTaken, Is.EqualTo(1));
+            Assert.That(blue.TotalTurnsTaken, Is.Zero);
+            Assert.That(battle.Supplies.Busy, Is.False);
+
+            // Advance through real turn transitions before restoring the board. This advances the
+            // travelling ferry and belt schedule exactly through eight completed blue turns. No AI
+            // action or fabricated event counts toward the witness, which subscribes after this step.
+            blue.AiControlled = false;
+            try
+            {
+                for (int i = 0; i < 16; i++)
+                    turns.RequestEndTurn();
+                Assert.That(turns.CurrentTeam, Is.SameAs(red));
+                Assert.That(red.TotalTurnsTaken, Is.EqualTo(9));
+                Assert.That(blue.TotalTurnsTaken, Is.EqualTo(8));
+                Assert.That(ferry.StopIndex, Is.EqualTo(3));
+                Assert.That(ferry.Visible && !ferry.IsFlying, Is.True, "R98 T18 前渡台已在末站等候。");
+
+                foreach (var piece in battle.AllCrews)
+                {
+                    var saved = R98Seats.FirstOrDefault(s => s.Id == piece.CrewId);
+                    if (saved == null)
+                    {
+                        Assert.That(piece.CrewId, Is.EqualTo(2).Or.EqualTo(6));
+                        // Restore the already absent chessmen, without killing them in-game or claiming any damage.
+                        alive.SetValue(piece, false);
+                        piece.gameObject.SetActive(false);
+                        continue;
+                    }
+
+                    // LocalDuelTrace.Position is foot, not transform root. Use the *instantiated* crew
+                    // collider dimensions; Unity mesh/frame scales need not match assumptions in the TSV.
+                    Vector3 pivot = saved.Feet + Vector3.up * piece.WorldHalfExtents.y - piece.ColliderCenterOffset;
+                    piece.transform.position = pivot;
+                    if (piece.Body != null) piece.Body.position = pivot;
+                    Assert.That(saved.Health, Is.InRange(1, piece.MaxHealth));
+                    hp.SetValue(piece, saved.Health); // Initial fixture data, before subscribing to any live outcome.
+                    var stacks = new List<WeaponStack> { new WeaponStack(WeaponId.Cannonball, 10),
+                        new WeaponStack(WeaponId.PiecesOfEight, 1) };
+                    stacks.AddRange(saved.Stock.Select(id => new WeaponStack(id, 1)));
+                    var restoredBag = new WeaponInventory(stacks);
+                    stock.SetValue(piece, restoredBag);
+                    Assert.That(restoredBag.ToWeaponIdList(), Is.EqualTo(stacks.Select(w => w.id)));
+                    Assert.That(restoredBag.CountUses(WeaponId.Cannonball), Is.EqualTo(int.MaxValue));
+                    Assert.That(restoredBag.CountUses(WeaponId.PiecesOfEight), Is.EqualTo(8));
+                }
+                Physics.SyncTransforms();
+                // Third real sealed crate, already landed in the R98 T18 snapshot. Restore its recorded
+                // support and generation/cadence through normal descent and touch logic, not a reward grant.
+                Vector3 observedCrate = new Vector3(52.139f, 2.509f, 19.459f);
+                Assert.That(battle.PhysicsWorld.TerrainCollision.SampleTopY(
+                    observedCrate.x, observedCrate.z, observedCrate.y + .35f, out float floor), Is.True);
+                Assert.That(Mathf.Abs(floor - observedCrate.y), Is.LessThan(.05f), "未恢复 R98 箱所处的真实甲板。");
+                drops.SetValue(battle.Supplies, 2);
+                nextDrop.SetValue(battle.Supplies, 18); // Third drop began during T14; normal replay may drop again only when due.
+                const int thirdDropPlacementSeed = 17 + 2 * 97 + (14 - 1) * 11;
+                startDescent.Invoke(battle.Supplies,
+                    new object[] { new Vector3(observedCrate.x, floor, observedCrate.z), thirdDropPlacementSeed });
+
+                for (int i = 0; i < 100 && (!battle.Supplies.Resting || battle.IsAnythingActive()); i++)
+                    yield return new WaitForFixedUpdate();
+                Assert.That(battle.IsAnythingActive(), Is.False);
+                Assert.That(battle.Supplies.Resting, Is.True);
+                Assert.That(battle.Supplies.Busy, Is.False, "箱必须尚未领取，不得为了锁分支替换或抽取内容。");
+                Assert.That(Vector3.Distance(battle.Supplies.Floor, observedCrate), Is.LessThan(.08f));
+                Assert.That(battle.AllCrews.Count(c => c.Alive), Is.EqualTo(R98Seats.Length));
+                foreach (var saved in R98Seats)
+                {
+                    var piece = battle.AllCrews.First(c => c.CrewId == saved.Id);
+                    Vector3 feet = piece.PhysicsCenter - Vector3.up * piece.WorldHalfExtents.y;
+                    Assert.That(piece.IsGrounded, Is.True, $"R98 #{saved.Id} 未真实站稳。");
+                    Assert.That(Vector3.Distance(feet, saved.Feet), Is.LessThan(.08f), $"R98 #{saved.Id} 脚底未对齐。");
+                    Assert.That(piece.Health, Is.EqualTo(saved.Health));
+                    Assert.That(ferry.Aboard(piece), Is.False, "不能把静态截图中的棋错误放成渡台乘客。");
+                }
+                Debug.Log($"[FlywheelRepeatLive] R98 fixture ready turns={red.TotalTurnsTaken}/{blue.TotalTurnsTaken} " +
+                    $"ferry={ferry.StopIndex} sealedCrate={battle.Supplies.Floor:F3}; prizes use the actual (unobserved) free-battle RNG");
+            }
+            finally { blue.AiControlled = true; }
         }
 
         static void CompareAtRealDecision(BattleController battle, BattleTeam blue, BattleTeam red, Turn turn)
