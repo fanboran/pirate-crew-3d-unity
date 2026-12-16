@@ -84,7 +84,6 @@ namespace CheckersBrawl.Tests
             {
                 HeadlessFrustumNoise.Suppress();
                 ArtReviewCaptureOverride.LevelNumber = 0;
-                Time.timeScale = speed;
                 Random.InitState(seed);
                 var load = SceneManager.LoadSceneAsync(SceneNames.Battle, LoadSceneMode.Single);
                 Assert.NotNull(load);
@@ -100,6 +99,9 @@ namespace CheckersBrawl.Tests
                 Assert.Greater(battle.GetTeam(0).Characters.Count, 0);
                 Assert.Greater(battle.GetTeam(1).Characters.Count, 0);
 
+                // 战斗 HUD 在场景切换边界恢复暂停状态，会覆盖加载前设置的倍速。
+                // 只在开局后设置一次，不能在后续帧偷偷解除停顿、暂停或逻辑卡死。
+                Time.timeScale = speed;
                 float startGame = Time.fixedTime;
                 float startReal = Time.realtimeSinceStartup;
                 string failure = null;
