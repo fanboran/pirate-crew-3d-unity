@@ -10,7 +10,7 @@ namespace CheckersBrawl.Battle
         FieldWeaponAction _fieldAction;
 
         /// <summary>Only active effects, not an aiming reticle, hold the turn and delayed settlement.</summary>
-        public bool IsFieldWeaponActive => _fieldAction != null;
+        public bool IsFieldWeaponActive => _fieldAction != null || _dollAction != null;
 
         public bool TryPreviewFieldWeapon(CrewBase crew, WeaponId id, Vector3 pointer, out FieldWeaponPlan plan)
         {
@@ -25,7 +25,7 @@ namespace CheckersBrawl.Battle
             aim = default;
             score = 0f;
             if (crew == null || !crew.Alive || !crew.IsGrounded || !crew.CurrentAction.CanShoot ||
-                !FieldWeaponRules.Handles(id) || crew.Inventory?.Contains(id) != true) return false;
+                (id != WeaponId.Anchor && id != WeaponId.TidalWave) || crew.Inventory?.Contains(id) != true) return false;
 
             var world = PhysicsWorld;
             for (int i = 0; i < _allCrews.Count; i++)
@@ -62,7 +62,7 @@ namespace CheckersBrawl.Battle
         public bool TryUseFieldWeapon(CrewBase owner, WeaponId id, Vector3 target)
         {
             BattleTeam team = CurrentTeam;
-            if (_fieldAction != null || team == null || team.SelectedCharacter != owner || owner == null ||
+            if (IsFieldWeaponActive || team == null || team.SelectedCharacter != owner || owner == null ||
                 !owner.Alive || !owner.IsGrounded || !owner.CurrentAction.CanShoot ||
                 BattlePause.IsPaused || IsMatchOver || Supplies?.Busy == true ||
                 !TryPreviewFieldWeapon(owner, id, target, out var plan) || !owner.Inventory.EquipFirst(id))
@@ -82,6 +82,11 @@ namespace CheckersBrawl.Battle
 
         void StepFieldWeapon(float seconds)
         {
+            if (_dollAction != null && _dollAction.Step(seconds))
+            {
+                _dollAction.Dispose();
+                _dollAction = null;
+            }
             if (_fieldAction == null || !_fieldAction.Step(seconds)) return;
             _fieldAction.Dispose();
             _fieldAction = null;
@@ -91,6 +96,8 @@ namespace CheckersBrawl.Battle
         {
             _fieldAction?.Dispose();
             _fieldAction = null;
+            _dollAction?.Dispose();
+            _dollAction = null;
         }
 
         sealed class FieldWeaponAction
