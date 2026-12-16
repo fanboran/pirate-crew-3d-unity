@@ -57,6 +57,8 @@ namespace CheckersBrawl.Tests
                 var viewport = SharedViewport(canvas, frame, map);
                 var jump = FindButton(panel, "ThrowSelfButton");
                 var end = FindButton(panel, "EndGoButton");
+                var center = FindButton(frame, "CenterButton");
+                var overview = FindButton(frame, "OverviewButton");
                 var ids = ((WeaponId[])Enum.GetValues(typeof(WeaponId))).Where(WeaponAvailability.IsPlayable).ToArray();
                 CollectionAssert.IsSubsetOf(new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate,
                     WeaponId.GunpowderBarrel }, red.SelectMany(c => ids.Where(c.Inventory.Contains)).Distinct().ToArray(),
@@ -71,6 +73,10 @@ namespace CheckersBrawl.Tests
                     var initial = ids.Where(id => pawn.Inventory.CountUses(id) > 0).ToArray();
                     Assert.That(initial.Length, Is.GreaterThanOrEqualTo(2));
                     CollectionAssert.AreEqual(initial, VisibleCells(panel), "开局物品和可见按钮不一致");
+                    Assert.That(panel.GetComponentsInChildren<PawnPortraitAnimator>(false), Is.Empty,
+                        "左下不能回流旧头像");
+                    Assert.That(panel.rect.width, Is.LessThanOrEqualTo(Mathf.Max(149f, 76f + initial.Length * 31f)),
+                        "稀疏真实库存不应拖出无内容长条");
                     foreach (var id in initial) CheckStock(panel, canvas, pawn, id);
                 }
 
@@ -98,6 +104,8 @@ namespace CheckersBrawl.Tests
                     yield return FitViewport(viewport, canvas, 1280, 720, scale);
                     Assert.That(map.Find("Plate").gameObject.activeInHierarchy, Is.True);
                     AssertSeparated((RectTransform)map.Find("Plate"), panel, viewport);
+                    CheckSquare(center, canvas);
+                    CheckSquare(overview, canvas);
                     Hit(jump, canvas);
                     Hit(end, canvas);
                 }
@@ -134,6 +142,9 @@ namespace CheckersBrawl.Tests
                         Click(Cell(panel, id), canvas);
                         AssertOperation(input, actor, id);
                         yield return Until(() => Ready(operation), "操作窗真正展开");
+                        Assert.That(operation.localScale, Is.EqualTo(Vector3.one), "改档必须按原生像素落点排版");
+                        Assert.That(operation.GetComponentsInChildren<PawnPortraitAnimator>(false), Is.Empty,
+                            "瞄准窗也不重绘头像");
                         CheckInside((RectTransform)cancel.transform, frame, "撤回钮必须完整留在 640×480");
                         CheckInside((RectTransform)confirm.transform, frame, "确认钮必须完整留在 640×480");
                         Click(cancel, canvas);
@@ -281,6 +292,13 @@ namespace CheckersBrawl.Tests
             Assert.That(bounds.size.x, Is.GreaterThan(0f).And.LessThanOrEqualTo(ammo.rectTransform.rect.width + 1f),
                 "余量字形须生成并完整放下：" + id);
             CheckInside(ammo.rectTransform, (RectTransform)slot.transform, "余量位置不能溢出道具格：" + id);
+        }
+
+        static void CheckSquare(Button button, Canvas canvas)
+        {
+            var r = (RectTransform)button.transform;
+            Assert.That(r.rect.width, Is.EqualTo(r.rect.height), "右下相机钮应是原生方格：" + button.name);
+            Hit(button, canvas);
         }
 
         static void CheckInside(RectTransform rect, RectTransform frame, string what)

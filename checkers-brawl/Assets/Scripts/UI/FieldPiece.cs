@@ -7,28 +7,18 @@ using static CheckersBrawl.UI.FormationPiece;
 namespace CheckersBrawl.UI
 {
     /// <summary>
-    /// 顶栏用有轮廓的灰度简影；指令窗用编成页的棋子投影。这里不再给棋子虚构一张人脸。
-    /// 队色留给真实血量和行动方；金色只标记本局需要保护或夺取的棋子。
+    /// 顶栏保留席位与状态；图格中心有意留空，金色只标记本局需要保护或夺取的棋。
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class FieldPiece : MaskableGraphic, IPointerEnterHandler, IPointerExitHandler
     {
-        bool _portrait, _alive, _selected, _crowned, _hover;
-        int _team;
+        bool _alive, _selected, _crowned, _hover;
+
 
         protected override void Awake()
         {
             useLegacyMeshGeneration = false;
             base.Awake();
-        }
-
-        public void ShowPortrait(int team)
-        {
-            if (_portrait && _team == team) return;
-            _portrait = true;
-            _team = team;
-            raycastTarget = false;
-            SetVerticesDirty();
         }
 
         public void ShowSlot(bool alive, bool selected, bool crowned)
@@ -47,14 +37,6 @@ namespace CheckersBrawl.UI
         {
             vh.Clear();
             Rect rect = rectTransform.rect;
-            if (_portrait)
-            {
-                float scale = Mathf.Min(rect.width, rect.height) / 36f;
-                DrawPawn(vh, -Mathf.Round(4f * scale), scale, UiSkin.TeamFill(_team),
-                    new Color32(233, 180, 111, 255), PixelSkin.Ink);
-                return;
-            }
-
             float left = Mathf.Round(rect.xMin), bottom = Mathf.Round(rect.yMin);
             float width = Mathf.Round(rect.width), height = Mathf.Round(rect.height);
             Color32 ink = new Color32(16, 17, 21, 255);
@@ -69,28 +51,7 @@ namespace CheckersBrawl.UI
             Box(vh, left + 3, bottom + 3, width - 6, 7, ink);
             Box(vh, left + 4, bottom + 4, width - 8, 5, new Color32(29, 32, 38, 255));
 
-            // 简影不随矩形非整数拉伸。可见的两个轮廓是圆柱和球，阵亡时留下空位。
-            if (!_alive) return;
-            int x = Mathf.RoundToInt(rect.center.x);
-            int y = Mathf.RoundToInt(bottom + (height + 10) * 0.5f);
-            int r = height >= 39 && width >= 28 ? 5 : 4;
-            Color32 fill = highlighted ? new Color32(212, 217, 221, 255) : new Color32(111, 117, 126, 255);
-            Color32 light = highlighted ? new Color32(245, 247, 250, 255) : new Color32(148, 155, 162, 255);
-            Color32 dark = highlighted ? new Color32(149, 156, 165, 255) : new Color32(81, 86, 95, 255);
-            Box(vh, x - r, y - r * 2, 2 * r, r * 3, ink);
-            Box(vh, x - r - 1, y - r * 2 + 1, 2 * r + 2, 3 * r - 2, ink);
-            Box(vh, x - r, y - r * 2 + 1, 2 * r, 3 * r - 2, fill);
-            Box(vh, x - r, y - r * 2 + 2, 1, r * 3 - 4, light);
-            Box(vh, x + r - 2, y - r * 2 + 1, 2, r * 3 - 3, dark);
-            int cy = y + r;
-            for (int i = -r; i < r; i++)
-            {
-                int span = Mathf.RoundToInt(Mathf.Sqrt(r * r - (i + .5f) * (i + .5f)));
-                Box(vh, x - span, cy + i, span * 2, 1, ink);
-                if (i > -r && i < r - 1)
-                    Box(vh, x - span + 1, cy + i, span * 2 - 2, 1, i > r - 3 ? light : i < 1 - r / 2 ? dark : fill);
-            }
-            if (!_crowned) return;
+            if (!_alive || !_crowned) return;
             var gold = new Color32(255, 209, 91, 255);
             float cx = left + width - 12, by = bottom + height - 9;
             Box(vh, cx, by, 9, 3, gold);

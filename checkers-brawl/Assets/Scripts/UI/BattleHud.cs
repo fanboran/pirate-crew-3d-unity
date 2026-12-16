@@ -758,8 +758,6 @@ namespace CheckersBrawl.UI
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selection.Unit.TeamIndex));
             }
 
-            if (_orderPawn != null) _orderPawn.ShowPortrait(selection.Unit.TeamIndex);
-
             RefreshUnitHpBar(selection.Unit);
             RefreshDice();
 
@@ -900,8 +898,6 @@ namespace CheckersBrawl.UI
             }
             else
                 operationPanelRoot.SetActive(true);
-
-            if (_aimPawn != null) _aimPawn.ShowPortrait(BattleApi.Selection.Unit.TeamIndex);
 
             _lastReadoutStatus = int.MinValue;
             RefreshOperationHeader();
