@@ -135,6 +135,7 @@ namespace CheckersBrawl.Tests
                 var broken = Object.FindObjectOfType<BattleController>();
                 Assert.That(broken, Is.Not.Null);
                 Assert.That(broken.SpawnFailed, Is.True);
+                Assert.That(GameObject.Find("FieldSetupFailed"), Is.Not.Null, "装配失败时必须有可见的返回说明");
                 Assert.That(broken.IsMatchOver, Is.False, "空世界不是真的败局");
                 Assert.That(reason, Does.Contain("关卡 7").And.Contain("碰撞面"));
                 var director = Object.FindObjectOfType<AmbientDirector>();

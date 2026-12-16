@@ -242,6 +242,7 @@ namespace CheckersBrawl.UI
             BattleUiBridge.CloseDialogRequested += CloseConfirmDialog;
             BattleUiBridge.BackConfirmRequested += ShowBackConfirm;
 
+            EventBus.Subscribe(BattleEvents.SetupFailed, OnSetupFailed);
             EventBus.Subscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Subscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
@@ -266,6 +267,7 @@ namespace CheckersBrawl.UI
             BattleUiBridge.CloseDialogRequested -= CloseConfirmDialog;
             BattleUiBridge.BackConfirmRequested -= ShowBackConfirm;
 
+            EventBus.Unsubscribe(BattleEvents.SetupFailed, OnSetupFailed);
             EventBus.Unsubscribe(BattleEvents.BattleStarted, OnBattleStarted);
             EventBus.Unsubscribe(BattleEvents.TurnStarted, OnTurnStarted);
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
@@ -278,8 +280,22 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
         }
 
+        void OnSetupFailed(string reason)
+        {
+            // 错误细节在 BattleSetup 记录。玩家只需要知道没有开局、怎么离开。
+            if (_canvasRect == null || _canvasRect.Find("FieldSetupFailed") != null) return;
+            var root = RuntimeUiBuilder.CreateRect("FieldSetupFailed", _canvasRect);
+            RuntimeUiBuilder.Stretch(root);
+            root.gameObject.AddComponent<Image>().color = new Color32(17, 19, 27, 219);
+            var notice = UiScreenBuilder.CreateTextExact("Message", root,
+                "战场未能载入\n正在返回…  Esc 返回", UiSkin.Font.Body, TMPro.TextAlignmentOptions.Center,
+                PixelSkin.PaperWhite, UiScreenBuilder.BodyFont);
+            RuntimeUiBuilder.Stretch(notice.rectTransform);
+        }
+
         void Update()
         {
+            if (BattleApi.SetupFailed) return;
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();

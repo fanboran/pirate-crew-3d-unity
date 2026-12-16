@@ -291,6 +291,8 @@ namespace CheckersBrawl.UI
 
         void Update()
         {
+            // 正式开局明确失败时没有棋子，等场景返回，不再重复报一个不相干的接线错误。
+            if (BattleApi.SetupFailed) return;
             if (!_built)
             {
                 // 万一时序变化（例如单位在延迟一帧后生成），限频重试：60 帧一次，

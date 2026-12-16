@@ -271,6 +271,12 @@ namespace CheckersBrawl.Battle
 
         public bool HandleEscape()
         {
+            // 故障返回不能依赖可能尚未装配的镜头、对局结束标志或不存在的结算窗。
+            if (battle != null && battle.SpawnFailed)
+            {
+                SceneLoader.Instance?.TryLeaveFailedBattle();
+                return true;
+            }
             if (battle == null || battleCamera == null)
                 return false;
 
