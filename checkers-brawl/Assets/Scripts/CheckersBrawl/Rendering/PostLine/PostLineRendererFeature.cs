@@ -506,4 +506,19 @@ namespace CheckersBrawl.Rendering.PostLine
             }
         }
     }
+
+    // Wrapper sits outside the renderer feature type so gameplay does not acquire a URP assembly dependency.
+    public static class PostLineProbeCamera
+    {
+        /// <summary>给隔离发行探针复用的一次 URP 相机请求，不运行相机栈。</summary>
+        public static System.Action CreateSingleCameraProbeRequest(Camera camera, RenderTexture target)
+        {
+            if (!Application.isBatchMode || camera == null || target == null) return null;
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+            return RenderPipeline.SupportsRenderRequest(camera, request)
+                ? () => RenderPipeline.SubmitRenderRequest(camera, request)
+                : null;
+        }
+    }
+
 }

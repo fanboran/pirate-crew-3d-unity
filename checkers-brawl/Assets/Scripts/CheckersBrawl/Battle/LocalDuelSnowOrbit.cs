@@ -13,13 +13,14 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace CheckersBrawl.Battle
 {
-    /// <summary>发行包隔离探针：观察自然 PlayerLoop 的提交，不自行渲染、不改渲染器或画质。</summary>
+    /// <summary>发行包隔离探针：观察自然提交；显式离屏模式用同一个生产主相机单次提交。</summary>
     [DefaultExecutionOrder(-1000)]
     internal sealed class LocalDuelSnowOrbit : MonoBehaviour
     {
         const float HeavyYaw = 54f;
         const float DegreesPerSecond = 75f;
         const int MinHold = 24, MinMatched = 8;
+        const int ProbeWidth = 1280, ProbeHeight = 720;
         static readonly FieldInfo IntentField = typeof(BattleInteractionController)
             .GetField("_intent", BindingFlags.NonPublic | BindingFlags.Instance);
         static readonly object IdleIntent = default(BattleIntentFrame);
@@ -27,7 +28,17 @@ namespace CheckersBrawl.Battle
         BattleInteractionController _input;
         Camera _main;
         bool _drag;
+        bool _offscreen;
         int _phase;
+        int _requests;
+        volatile string _offscreenFailure;
+        bool _requestInFlight, _firstVerified, _firstReadbackPending;
+        int _proofBegins, _proofEnds, _proofPostLine;
+        AsyncGPUReadbackRequest _firstReadback;
+        double _firstReadbackDeadline;
+        RenderTexture _offscreenTarget;
+        Action _request;
+        int _lastRequestFrame = -1;
         RenderFrame _pending;
         readonly List<RenderFrame> _frames = new List<RenderFrame>(1024);
 
@@ -49,6 +60,7 @@ namespace CheckersBrawl.Battle
             if (!Requested(battle)) yield break;
             var probe = battle.gameObject.AddComponent<LocalDuelSnowOrbit>();
             probe._input = input;
+            probe._offscreen = CommandLineOptions.Has(ToolFlags.DuelOrbitOffscreen);
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || input == null || IntentField == null)
             {
                 probe.Write(folder, "no-graphics-device-or-input");
@@ -78,11 +90,30 @@ namespace CheckersBrawl.Battle
                 yield break;
             }
 
-            // Manual takeover happens before both holds: don't compare the special opening framing to manual orbit.
-            probe._drag = true;
-            yield return new WaitForSecondsRealtime(.4f);
-            probe._drag = false;
-            yield return new WaitForSecondsRealtime(.75f);
+            bool wasMainEnabled = probe._main.enabled;
+            RenderTexture priorTarget = probe._main.targetTexture;
+            var endOfUpdate = default(OffscreenSubmitLoop);
+            if (probe._offscreen)
+            {
+                // A fatal native device reset can kill managed cleanup; leave failure before touching the GPU.
+                string preflightError = WritePreflight(folder);
+                if (preflightError != null)
+                {
+                    probe.Write(folder, preflightError);
+                    Destroy(probe);
+                    completion(false);
+                    yield break;
+                }
+                probe._offscreenFailure = probe.PrepareOffscreen(out endOfUpdate);
+                if (probe._offscreenFailure != null)
+                {
+                    probe.DisposeTarget(priorTarget, wasMainEnabled, endOfUpdate);
+                    probe.Write(folder, probe._offscreenFailure);
+                    Destroy(probe);
+                    completion(false);
+                    yield break;
+                }
+            }
 
             using var calls = OpenCounter("Draw Calls Count");
             using var triangles = OpenCounter("Triangles Count");
@@ -91,27 +122,46 @@ namespace CheckersBrawl.Battle
             RenderPipelineManager.beginCameraRendering += Begin;
             RenderPipelineManager.endCameraRendering += End;
             PostLineRendererFeature.ProbePostLineSubmission += probe.OnPostLine;
+            if (probe._offscreen) Application.logMessageReceivedThreaded += probe.OnGraphicsLog;
             bool reached = false;
             try
             {
-                probe._phase = 1;
-                yield return new WaitForSecondsRealtime(2f);
-                probe._phase = 0;
-                probe._drag = true;
-                double reachEnd = Time.realtimeSinceStartupAsDouble + 9d;
-                while (Mathf.Abs(Mathf.DeltaAngle(Yaw(probe._main), HeavyYaw)) > 8f &&
-                       Time.realtimeSinceStartupAsDouble < reachEnd)
-                    yield return null;
-                reached = Mathf.Abs(Mathf.DeltaAngle(Yaw(probe._main), HeavyYaw)) <= 8f;
-                probe._drag = false;
-                yield return new WaitForSecondsRealtime(.75f);
-                if (reached)
+                if (probe._offscreen)
                 {
-                    probe._phase = 2;
-                    yield return new WaitForSecondsRealtime(2f);
-                    probe._phase = 3;
+                    double proofEnd = Time.realtimeSinceStartupAsDouble + 4d;
+                    while (!probe._firstVerified && probe._offscreenFailure == null &&
+                           Time.realtimeSinceStartupAsDouble < proofEnd)
+                        yield return null;
+                    if (!probe._firstVerified && probe._offscreenFailure == null)
+                        probe._offscreenFailure = "first-offscreen-frame-not-verified";
+                }
+
+                if (probe._offscreenFailure == null)
+                {
+                    // Manual takeover is applied before both stills through the same production camera input.
                     probe._drag = true;
-                    yield return new WaitForSecondsRealtime(7f);
+                    yield return new WaitForSecondsRealtime(.4f);
+                    probe._drag = false;
+                    yield return new WaitForSecondsRealtime(probe._offscreen ? 1.25f : .75f);
+                    probe._phase = 1;
+                    yield return probe.WaitWindow(probe._offscreen ? 3.25f : 2f);
+                    probe._phase = 0;
+                    probe._drag = true;
+                    double reachEnd = Time.realtimeSinceStartupAsDouble + 9d;
+                    while (probe._offscreenFailure == null && Mathf.Abs(Mathf.DeltaAngle(Yaw(probe._main), HeavyYaw)) > 8f &&
+                           Time.realtimeSinceStartupAsDouble < reachEnd)
+                        yield return null;
+                    reached = Mathf.Abs(Mathf.DeltaAngle(Yaw(probe._main), HeavyYaw)) <= 8f;
+                    probe._drag = false;
+                    if (reached && probe._offscreenFailure == null)
+                    {
+                        yield return new WaitForSecondsRealtime(.75f);
+                        probe._phase = 2;
+                        yield return probe.WaitWindow(probe._offscreen ? 3.25f : 2f);
+                        probe._phase = 3;
+                        probe._drag = true;
+                        yield return probe.WaitWindow(probe._offscreen ? 12f : 7f);
+                    }
                 }
             }
             finally
@@ -122,11 +172,182 @@ namespace CheckersBrawl.Battle
                 RenderPipelineManager.beginCameraRendering -= Begin;
                 RenderPipelineManager.endCameraRendering -= End;
                 PostLineRendererFeature.ProbePostLineSubmission -= probe.OnPostLine;
+                if (probe._offscreen)
+                {
+                    Application.logMessageReceivedThreaded -= probe.OnGraphicsLog;
+                    probe.DisposeTarget(priorTarget, wasMainEnabled, endOfUpdate);
+                }
             }
 
-            bool valid = probe.Write(folder, reached ? null : "native-drag-did-not-reach-heavy-yaw");
+            bool valid = probe.Write(folder, probe._offscreenFailure ??
+                (reached ? null : "native-drag-did-not-reach-heavy-yaw"));
             Destroy(probe);
             completion(valid);
+        }
+
+        string PrepareOffscreen(out OffscreenSubmitLoop loop)
+        {
+            loop = null;
+            if (!SystemInfo.supportsAsyncGPUReadback) return "first-offscreen-readback-unsupported";
+            try
+            {
+                _offscreenTarget = new RenderTexture(ProbeWidth, ProbeHeight, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "LocalDuelSnowOrbit_Probe1280x720", useMipMap = false, antiAliasing = 1
+                };
+                if (!_offscreenTarget.Create()) return "offscreen-target-create-failed";
+                _request = PostLineProbeCamera.CreateSingleCameraProbeRequest(_main, _offscreenTarget);
+                if (_request == null) return "offscreen-request-unsupported";
+                // Keep the pixel rig's real target-size input fixed before LateUpdate, not only inside SRP.
+                _main.targetTexture = _offscreenTarget;
+                _main.enabled = false;
+                loop = gameObject.AddComponent<OffscreenSubmitLoop>();
+                loop.Owner = this;
+                return null;
+            }
+            catch (Exception e)
+            {
+                return "offscreen-setup-error:" + e.GetType().Name;
+            }
+        }
+
+        void DisposeTarget(RenderTexture priorTarget, bool wasMainEnabled, OffscreenSubmitLoop loop)
+        {
+            if (loop != null)
+            {
+                loop.enabled = false;
+                Destroy(loop);
+            }
+            _request = null;
+            if (_main != null)
+            {
+                _main.targetTexture = priorTarget;
+                _main.enabled = wasMainEnabled;
+            }
+            if (_offscreenTarget != null)
+            {
+                // On a device-loss timeout, do not explicitly free a target with a pending request.
+                // The probe exits immediately and Player teardown owns that resource.
+                if (!_firstReadbackPending && _offscreenFailure == null)
+                {
+                    _offscreenTarget.Release();
+                    Destroy(_offscreenTarget);
+                }
+                _offscreenTarget = null;
+            }
+        }
+
+        // Launched only under the opt-in after the regular menu reaches Battle. The input component runs before
+        // the camera rig; this separate component runs after production camera and weather LateUpdates.
+        [DefaultExecutionOrder(10000)]
+        sealed class OffscreenSubmitLoop : MonoBehaviour
+        {
+            internal LocalDuelSnowOrbit Owner;
+            void LateUpdate()
+            {
+                if (Owner != null) Owner.SubmitOffscreen();
+            }
+        }
+
+        void SubmitOffscreen()
+        {
+            if (_request == null || _offscreenFailure != null || _lastRequestFrame == Time.frameCount) return;
+            if (_main == null || _main.enabled || _main.targetTexture != _offscreenTarget ||
+                _offscreenTarget == null || !_offscreenTarget.IsCreated())
+            {
+                _offscreenFailure = "offscreen-camera-ownership-or-target-lost";
+                return;
+            }
+
+            if (_firstReadbackPending)
+            {
+                try
+                {
+                    if (!_firstReadback.done)
+                    {
+                        if (Time.realtimeSinceStartupAsDouble >= _firstReadbackDeadline)
+                            _offscreenFailure = "first-offscreen-readback-timed-out";
+                        return;
+                    }
+                    _firstReadbackPending = false;
+                    if (_firstReadback.hasError || !HasNonUniformPixels(_firstReadback))
+                    {
+                        _offscreenFailure = "first-offscreen-target-blank-or-readback-error";
+                        return;
+                    }
+                    _firstVerified = true;
+                }
+                catch (Exception e) { _offscreenFailure = "first-offscreen-readback-error:" + e.GetType().Name; }
+                return;
+            }
+
+            _lastRequestFrame = Time.frameCount;
+            _requests++;
+            _proofBegins = _proofEnds = _proofPostLine = 0;
+            try
+            {
+                _requestInFlight = true;
+                _request();
+                if (_proofBegins != 1 || _proofEnds != 1 || _proofPostLine != 1 || !_offscreenTarget.IsCreated())
+                {
+                    _offscreenFailure = $"offscreen-request-events-invalid:{_proofBegins}/{_proofEnds}/{_proofPostLine}";
+                    return;
+                }
+                if (_offscreenFailure != null) return;
+                if (!_firstVerified)
+                {
+                    // Validate actual GPU output once, before timed samples, without exporting a screenshot.
+                    _firstReadback = AsyncGPUReadback.Request(_offscreenTarget, 0);
+                    _firstReadbackPending = true;
+                    _firstReadbackDeadline = Time.realtimeSinceStartupAsDouble + 2.5d;
+                }
+            }
+            catch (Exception e) { _offscreenFailure = "offscreen-request-error:" + e.GetType().Name; }
+            finally { _requestInFlight = false; }
+        }
+
+        static bool HasNonUniformPixels(AsyncGPUReadbackRequest readback)
+        {
+            var data = readback.GetData<Color32>();
+            if (data.Length != ProbeWidth * ProbeHeight) return false;
+            Color32 first = data[(ProbeHeight / 16) * ProbeWidth + ProbeWidth / 16];
+            for (int y = 1; y < 16; y += 2)
+                for (int x = 1; x < 16; x += 2)
+                {
+                    Color32 c = data[(y * ProbeHeight / 16) * ProbeWidth + x * ProbeWidth / 16];
+                    if (Mathf.Abs(c.r - first.r) > 4 || Mathf.Abs(c.g - first.g) > 4 || Mathf.Abs(c.b - first.b) > 4)
+                        return true;
+                }
+            return false;
+        }
+
+        void OnGraphicsLog(string line, string _, LogType type)
+        {
+            if (line == null || _offscreenFailure != null) return;
+            if (line.IndexOf("0x887a0005", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                line.IndexOf("0x887a0006", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                line.IndexOf("DXGI_ERROR_DEVICE_REMOVED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                line.IndexOf("DXGI_ERROR_DEVICE_HUNG", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                line.IndexOf("VK_ERROR_DEVICE_LOST", StringComparison.OrdinalIgnoreCase) >= 0)
+                _offscreenFailure = "graphics-device-removed-or-hung";
+        }
+
+        static string WritePreflight(string folder)
+        {
+            try
+            {
+                File.WriteAllText(Path.Combine(folder, "snow-orbit-summary.txt"),
+                    "valid=False; mode=offscreen-single-camera-1280x720; reason=interrupted-before-validated-offscreen-run");
+                return null;
+            }
+            catch (Exception e) { return "cannot-write-preflight:" + e.GetType().Name; }
+        }
+
+        IEnumerator WaitWindow(float seconds)
+        {
+            double end = Time.realtimeSinceStartupAsDouble + seconds;
+            while (_offscreenFailure == null && Time.realtimeSinceStartupAsDouble < end)
+                yield return null;
         }
 
         void LateUpdate()
@@ -138,6 +359,7 @@ namespace CheckersBrawl.Battle
 
         void OnBegin(Camera c, ProfilerRecorder calls, ProfilerRecorder triangles)
         {
+            if (_requestInFlight && c == _main) _proofBegins++;
             if (_phase == 0 || c == null) return;
             if (_pending.Id != Time.frameCount || _pending.Phase != _phase)
             {
@@ -169,6 +391,7 @@ namespace CheckersBrawl.Battle
 
         void OnEnd(Camera c)
         {
+            if (_requestInFlight && c == _main) _proofEnds++;
             if (_phase == 0 || _pending.Id != Time.frameCount || c == null) return;
             if (c == _main)
             {
@@ -181,6 +404,7 @@ namespace CheckersBrawl.Battle
 
         void OnPostLine(Camera c, bool submitted)
         {
+            if (_requestInFlight && c == _main && submitted) _proofPostLine++;
             if (c != _main || _phase == 0 || _pending.Id != Time.frameCount) return;
             if (submitted)
             {
@@ -265,13 +489,17 @@ namespace CheckersBrawl.Battle
             if (invalid == null && (complete[1] < MinHold || complete[2] < MinHold || complete[3] < 48 ||
                 matchedClean < MinMatched || heavyClean < MinHold / 2 || duplicate != 0 || !continuous))
                 invalid = "insufficient-single-main-submissions-or-matched-coverage";
+            if (invalid == null && _offscreen && (!_firstVerified || _requests <= 0))
+                invalid = "offscreen-request-not-verified";
             bool valid = invalid == null;
+            string mode = _offscreen ? "offscreen-single-camera-1280x720" : "automatic-player-loop";
             try
             {
                 File.WriteAllText(Path.Combine(folder, "snow-orbit.csv"), csv.ToString(), new UTF8Encoding(false));
                 File.WriteAllLines(Path.Combine(folder, "snow-orbit-summary.txt"), new[]
                 {
                     $"valid={valid}; reason={invalid ?? "ok"}; build={Application.buildGUID}; dev={UnityEngine.Debug.isDebugBuild}",
+                    $"mode={mode}; render_requests={_requests}; first_output_non_blank={_firstVerified}",
                     $"graphics={SystemInfo.graphicsDeviceType}; gpu={SystemInfo.graphicsDeviceName}; screen={Screen.width}x{Screen.height}; " +
                     $"vsync={QualitySettings.vSyncCount}; targetFrameRate={Application.targetFrameRate}",
                     $"hold_reference={complete[1]}; hold_heavy={complete[2]}; drag={complete[3]}; matched_heavy={matched}; " +
@@ -280,7 +508,9 @@ namespace CheckersBrawl.Battle
                     valid ? Describe("drag_main_cpu_wall_ms", movingCpu) : "-",
                     valid ? Describe("hold_postline_queue_cpu_wall_ms", stationaryPost) : "-",
                     valid ? Describe("drag_postline_queue_cpu_wall_ms", movingPost) : "-",
-                    "单次生产主相机 SRP begin/end 和真实 PostLine 命令入队交叉核对；无手工画相机。不是 GPU 计时或显示器呈现帧率。",
+                    _offscreen ? "使用单次 URP 请求进生产主相机的 1280×720 固定 RT；无窗口呈现，不主动绘制小地图/叠加相机。"
+                        : "观察生产主相机自然 PlayerLoop，不主动提交。",
+                    "以主相机 begin/end 和真实 PostLine 命令入队交叉核对；不是 GPU 计时或显示器呈现帧率。",
                     "main_begin_to_end 是 CPU 侧渲染调用链墙时（含等候），不是纯 CPU 忙时；PostLine 只记 CPU 侧组装和命令入队，不是后处理 GPU 时间。",
                     "previous_engine_* 是上一完成引擎帧的全局计数，不能按相机归因。-1 为缺测；不提供显示器 FPS、GPU 时长或相机独占的几何统计。",
                     "phase 1=参考静止，2=重扇区静止，3=真实拖动。相近机位应比较重扇区严格配对行，并优先排除小地图/第二镜头样本。",
@@ -291,7 +521,7 @@ namespace CheckersBrawl.Battle
                 invalid = "write-error:" + e.GetType().Name;
                 valid = false;
             }
-            var status = $"[LocalDuelOrbit] valid={valid} reason={invalid ?? "ok"} hold={complete[2]} drag={complete[3]} " +
+            var status = $"[LocalDuelOrbit] mode={mode} valid={valid} reason={invalid ?? "ok"} hold={complete[2]} drag={complete[3]} " +
                 $"matchedNoAux={matchedClean} duplicates={duplicate} output={folder}";
             if (valid) UnityEngine.Debug.Log(status);
             else UnityEngine.Debug.LogError(status);
@@ -303,8 +533,8 @@ namespace CheckersBrawl.Battle
             Mathf.Abs(a.Ortho - b.Ortho) < .04f && (a.Position - b.Position).sqrMagnitude < 25f &&
             a.Width == b.Width && a.Height == b.Height;
 
-        static bool Complete(RenderFrame f) => f.MainBegin == 1 && f.MainEnd == 1 && f.PostLine == 1 &&
-            f.Width > 1 && f.Height > 1 && f.MainFinish >= f.PostLineQueued &&
+        bool Complete(RenderFrame f) => f.MainBegin == 1 && f.MainEnd == 1 && f.PostLine == 1 &&
+            (_offscreen ? f.Width == ProbeWidth && f.Height == ProbeHeight : f.Width > 1 && f.Height > 1) && f.MainFinish >= f.PostLineQueued &&
             f.PostLineQueued >= f.PostLineStart && f.PostLineStart >= f.MainStart;
 
         static string Describe(string label, List<double> values)
