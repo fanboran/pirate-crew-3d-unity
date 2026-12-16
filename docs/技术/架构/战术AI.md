@@ -19,8 +19,9 @@
 ### 掩体对峙：短挪不是逼近
 
 - 飞轮总装厂 R74（`7123bc38`，精英，seed 70232）红余两棋、蓝余一棋。蓝3在炼炉基座上，已经花掉炸药和潮汐；第13、14回合双方原位过手，没有活弹、场地法术或输入状态卡住。两轮没有进展不等于已证明无限死局。
-- 用导出 FBX 的静态碰撞模型、正式棋身和相同站位试算，旧规划原位无炮、前进无解；朝离敌一侧走约两米，则存在保底炮的窄角。正常候选优先找有收益的攻击和推进，长绕行不会为一条局部缝无限加密。两者之间现在有小范围真落地试炮：只有同棋落地仍有正收益、脚下安全，才执行该跳；不为改善角度预付弹药、不送第二跳。使用原有的整回合物理预算；没有证据可以继续按原规则过手。
-- `LocalCoverMoveNeedsAnActualFiringLaneAndLandingSupport` 对照实墙、可站侧台、拆掉承接三种状态。`FieldAiLiveTests.FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn` 在真实 L9 复原三枚棋的站位，从正式换队入口查一次起跳、同棋实投与逐发结论。离线网格只证明规划发现新候选，不以预测代替原生命中，更不以此宣称冒险通关。
+- R79 用真实 L9 重建该位置，蓝3侧后约两米、落地打一发保底炮，实扣 11 HP；但自然 R81 中红0平移约 0.16 米，这条炮线已失效。用导出的静态 FBX、正式棋身和两套坐标对照，R81 原位与同一短跳无有益保底炮，但后侧跨上另一台面有较宽射角。
+- 同样五次补充试炮上限，先留近掩体的短挪，再用两格试更远的两侧，不在同一个缺口反复磨坐标。只有同棋落地仍有正收益、脚下安全才执行；不预付弹药、不送第二跳，没有证据可以按原规则过手。
+- `LocalCoverMoveNeedsAnActualFiringLaneAndLandingSupport` 对照实墙、可站侧台、拆掉承接三种状态。`FieldAiLiveTests.FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn` 和 `FlywheelRefineryR81OffsetStillGetsARealActionInThisTurn` 分别以真实 L9 复原两组站位，从正式换队入口查一次起跳、同棋实投与逐发结论。离线网格只证明规划发现新候选，不以预测代替原生命中，更不以此宣称冒险通关。
 
 ### 落锚与潮汐
 

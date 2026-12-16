@@ -15,10 +15,18 @@ namespace CheckersBrawl.Battle
         // 方位分区保留至少一条横向/后向的完整起跳，不让朝敌人的四个半径吃光整个采样预算。
         static readonly float[] DetourAngles = { 0f, 60f, -60f, 120f, -120f, 180f, 30f, -30f, 90f, -90f, 150f, -150f };
         static readonly float[] DetourRings = { .94f, .68f, .43f, .23f };
-        // A small fan around the backside can expose a firing slit without heading
-        // toward the wall. The fan is symmetric and rotates with the present target.
-        static readonly float[] CoverAngles = { 180f, 173f, -173f, 105f, -105f, 53f, -53f, 0f };
-        static readonly float[] CoverSteps = { 2.25f, 2f };
+        // Start by leaning around the same cover. If the firing slit is still blocked,
+        // spend two existing slots looking for a genuinely new angle across a nearby deck,
+        // not on almost identical points at the same edge. Bearings rotate with the target.
+        const float CoverDeepStep = JumpRules.MaxHorizontalDistance * .875f;
+        static readonly (float Angle, float Distance)[] CoverSamples =
+        {
+            (180f, 2.25f), (180f, 2f), (173f, 2.25f),
+            (173f, CoverDeepStep), (-173f, CoverDeepStep),
+            (-173f, 2.25f), (173f, 2f), (-173f, 2f),
+            (105f, 2.25f), (-105f, 2.25f), (105f, 2f), (-105f, 2f),
+            (53f, 2.25f), (-53f, 2.25f), (0f, 2.25f), (0f, 2f),
+        };
         const int CoverLandingLimit = 16;
         const int CoverShotChecks = 5;
 
@@ -102,15 +110,14 @@ namespace CheckersBrawl.Battle
                 // budget for a genuine relay if a short change of angle doesn't work.
                 int landingEnd = CoverLandingLimit * (i + 1) / Mathf.Min(DetourActors, _detourActors.Count);
                 int shotEnd = CoverShotChecks * (i + 1) / Mathf.Min(DetourActors, _detourActors.Count);
-                foreach (float angle in CoverAngles)
-                foreach (float step in CoverSteps)
+                foreach (var sample in CoverSamples)
                 {
                     if (LastDetourLandingProbes >= landingEnd || checkedShots >= shotEnd ||
                         remaining <= 8 || remainingSteps <= 220) break;
-                    float a = angle * Mathf.Deg2Rad;
+                    float a = sample.Angle * Mathf.Deg2Rad;
                     float c = Mathf.Cos(a), s = Mathf.Sin(a);
                     Vector3 target = actor.Center +
-                        new Vector3(forward.x * c - forward.z * s, 0f, forward.x * s + forward.z * c) * step;
+                        new Vector3(forward.x * c - forward.z * s, 0f, forward.x * s + forward.z * c) * sample.Distance;
                     if (!TryTerrainHeight(world, target.x, target.z, actor.Center.y + 2.8f, out float y)) continue;
                     target.y = y + actor.HalfExtents.y;
                     LastDetourLandingProbes++;

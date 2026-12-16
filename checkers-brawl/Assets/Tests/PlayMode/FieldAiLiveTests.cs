@@ -4,6 +4,7 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -93,7 +94,14 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn()
+        public IEnumerator FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn() =>
+            FlywheelStandoff("R74/R79", new Vector3(19.23698f, 5.00350f, 18.05460f), naturalR81: false);
+
+        [UnityTest]
+        public IEnumerator FlywheelRefineryR81OffsetStillGetsARealActionInThisTurn() =>
+            FlywheelStandoff("R81", new Vector3(19.09077f, 5.00350f, 18.12536f), naturalR81: true);
+
+        IEnumerator FlywheelStandoff(string label, Vector3 redNear, bool naturalR81)
         {
             HeadlessFrustumNoise.Suppress();
             BattleApi.ForceResume();
@@ -109,11 +117,23 @@ namespace CheckersBrawl.Tests
             CrewBase At(int id) => System.Linq.Enumerable.First(battle.AllCrews, c => c.CrewId == id);
             CrewBase red = At(0), redFar = At(2), blue = At(3);
             var blueTeam = battle.GetTeam(1);
-            // Reconstitute the three survivors from R74 without changing the board,
-            // stats or the production AI; the unused pawns are not extra obstacles.
+            // Reconstitute the three survivors without changing the board or the
+            // production AI; the unused pawns are not extra obstacles.
             foreach (var crew in battle.AllCrews)
                 if (crew != red && crew != redFar && crew != blue) crew.SubtractHealth(crew.Health);
-            Pose(red, new Vector3(19.23698f, 5.00350f, 18.05460f));
+            if (naturalR81)
+            {
+                // The natural R81 red captain kept this armor from the preceding
+                // real reward. Restore its normal configuration and current HP only in this fixture.
+                var armor = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell);
+                var bonuses = typeof(CrewBase).GetMethod("SetRunBonuses", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(bonuses, Is.Not.Null);
+                bonuses.Invoke(red, new object[] { armor.MaxHealthBonus, false, armor.ReducesKnockback });
+                red.SubtractHealth(red.MaxHealth - 49);
+                redFar.SubtractHealth(redFar.MaxHealth - 38);
+                blue.SubtractHealth(blue.MaxHealth - 76);
+            }
+            Pose(red, redNear);
             Pose(redFar, new Vector3(40.48893f, 3.75350f, 10.53556f));
             Vector3 refinery = new Vector3(14.75474f, 4.90350f, 32.57149f);
             Pose(blue, refinery);
@@ -136,6 +156,12 @@ namespace CheckersBrawl.Tests
             var planner = new BattleAiTurnPlanner();
             Assert.That(planner.TryPlan(new[] { actor }, enemies, battle.PhysicsWorld, blue.CrewId,
                 false, default, null, out _), Is.False, "真实起点没有可直接攻击的角度");
+            var found = planner.TryPlan(new[] { actor }, enemies, battle.PhysicsWorld, null,
+                true, default, null, out var opening);
+            Debug.Log($"[Flywheel standoff {label}] Plan={found}/{opening.Kind} at={opening.LandingCenter:F4} " +
+                $"armor={red.MaxHealth} stock={string.Join(",", blue.Inventory.ToWeaponIdList())} " +
+                $"probes={planner.LastRepositionProbes}/{planner.LastDetourLandingProbes} " +
+                $"shots={planner.LastSpeculativeTrajectoryCount}/{planner.LastSpeculativePhysicsSteps}");
 
             int hops = 0, shots = 0, endDamage = -1;
             Vector3 firedFrom = default;
@@ -162,7 +188,7 @@ namespace CheckersBrawl.Tests
                 Assert.That(shots, Is.GreaterThanOrEqualTo(1), "落地后应真从正式行动入口出手");
                 Assert.That(Vector3.Distance(firedFrom, refinery), Is.GreaterThan(1.5f));
                 Assert.That(endDamage, Is.GreaterThanOrEqualTo(0), "至少读到真实首投结论，不拿预测当命中");
-                Debug.Log($"[Flywheel standoff] crew={blue.CrewId} hop={hops} shots={shots} newPivot={firedFrom:F4} firstThrowHp={endDamage}");
+                Debug.Log($"[Flywheel standoff {label}] crew={blue.CrewId} hop={hops} shots={shots} newPivot={firedFrom:F4} firstThrowHp={endDamage}");
             }
             finally
             {
