@@ -45,22 +45,70 @@ namespace CheckersBrawl.Battle
         }
     }
 
-    /// <summary>全队择机：原地安全射击优先，其次跳后可射击，最后才尝试推进位置。</summary>
+    /// <summary>比较原地攻击与一跳后同一棋子的兑现机会。补给和回合执行仍由 TurnManager 决定。</summary>
     public sealed class BattleAiTurnPlanner
     {
-        // 查询预算：每人最多 24 个表面样点，取优先的 8 个做跳跃模拟，最多 3 次落点试射。
         static readonly float[] Spokes = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
-        static readonly float[] Rings = { 0.43f, 0.67f, 0.92f };
+        static readonly float[] Rings = { .20f, .43f, .67f, .92f };
         const int JumpSamplesPerActor = 8;
-        const int FollowUpChecksPerActor = 3;
-        const float MinProgress = 0.8f;
-        const float MaxLandingError = 0.95f;
-        const float MaxSupportHeightDifference = 0.27f;
+        const int FollowUpsPerActor = 2;
+        const int FollowUpsPerTurn = 7;
+        public const int SpeculativeTrajectoryLimit = 72;
+        public const int SpeculativeStepLimit = 1800;
+        const int TrajectoriesPerFollowUp = 16;
+        const int StepsPerFollowUp = 420;
+        const float MinProgress = 1.9f;
+        const float MaxLandingError = .95f;
+        const float MaxSupportHeightDifference = .27f;
+        const float DangerThreshold = .28f;
+        const float ExpectedLossAtEdge = 27f;
+        const float RescuingTeammateValue = 10f;
+        const float MoveAdvantage = 1.25f;
+        const float MaxRepositionFlight = 1.18f;
 
         readonly List<Vector3> _otherAllies = new List<Vector3>(8);
-        readonly List<LandingCandidate> _candidates = new List<LandingCandidate>(24);
+        readonly List<LandingCandidate> _candidates = new List<LandingCandidate>(32);
+        readonly List<MoveCandidate> _verifiedMoves = new List<MoveCandidate>(40);
+        readonly List<ActorSituation> _situations = new List<ActorSituation>(8);
         readonly HashSet<WeaponId> _checkedWeapons = new HashSet<WeaponId>();
         readonly Vector3[] _jumpSamples = new Vector3[48];
+        readonly Dictionary<int, int> _followUpCount = new Dictionary<int, int>(8);
+
+        public int LastSpeculativeTrajectoryCount { get; private set; }
+        public int LastSpeculativePhysicsSteps { get; private set; }
+        public int LastRepositionProbes { get; private set; }
+
+        readonly struct Shot
+        {
+            public readonly WeaponId Weapon;
+            public readonly Vector3 Velocity;
+            public readonly float Attack, RingOut;
+            public readonly int Target;
+            public bool CanFire => Attack > 0f;
+
+            public Shot(WeaponId weapon, Vector3 velocity, float attack, int target, float ringOut)
+            {
+                Weapon = weapon;
+                Velocity = velocity;
+                Attack = attack;
+                Target = target;
+                RingOut = ringOut;
+            }
+        }
+
+        readonly struct ActorSituation
+        {
+            public readonly BattleAiActor Actor;
+            public readonly BattleAiTacticalTerrain.Exposure Exposure;
+            public readonly Shot Shot;
+
+            public ActorSituation(in BattleAiActor actor, in BattleAiTacticalTerrain.Exposure exposure, in Shot shot)
+            {
+                Actor = actor;
+                Exposure = exposure;
+                Shot = shot;
+            }
+        }
 
         readonly struct LandingCandidate
         {
@@ -73,67 +121,170 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        readonly struct MoveCandidate
+        {
+            public readonly int Situation;
+            public readonly Vector3 Landing, Velocity;
+            public readonly BattleAiTacticalTerrain.Exposure Exposure;
+            public readonly float Flight, PositionValue, Priority;
+
+            public MoveCandidate(int situation, Vector3 landing, Vector3 velocity,
+                in BattleAiTacticalTerrain.Exposure exposure, float flight, float positionValue, float priority)
+            {
+                Situation = situation;
+                Landing = landing;
+                Velocity = velocity;
+                Exposure = exposure;
+                Flight = flight;
+                PositionValue = positionValue;
+                Priority = priority;
+            }
+        }
+
         public bool TryPlan(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
             BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, out BattleAiPlan plan)
         {
             plan = default;
+            LastSpeculativeTrajectoryCount = LastSpeculativePhysicsSteps = LastRepositionProbes = 0;
             if (actors == null || enemies == null || enemies.Count == 0 || world == null) return false;
 
-            float bestShot = 0f;
+            _situations.Clear();
+            _verifiedMoves.Clear();
+            _followUpCount.Clear();
+            float bestValue = float.NegativeInfinity;
+            bool hasDirect = false;
             for (int i = 0; i < actors.Count; i++)
             {
                 BattleAiActor a = actors[i];
                 if (!Eligible(a, lockedCrewId)) continue;
                 LookUpAllies(actors, a.CrewId);
-                float shot = BestShot(a, a.Pivot, enemies, world, out var weapon, out var velocity);
-                if (shot <= bestShot) continue;
-                bestShot = shot;
-                plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, weapon, velocity, default);
+                int directBudget = int.MaxValue, directSteps = int.MaxValue;
+                Shot shot = BestShot(a, a.Pivot, enemies, world, ref directBudget, ref directSteps);
+                var danger = !allowReposition && lockedCrewId.HasValue
+                    ? new BattleAiTacticalTerrain.Exposure(0f, -1)
+                    : BattleAiTacticalTerrain.At(world, a.Center, a.HalfExtents, enemies);
+                _situations.Add(new ActorSituation(a, danger, shot));
+                if (!shot.CanFire) continue;
+                float value = CombatValue(shot, danger);
+                if (hasDirect && value <= bestValue) continue;
+                hasDirect = true;
+                bestValue = value;
+                plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, shot.Weapon, shot.Velocity, default);
             }
-            if (bestShot > 0f) return true;
-            if (!allowReposition || world.TerrainCollision == null) return false;
 
-            float bestReposition = 0f;
-            for (int i = 0; i < actors.Count; i++)
+            if (!allowReposition || world.TerrainCollision == null)
+                return hasDirect;
+
+            // 有安全直接炮时，不为几分更好的纯伤害拖长回合。紧邻水缘且可能被向外推出的棋子才主动比较撤位。
+            float bestFallback = float.NegativeInfinity;
+            BattleAiPlan fallback = default;
+            for (int i = 0; i < _situations.Count; i++)
             {
-                BattleAiActor a = actors[i];
-                if (!a.CanJump || !Eligible(a, lockedCrewId)) continue;
-                LookUpAllies(actors, a.CrewId);
-                float currentRange = TargetRange(a.Center, enemies, out var nearest);
-                GatherLandings(a, nearest, enemies, world);
-                int followUps = FollowUpChecksPerActor;
+                var current = _situations[i];
+                BattleAiActor actor = current.Actor;
+                if (!actor.CanJump || (hasDirect && current.Exposure.Value < DangerThreshold))
+                    continue;
+                float currentRange = TargetRange(actor.Center, enemies, out var nearest);
+                GatherLandings(actor, nearest, enemies, world, current.Exposure);
                 int count = Mathf.Min(_candidates.Count, JumpSamplesPerActor);
                 for (int j = 0; j < count; j++)
                 {
-                    Vector3 target = _candidates[j].Center;
-                    if (!TrySafeLanding(world, a, target, out Vector3 velocity, out Vector3 landing))
+                    LastRepositionProbes++;
+                    if (!TrySafeLanding(world, actor, _candidates[j].Center, out var velocity, out var landing,
+                            out float flight))
                         continue;
-
                     float range = TargetRange(landing, enemies, out _);
-                    // 不向敌人脚下硬挤。真正进攻由下一次稳定后的重新瞄准决定。
                     if (range < 1.4f) continue;
-                    float progress = currentRange - range;
-                    float rise = Mathf.Clamp(landing.y - a.Center.y, -2f, 2f);
-                    float motion = Mathf.Sqrt(HorizontalDistanceSquared(a.Center, landing));
-                    float positional = progress + 0.30f * rise - 0.08f * motion;
-                    float followUp = 0f;
-                    if (followUps > 0)
-                    {
-                        followUps--;
-                        Vector3 nextPivot = landing + (a.Pivot - a.Center);
-                        followUp = BestShot(a, nextPivot, enemies, world, out _, out _);
-                    }
+                    var after = BattleAiTacticalTerrain.At(world, landing, actor.HalfExtents, enemies);
+                    float safetyGain = current.Exposure.Value - after.Value;
+                    if (hasDirect && safetyGain < .12f)
+                        continue; // 有现成炮就不试那些并没实质脱险的跳法。
 
-                    if (followUp <= 0f && (progress < MinProgress || positional <= 0f)) continue;
-                    // 先比较可兑现的攻击，再比较出手位置；只靠近而不能打的跳位不得压过有打击机会的跳位。
-                    float score = followUp > 0f ? 100f + Mathf.Min(followUp, 99f) + positional * 0.01f
-                        : positional;
-                    if (score <= bestReposition) continue;
-                    bestReposition = score;
-                    plan = new BattleAiPlan(BattleAiActionKind.Jump, a.CrewId, default, velocity, landing);
+                    float progress = currentRange - range;
+                    float rise = Mathf.Clamp(landing.y - actor.Center.y, -2f, 2f);
+                    float moveLength = Mathf.Sqrt(BattleAiTacticalTerrain.HorizontalDistanceSquared(actor.Center, landing));
+                    float positionValue = progress + .30f * rise - .08f * moveLength;
+                    float priority = positionValue * .72f + 12f * safetyGain -
+                        .5f * (after.Value + flight) + .08f * current.Shot.Attack;
+                    _verifiedMoves.Add(new MoveCandidate(i, landing, velocity, after, flight, positionValue, priority));
+
+                    // 没有炮也允许向下回合推进；若原地明显可能被推落，可先撤到真正安全且不远离战局太多的台面。
+                    bool usefulAdvance = progress >= MinProgress && moveLength >= 3f &&
+                        positionValue > 0f && safetyGain >= -.18f;
+                    bool necessaryRetreat = safetyGain >= .40f && after.Value <= .20f && progress >= -6f;
+                    if (!hasDirect && (usefulAdvance || necessaryRetreat) && priority > bestFallback)
+                    {
+                        bestFallback = priority;
+                        fallback = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, velocity, landing);
+                    }
                 }
             }
-            return bestReposition > 0f;
+
+            _verifiedMoves.Sort(CompareMoves);
+            int remaining = SpeculativeTrajectoryLimit;
+            int remainingSteps = SpeculativeStepLimit;
+            int followUps = 0;
+            bool movedWithShot = false;
+            for (int i = 0; i < _verifiedMoves.Count && followUps < FollowUpsPerTurn &&
+                remaining > 0 && remainingSteps > 0; i++)
+            {
+                MoveCandidate move = _verifiedMoves[i];
+                var current = _situations[move.Situation];
+                BattleAiActor actor = current.Actor;
+                _followUpCount.TryGetValue(actor.CrewId, out int actorChecks);
+                if (actorChecks >= FollowUpsPerActor)
+                    continue;
+                _followUpCount[actor.CrewId] = actorChecks + 1;
+                followUps++;
+                LookUpAllies(actors, actor.CrewId);
+                Vector3 nextPivot = move.Landing + (actor.Pivot - actor.Center);
+                int thisBudget = Mathf.Min(remaining, TrajectoriesPerFollowUp);
+                int thisStepBudget = Mathf.Min(remainingSteps, StepsPerFollowUp);
+                int unused = thisBudget, unusedSteps = thisStepBudget;
+                Shot after = BestShot(actor, nextPivot, enemies, world, ref unused, ref unusedSteps);
+                remaining -= thisBudget - unused;
+                remainingSteps -= thisStepBudget - unusedSteps;
+                if (!after.CanFire) continue;
+                // 若另一位安全棋子也能开炮，撤走受威胁队员仍有全队收益；伤害显著占优时仍选直接炮。
+                float rescue = RescuingTeammateValue * (current.Exposure.Value - move.Exposure.Value);
+                float value = CombatValue(after, move.Exposure) - RepositionCost(move.Flight) + rescue +
+                    Mathf.Clamp(move.PositionValue, -2f, 2f) * .28f;
+                if (value <= bestValue + MoveAdvantage) continue;
+                bestValue = value;
+                movedWithShot = true;
+                plan = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, move.Velocity, move.Landing);
+            }
+            LastSpeculativeTrajectoryCount = SpeculativeTrajectoryLimit - remaining;
+            LastSpeculativePhysicsSteps = SpeculativeStepLimit - remainingSteps;
+
+            if (hasDirect || movedWithShot) return true;
+            if (float.IsNegativeInfinity(bestFallback)) return false;
+            plan = fallback;
+            return true;
+        }
+
+        static int CompareMoves(MoveCandidate a, MoveCandidate b)
+        {
+            int priority = b.Priority.CompareTo(a.Priority);
+            if (priority != 0) return priority;
+            int actor = a.Situation.CompareTo(b.Situation);
+            if (actor != 0) return actor;
+            int x = a.Landing.x.CompareTo(b.Landing.x);
+            return x != 0 ? x : a.Landing.z.CompareTo(b.Landing.z);
+        }
+
+        static float RepositionCost(float flight)
+        {
+            // 起跳后必须等同一个棋子落稳，并等正常空闲门槛再规划武器；无免费连招。
+            float settleDelay = (BattleFlowRules.InactivityThreshold + 1) * LevelGeometry.FrameSeconds;
+            return 2.8f + (flight + settleDelay) * 2.5f;
+        }
+
+        static float CombatValue(in Shot shot, in BattleAiTacticalTerrain.Exposure danger)
+        {
+            // 若这发正好把主要威胁向缺地处推开，可抵掉部分留边成本；没有把估值兑现成必死。
+            float suppress = shot.Target == danger.ThreatIndex ? .45f * shot.RingOut : 0f;
+            return shot.Attack - ExpectedLossAtEdge * danger.Value * (1f - suppress);
         }
 
         static bool Eligible(in BattleAiActor actor, int? lockedCrewId)
@@ -153,39 +304,38 @@ namespace CheckersBrawl.Battle
                 if (actors[i].CrewId != self) _otherAllies.Add(actors[i].Pivot);
         }
 
-        float BestShot(in BattleAiActor actor, Vector3 pivot, IReadOnlyList<Vector3> enemies,
-            BattlePhysicsWorld world, out WeaponId weapon, out Vector3 velocity)
+        Shot BestShot(in BattleAiActor actor, Vector3 pivot, IReadOnlyList<Vector3> enemies,
+            BattlePhysicsWorld world, ref int budget, ref int stepBudget)
         {
-            weapon = default;
-            velocity = default;
-            float best = 0f;
+            Shot best = default;
             _checkedWeapons.Clear();
-            for (int i = 0; i < actor.Inventory.Count; i++)
+            for (int i = 0; i < actor.Inventory.Count && budget > 0 && stepBudget > 0; i++)
             {
                 if (!actor.Inventory.TryGetWeaponAt(i, out var id) || !WeaponAvailability.IsPlayable(id)
                     || !_checkedWeapons.Add(id))
                     continue;
                 WeaponStats stats = WeaponCatalog.Get(id);
                 if (!BattleAiRules.TryPlanThrow(pivot, actor.CrewId, enemies, _otherAllies, world, stats,
-                        out var shot, out var quality))
+                        ref budget, ref stepBudget, out var velocity, out var quality, out var impact, out var target))
                     continue;
 
                 ProjectileTriggerRules.ResolveExplosionParams(stats, out _, out float damage);
-                float score = quality * damage;
-                if (score <= best) continue;
-                best = score;
-                weapon = id;
-                velocity = shot;
+                float ring = BattleAiTacticalTerrain.RingOutOpportunity(world, impact, enemies[target], quality);
+                float score = quality * damage + 13f * ring;
+                if (score > best.Attack)
+                    best = new Shot(id, velocity, score, target, ring);
             }
             return best;
         }
 
-        void GatherLandings(in BattleAiActor actor, Vector3 nearest, IReadOnlyList<Vector3> enemies, BattlePhysicsWorld world)
+        void GatherLandings(in BattleAiActor actor, Vector3 nearest, IReadOnlyList<Vector3> enemies,
+            BattlePhysicsWorld world, in BattleAiTacticalTerrain.Exposure danger)
         {
             _candidates.Clear();
             Vector3 heading = nearest - actor.Center;
             heading.y = 0f;
-            heading = heading.sqrMagnitude > 0.001f ? heading.normalized : Vector3.forward;
+            heading = heading.sqrMagnitude > .001f ? heading.normalized : Vector3.forward;
+            bool lookingForRetreat = danger.ThreatIndex >= 0 && danger.Value >= DangerThreshold;
 
             for (int i = 0; i < Spokes.Length; i++)
             {
@@ -195,17 +345,23 @@ namespace CheckersBrawl.Battle
                 for (int j = 0; j < Rings.Length; j++)
                 {
                     Vector3 sample = actor.Center + dir * (JumpRules.MaxHorizontalDistance * Rings[j]);
-                    if (!TryTerrainHeight(world, sample.x, sample.z, out float height)) continue;
+                    if (!TryTerrainHeight(world, sample.x, sample.z, actor.Center.y + 2.8f, out float height)) continue;
                     sample.y = height + actor.HalfExtents.y;
                     float range = TargetRange(sample, enemies, out _);
                     if (range < 1.4f) continue;
                     float lift = Mathf.Clamp(sample.y - actor.Center.y, -2f, 2f);
-                    float priority = -range + 0.4f * lift - Rings[j] * 0.35f;
+                    float priority = -range + .4f * lift - Rings[j] * .35f;
+                    if (lookingForRetreat)
+                    {
+                        // 对危险位先让内撤候选进跳跃预算，而不全被离敌更近的样点占满。
+                        float hazard = BattleAiTacticalTerrain.CoarseLandingRisk(
+                            world, sample, actor.HalfExtents, enemies[danger.ThreatIndex]);
+                        priority = -.28f * range + .2f * lift - Rings[j] * 1.25f - 9f * hazard;
+                    }
                     _candidates.Add(new LandingCandidate(sample, priority));
                 }
             }
 
-            // 稳定排序：相同分值保持固定方向顺序，避免同一战局测试结果随机。
             for (int i = 1; i < _candidates.Count; i++)
             {
                 LandingCandidate item = _candidates[i];
@@ -220,38 +376,39 @@ namespace CheckersBrawl.Battle
         }
 
         bool TrySafeLanding(BattlePhysicsWorld world, in BattleAiActor actor, Vector3 target,
-            out Vector3 velocity, out Vector3 center)
+            out Vector3 velocity, out Vector3 center, out float flight)
         {
             center = default;
+            flight = 0f;
             velocity = JumpRules.LaunchVelocity(actor.Center, target);
-            // AI 不借高差反解出远超普通跳跃的竖直初速；撞墙后偶然停稳也不是安全路线。
             float speedLimit = JumpRules.MaxLaunchSpeed * 1.05f;
             if (velocity.sqrMagnitude > speedLimit * speedLimit ||
                 !JumpRules.PredictLanding(world, actor.Center, velocity, actor.HalfExtents, actor.CrewId,
-                    _jumpSamples, out _, out var hit, out _, out bool blocked)
-                || blocked || hit.Kind != BallisticHitKind.Floor
-                || HorizontalDistanceSquared(hit.Point, target) > MaxLandingError * MaxLandingError)
+                    _jumpSamples, out _, out var hit, out flight, out bool blocked)
+                || blocked || hit.Kind != BallisticHitKind.Floor || flight > MaxRepositionFlight
+                || BattleAiTacticalTerrain.HorizontalDistanceSquared(hit.Point, target) > MaxLandingError * MaxLandingError)
                 return false;
 
-            // 不凭盒扫挂住悬崖一角即可算站稳；四角都需有余量且不能靠踩棋子或活动障碍立足。
-            float dx = actor.HalfExtents.x + 0.18f, dz = actor.HalfExtents.z + 0.18f;
+            // 四角读落地层本身；头顶另有平台不干扰这次站面核验。
+            float dx = actor.HalfExtents.x + .18f, dz = actor.HalfExtents.z + .18f;
             for (int x = -1; x <= 1; x += 2)
             for (int z = -1; z <= 1; z += 2)
-                if (!TryTerrainHeight(world, hit.Point.x + x * dx, hit.Point.z + z * dz, out float y)
+                if (!TryTerrainHeight(world, hit.Point.x + x * dx, hit.Point.z + z * dz,
+                        hit.SurfacePoint.y + MaxSupportHeightDifference, out float y)
                     || Mathf.Abs(y - hit.SurfacePoint.y) > MaxSupportHeightDifference)
                     return false;
             center = hit.Point;
             return true;
         }
 
-        static bool TryTerrainHeight(BattlePhysicsWorld world, float x, float z, out float height)
+        static bool TryTerrainHeight(BattlePhysicsWorld world, float x, float z, float fromY, out float height)
         {
             height = 0f;
-            if (world.WorldWidth > 0f && world.WorldDepth > 0f
-                && (x < 0f || z < 0f || x > world.WorldWidth || z > world.WorldDepth))
+            if (world.TerrainCollision == null || CrewPhysicsRules.IsOutOfBounds(
+                    new Vector3(x, fromY, z), world.WorldWidth, world.WorldDepth, world.WaterWorldY))
                 return false;
-            height = world.SampleSurfaceY(x, z, out bool water, out bool outside);
-            return !water && !outside && height > world.WaterWorldY + 0.08f;
+            return world.TerrainCollision.SampleTopY(x, z, fromY, out height) &&
+                   height > world.WaterWorldY + .08f;
         }
 
         static float TargetRange(Vector3 point, IReadOnlyList<Vector3> enemies, out Vector3 nearest)
@@ -260,18 +417,12 @@ namespace CheckersBrawl.Battle
             float best = float.PositiveInfinity;
             for (int i = 0; i < enemies.Count; i++)
             {
-                float distance = HorizontalDistanceSquared(point, enemies[i]);
+                float distance = BattleAiTacticalTerrain.HorizontalDistanceSquared(point, enemies[i]);
                 if (distance >= best) continue;
                 best = distance;
                 nearest = enemies[i];
             }
             return Mathf.Sqrt(best);
-        }
-
-        static float HorizontalDistanceSquared(Vector3 a, Vector3 b)
-        {
-            float x = a.x - b.x, z = a.z - b.z;
-            return x * x + z * z;
         }
     }
 }
