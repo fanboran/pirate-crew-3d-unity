@@ -2,6 +2,7 @@ using System;
 using CheckersBrawl.Core;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.Rendering.Pixelart;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -48,6 +49,29 @@ namespace CheckersBrawl.Battle
         // 路由表 OperationModuleRegistry 现役空，全部武器仍走标准投掷）
         bool _opIsWeapon;
         WeaponId _opWeapon;
+        DieChoice _die;
+        internal DieChoice SelectedDie => _die;
+
+        internal bool SelectDie(DieKind kind)
+        {
+            if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive
+                || !_selected.CurrentAction.CanShoot || battle == null
+                || !battle.TrySelectDie(_selected, kind, out _die))
+                return false;
+
+            _selected.Inventory.Unequip();
+            _opIsWeapon = true;
+            _opWeapon = WeaponId.PiecesOfEight;
+            _opModule = OperationModuleKind.StandardThrow;
+            BeginOperation();
+            return true;
+        }
+
+        void ClearDie()
+        {
+            RoguelikeRunApi.CancelDie(_die);
+            _die = null;
+        }
         OperationModuleKind _opModule = OperationModuleKind.StandardThrow;
         ThrowParams _params;
         PlaceParams _placeParams;
@@ -388,6 +412,7 @@ namespace CheckersBrawl.Battle
             if (_state != InteractionState.OperationActive)
                 return;
 
+            ClearDie();
             _state = InteractionRules.Advance(_state, InteractionTrigger.CancelOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
                 _selected.CrewId, _opIsWeapon, _opWeapon, active: false, _opModule));
@@ -461,7 +486,7 @@ namespace CheckersBrawl.Battle
             UpdatePreviewAndTelemetry(origin, velocity, desiredTarget: null);
 
             if (_intent.ConfirmPressed)
-                ExecuteModule((crew, used) => SpawnWeapon(crew, used, origin, velocity), velocity);
+                ExecuteModule((crew, used, roll) => SpawnWeapon(crew, used, origin, velocity, roll), velocity);
         }
 
         /// <summary>
@@ -490,7 +515,7 @@ namespace CheckersBrawl.Battle
             bool confirm = _intent.ConfirmPressed
                 || (_intent.PrimaryPressed && !IsPointerOverUi());
             if (confirm)
-                ExecuteModule((crew, used) => SpawnWeapon(crew, used, origin, velocity), velocity);
+                ExecuteModule((crew, used, roll) => SpawnWeapon(crew, used, origin, velocity, roll), velocity);
         }
 
         void UpdatePreviewAndTelemetry(Vector3 origin, Vector3 velocity, Vector3? desiredTarget)
@@ -677,14 +702,25 @@ namespace CheckersBrawl.Battle
         /// </summary>
         /// <param name="spawnWeaponAction">武器操作的产物生成（参数为行动者与实际消耗的武器 id；抛自己时忽略）。</param>
         /// <param name="reportedVelocity">事件上报用速度（ShotReleased 的模长；跳跃时为真实初速；放置骨架传零向量）。</param>
-        void ExecuteModule(Action<CrewBase, WeaponId> spawnWeaponAction, Vector3 reportedVelocity)
+        void ExecuteModule(Action<CrewBase, WeaponId, DieRoll?> spawnWeaponAction, Vector3 reportedVelocity)
         {
             CrewBase crew = _selected;
 
             if (_opIsWeapon)
             {
-                if (crew.MarkUseWeapon(out WeaponId used))
-                    spawnWeaponAction(crew, used);
+                if (_die != null)
+                {
+                    if (!crew.Alive || !crew.CurrentAction.CanShoot || !battle.TryConfirmDie(crew, _die, out var roll))
+                    {
+                        CancelOperation();
+                        return;
+                    }
+                    _die = null;
+                    crew.CommitThrowAction();
+                    spawnWeaponAction(crew, _opWeapon, roll);
+                }
+                else if (crew.MarkUseWeapon(out WeaponId used))
+                    spawnWeaponAction(crew, used, null);
                 // 【提案/待定】MarkUseWeapon 失败（库存空/复用尽）仍发布 UseWeapon——回合语义待裁决，
                 // 保持现状不改行为（回合语义待裁决）。
                 PublishAction(crew, BattleActionKind.UseWeapon);
@@ -740,7 +776,7 @@ namespace CheckersBrawl.Battle
                         velocity = StandardThrowRules.LaunchVelocity(_params);
                     }
 
-                    ExecuteModule((crew, used) => SpawnWeapon(crew, used, origin, velocity), velocity);
+                    ExecuteModule((crew, used, roll) => SpawnWeapon(crew, used, origin, velocity, roll), velocity);
                     break;
             }
         }
@@ -750,7 +786,7 @@ namespace CheckersBrawl.Battle
         /// （模组确认 → 产物 → <see cref="PersistentObjectRegistry"/> 登记 一条链）。
         /// TODO(逐格定案)：正式产物 = 常驻武器格实体（火药桶/木箱），逐件放置计数在产物侧。
         /// </summary>
-        void SpawnPlaceModulePlaceholder(CrewBase crew, WeaponId used)
+        void SpawnPlaceModulePlaceholder(CrewBase crew, WeaponId used, DieRoll? _)
         {
             if (battle == null)
                 return;
@@ -772,7 +808,7 @@ namespace CheckersBrawl.Battle
         /// 直线发射模组的占位产物（调度链路验证）：无重力刚体立方沿发射方向恒速直线飞行。
         /// TODO(逐格定案)：正式弹药走 cannonball 格的实弹链（§2 第 1 格），由炮位发射。
         /// </summary>
-        void SpawnLineLaunchPlaceholder(CrewBase crew, WeaponId used)
+        void SpawnLineLaunchPlaceholder(CrewBase crew, WeaponId used, DieRoll? _)
         {
             if (battle == null)
                 return;
@@ -804,11 +840,11 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>生成武器弹体（通用抛掷，BattleController 的单一弹体路径）。</summary>
-        void SpawnWeapon(CrewBase crew, WeaponId weapon, Vector3 origin, Vector3 velocity)
+        void SpawnWeapon(CrewBase crew, WeaponId weapon, Vector3 origin, Vector3 velocity, DieRoll? roll)
         {
             if (battle == null)
                 return;
-            battle.SpawnWeaponProjectiles(WeaponCatalog.Get(weapon), crew, origin, velocity);
+            battle.SpawnWeaponProjectiles(WeaponCatalog.Get(weapon), crew, origin, velocity, roll);
         }
 
         // ------------------------------------------------------------------
@@ -850,6 +886,7 @@ namespace CheckersBrawl.Battle
             if (_selected == null)
                 return false;
 
+            ClearDie();
             _selected.MarkEndGo();
             PublishAction(_selected, BattleActionKind.EndGo);
 
@@ -881,6 +918,7 @@ namespace CheckersBrawl.Battle
 
         void ResetAll()
         {
+            ClearDie();
             if (_selected != null)
                 EventBus.Publish(BattleEvents.SelectionChanged,
                     new SelectionChangedPayload(_selected.CrewId, false));

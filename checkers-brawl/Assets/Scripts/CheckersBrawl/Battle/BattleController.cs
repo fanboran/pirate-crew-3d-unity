@@ -102,6 +102,23 @@ namespace CheckersBrawl.Battle
         public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
         List<CrewBase> _runTeam;
 
+        internal int DiceCount(CrewBase unit, DieKind kind) =>
+            IsPlayerRunBattle && unit != null ? RoguelikeRunApi.DiceCount(_runBinding, _runTeam.IndexOf(unit), kind) : 0;
+
+        internal bool TrySelectDie(CrewBase unit, DieKind kind, out DieChoice choice)
+        {
+            choice = null;
+            return IsPlayerRunBattle && unit != null
+                && RoguelikeRunApi.TrySelectDie(_runBinding, _runTeam.IndexOf(unit), kind, out choice);
+        }
+
+        internal bool TryConfirmDie(CrewBase unit, DieChoice choice, out DieRoll roll)
+        {
+            roll = default;
+            return IsPlayerRunBattle && choice != null && unit != null && _runTeam.IndexOf(unit) == choice.Slot
+                && RoguelikeRunApi.TryConfirmDie(_runBinding, choice, out roll);
+        }
+
         /// <summary>进战斗前的全局物理口径（OnDestroy 还原，避免全局设置泄漏到菜单/其它场景）。</summary>
         Vector3 _previousGravity;
         float _previousFixedDeltaTime;
@@ -726,14 +743,21 @@ namespace CheckersBrawl.Battle
         /// <param name="originWorld">投掷起点（ThrowOrigin 高度，与预览同源）。</param>
         /// <param name="velocity">米制初速向量（<see cref="StandardThrowRules.LaunchVelocity"/>）。</param>
         public int SpawnWeaponProjectiles(
-            WeaponStats stats, CrewBase owner, Vector3 originWorld, Vector3 velocity)
+            WeaponStats stats, CrewBase owner, Vector3 originWorld, Vector3 velocity, DieRoll? roll = null)
         {
             IReadOnlyList<ProjectileSpawn> plan = ProjectileSpawnPlanner.Plan(stats, originWorld, velocity);
 
             for (int i = 0; i < plan.Count; i++)
-                CreateProjectile(stats, owner, plan[i]);
+                CreateProjectile(stats, owner, plan[i]).Roll = roll;
 
             return plan.Count;
+        }
+
+        internal void ResolvePercentile(DieRoll roll)
+        {
+            var live = _allCrews.FindAll(unit => unit != null && unit.Alive);
+            if (live.Count == 0 || roll.Score == 0) return;
+            live[UnityEngine.Random.Range(0, live.Count)].SubtractHealth(roll.Score);
         }
 
         WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn)

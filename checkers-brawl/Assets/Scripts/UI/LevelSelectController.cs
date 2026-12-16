@@ -516,6 +516,11 @@ namespace CheckersBrawl.UI
             if (!fresh && run.HasPendingLoot)
             {
                 if (listTitleText != null) listTitleText.text = "选择一件战利品";
+                if (RoguelikeRunApi.CanClaimDiceSet)
+                    AddRow(index++, "赌徒骰组    全队共享七颗骰子", button =>
+                    {
+                        if (!InputBlocked) Choose(button, RoguelikeRunApi.TryClaimDiceSet());
+                    }, "LootGamblerDice");
                 foreach (var item in RoguelikeRunApi.LootPool)
                 {
                     if (!RoguelikeRunApi.Unlocks.IsUnlocked(item)) continue;

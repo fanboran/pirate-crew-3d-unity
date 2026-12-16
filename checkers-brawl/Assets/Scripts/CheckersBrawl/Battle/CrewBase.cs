@@ -506,10 +506,7 @@ namespace CheckersBrawl.Battle
         /// <summary>§3.4 用武器：结束回合。返回被消耗的武器 id。</summary>
         public bool MarkUseWeapon(out WeaponId usedWeapon)
         {
-            _action = TurnRules.ApplyUseWeapon(_action);
-            _weaponFired = true;
-            if (visualAnimator != null)
-                visualAnimator.NotifyThrow();
+            CommitThrowAction();
 
             if (_inventory.TryGetEquipped(out usedWeapon))
             {
@@ -519,6 +516,14 @@ namespace CheckersBrawl.Battle
 
             usedWeapon = default;
             return false;
+        }
+
+        internal void CommitThrowAction()
+        {
+            _action = TurnRules.ApplyUseWeapon(_action);
+            _weaponFired = true;
+            if (visualAnimator != null)
+                visualAnimator.NotifyThrow();
         }
 
         /// <summary>§3.4 点 end go：立即结束回合。</summary>

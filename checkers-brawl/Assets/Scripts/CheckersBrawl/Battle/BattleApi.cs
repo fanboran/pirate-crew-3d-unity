@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -107,7 +108,13 @@ namespace CheckersBrawl.Battle
         // 操作钮命令（HUD 的武器格 / 跳跃 / 结束回合 / 发射 / 取消）
         // ------------------------------------------------------------------
 
-        /// <summary>选中武器格（进入武器操作）；未注入返回 false。</summary>
+        public static int DiceCount(DieKind kind) =>
+            Exists(_battle) && Exists(_interaction) ? _battle.DiceCount(_interaction.SelectedCharacter, kind) : 0;
+
+        public static bool SelectDie(DieKind kind) => Exists(_interaction) && _interaction.SelectDie(kind);
+
+        public static DieChoice SelectedDie => Exists(_interaction) ? _interaction.SelectedDie : null;
+
         public static bool SelectWeapon(int weaponId)
         {
             return Exists(_interaction) && _interaction.SelectWeapon((WeaponId)weaponId);

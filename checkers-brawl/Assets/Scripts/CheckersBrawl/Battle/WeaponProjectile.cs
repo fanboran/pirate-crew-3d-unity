@@ -1,6 +1,7 @@
 using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using UnityEngine;
 
 namespace CheckersBrawl.Battle
@@ -65,6 +66,7 @@ namespace CheckersBrawl.Battle
         bool _stopOnContact;
         int _launchFrame;
         bool _pendingClickDetonate;
+        internal DieRoll? Roll { get; set; }
         bool _fuseArmed;
         int _fuseFramesRemaining;
         int _ignoreProximityFrames;
@@ -356,7 +358,9 @@ namespace CheckersBrawl.Battle
                 return;
             _detonated = true;
 
-            if (_battle != null)
+            if (_battle != null && Roll?.Kind == DieKind.Percentile)
+                _battle.ResolvePercentile(Roll.Value);
+            else if (_battle != null && Roll?.IsOne != true)
             {
                 ProjectileTriggerRules.ResolveExplosionParams(
                     _stats, out float explosionSize, out float explosionMaxDamage);
@@ -364,7 +368,7 @@ namespace CheckersBrawl.Battle
                 _battle.ResolveExplosion(
                     transform.position,
                     explosionSize,
-                    explosionMaxDamage,
+                    Roll?.Score ?? explosionMaxDamage,
                     caster,
                     this);
             }

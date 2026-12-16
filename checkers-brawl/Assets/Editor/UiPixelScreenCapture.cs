@@ -5,6 +5,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using CheckersBrawl.Core;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Data.Levels;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.EditorTools.BuildSystem;
 
@@ -48,6 +50,82 @@ namespace CheckersBrawl.EditorTools
         /// <summary>单位管理。</summary>
         public static void CaptureCrewManagement() => Start(SceneNames.CrewManagement);
         /// <summary>战斗 HUD。</summary>
+        const string DiceStage = "UiPixelScreenCapture.DiceStage";
+        const string DiceScene = "UiPixelScreenCapture.DiceScene";
+
+        public static void CaptureDice()
+        {
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            if (EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool(PendingKey, false)
+                || setup.Length != 1 || string.IsNullOrEmpty(setup[0].path)
+                || UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+                throw new InvalidOperationException("抓帧需要单个已保存的场景和空闲编辑器。");
+            SessionState.SetString(DiceScene, setup[0].path);
+            SessionState.SetInt(DiceStage, 1);
+            SessionState.SetString(QueueKey, "");
+            SessionState.SetBool(AutoQuitKey, false);
+            Start(SceneNames.LevelSelect);
+            SessionState.SetString(PathKey, Path.GetFullPath("../temp/scene-review/dice-hud/battle.png"));
+        }
+
+        static bool PrepareDice(int stage, string path)
+        {
+            if (!EditorApplication.isPlaying || Time.frameCount < 45) return false;
+            int elapsed = Time.frameCount - SessionState.GetInt(SettledFrameKey, 0);
+            if (stage == 1)
+            {
+                var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
+                if (menu == null) return false;
+                var run = RoguelikeRunApi.StartNewRun(7);
+                string previous = RoguelikeRunApi.SaveUnlocks();
+                RoguelikeRunApi.RequestBattle(1);
+                var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                var fallen = new bool[run.PieceCount];
+                fallen[0] = true;
+                RoguelikeRunApi.FinishBattle(binding, true, fallen);
+                menu.Refresh();
+                SessionState.SetString(DiceStage + ".Unlocks", previous);
+                SessionState.SetInt(DiceStage, 2);
+            }
+            else if (stage == 2)
+            {
+                if (elapsed < 30) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "loot.png"));
+                SessionState.SetInt(DiceStage, 3);
+            }
+            else if (stage == 3)
+            {
+                if (elapsed < 10) return false;
+                if (!RoguelikeRunApi.TryClaimDiceSet()) throw new InvalidOperationException("无法领取骰组");
+                RoguelikeRunApi.TryLoadUnlocks(SessionState.GetString(DiceStage + ".Unlocks", ""));
+                var run = RoguelikeRunApi.Run;
+                foreach (var door in run.RouteDoors)
+                    if (!door.IsWorkshop && RoguelikeRunApi.TryChooseDoor(door)) break;
+                bool started = false;
+                foreach (var level in LevelAssetLibrary.Levels)
+                    if (PendingLevel.FitsSquad(level, run.PieceCount))
+                    {
+                        started = PendingLevel.TryEnterRunBattle(level.levelNumber);
+                        break;
+                    }
+                if (!started) throw new InvalidOperationException("未进入骰组战斗");
+                SessionState.SetInt(DiceStage, 4);
+            }
+            else if (stage == 4)
+            {
+                var battle = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleController>();
+                var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
+                if (battle == null || !battle.IsPlayerRunBattle || input == null || SceneLoader.Instance.IsLoading)
+                    return false;
+                if (!input.SelectUnit(battle.GetTeam(0).Characters[0])) return false;
+                SessionState.SetInt(DiceStage, 5);
+            }
+            else return elapsed >= 30;
+            SessionState.SetInt(SettledFrameKey, Time.frameCount);
+            return false;
+        }
+
         public static void CaptureBattle() => Start(SceneNames.Battle);
 
         /// <summary>战斗「退出到主菜单」确认弹窗（视觉走查；直接激活隐藏弹窗，不进战斗流程）。</summary>
@@ -516,6 +594,22 @@ namespace CheckersBrawl.EditorTools
                     break;
                 case 2:
                     UiShowcaseSceneSetup.ForceGameViewSizePublic(1920, 1080);
+                    int diceStage = SessionState.GetInt(DiceStage, 0);
+                    if (diceStage != 0)
+                    {
+                        try
+                        {
+                            if (Time.frameCount > 1800) throw new TimeoutException("骰组走查超时");
+                            if (!PrepareDice(diceStage, path)) return;
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogException(e);
+                            EditorApplication.isPlaying = false;
+                            SessionState.SetInt(StateKey, 4);
+                            return;
+                        }
+                    }
                     if (sceneName == SceneNames.LevelSelect && Application.isBatchMode && EditorApplication.isPlaying
                         && Time.frameCount >= 30 && Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_LOOT") == "1"
                         && !RoguelikeRunApi.HasPlayerRun)
@@ -722,6 +816,11 @@ namespace CheckersBrawl.EditorTools
                     {
                         Debug.Log("[UiPixelScreenCapture] 流程结束：" + path
                             + "（存在=" + File.Exists(path) + "）");
+                        if (SessionState.GetInt(DiceStage, 0) != 0)
+                        {
+                            SessionState.SetInt(DiceStage, 0);
+                            EditorSceneManager.OpenScene(SessionState.GetString(DiceScene, ""), OpenSceneMode.Single);
+                        }
                         // 【四屏连采】队列还有下一场景就接着采（Start 会重置状态并重挂 update）。
                         string queue = SessionState.GetString(QueueKey, "");
                         int index = SessionState.GetInt(QueueIndexKey, 0);

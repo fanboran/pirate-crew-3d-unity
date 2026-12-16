@@ -7,6 +7,7 @@ using CheckersBrawl.Audio;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI.Stick.Controls;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -626,6 +627,8 @@ namespace CheckersBrawl.UI
 
             if (payload.Active)
             {
+                if (BattleApi.SelectedDie is DieChoice die)
+                    _operationLabel = $"赌徒骰组  {DieLabel(die.Kind)}  ×{BattleApi.DiceCount(die.Kind)}";
                 RefreshWeaponPanel(hide: true);
                 ShowOperationPanel();
                 _lastReadoutYaw = int.MinValue;   // 强制下一次读数刷新
@@ -708,6 +711,42 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>操作菜单显示条件：选中·浏览态 &amp;&amp; 角色存活 &amp;&amp; 当前队非 AI。</summary>
+        readonly SketchButton[] _diceButtons = new SketchButton[(int)DieKind.Percentile + 1];
+
+        static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
+
+        void RefreshDice()
+        {
+            if (weaponPanelRoot == null || weaponButtons == null || weaponButtons.Length == 0) return;
+            bool any = false;
+            for (int i = 0; i < _diceButtons.Length; i++)
+                any |= BattleApi.DiceCount((DieKind)i) > 0;
+
+            for (int i = 0; i < _diceButtons.Length; i++)
+            {
+                var kind = (DieKind)i;
+                var button = _diceButtons[i];
+                if (!any)
+                {
+                    if (button != null) button.gameObject.SetActive(false);
+                    continue;
+                }
+                if (button == null)
+                {
+                    var label = SketchButton.LabelOf(weaponButtons[0]);
+                    if (label == null) return;
+                    button = _diceButtons[i] = SketchButton.Create(weaponPanelRoot.transform, "Die_" + kind,
+                        Vector2.up, Vector2.zero, new Vector2(2 + 42 * i, 2), new Vector2(40, 24),
+                        label.font, DieLabel(kind), UiSkin.Font.Tiny);
+                    button.onClick.AddListener(() => BattleApi.SelectDie(kind));
+                }
+                int count = BattleApi.DiceCount(kind);
+                button.gameObject.SetActive(true);
+                button.interactable = count != 0;
+                UiTextUtil.SetText(SketchButton.LabelOf(button), $"{DieLabel(kind)} ×{count}");
+            }
+        }
+
         void RefreshWeaponPanel(bool hide = false)
         {
             BattleSelectionView selection = BattleApi.Selection;
@@ -745,6 +784,7 @@ namespace CheckersBrawl.UI
             }
 
             RefreshUnitHpBar(selection.Unit);
+            RefreshDice();
 
             if (throwSelfButton != null)
                 throwSelfButton.interactable = selection.Unit.CanThrow;

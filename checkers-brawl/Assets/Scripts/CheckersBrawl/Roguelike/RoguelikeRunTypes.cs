@@ -104,6 +104,7 @@ namespace CheckersBrawl.Roguelike
         public int Value { get; }
         public bool IsMaximum => Value > 0 && Value == Sides;
         public bool IsOne => Value == 1;
+        public int Score => IsOne ? 0 : IsMaximum ? Value * 2 : Value;
         public FireReport Cost { get; }
     }
 
