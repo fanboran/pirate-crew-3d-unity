@@ -249,14 +249,15 @@ namespace CheckersBrawl.Tests
             bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
+            bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
+                RoguelikeRunApi.Run.GetAttachmentsAtSlot(0).Contains(AttachmentId.SpringBoots);
+            bool readContour = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
             var tactical = _tacticalPolicy
-                ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots)
+                ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots, readContour)
                 : null;
             if (shotFirst) trace.Log("战术对照：实攻优先，落地后按同棋当前视图重选");
             if (rearSupport && tactical != null)
                 trace.Log("护冠对照：查看身后的可见宽面，只测试玩家可尝试的判断，不保证接住真实击退");
-            bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
-                RoguelikeRunApi.Run.GetAttachmentsAtSlot(0).Contains(AttachmentId.SpringBoots);
             bool checkedLoadout = false;
             int refocusTurn = -1;
             int reportedBootsTurn = -1;

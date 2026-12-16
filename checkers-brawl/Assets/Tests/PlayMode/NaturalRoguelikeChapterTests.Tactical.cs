@@ -35,7 +35,7 @@ namespace CheckersBrawl.Tests
             readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
             readonly HashSet<int> _crowned;
             readonly CrewBase _guard;
-            readonly bool _guardOpening, _shotFirst, _rearSupport, _armorBoots;
+            readonly bool _guardOpening, _shotFirst, _rearSupport, _armorBoots, _readContour;
             BattlePhysicsWorld _world;
             Camera _camera;
             readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
@@ -57,7 +57,7 @@ namespace CheckersBrawl.Tests
                 !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
             public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false,
-                bool shotFirst = false, bool rearSupport = false, bool armorBoots = false)
+                bool shotFirst = false, bool rearSupport = false, bool armorBoots = false, bool readContour = false)
             {
                 _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
                 _guard = guard;
@@ -65,6 +65,7 @@ namespace CheckersBrawl.Tests
                 _shotFirst = shotFirst;
                 _rearSupport = rearSupport;
                 _armorBoots = armorBoots;
+                _readContour = readContour;
             }
 
             public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
@@ -183,11 +184,12 @@ namespace CheckersBrawl.Tests
 
                 foreach (var foe in _foes)
                 {
-                    if (!KnownForSurvey(unit, foe)) continue;
+                    Vector3 readable = foe.PhysicsCenter;
+                    if (_surveying && !TryReadEnemy(unit, foe, out readable)) continue;
                     Vector3 fromUnit = Flat(foe.PhysicsCenter - unit.PhysicsCenter).normalized;
                     Vector3 tangent = Vector3.Cross(Vector3.up, fromUnit);
                     // Targets include the enemy silhouette and dry ground on either side, not invisible points in air.
-                    var aimPoints = new List<Vector3>(16) { foe.PhysicsCenter, foe.PhysicsCenter + Vector3.up * .45f };
+                    var aimPoints = new List<Vector3>(16) { readable, foe.PhysicsCenter + Vector3.up * .45f };
                     foreach (float offset in LaunchOffsets)
                     {
                         Ground(fromUnit * -offset);
@@ -671,9 +673,13 @@ namespace CheckersBrawl.Tests
                     bool pick = TryVisiblePoint(_world, camera, actor, enemy.PhysicsCenter, out var cursor,
                         out var aim, out var reject, _uiHits, ref _uiPointer, diagnostics: true);
                     float distance = pick ? Vector3.Distance(aim.Point, enemy.PhysicsCenter) : float.NaN;
+                    bool contour = false;
+                    Vector3 silhouette = default;
+                    if (!pick || distance >= .9f)
+                        contour = TryReadContour(actor, enemy, out silhouette);
                     results.Add($"{actor.CrewId}@{cursor:F1} " + (pick
                         ? $"首面={aim.Point:F3} 距中心={distance:F4} 中心可见={distance < .9f}"
-                        : reject));
+                        : reject) + (contour ? $" 轮廓可点={silhouette:F3}" : ""));
                 }
                 return $"可行动红棋={results.Count} [" + string.Join(" | ", results) + "]";
             }
@@ -688,9 +694,33 @@ namespace CheckersBrawl.Tests
             bool KnownForSurvey(CrewBase actor, CrewBase target) =>
                 !_surveying || VisibleEnemy(actor, target);
 
-            bool VisibleEnemy(CrewBase actor, CrewBase target) =>
-                Pick(actor, target.PhysicsCenter, out var picked) &&
-                (picked.Point - target.PhysicsCenter).sqrMagnitude < .90f * .90f;
+            bool VisibleEnemy(CrewBase actor, CrewBase target) => TryReadEnemy(actor, target, out _);
+
+            bool TryReadEnemy(CrewBase actor, CrewBase target, out Vector3 sample)
+            {
+                sample = target.PhysicsCenter;
+                if (Pick(actor, sample, out var picked) && (picked.Point - sample).sqrMagnitude < .90f * .90f)
+                    return true;
+                return _readContour && TryReadContour(actor, target, out sample);
+            }
+
+            bool TryReadContour(CrewBase actor, CrewBase target, out Vector3 sample)
+            {
+                sample = target.PhysicsCenter;
+                if (_camera == null) return false;
+                var bounds = new Bounds(sample, 2f * target.WorldHalfExtents);
+                for (int i = 0; i < 4; i++)
+                {
+                    var axis = i < 2 ? _camera.transform.up : _camera.transform.right;
+                    Vector3 p = bounds.center + Vector3.Scale(axis, bounds.extents) * (i % 2 == 0 ? .80f : -.80f);
+                    // A more visible wall or floor adjacent to the pawn still isn't its silhouette.
+                    if (!TryVisiblePoint(_world, _camera, actor, p, out _, out _, out _,
+                        _uiHits, ref _uiPointer, diagnostics: false, mustHit: bounds)) continue;
+                    sample = p;
+                    return true;
+                }
+                return false;
+            }
 
             bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim)
             {
@@ -717,7 +747,7 @@ namespace CheckersBrawl.Tests
 
         static bool TryVisiblePoint(BattlePhysicsWorld world, Camera camera, CrewBase unit, Vector3 desired,
             out Vector2 cursor, out PointAimSurface aim, out string reason, List<RaycastResult> hits,
-            ref PointerEventData pointer, bool diagnostics)
+            ref PointerEventData pointer, bool diagnostics, Bounds? mustHit = null)
         {
             cursor = default;
             aim = default;
@@ -750,6 +780,9 @@ namespace CheckersBrawl.Tests
                 if (diagnostics) reason = $"镜头射线首面={point:F2} 期望={desired:F2} cursor={cursor:F1}";
                 return false;
             }
+            if (mustHit.HasValue && (water || !mustHit.Value.IntersectRay(ray, out float bodyDepth) ||
+                Mathf.Abs(bodyDepth - Vector3.Distance(ray.origin, point)) > .025f))
+                return false;
             point.x = Mathf.Clamp(point.x, 0f, world.WorldWidth);
             point.z = Mathf.Clamp(point.z, 0f, world.WorldDepth);
             aim = new PointAimSurface(point, normal, water);
