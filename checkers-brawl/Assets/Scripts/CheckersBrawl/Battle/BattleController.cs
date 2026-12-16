@@ -38,7 +38,7 @@ namespace CheckersBrawl.Battle
     /// <see cref="LevelSource"/> 注入。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleController : MonoBehaviour
+    public sealed partial class BattleController : MonoBehaviour
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] CrewBase crewPrefab;
@@ -357,6 +357,7 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            ClearFieldWeapon();
             Supplies?.Dispose();
             foreach (var art in _diceArt.Values) art.Release();
             _diceArt.Clear();
@@ -389,8 +390,9 @@ namespace CheckersBrawl.Battle
 
         void FixedUpdate()
         {
-            if (_spawned && !_matchFinished && !BattlePause.IsPaused)
-                Supplies?.Tick(Time.fixedDeltaTime);
+            if (!_spawned || _matchFinished || BattlePause.IsPaused) return;
+            StepFieldWeapon(Time.fixedDeltaTime);
+            Supplies?.Tick(Time.fixedDeltaTime);
         }
 
         void LateUpdate() => Supplies?.SyncVisualFloor();
@@ -606,7 +608,7 @@ namespace CheckersBrawl.Battle
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
-            if (_pendingDice != 0 || Supplies?.Busy == true) return true;
+            if (_pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -843,6 +845,8 @@ namespace CheckersBrawl.Battle
         public int SpawnWeaponProjectiles(
             WeaponStats stats, CrewBase owner, Vector3 originWorld, Vector3 velocity, DieRoll? roll = null)
         {
+            // 地表型动作只能经专用空间判定；避免错误调用把锚/潮浪生成通用炸弹。
+            if (FieldWeaponRules.Handles(stats.Id)) return 0;
             IReadOnlyList<ProjectileSpawn> plan = ProjectileSpawnPlanner.Plan(stats, originWorld, velocity);
 
             for (int i = 0; i < plan.Count; i++)
@@ -1101,7 +1105,7 @@ namespace CheckersBrawl.Battle
         public void CheckMatchOver()
         {
             // 先兑现已触箱的奖励，避免最后一击与短演出同帧导致已领物品消失。
-            if (_matchFinished || Supplies?.Busy == true)
+            if (_matchFinished || Supplies?.Busy == true || IsFieldWeaponActive)
                 return;
 
             bool team0Alive = PlayerStanding;

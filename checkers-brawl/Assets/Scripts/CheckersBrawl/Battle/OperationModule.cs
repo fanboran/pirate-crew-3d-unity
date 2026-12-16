@@ -23,6 +23,9 @@ namespace CheckersBrawl.Battle
         /// 拖拽炮尾手势/蓄力阈值留 TODO 桩，当前只验证调度链路。
         /// </summary>
         LineLaunch = 2,
+
+        /// <summary>对实际地形点选、真空间命中；不生成弹体或常驻放置物。</summary>
+        FieldTarget = 3,
     }
 
     /// <summary>

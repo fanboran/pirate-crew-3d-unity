@@ -161,6 +161,11 @@ namespace CheckersBrawl.Battle
         /// <summary>当前操作模组（参数面板/状态钮按它分派读数形态；骨架槽占位可用）。</summary>
         public OperationModuleKind CurrentModule => _opModule;
 
+        FieldWeaponView _fieldCursor;
+        Vector3 _fieldPointer;
+        /// <summary>当前场地瞄点可确认；射程外、无支撑或被崖挡时不扣库存。</summary>
+        public bool FieldTargetValid { get; private set; }
+
         /// <summary>放置模组当前参数（仅 <see cref="OperationModuleKind.Place"/> 激活时有效）。</summary>
         public PlaceParams CurrentPlaceParams => _placeParams;
 
@@ -195,7 +200,7 @@ namespace CheckersBrawl.Battle
         public Vector3? ReviewPointAimWorldTarget { get; set; }
 
         /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
-        public float CurrentBlastRadiusMeters => _opIsWeapon
+        public float CurrentBlastRadiusMeters => _opModule == OperationModuleKind.FieldTarget ? 0f : _opIsWeapon
             ? LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(SelectedExplosionSize()))
             : 0.65f;
 
@@ -375,6 +380,7 @@ namespace CheckersBrawl.Battle
         /// <summary>取消选中（Esc 矩阵 C4 / 回合推进清理）。</summary>
         void Deselect()
         {
+            ForgetFieldTarget();
             ClearDie();
             if (_selected == null)
                 return;
@@ -422,7 +428,7 @@ namespace CheckersBrawl.Battle
             inventory.Equip(index);
             _opIsWeapon = true;
             _opWeapon = weapon;
-            _opModule = module;
+            _opModule = FieldWeaponRules.Handles(weapon) ? OperationModuleKind.FieldTarget : module;
             BeginOperation();
             return true;
         }
@@ -461,6 +467,7 @@ namespace CheckersBrawl.Battle
             _aimHeightDelta = 0f;
             _aimFlightSeconds = 0f;
             _aimObstructed = false;
+            FieldTargetValid = false;
             _state = InteractionRules.Advance(_state, InteractionTrigger.StartOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
                 _selected.CrewId, _opIsWeapon, _opWeapon, active: true, _opModule));
@@ -472,6 +479,7 @@ namespace CheckersBrawl.Battle
             if (_state != InteractionState.OperationActive)
                 return;
 
+            ForgetFieldTarget();
             ClearDie();
             _state = InteractionRules.Advance(_state, InteractionTrigger.CancelOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
@@ -491,6 +499,9 @@ namespace CheckersBrawl.Battle
 
             switch (_opModule)
             {
+                case OperationModuleKind.FieldTarget:
+                    HandleFieldTarget();
+                    break;
                 case OperationModuleKind.Place:
                     HandlePlaceOperation();
                     break;
@@ -501,6 +512,68 @@ namespace CheckersBrawl.Battle
                     HandleStandardThrowOperation();
                     break;
             }
+        }
+
+        void HandleFieldTarget()
+        {
+            bool overUi = IsPointerOverUi();
+            if (ReviewPointAimWorldTarget.HasValue)
+                RefreshFieldTarget(ReviewPointAimWorldTarget.Value);
+            else if (!overUi)
+            {
+                if (TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 point))
+                    RefreshFieldTarget(point);
+                else
+                    ForgetFieldTarget();
+            }
+            if (_intent.ConfirmPressed || (_intent.PrimaryPressed && !overUi))
+                ConfirmFieldTarget();
+        }
+
+        void RefreshFieldTarget(Vector3 pointer)
+        {
+            _fieldPointer = pointer;
+            FieldTargetValid = battle.TryPreviewFieldWeapon(_selected, _opWeapon, pointer, out var plan);
+            _aimObstructed = !FieldTargetValid;
+            _aimClamped = false;
+            _aimPoint = pointer;
+            _hasAim = FieldTargetValid;
+            _aimVelocity = Vector3.zero;
+            _aimHit = BallisticHit.None;
+            if (!FieldTargetValid)
+            {
+                if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
+                return;
+            }
+            var flat = plan.Origin - _selected.transform.position;
+            _aimHorizontalDistance = _opWeapon == WeaponId.Anchor
+                ? new Vector2(flat.x, flat.z).magnitude : plan.Length;
+            _aimHeightDelta = _opWeapon == WeaponId.Anchor ? flat.y : plan.Crest - plan.Floor;
+            _aimFlightSeconds = _opWeapon == WeaponId.Anchor
+                ? FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds
+                : FieldWeaponRules.WaveTraceSeconds + plan.Length / FieldWeaponRules.WaveTravelSpeed;
+            if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
+            _fieldCursor.Preview(plan);
+        }
+
+        void ConfirmFieldTarget()
+        {
+            if (!FieldTargetValid || !battle.TryUseFieldWeapon(_selected, _opWeapon, _fieldPointer)) return;
+            ForgetFieldTarget();
+            _state = InteractionRules.Advance(_state, InteractionTrigger.ConfirmOperation);
+            EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
+                _selected.CrewId, true, _opWeapon, active: false, _opModule));
+        }
+
+        void ForgetFieldTarget()
+        {
+            FieldTargetValid = false;
+            if (_opModule == OperationModuleKind.FieldTarget)
+            {
+                _hasAim = false;
+                _aimObstructed = true;
+            }
+            if (_fieldCursor != null) _fieldCursor.gameObject.SetActive(false);
         }
 
         Vector3 OperationLaunchOrigin(CrewBase crew)
@@ -826,6 +899,9 @@ namespace CheckersBrawl.Battle
 
             switch (_opModule)
             {
+                case OperationModuleKind.FieldTarget:
+                    ConfirmFieldTarget();
+                    break;
                 case OperationModuleKind.Place:
                     ExecuteModule(SpawnPlaceModulePlaceholder, Vector3.zero);
                     break;
@@ -996,6 +1072,7 @@ namespace CheckersBrawl.Battle
 
         void ResetAll()
         {
+            ForgetFieldTarget();
             ClearDie();
             if (_selected != null)
                 EventBus.Publish(BattleEvents.SelectionChanged,
