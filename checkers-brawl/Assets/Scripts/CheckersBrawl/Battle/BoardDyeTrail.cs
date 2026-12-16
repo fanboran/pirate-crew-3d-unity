@@ -9,7 +9,6 @@ namespace CheckersBrawl.Battle
     public sealed class BoardDyeTrail : MonoBehaviour
     {
         const int Boundaries = 3;
-        const int DamagePerBoundary = 7;
         const float RevealPerSecond = 61f;
         readonly HashSet<int> _markedThisTurn = new();
         readonly Arm[] _arms = { new(), new() };
@@ -29,16 +28,19 @@ namespace CheckersBrawl.Battle
             public int Visible = -1;
         }
 
-        internal static void Spawn(BattleController battle, Vector3 center, Vector3 axis)
+        internal static bool TrySpawn(BattleController battle, Vector3 center, Vector3 axis, int struckId, out Vector3 floor)
         {
-            if (battle == null || !BoardFieldRules.TryFloorNear(battle.PhysicsWorld, center, .24f, out var floor))
-                return;
+            floor = default;
+            if (battle == null || !BoardFieldRules.TryFloorNear(battle.PhysicsWorld, center, .24f, out floor))
+                return false;
             var root = new GameObject("PairedDyeLines");
             root.transform.SetParent(battle.transform, false);
             var paint = root.AddComponent<BoardDyeTrail>();
             paint._battle = battle;
             paint._center = floor;
             paint._axis = axis;
+            // Bottle contact already charges this pawn the same hit it would take from the stain.
+            if (struckId >= 0) paint._markedThisTurn.Add(struckId);
             for (int i = 0; i < paint._arms.Length; i++)
             {
                 Arm arm = paint._arms[i];
@@ -57,6 +59,7 @@ namespace CheckersBrawl.Battle
                 BoardFieldRules.TraceDyeArm(battle.PhysicsWorld, floor, axis * (i == 0 ? 1f : -1f), arm.Points);
                 paint.RefreshMesh(arm, i == 0 ? 1 : 0);
             }
+            return true;
         }
 
         void OnEnable() => EventBus.Subscribe(BattleEvents.TurnEnded, TurnFinished);
@@ -112,7 +115,7 @@ namespace CheckersBrawl.Battle
                 {
                     if (!BoardFieldRules.FeetOnDye(feet, arm.Points, arm.Visible)) continue;
                     _markedThisTurn.Add(pawn.CrewId);
-                    pawn.SubtractHealth(DamagePerBoundary);
+                    pawn.SubtractHealth(BoardFieldRules.DyeContactDamage);
                     break;
                 }
             }
