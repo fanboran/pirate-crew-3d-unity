@@ -509,7 +509,7 @@ namespace CheckersBrawl.UI
                 chapterNameText.text = fresh ? "点选或拖动棋子换位" : run.HasPendingLoot ? (_chosenLoot.HasValue
                     ? $"点选棋子装备{RoguelikeCatalog.GetAttachment(_chosenLoot.Value).DisplayName}" : RoguelikeRunApi.CanClaimDiceSet
                         ? "骰组直接领取，挂件需选择棋子" : "先选战利品，再点选棋子") :
-                    run.WorkshopPending ? "整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
+                    run.WorkshopPending ? "本次可选一项整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
             if (fixedArenaHintText != null)
                 fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
                     : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
@@ -557,7 +557,8 @@ namespace CheckersBrawl.UI
                     AddRow(index++, $"双骰连掷    骰组 {setNumber}（余 {bag.AmmoRemaining} 颗）",
                         button => Choose(button, RoguelikeRunApi.TryWorkshopDoubleRoll(id)), "DoubleRoll" + id);
                 }
-                AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}",
+                string refill = setNumber > 0 ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
+                AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
                     button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()));
                 return;
             }

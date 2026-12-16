@@ -106,7 +106,12 @@ namespace CheckersBrawl.EditorTools
                 RoguelikeRunApi.TryLoadUnlocks(SessionState.GetString(DiceStage + ".Unlocks", ""));
                 if (paired)
                 {
-                    foreach (var door in RoguelikeRunApi.Run.RouteDoors)
+                    // 第二套缺两种，走查工坊实例区分及选第二颗时的库存隔离。
+                    var run = RoguelikeRunApi.Run;
+                    run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int extra);
+                    run.TryPlayDie(extra, 2, DieKind.D4, out _);
+                    run.TryPlayDie(extra, 2, DieKind.D8, out _);
+                    foreach (var door in run.RouteDoors)
                         if (door.IsWorkshop && RoguelikeRunApi.TryChooseDoor(door)) break;
                     UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>().Refresh();
                 }
