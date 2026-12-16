@@ -229,6 +229,7 @@ namespace CheckersBrawl.Tests
                 StringAssert.Contains("第二颗骰子", prompt.text);
                 var corners = new Vector3[4];
                 legend.GetWorldCorners(corners);
+                Debug.Log($"[DiceUI] guide={legend.anchoredPosition}/{legend.sizeDelta} panel={panel.anchoredPosition}/{panel.sizeDelta} preferred={prompt.preferredHeight:F3} actual={prompt.textBounds.size}");
                 Assert.That(field.InverseTransformPoint(corners[2]).y,
                     Is.LessThanOrEqualTo(field.rect.yMax - 20.5f), "配对说明不能被回合条盖住");
                 Assert.That(panel.InverseTransformPoint(corners[0]).y,

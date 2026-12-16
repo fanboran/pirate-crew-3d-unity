@@ -100,12 +100,19 @@ namespace CheckersBrawl.UI
             float padding = small ? 1f : 6f;
             guide.lineSpacing = small ? 0f : 2f;
             UiKit.Stretch(guide.rectTransform, padding);
+            if (small)
+            {
+                guide.rectTransform.offsetMin = new Vector2(3f, padding);
+                guide.rectTransform.offsetMax = new Vector2(-3f, -padding);
+            }
             string text = _guideFeedback.Text(stage, warning, coins, now);
             guide.text = small ? BattleGuideRules.ShortGuide(stage, warning, coins, text) : text;
             // Actual TMP font metrics bound the card, including Latin key labels.
             // The bottom guide grows by lines; it doesn't squeeze or truncate the words.
-            float textHeight = guide.GetPreferredValues(guide.text, dock.Width - padding * 2f, Mathf.Infinity).y;
-            float height = Mathf.Max(small ? 14f : 28f, Mathf.Ceil(textHeight) + padding * 2f);
+            float textHeight = guide.GetPreferredValues(guide.text, dock.Width - (small ? 6f : 12f), Mathf.Infinity).y;
+            // 小字号图集实际行框为整 12 格；TMP 浮点尾差不能再抢走下单栏前一格空隙。
+            float height = small ? Mathf.Max(14f, Mathf.Round(textHeight) + 2f)
+                : Mathf.Max(28f, Mathf.Ceil(textHeight) + 12f);
             _legend.sizeDelta = new Vector2(dock.Width, height);
             // A collapsed minimap still owns its 14 px round ribbon and top margin.
             float bottom = small ? Mathf.Clamp(size.y - height - 21f, 8f, 85f) : dock.Bottom(size.y, height);
