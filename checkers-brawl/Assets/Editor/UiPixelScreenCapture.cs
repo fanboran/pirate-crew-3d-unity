@@ -66,19 +66,28 @@ namespace CheckersBrawl.EditorTools
                 throw new InvalidOperationException("抓帧需要单个已保存的场景和空闲编辑器。");
             SessionState.SetString(DiceScene, setup[0].path);
             SessionState.SetBool(DiceStage + ".Pair", paired);
-            SessionState.SetInt(DiceStage, 1);
+            SetDiceStep(DiceStep.StartRun);
             SessionState.SetString(QueueKey, "");
             SessionState.SetBool(AutoQuitKey, false);
             Start(SceneNames.LevelSelect);
             SessionState.SetString(PathKey, Path.GetFullPath(paired ? "../temp/scene-review/dice-pair/battle.png" : "../temp/scene-review/dice-hud/battle.png"));
         }
 
-        static bool PrepareDice(int stage, string path)
+        enum DiceStep
+        {
+            Idle, StartRun, Loot, Claim, Workshop, EnterBattle, SelectUnit, Battle,
+            SwitchSet, SingleSet, CancelSingle, Personal, ReturnToShared, Cancel,
+            Partner, Confirm, Flight, Result
+        }
+
+        static void SetDiceStep(DiceStep step) => SessionState.SetInt(DiceStage, (int)step);
+
+        static bool PrepareDice(DiceStep stage, string path)
         {
             if (!EditorApplication.isPlaying || Time.frameCount < 45) return false;
             bool paired = SessionState.GetBool(DiceStage + ".Pair", false);
             int elapsed = Time.frameCount - SessionState.GetInt(SettledFrameKey, 0);
-            if (stage == 1)
+            if (stage == DiceStep.StartRun)
             {
                 var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
                 if (menu == null) return false;
@@ -91,16 +100,16 @@ namespace CheckersBrawl.EditorTools
                 RoguelikeRunApi.FinishBattle(binding, true, fallen);
                 menu.Refresh();
                 SessionState.SetString(DiceStage + ".Unlocks", previous);
-                SessionState.SetInt(DiceStage, 2);
+                SetDiceStep(DiceStep.Loot);
             }
-            else if (stage == 2)
+            else if (stage == DiceStep.Loot)
             {
                 if (elapsed < 30) return false;
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "loot.png"));
-                SessionState.SetInt(DiceStage, 3);
+                SetDiceStep(DiceStep.Claim);
             }
-            else if (stage == 3)
+            else if (stage == DiceStep.Claim)
             {
                 if (elapsed < 10) return false;
                 if (!RoguelikeRunApi.TryClaimDiceSet()) throw new InvalidOperationException("无法领取骰组");
@@ -112,19 +121,20 @@ namespace CheckersBrawl.EditorTools
                     run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int extra);
                     run.TryPlayDie(extra, 2, DieKind.D4, out _);
                     run.TryPlayDie(extra, 2, DieKind.D8, out _);
+                    run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _, run.Pieces[1].Id);
                     foreach (var door in run.RouteDoors)
                         if (door.IsWorkshop && RoguelikeRunApi.TryChooseDoor(door)) break;
                     UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>().Refresh();
                 }
-                SessionState.SetInt(DiceStage, paired ? 9 : 10);
+                SetDiceStep(paired ? DiceStep.Workshop : DiceStep.EnterBattle);
             }
-            else if (stage == 9)
+            else if (stage == DiceStep.Workshop)
             {
                 if (elapsed < 20) return false;
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "workshop.png"));
-                SessionState.SetInt(DiceStage, 10);
+                SetDiceStep(DiceStep.EnterBattle);
             }
-            else if (stage == 10)
+            else if (stage == DiceStep.EnterBattle)
             {
                 if (elapsed < 5) return false;
                 var run = RoguelikeRunApi.Run;
@@ -145,39 +155,39 @@ namespace CheckersBrawl.EditorTools
                         break;
                     }
                 if (!started) throw new InvalidOperationException("未进入骰组战斗");
-                SessionState.SetInt(DiceStage, 4);
+                SetDiceStep(DiceStep.SelectUnit);
             }
-            else if (stage == 4)
+            else if (stage == DiceStep.SelectUnit)
             {
                 var battle = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleController>();
                 var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
                 if (battle == null || !battle.IsPlayerRunBattle || input == null || SceneLoader.Instance.IsLoading)
                     return false;
                 if (!input.SelectUnit(battle.GetTeam(0).Characters[0])) return false;
-                SessionState.SetInt(DiceStage, 5);
+                SetDiceStep(DiceStep.Battle);
             }
-            else if (stage == 5)
+            else if (stage == DiceStep.Battle)
             {
                 if (elapsed < 30) return false;
                 ScreenCapture.CaptureScreenshot(path);
-                SessionState.SetInt(DiceStage, paired ? 13 : 6);
+                SetDiceStep(paired ? DiceStep.SwitchSet : DiceStep.Cancel);
             }
-            else if (stage == 13)
+            else if (stage == DiceStep.SwitchSet)
             {
                 if (elapsed < 5) return false;
                 var sets = BattleApi.DiceSets;
                 if (sets.Count != 2 || !BattleApi.SwitchDiceSet(sets[1].InstanceId)
                     || BattleApi.DiceCount(DieKind.D4) != 0 || BattleApi.SelectDie(DieKind.D4))
                     throw new InvalidOperationException("指定骰组缺少的骰子不能从另一套补扣");
-                SessionState.SetInt(DiceStage, 14);
+                SetDiceStep(DiceStep.SingleSet);
             }
-            else if (stage == 14)
+            else if (stage == DiceStep.SingleSet)
             {
                 if (elapsed < 12) return false;
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "single.png"));
-                SessionState.SetInt(DiceStage, 15);
+                SetDiceStep(DiceStep.CancelSingle);
             }
-            else if (stage == 15)
+            else if (stage == DiceStep.CancelSingle)
             {
                 if (elapsed < 5) return false;
                 if (!BattleApi.SelectDie(DieKind.D6) || BattleApi.SelectedDie.NeedsPartner)
@@ -185,34 +195,56 @@ namespace CheckersBrawl.EditorTools
                 UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>().CancelOperation();
                 if (BattleApi.CurrentDiceSet.AmmoRemaining != 5 || !BattleApi.SwitchDiceSet(BattleApi.DiceSets[0].InstanceId))
                     throw new InvalidOperationException("取消单掷或切套失败");
-                SessionState.SetInt(DiceStage, 6);
+                var battle = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleController>();
+                var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
+                if (!input.SelectUnit(battle.GetTeam(0).Characters[1]) || BattleApi.DiceSets.Count != 3
+                    || !BattleApi.SwitchDiceSet(BattleApi.DiceSets[2].InstanceId))
+                    throw new InvalidOperationException("无法切换到第三套专属骰组");
+                SetDiceStep(DiceStep.Personal);
             }
-            else if (stage == 6)
+            else if (stage == DiceStep.Personal)
+            {
+                if (elapsed < 20) return false;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "personal.png"));
+                SetDiceStep(DiceStep.ReturnToShared);
+            }
+            else if (stage == DiceStep.ReturnToShared)
+            {
+                if (elapsed < 5) return false;
+                var battle = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleController>();
+                var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
+                int personal = BattleApi.CurrentDiceSet.InstanceId;
+                if (!input.SelectUnit(battle.GetTeam(0).Characters[0]) || BattleApi.DiceSets.Count != 2
+                    || BattleApi.SwitchDiceSet(personal) || !BattleApi.CurrentDiceSet.CanPair)
+                    throw new InvalidOperationException("换人后专属骰组未隔离");
+                SetDiceStep(DiceStep.Cancel);
+            }
+            else if (stage == DiceStep.Cancel)
             {
                 if (elapsed < 10) return false;
                 var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
-                if (!CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D4)) throw new InvalidOperationException("未能选中 D4");
+                if (!BattleApi.SelectDie(DieKind.D4)) throw new InvalidOperationException("未能选中 D4");
                 if (paired)
                 {
-                    if (BattleApi.SwitchDiceSet(BattleApi.DiceSets[1].InstanceId) || !BattleApi.CancelPair() || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D6))
+                    if (BattleApi.SwitchDiceSet(BattleApi.DiceSets[1].InstanceId) || !BattleApi.CancelPair() || !BattleApi.SelectDie(DieKind.D6))
                         throw new InvalidOperationException("双骰重选失败");
                 }
                 else input.CancelOperation();
-                SessionState.SetInt(DiceStage, paired ? 11 : 12);
+                SetDiceStep(paired ? DiceStep.Partner : DiceStep.Confirm);
             }
-            else if (stage == 11)
+            else if (stage == DiceStep.Partner)
             {
                 if (elapsed < 15) return false;
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "choose.png"));
-                SessionState.SetInt(DiceStage, 12);
+                SetDiceStep(DiceStep.Confirm);
             }
-            else if (stage == 12)
+            else if (stage == DiceStep.Confirm)
             {
                 if (elapsed < 5) return false;
                 var input = UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>();
-                if (CheckersBrawl.Battle.BattleApi.DiceCount(DieKind.D4) != 1 || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D20))
+                if (BattleApi.DiceCount(DieKind.D4) != 1 || !BattleApi.SelectDie(DieKind.D20))
                     throw new InvalidOperationException("取消选骰后库存异常");
-                var choice = CheckersBrawl.Battle.BattleApi.SelectedDie;
+                var choice = BattleApi.SelectedDie;
                 SessionState.SetFloat(DiceStage + ".Speed", Time.timeScale);
                 SessionState.SetFloat(DiceStage + ".Launch", Time.time);
                 Time.timeScale = 0.5f;
@@ -222,14 +254,14 @@ namespace CheckersBrawl.EditorTools
                     || bag.AmmoRemaining != (paired ? 5 : 6) || (paired && bag.DiceCount(DieKind.D6) != 0) || bag.DiceCount(DieKind.D20) != 0)
                     throw new InvalidOperationException("重复确认扣次异常");
                 SessionState.SetString(PathKey, Path.Combine(Path.GetDirectoryName(path), "roll.png"));
-                SessionState.SetInt(DiceStage, 7);
+                SetDiceStep(DiceStep.Flight);
             }
-            else if (stage == 7)
+            else if (stage == DiceStep.Flight)
             {
                 if (Time.time - SessionState.GetFloat(DiceStage + ".Launch", 0f) < (paired ? 0.32f : 0.12f)) return false;
                 ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "flight.png"));
                 Time.timeScale = SessionState.GetFloat(DiceStage + ".Speed", 1f);
-                SessionState.SetInt(DiceStage, 8);
+                SetDiceStep(DiceStep.Result);
             }
             else return elapsed >= 12;
             SessionState.SetInt(SettledFrameKey, Time.frameCount);
@@ -704,8 +736,8 @@ namespace CheckersBrawl.EditorTools
                     break;
                 case 2:
                     UiShowcaseSceneSetup.ForceGameViewSizePublic(1920, 1080);
-                    int diceStage = SessionState.GetInt(DiceStage, 0);
-                    if (diceStage != 0)
+                    var diceStage = (DiceStep)SessionState.GetInt(DiceStage, 0);
+                    if (diceStage != DiceStep.Idle)
                     {
                         try
                         {
@@ -714,7 +746,7 @@ namespace CheckersBrawl.EditorTools
                         }
                         catch (Exception e)
                         {
-                            if (diceStage == 12 || diceStage == 7)
+                            if (diceStage == DiceStep.Confirm || diceStage == DiceStep.Flight)
                                 Time.timeScale = SessionState.GetFloat(DiceStage + ".Speed", 1f);
                             Debug.LogException(e);
                             EditorApplication.isPlaying = false;
@@ -930,7 +962,7 @@ namespace CheckersBrawl.EditorTools
                             + "（存在=" + File.Exists(path) + "）");
                         if (SessionState.GetInt(DiceStage, 0) != 0)
                         {
-                            SessionState.SetInt(DiceStage, 0);
+                            SetDiceStep(DiceStep.Idle);
                             EditorSceneManager.OpenScene(SessionState.GetString(DiceScene, ""), OpenSceneMode.Single);
                         }
                         // 【四屏连采】队列还有下一场景就接着采（Start 会重置状态并重挂 update）。
