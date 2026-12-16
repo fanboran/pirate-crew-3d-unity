@@ -90,6 +90,7 @@ namespace CheckersBrawl.Battle
                 _spent = true;
                 _parcel = from;
                 Ground = floor;
+                LocalDuelTrace.Gull(_owner, "released", from);
                 // A valid click is visible immediately, even when this render frame has no physics step.
                 DrawView(passDone: false);
                 return true;
@@ -119,6 +120,7 @@ namespace CheckersBrawl.Battle
                         _parcel = hit.Point;
                         _hit = true;
                         _afterImpact = GullDeliveryRules.DropPause;
+                        LocalDuelTrace.Gull(_owner, "landed", Ground);
                         ApplyPulse();
                     }
                     else if (next.y <= world.WaterWorldY + GullDeliveryRules.ParcelRadius || _parcelAge > 2f)
@@ -126,6 +128,7 @@ namespace CheckersBrawl.Battle
                         _parcel = next;
                         _hit = true;
                         _afterImpact = .1f;
+                        LocalDuelTrace.Gull(_owner, "lost", _parcel);
                     }
                     else _parcel = next;
                 }
@@ -133,6 +136,7 @@ namespace CheckersBrawl.Battle
 
                 bool passDone = _meter > _pass.Length + 1.1f;
                 DrawView(passDone);
+                if (passDone && !_spent) LocalDuelTrace.Gull(_owner, "departed-with-cargo", _pass.At(_meter));
                 return passDone && (!_spent || (_hit && _afterImpact <= 0f));
             }
 

@@ -199,6 +199,14 @@ namespace CheckersBrawl.Battle
             if (_current == null || _current._writer == null || _current.ById(c.CrewId) != c) return;
             _current.Row("spend", c, $"item={id} remaining={c.Inventory.CountUses(id)}");
         }
+        // 只记录游戏已经承认的状态变化，不采集输入，也不从未投放猜测玩家意图。
+        internal static void Gull(CrewBase owner, string phase, Vector3 point)
+        {
+            if (_current == null || _current._writer == null || owner == null ||
+                _current.ById(owner.CrewId) != owner) return;
+            _current.Row("gull", owner, $"stage={phase} at={V(point)}");
+        }
+
         void ActionTaken(ActionSelectedPayload p)
         {
             var unit = ById(p.CrewId);
