@@ -52,6 +52,8 @@ bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScri
 
 普通包的 L6 菜单探针额外传 `-duelOrbitProbe`，有图形设备，1280×720，不能加 `-nographics`。仅从该次 `[LocalDuelOrbit]` 给出的路径读取 `snow-orbit.csv` 和 `snow-orbit-summary.txt`。同位置、同视幅、相近方位比较静止和转动，分开有无小地图。每个有效样本只允许主相机一次开始/结束、一次 PostLine；没有真实渲染、重复或覆盖不足须标无效。CPU 提交用时不等于 GPU 帧时、显示器帧率或真人流畅度。
 
+无显示循环的机器可在以上参数外再加 `-duelOrbitOffscreen`。这是明确分开的离屏试验，不是显示器帧率或真人实测。只在第 6 关、真实菜单路径和有效隔离标志齐全时进入；沿用正式场景主相机和 PostLine 画面，停止自动绘制、复用一个 1280×720 目标。先写无效预检，首次单相机提交必须完整，异步读回也须非空且不是纯色。设备丢失、回读无效、重复提交或缺测时停止并留失败原因，不重复冲击图形设备。只读本次日志指向的隔离目录；常规验收不要加这两个取样标志。
+
 ## 运行时地形碰撞与正式入口验收
 
 Battle 场景的各关地形由套件真实件上的 `TerrainSurfaceMarker` 声明，播放器进入战场才生成 MeshCollider。不能以编辑器里能站、FBX 入包报告有文件或场景可见代替可站证明。若碰撞引用的是 FBX 子网格，`ModelImporter.isReadable` 必须开启（同一个 FBX 的子网格共享导入设置）；独立碰撞网格也应保留可读 CPU 数据。套件注册表按真实引用固化，Release 预检逐标记阻止缺件、无地形及不可读碰撞源。与判定无关的背景、实验场和摆设不打开全局读写。

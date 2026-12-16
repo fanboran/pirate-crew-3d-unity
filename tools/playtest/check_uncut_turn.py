@@ -26,6 +26,12 @@ def report_motion(rows):
     cameras = [tuple(float(v) for v in row["camera_xyz"].split(",")) for row in rows]
     steps = [math.dist(a, b) for a, b in zip(cameras, cameras[1:])]
     changes = [abs(a - b) for a, b in zip(steps, steps[1:])]
+    centers = [tuple(map(float, row["center_px_and_depth"].split(",")[:2])) for row in rows]
+    if len(centers) > 1:
+        x, y = zip(*centers)
+        peak = max(math.dist(a, b) for a, b in zip(centers, centers[1:]))
+        print(f"  victim projection x={min(x):.0f}..{max(x):.0f}px, y={min(y):.0f}..{max(y):.0f}px,"
+              f" max step={peak:.1f}px/frame (includes the actual knockback)")
     if changes:
         print(f"  camera travel max={max(steps):.2f}m/frame, "
               f"max change={max(changes):.2f}m/frame; steps changing by >1m: "
@@ -60,6 +66,8 @@ def inspect(folder, remote, errors, require_exit_id=False):
     mode = "one_remote_click" if remote else "no_remote_click"
     check(fields(first).get("mode") == mode and fields(first)["level"] == "8",
           "wrong capture mode or map")
+    check("1280x720" in first["detail"] and fields(first).get("fps") == "24",
+          "motion comparisons require native 1280x720 at 24 fps")
     end = one(events("complete"), "completion")
     frames = int(fields(end)["frames"])
     check(timeline[-1] == end and int(end["frame"]) + 1 == frames and
