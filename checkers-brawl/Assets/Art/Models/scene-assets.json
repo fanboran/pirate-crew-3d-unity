@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "note": "场景资产总清单（生成器 SceneAssetManifestBuilder.BuildAll；手工编辑会被覆盖）。格式为提案/待定。",
-  "assetCount": 31,
+  "assetCount": 33,
   "assets": [
     { "path": "SceneKit/Baked/Lowpoly_CloudPaleGold.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/Baked/Lowpoly_CloudWarmWhite.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
@@ -33,6 +33,8 @@
     { "path": "SceneKit/PosterTitleLetters.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/poster/build_title_letters.py（Blender 无头；跳/棋/乱/斗 四字，字骨包围盒在同名 .json）" },
     { "path": "SceneKit/PosterTitleLettersEn.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
     { "path": "SceneKit/Prop_BigCoin.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" },
-    { "path": "SceneKit/Prop_StandardBomb.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" }
+    { "path": "SceneKit/Prop_StandardBomb.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/props/build_props.py（Blender 无头）" },
+    { "path": "SceneKit/Switchyard.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/switchyard/assemble.py" },
+    { "path": "SceneKit/Switchyard.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/SceneKits/SwitchyardBaker.cs" }
   ]
 }

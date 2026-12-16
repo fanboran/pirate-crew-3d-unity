@@ -232,6 +232,7 @@ namespace CheckersBrawl.Battle.Tests
             "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/12/7.5/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
             // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
             "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_animLevel",
+            "7|switchyard|零号交换机|64x64|-0.4||units=redCrew/0/35.96/23.727/5;cabinBoy/1/23.727/35.96/5;redCrewCaptain/0/38.071/11.324/5;cabinBoyCaptain/1/11.324/38.071/5;redCrew/0/47.933/26.588/5;cabinBoy/1/26.588/47.933/5;redCrew/0/48.451/11.599/5;cabinBoy/1/11.599/48.451/5|air=Dynamite:10|terrain=26/40|pieces=1/Switchyard",
         };
 
         /// <summary>
