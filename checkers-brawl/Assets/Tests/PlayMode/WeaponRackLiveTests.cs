@@ -1,0 +1,307 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Core;
+using CheckersBrawl.Data;
+using CheckersBrawl.UI;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed class WeaponRackLiveTests
+    {
+        const string Prefix = "WeaponCell_";
+
+        [UnityTest]
+        public IEnumerator FormalRack_AllOwnedItemsReachableByRealPointer_ResizeCancelAndCommit()
+        {
+            HeadlessFrustumNoise.Suppress();
+            int oldScale = PixelScaleService.AppliedUnit;
+            AimMode oldAim = AimSettings.Mode;
+            HotSeatSession.Exit();
+            try
+            {
+                yield return SceneFlowTests.LoadBootstrapperFresh();
+                yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                Assert.That(PendingLevel.SetPending(1), Is.True);
+                EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = Object.FindObjectOfType<BattleController>();
+                var input = Object.FindObjectOfType<BattleInteractionController>();
+                var hud = Object.FindObjectOfType<BattleHud>();
+                Assert.NotNull(battle);
+                Assert.NotNull(input);
+                Assert.NotNull(hud);
+                Assert.That(battle.LevelNumber, Is.EqualTo(1));
+                yield return Until(() => BattleApi.CurrentTeam.IsBound && BattleApi.CurrentTeam.TeamIndex == 0 &&
+                    !battle.IsAnythingActive() && battle.AllCrews.Count > 0 &&
+                    battle.AllCrews.All(c => c.Alive && c.IsGrounded), "正式开局未站稳");
+
+                var red = battle.GetTeam(0).Characters.Where(c => c.Alive).ToArray();
+                Assert.That(red.Length, Is.EqualTo(4));
+                var canvas = hud.GetComponentInParent<Canvas>();
+                Assert.NotNull(canvas);
+                var panel = canvas.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "WeaponPanel");
+                var frame = (RectTransform)panel.parent;
+                var ids = ((WeaponId[])Enum.GetValues(typeof(WeaponId))).Where(WeaponAvailability.IsPlayable).ToArray();
+                CollectionAssert.IsSubsetOf(new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate,
+                    WeaponId.GunpowderBarrel }, red.SelectMany(c => ids.Where(c.Inventory.Contains)).Distinct().ToArray(),
+                    "指定配装须由真实开局发放");
+                AimSettings.SetCached(AimMode.Drag);
+
+                yield return FitViewport(frame, canvas, 1920, 1080, 2);
+                foreach (var pawn in red)
+                {
+                    SelectUnit(input, pawn);
+                    yield return Until(() => Ready(panel), "开局库存栏真正展开");
+                    var initial = ids.Where(id => pawn.Inventory.CountUses(id) > 0).ToArray();
+                    Assert.That(initial.Length, Is.GreaterThanOrEqualTo(2));
+                    CollectionAssert.AreEqual(initial, VisibleCells(panel), "开局物品和可见按钮不一致");
+                    foreach (var id in initial) CheckStock(panel, canvas, pawn, id);
+                }
+
+                var actor = red.First(c => c.Inventory.CountUses(WeaponId.Dynamite) != int.MaxValue);
+                var gifts = ids.Where(id => !actor.Inventory.Contains(id)).ToList();
+                gifts.AddRange(Enumerable.Repeat(WeaponId.Dynamite, 12));
+                // 只在开局口径验完后，用生产入库流水构造满背包，不代替实际触箱的独立验证。
+                var receipt = new SupplyReceipt();
+                Assert.That(receipt.TryStart(actor.Inventory, gifts, .35f), Is.True);
+                Assert.That(receipt.Tick(.35f, out var awarded), Is.True);
+                Assert.That(awarded.Count, Is.EqualTo(gifts.Count));
+                Assert.That(actor.Inventory.CountUses(WeaponId.Dynamite), Is.GreaterThanOrEqualTo(12));
+                SelectUnit(input, red.First(c => c != actor));
+                SelectUnit(input, actor);
+                yield return Until(() => Ready(panel), "正式库存界面重开");
+                CollectionAssert.AreEqual(ids, VisibleCells(panel), "宽画布应一次显示所有可用项");
+                var previous = FindButton(panel, "InventoryPrevious");
+                var next = FindButton(panel, "InventoryNext");
+                Assert.That(next.gameObject.activeInHierarchy, Is.False);
+
+                yield return FitViewport(frame, canvas, 640, 480, 4);
+                var jump = FindButton(panel, "ThrowSelfButton");
+                var end = FindButton(panel, "EndGoButton");
+                var jumpAt = Center(jump, canvas);
+                var endAt = Center(end, canvas);
+                Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True,
+                    "窄画布第一页禁止上一页");
+                var cancel = FindButton(frame, "CancelOperationButton");
+                var confirm = FindButton(frame, "ConfirmOperationButton");
+                var operation = (RectTransform)cancel.transform.parent;
+                var seen = new List<WeaponId>();
+                while (true)
+                {
+                    var shown = VisibleCells(panel);
+                    Assert.That(shown, Is.Not.Empty, "分页不能空白");
+                    Assert.That(shown.All(id => !seen.Contains(id)), Is.True, "翻页必须前进且不重复物品");
+                    seen.AddRange(shown);
+                    Assert.That(Vector2.Distance(Center(jump, canvas), jumpAt), Is.LessThan(1f), "跳跃钮不随页移动");
+                    Assert.That(Vector2.Distance(Center(end, canvas), endAt), Is.LessThan(1f), "结束钮不随页移动");
+                    Hit(jump, canvas);
+                    Hit(end, canvas);
+
+                    foreach (var id in shown)
+                    {
+                        CheckStock(panel, canvas, actor, id);
+                        int before = actor.Inventory.CountUses(id);
+                        Click(Cell(panel, id), canvas);
+                        AssertOperation(input, actor, id);
+                        yield return Until(() => Ready(operation), "操作窗真正展开");
+                        CheckInside((RectTransform)cancel.transform, frame, "撤回钮必须完整留在 640×480");
+                        CheckInside((RectTransform)confirm.transform, frame, "确认钮必须完整留在 640×480");
+                        Click(cancel, canvas);
+                        Assert.That(input.IsOperationActive, Is.False, "点撤回必须退出光标：" + id);
+                        Assert.That(actor.Inventory.CountUses(id), Is.EqualTo(before), "撤回不能消耗库存：" + id);
+                        Assert.That(actor.WeaponFired, Is.False, "撤回不能提交行动：" + id);
+                        yield return Until(() => Ready(panel), "撤回后库存栏重新展开");
+                        CollectionAssert.AreEqual(shown, VisibleCells(panel), "撤回不能丢当前页：" + id);
+                    }
+
+                    if (!next.IsInteractable()) break;
+                    Click(next, canvas);
+                    yield return null;
+                }
+
+                CollectionAssert.AreEqual(ids, seen, "白名单全体须能经真实翻页并点击开瞄准");
+                Assert.That(previous.IsInteractable() && !next.IsInteractable(), Is.True, "已到合法末页");
+                var last = VisibleCells(panel);
+                Click(previous, canvas);
+                yield return null;
+                Assert.That(VisibleCells(panel).Intersect(last), Is.Empty);
+                Click(next, canvas);
+                yield return null;
+                CollectionAssert.AreEqual(last, VisibleCells(panel));
+
+                yield return FitViewport(frame, canvas, 1280, 720, 4);
+                Assert.That(VisibleCells(panel), Is.Not.Empty, "从末页改档不可卡在空页");
+                yield return FitViewport(frame, canvas, 1920, 1080, 2);
+                CollectionAssert.AreEqual(ids, VisibleCells(panel));
+                Assert.That(next.gameObject.activeInHierarchy, Is.False);
+                yield return FitViewport(frame, canvas, 640, 480, 4);
+                Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True);
+                while (!VisibleCells(panel).Contains(WeaponId.Dynamite))
+                {
+                    Assert.That(next.IsInteractable(), Is.True, "缩放后仍应能翻到有库存的风铃");
+                    Click(next, canvas);
+                    yield return null;
+                }
+
+                int charges = actor.Inventory.CountUses(WeaponId.Dynamite);
+                Click(Cell(panel, WeaponId.Dynamite), canvas);
+                AssertOperation(input, actor, WeaponId.Dynamite);
+                yield return Until(() => Ready(operation), "最窄画布确认窗展开");
+                Click(confirm, canvas);
+                Assert.That(actor.WeaponFired, Is.True, "实点确认必须出手，不只打开界面");
+                Assert.That(actor.Inventory.CountUses(WeaponId.Dynamite), Is.EqualTo(charges - 1));
+                Assert.That(battle.AllProjectiles.Count, Is.GreaterThan(0), "战场必须收到真实弹体");
+                Debug.Log($"[WeaponRackLive] {seen.Count} items, three viewports, cancel paths and real launch");
+            }
+            finally
+            {
+                PixelScaleService.SetScale(oldScale);
+                AimSettings.SetCached(oldAim);
+                PendingLevel.ClearPending();
+                BattleApi.ForceResume();
+            }
+        }
+
+        static IEnumerator FitViewport(RectTransform frame, Canvas canvas, int width, int height, int scale)
+        {
+            Assert.That(PixelScaleService.SetScale(scale), Is.True);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.That(canvas.scaleFactor, Is.EqualTo(scale).Within(.01f), "使用真实像素显示档");
+            // 无头宿主常固定为 640×480。嵌入等价逻辑画幅并等比缩小宿主显示，不改变控件排版的逻辑像素。
+            frame.anchorMin = frame.anchorMax = frame.pivot = Vector2.zero;
+            frame.anchoredPosition = Vector2.zero;
+            frame.sizeDelta = new Vector2(width / (float)scale, height / (float)scale);
+            float fit = Mathf.Min(1f, canvas.pixelRect.width / width, canvas.pixelRect.height / height);
+            frame.localScale = new Vector3(fit, fit, 1f);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.That(frame.rect.width * scale, Is.EqualTo(width).Within(.02f));
+            Assert.That(frame.rect.height * scale, Is.EqualTo(height).Within(.02f));
+        }
+
+        static void AssertOperation(BattleInteractionController input, CrewBase actor, WeaponId id)
+        {
+            Assert.That(input.IsOperationActive && input.SelectedCharacter == actor, Is.True, "真实瞄准光标未开启：" + id);
+            Assert.That(input.CurrentWeaponId, Is.EqualTo(id));
+            Assert.That(actor.Inventory.TryGetEquipped(out var equipped) && equipped == id, Is.True);
+            Assert.That(input.CurrentModule, Is.EqualTo(FieldWeaponRules.Handles(id)
+                ? OperationModuleKind.FieldTarget : OperationModuleRegistry.ModuleFor(id)));
+            if (id == WeaponId.VoodooDoll)
+                Assert.That(BattleApi.Aim.WaitingForPawn, Is.True, "影偶应先点棋，而不是直接点地");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.Null, "按钮不能夺取瞄准后的确认按键");
+        }
+
+        static void SelectUnit(BattleInteractionController input, CrewBase pawn)
+        {
+            Assert.That(input.SelectedCharacter == pawn || input.SelectUnit(pawn), Is.True);
+        }
+
+        static WeaponId[] VisibleCells(RectTransform panel) => panel.GetComponentsInChildren<Button>(false)
+            .Where(b => b.name.StartsWith(Prefix, StringComparison.Ordinal))
+            .Select(b => (WeaponId)Enum.Parse(typeof(WeaponId), b.name.Substring(Prefix.Length)))
+            .OrderBy(id => (int)id).ToArray();
+
+        static Button Cell(RectTransform panel, WeaponId id) => FindButton(panel, Prefix + id);
+        static Button FindButton(Transform parent, string name) =>
+            parent.GetComponentsInChildren<Button>(true).Single(b => b.name == name);
+
+        static void CheckStock(RectTransform panel, Canvas canvas, CrewBase pawn, WeaponId id)
+        {
+            var slot = Cell(panel, id);
+            Hit(slot, canvas);
+            Assert.NotNull(slot.transform.Find("WeaponIcon").GetComponent<Image>().sprite, "图标不能空缺：" + id);
+            var ammo = slot.transform.Find("Ammo").GetComponent<MaskableGraphic>();
+            int uses = pawn.Inventory.CountUses(id);
+            string expected = uses == int.MaxValue ? string.Empty : uses.ToString();
+            Assert.That(ammo.GetType().GetProperty("text")?.GetValue(ammo), Is.EqualTo(expected),
+                "余量须对应真实库存，无限不得显示虚假次数：" + id);
+            if (uses == int.MaxValue) return;
+            Assert.That(ammo.isActiveAndEnabled && !ammo.canvasRenderer.cull && ammo.color.a > 0f, Is.True,
+                "余量不是仅有字符串，角标必须能绘制：" + id);
+            ammo.GetType().GetMethod("ForceMeshUpdate", new[] { typeof(bool), typeof(bool) })
+                ?.Invoke(ammo, new object[] { false, false });
+            var bounds = (Bounds)ammo.GetType().GetProperty("textBounds").GetValue(ammo);
+            Assert.That(bounds.size.x, Is.GreaterThan(0f).And.LessThanOrEqualTo(ammo.rectTransform.rect.width + 1f),
+                "余量字形须生成并完整放下：" + id);
+            CheckInside(ammo.rectTransform, (RectTransform)slot.transform, "余量位置不能溢出道具格：" + id);
+        }
+
+        static void CheckInside(RectTransform rect, RectTransform frame, string what)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                Vector2 local = frame.InverseTransformPoint(corner);
+                Assert.That(local.x, Is.InRange(frame.rect.xMin - .7f, frame.rect.xMax + .7f), what);
+                Assert.That(local.y, Is.InRange(frame.rect.yMin - .7f, frame.rect.yMax + .7f), what);
+            }
+        }
+
+        static Vector2 Center(Button b, Canvas canvas)
+        {
+            var r = (RectTransform)b.transform;
+            return RectTransformUtility.WorldToScreenPoint(
+                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
+                r.TransformPoint(r.rect.center));
+        }
+
+        static PointerEventData Hit(Button button, Canvas canvas)
+        {
+            Canvas.ForceUpdateCanvases();
+            Assert.That(button.isActiveAndEnabled && button.IsInteractable(), Is.True, "按钮不可用：" + button.name);
+            Assert.NotNull(EventSystem.current);
+            Vector2 center = Center(button, canvas);
+            Assert.That(canvas.pixelRect.Contains(center), Is.True, $"点不在实际可见画布：{button.name} {center}");
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left, position = center, pressPosition = center, eligibleForClick = true
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.That(hits, Is.Not.Empty, "屏幕点击没有命中：" + button.name);
+            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject), Is.SameAs(button.gameObject),
+                $"{button.name} 被 {hits[0].gameObject.name} 遮挡");
+            pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+            return pointer;
+        }
+
+        static void Click(Button button, Canvas canvas)
+        {
+            var p = Hit(button, canvas);
+            var hit = p.pointerPressRaycast.gameObject;
+            var pressed = ExecuteEvents.ExecuteHierarchy(hit, p, ExecuteEvents.pointerDownHandler);
+            p.pointerPress = pressed != null ? pressed : ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
+            Assert.That(p.pointerPress, Is.SameAs(button.gameObject));
+            ExecuteEvents.Execute(p.pointerPress, p, ExecuteEvents.pointerUpHandler);
+            Assert.That(ExecuteEvents.Execute(p.pointerPress, p, ExecuteEvents.pointerClickHandler), Is.True);
+        }
+
+        static bool Ready(RectTransform root)
+        {
+            if (!root.gameObject.activeInHierarchy || root.anchoredPosition.y < 7.99f) return false;
+            var group = root.GetComponent<CanvasGroup>();
+            return group == null || (group.blocksRaycasts && group.alpha >= .995f);
+        }
+
+        static IEnumerator Until(Func<bool> condition, string description)
+        {
+            float end = Time.realtimeSinceStartup + 15f;
+            while (!condition() && Time.realtimeSinceStartup < end) yield return null;
+            Assert.That(condition(), Is.True, description);
+        }
+    }
+}
