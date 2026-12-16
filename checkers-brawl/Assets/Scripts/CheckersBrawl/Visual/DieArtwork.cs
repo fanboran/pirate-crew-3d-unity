@@ -12,6 +12,7 @@ namespace CheckersBrawl.Visual
         readonly List<int>[] _indices = { new List<int>(), new List<int>(), new List<int>() };
         readonly Color32[] _palette;
         readonly Dictionary<int, Sprite> _sprites = new Dictionary<int, Sprite>();
+        Quaternion _iconView = Quaternion.Euler(-26, 36, 0);
         Mesh _mesh;
         Material[] _materials;
 
@@ -91,11 +92,13 @@ namespace CheckersBrawl.Visual
                 var center = (a + b + c) / 3f;
                 if (Vector3.Dot(Vector3.Cross(b - a, c - a), center) < 0) (b, c) = (c, b);
                 Triangle(0, a, b, c);
-                Vector3 Inset(Vector3 vertex) => Vector3.Lerp(vertex, center, 0.11f) + center * 0.018f;
+                Vector3 Inset(Vector3 vertex) => Vector3.Lerp(vertex, center, 0.19f) + center * 0.018f;
                 Triangle(1, Inset(a), Inset(b), Inset(c));
                 Vector3 tip = Inset(a) + center * 0.015f;
-                Triangle(2, tip, Vector3.Lerp(tip, Inset(b), 0.24f), Vector3.Lerp(tip, Inset(c), 0.24f));
+                Triangle(2, tip, Vector3.Lerp(tip, Inset(b), 0.32f), Vector3.Lerp(tip, Inset(c), 0.32f));
             }
+            var front = (Ring(0, 1) + Ring(1, 1) + Ring(0, -1)).normalized;
+            _iconView = Quaternion.Inverse(Quaternion.LookRotation(-front, -Ring(0, -1)));
             for (int i = 0; i < 5; i++)
             {
                 var a = Ring(i, 1);
@@ -138,7 +141,7 @@ namespace CheckersBrawl.Visual
             const int size = 20;
             var pixels = new Color32[size * size];
             var depth = new float[pixels.Length];
-            var rot = Quaternion.Euler(24, 32, 0) * Quaternion.AngleAxis(45 * frame, new Vector3(2, 3, 1));
+            var rot = _iconView * Quaternion.AngleAxis(45 * frame, new Vector3(2, 3, 1));
             var light = new Vector3(-0.5f, 0.8f, -0.45f).normalized;
             Vector3 Project(int index) => rot * _points[index] * 17f + new Vector3(10, 10, 12);
             for (int color = 0; color < _indices.Length; color++)
@@ -149,7 +152,7 @@ namespace CheckersBrawl.Visual
                     Vector3 a = Project(ids[j]), u = Project(ids[j + 1]) - a, v = Project(ids[j + 2]) - a;
                     Vector3 n = Vector3.Cross(u, v);
                     if (n.z >= -0.0001f) continue;
-                    float shade = color == 0 ? 1 : Mathf.Clamp(0.68f + 0.45f * Vector3.Dot(n.normalized, light), 0.44f, 1.12f);
+                    float shade = color == 0 ? 1 : Mathf.Clamp(0.7f + 0.53f * Vector3.Dot(n.normalized, light), 0.5f, 1.16f);
                     Color tint = (Color)_palette[color] * shade;
                     tint.a = 1;
                     for (int y = 0; y < size; y++)

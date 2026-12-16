@@ -804,8 +804,14 @@ namespace CheckersBrawl.UI
                 button.interactable = count != 0;
                 bool hasIcon = _diceIcons[i] != null;
                 if (hasIcon) _diceIcons[i].color = count > 0 ? Color.white : new Color(1, 1, 1, 0.33f);
-                UiTextUtil.SetText(SketchButton.LabelOf(button),
-                    hasIcon ? $"{DieLabel(kind)}\n×{count}" : $"{DieLabel(kind)} ×{count}");
+                var face = SketchButton.LabelOf(button);
+                UiTextUtil.SetText(face, hasIcon ? $"{DieLabel(kind)}\n×{count}" : $"{DieLabel(kind)} ×{count}");
+                if (count == 0 && button.transform.Find("LabelShadow") is RectTransform shadow)
+                {
+                    shadow.sizeDelta = face.rectTransform.sizeDelta;
+                    shadow.anchoredPosition = face.rectTransform.anchoredPosition + new Vector2(1, -1);
+                    UiTextUtil.SetText(shadow.GetComponent<TMPro.TextMeshProUGUI>(), face.text);
+                }
             }
         }
 
