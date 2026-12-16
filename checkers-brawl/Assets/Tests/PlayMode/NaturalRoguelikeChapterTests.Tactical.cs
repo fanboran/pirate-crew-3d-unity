@@ -18,8 +18,13 @@ namespace CheckersBrawl.Tests
         {
             const float FinishValue = 86f;
             static readonly float[] LaunchOffsets = { 0f, .60f, 1.30f, 2.24f, 3.10f };
+            static readonly float[] JumpRadii = { 3.5f, 7.2f, 10.8f };
             static readonly Vector3[] Compass = Enumerable.Range(0, 8)
                 .Select(i => Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward).ToArray();
+            // Same 24 terrain points as normal movement: stagger the outside ring so
+            // a useful bank between two spokes isn't systematically missed.
+            static readonly float[] GuardRings = { .30f, .71f, .78f };
+            static readonly Quaternion GuardStagger = Quaternion.Euler(0f, 45f / 4f, 0f);
             readonly Vector3[] _flight = new Vector3[StandardThrowRules.PreviewMaxSteps + 2];
             readonly Vector3[] _jumps = new Vector3[DollMoveRules.MaxSteps + 4];
             readonly HashSet<WeaponId> _weapons = new HashSet<WeaponId>();
@@ -30,6 +35,7 @@ namespace CheckersBrawl.Tests
             readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
             readonly HashSet<int> _crowned;
             readonly CrewBase _guard;
+            readonly bool _guardOpening;
             BattlePhysicsWorld _world;
             Camera _camera;
             readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
@@ -49,10 +55,11 @@ namespace CheckersBrawl.Tests
             bool CanTry(CrewBase unit, WeaponId weapon, bool jump = false) =>
                 !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
-            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard)
+            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false)
             {
                 _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
                 _guard = guard;
+                _guardOpening = guardOpening;
             }
 
             public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
@@ -87,6 +94,15 @@ namespace CheckersBrawl.Tests
                     _blastTargets.Add(new ExplosionTarget(px.x, px.y, LevelGeometry.UnitsToPixels(p.y), true));
                 }
                 if (_foes.Count == 0) return false;
+
+                if (_guardOpening && !survey && !locked && team.TotalTurnsTaken == 1 &&
+                    battle.Objective.GuardFirst && _guard != null && _guard.Alive && _guard.IsGrounded &&
+                    !_guard.Thrown && _guard.CurrentAction.CanThrow && _guard.CurrentAction.CanShoot &&
+                    _guard.CoinThrowsRemaining == 0 && CanTry(_guard, default, jump: true) &&
+                    (!opened.HasValue || opened.Value.GuardOpening) && TryGuardOpening(out chosen))
+                    return true;
+                if (opened.HasValue && opened.Value.GuardOpening)
+                    return false; // Don't replace a disqualified safety move with a generic jump under the open panel.
 
                 float best = 0f;
                 foreach (CrewBase unit in _allies)
@@ -331,23 +347,13 @@ namespace CheckersBrawl.Tests
                 float currentSpread = ExposureCost(unit, exposure);
                 var spots = new List<Vector3>(28);
                 foreach (var dir in Compass)
-                    foreach (float radius in new[] { 3.5f, 7.2f, 10.8f })
+                    foreach (float radius in JumpRadii)
                         if (Floor(here + dir * radius, out var floor)) spots.Add(floor);
                 var supply = battle.Supplies;
                 if (supply != null && supply.Resting) spots.Add(supply.Floor);
                 foreach (var spot in spots)
                 {
-                    if (!Pick(unit, spot, out var aim) || aim.Water ||
-                        Vector3.Distance(spot, aim.Point) > .54f) continue;
-                    Vector3 target = JumpRules.ClampTarget(here, aim.Point, out bool clamped);
-                    if (clamped) continue;
-                    Vector3 v = PointAimRules.SelectJump(_world, here, target, unit.WorldHalfExtents,
-                        unit.CrewId, _jumps);
-                    if (!JumpRules.PredictLanding(_world, here, v, unit.WorldHalfExtents, unit.CrewId, _jumps,
-                        out _, out var hit, out _, out bool blocked) || blocked || hit.Kind != BallisticHitKind.Floor ||
-                        Vector3.Distance(hit.SurfacePoint, target) > .9f ||
-                        !CrewPhysicsRules.HasGroundSupport(_world, hit.Point, unit.WorldHalfExtents, unit.CrewId))
-                        continue;
+                    if (!TryVisibleJump(unit, spot, out var aim, out var hit)) continue;
                     float risk = Exposure(hit.Point, unit.WorldHalfExtents);
                     float safety = currentSpread - ExposureCost(unit, risk);
                     float range = NearestEnemy(hit.Point);
@@ -363,13 +369,110 @@ namespace CheckersBrawl.Tests
                 }
             }
 
+            bool TryVisibleJump(CrewBase unit, Vector3 spot, out PointAimSurface aim, out BallisticHit hit)
+            {
+                hit = default;
+                if (!Pick(unit, spot, out aim) || aim.Water || Vector3.Distance(spot, aim.Point) > .54f)
+                    return false;
+                Vector3 here = unit.PhysicsCenter;
+                Vector3 target = JumpRules.ClampTarget(here, aim.Point, out bool clamped);
+                if (clamped) return false;
+                Vector3 v = PointAimRules.SelectJump(_world, here, target, unit.WorldHalfExtents, unit.CrewId, _jumps);
+                return JumpRules.PredictLanding(_world, here, v, unit.WorldHalfExtents, unit.CrewId, _jumps,
+                    out _, out hit, out _, out bool blocked) && !blocked && hit.Kind == BallisticHitKind.Floor &&
+                    Vector3.Distance(hit.SurfacePoint, target) <= .9f &&
+                    CrewPhysicsRules.HasGroundSupport(_world, hit.Point, unit.WorldHalfExtents, unit.CrewId);
+            }
+
+            bool TryGuardOpening(out Command chosen)
+            {
+                chosen = default;
+                if (!_guard.Inventory.Contains(WeaponId.Cannonball)) return false;
+                var seen = _foes.Where(f => VisibleEnemy(_guard, f)).ToArray();
+                if (seen.Length == 0) return false;
+                Vector3 here = _guard.PhysicsCenter, half = _guard.WorldHalfExtents;
+                float before = Exposure(here, half, seen);
+                int originalWidth = SameLevelClearance(here, half);
+                if (before < .33f) return false;
+
+                var safe = new List<(Vector3 Point, Vector3 Landing, int Width, float Risk, float Rank)>(24);
+                foreach (var direction in Compass)
+                    for (int ring = 0; ring < GuardRings.Length; ring++)
+                    {
+                        float radius = JumpRules.MaxHorizontalDistance * GuardRings[ring];
+                        Vector3 dir = ring == GuardRings.Length - 1 ? GuardStagger * direction : direction;
+                        if (!Floor(here + dir * radius, out var floor) ||
+                            !TryVisibleJump(_guard, floor, out var aim, out var hit)) continue;
+                        int width = SameLevelClearance(hit.Point, half);
+                        float risk = Exposure(hit.Point, half, seen);
+                        if (width < 6 || width < originalWidth || risk > .46f ||
+                            before - risk < (width > originalWidth ? .16f : .24f) ||
+                            seen.Min(f => Flat(f.PhysicsCenter - hit.Point).magnitude) < 5.75f)
+                            continue;
+                        safe.Add((aim.Point, hit.Point, width, risk, (before - risk) * 9f + width - radius * .05f));
+                    }
+                // At most eight trial throws, and only from the two most promising real landing points.
+                // The actual choice is made again on the landed pawn and current viewport.
+                foreach (var candidate in safe.OrderByDescending(c => c.Rank).Take(2))
+                {
+                    if (!HasVisibleCannonWindow(candidate.Landing, seen)) continue;
+                    chosen = new Command(_guard, candidate.Point, default, jump: true, guardOpening: true,
+                        tactic: $"首轮护冠：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}，有同棋可用炮窗");
+                    return true;
+                }
+                return false;
+            }
+
+            int SameLevelClearance(Vector3 center, Vector3 half)
+            {
+                int dry = 0;
+                float foot = center.y - half.y;
+                foreach (Vector3 dir in Compass)
+                {
+                    Vector3 check = center + dir * (2.15f + Mathf.Max(half.x, half.z));
+                    if (_world.TerrainCollision.SampleTopY(check.x, check.z, foot + .39f, out float y) &&
+                        y > _world.WaterWorldY + .05f && Mathf.Abs(y - foot) <= .39f)
+                        dry++;
+                }
+                return dry;
+            }
+
+            bool HasVisibleCannonWindow(Vector3 landing, IReadOnlyList<CrewBase> seen)
+            {
+                var stats = WeaponCatalog.Get(WeaponId.Cannonball);
+                var profile = ProjectileProfile.FromStats(stats);
+                var shotHalf = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+                Vector3 pivot = landing - _guard.ColliderCenterOffset;
+                Vector3 origin = StandardThrowRules.ThrowOrigin(pivot);
+                float gravity = profile.UsesGravity ? StandardThrowRules.LaunchGravityY * profile.GravityScale : 0f;
+                ProjectileContactRules.Resolve(WeaponId.Cannonball, out float friction, out float bounce);
+                float radius = BattleAiRules.BlastRadiusWorld(stats);
+                foreach (var foe in seen.OrderBy(f => (f.PhysicsCenter - landing).sqrMagnitude).Take(2))
+                    foreach (float height in new[] { 0f, .45f })
+                    {
+                        if (!Pick(_guard, foe.PhysicsCenter + Vector3.up * height, out var aim) || aim.Water)
+                            continue;
+                        Vector3 v = PointAimRules.SelectThrow(_world, origin, aim, shotHalf, _guard.CrewId,
+                            profile.TwangMax, gravity, _flight, out _, out _);
+                        if (!StandardThrowRules.TryReadWeaponParams(v, out var controls) ||
+                            !FindBlast(origin, StandardThrowRules.LaunchVelocity(controls), shotHalf, gravity,
+                                _guard.CrewId, true, friction, bounce, out var blast) ||
+                            Vector3.Distance(blast, foe.transform.position) >= radius * .9f ||
+                            Vector3.Distance(blast, pivot) < radius ||
+                            _allies.Any(a => a != _guard && Vector3.Distance(blast, a.transform.position) < radius))
+                            continue;
+                        return true;
+                    }
+                return false;
+            }
+
             float ExposureCost(CrewBase unit, float risk) => risk * (unit == _guard ? 210f : 90f);
 
-            float Exposure(Vector3 center, Vector3 half)
+            float Exposure(Vector3 center, Vector3 half, IReadOnlyList<CrewBase> foes = null)
             {
                 float danger = 0f;
                 float foot = center.y - half.y;
-                foreach (var foe in _foes)
+                foreach (var foe in foes ?? _foes)
                 {
                     Vector3 delta = Flat(center - foe.PhysicsCenter);
                     float distance = delta.magnitude;
@@ -404,8 +507,11 @@ namespace CheckersBrawl.Tests
             }
 
             bool KnownForSurvey(CrewBase actor, CrewBase target) =>
-                !_surveying || (Pick(actor, target.PhysicsCenter, out var picked) &&
-                    (picked.Point - target.PhysicsCenter).sqrMagnitude < .90f * .90f);
+                !_surveying || VisibleEnemy(actor, target);
+
+            bool VisibleEnemy(CrewBase actor, CrewBase target) =>
+                Pick(actor, target.PhysicsCenter, out var picked) &&
+                (picked.Point - target.PhysicsCenter).sqrMagnitude < .90f * .90f;
 
             bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim)
             {

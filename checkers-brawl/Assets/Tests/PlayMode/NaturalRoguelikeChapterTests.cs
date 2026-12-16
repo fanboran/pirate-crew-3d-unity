@@ -241,7 +241,11 @@ namespace CheckersBrawl.Tests
             Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
             float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
-            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed) : null;
+            // A/B: leave CROWN_OPENING unset for the tactical control; set it to 1 for
+            // the same run/route/clock with the first-turn guard option. Use the real
+            // blue countermove and live crown position, not the floor preview, as evidence.
+            bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
+            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening) : null;
             bool checkedLoadout = false;
             int refocusTurn = -1;
             int scoutTurn = -1;
@@ -301,7 +305,7 @@ namespace CheckersBrawl.Tests
                     int turnNumber = team.TotalTurnsTaken;
                     if (tactical != null && scoutEnabled && scoutTurn != turnNumber &&
                         (team.SelectedCharacter == null || TurnRules.CanSwitchSelection(team.SelectedCharacter.CurrentAction)) &&
-                        tactical.VisibleAttackScore <= 0f && (!canAct || cmd.Jump))
+                        !cmd.GuardOpening && tactical.VisibleAttackScore <= 0f && (!canAct || cmd.Jump))
                     {
                         // A/B from 70232: on the same sixth red turn, R47 found a real dynamite shot
                         // after viewing the other bank; R55 locked a different actor with an empty
@@ -446,6 +450,7 @@ namespace CheckersBrawl.Tests
                     Assert.IsTrue(input.IsOperationActive, trace.Report("武器/跳跃未进入玩家操作态"));
                     var aim = input.AimImpactHit;
                     if (tactical != null && (cmd.Jump ? aim.Kind != BallisticHitKind.Floor
+                        || (cmd.GuardOpening && Vector3.Distance(aim.SurfacePoint, cmd.Point) > .9f)
                         : FieldWeaponRules.Handles(cmd.Weapon) ? !input.FieldTargetValid
                         : aim.Kind == BallisticHitKind.Water || aim.Kind == BallisticHitKind.OutOfBounds))
                     {
@@ -733,12 +738,16 @@ namespace CheckersBrawl.Tests
             public readonly Vector3 Point;
             public readonly WeaponId Weapon;
             public readonly bool Jump;
+            public readonly bool GuardOpening;
             public readonly DieKind? Die;
             public readonly CrewBase Doll;
             readonly string _tactic;
             public Command(CrewBase c, Vector3 point, WeaponId weapon, bool jump = false, DieKind? die = null,
-                string tactic = null, CrewBase doll = null)
-            { Crew = c; Point = point; Weapon = weapon; Jump = jump; Die = die; _tactic = tactic; Doll = doll; }
+                string tactic = null, CrewBase doll = null, bool guardOpening = false)
+            {
+                Crew = c; Point = point; Weapon = weapon;
+                Jump = jump; Die = die; _tactic = tactic; Doll = doll; GuardOpening = guardOpening;
+            }
             public override string ToString() =>
                 $"棋子={Crew.CrewId} {(Jump ? "Jump" : Die?.ToString() ?? Weapon.ToString())} aim={Point:F6}" +
                 (_tactic == null ? "" : " tactic=" + _tactic);
