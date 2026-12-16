@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
@@ -170,9 +171,167 @@ namespace CheckersBrawl.Tests
             Assert.That(released.y, Is.EqualTo(new Vector2(released.x, released.z).magnitude).Within(.001f));
         }
 
-        IEnumerator LoadPolarBattle()
+        const string InkCandidateOptIn = "PC3D_L8_AIM_CANDIDATES";
+        static readonly Vector3 InkAimNatural = new(43.88871f, 5f, 29.0402946f);
+        static readonly Vector3 InkAimClick = new(43.8887138f, 5f, 29.0402832f);
+        static readonly Vector3 InkOriginNatural = new(48.8384666f, 6.252f, 24.0905323f);
+        static readonly Vector3 InkOriginClick = new(48.8384666f, 6.252f, 24.0905342f);
+
+        [UnityTest]
+        public IEnumerator InkOriginalFirstThrowContactCandidates()
         {
-            Assert.IsTrue(PendingLevel.SetPending(6));
+            if (Environment.GetEnvironmentVariable(InkCandidateOptIn) != "1")
+                Assert.Ignore("原生候选诊断显式启用 " + InkCandidateOptIn + "=1");
+            Assert.IsTrue(Application.isBatchMode, "不改变交互窗口中的在玩对局。");
+            yield return LoadPointAimBattle(8);
+
+            var actor = _battle.AllCrews.Single(c => c.CrewId == 0 && c.TeamIndex == 0);
+            var prior = actor.transform.position;
+            var openingFloor = new Vector3(48.84f, 5f, 24.09f);
+            yield return FindScreenSpot(actor, openingFloor);
+            Assert.IsTrue(_input.SelectUnit(actor));
+            BattleApi.SelectThrowSelf();
+            yield return null;
+            yield return null;
+            BattleApi.ConfirmOperation();
+            bool leftGround = false;
+            for (int i = 0; i < 70 && actor.Alive; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                leftGround |= !actor.IsGrounded;
+                if (leftGround && actor.IsGrounded && _input.State == InteractionState.SelectedIdle) break;
+            }
+            Assert.IsTrue(leftGround && actor.Alive && actor.IsGrounded && actor.CurrentAction.CanShoot);
+            Assert.That(Vector3.Distance(actor.transform.position, prior), Is.GreaterThan(1.4f));
+            Assert.That(Vector3.Distance(StandardThrowRules.ThrowOrigin(actor.transform.position), InkOriginNatural),
+                Is.LessThan(.25f), "先确认确实跳回原开局的出手区；原始微米输入由后面的对照单独传入。");
+
+            yield return FindScreenSpot(actor, InkAimNatural);
+            Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Banana));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(_input.IsOperationActive && _input.OperationIsWeapon);
+            Assert.That(Vector3.Distance(_input.AimTarget, InkAimNatural), Is.LessThan(.18f));
+            TraceInkFirstContacts(_battle, _input, actor, (eventName, detail) =>
+                Debug.Log("[INK-AIM] " + eventName + " " + detail));
+        }
+
+        // Can also be called immediately before normal confirmation in the exact filmed turn.
+        // Freeze only the two logged origin/target pairs as queries into the live PhysicsWorld;
+        // never move characters, inject a shot, change terrain or change the recorder's aim.
+        internal static void TraceInkFirstContacts(BattleController battle, BattleInteractionController input,
+            CrewBase actor, Action<string, string> report)
+        {
+            if (Environment.GetEnvironmentVariable(InkCandidateOptIn) != "1" || battle.LevelNumber != 8
+                || input.CurrentWeaponId != WeaponId.Banana) return;
+
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var snapshot = (PointAimSurface)typeof(BattleInteractionController).GetField("_requestedAim", Instance).GetValue(input);
+            var origin = (Vector3)typeof(BattleInteractionController).GetField("_aimOrigin", Instance).GetValue(input);
+            var liveVelocity = (Vector3)typeof(BattleInteractionController).GetField("_aimVelocity", Instance).GetValue(input);
+            report("ink_aim_live", FormattableString.Invariant(
+                $"origin={InkV(origin)} target={InkV(snapshot.Point)} normal={InkV(snapshot.Normal)} water={snapshot.Water} velocity={InkV(liveVelocity)} preview={InkHit(input.AimImpactHit)}"));
+
+            TraceInkChoice("live", battle.PhysicsWorld, actor.CrewId, origin, snapshot, report);
+            TraceInkChoice("R62", battle.PhysicsWorld, actor.CrewId, InkOriginNatural,
+                new PointAimSurface(InkAimNatural, snapshot.Normal, snapshot.Water), report);
+            TraceInkChoice("R63", battle.PhysicsWorld, actor.CrewId, InkOriginClick,
+                new PointAimSurface(InkAimClick, snapshot.Normal, snapshot.Water), report);
+        }
+
+        static void TraceInkChoice(string sample, BattlePhysicsWorld world, int crew,
+            Vector3 origin, PointAimSurface surface, Action<string, string> report)
+        {
+            var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(WeaponId.Banana));
+            var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+            float gravity = StandardThrowRules.LaunchGravityY * profile.GravityScale;
+            var arc = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            Vector3 chosen = PointAimRules.SelectThrow(world, origin, surface, half, crew, profile.TwangMax,
+                gravity, arc, out var target, out bool clamped);
+            report("ink_aim_choice", FormattableString.Invariant(
+                $"sample={sample} origin={InkV(origin)} target={InkV(target)} normal={InkV(surface.Normal)} half={InkV(half)} gravity={gravity:R} clamped={clamped} speed={chosen.magnitude:R} chosen={InkV(chosen)}"));
+            if (clamped) return;
+
+            const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
+            var rules = typeof(PointAimRules);
+            Vector3 n = surface.Normal;
+            float support = Mathf.Abs(n.x) * half.x + Mathf.Abs(n.y) * half.y + Mathf.Abs(n.z) * half.z;
+            Vector3 delta = target + (surface.Water ? Vector3.zero : n * support) - origin;
+            var args = new object[] { delta, profile.TwangMax, gravity, 0, 0, 0 };
+            if (!(bool)rules.GetMethod("GetThrowTimes", Static).Invoke(null, args)) return;
+            int primary = (int)args[3], first = (int)args[4], last = (int)args[5];
+            int alternatives = (int)rules.GetField("AlternativeTicks", Static).GetRawConstantValue();
+            int substeps = (int)rules.GetField("AimSamplesPerStep", Static).GetRawConstantValue();
+            float aimTick = LevelGeometry.FrameSeconds / substeps;
+            float acceptance = (float)rules.GetField("ClearTargetError", Static).GetRawConstantValue();
+            var seen = new System.Collections.Generic.HashSet<int>();
+
+            void Visit(int tick)
+            {
+                if (!seen.Add(tick)) return;
+                Vector3 raw = PointAimRules.VelocityAtTime(delta, gravity, tick * aimTick);
+                bool legal = raw.sqrMagnitude <= profile.TwangMax * profile.TwangMax
+                    && StandardThrowRules.IsLegalWeaponVelocity(raw);
+                if (!legal) return;
+                string rawHit = InkTrace(world, crew, origin, raw, half, gravity, target, n, arc,
+                    out float error);
+                string forward = StandardThrowRules.TryReadWeaponParams(raw, out var parameters)
+                    ? InkTrace(world, crew, origin, StandardThrowRules.LaunchVelocity(parameters), half,
+                        gravity, target, n, arc, out _) : "unrepresentable";
+                report("ink_aim_candidate", FormattableString.Invariant(
+                    $"sample={sample} tick={tick} dt={tick * aimTick:R} primary={tick == primary} selected={Vector3.Distance(chosen, raw) < .0001f} clear={error <= acceptance} v={InkV(raw)} raw={rawHit} forward={forward}"));
+            }
+
+            Visit(primary);
+            for (int i = 1; i <= 8; i++)
+            {
+                int higher = Mathf.Min(last, primary + i * alternatives);
+                int lower = Mathf.Max(first, primary - i * alternatives);
+                Visit(higher);
+                Visit(lower);
+                if (higher == last && lower == first) break;
+            }
+        }
+
+        static string InkTrace(BattlePhysicsWorld world, int crew, Vector3 origin, Vector3 velocity,
+            Vector3 half, float gravity, Vector3 target, Vector3 desiredNormal, Vector3[] arc, out float error)
+        {
+            bool contact = ThrowTrajectory.Simulate(world, origin, velocity, half, gravity, true, 0f, 0f,
+                0, crew, arc, out int count, out BallisticHit hit, out float flight);
+            float distance = contact ? Vector3.Distance(hit.SurfacePoint, target) : float.PositiveInfinity;
+            float normalPenalty = desiredNormal.y > .65f && hit.Normal.y < .45f ? .75f : 0f;
+            error = distance + normalPenalty;
+            string collider = "none";
+            if (contact && count > 0)
+            {
+                Vector3 before = count == 1 ? origin : arc[count - 2];
+                float step = LevelGeometry.FrameSeconds;
+                var stepVelocity = velocity;
+                for (int i = 0; i < count; i++) stepVelocity.y += gravity * step;
+                Vector3 span = (before + stepVelocity * step) - before;
+                float length = span.magnitude;
+                if (length > 1e-6f && Physics.BoxCast(before, half, span / length, out var terrainHit,
+                    Quaternion.identity, length, BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore))
+                {
+                    var t = terrainHit.collider.transform;
+                    collider = (t.parent != null ? t.parent.name + "/" : "") + t.name;
+                    collider += FormattableString.Invariant($"@{terrainHit.distance / length:R}/{InkV(terrainHit.normal)}");
+                }
+            }
+            return FormattableString.Invariant(
+                $"({InkHit(hit)} first_s={flight:R} distance={distance:R} normal_penalty={normalPenalty:R} score={error:R} terrain_cast={collider})");
+        }
+
+        static string InkHit(BallisticHit hit) => FormattableString.Invariant(
+            $"{hit.Kind} id={hit.ObstacleId} t={hit.TimeFraction:R} center={InkV(hit.Point)} surface={InkV(hit.SurfacePoint)} n={InkV(hit.Normal)}");
+
+        static string InkV(Vector3 value) => FormattableString.Invariant($"{value.x:R},{value.y:R},{value.z:R}");
+
+        IEnumerator LoadPolarBattle() => LoadPointAimBattle(6);
+
+        IEnumerator LoadPointAimBattle(int level)
+        {
+            Assert.IsTrue(PendingLevel.SetPending(level));
             void OnLoad(Scene scene, LoadSceneMode mode)
             {
                 if (scene.name != SceneNames.Battle) return;
@@ -194,7 +353,7 @@ namespace CheckersBrawl.Tests
             Assert.NotNull(_input);
             Assert.NotNull(_driver);
             Assert.NotNull(_camera);
-            Assert.AreEqual(6, _battle.LevelNumber);
+            Assert.AreEqual(level, _battle.LevelNumber);
             Assert.That(_battle.PhysicsWorld.TerrainCollision, Is.InstanceOf<SceneTerrainCollision>());
             for (int i = 0; i < 38 && _battle.IsAnythingActive(); i++) yield return new WaitForFixedUpdate();
             Physics.SyncTransforms();
