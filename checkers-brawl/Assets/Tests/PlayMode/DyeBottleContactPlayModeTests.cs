@@ -24,6 +24,8 @@ namespace CheckersBrawl.Tests
         AimMode _priorAim;
         bool _listening;
         int _falseBlasts;
+        readonly Vector3[] _aimSamples = new Vector3[StandardThrowRules.PreviewMaxSteps];
+        static readonly WeaponId Dye = WeaponId.RumBottle;
 
         [TearDown]
         public void CleanUp()
@@ -66,7 +68,7 @@ namespace CheckersBrawl.Tests
             }
             Assert.IsNotNull(owner, "在原生地形和开局棋位未找到可确证的直击航线。");
             int before = target.Health;
-            yield return Launch(owner, aim);
+            yield return Launch(owner, aim, BallisticHitKind.Obstacle, target.CrewId);
             yield return Until(() => _impacts.Count != 0, "染色瓶没有报告真正接触。");
             var impact = _impacts.Single();
             Assert.AreEqual(BallisticHitKind.Obstacle, impact.ContactKind);
@@ -100,10 +102,10 @@ namespace CheckersBrawl.Tests
             var world = _battle.PhysicsWorld;
             var arm = new List<Vector3>();
             CrewBase owner = null;
-            Vector3 aim = default;
+            Vector3 aim = default, expectedFloor = default;
             foreach (var red in _battle.CurrentTeam.Characters.Where(c => c.Alive && c.IsGrounded))
             {
-                for (float distance = 4.5f; distance <= 17f && owner == null; distance += .85f)
+                for (float distance = 3.5f; distance <= 21f && owner == null; distance += .75f)
                     for (int sector = 0; sector < 24; sector++)
                     {
                         Vector3 at = red.PhysicsCenter + Quaternion.Euler(0f, 15f * sector, 0f) * Vector3.forward * distance;
@@ -115,20 +117,23 @@ namespace CheckersBrawl.Tests
                         if (!IsEmptyArm(floor, axis, arm) || !IsEmptyArm(floor, -axis, arm)) continue;
                         owner = red;
                         aim = wanted;
+                        expectedFloor = floor;
                         break;
                     }
                 if (owner != null) break;
             }
             Assert.IsNotNull(owner, "未找到两翼均可铺开的无棋干地。");
-            yield return Launch(owner, aim);
-            yield return Until(() => _impacts.Count != 0 &&
-                Object.FindObjectOfType<BoardDyeTrail>() is BoardDyeTrail trail && trail.VisiblePointCount >= 16,
-                "空地有效命中必须报告并实际展开双臂。");
+            yield return Launch(owner, aim, BallisticHitKind.Floor, floor: expectedFloor);
+            yield return Until(() => _impacts.Count != 0, "实际投掷没有报告触面。");
             var result = _impacts.Single();
             Assert.AreEqual(BallisticHitKind.Floor, result.ContactKind);
             Assert.AreEqual(-1, result.CrewId);
             Assert.AreEqual(0, result.Damage);
             Assert.IsTrue(result.PaintLaid);
+            Assert.That(Vector3.Distance(result.PaintPoint.Value, expectedFloor), Is.LessThan(.30f),
+                "落色位置不能与正式预览跑到不同台面。");
+            yield return Until(() => Object.FindObjectOfType<BoardDyeTrail>() is BoardDyeTrail trail
+                && trail.VisiblePointCount >= 16, "已报道铺色，但实际未长出两臂。");
             var painted = Object.FindObjectOfType<BoardDyeTrail>();
             foreach (string name in new[] { "DyeLeft", "DyeRight" })
             {
@@ -178,7 +183,8 @@ namespace CheckersBrawl.Tests
                 "真实棋局未落稳。");
         }
 
-        IEnumerator Launch(CrewBase owner, Vector3 aim)
+        IEnumerator Launch(CrewBase owner, Vector3 aim, BallisticHitKind expected,
+            int obstacleId = int.MinValue, Vector3? floor = null)
         {
             if (!owner.Inventory.Contains(WeaponId.RumBottle))
             {
@@ -191,28 +197,34 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(_input.SelectUnit(owner));
             Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.RumBottle));
             _input.ReviewPointAimWorldTarget = aim;
-            yield return Until(() => (_input.AimTarget - aim).sqrMagnitude < .0025f, "真实点选未进入瞄准。");
+            yield return Until(() => (_input.AimTarget - aim).sqrMagnitude < .0025f &&
+                _input.AimImpactHit.Kind != BallisticHitKind.None, "真实点选未进入有碰撞预测的瞄准。");
+            var impact = _input.AimImpactHit;
+            Assert.That(impact.Kind, Is.EqualTo(expected), $"正式预览和候选首触不同，目标 {aim:F2}，预览 {impact.SurfacePoint:F2}");
+            if (obstacleId != int.MinValue) Assert.AreEqual(obstacleId, impact.ObstacleId);
+            if (floor is Vector3 dry)
+                Assert.That(Vector3.Distance(impact.SurfacePoint, dry), Is.LessThan(.30f));
             BattleApi.ConfirmOperation();
             Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.RumBottle));
             Assert.IsTrue(_battle.AllProjectiles.Any(p => p != null && p.WeaponId == WeaponId.RumBottle));
             _input.ReviewPointAimWorldTarget = null;
         }
 
-        static bool PredictHit(BattlePhysicsWorld world, CrewBase owner, Vector3 aim, out BallisticHit hit, out Vector3 axis)
+        bool PredictHit(BattlePhysicsWorld world, CrewBase owner, Vector3 aim, out BallisticHit hit, out Vector3 axis)
         {
-            Vector3 p = StandardThrowRules.ThrowOrigin(owner.transform.position);
-            hit = default;
-            axis = default;
-            if (!BallisticAimRules.TrySolveVelocity(p, aim, StandardThrowRules.MaxLaunchSpeed,
-                StandardThrowRules.LaunchGravityY, out var v)) return false;
-            axis = Vector3.Cross(Vector3.up, v).normalized;
-            var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(WeaponId.RumBottle));
+            Vector3 hand = StandardThrowRules.ThrowOrigin(owner.transform.position);
+            var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(Dye));
             var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
-            ProjectileContactRules.Resolve(WeaponId.RumBottle, out float friction, out float bounce);
-            for (int step = 0; step < 110; step++)
-                if (world.SimulateStep(ref p, ref v, half, StandardThrowRules.LaunchGravityY * profile.GravityScale,
-                        LevelGeometry.FrameSeconds, owner.CrewId, true, friction, bounce, out hit)) return true;
-            return false;
+            float gravity = StandardThrowRules.LaunchGravityY * profile.GravityScale;
+            // Same solver, virtual pointer surface, shape and fixed-step prediction as the actual HUD.
+            var launch = PointAimRules.SelectThrow(world, hand, new PointAimSurface(aim, Vector3.up), half,
+                owner.CrewId, profile.TwangMax, gravity, _aimSamples, out _, out bool clamped);
+            axis = Vector3.Cross(Vector3.up, launch).normalized;
+            hit = default;
+            if (clamped || axis.sqrMagnitude < .01f) return false;
+            ProjectileContactRules.Resolve(Dye, out float friction, out float bounce);
+            return ThrowTrajectory.Simulate(world, hand, launch, half, gravity, true, friction, bounce,
+                0, owner.CrewId, _aimSamples, out _, out hit, out _);
         }
 
         static IEnumerator Until(Func<bool> condition, string reason)
