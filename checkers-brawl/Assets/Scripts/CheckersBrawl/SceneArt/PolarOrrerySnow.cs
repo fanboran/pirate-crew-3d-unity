@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CheckersBrawl.Battle;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace CheckersBrawl.SceneArt
@@ -157,9 +158,12 @@ namespace CheckersBrawl.SceneArt
             }
         }
 
+        static readonly ProfilerMarker MeasureCost = new ProfilerMarker("CheckersBrawl.Polar.SnowUpload");
+
         void Flush()
         {
             if (!_dirty) return;
+            using var cost = MeasureCost.Auto();
             _pressure.SetPixelData(_depth,0);
             _pressure.Apply(false,false);
             _dirty = false;

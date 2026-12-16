@@ -1,4 +1,5 @@
 using System;
+using Unity.Profiling;
 using UnityEngine;
 using CheckersBrawl.Core;
 using CheckersBrawl.Battle;
@@ -55,8 +56,11 @@ namespace CheckersBrawl.SceneArt
         }
 
         // 取绝对时刻而不累加位置，截图、暂停恢复与逐帧播放遵循同一条轨迹。
+        static readonly ProfilerMarker MeasureCost = new ProfilerMarker("CheckersBrawl.Polar.Motion");
+
         public void Sample(float seconds, float cameraYaw)
         {
+            using var cost = MeasureCost.Auto();
             if (sky != null)
             {
                 if (_block == null) _block = new MaterialPropertyBlock();
