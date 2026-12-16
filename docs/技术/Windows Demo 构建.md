@@ -19,3 +19,11 @@ bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScri
 
 验收以**实际 exe**为准：脱网普通双击到主菜单，确认无图鉴/开发入口，从选关进入一场正式对局 → 能操作 → 能结算；同时看 `build-report.json` 的场景、`result`、`forbiddenPackedAssets`、大资源和 `Player.log`。包内关卡玩法是否成熟由项目的 Demo 验收负责，不由打包成功替代。
 
+## 单局人机观察
+
+普通双击不会记录对局。玩家明确选择开一局并记录后，在同一发行目录以 `-bootBattle 8 -duelRecord <单局键>` 启动实战；`8` 是千嶂飞练，红方是人、蓝方是电脑。键为 8–62 位 ASCII 字母、数字、短横线或下划线；每次用不同键，例如 `ink-日期时间`（把日期时间换成数字）。不接受任意文件路径，也不覆盖旧记录。
+
+- 本次进程的存档与正常游戏隔离，记录只覆盖第一局，写到 `%LOCALAPPDATA%\CheckersBrawl\Duels\match-<单局键>\battle.tsv`。只记对局事件，不录桌面、按键、音视频，不上传。结算后停写；非正常结束的记录不能当作结算。
+- 左键选红棋；可先跳再用同一枚棋子的道具，直接用道具则结束该轮行动。P 暂停，Esc 依次取消当前操作、取消选中、请求离场；从命令行直达的关卡没有上一页，离开时回主菜单。
+- 在工程根用 `py -3.12 -X utf8 tools/playtest/summarize_duel.py "<明确指定的单局 battle.tsv 路径>"` 只读汇总。日志秒数是局内时间，不是人在等待的墙钟时间；事件前后相邻不能证明命中归因，缺少二次动作记录也不能推断用户意图。
+- 发布自检单独运行：`-batchmode -bootBattle 8 -duelRecord check-ink-<唯一数字> -duelProbe` 并指定本机日志。批处理、专用键前缀、探针开关三者同时成立，才由测试程序代红方发起一次合法行动并让过后续回合。检查实际结算栏、回到主菜单且历史为空、退出码零；这不是玩家试玩，也不证明点击区域没有遮挡。真人启动绝不加探针参数。

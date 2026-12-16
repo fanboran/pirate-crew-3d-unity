@@ -22,6 +22,31 @@ def event(t, turn, name, detail="", team="-", unit="-", hp="-", at=None):
 
 
 class SingleBattleSummaryTests(unittest.TestCase):
+    def test_action_effects_are_not_inferred_from_spending_or_missing_frames(self):
+        staged = [
+            event(0, 0, "begin", "level=8 red=probe blue=cpu"),
+            event(1, 1, "spend", "item=Seagull remaining=0", 0, 1, 100),
+            event(2, 3, "spend", "item=RumBottle remaining=0", 0, 0, 100),
+        ]
+        old = report.summarize(report.read_log(make(*staged)))
+        self.assertIn("无法判定是否投下", old)
+        self.assertIn("不能从普通效果点推断", old)
+        self.assertNotIn("带货飞离", old)
+
+        staged.extend([
+            event(3, 3, "gull", "stage=released at=1,5,3", 0, 1, 100),
+            event(4, 3, "gull", "stage=landed at=1,0,3", 0, 1, 100),
+            event(5, 4, "gull", "stage=departed-with-cargo at=5,2,1", 1, 3, 100),
+            event(6, 5, "hit", "damage=7 remaining=93", 1, 3, 93),
+            event(6, 5, "dye", "contact=Obstacle at=1,1,2 direct=7 paint=1,0,2", 1, 3, 93),
+            event(7, 6, "dye", "contact=Floor at=1,0,1 direct=0 paint=1,0,1"),
+            event(8, 7, "dye", "contact=Water at=1,0,1 direct=0 paint=-"),
+        ])
+        current = report.summarize(report.read_log(make(*staged)))
+        for phrase in ("投下 1、实物着地 1、落空 0、带货飞离 1", "直中 1、真实留色 2", "当下扣血 7", "受伤 1 次（事件量 7"):
+            self.assertIn(phrase, current)
+
+
     def test_probe_inventory_same_unit_action_order_and_natural_result(self):
         rows = [
             event(0, 0, "begin", "id=probe-key level=7 version=0.1 build=private red=probe blue=cpu"),

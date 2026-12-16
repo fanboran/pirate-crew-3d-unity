@@ -14,7 +14,7 @@ MODES = {"human": "真人", "probe": "自动探针，非真人", "cpu": "电脑"
 OUTCOMES = {"Team0Win": "红方胜", "Team1Win": "蓝方胜", "Draw": "平局", "LevelFailed": "红方失败"}
 REASONS = {"water": "落水", "boundary": "出界", "health": "HP归零", "unknown": "原因不明"}
 MOTION = {"jump": "主动跳跃", "hit": "受伤伴随", "mixed": "跳跃与受伤均邻近，起因不明", "unknown": "位移起因不明"}
-SIGNALS = set("begin turn action spend hit impact depart land out crate crate-moved crate-gone open receive result aborted".split())
+SIGNALS = set("begin turn action spend hit impact gull dye depart land out crate crate-moved crate-gone open receive result aborted".split())
 MOVE_WINDOW = .26  # 记录的是物理时间；只给邻近观察，不等同命中归因。
 WAIT_FLOOR = 6.0
 
@@ -317,6 +317,22 @@ def summarize(log: Log) -> str:
             f"补给入库 {tally(loot)}；受伤 {hit} 次（事件量 {damage:g}，可核对 HP 降 {drop}"
             + (f"，{unknown} 次缺可靠前值" if unknown else "") + "）。",
         ]
+    # 只报告显式业务事件。旧版本只有扣份记录，不能把缺少投下事件判为玩家放弃投递。
+    gulls = Counter(r.fields.get("stage", "") for r in rows if r.event == "gull")
+    if gulls:
+        lines.append(f"投递鸥：投下 {gulls['released']}、实物着地 {gulls['landed']}、落空 {gulls['lost']}、"
+                     f"带货飞离 {gulls['departed-with-cargo']}；着地不代表命中。")
+    elif any(r.event == "spend" and r.fields.get("item") == "Seagull" for r in rows):
+        lines.append("投递鸥：有扣份，未记投递阶段，无法判定是否投下。")
+    dyes = [r for r in rows if r.event == "dye"]
+    if dyes:
+        direct = [r for r in dyes if r.unit is not None]
+        painted = sum(vec(r.fields.get("paint", "")) is not None for r in dyes)
+        lines.append(f"染色瓶：直中 {len(direct)}、真实留色 {painted}，可同时发生；直击伤害不与受伤事件重复计数。")
+        for r in direct[:3]:
+            lines.append(f"  {r.cite()} 直中{r.who}，当下扣血 {r.fields.get('direct', '不明')}。")
+    elif any(r.event == "spend" and r.fields.get("item") == "RumBottle" for r in rows):
+        lines.append("染色瓶：未记专用碰撞结果，不能从普通效果点推断直中或留色。")
     outs = Counter(r.fields.get("reason", "unknown") for r in rows if r.event == "out")
     rest = sum(outs.values()) - outs["water"] - outs["boundary"] - outs["health"]
     lines.append(f"淘汰：地形 {outs['water'] + outs['boundary']}（落水 {outs['water']}、出界 {outs['boundary']}）；"
