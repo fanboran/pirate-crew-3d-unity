@@ -197,6 +197,63 @@ namespace CheckersBrawl.Tests
                 ExecuteEvents.pointerClickHandler));
         }
 
+        static void ClickRewardRow(string name)
+        {
+            var row = GameObject.Find(name);
+            Assert.NotNull(row, name);
+            Assert.IsTrue(ExecuteEvents.Execute(row, new PointerEventData(EventSystem.current),
+                ExecuteEvents.pointerClickHandler));
+        }
+
+        [UnityTest]
+        public IEnumerator FullPiece_CancelThenReplaceReward()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var run = RoguelikeRunApi.StartNewRun(7);
+            try
+            {
+                int id = run.Pieces[0].Id;
+                var original = new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.ArmorShell };
+                foreach (var item in original) Assert.IsTrue(run.TryAttachItem(id, item));
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+                var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]));
+                var screen = UnityEngine.Object.FindObjectOfType<LevelSelectController>();
+                screen.Refresh();
+                yield return null;
+                ClickRewardRow("LootFirstAidKit");
+                yield return null;
+                ClickPiece(id);
+                yield return null;
+                Assert.NotNull(GameObject.Find("ReplaceArmorShell"));
+                Assert.IsNull(GameObject.Find("ReplaceFirstAidKit"));
+                Assert.IsTrue(screen.HandleEscape());
+                yield return null;
+                Assert.IsTrue(run.HasPendingLoot);
+                CollectionAssert.AreEqual(original, run.Pieces[0].Attachments);
+                ClickPiece(id);
+                yield return null;
+                ClickRewardRow("CancelReplacement");
+                yield return null;
+                Assert.IsTrue(run.HasPendingLoot);
+                ClickPiece(id);
+                yield return null;
+                ClickRewardRow("ReplaceArmorShell");
+                Assert.IsFalse(run.HasPendingLoot);
+                Assert.IsTrue(run.HasPendingRoute);
+                CollectionAssert.AreEqual(new[] { AttachmentId.FirstAidKit, AttachmentId.SpringBoots,
+                    AttachmentId.ArmorShell }, run.Pieces[0].Attachments);
+            }
+            finally
+            {
+                RoguelikeRunApi.Reset();
+            }
+        }
+
         [UnityTest]
         public IEnumerator RunBattle_ReturnToSelectionAndCarryFirstAidIntoSecondBattle()
         {
@@ -238,8 +295,7 @@ namespace CheckersBrawl.Tests
                 int protectedId = run.Pieces[0].Id;
                 ClickPiece(protectedId);
                 Assert.IsTrue(run.HasPendingLoot);
-                Assert.IsTrue(ExecuteEvents.Execute(GameObject.Find("LootFirstAidKit"),
-                    new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler));
+                ClickRewardRow("LootFirstAidKit");
                 yield return null;
                 ClickPiece(protectedId);
                 Assert.IsFalse(run.HasPendingLoot);
