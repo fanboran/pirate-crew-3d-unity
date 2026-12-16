@@ -49,7 +49,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 - Unity 菜单「CheckersBrawl → 道具图鉴 → 重建材质、预制体和图鉴」生成 `Art/Materials/GameplayProps/` 与 `Prefabs/CheckersBrawl/GameplayProps/` 中的 PostLine 资产及 `Scenes/Lab/GameplayPropGallery.unity`。关卡注册、原有弹体、骰子、武器清单和战后菜单均不因这个装配器改变。
 - 开新批先从战斗入口盘点已接通的模型。炸弹、金币、骰子等已有件只要实战读形达标就复用；缺项或同机位暴露问题才补做。已接入件换造型时保留玩法键、枢轴和单位，在 Unity 实际落地或挂载位置复核，不能拿图鉴摆正来代替。
 - 无头图鉴用带图形的 Unity 调 `CheckersBrawl.EditorTools.GameplayPropGallery.BuildAndCapture`；`PC3D_PROPS_OUT` 可指定本地出图目录。全图、按组原战斗像素密度图、近景是同一批预制体。先用同一战斗像素密度核轮廓和待领／触发能否分辨，再放大检查表面和接缝；两种问题不要用同一个旋钮解决。批量切换离屏尺寸时先以该目标同步相机画布，近景正确不等于更大视口的全图有效。
-- 空投落地触达后直接入库武器，不开选项或显示可捡实体。按关卡选择陶苞、折翼或冰颌，统一显示落点四角和触发脉冲；盖片在闭壳横向包络内向上揭开，空腔退场。运行时以 `Resources/GameplayProps/SupplyBeaconViewArt.asset` 引同一批纯网格预制。战斗调用 `SupplyBeaconView.Spawn(floor, levelNumber)`、接触时调 `Reveal()`，动箱由物理底心驱动，作废用 `Dismiss()`；战斗自己持有碰撞和奖励。真实物品按原顺序在领取者头顶逐个亮，重复也单独显示，不阻塞入库。
+- 空投落地触达后直接入库武器，不开选项或显示可捡实体。按关卡选择陶苞、折翼或冰颌，统一显示落点四角和触发脉冲；盖片在闭壳横向包络内向上揭开，空腔退场。运行时以 `Resources/GameplayProps/SupplyBeaconViewArt.asset` 引同一批纯网格预制。战斗调用 `SupplyBeaconView.Spawn(floor, levelNumber)`、接触时调 `Reveal()`，动箱由物理底心驱动，作废用 `Dismiss()`；战斗自己持有碰撞和奖励。真实物品按原顺序在领取者头顶逐个亮，重复也单独显示，不阻塞入库。 读牌位置按棋体与头部血条／顶冠的合并投影留空，牌面上抬扫过区也不得占用它；窄画布折到头侧，仍放不下才落到己方棋列下。单行名字和序号的像素盒不得小于原生字体行高，浅图像井单独保障真实库存图标的反差。
 - 要编辑原造型，可重建本机临时区的 `gameplay-props-source.blend`；版本化来源是无头脚本与 FBX。Blender `preview_gameplay_props.py` 可做模型巡检，但不替代 Unity 的同机位像素验收。
 
 ## 坐标与导入
