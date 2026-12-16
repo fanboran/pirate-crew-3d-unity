@@ -120,6 +120,18 @@ namespace CheckersBrawl.Visual.Tests
         }
 
         [Test]
+        public void UprightLaunchStaysVertical_LateralStaggerNeverReadsAsExit()
+        {
+            Assert.AreEqual(0, CrewMotionFeelRules.StaggerWeight(new Vector3(0, 20, 0)));
+            Assert.Less(CrewMotionFeelRules.LandingTilt(0), 8);
+            Assert.Greater(CrewMotionFeelRules.StaggerWeight(new Vector3(6, 0, 2)),
+                CrewMotionFeelRules.StaggerWeight(new Vector3(3, 0, 1)));
+            float cap = CrewMotionFeelRules.LandingTilt(CrewMotionFeelRules.StaggerWeight(new Vector3(45, 0, 0)));
+            Assert.LessOrEqual(cap, 50, "非致死只承力，不和死亡的放平动作共用轮廓");
+            Assert.Less(CrewMotionFeelRules.KnockedDownHoldSeconds + CrewMotionFeelRules.BounceUpDuration, .45f);
+        }
+
+        [Test]
         public void BounceUpPose_AnticipatesThenHopsAndLandsUpright()
         {
             float startTilt = CrewMotionFeelRules.KnockedDownTiltDegrees;

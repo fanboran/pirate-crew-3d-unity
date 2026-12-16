@@ -96,5 +96,28 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(Vector3.zero, PixelSnapRule.SnapObjectWorldOffset(
                 Vector3.one, Vector3.zero, View, -1f));
         }
+
+        [TestCase(20f, 0f)]
+        [TestCase(30f, 45f)]
+        [TestCase(60f, -149f)]
+        public void Feet_StayOnPlaneWithoutChangingScreenGrid(float pitch, float yaw)
+        {
+            var view = Quaternion.Euler(pitch, yaw, 0);
+            var p = new Vector3(13.731f, 5.502f, 2.319f);
+            Vector3 offset = PixelSnapRule.SnapObjectWorldOffset(p, CameraPosition, view, Unit);
+            Vector3 fixedOffset = PixelSnapRule.KeepSupportHeight(offset, view * Vector3.forward);
+            Assert.AreEqual(0f, fixedOffset.y);
+            Assert.AreEqual(0f, Vector3.Dot(fixedOffset - offset, view * Vector3.right), 1e-5f);
+            Assert.AreEqual(0f, Vector3.Dot(fixedOffset - offset, view * Vector3.up), 1e-5f);
+        }
+
+        [Test]
+        public void Feet_LevelViewCannotApplyUnboundedDepth()
+        {
+            var offset = new Vector3(.012f, -.012f, .005f);
+            var flat = PixelSnapRule.KeepSupportHeight(offset, new Vector3(.5f, 1e-6f, .86f));
+            Assert.AreEqual(0f, flat.y);
+            Assert.Less(flat.magnitude, Unit);
+        }
     }
 }

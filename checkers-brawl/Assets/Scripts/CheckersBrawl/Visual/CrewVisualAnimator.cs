@@ -12,7 +12,7 @@ namespace CheckersBrawl.Visual
     /// 所有位移/旋转/软体缩放都作用在 <c>Visual</c> 子层级上，**不改 Rigidbody/根 Transform**，
     /// 因此不会影响战斗/AI/弹道判定（docs/设计/美术.md 纪律）。
     ///
-    /// 【丝滑表现】跳跃姿态、体积守恒果冻弹簧、头球惯性滞后以及「被炸飞 → 倒地 → 一个猛子弹起」
+    /// 【丝滑表现】跳跃姿态、体积守恒果冻弹簧、头球惯性滞后以及「击飞 → 承力 → 回正」
     /// 均在渲染帧 <c>Update()</c> 以 <c>Time.deltaTime</c> 连续推进，不锁死在物理步频，消除低帧感。
     ///
     /// 【淡出说明】描边 shader 的本体 Pass 是不透明（ZWrite On、无 Blend），没有 alpha 通道，
@@ -67,6 +67,7 @@ namespace CheckersBrawl.Visual
 
         // 被炸飞与倒地参数
         float _knockbackRollAngle;
+        float _impactWeight;
         float _knockdownStartTilt;
         float _knockdownTargetTilt;
         float _knockdownSign = 1f;
@@ -205,7 +206,7 @@ namespace CheckersBrawl.Visual
             _headLagVel -= 1.8f * impactStrength;
         }
 
-        /// <summary>被爆炸轰飞通知：进入绕质心翻滚态，落地稳定后衔接倒地停顿与猛子弹起。</summary>
+        /// <summary>被爆炸轰飞通知：沿冲量调整倾斜，接地后短暂下压并回正。</summary>
         public void NotifyBlastKnockback(Vector3 blastVelocity)
         {
             if (_dead)
@@ -219,14 +220,14 @@ namespace CheckersBrawl.Visual
             if (TryGetHorizontalYaw(blastVelocity, out float yaw))
                 _facingYawDegrees = yaw;
 
-            // 沿轰飞方向后仰甩出（绕局部 X 轴负角为前翻，正角为后仰倒；用正角翻滚顺着冲击势能）。
-            _knockbackRollAngle = 22f;
+            _impactWeight = CrewMotionFeelRules.StaggerWeight(blastVelocity);
+            _knockbackRollAngle = 16f * _impactWeight;
             _squashScaleY = Mathf.Clamp(1.14f, CrewMotionFeelRules.MinScaleY, CrewMotionFeelRules.MaxScaleY);
             _squashScaleVel = 1.6f;
             _headLagVel -= 1.2f;
         }
 
-        /// <summary>被炸飞落地稳定通知：进入短暂贴地倒地停顿，随后自动触发一个猛子弹起。</summary>
+        /// <summary>被炸飞落地稳定通知：进入短暂承力，随后恢复直立。</summary>
         public void NotifyBlastGrounded(float impactDownSpeed)
         {
             if (_dead)
@@ -239,7 +240,7 @@ namespace CheckersBrawl.Visual
             float normAngle = RollRules.NormalizeAngle180(_knockbackRollAngle);
             _knockdownSign = normAngle >= 0f ? 1f : -1f;
             _knockdownStartTilt = normAngle;
-            _knockdownTargetTilt = _knockdownSign * CrewMotionFeelRules.KnockedDownTiltDegrees;
+            _knockdownTargetTilt = _knockdownSign * CrewMotionFeelRules.LandingTilt(_impactWeight);
 
             CrewMotionFeelRules.ComputeLandSquashImpulse(
                 Mathf.Max(impactDownSpeed, 5.5f),
@@ -435,8 +436,11 @@ namespace CheckersBrawl.Visual
                             _facingYawDegrees, yaw, CrewMotionFeelRules.FacingTurnDegreesPerSecond * dt);
                     }
 
-                    float spinDeg = CrewMotionFeelRules.KnockbackSpinDegreesPerSecond(speed);
-                    _knockbackRollAngle += spinDeg * dt;
+                    // 活棋保留球头在上、柱身在下的剪影。上升时迎着冲量倾斜，回落时主动收身。
+                    float lean = _impactWeight * Mathf.Lerp(19f, 57f,
+                        Mathf.Clamp01((_smoothedVelocity.y + 2f) / 8f));
+                    float response = Mathf.Max(145f, CrewMotionFeelRules.KnockbackSpinDegreesPerSecond(speed));
+                    _knockbackRollAngle = Mathf.MoveTowards(_knockbackRollAngle, lean, response * dt);
 
                     targetScaleY = 1f + Mathf.Clamp01(speed / 16f) * 0.12f;
                     targetHeadLagY = 0f;
@@ -596,7 +600,17 @@ namespace CheckersBrawl.Visual
                     break;
             }
 
-            // 受击白闪（可叠加在待机/移动/被炸飞上；走 binder 的 MPB，不抢材质资产）。
+            if (!_dead && crew != null && (crew.IsGrounded || state == CrewVisualState.KnockbackAir) &&
+                rig.Body != null && rig.TorsoPivot != null)
+            {
+                // 挤压会把模型变宽。按实际横截面抬起下缘，避免收身和落地的半径穿板。
+                var axis = rig.Body.up;
+                float rim = CrewMeshLibrary.BodyBottomRadius * rig.TorsoPivot.lossyScale.x
+                    * Mathf.Sqrt(Mathf.Max(0f, 1f - axis.y * axis.y));
+                var contact = rig.Body.localPosition;
+                contact.y = Mathf.Max(contact.y, _bodyBasePosition.y + rim);
+                rig.Body.localPosition = contact;
+            }
             ApplyHitFlash();
         }
 
@@ -689,7 +703,7 @@ namespace CheckersBrawl.Visual
         {
             if (rig.Body != null)
             {
-                // 前半段迅速拍平到贴地倾角，后半段稳定停顿，清晰传达「被炸倒了」。
+                // 脚底接力，重心下压；保留球头和柱身的高度差。
                 float settleT = CrewAnimationRules.SmoothStep(
                     _motionElapsed / Mathf.Max(0.05f, CrewMotionFeelRules.KnockedDownHoldSeconds * 0.45f));
                 float tilt = Mathf.Lerp(_knockdownStartTilt, _knockdownTargetTilt, settleT);
@@ -714,6 +728,7 @@ namespace CheckersBrawl.Visual
                 out float scaleY);
 
             float tilt = _knockdownSign * tiltAbs;
+            hopY *= Mathf.Lerp(.34f, 1f, _impactWeight);
 
             if (rig.Body != null)
             {

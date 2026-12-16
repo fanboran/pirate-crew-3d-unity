@@ -524,7 +524,9 @@ namespace CheckersBrawl.Battle
                 if (localAge < 0f)
                     continue;
 
-                float u = Mathf.Clamp01(localAge / Mathf.Max(0.15f, (FireballDuration - seed.Delay) / seed.Speed));
+                // 让外围火裙表现爆破范围，内焰在棋子落地前揭开，不能靠烟雾吞掉动作。
+                float life = seed.IsSkirt ? FireballDuration : .57f;
+                float u = Mathf.Clamp01(localAge / Mathf.Max(0.15f, (life - seed.Delay) / seed.Speed));
                 if (u >= 1f)
                     continue;
 
@@ -570,9 +572,8 @@ namespace CheckersBrawl.Battle
                     wy = baseY + _radius * seed.RiseHeight * expand;
                 }
 
-                float dissolve = u < 0.45f
-                    ? 1f
-                    : Mathf.Clamp01(1f - (u - 0.45f) / (seed.IsSkirt ? 0.48f : 0.55f));
+                float dissolve = seed.IsSkirt ? Mathf.Clamp01((.93f - u) / .48f)
+                    : Mathf.Clamp01((.94f - u) / .66f);
                 if (dissolve <= 0.01f)
                     continue;
 

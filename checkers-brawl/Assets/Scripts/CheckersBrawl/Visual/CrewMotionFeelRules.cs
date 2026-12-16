@@ -88,7 +88,7 @@ namespace CheckersBrawl.Visual
         public const float LandMaxSquashVelocity = 5.5f;
 
         // ------------------------------------------------------------------
-        // 被炸飞 → 倒地 → 一个猛子弹起（鲤鱼打挺）
+        // 击飞 → 承力 → 回正
         // ------------------------------------------------------------------
 
         /// <summary>触发「爆炸击飞倒地」状态机的最小速度冲击模长（m/s）。</summary>
@@ -100,14 +100,21 @@ namespace CheckersBrawl.Visual
         /// <summary>被炸飞空中翻滚角速度上限（度/秒），防止强爆炸转成残影风火轮。</summary>
         public const float KnockbackMaxSpinDegreesPerSecond = 460f;
 
-        /// <summary>被炸飞落地后贴地停顿的倒地倾角（度，近水平趴地）。</summary>
-        public const float KnockedDownTiltDegrees = 86f;
+        /// <summary>活棋承力时仍有显著的直立轮廓，完整放平只留给出局。</summary>
+        public const float KnockedDownTiltDegrees = 48f;
+        public const float KnockedDownHoldSeconds = .12f;
+        public const float BounceUpDuration = .29f;
 
-        /// <summary>被炸倒后贴地停顿时长（秒），让玩家清晰读到「被炸倒了」。</summary>
-        public const float KnockedDownHoldSeconds = 0.26f;
+        /// <summary>倾斜来自横向冲击，竖直炸起不应无故向侧面倒下。</summary>
+        public static float StaggerWeight(Vector3 velocity)
+        {
+            float side = Mathf.Sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+            float t = Mathf.InverseLerp(1.1f, 9.8f, side);
+            return t * t * (3f - 2f * t);
+        }
 
-        /// <summary>一个猛子弹起（鲤鱼打挺）总时长（秒）。</summary>
-        public const float BounceUpDuration = 0.40f;
+        public static float LandingTilt(float weight) =>
+            Mathf.Lerp(4f, KnockedDownTiltDegrees, Mathf.Clamp01(weight));
 
         /// <summary>弹起动作中「贴地蓄力一缩」所占归一化时间比例。</summary>
         public const float BounceUpAnticipationEnd = 0.20f;
@@ -116,7 +123,7 @@ namespace CheckersBrawl.Visual
         public const float BounceUpAirEnd = 0.74f;
 
         /// <summary>弹起腾空最高视觉跳起高度（米，纯视觉偏移，不改刚体坐标）。</summary>
-        public const float BounceUpPeakHeight = 0.46f;
+        public const float BounceUpPeakHeight = .34f;
 
         /// <summary>弹起回正瞬间的轻微反方向过冲角（度），强化「一个猛子」的利落爆发感。</summary>
         public const float BounceUpOvershootDegrees = -9f;
@@ -313,7 +320,7 @@ namespace CheckersBrawl.Visual
 
             if (u < BounceUpAirEnd)
             {
-                // 阶段 2（20% ~ 74%）：一个猛子腾空鲤鱼打挺！
+                // 阶段 2（20% ~ 74%）：一个小幅离地回正。
                 float t = (u - BounceUpAnticipationEnd) / (BounceUpAirEnd - BounceUpAnticipationEnd);
                 float liftStart = KnockedDownLiftY(startTiltDegrees + 4f) * 0.85f;
 

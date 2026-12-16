@@ -10,7 +10,7 @@ namespace CheckersBrawl.Rendering.Pixelart
     /// 【为什么平移视觉子节点而不是改 shader 或根节点】
     ///   · 改根节点会动 Rigidbody/碰撞/寻路，游戏状态被表现污染；
     ///   · shader 侧 `_SnapOffset` 是逐 renderer 的，两件式单位 Body/Head 会各自取整而互相错位；
-    ///   · 这里整件平移 <see cref="visualRoot"/>（Body/Head 的共同祖先），偏移 ≤ 半像素，
+    ///   · 这里整件平移 <see cref="visualRoot"/>（Body/Head 的共同祖先），屏幕偏移 ≤ 半像素，
     ///     物理与逻辑坐标不动，且对任意 shader 都成立。
     ///
     /// 【执行顺序】必须在相机写入者（<see cref="CheckersBrawl.Battle.BattleCameraDriver"/>）之后跑，
@@ -81,6 +81,10 @@ namespace CheckersBrawl.Rendering.Pixelart
                 cameraTransform.position,
                 cameraTransform.rotation,
                 PixelScaleContract.ArtPixelMeters);
+
+            // 相机 up 含竖直分量，直接加会让物理脚底已贴地的棋子随镜头交替穿板或漂起。
+            if (camera.orthographic)
+                offset = PixelSnapRule.KeepSupportHeight(offset, cameraTransform.forward);
 
             // 世界偏移换到视觉根父空间：父节点可能有缩放/旋转，
             // 必须走 InverseTransformVector，不能用局部常量除。

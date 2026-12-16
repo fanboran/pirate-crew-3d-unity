@@ -10,14 +10,15 @@ namespace CheckersBrawl.UI
 {
     public sealed partial class BattleHud
     {
-        // 伤害留在受击坐标，不把视线引到血条或日志上。同一棋子的连击合计，不同棋子错行。
+        // 伤害跟随活棋子抬升，出局时留在接触点。同一棋子的连击合计，不同棋子错行。
         sealed class Mark
         {
             public RectTransform Root;
             public CanvasGroup Opacity;
             public readonly TextMeshProUGUI[] Faces = new TextMeshProUGUI[6];
             public Vector3 At;
-            public float Age;
+            public BattleUnitView Unit;
+            public float Age, Side;
             public int Damage;
             public string Result;
             public bool Drawn, Over;
@@ -71,12 +72,14 @@ namespace CheckersBrawl.UI
                     m.Root.gameObject.SetActive(true);
                     _shown.Add(m);
                     m.Damage = 0;
+                    m.Side = 0;
                     m.Over = false;
                 }
                 if (m.Age > .32f) m.Damage = 0;
                 m.Damage += Mathf.Min(unit.MaxHealth, Mathf.RoundToInt(damage));
                 m.Result = outOfPlay ? unit.Fell ? "坠落" : "出局" : null;
                 m.Age = 0;
+                m.Unit = unit;
                 m.At = unit.Position + Vector3.up * (unit.Fell ? 1.55f : 2.18f);
                 m.Faces[5].color = damage >= 40 || outOfPlay
                     ? new Color32(255, 205, 74, 255) : new Color32(255, 248, 216, 255);
@@ -110,6 +113,8 @@ namespace CheckersBrawl.UI
                     m.SetCaption(m.Result);
                 }
 
+                if (m.Result == null && m.Unit.IsValid)
+                    m.At = m.Unit.Position + Vector3.up * 2.18f;
                 Vector3 at = _worldView.WorldToViewportPoint(m.At);
                 if (at.z <= 0 || at.x < -.08f || at.x > 1.08f || at.y < -.08f || at.y > 1.08f)
                 {
@@ -123,7 +128,12 @@ namespace CheckersBrawl.UI
                 if (Mathf.Abs(x - size.x * .5f) < Mathf.Min(size.x * .45f, 265f))
                     ceiling -= x >= size.x * .5f - 68f && x <= size.x * .5f + 68f ?
                         Mathf.Min(145f, size.y * .3f) : 64f;
-                float y = Mathf.Clamp(Mathf.Round(at.y * size.y + hop), 25f, ceiling);
+                // 击飞到地图窗正下方时，数字让开头顶和血条，不向下挤进棋子。
+                float head = at.y * size.y;
+                if (m.Result == null && m.Side == 0 && head + 22f > ceiling)
+                    m.Side = x < size.x * .5f ? -39f : 39f;
+                x = Mathf.Clamp(x + m.Side, 26f, size.x - 26f);
+                float y = Mathf.Clamp(Mathf.Round(head + hop), 25f, ceiling);
                 for (int j = 0; j < _slots.Count; j++)
                 {
                     var spot = _slots[j];
