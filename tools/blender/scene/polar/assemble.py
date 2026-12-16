@@ -23,6 +23,7 @@ import masonry
 import vignettes
 import horizon
 import refine
+import station_town
 
 
 def sky():
@@ -123,6 +124,7 @@ def main():
     orrery.build()
     frost.clocks()
     snow_houses.build()
+    station_town.build()
     vignettes.build()
     masonry.build()
     horizon.build()

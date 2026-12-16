@@ -6,7 +6,7 @@ from orrery import anchor
 
 def windharp():
     """西边山谷的七弦风琴弯成贝壳形，雪檐悬在冰缝上。"""
-    o=anchor('Meridian',.53,2.71)
+    o=anchor('Meridian',-2.16,2.99)
     f=Form()
     for i,h in enumerate([1.16,2.05,2.88,3.39,2.64,1.95,1.26,.92,.78]):
         a=(i-4)*.225

@@ -208,6 +208,34 @@ namespace CheckersBrawl.EditorTools
                     m.SetFloat("_CreaseMode", 0f);
                     m.SetFloat("_OutlinePriority", PixelartMaterialFactory.OutlinePriorityGround);
                     break;
+                case "RoofSnow": case "LipSnow":
+                    m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
+                    m.SetFloat("_SnowBlend",.84f);
+                    m.SetColor("_SnowColor",c);
+                    m.SetColor("_SnowShadowColor",Hex("7892B3"));
+                    m.SetColor("_BaseColor",Hex("7A9DB7"));
+                    m.SetColor("_ShadeColor",Hex("435E80"));
+                    m.SetColor("_SubsurfaceColor",Hex("8AB5C8"));
+                    m.SetColor("_CrackColor",Hex("C8DFF0"));
+                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    break;
+                case "Spruce": case "Oak": case "Gable": case "Slate": case "Iron":
+                case "Stone": case "StonePale": case "Brownstone": case "Mullion":
+                    // 普通木石在背光也要读得出，避免与发光冰使用同一亮度，也不压成黑皮。
+                    m = PixelartMaterialFactory.Create("Polar_"+key,c,5f);
+                    m.SetFloat("_UseToneColors",1f);
+                    bool mineral = key == "Stone" || key == "StonePale" || key == "Brownstone";
+                    m.SetColor("_HighlightColor",new Color(1.17f,1.19f,1.20f));
+                    m.SetColor("_ShadowColor",mineral ? new Color(.75f,.79f,.9f) :
+                        new Color(.69f,.75f,.86f));
+                    m.SetFloat("_ThresholdGradientSize",.45f);
+                    break;
+                case "Amber": case "WarmInner":
+                    m = PixelartMaterialFactory.Create("Polar_"+key,c,5f);
+                    m.SetFloat("_UseToneColors",1f);
+                    m.SetColor("_HighlightColor",key == "Amber" ? Hex("E5CDB0") : Hex("857585"));
+                    m.SetColor("_ShadowColor",key == "Amber" ? Hex("AA8067") : Hex("5C506C"));
+                    break;
                 case "Powder": case "Snow": case "Cornice": case "Rime":
                 case "Wall": case "Deep": case "Glass": case "Keel":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
@@ -215,7 +243,7 @@ namespace CheckersBrawl.EditorTools
                     bool deep = key == "Deep" || key == "Keel";
                     bool crystal = key == "Glass";
                     m.SetFloat("_SnowBlend", key == "Powder" ? 1f : powder ? .93f : crystal ? .32f : deep ? 0f : .16f);
-                    m.SetColor("_SnowColor", key == "Snow" ? Hex("F5FCFF") : c);
+                    m.SetColor("_SnowColor", key == "Snow" || key == "Powder" ? Hex("EAF7FC") : c);
                     m.SetColor("_SnowShadowColor", Hex("729ADC"));
                     m.SetColor("_BaseColor", powder ? Hex("65C5F8") : c);
                     m.SetColor("_ShadeColor", deep ? Hex("182C66") : crystal ? Hex("096AB6") : Hex("184B9C"));

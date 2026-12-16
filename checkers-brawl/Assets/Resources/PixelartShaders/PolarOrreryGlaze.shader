@@ -48,6 +48,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             float _NoOutline;
         CBUFFER_END
 
+        float4 _PressureMask_TexelSize;
         TEXTURE2D(_PressureMask);
         SAMPLER(sampler_PressureMask);
         // 原雪面在碰撞面上方 8 mm；薄雪、压实和挤到两旁的雪脊由同一深度图驱动。
@@ -246,7 +247,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             half3 Tread(half3 c, float2 uv, float bayer)
             {
                 float pressure = SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv,0).r;
-                float2 off = float2(.95/768, .84/528);
+                float2 off = _PressureMask_TexelSize.xy * float2(.95,.84);
                 float grad = SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv + off,0).r
                     - SAMPLE_TEXTURE2D_LOD(_PressureMask,sampler_PressureMask,uv - off,0).r;
                 float d = pressure + (bayer-.5)*.055;

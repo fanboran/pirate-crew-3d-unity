@@ -15,9 +15,10 @@ namespace CheckersBrawl.SceneArt
         [SerializeField] MeshRenderer[] snowFields;
         [SerializeField] Vector2 chartSize;
         static readonly int PressureId = Shader.PropertyToID("_PressureMask");
+        static readonly int PressureSizeId = Shader.PropertyToID("_PressureMask_TexelSize");
         const int SamplesPerMeter = 12;
         const float FlurryPeriod = .6f;
-        // 同一局共用一张 768×528 的 R8 图；不按岛或棋子重复分配。
+        // 同一局共用按实际关卡尺寸分配的一张 R8 图；不按岛或棋子重复分配。
         Texture2D _pressure;
         byte[] _depth;
         readonly List<int> _active = new List<int>(2048);
@@ -60,6 +61,7 @@ namespace CheckersBrawl.SceneArt
             Flush();
             var block = new MaterialPropertyBlock();
             block.SetTexture(PressureId, _pressure);
+            block.SetVector(PressureSizeId, new Vector4(1f/width, 1f/height, width, height));
             foreach (var field in snowFields)
                 if (field != null) field.SetPropertyBlock(block);
         }

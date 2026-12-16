@@ -60,7 +60,11 @@ namespace CheckersBrawl.EditorTools
                     // 离散积分会比连续解稍早落地。检查接触点所在的真实地形，而非半径近似。
                     var foot = hit.Point - Vector3.up*half.y;
                     if (!Physics.Raycast(foot+Vector3.up*.15f,Vector3.down,out var test,.35f,BattleLayers.TerrainMask)
-                        || test.transform.parent.name != "Shelf_"+to.Key) continue;
+                        || test.transform.parent.name != "Shelf_"+to.Key)
+                    {
+                        Debug.Log($"[PolarRoute] {from.Key} -> {to.Key} 落在 {test.transform} {foot}");
+                        continue;
+                    }
                     next.Add(to.Key);
                     total++;
                     details.AppendLine(FormattableString.Invariant(
@@ -101,6 +105,9 @@ namespace CheckersBrawl.EditorTools
             CheckCrossing("RedShift","Crown","Meridian","Sextant","BlueShift","EastSpur","Key");
             CheckCrossing("Meridian","Perihelion","Dawn","Astrolabe");
             CheckCrossing("BlueShift","Aphelion","Transit","Sound","Moonrise","Dusk");
+            CheckCrossing("WestSpur","Harbor","Sunset");
+            CheckCrossing("Meridian","NorthPost","Sextant");
+            CheckCrossing("Sound","Quarter","Moonrise");
             Debug.Log($"[Polar] PhysX 中心点跳跃 {nodes.Count} 座全连通；{total} 条有向直达，{reversible/2} 对双向直达。");
         }
     }

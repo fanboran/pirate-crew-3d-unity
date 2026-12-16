@@ -67,7 +67,7 @@ namespace CheckersBrawl.EditorTools
             cam.farClipPlane = 180;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(.025f,.0625f,.125f);
-            Pose(cam,target,35,4,22.5f);
+            Pose(cam,target,35,4,34f);
             var rig = go.AddComponent<PixelartCameraRig>();
             rig.deriveOrthographicSize = false;
             rig.sun = sun;
@@ -101,7 +101,7 @@ namespace CheckersBrawl.EditorTools
             if (glaze == null) throw new InvalidDataException("未找到冰层着色器");
             var rig = cam.GetComponent<PixelartCameraRig>();
             Vector3 c = motion.transform.position;
-            var rt = new RenderTexture(2560,1440,24);
+            var rt = new RenderTexture(2640,1980,24);
             var frame = new Texture2D(rt.width, rt.height, TextureFormat.RGB24,false);
             var old = RenderTexture.active;
             var folder = Path.GetFullPath("../temp/polar");
@@ -127,15 +127,18 @@ namespace CheckersBrawl.EditorTools
                     File.WriteAllBytes(Path.Combine(folder,name+".png"),frame.EncodeToPNG());
                     Debug.Log(Log+" 实拍 "+name);
                 }
-                Shot("overview",new Vector3(0,6.0f,0),34,3,22.55f);
-                Shot("chart",new Vector3(0,5.3f,0),76,0,24.5f);
+                Shot("overview",new Vector3(-3.5f,7.3f,1.0f),33,-3,34.4f);
+                Shot("chart",new Vector3(-3.65f,5.5f,1.8f),76,0,38.7f);
                 Shot("meridian",new Vector3(-20.25f,13.55f,11.25f),26,10,8.5f);
                 Shot("village",new Vector3(-22.75f,7.6f,-4.6f),28,-9,9.2f);
                 Shot("arena",new Vector3(-3.5f,3.9f,-10.15f),30,7,7.5f);
                 Shot("wind",new Vector3(11.7f,7.75f,13.4f),29,14,4.8f);
+                Shot("archive",new Vector3(-5.98f,11.8f,29.75f),27,-17,9.2f);
+                Shot("gables",new Vector3(-35.8f,9.89f,-3.5f),28,-21,11.15f);
+                Shot("boatyard",new Vector3(16.25f,4.93f,-23.5f),27,159,10.4f);
                 Shot("workshop",new Vector3(-9.9f,5.43f,-9.1f),31,-17,5.46f);
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
-                Shot("rift",new Vector3(.75f,5.4f,0),37,-25,24.6f);
+                Shot("rift",new Vector3(-2.5f,6.4f,0),40,-25,36.4f);
                 Shot("drift",new Vector3(2.1f,2f,1.5f),31,-9,8.5f);
                 var snow = motion.GetComponent<PolarOrrerySnow>();
                 // 用定长接地点复核材质，不给普通实拍加假脚印。先验冰面，再验雪面、腾空与拖行。
