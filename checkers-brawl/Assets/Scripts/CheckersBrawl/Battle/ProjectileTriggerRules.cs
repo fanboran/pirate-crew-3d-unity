@@ -93,6 +93,11 @@ namespace CheckersBrawl.Battle
         public static void ResolveExplosionParams(
             in WeaponStats stats, out float explosionSize, out float explosionMaxDamage)
         {
+            if (stats.Id == WeaponId.Boulder)
+            {
+                explosionSize = explosionMaxDamage = 0f;
+                return;
+            }
             if (stats.HasExplosion)
             {
                 explosionSize = stats.ExplosionSize;
