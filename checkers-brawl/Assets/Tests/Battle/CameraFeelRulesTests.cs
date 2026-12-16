@@ -287,6 +287,42 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void Follow_SlowCaptureDoesNotSpendFlightBudgetBeforeActualContact()
+        {
+            // Uncut L8 counterexample: 24fps simulation and slow per-frame PNG writes.
+            // The blue projectile is still in motion through ~1.4 game seconds.
+            var state = CameraFollowState.FollowProjectile;
+            float elapsed = 0f;
+            for (int i = 0; i < 34; i++)
+            {
+                elapsed += CameraFeelRules.FollowSecondsThisStep(state, .12f, 1f / 24f);
+                state = CameraFeelRules.Advance(state, CameraFollowTrigger.None, true, elapsed, Timings);
+                Assert.That(state, Is.EqualTo(CameraFollowState.FollowProjectile),
+                    "写盘墙钟超过预算不能让镜头抛下尚在真实运动的弹体");
+            }
+            Assert.That(elapsed, Is.EqualTo(34f / 24f).Within(.001f));
+            Assert.That(CameraFeelRules.Advance(state, CameraFollowTrigger.Detonated, false, elapsed, Timings),
+                Is.EqualTo(CameraFollowState.DetonationHold));
+            Assert.That(CameraFeelRules.Advance(state, CameraFollowTrigger.TargetLost, false, elapsed, Timings),
+                Is.EqualTo(CameraFollowState.ReturnToFocus), "真实落水或销毁仍立即释放弹体");
+        }
+
+        [Test]
+        public void Follow_TrueFlightHasABoundButActionTailsUseWallTime()
+        {
+            const CameraFollowState flight = CameraFollowState.FollowProjectile;
+            const CameraFollowState hold = CameraFollowState.DetonationHold;
+            const CameraFollowState home = CameraFollowState.ReturnToFocus;
+            // Production hitstop at .15 cannot drain a flight by the unscaled amount.
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(flight, .04f, .006f), Is.EqualTo(.006f));
+            float actualExpiry = 2.49f + CameraFeelRules.FollowSecondsThisStep(flight, .08f, .02f);
+            Assert.That(CameraFeelRules.Advance(flight, CameraFollowTrigger.None, true, actualExpiry, Timings),
+                Is.EqualTo(home), "真实超时仍受上限约束");
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(hold, .08f, .012f), Is.EqualTo(.08f));
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(home, .08f, .012f), Is.EqualTo(.08f));
+        }
+
+        [Test]
         public void Follow_Hold_BeforeAndAfterThreshold()
         {
             Assert.AreEqual(CameraFollowState.DetonationHold,

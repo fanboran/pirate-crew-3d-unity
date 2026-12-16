@@ -925,8 +925,10 @@ namespace CheckersBrawl.Battle
             bool flight = _followState == CameraFollowState.FollowProjectile;
             var trigger = flight && _followTarget == null ? CameraFollowTrigger.TargetLost : CameraFollowTrigger.None;
             bool active = IsFollowTargetActive();
+            float elapsed = _followStateElapsed +
+                CameraFeelRules.FollowSecondsThisStep(_followState, unscaledDt, scaledDt);
             CameraFollowState next = CameraFeelRules.Advance(_followState, trigger, active,
-                _followStateElapsed + unscaledDt, Timings);
+                elapsed, Timings);
 
             if (flight && _followTarget != null)
             {
@@ -937,7 +939,7 @@ namespace CheckersBrawl.Battle
 
             if (next == _followState)
             {
-                _followStateElapsed += unscaledDt;
+                _followStateElapsed = elapsed;
                 return;
             }
 
@@ -949,6 +951,12 @@ namespace CheckersBrawl.Battle
                 RegisterImpact(landing, CameraComposition.Impact.Blast, .30f, null);
                 return;
             }
+
+            // A healthy long flight can exhaust the effort budget, but cutting back to
+            // the shooter before an actual result strands the landing area off screen.
+            // Finish the tracking move where it is; the next verified action can direct it.
+            if (flight && active && _followProjectile != null)
+                _goalPosition = ResolveShotFocus();
 
             _followTarget = null;
             _followCrew = null;

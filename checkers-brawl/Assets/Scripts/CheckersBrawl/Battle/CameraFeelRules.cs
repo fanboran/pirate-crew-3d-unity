@@ -295,6 +295,14 @@ namespace CheckersBrawl.Battle
             => new CameraFeelTimings(2.5f, 0.35f, 0.35f);
 
         /// <summary>
+        /// Only flight consumes simulation time. PNG capture, slow rendering and hitstop
+        /// can spend wall time without moving the target; they must not expire its shot.
+        /// Presentation-only tails still use wall time.
+        /// </summary>
+        public static float FollowSecondsThisStep(CameraFollowState state, float wallSeconds, float gameSeconds)
+            => state == CameraFollowState.FollowProjectile ? gameSeconds : wallSeconds;
+
+        /// <summary>
         /// 跟随状态机一步迁移。纯函数：同样的 (state, trigger, targetActive, elapsedInState, timings)
         /// 必得同样的结果，便于无头断言。
         ///
