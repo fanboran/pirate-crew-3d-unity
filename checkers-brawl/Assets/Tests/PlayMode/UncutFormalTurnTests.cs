@@ -36,12 +36,22 @@ namespace CheckersBrawl.Tests
 
         static bool Enabled => Application.isBatchMode && Environment.GetEnvironmentVariable(Enable) == "1";
 
-        [GameBootstrap(GameBootstrapPhase.Initialize, order: -90)]
-        static void IsolateSave()
+        [GameBootstrap(GameBootstrapPhase.ResetStatics, order: -90)]
+        static void IsolateSaveBeforeAwake()
         {
-            if (!Enabled || SaveManager.Instance == null) return;
+            if (!Enabled) return;
+            // EnsureInstalled 在 Initialize 之前创建保存组件；Awake 会立刻解析默认档和旧档迁移。
+            // 独立批先注入同一生产组件，再激活它们，组合根随后幂等接管宿主。
             _scratchSave = Path.Combine(Path.GetTempPath(), "pc3d-uncut-save-" + Guid.NewGuid().ToString("N"));
-            SaveManager.Instance.SaveRootPath = _scratchSave;
+            var host = new GameObject("UncutTurnIsolatedServices");
+            host.SetActive(false);
+            Object.DontDestroyOnLoad(host);
+            var loader = host.AddComponent<SceneLoader>();
+            var save = host.AddComponent<SaveManager>();
+            save.SaveRootPath = _scratchSave;
+            Services.Register(loader);
+            Services.Register(save);
+            host.SetActive(true);
         }
 
         enum Beat
