@@ -40,6 +40,7 @@ namespace CheckersBrawl.Battle
     public static class PointAimRules
     {
         const float ClearTargetError = .40f;
+        const float FirstContactTieDistance = .001f;
         // Impact can happen between two 25 Hz steps. Sub-step candidate times allow
         // clicking actual edge-of-range landings (including a manually released 45°).
         const int AimSamplesPerStep = 4;
@@ -152,7 +153,8 @@ namespace CheckersBrawl.Battle
             Vector3 best = At(primary);
             if (world == null) return best;
             Vector3 surfacePoint = target;
-            float leastError = ThrowError(world, origin, best, surfacePoint, half, crew, gravity, n, samples);
+            float leastError = ThrowError(world, origin, best, surfacePoint, half, crew, gravity, n, samples,
+                out BallisticHit bestHit);
             if (leastError <= ClearTargetError) return best;
 
             // Search the same target with the remaining flight times. Deliberate fast/low
@@ -171,11 +173,19 @@ namespace CheckersBrawl.Battle
                 if (steps == primary) return false;
                 Vector3 candidate = At(steps);
                 if (candidate.sqrMagnitude > speed * speed || !StandardThrowRules.IsLegalWeaponVelocity(candidate)) return false;
-                float error = ThrowError(world, origin, candidate, surfacePoint, half, crew, gravity, n, samples);
+                float error = ThrowError(world, origin, candidate, surfacePoint, half, crew, gravity, n, samples,
+                    out BallisticHit hit);
                 if (error >= leastError) return false;
+                bool clearsTarget = error <= ClearTargetError;
+                // A sub-millimetre witness shift on the same contact is not a better arc.
+                // An actual arrival inside the acceptance window, or a distinct first hit, still wins.
+                if (!clearsTarget && leastError - error <= FirstContactTieDistance && SameFirstContact(bestHit, hit))
+                    return false;
+
                 leastError = error;
+                bestHit = hit;
                 best = candidate;
-                return error <= ClearTargetError;
+                return clearsTarget;
             }
         }
 
@@ -208,11 +218,16 @@ namespace CheckersBrawl.Battle
             return preferred != 0;
         }
 
+        static bool SameFirstContact(BallisticHit a, BallisticHit b) =>
+            a.Kind == b.Kind && a.ObstacleId == b.ObstacleId
+            && (a.SurfacePoint - b.SurfacePoint).sqrMagnitude <= FirstContactTieDistance * FirstContactTieDistance
+            && (a.Normal - b.Normal).sqrMagnitude <= 1e-6f;
+
         static float ThrowError(BattlePhysicsWorld world, Vector3 origin, Vector3 velocity, Vector3 target,
-            Vector3 half, int crew, float gravity, Vector3 desiredNormal, Vector3[] samples)
+            Vector3 half, int crew, float gravity, Vector3 desiredNormal, Vector3[] samples, out BallisticHit hit)
         {
             if (!ThrowTrajectory.Simulate(world, origin, velocity, half, gravity, true, 0f, 0f,
-                0, crew, samples, out _, out var hit, out _))
+                0, crew, samples, out _, out hit, out _))
                 return float.PositiveInfinity;
             return Vector3.Distance(hit.SurfacePoint, target) + (desiredNormal.y > .65f && hit.Normal.y < .45f ? .75f : 0f);
         }

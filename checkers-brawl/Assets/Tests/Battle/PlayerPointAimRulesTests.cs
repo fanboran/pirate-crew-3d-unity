@@ -95,6 +95,65 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(aimed.magnitude, Is.LessThan(JumpRules.MaxLaunchSpeed * 1.05f));
         }
 
+        [TestCase(.432f, .00025f, false, .41f)]
+        [TestCase(.432f, -.00025f, false, .41f)]
+        [TestCase(.4002f, .0004f, false, .77f)]
+        [TestCase(.432f, .00025f, true, .77f)]
+        public void AlternativeOnlyBreaksAFirstContactTieForARealChange(
+            float miss, float witnessImprovement, bool differentPoint, float expectedFlightTime)
+        {
+            // Same game-anchor distances as a short diagonal cross-bank throw. The floor fixture
+            // isolates the witness point, not Unity's mesh query or the actual map.
+            var origin = new Vector3(48.8384666f, 6.252f, 24.0905342f);
+            var point = new Vector3(43.8887177f, 5f, 29.0402832f);
+            var aim = new PointAimSurface(point, Vector3.up);
+            var half = Vector3.one * .5f;
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FloorWitness(point, miss, witnessImprovement, differentPoint), -1f, 80f, 80f);
+
+            Vector3 expected = PointAimRules.VelocityAtTime(point + Vector3.up * half.y - origin, G, expectedFlightTime);
+            Vector3 selected = PointAimRules.SelectThrow(world, origin, aim, half, 0, Max, G, _arc,
+                out Vector3 aimed, out bool clamped);
+
+            Assert.That(aimed, Is.EqualTo(point));
+            Assert.That(clamped, Is.False);
+            Assert.That(Vector3.Distance(selected, expected), Is.LessThan(.002f));
+        }
+
+        sealed class FloorWitness : ITerrainCollision
+        {
+            readonly FlatPlaneTerrain _floor = new(5f);
+            readonly Vector3 _aim;
+            readonly float _miss, _improvement;
+            readonly bool _differentPoint;
+
+            public FloorWitness(Vector3 aim, float miss, float improvement, bool differentPoint)
+            {
+                _aim = aim;
+                _miss = miss;
+                _improvement = improvement;
+                _differentPoint = differentPoint;
+            }
+
+            public float MaxHeight => _floor.MaxHeight;
+            public bool Raycast(Vector3 p, Vector3 dir, float distance, out BallisticHit hit) =>
+                _floor.Raycast(p, dir, distance, out hit);
+            public bool SampleTopY(float x, float z, float fromY, out float y) =>
+                _floor.SampleTopY(x, z, fromY, out y);
+
+            public bool BoxCast(Vector3 p0, Vector3 p1, Vector3 half, out BallisticHit hit)
+            {
+                if (!_floor.BoxCast(p0, p1, half, out hit)) return false;
+                float step = Mathf.Abs(p1.x - p0.x);
+                bool highAlternative = step > .235f && step < .275f; // the .77s arc
+                float miss = highAlternative ? _miss - _improvement : _miss;
+                var direction = highAlternative && _differentPoint ? Vector3.right : Vector3.forward;
+                hit = new BallisticHit(hit.Kind, hit.TimeFraction, hit.Point, _aim + direction * miss, hit.Normal);
+                return true;
+            }
+        }
+
+
         [Test]
         public void ManualAimCanSelectFortyFiveDegreesWithoutBecomingARequiredPreset()
         {
