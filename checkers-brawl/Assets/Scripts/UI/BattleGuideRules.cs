@@ -66,6 +66,36 @@ namespace CheckersBrawl.UI
             };
         }
 
+        // At 640×480 / 4× the 76 px rack and the round ribbon leave one 14 px line.
+        // While aiming the shallower operation panel leaves two. Keep the actual keys and warnings.
+        public static string ShortGuide(BattleGuideStage stage, BattleGuideAimWarning warning, int coins, string full)
+        {
+            string risk = warning switch
+            {
+                BattleGuideAimWarning.OutOfRange => " · 射程边界",
+                BattleGuideAimWarning.Blocked => " · 先撞障碍",
+                BattleGuideAimWarning.Water => " · 预计落水",
+                BattleGuideAimWarning.JumpWater => " · 落水出局",
+                _ => ""
+            };
+            return stage switch
+            {
+                BattleGuideStage.PickAction => "先跳再用道具，或直接用",
+                BattleGuideStage.RepeatJump => "同一棋子可再跳或用道具",
+                BattleGuideStage.ActionAfterJump => "同一棋子还能用道具",
+                BattleGuideStage.JumpOnly => "可跳跃，或结束回合",
+                BattleGuideStage.EndOnly => "请点击结束回合",
+                BattleGuideStage.PairDice => "选第二颗骰子 · Esc 取消配对",
+                BattleGuideStage.ContinueCoins => coins > 0
+                    ? $"还可投 {coins} 枚金币 · 结束可收手" : "同一棋子投金币 · 结束可收手",
+                BattleGuideStage.PointJump => "左键起跳 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
+                BattleGuideStage.PointThrow => "左键投出 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
+                BattleGuideStage.Manual => "A/D转向 W/S仰角 空格+ Shift-\n回车确认 · Q 切落点" + risk,
+                BattleGuideStage.LineLaunch => "A/D转向 空格+ Shift-\n回车发射 · Esc 取消",
+                _ => full
+            };
+        }
+
         public static string JumpDescription(bool canJump, bool canUseItem) => !canJump
             ? "本回合已不能跳跃。"
             : canUseItem ? "落地后仍可用道具。起跳后本回合不能换棋。"

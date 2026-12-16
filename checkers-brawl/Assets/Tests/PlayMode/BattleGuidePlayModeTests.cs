@@ -106,6 +106,12 @@ namespace CheckersBrawl.Tests
 
             Assert.IsTrue(_input.SelectUnit(_battle.CurrentTeam.Characters.First(c => c.Alive)));
             yield return Until(() => _orders.gameObject.activeInHierarchy, "没有显示选中操作面板。");
+            yield return Until(() => _guide.text.Contains("先跳再用道具"), "最窄档首手说明丢失。");
+            Canvas.ForceUpdateCanvases();
+            Assert.That(Edges(_legend).yMin, Is.GreaterThanOrEqualTo(Edges(_orders).yMax + .5f),
+                "首手提示不能盖住红方编号与生命值");
+            Assert.That(Edges(_legend).yMax, Is.LessThanOrEqualTo(_field.rect.yMax - 20.5f),
+                "首手提示不能被回合条遮住");
             var jump = FindButton("ThrowSelfButton");
             var end = FindButton("EndGoButton");
             yield return CheckTip(jump, "跳跃", "落地后仍可用道具");
@@ -124,7 +130,9 @@ namespace CheckersBrawl.Tests
             Assert.NotNull(operation);
             Assert.That(Edges(_legend).yMin, Is.GreaterThanOrEqualTo(Edges(operation).yMax + .5f),
                 "最窄时提示应在操作窗上方而非盖在按钮上。");
-            Assert.That(Edges(_legend).yMax, Is.LessThanOrEqualTo(_field.rect.yMax + .1f));
+            Assert.That(Edges(_legend).yMax, Is.LessThanOrEqualTo(_field.rect.yMax - 20.5f),
+                "最窄手动提示不能被回合条遮住");
+            yield return DemoCapture.Observe("49-narrow-manual-guide");
             Assert.IsFalse(_legend.GetComponent<CanvasGroup>().blocksRaycasts);
             Assert.IsFalse(_guide.raycastTarget);
             CanvasRayDoesNotHit(_legend);

@@ -96,15 +96,20 @@ namespace CheckersBrawl.UI
                 guide.fontSize = dock.Font;
             }
 
-            const float Padding = 6f;
+            bool small = dock.AboveControls && size.y < 162f;
+            float padding = small ? 1f : 6f;
+            guide.lineSpacing = small ? 0f : 2f;
+            UiKit.Stretch(guide.rectTransform, padding);
             string text = _guideFeedback.Text(stage, warning, coins, now);
-            guide.text = text;
+            guide.text = small ? BattleGuideRules.ShortGuide(stage, warning, coins, text) : text;
             // Actual TMP font metrics bound the card, including Latin key labels.
             // The bottom guide grows by lines; it doesn't squeeze or truncate the words.
-            float textHeight = guide.GetPreferredValues(text, dock.Width - Padding * 2f, Mathf.Infinity).y;
-            float height = Mathf.Max(28f, Mathf.Ceil(textHeight) + Padding * 2f);
+            float textHeight = guide.GetPreferredValues(guide.text, dock.Width - padding * 2f, Mathf.Infinity).y;
+            float height = Mathf.Max(small ? 14f : 28f, Mathf.Ceil(textHeight) + padding * 2f);
             _legend.sizeDelta = new Vector2(dock.Width, height);
-            _legend.anchoredPosition = new Vector2(-8f, dock.Bottom(size.y, height));
+            // A collapsed minimap still owns its 14 px round ribbon and top margin.
+            float bottom = small ? Mathf.Clamp(size.y - height - 21f, 8f, 85f) : dock.Bottom(size.y, height);
+            _legend.anchoredPosition = new Vector2(-8f, bottom);
         }
 
         static BattleGuideStage GuideStage(out BattleGuideAimWarning warning)

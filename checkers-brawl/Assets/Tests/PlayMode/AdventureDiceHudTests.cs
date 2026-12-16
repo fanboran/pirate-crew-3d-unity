@@ -223,6 +223,16 @@ namespace CheckersBrawl.Tests
                 Inside((RectTransform)cancelPair.transform, panel);
                 MeshFits(cancelPair.transform.Find("Label").GetComponent<TMP_Text>());
                 yield return Hover(cancelPair, canvas, field, "取消双骰配对", "尚未扣骰");
+                var legend = Find<RectTransform>(field, "ControlLegend");
+                var prompt = legend.GetComponentInChildren<TMP_Text>();
+                MeshFits(prompt);
+                StringAssert.Contains("第二颗骰子", prompt.text);
+                var corners = new Vector3[4];
+                legend.GetWorldCorners(corners);
+                Assert.That(field.InverseTransformPoint(corners[2]).y,
+                    Is.LessThanOrEqualTo(field.rect.yMax - 20.5f), "配对说明不能被回合条盖住");
+                Assert.That(panel.InverseTransformPoint(corners[0]).y,
+                    Is.GreaterThanOrEqualTo(panel.rect.yMax + .5f), "配对说明不能盖住选择棋和行动钮");
                 yield return DemoCapture.Observe("adventure-dice-pair");
                 Click(cancelPair);
                 Assert.That(BattleApi.SelectedDie, Is.Null);
