@@ -124,7 +124,21 @@ namespace CheckersBrawl.Tests
                     // 从 +X 一侧向面内收 1mm，下面还须命中实测的 -Z 侧，而不是相邻面。
                     aim = new Vector3(50.7f, 2.244946f, 44.799f);
                     var rig = Object.FindObjectOfType<BattleCameraDriver>();
-                    rig.ApplyCaptureYaw(-90f, aim, CameraFraming.BaseDistance);
+                    bool foundFace = false;
+                    foreach (float yaw in new[] { 45f, 135f, 225f, 315f, 0f, 90f, 180f, 270f })
+                    {
+                        rig.ApplyCaptureYaw(yaw, aim, CameraFraming.BaseDistance);
+                        var camera = Camera.main;
+                        if (camera.transform.forward.x > -.4f) continue;
+                        Ray ray = camera.ScreenPointToRay(camera.WorldToScreenPoint(aim));
+                        if (!world.Raycast(ray.origin, ray.direction, 500f, out var at, out var normal,
+                                out bool water, actor.CrewId) || water || normal.x < .99f ||
+                            Vector3.Distance(at, aim) > .012f) continue;
+                        evidence.Add($"flank_view yaw={yaw} point={V(at)} n={V(normal)}");
+                        foundFace = true;
+                        break;
+                    }
+                    Assert.IsTrue(foundFace, "没有从合法视口找到蓝棋 +X 侧面，不用相邻面代替。");
                     yield return null;
                 }
                 else
