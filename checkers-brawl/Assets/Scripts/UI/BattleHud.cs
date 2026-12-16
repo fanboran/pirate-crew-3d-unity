@@ -23,7 +23,7 @@ namespace CheckersBrawl.UI
     ///   · 世界图两翼是自适应棋列，血量与残影分段，点击分段定位对应单位。
     ///   · 图下回合及胜负目标；队色标记本回合行动方。
     ///   · 左下为选中棋子的血量、实际持有物、跳跃/结束图标，操作时换为读数面板。
-    ///   · 右下是居中/缩放与操作提示；窄屏只留可交互按钮。
+    ///   · 右下是居中/缩放和当前动作提示，窄屏折行。
     ///   · 底部无文字钮：暂停走 P，返回走 Esc → 退出确认（确认后 GoBack 回上一页）；
     ///     暂停面板内的返回钮走同一张确认弹窗（Esc 矩阵由交互控制器解析，经本类公开口开合面板）。
     ///
@@ -34,7 +34,7 @@ namespace CheckersBrawl.UI
     [DisallowMultipleComponent]
     public sealed partial class BattleHud : MonoBehaviour
     {
-        /// <summary>矮画布阈值（画布格）：低于此值 = 1080p 的 4× 降级档（隐藏右下裸字）。</summary>
+        /// <summary>矮画布阈值（画布格）：保留小地图自身的窄画幅布局判断。</summary>
         internal const float ShortCanvasHeight = 300f;
 
         /// <summary>操作菜单头条的 HP 条（凹槽 + ghost + fill）。</summary>
@@ -62,7 +62,7 @@ namespace CheckersBrawl.UI
         [Header("回合徽章（中央，底色随行动阵营变红/蓝）")]
         [SerializeField] Image badgeRing;
 
-        /// <summary>操作提示按画布宽度收起；原有相机按钮始终可用。</summary>
+        /// <summary>战斗阶段提示；不占相机按钮的输入区域。</summary>
         [SerializeField] MaskableGraphic sideHint;
         Canvas _canvas;
         RectTransform _canvasRect;
@@ -302,42 +302,11 @@ namespace CheckersBrawl.UI
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();
-            bool parasol = BattleApi.ParasolFanAvailable;
-            ShowCargoCue((parasol || BattleApi.GullCargoInFlight) && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen,
-                parasol ? BattleApi.IsFanningParasol : BattleApi.MayDropGullCargo, BattleApi.GullCargoRemaining, parasol);
+            RefreshBattleGuide();
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
                 RefreshOperationReadout();
-        }
-
-        RectTransform _cargoCue;
-        TMPro.TMP_Text _cargoCueText;
-        int _lastCargoRemaining = -1;
-        bool _lastCargoReady;
-        bool _lastShowCanopy;
-        void ShowCargoCue(bool show, bool ready, int remaining, bool parasol)
-        {
-            if (_cargoCue == null)
-            {
-                if (!show || _canvasRect == null) return;
-                _cargoCue = UiKit.CreatePanel("DropCue", _canvasRect, new Vector2(.5f, 0f), new Vector2(.5f, 0f),
-                    new Vector2(0, 7), new Vector2(151, 22));
-                _cargoCue.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                _cargoCueText = UiKit.CreateText("DropHint", _cargoCue, "", UiSkin.Font.Body,
-                    TMPro.TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
-                UiKit.Stretch(_cargoCueText.rectTransform);
-            }
-            if (_cargoCue.gameObject.activeSelf != show) _cargoCue.gameObject.SetActive(show);
-            if (show && (remaining != _lastCargoRemaining || ready != _lastCargoReady || parasol != _lastShowCanopy))
-            {
-                _lastCargoRemaining = remaining;
-                _lastCargoReady = ready;
-                _lastShowCanopy = parasol;
-                _cargoCueText.text = parasol ? (ready ? "正在扇风 · 松开停吹" : "按住吹风 · 轻点收伞") :
-                    remaining == 0 ? "果囊已投完" :
-                    ready ? $"点场地投下 · 余 {remaining}" : $"等待落点 · 余 {remaining}";
-            }
         }
 
         void ApplyCanvasTier()
@@ -375,9 +344,23 @@ namespace CheckersBrawl.UI
         void WireCommandButtons()
         {
             if (throwSelfButton != null)
+            {
                 throwSelfButton.onClick.AddListener(OnThrowSelfClicked);
+                var hover = throwSelfButton.gameObject.AddComponent<BattleWeaponHover>();
+                hover.BindAction(throwSelfButton, UiStrings.BattleThrowSelf,
+                    () =>
+                    {
+                        var unit = BattleApi.Selection.Unit;
+                        return BattleGuideRules.JumpDescription(unit.CanThrow, unit.CanUseItem);
+                    }, _canvasRect, _fieldViewport);
+            }
             if (endGoButton != null)
+            {
                 endGoButton.onClick.AddListener(OnEndGoClicked);
+                var hover = endGoButton.gameObject.AddComponent<BattleWeaponHover>();
+                hover.BindAction(endGoButton, UiStrings.BattleEndGo, () => BattleGuideRules.EndTurnDescription,
+                    _canvasRect, _fieldViewport);
+            }
             if (resumeButton != null)
                 resumeButton.onClick.AddListener(ClosePause);
             if (pauseRestartButton != null)
@@ -1004,9 +987,6 @@ namespace CheckersBrawl.UI
         void RefreshOperationHeader()
         {
             string opTitle = string.IsNullOrEmpty(_operationLabel) ? UiStrings.BattleOperationTitle : _operationLabel;
-            var aim = BattleApi.Aim;
-            if (!aim.IsPlacement && !aim.IsField && BattleApi.SelectedDie == null)
-                opTitle += AimModeRules.IsPoint(BattleApi.BattleAimMode) ? "  Q 切俯仰" : "  Q 切落点";
             if (operationHeaderText != null)
                 UiTextUtil.SetText(operationHeaderText, opTitle);
         }

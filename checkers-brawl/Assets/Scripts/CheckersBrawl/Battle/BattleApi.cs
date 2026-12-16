@@ -81,6 +81,7 @@ namespace CheckersBrawl.Battle
         /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
         public static bool IsBound => Exists(_battle);
         public static bool SetupFailed => IsBound && _battle.SpawnFailed;
+        public static bool SupplyReceiptInProgress => IsBound && _battle.Supplies?.Busy == true;
         public static int GullCargoRemaining => IsBound ? _battle.GullCargoRemaining : 0;
         public static bool GullCargoInFlight => IsBound && _battle.IsGullDeliveryActive
             && _battle.CurrentTeam?.AiControlled == false;
@@ -293,6 +294,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>当前能否「抛自己」。</summary>
         public bool CanThrow => BattleApi.Exists(Source) && Source.CurrentAction.CanThrow;
+        public bool CanUseItem => BattleApi.Exists(Source) && Source.CurrentAction.CanShoot;
+        public bool CanChangeSelection => BattleApi.Exists(Source) &&
+            TurnRules.CanSwitchSelection(Source.CurrentAction);
 
         // transform 取用单独成方法：无头验证台在「方法体里含 ECall 调用」时连 JIT 都过不去
         //（整条方法抛 SecurityException），隔离后只在本方法被真正调用时才会碰到。
@@ -401,6 +405,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否由 AI 控制（界面只对人类队弹操作菜单）。</summary>
         public bool AiControlled => Source != null && Source.AiControlled;
+        public bool IsTurnComplete => Source != null && Source.IsTurnComplete;
 
         /// <summary>队员数。</summary>
         public int UnitCount => Source != null ? Source.Characters.Count : 0;
@@ -439,6 +444,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>操作中（瞄准 / 参数读数该刷新）。</summary>
         public bool IsOperationActive => BattleApi.Exists(Source) && Source.IsOperationActive;
+        public bool IsExecuting => BattleApi.Exists(Source) && Source.State == InteractionState.Executing;
 
         /// <summary>有选中单位。</summary>
         public bool HasUnit => BattleApi.Exists(Source) && Source.SelectedCharacter != null;
@@ -460,6 +466,8 @@ namespace CheckersBrawl.Battle
         // 棋盘类指令没有出手角度；面板只读现场，不另做一份判定。
         public bool IsPlacement => BattleApi.Exists(Source) && Source.IsPlacementActive;
         public bool IsField => BattleApi.Exists(Source) && Source.CurrentModule == OperationModuleKind.FieldTarget;
+        public bool IsLineLaunch => BattleApi.Exists(Source) && Source.CurrentModule == OperationModuleKind.LineLaunch;
+        public bool IsWeapon => BattleApi.Exists(Source) && Source.OperationIsWeapon;
         public bool WaitingForPawn => IsField && Source.CurrentWeaponId == WeaponId.VoodooDoll && !Source.DollTargetLocked;
         public bool TargetValid => IsPlacement ? Source.HasValidPlacementTarget : IsField && Source.FieldTargetValid;
         public int PiecesLeft => IsPlacement ? Source.PlacementRemaining : 0;

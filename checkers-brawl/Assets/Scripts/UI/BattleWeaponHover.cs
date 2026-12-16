@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Data;
@@ -19,6 +20,8 @@ namespace CheckersBrawl.UI
         const float MaxWidth = 232f;
         readonly Vector3[] _corners = new Vector3[4];
         WeaponId _id;
+        string _actionName;
+        Func<string> _actionDescription;
         Button _source;
         RectTransform _canvas, _viewport;
         RectTransform _tip;
@@ -34,8 +37,15 @@ namespace CheckersBrawl.UI
             _viewport = viewport != null ? viewport : canvas;
         }
 
-        bool CanShow => _source != null && _source.IsActive() && _source.IsInteractable() &&
-            _canvas != null && _viewport != null && BattleApi.Selection.IsSelectedIdle &&
+        public void BindAction(Button source, string title, Func<string> describe, RectTransform canvas, RectTransform viewport)
+        {
+            Bind(source, default, canvas, viewport);
+            _actionName = title;
+            _actionDescription = describe;
+        }
+
+        bool CanShow => _source != null && _source.IsActive() &&
+            (_actionDescription != null || _source.IsInteractable()) && _canvas != null && _viewport != null && BattleApi.Selection.IsSelectedIdle &&
             !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen;
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -69,9 +79,9 @@ namespace CheckersBrawl.UI
             group.blocksRaycasts = false;
             group.interactable = false;
 
-            _title = UiKit.CreateText("Name", _tip, UiTextRules.WeaponName(_id), UiSkin.Font.Body,
+            _title = UiKit.CreateText("Name", _tip, _actionName ?? UiTextRules.WeaponName(_id), UiSkin.Font.Body,
                 TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: false);
-            _hint = UiKit.CreateText("Use", _tip, UiTextRules.WeaponDescription(_id), UiSkin.Font.Hint,
+            _hint = UiKit.CreateText("Use", _tip, _actionDescription?.Invoke() ?? UiTextRules.WeaponDescription(_id), UiSkin.Font.Hint,
                 TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: true);
             _title.raycastTarget = _hint.raycastTarget = false;
             _tip.SetAsLastSibling();

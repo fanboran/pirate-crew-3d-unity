@@ -41,16 +41,22 @@ namespace CheckersBrawl.UI
                 _legend = UiKit.CreatePanel("ControlLegend", sideHint.transform.parent, Vector2.right,
                     Vector2.right, new Vector2(-8f, 8f), new Vector2(162f, 52f));
                 _legend.SetSiblingIndex(sideHint.transform.GetSiblingIndex());
-                _legend.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+                var gate = _legend.gameObject.AddComponent<CanvasGroup>();
+                gate.blocksRaycasts = false;
+                gate.interactable = false;
                 sideHint.transform.SetParent(_legend, false);
-                UiKit.Stretch(sideHint.rectTransform, 4f);
+                sideHint.raycastTarget = false;
+                UiKit.Stretch(sideHint.rectTransform, 6f);
                 if (sideHint is TextMeshProUGUI guide)
                 {
-                    guide.alignment = TextAlignmentOptions.Center;
+                    guide.alignment = TextAlignmentOptions.Left;
                     guide.color = PixelSkin.PaperWhite;
-                    guide.lineSpacing = 4;
-                    guide.text = "右键旋转   ·   滚轮缩放\nQ 切瞄准   ·   P 暂停设置";
+                    guide.enableWordWrapping = true;
+                    guide.overflowMode = TextOverflowModes.Overflow;
+                    guide.lineSpacing = 2f;
+                    guide.text = string.Empty;
                 }
+                _legend.gameObject.SetActive(false);
             }
 
             HideBattlePortrait(weaponPortrait);
@@ -117,9 +123,9 @@ namespace CheckersBrawl.UI
         }
 
         // 仅消费实际画布与当前库存；缩放档变化没有第二套固定宽度。
-        static RackPlan PlanRack(float canvasWidth, float canvasHeight, bool legend, bool dice, int entries)
+        static RackPlan PlanRack(float canvasWidth, float canvasHeight, float commandReserve, bool dice, int entries)
         {
-            float limit = CommandWidthBudget(canvasWidth, legend);
+            float limit = CommandWidthBudget(canvasWidth, commandReserve);
             bool compact = limit < 158f || canvasHeight < 160f;
             const float rowLeft = 5f;
             float rowTop = compact ? 32f : 24f;
@@ -138,8 +144,8 @@ namespace CheckersBrawl.UI
                 slot, compact, paged, capacity, pages);
         }
 
-        static float CommandWidthBudget(float canvasWidth, bool legend) =>
-            Mathf.Min(588f, Mathf.Max(66f, Mathf.Floor(canvasWidth - 8f - (legend ? 211f : 45f))));
+        static float CommandWidthBudget(float canvasWidth, float commandReserve) =>
+            Mathf.Min(588f, Mathf.Max(66f, Mathf.Floor(canvasWidth - 8f - commandReserve)));
 
         void CacheRack(BattleUnitView unit)
         {
@@ -198,8 +204,8 @@ namespace CheckersBrawl.UI
 
             Vector2 size = FieldSize;
             if (size.x <= 0 || size.y <= 0) return;
-            bool legend = _legend != null && size.x >= 520f && size.y >= ShortCanvasHeight;
-            var plan = PlanRack(size.x, size.y, legend, BattleApi.CurrentDiceSet != null, _rackItems.Count);
+            float reserved = _legend != null ? BattleGuideRules.PlaceAt(size.x, size.y).CommandReserve : 45f;
+            var plan = PlanRack(size.x, size.y, reserved, BattleApi.CurrentDiceSet != null, _rackItems.Count);
             _rackPage = Mathf.Clamp(_rackPage, 0, plan.Pages - 1);
             panel.sizeDelta = new Vector2(plan.Width, plan.Height);
             LayoutRackHeader(panel, plan);
@@ -356,12 +362,15 @@ namespace CheckersBrawl.UI
         Vector2 FieldSize => _fieldViewport != null ? _fieldViewport.rect.size
             : _canvasRect != null ? _canvasRect.rect.size : new Vector2(960f, 540f);
 
-        void FitOperationWindow(float width, bool showLegend)
+        void FitOperationWindow(float width, float height, float commandReserve)
         {
             if (operationPanelRoot == null) return;
             var window = (RectTransform)operationPanelRoot.transform;
-            float w = Mathf.Min(217f, CommandWidthBudget(width, showLegend));
-            window.sizeDelta = new Vector2(w, 76f);
+            float w = Mathf.Min(217f, CommandWidthBudget(width, commandReserve));
+            // A short one-column HUD needs the second row of readouts, not extra padding.
+            // Leave room directly above it for the same guide without moving the upper HUD.
+            bool compactRows = width < 284f && height < 162f;
+            window.sizeDelta = new Vector2(w, compactRows ? 59f : 76f);
             // 瞄准在窄画幅内换行而不是缩放整窗：图标边缘与文字仍落在同一个原生像素格。
             window.localScale = Vector3.one;
             void Put(MaskableGraphic part, float x, float y, float pw, float ph)
@@ -369,13 +378,16 @@ namespace CheckersBrawl.UI
                 if (part != null) UiKit.PlaceTopLeft(part.rectTransform, x, y, new Vector2(pw, ph));
             }
             float half = Mathf.Floor(w * .5f);
-            Put(operationPrimaryIcon, 6f, 21f, 12f, 12f);
-            Put(powerReadoutText, 21f, 19f, w - 42f, 15f);
-            Put(operationStatusIcon, w - 21f, 21f, 12f, 12f);
-            Put(operationSecondaryIcon, 6f, 37f, 12f, 12f);
-            Put(elevationReadoutText, 21f, 35f, Mathf.Max(38f, half - 19f), 15f);
-            Put(operationTertiaryIcon, half + 4f, 37f, 12f, 12f);
-            Put(yawReadoutText, half + 18f, 35f, Mathf.Max(23f, w - half - 21f), 15f);
+            float row1 = compactRows ? 15f : 21f;
+            float row2 = compactRows ? 28f : 37f;
+            float actionRow = compactRows ? 39f : 52f;
+            Put(operationPrimaryIcon, 6f, row1, 12f, 12f);
+            Put(powerReadoutText, 21f, row1 - 2f, w - 42f, 15f);
+            Put(operationStatusIcon, w - 21f, row1, 12f, 12f);
+            Put(operationSecondaryIcon, 6f, row2, 12f, 12f);
+            Put(elevationReadoutText, 21f, row2 - 2f, Mathf.Max(38f, half - 19f), 15f);
+            Put(operationTertiaryIcon, half + 4f, row2, 12f, 12f);
+            Put(yawReadoutText, half + 18f, row2 - 2f, Mathf.Max(23f, w - half - 21f), 15f);
 
             int count = operationGaugeSegments?.Length ?? 0;
             if (count > 0)
@@ -384,12 +396,12 @@ namespace CheckersBrawl.UI
                 for (int i = 0; i < count; i++)
                     if (operationGaugeSegments[i] != null &&
                         operationGaugeSegments[i].transform.parent is RectTransform gauge)
-                        UiKit.PlaceTopLeft(gauge, 6f + i * (segment + 1f), 58f, new Vector2(segment, 8f));
+                        UiKit.PlaceTopLeft(gauge, 6f + i * (segment + 1f), actionRow + 6f, new Vector2(segment, 8f));
             }
             if (cancelOperationButton != null)
-                UiKit.PlaceTopLeft((RectTransform)cancelOperationButton.transform, w - 47f, 52f, new Vector2(19f, 19f));
+                UiKit.PlaceTopLeft((RectTransform)cancelOperationButton.transform, w - 47f, actionRow, new Vector2(19f, 19f));
             if (confirmOperationButton != null)
-                UiKit.PlaceTopLeft((RectTransform)confirmOperationButton.transform, w - 25f, 52f, new Vector2(19f, 19f));
+                UiKit.PlaceTopLeft((RectTransform)confirmOperationButton.transform, w - 25f, actionRow, new Vector2(19f, 19f));
         }
 
         bool _topMapCollapsed;
@@ -401,7 +413,7 @@ namespace CheckersBrawl.UI
             if (_mapFrame == null) return;
             if (_nativeMapSize == Vector2.zero) _nativeMapSize = _mapFrame.sizeDelta;
             var inside = _nativeMapSize - new Vector2(12f, 14f);
-            var rack = PlanRack(width, height, showLegend, false, 0);
+            var rack = PlanRack(width, height, showLegend ? 211f : 45f, false, 0);
             // 顶部图框和回合条不得占用底部下单热区。空间不够显示有用底图时，
             // 利用原远景按钮查看战场，顶部仍显示回合、目标和双方棋列。
             float rackTop = 8f + Mathf.Max(76f, rack.Height);
@@ -445,9 +457,10 @@ namespace CheckersBrawl.UI
             FitTopMap(width, height, showHint);
             ArrangeSide(teamBarRed, 0);
             ArrangeSide(teamBarBlue, 1);
-            if (_legend != null) _legend.gameObject.SetActive(showHint);
-            FitOperationWindow(width, showHint);
-            float right = showHint ? -174f : -8f;
+            var dock = BattleGuideRules.PlaceAt(width, height);
+            FitOperationWindow(width, height, _legend != null ? dock.CommandReserve : 45f);
+            float right = _legend != null ? dock.CameraRight : -8f;
+            RefreshBattleGuide(force: true);
             if (centerButton != null)
                 UiKit.SetAnchored((RectTransform)centerButton.transform, Vector2.right,
                     new Vector2(25, 25), new Vector2(right, 8));
