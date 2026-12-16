@@ -13,6 +13,8 @@ Shader "CheckersBrawl/PixelSandSea"
         _SandSeaY ("Sand Sea Level Y", Float) = -0.35
         _ScratchStrength ("Deform Normal Strength", Float) = 1.65
 
+        _WindEtch ("Lee-side rhythmic dune marks", Range(0,1)) = 0
+
         [Header(Outline)]
         _RimLightColor ("Rim Light Color", Color) = (1.0, 0.90, 0.65, 0.40)
         _OutlinePriority ("Outline Priority", Range(0, 255)) = 64
@@ -34,6 +36,7 @@ Shader "CheckersBrawl/PixelSandSea"
 
         CBUFFER_START(UnityPerMaterial)
             float _Mode;
+            float _WindEtch;
             half4 _BaseColor;
             half4 _MidColor;
             half4 _ShadeColor;
@@ -213,6 +216,23 @@ Shader "CheckersBrawl/PixelSandSea"
                 if (ndotlSand > 0.14 && shadow > 0.45) col = _MidColor.rgb;
                 if (ndotlSand > 0.50 && shadow > 0.45) col = _BaseColor.rgb;
 
+                // Opt-in for the long wind channels. Leave the small laboratory swatches unaltered.
+                // The wind pushes east to west in the level frame; fresh landings bury the small ridges.
+                if (_WindEtch > 0.001)
+                {
+                    float2 flow = float2(ws.z - ws.x, -ws.x - ws.z) * 0.70710678;
+                    float gust = CloudSeaNoise(flow * float2(.19, .27));
+                    float shelf = CloudSeaNoise(flow * float2(.086, .20) + ws.y * .7);
+                    float drift = flow.y + .13 * flow.x + .43 * sin(flow.x * .56 + ws.y)
+                        + 1.9 * shelf + .52 * gust;
+                    float ridge = sin(11.2 * drift + 1.32 * sin(ws.z * 2.12));
+                    float veil = _WindEtch * (1 - saturate(deform.r + deform.g)) * saturate(n.y);
+                    float lee = smoothstep(.27, .72, gust + .25 * (shelf - .5));
+                    col = lerp(col, _MidColor.rgb, veil * (.42 * step(.61,shelf)
+                        + .48 * step(.61,ridge) * lee + .15 * lee));
+                    col = lerp(col, _FreshColor.rgb, veil * (.58 * step(.15,ridge) *
+                        step(ridge,.42) * lee + .24 * step(shelf,.31)) * step(.45,shadow));
+                }
                 // Fine world-locked sand grain
                 float grain = CloudSeaNoise(ws.xz * 5.2) - 0.5;
                 col *= 1.0 + grain * 0.07;

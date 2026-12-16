@@ -80,6 +80,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             SceneNames.PixelartGemSlab,
             SceneNames.PixelartGemMap,
             SceneNames.PixelartCloud,
+            SceneNames.PixelartSandRift,
             SceneNames.PixelartMechDemo,
             SceneNames.PixelartMechAnim,
         };

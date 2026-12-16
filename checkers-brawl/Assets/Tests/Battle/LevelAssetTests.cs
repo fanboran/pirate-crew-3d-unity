@@ -226,6 +226,7 @@ namespace CheckersBrawl.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redCrew/0/23/23.5/5;redCrew/0/25/23.5/5;redCrew/0/23/26.5/5;redCrewCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|terrain=7/35.5|pieces=1/CloudField",
+            "11|sand_rift|鸣沙悬日|88x88|-0.4||units=redCrewCaptain/0/58.849/24.908/5;cabinBoyCaptain/1/36.929/48.243/5;redCrew/0/10.059/55.314/5;cabinBoy/1/45.414/21.373/5;redCrew/0/45.414/53.899/5;cabinBoy/1/64.506/36.222/5;redCrew/0/68.042/45.414/5;cabinBoy/1/35.515/68.042/5|air=Dynamite:10|terrain=15/52.5|pieces=1/SandRift",
             // L2 巨宝石金币岛：66×58 大岛，红蓝各 2 人交替布阵；地形为整块宝石台地。
             "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redCrew/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redCrew/0/28.98172/31.53579/5|air=Dynamite:10|terrain=1/6|pieces=1/gem_mapLevel",
             // L3 机械标准件示范：52×26 平甲板展示场，红蓝各 2 人对角布阵。

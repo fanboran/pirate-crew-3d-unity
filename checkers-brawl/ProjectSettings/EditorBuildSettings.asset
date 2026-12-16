@@ -65,4 +65,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartMechAnim.unity
     guid: 14fda805cc8c3214aaed4942f376f13a
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartSandRift.unity
+    guid: 2d44b5f33b17d2c4f87c7a5c2325e5f7
   m_configObjects: {}
