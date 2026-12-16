@@ -43,8 +43,14 @@ namespace CheckersBrawl.Battle.Terrain
                 return false;
 
             Vector3 dir = delta / dist;
+            // 下落末端恰好贴面时，下一步从轻微重叠处开始，PhysX 可能漏掉整个平台。
+            // 仅给向下扫掠留浮点余量，侧壁和顶面仍按原长度判定。
+            const float floorTolerance = 0.0001f;
+            float castDistance = dir.y < 0f ? dist + floorTolerance : dist;
             if (!Physics.BoxCast(p0, halfExtents, dir, out RaycastHit rh, Quaternion.identity,
-                    dist, _mask, QueryTriggerInteraction.Ignore))
+                    castDistance, _mask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (rh.distance > dist && KindOf(rh.normal) != BallisticHitKind.Floor)
                 return false;
 
             float t = Mathf.Clamp01(rh.distance / dist);
