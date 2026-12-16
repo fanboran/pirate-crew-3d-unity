@@ -225,6 +225,36 @@ namespace CheckersBrawl.Battle.Tests
                 new TriggerContext(true, false, false, vx, vy)));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BananaSixStepLoopLosesEnergyAndActuallyRests(bool onCrew)
+        {
+            var world = OnFlatGround();
+            if (onCrew)
+                world.AddObstacle(new PhysicsObstacle(7, new Vector3(3f, .5f, 3f),
+                    new Vector3(5f, 2.5f, 5f), isCrew: true));
+            float top = onCrew ? 2.5f : .5f;
+            Vector3 half = Vector3.one * .5f;
+            // 按原离散步进反解：距台面 .02778、向下 2.8 时会回到同一相位，
+            // 并非原先 .533m/s 的一步微跳。端点有实际支撑时必须自然收止。
+            Vector3 p = new Vector3(4f, top + half.y + 1f / 36f, 4f);
+            Vector3 v = Vector3.down * 2.8f;
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            for (int i = 0; i < 100; ++i)
+            {
+                bool contact = DropStep(world, ref p, ref v, half, stats, out var hit);
+                if (!contact) continue;
+                Assert.AreEqual(onCrew ? BallisticHitKind.Obstacle : BallisticHitKind.Floor, hit.Kind);
+                Assert.AreEqual(Vector3.up, hit.Normal);
+                if (v.y != 0f) continue;
+                WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
+                Assert.IsTrue(ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                    new TriggerContext(true, false, false, vx, vy)));
+                return;
+            }
+            Assert.Fail($"支撑上持续自激：位置 {p:F6}，速度 {v:F6}");
+        }
+
         static BattlePhysicsWorld OnFlatGround()
         {
             var world = new BattlePhysicsWorld();
