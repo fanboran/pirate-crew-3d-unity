@@ -244,7 +244,11 @@ namespace CheckersBrawl.Battle
                 new SceneTerrainCollision(BattleLayers.TerrainMask),
                 _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
             ApplyPhysicsConvention();
-            SpawnTeams();
+            if (!SpawnTeams())
+            {
+                RoguelikeRunApi.CancelRequest();
+                return;
+            }
             bool preview = CommandLineOptions.Has(ToolFlags.RoguelikeBattle);
             if (RoguelikeRunApi.BattleRequested || preview)
             {
@@ -469,88 +473,71 @@ namespace CheckersBrawl.Battle
             Time.fixedDeltaTime = LevelGeometry.FrameSeconds;
         }
 
-        void SpawnTeams()
+        bool SpawnTeams()
         {
-            if (crewPrefab == null && crewVisualPrefab == null)
+            // 单一外观档；未接线时回落到方块预制体。
+            CrewBase prefab = crewVisualPrefab != null ? crewVisualPrefab : crewPrefab;
+            if (prefab == null)
             {
                 global::CheckersBrawl.Core.Log.Error("[BattleController] 未配置 CrewBase 预制体，无法生成出战单位。");
-                return;
+                return false;
             }
 
             int redSlots = RoguelikeRunApi.BattleRequested && _teams[1].AiControlled
                 ? RoguelikeRunApi.Run.PieceCount : int.MaxValue;
+            var entries = new List<SpawnPlanEntry>(_plan.Entries.Count);
+            var requests = new List<CrewSpawnRules.Body>(_plan.Entries.Count);
             for (int i = 0; i < _plan.Entries.Count; i++)
             {
                 SpawnPlanEntry entry = _plan.Entries[i];
                 if (entry.TeamIndex == CrewCatalog.RedTeamIndex && redSlots-- <= 0)
                     continue;
-                Transform root = entry.TeamIndex == 0 ? team0Root : team1Root;
-                if (root == null)
-                    root = transform;
+                Transform parent = SpawnRoot(entry.TeamIndex);
+                Vector3 scale = parent.lossyScale;
+                Vector3 absoluteScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                entries.Add(entry);
+                requests.Add(new CrewSpawnRules.Body(entry.WorldPosition,
+                    Vector3.Scale(prefab.ColliderCenterOffset, scale),
+                    Vector3.Scale(prefab.WorldHalfExtents, absoluteScale)));
+            }
 
-                // 单一外观档（无职业外观分档）；未接线回落 crewPrefab（方块兜底）。
-                CrewBase prefab = crewVisualPrefab != null ? crewVisualPrefab : crewPrefab;
-                if (prefab == null)
-                    continue;
+            if (!CrewSpawnRules.TryPlan(_physicsWorld, requests, out Vector3[] positions, out int failed))
+            {
+                var entry = entries[failed];
+                global::CheckersBrawl.Core.Log.Error($"[SpawnTeams] 关卡 {LevelNumber} {entry.TypeName} t{entry.TeamIndex} "
+                    + $"出生位（{entry.WorldPosition.x:F2}, {entry.WorldPosition.z:F2}）附近没有可站的碰撞面；停止组建战斗。");
+                return false;
+            }
 
-                // 站面抬升：单位脚底要落在地表上（LevelGeometry 的 WorldPosition 只算基础地面，
-                // 站面高度在 BattleController 这一层叠加，避免改 LevelGeometry 的口径）。
-                // 枢轴高度按**当前预制体碰撞箱世界半高**算：方块兜底 0.5，Crew 视觉预制体
-                // 根缩放 y=0.5 ⇒ 半高 0.25；固定 0.5 会让 Crew 整队悬空 0.25 m。
-                Vector3 spawnPosition = entry.WorldPosition;
-                float ground = SpawnGroundWorldY(entry);
-                float pivot = UnitPivotHeightFor(prefab);
-                spawnPosition.y = ground + pivot;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                SpawnPlanEntry entry = entries[i];
+                Vector3 position = positions[i];
+                var request = requests[i];
+                float footY = position.y + request.CenterOffset.y - request.HalfExtents.y;
                 Debug.Log($"[SpawnTeams] {entry.TypeName} t{entry.TeamIndex} "
-                    + $"cell=({entry.CellX},{entry.CellY}) world=({entry.WorldPosition.x:F2},{entry.WorldPosition.z:F2}) "
-                    + $"ground={ground:F2} pivot={pivot:F2} spawnY={spawnPosition.y:F2}");
+                    + $"cell=({entry.CellX},{entry.CellY}) authored=({entry.WorldPosition.x:F2},{entry.WorldPosition.z:F2}) "
+                    + $"world=({position.x:F2},{position.z:F2}) foot={footY:F3} spawnY={position.y:F3}");
 
                 var spawnEntry = new SpawnPlanEntry(
                     entry.TeamIndex, entry.TypeName, entry.Luck, entry.CellX, entry.CellY,
-                    spawnPosition, entry.InitialWeapons);
-
-                CrewBase crew = Instantiate(prefab, spawnPosition, Quaternion.identity, root);
+                    position, entry.InitialWeapons);
+                CrewBase crew = Instantiate(prefab, position, Quaternion.identity, SpawnRoot(entry.TeamIndex));
                 crew.Initialize(_nextCrewId++, spawnEntry);
                 crew.AttachBattle(this);
                 _allCrews.Add(crew);
                 _teams[entry.TeamIndex].Add(crew);
             }
 
-            // 把本局关卡号交给氛围层（水层装饰按关规则与日志用）。
             ambientDirector?.ApplyLevel(LevelNumber);
-
             _spawned = true;
+            return true;
         }
 
-        /// <summary>
-        /// 单位枢轴离地高度 = 预制体碰撞体底面到根原点的距离（脚底贴地）。
-        /// 公式 = (碰撞体半高 − 碰撞体中心局部 Y) × 根缩放 Y：
-        /// 方块兜底 CrewBase（center 0、半高 0.5）→ 0.5；
-        /// Crew 视觉预制体（高 2.0321、center y 0.76605）→ 0.25。
-        /// 固定用 <see cref="LevelGeometry.UnitPivotHeight"/>（0.5）会让 Crew 单位悬空
-        /// 0.25 m（实拍：脚底与云面之间一条缝）。
-        /// </summary>
-        static float UnitPivotHeightFor(CrewBase prefab)
+        Transform SpawnRoot(int teamIndex)
         {
-            float scaleY = Mathf.Abs(prefab.transform.localScale.y);
-            BoxCollider box = prefab.GetComponent<BoxCollider>();
-            if (box != null)
-                return Mathf.Max(0.01f, (box.size.y * 0.5f - box.center.y) * scaleY);
-            CapsuleCollider capsule = prefab.GetComponent<CapsuleCollider>();
-            if (capsule != null)
-                return Mathf.Max(0.01f, (capsule.height * 0.5f - capsule.center.y) * scaleY);
-            return LevelGeometry.UnitPivotHeight;
-        }
-
-        /// <summary>
-        /// 出生站面的世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，调用方叠加）：
-        /// 直接在场景平台模型的碰撞代理上向下采样；没有命中时落回基础地面。
-        /// </summary>
-        float SpawnGroundWorldY(in SpawnPlanEntry entry)
-        {
-            float surface = _physicsWorld.SampleSurfaceY(
-                entry.WorldPosition.x, entry.WorldPosition.z, out _, out bool isVoid);
-            return isVoid ? LevelGeometry.GroundTopY : surface;
+            Transform root = teamIndex == 0 ? team0Root : team1Root;
+            return root != null ? root : transform;
         }
 
         /// <summary>取队伍（teamIndex 0/1）。</summary>
