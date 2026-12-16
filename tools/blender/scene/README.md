@@ -14,7 +14,8 @@
 | `crystal/` | 宝石件三套：`gem_map.py` → `GemMap.fbx`（巨宝石金币岛）；`gem_slab.py` → `GemSlab*.fbx`（宝石平台）；`assemble_crystal.py` → `CrystalIsland.fbx`（晶体岛原型）。`ref/` 是参考金锭网格与许可（MIT），供 `crystal_kit.py` 读取 | `GemMap.fbx` 经 `GemMapAssetBaker` 烘成 `gem_map` 套件；`GemSlab*.fbx` 经 `GemSlabAssetBaker`、`CrystalIsland.fbx` 经 `CrystalIslandAssetBaker` 烘成 prefab——前者供像素试点场、展示场内容与海报摄影场景（`PosterStudioSetup`）取用，后者只被海报摄影场景取用 |
 | `mechdemo/` | 机械标准件两套：`build_demo.py` → `MechDemo.fbx`；`build_anim.py` → `MechAnim.fbx`（并重写 `MechDemoRig.cs` 与姿态快照）。附自动审计 `scene_qa.py` 与连拍出图脚本，口径见其 README | 现役；`ShowcasePlayableLevelKits` 登记为 `mech_demo` / `mech_anim` 套件 |
 | `props/build_props.py` | 原有弹体模型 `Prop_StandardBomb.fbx` / `Prop_BigCoin.fbx` | 正式战斗通过 `ProjectilePrefabBuilder` 使用既有预制体 |
-| `props/build_gameplay_props.py` | `Art/Models/GameplayProps/`：武器、投掷物、余量补给、抽卡入口、构筑物件 | 独立图鉴 `GameplayPropGallery`；不会改变战斗发放 |
+| `props/build_gameplay_props.py` | `Art/Models/GameplayProps/`：武器、投掷物、余量补给、空投探索、构筑物件 | 独立图鉴 `GameplayPropGallery`；不会改变战斗发放 |
+| `props/build_live_supply_capsules.py` | 墨釉梭、三瓣导流舱、铜缘雪壳 | 正式密封补给外观，只生成独立模型、预制与资源引用；旧器件和图鉴保留 |
 | `kit_common.py` | 套件脚本公共库：Mesher 图元、材质、相机、预览 | 被 `cloudsea/`、`crystal/`、`props/` 的脚本直接 import；`mechdemo/` 自带同名库（曲面版，基类取自 `chemplant/kit_common.py`） |
 | `build_scene_kit.py` | 早期样板套件：`SceneKit/Flagship.fbx`（战垒）与 `Dock.fbx`（木栈桥） | **保留、现役关卡不消费**；海报摄影场景（`PosterStudioSetup`）取用 |
 | `style_tokens.py` | 槽位色表 `SLOTS`、导出参数、站面 manifest 校验、预算守卫 | 被上述各 kit 脚本 import，单一风格源 |
@@ -49,7 +50,7 @@ B="F:/SteamLibrary/steamapps/common/Blender/blender.exe"
 - Unity 菜单「CheckersBrawl → 道具图鉴 → 重建材质、预制体和图鉴」生成 `Art/Materials/GameplayProps/` 与 `Prefabs/CheckersBrawl/GameplayProps/` 中的 PostLine 资产及 `Scenes/Lab/GameplayPropGallery.unity`。关卡注册、原有弹体、骰子、武器清单和战后菜单均不因这个装配器改变。
 - 开新批先从战斗入口盘点已接通的模型。炸弹、金币、骰子等已有件只要实战读形达标就复用；缺项或同机位暴露问题才补做。已接入件换造型时保留玩法键、枢轴和单位，在 Unity 实际落地或挂载位置复核，不能拿图鉴摆正来代替。
 - 无头图鉴用带图形的 Unity 调 `CheckersBrawl.EditorTools.GameplayPropGallery.BuildAndCapture`；`PC3D_PROPS_OUT` 可指定本地出图目录。全图、按组原战斗像素密度图、近景是同一批预制体。先用同一战斗像素密度核轮廓和待领／触发能否分辨，再放大检查表面和接缝；两种问题不要用同一个旋钮解决。批量切换离屏尺寸时先以该目标同步相机画布，近景正确不等于更大视口的全图有效。
-- 空投落地触达后直接入库武器，不开选项或显示可捡实体。按关卡选择陶苞、折翼或冰颌，统一显示落点四角和触发脉冲；盖片在闭壳横向包络内向上揭开，空腔退场。运行时以 `Resources/GameplayProps/SupplyBeaconViewArt.asset` 引同一批纯网格预制。战斗调用 `SupplyBeaconView.Spawn(floor, levelNumber)`、接触时调 `Reveal()`，动箱由物理底心驱动，作废用 `Dismiss()`；战斗自己持有碰撞和奖励。真实物品按原顺序在领取者头顶逐个亮，重复也单独显示，不阻塞入库。 读牌位置按棋体与头部血条／顶冠的合并投影留空，牌面上抬扫过区也不得占用它；窄画布折到头侧，仍放不下才落到己方棋列下。单行名字和序号的像素盒不得小于原生字体行高，浅图像井单独保障真实库存图标的反差。
+- 空投落地触达后直接入库武器，不开选项或显示可捡实体。云端、熔炉、水墨和砂地用墨釉梭，数据和机械用三瓣导流舱，雪原用铜缘长壳。三者靠完整明暗面、实闭缝、揭壳轮廓认出，不靠符号或展示奖励。保留实际落点信号，开壳不拓展既有闭合碰撞边界；空腔向上解封后退场。工作网格由 `props/build_live_supply_capsules.py` 导出，运行时以 `Resources/GameplayProps/SupplyBeaconViewArt.asset` 引纯网格预制。战斗调用 `SupplyBeaconView.Spawn(floor, levelNumber)`、接触时调 `Reveal()`，动箱由物理底心驱动，作废用 `Dismiss()`；战斗自己持有碰撞和奖励。真实物品按原顺序在领取者头顶逐个亮，重复也单独显示，不阻塞入库。 读牌位置按棋体与头部血条／顶冠的合并投影留空，牌面上抬扫过区也不得占用它；窄画布折到头侧，仍放不下才落到己方棋列下。单行名字和序号的像素盒不得小于原生字体行高，浅图像井单独保障真实库存图标的反差。
 - 要编辑原造型，可重建本机临时区的 `gameplay-props-source.blend`；版本化来源是无头脚本与 FBX。Blender `preview_gameplay_props.py` 可做模型巡检，但不替代 Unity 的同机位像素验收。
 
 ## 坐标与导入
