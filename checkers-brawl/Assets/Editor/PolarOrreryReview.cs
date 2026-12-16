@@ -97,6 +97,8 @@ namespace CheckersBrawl.EditorTools
             EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
             var motion = Object.FindObjectOfType<PolarOrreryMotion>();
             var cam = Camera.main;
+            var glaze = PixelartShaders.Load("CheckersBrawl/PolarOrreryGlaze");
+            if (glaze == null) throw new InvalidDataException("未找到冰层着色器");
             var rig = cam.GetComponent<PixelartCameraRig>();
             Vector3 c = motion.transform.position;
             var rt = new RenderTexture(2560,1440,24);
@@ -116,6 +118,9 @@ namespace CheckersBrawl.EditorTools
                     rig.PushLightGlobals();
                     cam.Render();
                     cam.Render();
+                    // 部分变体在相机首帧才编译，错误时保留上一次可看的实拍。
+                    if (ShaderUtil.ShaderHasError(glaze))
+                        throw new InvalidDataException("冰层着色器编译失败：" + glaze.name);
                     RenderTexture.active=rt;
                     frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                     frame.Apply();
@@ -125,7 +130,7 @@ namespace CheckersBrawl.EditorTools
                 Shot("overview",new Vector3(0,6.0f,0),34,3,22.55f);
                 Shot("chart",new Vector3(0,5.3f,0),76,0,24.5f);
                 Shot("meridian",new Vector3(-20.25f,13.55f,11.25f),26,10,8.5f);
-                Shot("village",new Vector3(-22.75f,6.2f,-5),32,-7,7.5f);
+                Shot("village",new Vector3(-22.75f,7.6f,-4.6f),28,-9,9.2f);
                 Shot("arena",new Vector3(-3.5f,3.9f,-10.15f),30,7,7.5f);
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
                 Shot("rift",new Vector3(.75f,5.4f,0),37,-25,24.6f);

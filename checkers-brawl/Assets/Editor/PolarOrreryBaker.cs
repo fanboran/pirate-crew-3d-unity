@@ -131,14 +131,17 @@ namespace CheckersBrawl.EditorTools
                     break;
                 case "Snow": case "Cornice": case "Rime":
                 case "Wall": case "Deep": case "Glass": case "Keel":
-                    m = NewMaterial("CheckersBrawl/PixelGlacierIce");
+                    m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
                     bool powder = key == "Snow" || key == "Rime" || key == "Cornice";
                     bool deep = key == "Deep" || key == "Keel";
-                    m.SetFloat("_SnowBlend", powder ? .92f : deep ? 0f : .14f);
-                    m.SetColor("_SnowColor", c);
-                    m.SetColor("_BaseColor", powder ? new Color(.51f,.85f,.99f) : c);
-                    m.SetColor("_ShadeColor", deep ? Hex("173567") : Hex("275E9E"));
-                    m.SetColor("_SubsurfaceColor", deep ? Hex("25BCCA") : Hex("38EED4"));
+                    bool crystal = key == "Glass";
+                    m.SetFloat("_SnowBlend", powder ? .93f : crystal ? .32f : deep ? 0f : .16f);
+                    m.SetColor("_SnowColor", key == "Snow" ? Hex("F5FCFF") : c);
+                    m.SetColor("_SnowShadowColor", Hex("729ADC"));
+                    m.SetColor("_BaseColor", powder ? Hex("65C5F8") : c);
+                    m.SetColor("_ShadeColor", deep ? Hex("182C66") : crystal ? Hex("096AB6") : Hex("184B9C"));
+                    m.SetColor("_CrackColor", powder ? Hex("89E4F5") : Hex("BBFEFF"));
+                    m.SetColor("_SubsurfaceColor", deep ? Hex("158DD9") : Hex("4AF4F0"));
                     m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
                     break;
                 default:

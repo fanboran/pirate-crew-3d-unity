@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Polar_Snow
-  m_Shader: {fileID: 4800000, guid: 4d92348eec1396942a21144480c7888a, type: 3}
+  m_Shader: {fileID: 4800000, guid: 70a79ffd87edc4c4f93ab474f1cd2c9d, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -28,14 +28,14 @@ Material:
     - _CreaseMode: 2
     - _NoOutline: 0
     - _OutlinePriority: 64
-    - _SnowBlend: 0.92
+    - _SnowBlend: 0.93
     m_Colors:
-    - _BaseColor: {r: 0.51, g: 0.85, b: 0.99, a: 1}
-    - _CrackColor: {r: 0.76, g: 0.96, b: 1, a: 1}
+    - _BaseColor: {r: 0.39607844, g: 0.77254903, b: 0.972549, a: 1}
+    - _CrackColor: {r: 0.5372549, g: 0.89411765, b: 0.9607843, a: 1}
     - _RimLightColor: {r: 0.47999996, g: 0.96, b: 0.92, a: 0.72}
-    - _ShadeColor: {r: 0.15294118, g: 0.36862746, b: 0.61960787, a: 1}
-    - _SnowColor: {r: 0.9411765, g: 0.98039216, b: 1, a: 1}
-    - _SnowShadowColor: {r: 0.43999997, g: 0.6, b: 0.8399999, a: 1}
+    - _ShadeColor: {r: 0.09411765, g: 0.29411766, b: 0.6117647, a: 1}
+    - _SnowColor: {r: 0.9607843, g: 0.9882353, b: 1, a: 1}
+    - _SnowShadowColor: {r: 0.44705883, g: 0.6039216, b: 0.8627451, a: 1}
     - _SparkColor: {r: 1, g: 1, b: 1, a: 1}
-    - _SubsurfaceColor: {r: 0.21960784, g: 0.93333334, b: 0.83137256, a: 1}
+    - _SubsurfaceColor: {r: 0.2901961, g: 0.95686275, b: 0.9411765, a: 1}
   m_BuildTextureStacks: []
