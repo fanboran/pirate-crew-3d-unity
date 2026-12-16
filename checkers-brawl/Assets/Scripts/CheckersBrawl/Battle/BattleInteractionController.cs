@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
@@ -49,6 +50,28 @@ namespace CheckersBrawl.Battle
         // 路由表 OperationModuleRegistry 现役空，全部武器仍走标准投掷）
         bool _opIsWeapon;
         WeaponId _opWeapon;
+        readonly List<WeaponInstanceState> _sets = new List<WeaponInstanceState>();
+        internal IReadOnlyList<WeaponInstanceState> DiceSets => _sets;
+        internal WeaponInstanceState CurrentSet { get; private set; }
+
+        void RefreshSets()
+        {
+            battle.CollectDiceSets(_selected, _sets);
+            if (CurrentSet != null && _sets.Contains(CurrentSet)) return;
+            CurrentSet = _sets.Find(set => set.CanPair) ?? (_sets.Count == 0 ? null : _sets[0]);
+        }
+
+        internal bool SwitchDiceSet(int instanceId)
+        {
+            if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive || _die != null)
+                return false;
+            var next = _sets.Find(set => set.InstanceId == instanceId);
+            if (next == null || next.AmmoRemaining <= 0) return false;
+            CurrentSet = next;
+            EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(_selected.CrewId, true));
+            return true;
+        }
+
         DieChoice _die;
         internal DieChoice SelectedDie => _die;
 
@@ -65,7 +88,7 @@ namespace CheckersBrawl.Battle
             }
             else
             {
-                if (!battle.TrySelectDie(_selected, kind, out _die)) return false;
+                if (CurrentSet == null || !battle.TrySelectDie(_selected, kind, CurrentSet.InstanceId, out _die)) return false;
                 if (_die.NeedsPartner)
                 {
                     EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(_selected.CrewId, true));
@@ -330,6 +353,7 @@ namespace CheckersBrawl.Battle
 
             ClearDie();
             _selected = picked;
+            RefreshSets();
             _state = InteractionRules.Advance(
                 _state, wasSelected ? InteractionTrigger.SwitchUnit : InteractionTrigger.SelectUnit);
 
@@ -952,6 +976,8 @@ namespace CheckersBrawl.Battle
                     new SelectionChangedPayload(_selected.CrewId, false));
             _selected = null;
             _state = InteractionState.FreeCamera;
+            CurrentSet = null;
+            _sets.Clear();
             SetHoverTarget(null);
             if (trajectory != null)
                 trajectory.Hide();

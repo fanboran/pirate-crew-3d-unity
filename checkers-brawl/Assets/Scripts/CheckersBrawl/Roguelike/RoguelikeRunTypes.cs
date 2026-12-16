@@ -137,10 +137,14 @@ namespace CheckersBrawl.Roguelike
     {
         readonly List<string> _unlockedBranches = new List<string>(2);
 
-        internal WeaponInstanceState(int instanceId, RoguelikeWeaponId weaponId, int ownerPieceId)
+        /// <summary>本局领取顺序。已耗尽的骰组编号不复用。</summary>
+        public int DiceSetNumber { get; }
+
+        internal WeaponInstanceState(int instanceId, RoguelikeWeaponId weaponId, int ownerPieceId, int setNumber)
         {
             InstanceId = instanceId;
             WeaponId = weaponId;
+            DiceSetNumber = setNumber;
             OwnerPieceId = ownerPieceId;
             if (weaponId == RoguelikeWeaponId.GamblerDice)
             {

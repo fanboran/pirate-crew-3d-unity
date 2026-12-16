@@ -111,8 +111,16 @@ namespace CheckersBrawl.Battle
         public static Sprite DieIcon(DieKind kind, int frame = 0) =>
             Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7) : null;
 
-        public static int DiceCount(DieKind kind) =>
-            Exists(_battle) && Exists(_interaction) ? _battle.DiceCount(_interaction.SelectedCharacter, kind) : 0;
+        public static IReadOnlyList<WeaponInstanceState> DiceSets =>
+            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.DiceSets : Array.Empty<WeaponInstanceState>();
+
+        public static WeaponInstanceState CurrentDiceSet =>
+            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.CurrentSet : null;
+
+        public static int DiceCount(DieKind kind) => CurrentDiceSet?.DiceCount(kind) ?? 0;
+
+        public static bool SwitchDiceSet(int instanceId) =>
+            Exists(_interaction) && _interaction.SwitchDiceSet(instanceId);
 
         public static int PartnerCount(DieChoice first, DieKind kind) =>
             Exists(_battle) ? _battle.PartnerCount(first, kind) : 0;

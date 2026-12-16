@@ -547,17 +547,17 @@ namespace CheckersBrawl.UI
             if (!fresh && run.WorkshopPending)
             {
                 if (listTitleText != null) listTitleText.text = "整备工坊";
-                int setNumber = 0;
+                bool hasDice = false;
                 foreach (var bag in run.Weapons)
                 {
                     if (bag.WeaponId != RoguelikeWeaponId.GamblerDice) continue;
-                    setNumber++;
+                    hasDice = true;
                     if (bag.HasBranch(RoguelikeCatalog.DoubleRollBranch)) continue;
                     int id = bag.InstanceId;
-                    AddRow(index++, $"双骰连掷    骰组 {setNumber}（余 {bag.AmmoRemaining} 颗）",
+                    AddRow(index++, $"双骰连掷    骰组 {bag.DiceSetNumber}（余 {bag.AmmoRemaining} 颗）",
                         button => Choose(button, RoguelikeRunApi.TryWorkshopDoubleRoll(id)), "DoubleRoll" + id);
                 }
-                string refill = setNumber > 0 ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
+                string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
                 AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
                     button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()));
                 return;

@@ -109,7 +109,21 @@ namespace CheckersBrawl.Roguelike
                 && binding[slot] == _run.Pieces[slot].Id;
         }
 
-        static int AvailableDice(IReadOnlyList<int> binding, int slot, DieKind kind, out WeaponInstanceState preferred)
+        static bool AccessibleSet(WeaponInstanceState bag, int pieceId) =>
+            bag.WeaponId == RoguelikeWeaponId.GamblerDice && (bag.OwnerPieceId == 0 || bag.OwnerPieceId == pieceId);
+
+        public static void CollectDiceSets(IReadOnlyList<int> binding, int slot, List<WeaponInstanceState> sets)
+        {
+            sets.Clear();
+            if (!IsBoundSlot(binding, slot)) return;
+            for (int i = 0; i < _run.Weapons.Count; i++)
+            {
+                var bag = _run.Weapons[i];
+                if (AccessibleSet(bag, binding[slot])) sets.Add(bag);
+            }
+        }
+
+        static int AvailableDice(IReadOnlyList<int> binding, int slot, DieKind kind, out WeaponInstanceState preferred, int instanceId = 0)
         {
             preferred = null;
             if (!IsBoundSlot(binding, slot)) return 0;
@@ -117,7 +131,8 @@ namespace CheckersBrawl.Roguelike
             for (int i = 0; i < _run.Weapons.Count; i++)
             {
                 var bag = _run.Weapons[i];
-                if (bag.OwnerPieceId != 0 && bag.OwnerPieceId != binding[slot]) continue;
+                if (instanceId != 0 && bag.InstanceId != instanceId) continue;
+                if (!AccessibleSet(bag, binding[slot])) continue;
                 int count = bag.DiceCount(kind);
                 if (count == 0) continue;
                 if (preferred == null || (!preferred.CanPair && bag.CanPair)) preferred = bag;
@@ -129,11 +144,11 @@ namespace CheckersBrawl.Roguelike
         public static int DiceCount(IReadOnlyList<int> binding, int slot, DieKind kind)
             => AvailableDice(binding, slot, kind, out _);
 
-        /// <summary>优先选择能连掷的骰组，同级按获得顺序选取。换选使旧凭据作废。</summary>
-        public static bool TrySelectDie(IReadOnlyList<int> binding, int slot, DieKind kind, out DieChoice choice)
+        /// <summary>指定的骰组必须持有该骰。未指定时优先连掷，同级按获得顺序选取。</summary>
+        public static bool TrySelectDie(IReadOnlyList<int> binding, int slot, DieKind kind, out DieChoice choice, int instanceId = 0)
         {
             choice = null;
-            if (AvailableDice(binding, slot, kind, out var bag) == 0) return false;
+            if (AvailableDice(binding, slot, kind, out var bag, instanceId) == 0) return false;
             choice = new DieChoice(bag.InstanceId, slot, kind, bag.CanPair);
             _choice = choice;
             return true;

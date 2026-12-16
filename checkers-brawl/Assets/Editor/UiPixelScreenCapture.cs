@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using CheckersBrawl.Core;
 using CheckersBrawl.Battle.Levels;
+using BattleApi = CheckersBrawl.Battle.BattleApi;
 using CheckersBrawl.Data.Levels;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.EditorTools.BuildSystem;
@@ -159,6 +160,31 @@ namespace CheckersBrawl.EditorTools
             {
                 if (elapsed < 30) return false;
                 ScreenCapture.CaptureScreenshot(path);
+                SessionState.SetInt(DiceStage, paired ? 13 : 6);
+            }
+            else if (stage == 13)
+            {
+                if (elapsed < 5) return false;
+                var sets = BattleApi.DiceSets;
+                if (sets.Count != 2 || !BattleApi.SwitchDiceSet(sets[1].InstanceId)
+                    || BattleApi.DiceCount(DieKind.D4) != 0 || BattleApi.SelectDie(DieKind.D4))
+                    throw new InvalidOperationException("指定骰组缺少的骰子不能从另一套补扣");
+                SessionState.SetInt(DiceStage, 14);
+            }
+            else if (stage == 14)
+            {
+                if (elapsed < 12) return false;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "single.png"));
+                SessionState.SetInt(DiceStage, 15);
+            }
+            else if (stage == 15)
+            {
+                if (elapsed < 5) return false;
+                if (!BattleApi.SelectDie(DieKind.D6) || BattleApi.SelectedDie.NeedsPartner)
+                    throw new InvalidOperationException("普通骰组错误进入连掷");
+                UnityEngine.Object.FindObjectOfType<CheckersBrawl.Battle.BattleInteractionController>().CancelOperation();
+                if (BattleApi.CurrentDiceSet.AmmoRemaining != 5 || !BattleApi.SwitchDiceSet(BattleApi.DiceSets[0].InstanceId))
+                    throw new InvalidOperationException("取消单掷或切套失败");
                 SessionState.SetInt(DiceStage, 6);
             }
             else if (stage == 6)
@@ -168,7 +194,7 @@ namespace CheckersBrawl.EditorTools
                 if (!CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D4)) throw new InvalidOperationException("未能选中 D4");
                 if (paired)
                 {
-                    if (!CheckersBrawl.Battle.BattleApi.CancelPair() || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D6))
+                    if (BattleApi.SwitchDiceSet(BattleApi.DiceSets[1].InstanceId) || !BattleApi.CancelPair() || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D6))
                         throw new InvalidOperationException("双骰重选失败");
                 }
                 else input.CancelOperation();

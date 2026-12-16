@@ -112,14 +112,14 @@ namespace CheckersBrawl.Battle
             return art;
         }
 
-        internal int DiceCount(CrewBase unit, DieKind kind) =>
-            IsPlayerRunBattle && unit != null ? RoguelikeRunApi.DiceCount(_runBinding, _runTeam.IndexOf(unit), kind) : 0;
+        internal void CollectDiceSets(CrewBase unit, List<WeaponInstanceState> sets) =>
+            RoguelikeRunApi.CollectDiceSets(_runBinding, IsPlayerRunBattle && unit != null ? _runTeam.IndexOf(unit) : -1, sets);
 
-        internal bool TrySelectDie(CrewBase unit, DieKind kind, out DieChoice choice)
+        internal bool TrySelectDie(CrewBase unit, DieKind kind, int instanceId, out DieChoice choice)
         {
             choice = null;
             return IsPlayerRunBattle && unit != null
-                && RoguelikeRunApi.TrySelectDie(_runBinding, _runTeam.IndexOf(unit), kind, out choice);
+                && RoguelikeRunApi.TrySelectDie(_runBinding, _runTeam.IndexOf(unit), kind, out choice, instanceId);
         }
 
         internal int PartnerCount(DieChoice first, DieKind kind) =>

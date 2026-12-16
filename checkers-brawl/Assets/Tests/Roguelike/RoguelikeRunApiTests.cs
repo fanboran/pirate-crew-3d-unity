@@ -22,6 +22,54 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void DiceSets_ExplicitSingleDoesNotSpendUpgradedCopies()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int normal);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int upgraded);
+            Assert.IsTrue(run.TryUnlockBranch(upgraded, RoguelikeCatalog.DoubleRollBranch));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D6, out var choice, normal));
+            Assert.IsFalse(choice.NeedsPartner);
+            Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(binding, choice, out var result));
+            Assert.IsFalse(result.Second.HasValue);
+            Assert.IsFalse(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D6, out _, normal));
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D6, out var pair, upgraded));
+            Assert.IsTrue(pair.NeedsPartner);
+            Assert.AreEqual(upgraded, pair.InstanceId);
+            Assert.IsTrue(run.TryGetWeapon(upgraded, out var bag));
+            Assert.AreEqual(7, bag.AmmoRemaining);
+        }
+
+        [Test]
+        public void DiceSets_KeepNumbersAfterRemoval_AndFilterByOwnerAndBattle()
+        {
+            var run = RoguelikeRunApi.StartNewRun();
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int first);
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int personal, run.Pieces[1].Id);
+            for (int i = 0; i < 7; i++) Assert.IsTrue(run.TryFireWeapon(first, 2));
+            run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int shared);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            var sets = new System.Collections.Generic.List<WeaponInstanceState>();
+            RoguelikeRunApi.CollectDiceSets(binding, 1, sets);
+            Assert.AreEqual(2, sets.Count);
+            Assert.AreEqual(2, sets[0].DiceSetNumber);
+            Assert.AreEqual(personal, sets[0].InstanceId);
+            Assert.AreEqual(3, sets[1].DiceSetNumber);
+            RoguelikeRunApi.CollectDiceSets(binding, 2, sets);
+            Assert.AreEqual(1, sets.Count);
+            Assert.AreEqual(shared, sets[0].InstanceId);
+            Assert.IsFalse(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D4, out _, personal));
+            Assert.IsFalse(RoguelikeRunApi.TrySelectDie(binding, 2, DieKind.D4, out _, first));
+            RoguelikeRunApi.AbortBattle(binding);
+            RoguelikeRunApi.CollectDiceSets(binding, 1, sets);
+            Assert.IsEmpty(sets);
+            Assert.IsFalse(RoguelikeRunApi.TrySelectDie(binding, 1, DieKind.D4, out _, shared));
+        }
+
+        [Test]
         public void TryWorkshopDoubleRoll_RequiresWorkshop_RejectsInvalidId_AndConsumesOnce()
         {
             var run = RoguelikeRunApi.StartNewRun(7);

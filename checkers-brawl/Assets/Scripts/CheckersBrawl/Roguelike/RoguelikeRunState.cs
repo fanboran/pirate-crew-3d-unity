@@ -30,6 +30,7 @@ namespace CheckersBrawl.Roguelike
         int _nextPieceId = 1;
         int _nextFrameInstanceId = 1;
         int _nextWeaponInstanceId = 1;
+        int _nextDiceSetNumber = 1;
         int _lootRerollsUsedThisSettlement;
 
         /// <summary>创建默认开局状态（4 名棋子、10 点复活额度、樱桃炸弹与初始覆盖框）。</summary>
@@ -589,7 +590,8 @@ namespace CheckersBrawl.Roguelike
             if (ownerPieceId != 0 && !TryGetPiece(ownerPieceId, out _))
                 return false;
 
-            var weapon = new WeaponInstanceState(_nextWeaponInstanceId++, weaponId, ownerPieceId);
+            int setNumber = weaponId == RoguelikeWeaponId.GamblerDice ? _nextDiceSetNumber++ : 0;
+            var weapon = new WeaponInstanceState(_nextWeaponInstanceId++, weaponId, ownerPieceId, setNumber);
             _weapons.Add(weapon);
             instanceId = weapon.InstanceId;
             return true;
