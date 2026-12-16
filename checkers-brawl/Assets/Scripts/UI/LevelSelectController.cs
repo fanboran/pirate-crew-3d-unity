@@ -601,12 +601,6 @@ namespace CheckersBrawl.UI
                 // 只有当额度可能不够时才打断常规整备信息。选择王冠仍沿用上方原提示。
                 if (!fresh && run.ReviveQuota < run.PieceCount && !run.HasPendingLoot && !run.WorkshopPending)
                 {
-                    // 窄屏的底注只有 12 格高，使用原生 8 像素字而非缩放 10 像素图集。
-                    if (!_wide)
-                    {
-                        fixedArenaHintText.font = UiKit.ResolvePixelFont(UiSkin.Font.Tiny, fixedArenaHintText.font);
-                        fixedArenaHintText.fontSize = UiSkin.Font.Tiny;
-                    }
                     fixedArenaHintText.text = run.ReviveQuota == 0
                         ? "额度 0   无急救时阵亡将永久减员"
                         : $"额度 {run.ReviveQuota}   急救优先，从左到右复活，超额永久减员";

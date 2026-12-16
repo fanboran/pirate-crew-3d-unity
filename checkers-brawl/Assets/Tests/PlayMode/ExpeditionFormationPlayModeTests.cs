@@ -71,6 +71,7 @@ namespace CheckersBrawl.Tests
             var hint = NamedText("ChapterNameText");
             StringAssert.Contains("岗位道具随席位换", hint.text);
             AssertFits(hint);
+            AssertFits(NamedText("FixedArenaHint"));
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun, "浏览和查看岗位不应私自开启冒险");
 
             var first = Piece(1);
@@ -110,6 +111,8 @@ namespace CheckersBrawl.Tests
             Click(Find("HotSeatEntry", "同机双人入口"));
             yield return null;
             Assert.IsTrue(HotSeatSession.Active);
+            AssertFits(NamedText("ChapterNameText"));
+            AssertFits(NamedText("FixedArenaHint"));
             Assert.IsNull(GameObject.Find("FormationSeatPreview"), "切到同机页后不应残留冒险岗位浮层");
             Assert.IsNull(GameObject.Find("Piece1"));
             Assert.AreSame(run, RoguelikeRunApi.Run, "同机页不应覆盖正在整备的冒险");
@@ -151,6 +154,7 @@ namespace CheckersBrawl.Tests
             var hint = NamedText("ChapterNameText");
             StringAssert.Contains("有可升骰组才进化，否则选战利品", hint.text);
             AssertFits(hint);
+            AssertFits(NamedText("FixedArenaHint"));
             Assert.IsNull(GameObject.Find("FormationSeatPreview"));
             yield return DemoCapture.Observe("46-formation-route-condition");
             Click(row);

@@ -111,8 +111,9 @@ namespace CheckersBrawl.UI
                 }
                 _actions.sizeDelta = new Vector2(_actions.sizeDelta.x, UiSkin.Px.Button);
                 titleText.rectTransform.sizeDelta = new Vector2(300f, 15f);
-                fixedArenaHintText.rectTransform.sizeDelta = statusText.rectTransform.sizeDelta = new Vector2(334, 12);
-                chapterNameText.rectTransform.sizeDelta = new Vector2(334f, 15f);
+                fixedArenaHintText.rectTransform.sizeDelta = statusText.rectTransform.sizeDelta =
+                    new Vector2(334, ScreenStacks.LevelSelectFooterHintHeight);
+                chapterNameText.rectTransform.sizeDelta = new Vector2(334, ScreenStacks.LevelSelectChapterHintHeight);
                 if (_layout != null) _layout.SetListRows(_actualRows);
                 return;
             }
@@ -130,13 +131,13 @@ namespace CheckersBrawl.UI
             Box(titleText.rectTransform, x, y + 6, left, 22);
             Box(_squadBackground, x, y + 31, left, tall ? 84 : 73);
             Box(headerText.rectTransform, x, y + (tall ? 39 : 33), left, 50);
-            Box(chapterNameText.rectTransform, x, y + (tall ? 93 : 85), left, 15);
+            Box(chapterNameText.rectTransform, x, y + (tall ? 93 : 84), left, ScreenStacks.LevelSelectChapterHintHeight);
             float listY = y + (tall ? 126 : 111);
             Box(_manifest, x, listY, left, Mathf.Min(footer - listY - 9,
                 38f + Mathf.Max(3, _actualRows) * (CurrentRowHeight + 1)));
             Box(_actions, x, footer + 7, left, 24);
-            Box(fixedArenaHintText.rectTransform, cut, footer + 4, right, 14);
-            Box(statusText.rectTransform, cut, footer + 18, right, 16);
+            Box(fixedArenaHintText.rectTransform, cut, footer + 3, right, ScreenStacks.LevelSelectFooterHintHeight);
+            Box(statusText.rectTransform, cut, footer + 19, right, ScreenStacks.LevelSelectFooterHintHeight);
             Box(_mode.rectTransform, cut + 2, y + 6, right, 22);
 
             float insetTop = y + 31, insetH = footer - insetTop - 9;
