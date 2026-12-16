@@ -5,7 +5,26 @@ using UnityEngine;
 
 namespace CheckersBrawl.Battle
 {
-    public enum BattleAiActionKind { Shoot, Jump }
+    public enum BattleAiActionKind { Shoot, Jump, FieldWeapon }
+
+    /// <summary>由真实武器装配路径在当前棋位求得，不是投掷物也不是未来落点预言。</summary>
+    public readonly struct BattleAiFieldOption
+    {
+        public readonly int CrewId;
+        public readonly WeaponId Weapon;
+        public readonly Vector3 Aim;
+        public readonly float Score;
+
+        public BattleAiFieldOption(int crewId, WeaponId weapon, Vector3 aim, float score)
+        {
+            CrewId = crewId;
+            Weapon = weapon;
+            Aim = aim;
+            Score = score;
+        }
+
+        public static bool IsSupported(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave;
+    }
 
     /// <summary>供 AI 只读规划，不持有场景单位或改变库存。</summary>
     public readonly struct BattleAiActor
@@ -34,11 +53,11 @@ namespace CheckersBrawl.Battle
         public readonly BattleAiActionKind Kind;
         public readonly int CrewId;
         public readonly WeaponId Weapon;
-        public readonly Vector3 Velocity, LandingCenter;
+        public readonly Vector3 Velocity, LandingCenter, FieldAim;
         public readonly int TargetIndex;
 
         internal BattleAiPlan(BattleAiActionKind kind, int id, WeaponId weapon, Vector3 velocity, Vector3 landingCenter,
-            int targetIndex = -1)
+            int targetIndex = -1, Vector3 fieldAim = default)
         {
             Kind = kind;
             CrewId = id;
@@ -46,6 +65,7 @@ namespace CheckersBrawl.Battle
             Velocity = velocity;
             LandingCenter = landingCenter;
             TargetIndex = targetIndex;
+            FieldAim = fieldAim;
         }
 
         public static BattleAiPlan Reposition(int crewId, Vector3 velocity, Vector3 landingCenter)
@@ -157,12 +177,20 @@ namespace CheckersBrawl.Battle
         {
             _targetInfo = null;
             _objective = default;
-            return TryPlanCore(actors, enemies, world, lockedCrewId, allowReposition, null, out plan);
+            return TryPlanCore(actors, enemies, world, lockedCrewId, allowReposition, null, null, out plan);
         }
 
         public bool TryPlan(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<BattleAiTarget> enemies,
             BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, in BattleAiObjective objective,
             BattleAiPlan? reachableSupply, out BattleAiPlan plan)
+        {
+            return TryPlan(actors, enemies, world, lockedCrewId, allowReposition, objective,
+                reachableSupply, null, out plan);
+        }
+
+        public bool TryPlan(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<BattleAiTarget> enemies,
+            BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, in BattleAiObjective objective,
+            BattleAiPlan? reachableSupply, IReadOnlyList<BattleAiFieldOption> fieldOptions, out BattleAiPlan plan)
         {
             _targetInfo = enemies;
             _objective = objective;
@@ -175,12 +203,12 @@ namespace CheckersBrawl.Battle
                     _weights.Add(BattleAiCombatPreference.TargetWeight(enemies[i], objective));
                 }
             return TryPlanCore(actors, _visibleEnemyPivots, world, lockedCrewId,
-                allowReposition, reachableSupply, out plan);
+                allowReposition, reachableSupply, fieldOptions, out plan);
         }
 
         bool TryPlanCore(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
             BattlePhysicsWorld world, int? lockedCrewId, bool allowReposition, BattleAiPlan? reachableSupply,
-            out BattleAiPlan plan)
+            IReadOnlyList<BattleAiFieldOption> fieldOptions, out BattleAiPlan plan)
         {
             plan = default;
             LastSpeculativeTrajectoryCount = LastSpeculativePhysicsSteps = LastRepositionProbes = 0;
@@ -194,7 +222,7 @@ namespace CheckersBrawl.Battle
             for (int i = 0; i < actors.Count; i++)
             {
                 BattleAiActor a = actors[i];
-                if (!Eligible(a, lockedCrewId)) continue;
+                if (!Eligible(a, lockedCrewId, fieldOptions)) continue;
                 LookUpAllies(actors, a.CrewId);
                 int directBudget = int.MaxValue, directSteps = int.MaxValue;
                 Shot shot = BestShot(a, a.Pivot, enemies, world, ref directBudget, ref directSteps);
@@ -202,12 +230,33 @@ namespace CheckersBrawl.Battle
                     ? new BattleAiTacticalTerrain.Exposure(0f, -1)
                     : BattleAiTacticalTerrain.At(world, a.Center, a.HalfExtents, enemies);
                 _situations.Add(new ActorSituation(a, danger, shot));
-                if (!shot.CanFire) continue;
-                float value = CombatValue(shot, danger, a);
-                if (hasDirect && value <= bestValue) continue;
-                hasDirect = true;
-                bestValue = value;
-                plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, shot.Weapon, shot.Velocity, default, shot.Target);
+                if (shot.CanFire)
+                {
+                    float value = CombatValue(shot, danger, a);
+                    if (!hasDirect || value > bestValue)
+                    {
+                        hasDirect = true;
+                        bestValue = value;
+                        plan = new BattleAiPlan(BattleAiActionKind.Shoot, a.CrewId, shot.Weapon,
+                            shot.Velocity, default, shot.Target);
+                    }
+                }
+                if (fieldOptions == null) continue;
+                for (int j = 0; j < fieldOptions.Count; j++)
+                {
+                    var field = fieldOptions[j];
+                    if (!AvailableField(a, field)) continue;
+                    int stock = a.Inventory.CountUses(field.Weapon);
+                    float cost = stock == int.MaxValue ? 0f : stock <= 1 ? 9f : 5f;
+                    // Estimated activity on current positions isn't a guaranteed hit or future displacement.
+                    float value = field.Score * .78f - cost - ExpectedLossAtEdge * danger.Value *
+                        BattleAiCombatPreference.RiskWeight(a, _objective);
+                    if (value <= 0f || (hasDirect && value <= bestValue + MoveAdvantage)) continue;
+                    hasDirect = true;
+                    bestValue = value;
+                    plan = new BattleAiPlan(BattleAiActionKind.FieldWeapon, a.CrewId, field.Weapon,
+                        default, default, fieldAim: field.Aim);
+                }
             }
 
             if (!allowReposition || world.TerrainCollision == null)
@@ -360,13 +409,22 @@ namespace CheckersBrawl.Battle
             return false;
         }
 
-        static bool Eligible(in BattleAiActor actor, int? lockedCrewId)
+        static bool AvailableField(in BattleAiActor actor, in BattleAiFieldOption field) =>
+            field.CrewId == actor.CrewId && field.Score > 0f &&
+            !float.IsInfinity(field.Score) && BattleAiFieldOption.IsSupported(field.Weapon) &&
+            actor.Inventory.Contains(field.Weapon);
+
+        static bool Eligible(in BattleAiActor actor, int? lockedCrewId,
+            IReadOnlyList<BattleAiFieldOption> fieldOptions)
         {
             if (!actor.CanShoot || actor.Inventory == null || (lockedCrewId.HasValue && actor.CrewId != lockedCrewId.Value))
                 return false;
             for (int i = 0; i < actor.Inventory.Count; i++)
                 if (actor.Inventory.TryGetWeaponAt(i, out var id) && BattleAiRules.CanPlanThrow(id))
                     return true;
+            if (fieldOptions != null)
+                for (int i = 0; i < fieldOptions.Count; i++)
+                    if (AvailableField(actor, fieldOptions[i])) return true;
             return false;
         }
 
