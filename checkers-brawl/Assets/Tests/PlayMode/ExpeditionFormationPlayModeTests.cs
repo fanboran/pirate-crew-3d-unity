@@ -264,6 +264,8 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(1, run.Pieces[1].Id);
             Click(BoundControl(Object.FindObjectOfType<LevelSelectController>(), "backButton"));
             yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            // 场景名在淡入中段已经切换；不能让下一个用例重载 Bootstrapper 时撞进同一次过渡。
+            yield return SceneFlowTests.WaitForTransitionEnd();
         }
 
         static GameObject BoundControl(Component controller, string field)
