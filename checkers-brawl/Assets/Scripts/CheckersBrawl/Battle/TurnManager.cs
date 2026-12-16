@@ -53,6 +53,11 @@ namespace CheckersBrawl.Battle
         readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
         readonly List<BattleAiFieldOption> _aiFields = new List<BattleAiFieldOption>(8);
         bool _aiRepositioned;
+        // Hold an already validated move briefly so the camera can establish the actual actor.
+        // This is not a new opportunity to plan, change inventory, or consume an action.
+        const int PrepareSteps = 10;
+        BattleAiPlan? _preparing;
+        int _prepareRemaining;
         readonly List<Vector3> _coinTargets = new List<Vector3>(8);
         readonly List<Vector3> _coinAllies = new List<Vector3>(8);
 
@@ -106,7 +111,31 @@ namespace CheckersBrawl.Battle
             // 1) 有任何"活动"（角色在动/瞄准中）→ 清零，不推进。
             if (battle.IsAnythingActive())
             {
+                // A platform, ongoing effect or pickup moved the board. Do not fire a stale plan.
+                _preparing = null;
                 _inactivityFrames = 0;
+                return;
+            }
+
+            if (_preparing.HasValue)
+            {
+                var plan = _preparing.Value;
+                var actor = _currentTeam.SelectedCharacter;
+                if (!_currentTeam.AiControlled || !autoResolveAiTurns || _currentTeam.IsTurnComplete ||
+                    actor == null || !actor.Alive || actor.CrewId != plan.CrewId)
+                {
+                    _preparing = null;
+                    _inactivityFrames = 0;
+                    return;
+                }
+                if (--_prepareRemaining > 0) return;
+                _preparing = null;
+                _inactivityFrames = 0;
+                if (!ExecutePreparedAction(actor, plan))
+                {
+                    actor.MarkEndGo();
+                    EndTeamTurn();
+                }
                 return;
             }
 
@@ -206,42 +235,50 @@ namespace CheckersBrawl.Battle
                 if (crew == null || !crew.Alive || crew.CrewId != plan.CrewId) continue;
                 if (!battle.SelectCharacter(crew)) return false;
 
-                // The real field action owns its inventory payment, action marker and broadcast.
-                if (plan.Kind == BattleAiActionKind.FieldWeapon)
-                    return plan.Weapon == WeaponId.Seagull ? battle.TryStartGullDelivery(crew, plan.FieldAim)
-                        : battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
-
-                BattleActionKind action;
-                if (plan.Kind == BattleAiActionKind.Jump)
-                {
-                    if (!crew.IsGrounded || !crew.CurrentAction.CanThrow) return false;
-                    Vector3 departure = crew.PhysicsCenter;
-                    crew.ApplyLaunchVelocity(plan.Velocity);
-                    crew.MarkThrowSelf();
-                    if (plan.IsDetour) _ai.RecordExecutedDetour(crew.CrewId, departure);
-                    _aiRepositioned = true;
-                    action = BattleActionKind.ThrowSelf;
-                }
-                else
-                {
-                    if (!crew.CurrentAction.CanShoot || !crew.Inventory.EquipFirst(plan.Weapon))
-                        return false;
-                    Vector3 origin = StandardThrowRules.ThrowOrigin(crew.transform.position);
-                    if (plan.Weapon == WeaponId.PiecesOfEight)
-                    {
-                        if (!battle.TryThrowCoin(crew, origin, plan.Velocity)) return false;
-                    }
-                    else if (!crew.MarkUseWeapon(out WeaponId used) ||
-                        battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
-                        return false;
-                    action = BattleActionKind.UseWeapon;
-                }
-
-                battle.NotifyActionSelected(crew, action);
-                EventBus.Publish(BattleEvents.ShotReleased, plan.Velocity.magnitude);
+                _preparing = plan;
+                _prepareRemaining = PrepareSteps;
+                EventBus.Publish(BattleEvents.AiActionPreparing, crew.CrewId);
                 return true;
             }
             return false;
+        }
+
+        bool ExecutePreparedAction(CrewBase crew, BattleAiPlan plan)
+        {
+            // The real field action owns its inventory payment, action marker and broadcast.
+            if (plan.Kind == BattleAiActionKind.FieldWeapon)
+                return plan.Weapon == WeaponId.Seagull ? battle.TryStartGullDelivery(crew, plan.FieldAim)
+                    : battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
+
+            BattleActionKind action;
+            if (plan.Kind == BattleAiActionKind.Jump)
+            {
+                if (!crew.IsGrounded || !crew.CurrentAction.CanThrow) return false;
+                Vector3 departure = crew.PhysicsCenter;
+                crew.ApplyLaunchVelocity(plan.Velocity);
+                crew.MarkThrowSelf();
+                if (plan.IsDetour) _ai.RecordExecutedDetour(crew.CrewId, departure);
+                _aiRepositioned = true;
+                action = BattleActionKind.ThrowSelf;
+            }
+            else
+            {
+                if (!crew.CurrentAction.CanShoot || !crew.Inventory.EquipFirst(plan.Weapon))
+                    return false;
+                Vector3 origin = StandardThrowRules.ThrowOrigin(crew.transform.position);
+                if (plan.Weapon == WeaponId.PiecesOfEight)
+                {
+                    if (!battle.TryThrowCoin(crew, origin, plan.Velocity)) return false;
+                }
+                else if (!crew.MarkUseWeapon(out WeaponId used) ||
+                    battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
+                    return false;
+                action = BattleActionKind.UseWeapon;
+            }
+
+            battle.NotifyActionSelected(crew, action);
+            EventBus.Publish(BattleEvents.ShotReleased, plan.Velocity.magnitude);
+            return true;
         }
 
         bool TryContinueAiCoins(CrewBase owner)
@@ -295,6 +332,7 @@ namespace CheckersBrawl.Battle
             if (_currentTeam == null)
                 return;
 
+            _preparing = null;
             int endedNumber = _currentTeam.Number;
             _currentTeam.FinishTurn();
 
