@@ -199,10 +199,7 @@ namespace CheckersBrawl.UI
                 r.Glint.gameObject.SetActive(false);
                 r.Face.gameObject.SetActive(true);
                 UiKit.SetAnchored(r.IconDock, Vector2.one * .5f, new Vector2(25, 25), SupplyPlateIcon);
-                string asset = item.Id == WeaponId.Dynamite ? "UI/wpn_dynamite" :
-                    item.Id == WeaponId.Banana ? "UI/wpn_banana" : null;
-                var sprite = asset != null ? Resources.Load<Sprite>(asset) : null;
-                r.Icon.sprite = sprite != null ? sprite : PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
+                r.Icon.sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
                 r.Icon.enabled = r.Icon.sprite != null;
                 r.Name.text = UiTextRules.WeaponName(item.Id);
                 r.Order.text = (item.Total > 1 ? item.Number + "/" + item.Total : "拾获") +
