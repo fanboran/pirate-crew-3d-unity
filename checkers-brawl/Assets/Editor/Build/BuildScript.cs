@@ -70,7 +70,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         ///   -logFile - -buildFlavor release -buildCommit %GIT_SHA%
         /// </code>
         /// </summary>
-        public static void BuildFromCommandLineArgs()
+        public static void BuildFromCommandLineArgs() => RunCli(false);
+
+        /// <summary>仅隐窗 QA 专包。正常发布的 CLI 和菜单均没有启用测试符号的参数。</summary>
+        public static void BuildWindows64AdventureQaFromCommandLineArgs() => RunCli(true);
+
+        static void RunCli(bool adventureQa)
         {
             List<string> problems;
             BuildConfig config = BuildConfig.FromCommandLine(out problems);
@@ -83,7 +88,18 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 return;
             }
 
-            Terminate(Execute(config, "命令行"));
+            if (adventureQa)
+            {
+                if (!Application.isBatchMode || !AdventureQaOutputAllowed(config))
+                {
+                    Debug.LogError("[Build] 冒险 QA 只接受 batch、Release Demo Mono、clean、无 ZIP；" +
+                        "全新 temp/internal-qa/<编号>/win64 与同级 build-report.json。");
+                    Terminate(ExitBadArgs);
+                    return;
+                }
+                config.ExecutablePath = config.OutputDir + "/CheckersBrawl-AdventureQA.exe";
+            }
+            Terminate(ExecuteInternal(config, adventureQa ? "冒险 QA（不可分发）" : "命令行", adventureQa));
         }
 
         /// <summary>无参 CLI 入口：Release 默认档（等价于菜单「一键出包 Windows64（Release）」）。</summary>
@@ -234,7 +250,27 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         /// <summary>
         /// 执行一次构建。返回退出码（菜单路径忽略返回值，batchmode 路径由 <see cref="Terminate"/> 传出）。
         /// </summary>
-        public static int Execute(BuildConfig config, string origin)
+        public static int Execute(BuildConfig config, string origin) => ExecuteInternal(config, origin, false);
+
+        // 报告也必须留在独立批次目录，禁止复用旧 QA 批次、跳转目录和普通可玩包的路径。
+        static bool AdventureQaOutputAllowed(BuildConfig config)
+        {
+            if (config == null || !config.IsDemo || config.Flavor != BuildFlavor.Release ||
+                config.ScriptingBackend != "mono" || config.Zip || !config.Clean) return false;
+            var root = new DirectoryInfo(Path.Combine(BuildConfig.RepoRoot(), "temp", "internal-qa"));
+            var output = new DirectoryInfo(config.OutputDir);
+            var batch = output.Parent;
+            if (batch?.Parent == null || output.Name != "win64" || batch.Exists ||
+                !string.Equals(batch.Parent.FullName, root.FullName, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetFullPath(config.ReportPath), Path.Combine(batch.FullName, "build-report.json"),
+                               StringComparison.OrdinalIgnoreCase))
+                return false;
+            for (var dir = root; dir != null; dir = dir.Parent)
+                if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+            return true;
+        }
+
+        static int ExecuteInternal(BuildConfig config, string origin, bool adventureQa)
         {
             Debug.Log("[Build] ===== 出包开始（" + origin + "）=====\n" + Describe(config));
 
@@ -291,6 +327,9 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 subtarget = (int)StandaloneBuildSubtarget.Player,
                 options = BuildFlags(config),
             };
+
+            // 只给本次 BuildPlayer 调用传符号，不写 PlayerSettings 或磁盘上的全局编译开关。
+            if (adventureQa) options.extraScriptingDefines = new[] { "PC3D_WIN_ADVENTURE_QA" };
 
             DateTime startedAt = DateTime.UtcNow;
             BuildReport report;
