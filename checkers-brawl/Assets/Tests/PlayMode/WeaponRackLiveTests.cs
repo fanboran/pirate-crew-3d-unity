@@ -53,13 +53,17 @@ namespace CheckersBrawl.Tests
                 Assert.NotNull(canvas);
                 var panel = canvas.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "WeaponPanel");
                 var frame = (RectTransform)panel.parent;
+                var map = (RectTransform)canvas.GetComponentInChildren<BattleMinimap>(true).transform;
+                var viewport = SharedViewport(canvas, frame, map);
+                var jump = FindButton(panel, "ThrowSelfButton");
+                var end = FindButton(panel, "EndGoButton");
                 var ids = ((WeaponId[])Enum.GetValues(typeof(WeaponId))).Where(WeaponAvailability.IsPlayable).ToArray();
                 CollectionAssert.IsSubsetOf(new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate,
                     WeaponId.GunpowderBarrel }, red.SelectMany(c => ids.Where(c.Inventory.Contains)).Distinct().ToArray(),
                     "指定配装须由真实开局发放");
                 AimSettings.SetCached(AimMode.Drag);
 
-                yield return FitViewport(frame, canvas, 1920, 1080, 2);
+                yield return FitViewport(viewport, canvas, 1920, 1080, 2);
                 foreach (var pawn in red)
                 {
                     SelectUnit(input, pawn);
@@ -87,9 +91,22 @@ namespace CheckersBrawl.Tests
                 var next = FindButton(panel, "InventoryNext");
                 Assert.That(next.gameObject.activeInHierarchy, Is.False);
 
-                yield return FitViewport(frame, canvas, 640, 480, 4);
-                var jump = FindButton(panel, "ThrowSelfButton");
-                var end = FindButton(panel, "EndGoButton");
+                // 720p 两个常用倍数都保留小地图，顶部板不压实际行动热区。
+                foreach (int scale in new[] { 2, 3 })
+                {
+                    yield return FitViewport(viewport, canvas, 1280, 720, scale);
+                    Assert.That(map.Find("Plate").gameObject.activeInHierarchy, Is.True);
+                    AssertSeparated((RectTransform)map.Find("Plate"), panel, viewport);
+                    Hit(jump, canvas);
+                    Hit(end, canvas);
+                }
+
+                yield return FitViewport(viewport, canvas, 640, 480, 4);
+                Assert.That(map.Find("Plate").gameObject.activeInHierarchy, Is.False,
+                    "超矮屏须真实让出地图区域，不能由不可见穿透掩盖重叠");
+                var round = (RectTransform)map.Find("Round");
+                Assert.That(round.gameObject.activeInHierarchy, Is.True, "上部压缩仍保留回合目标");
+                AssertSeparated(round, panel, viewport);
                 var jumpAt = Center(jump, canvas);
                 var endAt = Center(end, canvas);
                 Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True,
@@ -141,12 +158,12 @@ namespace CheckersBrawl.Tests
                 yield return null;
                 CollectionAssert.AreEqual(last, VisibleCells(panel));
 
-                yield return FitViewport(frame, canvas, 1280, 720, 4);
+                yield return FitViewport(viewport, canvas, 1280, 720, 4);
                 Assert.That(VisibleCells(panel), Is.Not.Empty, "从末页改档不可卡在空页");
-                yield return FitViewport(frame, canvas, 1920, 1080, 2);
+                yield return FitViewport(viewport, canvas, 1920, 1080, 2);
                 CollectionAssert.AreEqual(ids, VisibleCells(panel));
                 Assert.That(next.gameObject.activeInHierarchy, Is.False);
-                yield return FitViewport(frame, canvas, 640, 480, 4);
+                yield return FitViewport(viewport, canvas, 640, 480, 4);
                 Assert.That(previous.gameObject.activeInHierarchy && !previous.IsInteractable(), Is.True);
                 while (!VisibleCells(panel).Contains(WeaponId.Dynamite))
                 {
@@ -172,6 +189,31 @@ namespace CheckersBrawl.Tests
                 PendingLevel.ClearPending();
                 BattleApi.ForceResume();
             }
+        }
+
+        static RectTransform SharedViewport(Canvas canvas, RectTransform field, RectTransform minimap)
+        {
+            Assert.That(field.parent, Is.SameAs(minimap.parent), "生产棋盘 HUD 与地图是同画布兄弟层");
+            var layers = new[] { field, minimap }.OrderBy(t => t.GetSiblingIndex()).ToArray();
+            int index = layers[0].GetSiblingIndex();
+            var view = (RectTransform)new GameObject("LiveHudViewport", typeof(RectTransform)).transform;
+            view.SetParent(canvas.transform, false);
+            view.SetSiblingIndex(index);
+            // 同时装入上下层并保持真实排序，缩小宿主也不能把小地图留在不同的画幅坐标系。
+            foreach (var layer in layers) layer.SetParent(view, false);
+            return view;
+        }
+
+        static void AssertSeparated(RectTransform upper, RectTransform orders, RectTransform viewport)
+        {
+            var a = new Vector3[4];
+            var b = new Vector3[4];
+            upper.GetWorldCorners(a);
+            orders.GetWorldCorners(b);
+            float topStripBottom = a.Min(v => viewport.InverseTransformPoint(v).y);
+            float orderTop = b.Max(v => viewport.InverseTransformPoint(v).y);
+            Assert.That(topStripBottom, Is.GreaterThanOrEqualTo(orderTop + 1f),
+                $"顶部 {upper.parent.name}/{upper.name} 不能遮盖下方战术栏");
         }
 
         static IEnumerator FitViewport(RectTransform frame, Canvas canvas, int width, int height, int scale)
@@ -274,10 +316,12 @@ namespace CheckersBrawl.Tests
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.That(hits, Is.Not.Empty, "屏幕点击没有命中：" + button.name);
             Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject), Is.SameAs(button.gameObject),
-                $"{button.name} 被 {hits[0].gameObject.name} 遮挡");
+                $"{button.name} 在 {center} 被 {Hierarchy(hits[0].gameObject.transform)} 遮挡；命中：{string.Join(", ", hits.Take(4).Select(h => Hierarchy(h.gameObject.transform)))}");
             pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
             return pointer;
         }
+
+        static string Hierarchy(Transform item) => item.parent == null ? item.name : Hierarchy(item.parent) + "/" + item.name;
 
         static void Click(Button button, Canvas canvas)
         {
