@@ -123,7 +123,10 @@ namespace CheckersBrawl.EditorTools
             {
                 case "Sky":
                     m = NewMaterial("CheckersBrawl/PixelAuroraBackdrop");
-                    m.SetFloat("_Intensity",1.35f);
+                    // Battle 相机在不透明物体之后绘制 Skybox；原极光四边形不写深度。
+                    // 保留它的远平面深度测试，放到天空盒之后、雪花之前，避免实战把夜色抹掉。
+                    m.renderQueue = (int)RenderQueue.Transparent - 80;
+                    m.SetFloat("_Intensity",1.66f);
                     m.SetFloat("_FlowSpeed",.65f);
                     break;
                 case "Snow": case "Cornice": case "Rime":

@@ -16,7 +16,7 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
+  m_CustomRenderQueue: 2920
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _FlowSpeed: 0.65
-    - _Intensity: 1.35
+    - _Intensity: 1.66
     m_Colors:
     - _AuroraCore: {r: 0.27999997, g: 1, b: 0.6, a: 1}
     - _AuroraHigh: {r: 0.74, g: 0.25999996, b: 0.96, a: 1}

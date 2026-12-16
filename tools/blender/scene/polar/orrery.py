@@ -1,4 +1,4 @@
-"""星官遗址：一台进动中的浑天仪、分度盘、两座小观测所，以及断层上的导航灯。"""
+"""星官遗址：一台进动中的浑天仪、分度盘、断层上的四面航标旗。"""
 from math import cos,sin,radians,pi,tau
 from craft import Form,V,X,Y,Z
 from charted_ice import FLOES
@@ -61,7 +61,7 @@ def capital(m,p,s=1.):
 
 
 def sphere():
-    base=anchor('Crown',.2,2.4)
+    base=anchor('Crown',-1.15,4.2)
     pivot=base+Z*4.65
     stand=Form()
     capital(stand,base,1.86)
@@ -110,11 +110,10 @@ def sphere():
 
 
 def lodestones():
-    for name,side in [('RedShift',-1),('BlueShift',1),('Vale',-1),('Sound',1)]:
-        # 在各冰台固定的旧旗座上升旗，旗帜不承担物理阻挡。
-        points={'RedShift':(-2.66,2.62,2.4),'BlueShift':(2.65,1.55,2.7),
-                'Vale':(-2.83,1.86,1.05),'Sound':(2.95,2.48,1.20)}
-        x,z,h=points[name]
+    # 在各冰台固定的旧旗座上升旗，旗帜不承担物理阻挡。
+    points={'RedShift':(-2.66,2.62,2.4,-1),'BlueShift':(2.65,1.55,2.7,1),
+            'Vale':(-2.83,1.86,1.05,-1),'Sound':(2.95,2.48,1.20,1)}
+    for name,(x,z,h,side) in points.items():
         p=anchor(name,x,z)
         p+=Z*h
         m=Form()

@@ -63,7 +63,8 @@ namespace CheckersBrawl.EditorTools
                         || test.transform.parent.name != "Shelf_"+to.Key) continue;
                     next.Add(to.Key);
                     total++;
-                    details.AppendLine($"{from.Key},{to.Key},{duration:F3},{(hit.Point-target).magnitude:F3}");
+                    details.AppendLine(FormattableString.Invariant(
+                        $"{from.Key},{to.Key},{duration:F3},{(hit.Point-target).magnitude:F3}"));
                 }
             }
             Directory.CreateDirectory("../temp/polar");
@@ -87,6 +88,19 @@ namespace CheckersBrawl.EditorTools
                     throw new InvalidDataException($"从 {from.Key} 没有到 {string.Join(",",missing)} 的连续跳跃路线");
                 }
             }
+            // 即使图仍然连通，任何一座新装饰也不应迫使高脊玩家从另一条冰臂绕回。
+            void CheckCrossing(params string[] course)
+            {
+                for (int i = 1; i < course.Length; ++i)
+                {
+                    string a = course[i-1], b = course[i];
+                    if (!routes[a].Contains(b) || !routes[b].Contains(a))
+                        throw new InvalidDataException($"断层跳线已被遮挡：{a} ↔ {b}");
+                }
+            }
+            CheckCrossing("RedShift","Crown","Meridian","Sextant","BlueShift","EastSpur","Key");
+            CheckCrossing("Meridian","Perihelion","Dawn","Astrolabe");
+            CheckCrossing("BlueShift","Aphelion","Transit","Sound","Moonrise","Dusk");
             Debug.Log($"[Polar] PhysX 中心点跳跃 {nodes.Count} 座全连通；{total} 条有向直达，{reversible/2} 对双向直达。");
         }
     }
