@@ -41,24 +41,22 @@ namespace CheckersBrawl.Battle
 
     public static class FieldWeaponRules
     {
-        public const float AnchorRange = 17f;
-        public const float AnchorRadius = 1.32f;
+        public const float AnchorRadius = 2.72f;
         public const float AnchorDropHeight = 9.6f;
         public const float AnchorMarkSeconds = .34f;
-        public const float AnchorFallSeconds = .60f;
-        public const float AnchorRecoverSeconds = .37f;
+        public const float AnchorFallSeconds = .72f;
+        public const float AnchorRecoverSeconds = .51f;
         public const float AnchorDamage = 60f;
+        public const float AnchorImpactHeight = 2.10f;
 
-        public const float WaveRange = 18f;
-        public const float WaveHalfWidth = 2.55f;
-        public const float WaveTraceSeconds = .30f;
-        public const float WaveTravelSpeed = 11f;
-        public const float WaveLingerSeconds = .18f;
-        public const float WaveDamage = 22f;
-        public const float WavePush = 7.4f;
-
-        const int WaveLanes = 11;
-        const float MinimumWaveLength = 5f;
+        public const float WaveTraceSeconds = .43f;
+        public const float WaveLingerSeconds = .24f;
+        public const float WavePulseSeconds = .14f;
+        public const float WaveWindowSeconds = .54f;
+        public const float WavePulseDamage = 6f;
+        public const float WavePreviewDamage = 24f;
+        public const float WavePush = 3.5f;
+        const int WaveLanes = 23;
 
         public static bool Handles(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave
             || id == WeaponId.VoodooDoll || id == WeaponId.Seagull;
@@ -72,18 +70,14 @@ namespace CheckersBrawl.Battle
                 pointer.x < 0f || pointer.z < 0f || pointer.x > world.WorldWidth || pointer.z > world.WorldDepth)
                 return false;
 
-            Vector3 flat = pointer - owner;
-            flat.y = 0f;
-            float distance = flat.magnitude;
             if (id == WeaponId.Anchor)
             {
-                if (distance > AnchorRange) return false;
                 float dropY = world.SampleSurfaceY(pointer.x, pointer.z, out bool wet, out bool absent);
                 if (wet || absent) return false;
                 // An anchor descends from above, not through the edge of a slightly higher adjacent roof.
                 Vector3 top = new Vector3(pointer.x, dropY + AnchorDropHeight + 1.2f, pointer.z);
                 Vector3 bottom = new Vector3(pointer.x, dropY, pointer.z);
-                Vector3 half = new Vector3(.49f, .10f, .49f);
+                Vector3 half = new Vector3(1.22f, .11f, 1.22f);
                 if (world.TerrainCollision.BoxCast(top, bottom, half, out var contact))
                     dropY = Mathf.Max(dropY, contact.Point.y - half.y);
 
@@ -92,51 +86,46 @@ namespace CheckersBrawl.Battle
                 return true;
             }
 
-            if (distance < 1.6f || distance > WaveRange) return false;
-            Vector3 direction = flat / distance;
-            // The caster chooses a low lane by the clicked surface, within an arena-wide tide band.
-            // Higher balconies do not increase the tide past this cap.
-            float surface = world.SampleSurfaceY(pointer.x, pointer.z, out bool water, out bool vacancy);
+            // Pick the nearest outside edge in normalized board space. The wave starts there and
+            // runs through the entire board, not from the owner to the cursor.
+            if (world.WorldWidth <= 1f || world.WorldDepth <= 1f) return false;
+            float nx = pointer.x / world.WorldWidth - .5f, nz = pointer.z / world.WorldDepth - .5f;
+            bool alongX = Mathf.Abs(nx) >= Mathf.Abs(nz);
+            Vector3 direction = alongX ? Vector3.right * (nx <= 0f ? 1f : -1f)
+                : Vector3.forward * (nz <= 0f ? 1f : -1f);
+            float span = alongX ? world.WorldWidth : world.WorldDepth;
+            float width = alongX ? world.WorldDepth : world.WorldWidth;
             float waterY = world.WaterWorldY;
-            float crest = Mathf.Clamp((vacancy || water ? waterY : surface) + .95f, waterY + 3.15f, waterY + 6.55f);
-            Vector3 start = new Vector3(owner.x, waterY, owner.z) + direction * 1.35f;
-            float length = Mathf.Clamp(distance + 2.25f - 1.35f, MinimumWaveLength, WaveRange);
-            Vector3 side = Vector3.Cross(Vector3.up, direction);
+            const float outside = .35f;
+            Vector3 start = new Vector3(world.WorldWidth * .5f, waterY, world.WorldDepth * .5f)
+                - direction * (span * .5f + outside);
+            float crest = waterY + Mathf.Clamp(Mathf.Min(world.WorldWidth, world.WorldDepth) * .09f, 3.2f, 6.75f);
+            float length = span + outside * 2f;
             var laneStops = new float[WaveLanes];
-            float longest = 0f;
-            for (int lane = 0; lane < WaveLanes; lane++)
-            {
-                float offset = Mathf.Lerp(-WaveHalfWidth, WaveHalfWidth, lane / (float)(WaveLanes - 1));
-                laneStops[lane] = WaveStop(world, start + side * offset, direction, length, crest);
-                longest = Mathf.Max(longest, laneStops[lane]);
-            }
-
-            if (longest < 1.5f) return false;
-            plan = new FieldWeaponPlan(id, start, direction, longest, WaveHalfWidth, waterY, crest, laneStops);
+            for (int lane = 0; lane < WaveLanes; lane++) laneStops[lane] = length;
+            plan = new FieldWeaponPlan(id, start, direction, length, width * .5f, waterY, crest, laneStops);
             return true;
         }
 
-        static float WaveStop(BattlePhysicsWorld world, Vector3 start, Vector3 direction, float length, float crest)
-        {
-            // A real blocking cliff at crest height occludes only the lanes it intersects.
-            var probe = new Vector3(start.x, crest - .12f, start.z);
-            if (world.TerrainCollision.Raycast(probe, direction, length + .5f, out var hit))
-                length = Mathf.Clamp(Vector3.Dot(hit.Point - probe, direction) - .11f, 0f, length);
-            // Do not draw or affect anything past the actual arena rectangle.
-            float x = direction.x > .001f ? (world.WorldWidth - start.x) / direction.x
-                : direction.x < -.001f ? -start.x / direction.x : float.PositiveInfinity;
-            float z = direction.z > .001f ? (world.WorldDepth - start.z) / direction.z
-                : direction.z < -.001f ? -start.z / direction.z : float.PositiveInfinity;
-            return Mathf.Max(0f, Mathf.Min(length, Mathf.Min(x, z)));
-        }
+        public static float WaveSpeed(in FieldWeaponPlan plan) => Mathf.Max(8f, plan.Length / 5.1f);
+        public static float WaveTail(in FieldWeaponPlan plan) => WaveSpeed(plan) * WaveWindowSeconds;
 
-        public static bool IntersectsAnchor(in FieldWeaponPlan plan, float lower, float upper,
-            Vector3 center, Vector3 half)
+        public static Vector3 WaveEdgeChoice(BattlePhysicsWorld world, int side) => side switch
         {
-            if (plan.Weapon != WeaponId.Anchor || center.y + half.y < lower || center.y - half.y > upper)
+            0 => new Vector3(.05f, world.WaterWorldY, world.WorldDepth * .5f),
+            1 => new Vector3(world.WorldWidth - .05f, world.WaterWorldY, world.WorldDepth * .5f),
+            2 => new Vector3(world.WorldWidth * .5f, world.WaterWorldY, .05f),
+            _ => new Vector3(world.WorldWidth * .5f, world.WaterWorldY, world.WorldDepth - .05f)
+        };
+
+        /// <summary>On touchdown, affect everyone in the same low volume, including caster and allies.</summary>
+        public static bool IntersectsAnchor(in FieldWeaponPlan plan, Vector3 center, Vector3 half)
+        {
+            if (plan.Weapon != WeaponId.Anchor || center.y < plan.Floor - .06f ||
+                center.y > plan.Floor + AnchorImpactHeight + .14f)
                 return false;
-            float dx = Mathf.Max(0f, Mathf.Abs(center.x - plan.Origin.x) - half.x);
-            float dz = Mathf.Max(0f, Mathf.Abs(center.z - plan.Origin.z) - half.z);
+            float dx = Mathf.Max(0f, Mathf.Abs(center.x - plan.Origin.x) - half.x * .4f);
+            float dz = Mathf.Max(0f, Mathf.Abs(center.z - plan.Origin.z) - half.z * .4f);
             return dx * dx + dz * dz <= plan.HalfWidth * plan.HalfWidth;
         }
 
@@ -151,8 +140,7 @@ namespace CheckersBrawl.Battle
             float span = Mathf.Abs(plan.Direction.x) * half.x + Mathf.Abs(plan.Direction.z) * half.z;
             float sideSpan = Mathf.Abs(plan.Side.x) * half.x + Mathf.Abs(plan.Side.z) * half.z;
             if (Mathf.Abs(cross) > plan.HalfWidth + sideSpan || along + span < previousFront) return false;
-            float stop = plan.StopAt(cross);
-            return stop > .001f && along - span <= Mathf.Min(front, stop) && along + span >= 0f;
+            return along - span <= front && along + span >= 0f && along - span <= plan.Length;
         }
 
         public static float AnchorBottomAt(in FieldWeaponPlan plan, float elapsed)
@@ -162,7 +150,7 @@ namespace CheckersBrawl.Battle
         }
 
         public static float WaveFrontAt(in FieldWeaponPlan plan, float elapsed) =>
-            Mathf.Clamp((elapsed - WaveTraceSeconds) * WaveTravelSpeed, 0f, plan.Length);
+            Mathf.Clamp((elapsed - WaveTraceSeconds) * WaveSpeed(plan), 0f, plan.Length + WaveTail(plan));
 
         static bool Finite(Vector3 p) =>
             !(float.IsNaN(p.x) || float.IsInfinity(p.x) || float.IsNaN(p.y) || float.IsInfinity(p.y)

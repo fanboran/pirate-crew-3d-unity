@@ -13,9 +13,9 @@ namespace CheckersBrawl.Battle
 
     public static class GullDeliveryRules
     {
-        public const float FlightRange = 21f;
-        public const float FlightSpeed = 8.2f;
-        public const float MinPath = 6f;
+        public const int CargoPerTrip = 4;
+        public const float ReleaseInterval = .38f;
+        public const float CargoGravity = 29f;
         public const float StartCue = .27f;
         public const float DropPause = .25f;
         public const float ParcelRadius = .24f;
@@ -27,40 +27,59 @@ namespace CheckersBrawl.Battle
             pass = default;
             if (world?.TerrainCollision == null || !Finite(owner) || !Finite(click) || click.x < 0f ||
                 click.z < 0f || click.x > world.WorldWidth || click.z > world.WorldDepth) return false;
-            Vector3 heading = click - owner;
-            heading.y = 0f;
-            float wanted = heading.magnitude;
-            if (wanted < 3f || wanted > FlightRange) return false;
-            heading /= wanted;
-            float top = world.SampleSurfaceY(click.x, click.z, out bool wet, out bool empty);
-            if (wet || empty) top = world.WaterWorldY;
-            // Setting a high entry does not let the bird fly through roofs later in the line.
-            float flightY = Mathf.Clamp(top + 3.95f,
-                Mathf.Max(world.WaterWorldY + 3.4f, owner.y + 3.15f),
-                Mathf.Max(world.WaterWorldY + 8f, owner.y + 5.8f));
-            Vector3 center = new Vector3(owner.x, flightY, owner.z) + heading * .8f;
-            float close = Mathf.Max(MinPath, Mathf.Min(FlightRange, wanted + 2.8f));
-            float edgeX = heading.x > .001f ? (world.WorldWidth - center.x) / heading.x :
-                heading.x < -.001f ? -center.x / heading.x : float.PositiveInfinity;
-            float edgeZ = heading.z > .001f ? (world.WorldDepth - center.z) / heading.z :
-                heading.z < -.001f ? -center.z / heading.z : float.PositiveInfinity;
-            close = Mathf.Min(close, Mathf.Min(edgeX, edgeZ));
-            if (close < MinPath) return false;
+            // The pointed-at stripe extends all the way across the board. Which edge is
+            // nearest supplies direction, independently of which pawn paid for the pass.
+            if (world.WorldWidth < 2f || world.WorldDepth < 2f) return false;
+            float nx = click.x / world.WorldWidth - .5f;
+            float nz = click.z / world.WorldDepth - .5f;
+            bool acrossX = Mathf.Abs(nx) >= Mathf.Abs(nz);
+            Vector3 heading = acrossX ? Vector3.right * (nx <= 0f ? 1f : -1f)
+                : Vector3.forward * (nz <= 0f ? 1f : -1f);
+            const float margin = 1.1f;
+            float span = acrossX ? world.WorldWidth : world.WorldDepth;
+            Vector3 center = acrossX
+                ? new Vector3(world.WorldWidth * .5f, world.WaterWorldY, click.z)
+                : new Vector3(click.x, world.WaterWorldY, world.WorldDepth * .5f);
+            Vector3 start = center - heading * (span * .5f + margin);
+            float length = span + 2f * margin;
+            float altitude = world.WaterWorldY + 3.8f;
+            Vector3 side = Vector3.Cross(Vector3.up, heading);
+            int samples = Mathf.Clamp(Mathf.CeilToInt(length / 1.5f), 10, 96);
+            for (int i = 0; i <= samples; i++)
+            {
+                Vector3 basePos = start + heading * (i * length / samples);
+                for (int band = -1; band <= 1; band++)
+                {
+                    Vector3 probe = basePos + side * (band * .58f);
+                    float top = world.SampleSurfaceY(probe.x, probe.z, out _, out bool empty);
+                    if (!empty) altitude = Mathf.Max(altitude, top + 3.25f);
+                }
+            }
 
-            // A small real wing/body box samples terrain only. Chess pieces on a balcony do not block the bird.
-            Vector3 half = new Vector3(.62f, .26f, .62f);
-            if (ClearanceBlocked(world, center, half)) return false;
-            if (world.TerrainCollision.BoxCast(center, center + heading * close, half, out var contact))
-                close = Mathf.Min(close, Mathf.Clamp01(contact.TimeFraction) * close - .48f);
-            if (close < MinPath) return false;
-            pass = new GullPass(center, heading, close);
-            return true;
+            start.y = altitude;
+            Vector3 half = new Vector3(.66f, .29f, .66f);
+            // A final real sweep catches narrow features between height samples. Lift rather than
+            // sever the pass; extreme authored bounds fail safely instead of flying through terrain.
+            for (int lift = 0; lift < 12; lift++)
+            {
+                if (!world.TerrainCollision.BoxCast(start, start + heading * length, half, out _))
+                {
+                    pass = new GullPass(start, heading, length);
+                    return true;
+                }
+                start.y += 1.25f;
+            }
+            return false;
         }
 
-        static bool ClearanceBlocked(BattlePhysicsWorld world, Vector3 p, Vector3 half)
+        public static float TravelSpeed(in GullPass pass) => Mathf.Clamp(pass.Length / 7.2f, 7.5f, 22f);
+
+        public static bool IsReleasePosition(in GullPass pass, float meter, BattlePhysicsWorld world,
+            out Vector3 from, out Vector3 floor)
         {
-            return world.TerrainCollision.BoxCast(p + Vector3.up * .09f, p + Vector3.down * .42f,
-                half, out _);
+            from = pass.At(meter) - Vector3.up * .32f;
+            floor = default;
+            return meter > 1.15f && meter < pass.Length - 1.15f && TryGround(world, from, out floor);
         }
 
         public static bool TryGround(BattlePhysicsWorld world, Vector3 from, out Vector3 ground)

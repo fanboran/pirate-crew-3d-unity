@@ -21,25 +21,30 @@ namespace CheckersBrawl.Tests.Battle
         }
 
         [Test]
-        public void SameHorizontalDirectionAndBlockedEndAreUsedInFlight()
+        public void ClickSelectsWholeBoardStripeWithRealClearanceOverCliff()
         {
-            Vector3 owner = new Vector3(4f, .5f, 10f), click = new Vector3(18f, .5f, 10f);
+            Vector3 owner = new Vector3(4f, .5f, 10f), click = new Vector3(.01f, .5f, 10f);
             Assert.That(GullDeliveryRules.TryBuild(Flat(), owner, click, out var open), Is.True);
-            Assert.That(GullDeliveryRules.TryBuild(Flat(cliff: true), owner, click, out var clipped), Is.True);
-            Assert.That(open.Length, Is.GreaterThan(clipped.Length));
-            Assert.That(clipped.At(clipped.Length).x, Is.LessThan(13f));
+            Assert.That(GullDeliveryRules.TryBuild(Flat(cliff: true), owner, click, out var raised), Is.True);
+            Assert.That(open.Length, Is.EqualTo(raised.Length));
+            Assert.That(raised.At(15f).y, Is.GreaterThan(7.5f));
             Assert.That(open.At(2f).y, Is.EqualTo(open.At(9f).y).Within(.001));
             Assert.That(Vector3.Dot(open.Direction, Vector3.right), Is.EqualTo(1f).Within(.001));
-            Assert.That(clipped.At(float.PositiveInfinity), Is.EqualTo(clipped.At(clipped.Length)));
+            Assert.That(open.Start.x, Is.LessThan(0f));
+            Assert.That(open.At(open.Length).x, Is.GreaterThan(32f));
         }
 
         [Test]
-        public void ShortInvalidFlightAndOutsideAimCannotPay()
+        public void NearAndFarAimBothWorkButOutsideAndNoFloorCannotDrop()
         {
             var world = Flat();
             Vector3 owner = new Vector3(4f, .5f, 10f);
-            Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right, out _), Is.False);
-            Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right * 23f, out _), Is.False);
+            Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right, out _), Is.True);
+            Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right * 23f, out var pass), Is.True);
+            Assert.That(pass.Direction, Is.EqualTo(Vector3.left));
+            Assert.That(GullDeliveryRules.IsReleasePosition(pass, .01f, world, out _, out _), Is.False);
+            Assert.That(GullDeliveryRules.IsReleasePosition(pass, 10f, world, out _, out Vector3 floor), Is.True);
+            Assert.That(floor.y, Is.EqualTo(.5f).Within(.01f));
             Assert.That(GullDeliveryRules.TryBuild(world, owner, new Vector3(-2f, .5f, 10f), out _), Is.False);
             Assert.That(FieldWeaponRules.Handles(WeaponId.Seagull), Is.True);
         }

@@ -588,7 +588,7 @@ namespace CheckersBrawl.Battle
             _aimHeightDelta = _opWeapon == WeaponId.Anchor ? flat.y : plan.Crest - plan.Floor;
             _aimFlightSeconds = _opWeapon == WeaponId.Anchor
                 ? FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds
-                : FieldWeaponRules.WaveTraceSeconds + plan.Length / FieldWeaponRules.WaveTravelSpeed;
+                : FieldWeaponRules.WaveTraceSeconds + plan.Length / FieldWeaponRules.WaveSpeed(plan);
             if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
             _fieldCursor.Preview(plan);
         }
@@ -646,7 +646,7 @@ namespace CheckersBrawl.Battle
             _aimClamped = false;
             _aimHit = BallisticHit.None;
             _aimPoint = FieldTargetValid ? route.At(route.Length) : pointer;
-            _aimFlightSeconds = FieldTargetValid ? route.Length / GullDeliveryRules.FlightSpeed : 0f;
+            _aimFlightSeconds = FieldTargetValid ? route.Length / GullDeliveryRules.TravelSpeed(route) : 0f;
             _aimHorizontalDistance = FieldTargetValid ? route.Length : 0f;
             _aimHeightDelta = FieldTargetValid ? route.Start.y - _selected.transform.position.y : 0f;
             if (!FieldTargetValid)

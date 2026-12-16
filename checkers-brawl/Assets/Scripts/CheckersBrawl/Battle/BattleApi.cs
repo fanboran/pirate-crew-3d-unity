@@ -80,6 +80,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
         public static bool IsBound => Exists(_battle);
+        public static int GullCargoRemaining => IsBound ? _battle.GullCargoRemaining : 0;
+        public static bool GullCargoInFlight => IsBound && _battle.IsGullDeliveryActive
+            && _battle.CurrentTeam?.AiControlled == false;
         public static bool MayDropGullCargo => IsBound && _battle.CanReleaseGullCargo
             && _battle.CurrentTeam?.AiControlled == false;
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;

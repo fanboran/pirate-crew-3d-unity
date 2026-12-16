@@ -23,7 +23,7 @@ namespace CheckersBrawl.Battle
             Score = score;
         }
 
-        public static bool IsSupported(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave;
+        public static bool IsSupported(WeaponId id) => id == WeaponId.Anchor || id == WeaponId.TidalWave || id == WeaponId.Seagull;
     }
 
     /// <summary>供 AI 只读规划，不持有场景单位或改变库存。</summary>

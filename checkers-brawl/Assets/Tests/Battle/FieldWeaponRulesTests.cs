@@ -23,16 +23,18 @@ namespace CheckersBrawl.Tests.Battle
         }
 
         [Test]
-        public void AnchorOnlyHitsFootprintAndAtItsSweptHeight()
+        public void AnchorTouchdownChecksEveryPawnInsideOneSharedLowVolume()
         {
             Assert.That(FieldWeaponRules.TryBuild(World(), WeaponId.Anchor, Caster,
                 new Vector3(12f, 7f, 13f), out var p), Is.True);
             Assert.That(p.Floor, Is.EqualTo(1.2f).Within(.001f));
             Vector3 close = new Vector3(12.2f, 2f, 13.1f);
-            Vector3 far = new Vector3(14.0f, 2f, 13f);
-            Assert.That(FieldWeaponRules.IntersectsAnchor(p, 6f, 9f, close, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.IntersectsAnchor(p, p.Floor, 2.55f, close, Pawn), Is.True);
-            Assert.That(FieldWeaponRules.IntersectsAnchor(p, p.Floor, 2.55f, far, Pawn), Is.False);
+            Vector3 other = new Vector3(14.42f, 2f, 13.02f);
+            Vector3 far = new Vector3(15.1f, 2f, 13f);
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, close + Vector3.up * 3.3f, Pawn), Is.False);
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, close, Pawn), Is.True);
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, other, Pawn), Is.True);
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, far, Pawn), Is.False);
             Assert.That(FieldWeaponRules.AnchorBottomAt(p, 0f), Is.EqualTo(p.Crest));
             Assert.That(FieldWeaponRules.AnchorBottomAt(p,
                 FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds), Is.EqualTo(p.Floor));
@@ -44,61 +46,60 @@ namespace CheckersBrawl.Tests.Battle
             Assert.That(FieldWeaponRules.TryBuild(World(canopy: true), WeaponId.Anchor, Caster,
                 new Vector3(13f, 1f, 13f), out var p), Is.True);
             Assert.That(p.Floor, Is.EqualTo(7.5f).Within(.02f));
-            Assert.That(FieldWeaponRules.IntersectsAnchor(p, p.Floor, p.Crest, new Vector3(13f, 2f, 13f), Pawn),
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, new Vector3(13f, 2f, 13f), Pawn),
                 Is.False);
-            Assert.That(FieldWeaponRules.IntersectsAnchor(p, p.Floor, p.Crest, new Vector3(13f, 8f, 13f), Pawn),
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, new Vector3(13f, 8f, 13f), Pawn),
                 Is.True);
         }
 
         [Test]
-        public void AnchorRejectsVoidAndOutOfRangeBeforeSpending()
+        public void AnchorUsesTheWholeDryBoardAndRejectsVoidOrOutside()
         {
             var world = World();
             Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.Anchor, Caster,
                 new Vector3(.3f, 0f, 13f), out _), Is.False);
             Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.Anchor, Caster,
-                new Vector3(23f, 1f, 13f), out _), Is.False);
+                new Vector3(25f, 1f, 13f), out var far), Is.True);
+            Assert.That(far.Origin.x, Is.EqualTo(25f));
+            Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.Anchor, Caster,
+                new Vector3(31f, 1f, 13f), out _), Is.False);
             Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.Cannonball, Caster,
                 new Vector3(5f, 1f, 13f), out _), Is.False);
         }
 
         [Test]
-        public void TideSweepsOnlyReachedLaneAndCrestCoversOnlyLowPawn()
+        public void TideCoversOppositeEdgeAndLateralLowUnitsOnlyDuringItsPassingWindow()
         {
-            Assert.That(FieldWeaponRules.TryBuild(World(), WeaponId.TidalWave, Caster,
-                new Vector3(16f, 1f, 13f), out var p), Is.True);
-            var low = new Vector3(11f, 1.97f, 13f);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 0f, 2f, low, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 2f, 7f, low, Pawn), Is.True);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 8f, 10f, low, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 2f, 7f, low + Vector3.up * 6f, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 2f, 7f, low + Vector3.forward * 3.1f, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.WaveFrontAt(p, FieldWeaponRules.WaveTraceSeconds - .05f), Is.Zero);
-            Assert.That(FieldWeaponRules.WaveFrontAt(p, 5f), Is.EqualTo(p.Length));
-        }
-
-        [Test]
-        public void CliffBlocksCentralLanesButLeavesTheirOuterNeighborOpen()
-        {
-            Assert.That(FieldWeaponRules.TryBuild(World(cliff: true), WeaponId.TidalWave, Caster,
-                new Vector3(17f, 1f, 13f), out var p), Is.True);
-            Assert.That(p.StopAt(0f), Is.LessThan(4f));
-            Assert.That(p.StopAt(2f), Is.GreaterThan(9f));
-            Vector3 behind = new Vector3(12.5f, 2f, 13f);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 0f, p.Length, behind, Pawn), Is.False);
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 0f, p.Length,
-                behind + Vector3.back * 2.1f, Pawn), Is.True);
-        }
-
-        [Test]
-        public void TideCrestCapsEvenWhenPlayerTargetsAHighRoof()
-        {
-            var world = World(canopy: true);
+            var world = World();
             Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.TidalWave, Caster,
-                new Vector3(13.5f, 7.5f, 13f), out var p), Is.True);
-            Assert.That(p.Crest, Is.EqualTo(world.WaterWorldY + 6.55f).Within(.001f));
-            Assert.That(FieldWeaponRules.IntersectsWave(p, 0f, p.Length,
+                new Vector3(0f, world.WaterWorldY, 15f), out var plan), Is.True);
+            var low = new Vector3(23f, 1.97f, 26f);
+            Assert.That(plan.Direction, Is.EqualTo(Vector3.right));
+            Assert.That(FieldWeaponRules.IntersectsWave(plan, 0f, 2f, low, Pawn), Is.False);
+            Assert.That(FieldWeaponRules.IntersectsWave(plan, 19f, 24f, low, Pawn), Is.True);
+            Assert.That(FieldWeaponRules.IntersectsWave(plan, 26f, 30f, low, Pawn), Is.False);
+            Assert.That(FieldWeaponRules.IntersectsWave(plan, 19f, 24f, low + Vector3.up * 6f, Pawn), Is.False);
+            Assert.That(FieldWeaponRules.WaveFrontAt(plan, FieldWeaponRules.WaveTraceSeconds - .05f), Is.Zero);
+            Assert.That(FieldWeaponRules.WaveFrontAt(plan, 30f), Is.GreaterThan(plan.Length));
+        }
+
+        [Test]
+        public void TideCrossesBehindRealCliffAndDoesNotLiftItsCrestTowardClickedRoof()
+        {
+            var world = World(cliff: true, canopy: true);
+            Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.TidalWave, Caster,
+                new Vector3(0f, 1f, 13f), out var through), Is.True);
+            Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.TidalWave, Caster,
+                new Vector3(0f, 42f, 13f), out var high), Is.True);
+            Assert.That(high.Crest, Is.EqualTo(through.Crest));
+            Assert.That(through.StopAt(0f), Is.EqualTo(through.Length));
+            Assert.That(FieldWeaponRules.IntersectsWave(through, 0f, through.Length,
+                new Vector3(13.5f, 2.0f, 13f), Pawn), Is.True);
+            Assert.That(FieldWeaponRules.IntersectsWave(through, 0f, through.Length,
                 new Vector3(13.5f, 8.3f, 13f), Pawn), Is.False);
+            Assert.That(FieldWeaponRules.TryBuild(world, WeaponId.TidalWave, Caster,
+                FieldWeaponRules.WaveEdgeChoice(world, 1), out var reverse), Is.True);
+            Assert.That(reverse.Direction, Is.EqualTo(Vector3.left));
         }
     }
 }

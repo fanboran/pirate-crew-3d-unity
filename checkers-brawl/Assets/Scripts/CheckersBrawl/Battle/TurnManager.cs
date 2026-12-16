@@ -186,6 +186,8 @@ namespace CheckersBrawl.Battle
                         continue;
                     AddFieldCandidate(crew, WeaponId.Anchor, members);
                     AddFieldCandidate(crew, WeaponId.TidalWave, members);
+                    if (battle.TryPlanGull(crew, out Vector3 flight, out float gullScore))
+                        _aiFields.Add(new BattleAiFieldOption(crew.CrewId, WeaponId.Seagull, flight, gullScore));
                 }
             }
             if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned,
@@ -200,7 +202,8 @@ namespace CheckersBrawl.Battle
 
                 // The real field action owns its inventory payment, action marker and broadcast.
                 if (plan.Kind == BattleAiActionKind.FieldWeapon)
-                    return battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
+                    return plan.Weapon == WeaponId.Seagull ? battle.TryStartGullDelivery(crew, plan.FieldAim)
+                        : battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
 
                 BattleActionKind action;
                 if (plan.Kind == BattleAiActionKind.Jump)
@@ -239,8 +242,7 @@ namespace CheckersBrawl.Battle
                 CrewBase ally = allies[i];
                 if (ally == null || !ally.Alive || !battle.HasCrown(ally)) continue;
                 bool harmsOwnCrown = id == WeaponId.Anchor
-                    ? FieldWeaponRules.IntersectsAnchor(geometry, geometry.Floor, geometry.Crest + 2f,
-                        ally.PhysicsCenter, ally.WorldHalfExtents)
+                    ? FieldWeaponRules.IntersectsAnchor(geometry, ally.PhysicsCenter, ally.WorldHalfExtents)
                     : FieldWeaponRules.IntersectsWave(geometry, 0f, geometry.Length,
                         ally.PhysicsCenter, ally.WorldHalfExtents);
                 // A kill elsewhere cannot justify sweeping away the objective we must defend.

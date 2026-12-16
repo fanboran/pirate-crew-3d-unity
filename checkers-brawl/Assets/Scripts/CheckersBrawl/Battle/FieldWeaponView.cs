@@ -65,7 +65,10 @@ namespace CheckersBrawl.Battle
 
         void MakeAnchor(in FieldWeaponPlan plan)
         {
-            GameObject prefab = Resources.Load<FieldWeaponArt>(FieldWeaponArt.ResourceKey)?.CloudAnchor;
+            var definitions = Resources.Load<FieldWeaponArt>(FieldWeaponArt.ResourceKey);
+            GameObject prefab = Resources.Load<GameObject>("GameplayProps/OrbitalDerelict");
+            bool orbital = prefab != null;
+            if (!orbital && definitions != null) prefab = definitions.CloudAnchor;
             if (prefab == null) return;
             var host = new GameObject("落锚 · 原生云锚");
             host.transform.SetParent(transform, true);
@@ -74,11 +77,14 @@ namespace CheckersBrawl.Battle
             var model = Instantiate(prefab, _anchor, false);
             var renderers = model.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0) return;
+            if (orbital && definitions != null)
+                foreach (var renderer in renderers) definitions.SetOrbitalMaterial(renderer);
+
             Bounds bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             float across = Mathf.Max(bounds.size.x, bounds.size.z);
             if (across > .01f)
-                model.transform.localScale *= plan.HalfWidth * 1.80f / across;
+                model.transform.localScale *= plan.HalfWidth * 2.00f / across;
             bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             _anchorBottomOffset = bounds.min.y;
@@ -106,7 +112,7 @@ namespace CheckersBrawl.Battle
                 {
                     _anchor.position = new Vector3(plan.Origin.x, bottom - _anchorBottomOffset, plan.Origin.z);
                     float impactAge = age - (FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds);
-                    if (impactAge > .18f)
+                    if (impactAge > .43f)
                         _anchor.gameObject.SetActive(false);
                 }
                 AnchorMarker(plan, 1f, bottom - plan.Floor < .06f);
@@ -160,14 +166,21 @@ namespace CheckersBrawl.Battle
             {
                 Vector3 side = start + p.Side * p.LaneSide(edge);
                 float stop = p.LaneStop(edge);
-                for (float step = 0f; step < stop; step += 1.04f)
+                for (float step = 0f; step < stop; step += Mathf.Max(1.04f, stop / 23f))
                     Stroke(side + p.Direction * step,
                         side + p.Direction * Mathf.Min(stop, step + .52f), .045f, light);
             }
 
             // Three chevrons convey travel direction over the actual low-volume plane.
             float centerStop = p.StopAt(0f);
-            for (float d = 1f; d + .55f < centerStop; d += 1.9f)
+            for (int mark = -1; mark <= 1; mark++)
+            {
+                Vector3 c = start + p.Side * (p.HalfWidth * mark * .56f);
+                Vector3 tip = c + p.Direction * Mathf.Min(2.5f, p.Length * .10f);
+                Stroke(c - p.Side * .63f, tip, .11f, light);
+                Stroke(c + p.Side * .63f, tip, .11f, light);
+            }
+            for (float d = 1f; d + .55f < centerStop; d += Mathf.Max(1.9f, centerStop / 13f))
             {
                 Vector3 c = start + p.Direction * d;
                 Vector3 tip = c + p.Direction * .45f;
@@ -181,7 +194,7 @@ namespace CheckersBrawl.Battle
             for (int lane = 1; lane < p.LaneCount; lane++)
             {
                 float stopA = p.LaneStop(lane - 1), stopB = p.LaneStop(lane);
-                if (front > Mathf.Max(stopA, stopB) + 1.45f || (stopA <= 0f && stopB <= 0f)) continue;
+                if (front > Mathf.Max(stopA, stopB) + FieldWeaponRules.WaveTail(p) || (stopA <= 0f && stopB <= 0f)) continue;
                 Vector3 a = p.Origin + p.Side * p.LaneSide(lane - 1)
                     + p.Direction * Mathf.Min(front, stopA);
                 Vector3 b = p.Origin + p.Side * p.LaneSide(lane)

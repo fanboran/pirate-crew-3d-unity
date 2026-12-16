@@ -42,7 +42,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.PiecesOfEight: return "八枚金币";  // 【AI 提案】名
                 case WeaponId.GunpowderBarrel: return "幻彩块";
                 case WeaponId.WoodenCrate: return "战术木箱";
-                case WeaponId.Anchor: return "落锚";
+                case WeaponId.Anchor: return "坠星舱";
                 case WeaponId.Seagull: return "投递鸥";
                 case WeaponId.TidalWave: return "潮涌";      // 【AI 提案】名
                 case WeaponId.VoodooDoll: return "影偶";
@@ -80,11 +80,11 @@ namespace CheckersBrawl.UI
                 case WeaponId.WoodenCrate:
                     return "一次最多搭三只木箱，挡住来路，也能跳到箱顶。";
                 case WeaponId.Anchor:
-                    return "在标记处垂直落下。上层平台会护住下面的棋。";
+                    return "点全图干地让弃轨星舱坠落。触地时范围内的敌我棋子都会受伤。";
                 case WeaponId.Seagull:
-                    return "选航向，飞过目标时点击场地，果囊就会落向鸥的正下方。";
+                    return "选一道跨全图航线。飞过干地时点场地，可分次放下四枚果囊。";
                 case WeaponId.TidalWave:
-                    return "低处卷过一道潮涌。站上高处或躲到岸壁后可避开。";
+                    return "选一侧，让潮涌横过全图。会连续冲刷两队低处棋子；高处安全。";
                 case WeaponId.VoodooDoll:
                     return "先点选看得见的敌棋，再选让它跳往的地点。";
                 case WeaponId.Cannon:

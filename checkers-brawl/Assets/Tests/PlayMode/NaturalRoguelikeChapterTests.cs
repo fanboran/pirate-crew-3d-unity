@@ -619,7 +619,7 @@ namespace CheckersBrawl.Tests
                         {
                             if (!battle.TryPreviewFieldWeapon(crew, weapon, crown.transform.position, out var plan) ||
                                 !FieldHits(weapon, plan, crown)) continue;
-                            float damage = weapon == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WaveDamage;
+                            float damage = weapon == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePreviewDamage;
                             float score = damage + (damage >= crown.Health ? 90f : 0f);
                             foreach (var ally in red.Characters)
                                 if (ally != null && ally.Alive && FieldHits(weapon, plan, ally))
@@ -656,7 +656,7 @@ namespace CheckersBrawl.Tests
 
             static bool FieldHits(WeaponId weapon, in FieldWeaponPlan plan, CrewBase unit) =>
                 weapon == WeaponId.Anchor
-                    ? FieldWeaponRules.IntersectsAnchor(plan, plan.Floor, plan.Crest + 2f, unit.PhysicsCenter, unit.WorldHalfExtents)
+                    ? FieldWeaponRules.IntersectsAnchor(plan, unit.PhysicsCenter, unit.WorldHalfExtents)
                     : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, unit.PhysicsCenter, unit.WorldHalfExtents);
 
             static bool UsableDie(CrewBase crew, out DieKind die)
