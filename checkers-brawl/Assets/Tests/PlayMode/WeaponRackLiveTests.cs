@@ -124,6 +124,7 @@ namespace CheckersBrawl.Tests
                 var confirm = FindButton(frame, "ConfirmOperationButton");
                 var operation = (RectTransform)cancel.transform.parent;
                 var seen = new List<WeaponId>();
+                bool hoverVerified = false;
                 while (true)
                 {
                     var shown = VisibleCells(panel);
@@ -139,7 +140,25 @@ namespace CheckersBrawl.Tests
                     {
                         CheckStock(panel, canvas, actor, id);
                         int before = actor.Inventory.CountUses(id);
-                        Click(Cell(panel, id), canvas);
+                        var slot = Cell(panel, id);
+                        RectTransform tooltip = null;
+                        if (!hoverVerified)
+                        {
+                            var pointer = Hit(slot, canvas);
+                            ExecuteEvents.ExecuteHierarchy(pointer.pointerCurrentRaycast.gameObject, pointer,
+                                ExecuteEvents.pointerEnterHandler);
+                            yield return Until(() => canvas.transform.Find("BattleWeaponTooltip") != null,
+                                "指针悬停真实道具格应出现提示");
+                            tooltip = (RectTransform)canvas.transform.Find("BattleWeaponTooltip");
+                            Assert.That(LabelText(tooltip, "Name"), Is.EqualTo(UiTextRules.WeaponName(id)));
+                            Assert.That(LabelText(tooltip, "Use"), Is.EqualTo(UiTextRules.WeaponDescription(id)));
+                            CheckInside(tooltip, frame, "边角的提示不能漏到画布外");
+                            Assert.That(!tooltip.GetComponent<CanvasGroup>().blocksRaycasts, Is.True);
+                            hoverVerified = true;
+                        }
+                        Click(slot, canvas);
+                        if (tooltip != null) Assert.That(tooltip.gameObject.activeInHierarchy, Is.False,
+                            "指针下单关闭提示，不应剩下浮层压住战场");
                         AssertOperation(input, actor, id);
                         yield return Until(() => Ready(operation), "操作窗真正展开");
                         Assert.That(operation.localScale, Is.EqualTo(Vector3.one), "改档必须按原生像素落点排版");
@@ -292,6 +311,12 @@ namespace CheckersBrawl.Tests
             Assert.That(bounds.size.x, Is.GreaterThan(0f).And.LessThanOrEqualTo(ammo.rectTransform.rect.width + 1f),
                 "余量字形须生成并完整放下：" + id);
             CheckInside(ammo.rectTransform, (RectTransform)slot.transform, "余量位置不能溢出道具格：" + id);
+        }
+
+        static string LabelText(Transform root, string name)
+        {
+            var label = root.Find(name).GetComponent<MaskableGraphic>();
+            return (string)label.GetType().GetProperty("text").GetValue(label);
         }
 
         static void CheckSquare(Button button, Canvas canvas)

@@ -333,6 +333,8 @@ namespace CheckersBrawl.UI
 
                 int weaponId = i;   // 闭包捕获局部副本
                 weaponButtons[i].onClick.AddListener(() => OnWeaponClicked(weaponId));
+                var hover = weaponButtons[i].gameObject.AddComponent<BattleWeaponHover>();
+                hover.Bind(weaponButtons[i], (WeaponId)weaponId, _canvasRect, _fieldViewport);
             }
         }
 
