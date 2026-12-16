@@ -171,6 +171,8 @@ namespace CheckersBrawl.EditorTools
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
                 Shot("rift",new Vector3(-2.5f,6.4f,0),40,-25,36.4f);
                 Shot("shelter",new Vector3(-25.07f,-2.12f,-12.0f),32,-9,2.24f);
+#if UNITY_EDITOR
+                // 与运行时雪层的编辑器探针同开关。离线编译的运行时程序集不包含 ReviewContact。
                 var snow = motion.GetComponent<PolarOrrerySnow>();
                 // 用定长接地点复核材质，不给普通实拍加假脚印。先验冰面，再验雪面、腾空与拖行。
                 if (snow.ReviewContact(-1,c+new Vector3(-2.6f,3.5f,-12f),.4f,true) != 0)
@@ -189,6 +191,7 @@ namespace CheckersBrawl.EditorTools
                 if (last <= first*2) throw new InvalidDataException("未形成滑痕");
                 Debug.Log($"{Log} 雪壳接触采样 {first}→{last}，冰面和跳跃间隙未写入。");
                 Shot("snow-test",new Vector3(8.55f,2.6f,-13f),40,9,3.9f);
+#endif
             }
             finally
             {
