@@ -169,10 +169,10 @@ namespace CheckersBrawl.OutlineLab
             OutlineIdRegistry.Invalidate();
         }
 
-        public void SetView(float yaw,Vector3? focus=null)
+        public void SetView(float yaw,Vector3? focus=null,float distance=54f)
         {
             var home=_page==3?new Vector3(0f,2.25f,0):new Vector3(0f,.63f,.32f);
-            orbit.Configure(focus??home,yaw,30f,54f);
+            orbit.Configure(focus??home,yaw,30f,distance);
             UpdateCaptions();
         }
 

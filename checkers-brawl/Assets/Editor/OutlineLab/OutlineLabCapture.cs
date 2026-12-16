@@ -23,16 +23,20 @@ namespace CheckersBrawl.EditorTools
             "disabled-mixed.png","disabled-wall.png",
             "prism-instrument.png","prism-instrument-rear.png","prism-instrument-outline.png",
             "prism-instrument-disabled.png","disabled-camera-a.png","disabled-camera-b.png",
-            "atlas-later.png","glaze-base.png"
+            "atlas-later.png","glaze-base.png",
+            "mono-top-a.png","mono-top-b.png","mono-top-c.png","mono-near.png","mono-near-base.png"
         };
         static readonly string[] ClipNames={"rarity-motion","glaze-motion","states-orbit","prism-instrument-orbit","disabled-camera"};
         const int FirstCameraWitness=17;
         static readonly Vector3 BandFocus=new Vector3(0,1.27f,-4.98f);
+        const int FirstTopWitness=21, NearWitness=24, NearOriginal=25;
+        static readonly Vector3 MonoHead=new Vector3(-9.75f,.30f+1.43f*1.30f,-4.73f);
+        static readonly Vector3 RareHead=new Vector3(-1.95f,.30f+1.43f*1.12f,5.30f);
         static bool Armed=>SessionState.GetBool(ArmedKey,false);
         static OutlineLabHost _lab;
         static RenderTexture _target;
         static Texture2D _full,_small;
-        static Color32[] _canvas, _monochrome, _locked, _firstBandCamera, _earlyAtlas, _glazeBoth, _glazeOnly;
+        static Color32[] _canvas, _monochrome, _locked, _firstBandCamera, _earlyAtlas, _glazeBoth, _glazeOnly, _farOriginal, _topA, _topB, _nearA;
         static int _shot,_frame,_last=-1,_waitFrames;
         static string _out;
         static bool _clips, _failedWitness, _stillPosed, _clipPosed, _heroOnly;
@@ -115,7 +119,7 @@ namespace CheckersBrawl.EditorTools
                     _stillPosed=false;
                     _shot++;
                     ReadCamera();
-                    bool expected=shot!=10 && shot!=13 && shot!=14;
+                    bool expected=shot!=10 && shot!=13 && shot!=14 && shot!=NearOriginal;
                     if (OutlineIdRegistry.HasStyles != expected)
                         throw new InvalidOperationException("Outline state variant activation mismatch on "+ShotNames[shot]);
                     if (shot==0) _earlyAtlas=_full.GetPixels32();
@@ -131,6 +135,27 @@ namespace CheckersBrawl.EditorTools
                         _failedWitness|=!VerifyStationaryBandPhase(_firstBandCamera,_full.GetPixels32());
                     if (shot==19) _failedWitness|=!VerifyOutlineMotion(_earlyAtlas,_full.GetPixels32());
                     if (shot==20) _failedWitness|=!VerifySeparateGlaze(_glazeBoth,_glazeOnly,_full.GetPixels32());
+                    if (shot==10)
+                    {
+                        _farOriginal=_full.GetPixels32();
+                        _failedWitness|=!VerifySingleRow(_earlyAtlas,_farOriginal,RareHead,true,"rarity, standard view");
+                    }
+                    if (shot==FirstTopWitness) _topA=_full.GetPixels32();
+                    if (shot==FirstTopWitness+1) _topB=_full.GetPixels32();
+                    if (shot==FirstTopWitness+2)
+                    {
+                        _failedWitness|=!VerifyTopCycle(_topA,_topB,_full.GetPixels32());
+                        _failedWitness|=!VerifySingleRow(_topA,_farOriginal,MonoHead,false,"monochrome, 54m / normal zoom");
+                    }
+                    if (shot==NearWitness) _nearA=_full.GetPixels32();
+                    if (shot==NearOriginal)
+                        _failedWitness|=!VerifySingleRow(_nearA,_full.GetPixels32(),MonoHead,false,"monochrome, 31m / close projection");
+                    if (shot==0 || shot==10 || shot>=FirstTopWitness)
+                    {
+                        ReadNativeCanvas(_full.GetPixels32());
+                        string name=Path.GetFileNameWithoutExtension(ShotNames[shot])+"-canvas-1x.png";
+                        File.WriteAllBytes(Path.Combine(_out,name),_small.EncodeToPNG());
+                    }
                     File.WriteAllBytes(Path.Combine(_out,ShotNames[shot]),_full.EncodeToPNG());
                     Debug.Log("[OutlineLab] "+ShotNames[shot]);
                     return;
@@ -157,11 +182,7 @@ namespace CheckersBrawl.EditorTools
                 if (frame==0) Directory.CreateDirectory(dir);
                 ReadCamera();
                 var pixels=_full.GetPixels32();
-                int w=W/2;
-                for(int y=0;y<H/2;++y)
-                    for(int x=0;x<w;++x) _canvas[y*w+x]=pixels[(2*y+1)*W+2*x+1];
-                _small.SetPixels32(_canvas);
-                _small.Apply(false,false);
+                ReadNativeCanvas(pixels);
                 File.WriteAllBytes(Path.Combine(dir,$"frame_{frame:D4}.png"),_small.EncodeToPNG());
                 if (_frame>=60)
                 {
@@ -183,11 +204,13 @@ namespace CheckersBrawl.EditorTools
 
         static void PoseStill(int shot)
         {
+            _lab.MainCamera.GetComponent<PixelartCameraRig>().deriveOrthographicSize=true;
             bool cameraWitness=shot==FirstCameraWitness || shot==FirstCameraWitness+1;
-            bool lateAtlas=shot==19, glazeBase=shot==20;
-            _lab.Select(cameraWitness?2:lateAtlas?0:glazeBase?1:shot>=13?3:shot<3||shot==10?0:shot<5?1:2);
-            _lab.SetBypass(shot==10);
-            _lab.SetClock(lateAtlas?3.24f:1.5f);
+            bool lateAtlas=shot==19, glazeBase=shot==20, topWitness=shot>=FirstTopWitness;
+            _lab.Select(cameraWitness?2:lateAtlas||topWitness?0:glazeBase?1:shot>=13?3:shot<3||shot==10?0:shot<5?1:2);
+            _lab.SetBypass(shot==10 || shot==NearOriginal);
+            _lab.SetClock(shot==FirstTopWitness+1?1.35135f:shot==FirstTopWitness+2 ? .67568f:
+                topWitness ? 2.02703f : lateAtlas?3.24f:1.5f);
             _lab.SetTestCaption(shot!=1 && shot!=2);
             _lab.SetLightAngle(32f);
             _lab.SetGlazeView(shot==4?2:glazeBase?3:0);
@@ -197,7 +220,17 @@ namespace CheckersBrawl.EditorTools
             _lab.SetOverlays(shot!=9);
             _lab.SetObstruction(shot==8||shot==12);
             if (shot==8 || shot==12) _lab.MoveShutter(shot==12?-2.90f:2.92f);
-            if(cameraWitness)
+            if(shot==NearWitness || shot==NearOriginal)
+            {
+                // Real camera and projection changes, not the game's post-composite digital crop.
+                // This preserves the integer 2x presentation, so a sampled block is one art texel.
+                var camera=_lab.MainCamera;
+                var rig=camera.GetComponent<PixelartCameraRig>();
+                rig.deriveOrthographicSize=false;
+                camera.orthographicSize=.5f*PixelScaleContract.ReferenceVisibleMeters/1.64f;
+                _lab.SetView(OutlineLabHost.HomeYaw,new Vector3(-9.75f,1.25f,-4.73f),31f);
+            }
+            else if(cameraWitness)
             {
                 PixelartZoom.SetImmediate(1.57f);
                 _lab.SetView(OutlineLabHost.HomeYaw+(shot==FirstCameraWitness?-21f:28f),BandFocus);
@@ -213,6 +246,7 @@ namespace CheckersBrawl.EditorTools
         {
             if (frame==0)
             {
+                _lab.MainCamera.GetComponent<PixelartCameraRig>().deriveOrthographicSize=true;
                 _lab.Select(clip==4?2:clip);
                 _lab.SetTestCaption(true);
                 _lab.SetBypass(false);
@@ -258,6 +292,65 @@ namespace CheckersBrawl.EditorTools
                 // A camera-facing stencil should not follow the changing face normals.
                 _lab.SetView(OutlineLabHost.HomeYaw+24f*Mathf.Cos(phase*6.2831853f),BandFocus);
             }
+        }
+
+        static void ReadNativeCanvas(Color32[] pixels)
+        {
+            // Runtime uses an exact 2x upscale. Read one texel per 2x2 block, not a resampled screenshot.
+            int w=W/2;
+            for(int y=0;y<H/2;++y)
+                for(int x=0;x<w;++x) _canvas[y*w+x]=AtArtPixel(pixels,x,y);
+            _small.SetPixels32(_canvas);
+            _small.Apply(false,false);
+        }
+
+        static Color32 AtArtPixel(Color32[] pixels,int x,int y)=>pixels[(2*y+1)*W+2*x+1];
+        static int Gray(Color32 c)=>(c.r+c.g+c.b)/3;
+        static bool Achromatic(Color32 c)=>Mathf.Max(c.r,c.g,c.b)-Mathf.Min(c.r,c.g,c.b)<12;
+
+        static bool VerifyTopCycle(Color32[] a,Color32[] b,Color32[] c)
+        {
+            var s=_lab.MainCamera.WorldToScreenPoint(MonoHead)*.5f;
+            int x0=Mathf.RoundToInt(s.x),y0=Mathf.RoundToInt(s.y);
+            for(int x=x0-10;x<=x0+10;x++)
+            for(int y=y0+9;y<=y0+33;y++)
+            {
+                Color32 p=AtArtPixel(a,x,y),q=AtArtPixel(b,x,y),r=AtArtPixel(c,x,y);
+                if(!Achromatic(p)||!Achromatic(q)||!Achromatic(r)) continue;
+                int v=Gray(p),w=Gray(q),z=Gray(r);
+                if(v>=210 && w>=80 && w<=192 && z<=55)
+                {
+                    Debug.Log($"[OutlineLab] fixed top canvas pixel ({x},{H/2-1-y}): {v} -> {w} -> {z}, camera unchanged.");
+                    return true;
+                }
+            }
+            Debug.LogError("[OutlineLab] fixed top outline did not pass through white, grey and near-black.");
+            return false;
+        }
+
+        static bool VerifySingleRow(Color32[] styled,Color32[] original,Vector3 head,bool chromatic,string label)
+        {
+            var s=_lab.MainCamera.WorldToScreenPoint(head)*.5f;
+            int x0=Mathf.RoundToInt(s.x),y0=Mathf.RoundToInt(s.y);
+            int measured=0,maxWidth=0;
+            for(int x=x0-8;x<=x0+8;x++)
+            {
+                int streak=0,largest=0;
+                for(int y=y0+6;y<=y0+45;y++)
+                {
+                    Color32 p=AtArtPixel(styled,x,y),q=AtArtPixel(original,x,y);
+                    int gap=Mathf.Max(Mathf.Abs(p.r-q.r),Mathf.Abs(p.g-q.g),Mathf.Abs(p.b-q.b));
+                    bool hit=gap>=57 && (chromatic ? p.b-p.r>=44 : Gray(p)>=205 && Achromatic(p));
+                    streak=hit?streak+1:0;
+                    largest=Mathf.Max(streak,largest);
+                }
+                if(largest>0) ++measured;
+                maxWidth=Mathf.Max(largest,maxWidth);
+            }
+            bool ok=measured>=10 && maxWidth==1;
+            string info=$"[OutlineLab] {label}: one-pixel silhouette, {measured} columns, widest run {maxWidth} canvas pixel(s).";
+            if(ok) Debug.Log(info); else Debug.LogError(info);
+            return ok;
         }
 
         static void ReadCamera()

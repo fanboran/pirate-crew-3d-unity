@@ -39,21 +39,19 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                 int2 canvas=(int2)input.positionCS.xy;
                 int2 anchor=PostLineSelectedTexel(canvas);
                 int id=PostLineObjectId(anchor);
-                float ownStyle=LOAD_TEXTURE2D(_PostLineStyles,int2(id,0)).x;
                 float4 zone=LOAD_TEXTURE2D(_PostLineStyles,int2(id,3));
-                // Most pixels neither carry the original lines nor belong to a styled object.
-                [branch] if (rim.a>0.01 || ownStyle>0.5 || zone.z>0.0)
+                // Recolor only pixels already owned by the original far-side silhouette.
+                // Do not build a second inboard ring or touch the existing contact/crease strokes.
+                [branch] if (rim.a>0.01 && !PostLineNoOutline(id) && !PostLineIsUnderwater(id))
                 {
                     float2 anchorUV=PostLineTexelUv(anchor);
                     float3 centerView=ViewAt(anchorUV);
                     float3 nearView=centerView;
                     float centerZ=centerView.z;
-                    float3 centerWorld=mul(UNITY_MATRIX_I_V,float4(centerView,1)).xyz;
                     float worldFacing=1.0-mul((float3x3)UNITY_MATRIX_V,SampleSceneNormals(anchorUV)).z;
                     float cut=_ZDeltaCutoff*(1.0+_AngleZScale*saturate(
                         (worldFacing-_AngleZCutoff)/max(1e-5,1.0-_AngleZCutoff)));
                     int nearest=id;
-                    bool exposed=false;
                     bool outside=false;
                     [loop]
                     for(int n=0;n<9;++n)
@@ -65,18 +63,11 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                         float3 p=ViewAt(PostLineTexelUv(nei));
                         if(p.z>nearView.z) {nearest=other;nearView=p;}
                         outside = outside || p.z-centerZ>cut;
-                        // Inboard color only on open edges: never use touching similarly deep objects.
-                        exposed = exposed || ((n&1)==1 && (other!=id || centerZ-p.z>cut)
-                            && (other==POSTLINE_BACKGROUND_ID || centerZ-p.z>cut));
                     }
-                    if(!PostLineNoOutline(id) && !PostLineIsUnderwater(id) && rim.a>0.01 && outside)
+                    if(outside && nearest!=id)
                     {
                         float3 w=mul(UNITY_MATRIX_I_V,float4(nearView,1)).xyz;
-                        PostLineApplyStatus(rim.rgb,rim.a,nearest,w,0.0,canvas);
-                    }
-                    else if(!outside && exposed && ownStyle>0.5)
-                    {
-                        PostLineApplyStatus(rim.rgb,rim.a,id,centerWorld,1.0,canvas);
+                        PostLineApplyStatus(rim.rgb,rim.a,nearest,w,canvas);
                     }
                 }
                 float3 composed=lerp(color,rim.rgb,rim.a);

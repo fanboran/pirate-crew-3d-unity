@@ -32,7 +32,6 @@ namespace CheckersBrawl.OutlineLab
             ShowcaseState primary=OutlineLabStateRules.Resolve(state);
             s.Primary=StateColor(primary);
             s.Secondary=C(33,46,66);
-            s.Inside=.36f;
             s.Speed=0;
             s.Frequency=1.19f;
             s.Mode=0;
@@ -44,7 +43,7 @@ namespace CheckersBrawl.OutlineLab
             else if (primary==ShowcaseState.Locked)
             {
                 s.Mode=4;s.Mix=.88f;s.Frequency=1.30f;s.Secondary=C(98,45,66);
-                s.Primary=C(255,208,216);s.Inside=.41f;s.Hatch=.88f;
+                s.Primary=C(255,208,216);s.Hatch=.88f;
             }
             else if (primary==ShowcaseState.Hazard)
             {

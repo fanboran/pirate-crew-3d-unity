@@ -14,7 +14,6 @@ namespace CheckersBrawl.OutlineLab
             _hero=SampleAt(r,"Prism Instrument",0,.06f,3.25f,.384f,true);
             _hero.Primary=C(235,244,246);
             _hero.Secondary=C(24,39,64);
-            _hero.Inside=.51f;
             _hero.Speed=.57f;
             _hero.Frequency=.77f;
             Apply(_hero);

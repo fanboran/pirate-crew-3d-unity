@@ -32,7 +32,7 @@ namespace CheckersBrawl.OutlineLab
             public readonly System.Collections.Generic.List<Part> Parts=new System.Collections.Generic.List<Part>();
             public Color Primary, Secondary;
             public int Mode, Glaze;
-            public float Mix=1f, Speed=.64f, Frequency=.67f, Inside=.63f, Hatch;
+            public float Mix=1f, Speed=.64f, Frequency=.67f, Hatch;
         }
 
         Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f,bool instrument=false,Color? substrate=null)
@@ -110,7 +110,6 @@ namespace CheckersBrawl.OutlineLab
                 primary=Grey(s.Primary,.78f,.94f);
                 secondary=Grey(s.Secondary,.19f,.49f);
             }
-            primary.a=s.Inside;
             secondary.a=_low?0:1;
             foreach(var part in s.Parts)
             {
@@ -207,7 +206,7 @@ namespace CheckersBrawl.OutlineLab
                 Base(r,x,z,3.29f,2.80f);
                 Sample s=SampleAt(r,tiers[i],x,z,1.12f);
                 s.Mode=AnimatedRarity;s.Primary=Rarities[i];s.Secondary=RarityNeighbours[i];
-                s.Inside=.78f;Apply(s);
+                Apply(s);
                 Caption(r,tiers[i],x,.19f,z-1.87f,3.5f,Chalk);
                 // Position, label, and number stay readable when the brightness and hue are compared separately.
                 Pips(r,x,z-2.44f,i+1);
@@ -240,16 +239,15 @@ namespace CheckersBrawl.OutlineLab
             s.Hatch=0;
             s.Speed=mode==3?-.51f:.57f;
             s.Frequency=.79f;
-            s.Inside=.84f;
             s.Primary=Chalk;
             s.Secondary=C(21,35,54);
-            if(mode==2){s.Primary=C(253,253,253);s.Secondary=C(9,9,9);s.Inside=.96f;s.Speed=.37f;}
+            if(mode==2){s.Primary=C(253,253,253);s.Secondary=C(9,9,9);s.Speed=.37f;}
             if(mode==7){s.Primary=C(255,229,171);s.Secondary=C(163,104,250);}
             if(mode==8){s.Primary=C(129,247,249);s.Secondary=C(247,124,217);}
             if(mode==9){s.Primary=C(255,237,182);s.Secondary=C(107,157,255);}
             if(mode==10)
             {
-                s.Mode=4;s.Hatch=.87f;s.Speed=0f;s.Inside=.40f;
+                s.Mode=4;s.Hatch=.87f;s.Speed=0f;
                 s.Primary=C(253,201,205);s.Secondary=C(96,39,62);
             }
         }

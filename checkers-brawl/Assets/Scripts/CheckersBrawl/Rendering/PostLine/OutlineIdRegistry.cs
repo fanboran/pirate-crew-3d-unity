@@ -47,7 +47,8 @@ namespace CheckersBrawl.Rendering.PostLine
         static readonly int StyleHatchColor = Shader.PropertyToID("_OutlineHatchColor");
         static readonly int StyleLut = Shader.PropertyToID("_PostLineStyles");
         const int StyleWidth = 256; // index = existing object ID, 255 never allocated
-        const int StyleRows = 5;
+        const int StyleRows = 6;
+        static Bounds[] s_StyleBounds;
         public static bool HasStyles { get; private set; }
 
         /// <summary>「背景」的固定编号（清屏后解出来的值；不占空闲栈）。</summary>
@@ -266,16 +267,22 @@ namespace CheckersBrawl.Rendering.PostLine
                     {
                         // A point LUT for the opt-in stage, in the same per-object ID domain as the base pass.
                         s_StylePixels ??= new Color[StyleWidth * StyleRows];
+                        s_StyleBounds ??= new Bounds[StyleWidth];
                         var bound = renderer.bounds;
-                        int column = StyleWidth * 3 + id;
-                        // A grouped specimen can have more than one mesh; use the union for relative-height gradients.
-                        Color span = s_StylePixels[column];
-                        float lo = span.g > span.r ? Mathf.Min(span.r,bound.min.y) : bound.min.y;
-                        float hi = span.g > span.r ? Mathf.Max(span.g,bound.max.y) : bound.max.y;
+                        int centerColumn = StyleWidth * 5 + id;
+                        if (s_StylePixels[centerColumn].a > 0f)
+                        {
+                            var merged = s_StyleBounds[id];
+                            merged.Encapsulate(bound);
+                            bound = merged;
+                        }
+                        s_StyleBounds[id] = bound;
+                        var center = bound.center;
+                        s_StylePixels[centerColumn] = new Color(center.x, center.y, center.z, 1f);
                         s_StylePixels[id] = new Color(spec.x, spec.y, spec.z, spec.w);
                         s_StylePixels[StyleWidth + id] = primary.GetColor(StylePrimary).linear;
                         s_StylePixels[StyleWidth * 2 + id] = primary.GetColor(StyleSecondary).linear;
-                        s_StylePixels[column] = new Color(lo,hi,overlay.x,overlay.y);
+                        s_StylePixels[StyleWidth * 3 + id] = new Color(bound.min.y,bound.max.y,overlay.x,overlay.y);
                         s_StylePixels[StyleWidth * 4 + id] = primary.HasProperty(StyleHatchColor)
                             ? primary.GetColor(StyleHatchColor).linear : Color.clear;
                         HasStyles = true;

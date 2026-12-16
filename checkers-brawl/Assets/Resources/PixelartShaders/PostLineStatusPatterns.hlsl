@@ -1,7 +1,7 @@
 #ifndef CHECKERS_POSTLINE_STATUS_PATTERNS
 #define CHECKERS_POSTLINE_STATUS_PATTERNS
 // Only the experimental opt-in variant reads these arrays. Ordinary scenes keep the existing four line classes.
-// Opt-in ID table: stroke, two colors, height span + band enable/period, and band color.
+// Opt-in ID table: stroke, two colors, height span + band enable/period, band color and grouped world center.
 TEXTURE2D(_PostLineStyles);
 float _PostLineStyleTime;
 
@@ -37,7 +37,7 @@ float3 PostLineApplyLockBands(float3 color,int id,int2 canvas,float4 zone)
 }
 
 void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 world,
-    float inward,int2 pixel)
+    int2 pixel)
 {
     if (!PostLineIsObject(id) || PostLineNoOutline(id) || PostLineIsUnderwater(id)) return;
     float4 mode = LOAD_TEXTURE2D(_PostLineStyles,int2(id,0)); // mode, strength, signed speed, wavelength
@@ -49,16 +49,18 @@ void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 
     float phase = frac(dot(world, float3(0.72, 0.62, -0.33)) * mode.w - _PostLineStyleTime * mode.z);
     float3 paint = high.rgb;
     float strength = mode.y;
-    if (mode.x > 1.5 && mode.x < 2.5) // soft grey current with stable black and white endpoints
+    if (mode.x > 1.5 && mode.x < 2.5) // circular grey current; no silhouette point is pinned
     {
-        float2 y=LOAD_TEXTURE2D(_PostLineStyles,int2(id,3)).xy;
-        float height=saturate((world.y-y.x)/max(.001,y.y-y.x));
-        // A travelling diagonal wave moves the intermediate greys. Multiplying by the
-        // height envelope preserves black and white together even in a single still frame.
-        float wave=cos(phase*6.2831853);
-        float flowing=saturate(height+height*(1.0-height)*1.08*wave);
-        float ramp=flowing*flowing;
-        paint=lerp(low,high.rgb,ramp);
+        float3 center=LOAD_TEXTURE2D(_PostLineStyles,int2(id,5)).rgb;
+        float4 clip=TransformWorldToHClip(center);
+        float2 centerNDC=clip.xy/max(.001,clip.w);
+        #if UNITY_UV_STARTS_AT_TOP
+            centerNDC.y=-centerNDC.y;
+        #endif
+        float2 direction=float2(pixel)+.5-(centerNDC*.5+.5)*float2(_PixelartRTWidth,_PixelartRTHeight);
+        float bearing=atan2(direction.y,direction.x)*.15915494;
+        float pulse=.5-.5*cos((bearing-_PostLineStyleTime*mode.z)*6.2831853);
+        paint=lerp(low,high.rgb,pulse*pulse);
     }
     else if (mode.x > 2.5 && mode.x < 3.5) // six-colour current with a moving reflected white edge
     {
@@ -112,7 +114,6 @@ void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 
         float flash=1.0-smoothstep(.021,.056,abs(march-.5));
         paint=lerp(paint,float3(1,1,1),flash*.94);
     }
-    strength *= lerp(1.0, high.a, inward);
     if (strength <= 0.0) return;
     if (alpha <= 0.0)
     {
