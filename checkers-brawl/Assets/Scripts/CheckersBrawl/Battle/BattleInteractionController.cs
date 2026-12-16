@@ -30,7 +30,7 @@ namespace CheckersBrawl.Battle
     /// 回合推进器的 inactivity 清零（契约不变量 5）。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleInteractionController : MonoBehaviour, IEscapeHandler
+    public sealed partial class BattleInteractionController : MonoBehaviour, IEscapeHandler
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] Camera battleCamera;
@@ -46,8 +46,7 @@ namespace CheckersBrawl.Battle
         CrewBase _selected;
         CrewBase _hovered;
 
-        // 操作模组状态（标准投掷为现役唯一实装；Place/LineLaunch 为骨架槽——
-        // 路由表 OperationModuleRegistry 现役空，全部武器仍走标准投掷）
+        // 操作模组状态由武器路由选择。
         bool _opIsWeapon;
         WeaponId _opWeapon;
         readonly List<WeaponInstanceState> _sets = new List<WeaponInstanceState>();
@@ -248,6 +247,8 @@ namespace CheckersBrawl.Battle
             ResetAll();
         }
 
+        void OnDestroy() => DisposePlacementGuide();
+
         // ------------------------------------------------------------------
         // Esc 处理层（EscapeRouter 优先级 100）
         // ------------------------------------------------------------------
@@ -399,7 +400,6 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// HUD 入口：选择武器 → 查 <see cref="OperationModuleRegistry"/> 路由进入该武器的操作模组
-        /// （路由表现役为空 → 一律标准投掷，与路由表引入前行为一致）。
         /// 装备库存里的该武器并激活模组；未选中/已行动（CanShoot=false）/库存没有 → false。
         /// </summary>
         public bool SelectWeapon(WeaponId weapon)
@@ -408,8 +408,7 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 显式指定模组进入武器操作（骨架槽验证入口：放置/直线发射模组尚无武器格路由，
-        /// 逐格定案前由调试/PlayMode 用它走通调度链路；守卫与 <see cref="SelectWeapon"/> 相同）。
+        /// 显式模组入口（放置类武器必须使用真实部署；未成型的调试模组另行走入口）。
         /// </summary>
         public bool SelectWeaponForModule(WeaponId weapon, OperationModuleKind module)
         {
@@ -418,6 +417,8 @@ namespace CheckersBrawl.Battle
                 return false;
             if (!_selected.CurrentAction.CanShoot)
                 return false;
+
+            if (PlaceModuleRules.Supports(weapon) != (module == OperationModuleKind.Place)) return false;
 
             WeaponInventory inventory = _selected.Inventory;
             int index = inventory.FirstIndexOf(weapon);
@@ -453,6 +454,7 @@ namespace CheckersBrawl.Battle
 
         void BeginOperation()
         {
+            ResetPlacement();
             // 方向角以玩家正对方向起步（契约 §B10）：取相机当前朝向的世界方位角。
             float yaw = cameraDriver != null ? cameraDriver.FocusYawDegrees : 0f;
             _params = StandardThrowRules.Initial(yaw);
@@ -480,6 +482,12 @@ namespace CheckersBrawl.Battle
                 return;
 
             ForgetFieldTarget();
+            if (IsPlacementActive)
+            {
+                if (FinishPlacementGroup()) return;
+                ResetPlacement();
+                _selected?.Inventory.Unequip();
+            }
             ClearDie();
             _state = InteractionRules.Advance(_state, InteractionTrigger.CancelOperation);
             EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
@@ -488,11 +496,17 @@ namespace CheckersBrawl.Battle
                 trajectory.Hide();
         }
 
-        /// <summary>操作中：按模组分派（标准投掷实装；放置/直线发射为骨架槽）。</summary>
+        /// <summary>操作中：按已选武器的模组分派。</summary>
         void HandleOperation()
         {
             if (_selected == null || !_selected.Alive)
             {
+                if (IsPlacementActive)
+                {
+                    ResetPlacement();
+                    EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
+                        _selected != null ? _selected.CrewId : -1, true, _opWeapon, false, OperationModuleKind.Place));
+                }
                 Deselect();
                 return;
             }
@@ -818,17 +832,6 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>
-        /// 放置模组（骨架槽）：瞄准留桩——TODO(逐格定案·火药桶/木箱)：点选地面/吸附可放置面/
-        /// 重叠校验、逐件放置计数（PlaceableCount）、Ghost 预览。参数暂时停在初始占位点。
-        /// </summary>
-        void HandlePlaceOperation()
-        {
-            // TODO(逐格定案)：放置点瞄准与预览。
-            if (_intent.ConfirmPressed)
-                ExecuteModule(SpawnPlaceModulePlaceholder, Vector3.zero);
-        }
-
-        /// <summary>
         /// 直线发射模组（骨架槽）：占位键位推进方向/蓄力——TODO(逐格定案·加农炮)：拖拽炮尾
         /// 手势同时调角度与蓄力、发射阈值（fireStrength）、弹道预览。
         /// </summary>
@@ -903,7 +906,7 @@ namespace CheckersBrawl.Battle
                     ConfirmFieldTarget();
                     break;
                 case OperationModuleKind.Place:
-                    ExecuteModule(SpawnPlaceModulePlaceholder, Vector3.zero);
+                    if (_hasPlacementTarget) TryPlaceAt(_placeParams.TargetPosition);
                     break;
                 case OperationModuleKind.LineLaunch:
                     ExecuteModule(
@@ -932,29 +935,6 @@ namespace CheckersBrawl.Battle
                     ExecuteModule((crew, used, roll) => SpawnWeapon(crew, used, origin, velocity, roll), velocity);
                     break;
             }
-        }
-
-        /// <summary>
-        /// 放置模组的占位产物（调度链路验证）：在放置点放一个占位立方并登记进常驻物容器
-        /// （模组确认 → 产物 → <see cref="PersistentObjectRegistry"/> 登记 一条链）。
-        /// TODO(逐格定案)：正式产物 = 常驻武器格实体（火药桶/木箱），逐件放置计数在产物侧。
-        /// </summary>
-        void SpawnPlaceModulePlaceholder(CrewBase crew, WeaponId used, DieRoll? _)
-        {
-            if (battle == null)
-                return;
-
-            float size = PlaceModuleRules.PlaceholderCubeSize;
-            GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = "PlaceModulePlaceholder_" + used;
-            cube.transform.SetParent(battle.transform, false);
-            cube.transform.position = _placeParams.TargetPosition;
-            cube.transform.localScale = new Vector3(size, size, size);
-            ApplyPlaceholderMaterial(cube);
-
-            PersistentObjectHandle handle = cube.AddComponent<PersistentObjectHandle>();
-            handle.Register(
-                battle.PersistentObjects, used, Vector3.one * (size * 0.5f), crew.TeamIndex);
         }
 
         /// <summary>
@@ -1041,6 +1021,13 @@ namespace CheckersBrawl.Battle
                 return false;
 
             ClearDie();
+            if (IsPlacementActive)
+            {
+                EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
+                    _selected.CrewId, true, _opWeapon, false, OperationModuleKind.Place));
+                ResetPlacement();
+                _state = InteractionRules.Advance(_state, InteractionTrigger.Deselect);
+            }
             _selected.MarkEndGo();
             PublishAction(_selected, BattleActionKind.EndGo);
 
@@ -1073,6 +1060,10 @@ namespace CheckersBrawl.Battle
         void ResetAll()
         {
             ForgetFieldTarget();
+            if (IsPlacementActive && _selected != null)
+                EventBus.Publish(BattleEvents.OperationChanged, new OperationChangedPayload(
+                    _selected.CrewId, true, _opWeapon, false, OperationModuleKind.Place));
+            ResetPlacement();
             ClearDie();
             if (_selected != null)
                 EventBus.Publish(BattleEvents.SelectionChanged,
