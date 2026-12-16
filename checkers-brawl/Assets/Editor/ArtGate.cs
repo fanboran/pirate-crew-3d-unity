@@ -35,7 +35,6 @@ namespace CheckersBrawl.EditorTools
     ///   ①.5 SkyAssetBuilder.BuildAll     三档天空盒材质（只出资产，
     ///                                    **不写 RenderSettings**——接线要等实拍转正，理由见该脚本头）
     ///   ② FontAssetBuilder.BuildAll      TMP 中文字体——HUD/菜单文本的字形前置
-    ///   ④ AudioAssetBuilder.BuildAll     wav 导入设置（落 Resources/CheckersBrawlAudio，运行时资产优先）
     ///   ⑤ AmbientAssetBuilder.BuildAll   活物网格 / 材质（AmbientDirector 运行时引用）
     ///   ⑥ CrewVisualPrefabBuilder.BuildAll 角色网格 / 材质 / 7 个职业预制体——战斗场景要按职业装载
     ///   ⑦ BattleScenePipeline.Build     **Battle 场景子链，六步一条命令**：重建骨架 →
@@ -95,7 +94,6 @@ namespace CheckersBrawl.EditorTools
                 new Step("① 渲染基础（环境材质 / Volume / URP）", BattleSceneLighting.BuildAll),
                 new Step("①.5 天空盒三档材质（遗留 #6 资产层，不接线）", SkyAssetBuilder.BuildAll),
                 new Step("② TMP 中文字体", FontAssetBuilder.BuildAll),
-                new Step("④ 音频 wav 导入设置", AudioAssetBuilder.BuildAll),
                 new Step("⑤ 活物网格 / 材质", AmbientAssetBuilder.BuildAll),
                 new Step("⑥ 角色网格 / 材质 / 7 职业预制体", CrewVisualPrefabBuilder.BuildAll),
                 new Step("⑦ Battle 场景子链（六步：骨架→烘焙→清单→接线→折叠为 Prefab）",
