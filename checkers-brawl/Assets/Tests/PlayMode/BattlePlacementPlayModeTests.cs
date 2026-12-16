@@ -6,6 +6,7 @@ using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.Rendering.Pixelart;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -93,11 +94,50 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(battle.PhysicsWorld.Obstacles.Any(p => p.Id == -1 - second.Id));
         }
 
-        static IEnumerator OpenFreeBattle()
+        [UnityTest]
+        public IEnumerator L08_FarPrismUsesVisibleScreenRayAndStillRejectsUi()
+        {
+            if (Environment.GetEnvironmentVariable("PC3D_WORLD_FIXES") != "1") Assert.Ignore("设置 PC3D_WORLD_FIXES=1");
+            yield return OpenFreeBattle(8);
+            var battle = Object.FindObjectOfType<BattleController>();
+            var input = Object.FindObjectOfType<BattleInteractionController>();
+            var owner = battle.CurrentTeam.Characters.First(c => c.Alive && c.IsGrounded);
+            var camera = Camera.main;
+            Assert.NotNull(camera);
+            var feet = owner.PhysicsCenter - Vector3.up * owner.WorldHalfExtents.y;
+            AwardOneRealKit(owner, WeaponId.GunpowderBarrel);
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            yield return new WaitForSeconds(.85f);
+            Assert.IsTrue(input.SelectUnit(owner));
+            Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.GunpowderBarrel));
+            var world = battle.PhysicsWorld;
+            int before = owner.Inventory.CountUses(WeaponId.GunpowderBarrel);
+            var viewportCenter = new Vector2(camera.pixelWidth, camera.pixelHeight) * .5f;
+            bool deployed = false;
+            for (int z = 15; z <= 80 && !deployed; z += 3)
+                for (int x = 14; x <= 86 && !deployed; x += 3)
+                {
+                    var ray = camera.ViewportPointToRay(new Vector3(x * .01f, z * .01f));
+                    if (!world.TerrainCollision.Raycast(ray.origin, ray.direction, 500f, out var land) ||
+                        land.Kind != BallisticHitKind.Floor) continue;
+                    Vector3 delta = land.Point - feet; delta.y = 0f;
+                    if (delta.sqrMagnitude <= 10f * 10f) continue;
+                    Vector2 view = new Vector2(camera.pixelWidth * x * .01f, camera.pixelHeight * z * .01f);
+                    Vector2 screen = PixelScaleContract.ViewToZoomed(view, viewportCenter, Mathf.Max(1f, PixelartZoom.Current));
+                    if (screen.x < 0 || screen.x >= camera.pixelWidth || screen.y < 0 || screen.y >= camera.pixelHeight) continue;
+                    Assert.IsFalse(input.TryPlaceAtPointer(screen, true), "真实相机 ray 下有地面也不能透过 HUD 部署。");
+                    deployed = input.TryPlaceAtPointer(screen, false);
+                }
+            Assert.IsTrue(deployed, "真实水墨关必须有距离 >10m 的可见、承重远端落位。");
+            Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.GunpowderBarrel));
+            Assert.AreEqual(1, battle.PersistentObjects.Count);
+        }
+
+        static IEnumerator OpenFreeBattle(int level = 1)
         {
             HeadlessFrustumNoise.Suppress();
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
-            Assert.IsTrue(PendingLevel.SetPending(1));
+            Assert.IsTrue(PendingLevel.SetPending(level));
             yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
             var battle = Object.FindObjectOfType<BattleController>();
             Assert.NotNull(battle);

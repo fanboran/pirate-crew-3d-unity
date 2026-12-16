@@ -14,8 +14,6 @@ namespace CheckersBrawl.Battle
     {
         public const float PlaceholderSpawnDistance = 2f;
         public const float PlaceholderCubeSize = 0.5f; // 直线发射调试产物尺寸。
-        public const float Reach = 8f;
-        public const float MaxElevation = 3.5f;
         const float SeatTolerance = .14f;
         const float HeightProbe = .24f;
         const float GroundSkin = .016f;
@@ -44,18 +42,17 @@ namespace CheckersBrawl.Battle
                 && Mathf.Abs(delta.z) < threshold.z;
         }
 
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
         /// <summary>由玩家实际点中的地面高度出发，检查九点支撑及全部确定性障碍。</summary>
-        public static bool TrySite(BattlePhysicsWorld world, WeaponId id, Vector3 actorFloor,
+        public static bool TrySite(BattlePhysicsWorld world, WeaponId id,
             Vector3 selectedFloor, out Vector3 center)
         {
             center = default;
             if (world == null || world.TerrainCollision == null || !Supports(id)) return false;
-            Vector3 delta = selectedFloor - actorFloor;
-            if (delta.x * delta.x + delta.z * delta.z > Reach * Reach || Mathf.Abs(delta.y) > MaxElevation)
-                return false;
-
             Vector3 half = HalfExtents(id);
-            if (selectedFloor.x < half.x || selectedFloor.x > world.WorldWidth - half.x
+            if (!Finite(selectedFloor.x) || !Finite(selectedFloor.y) || !Finite(selectedFloor.z)
+                || selectedFloor.x < half.x || selectedFloor.x > world.WorldWidth - half.x
                 || selectedFloor.z < half.z || selectedFloor.z > world.WorldDepth - half.z
                 || selectedFloor.y <= world.WaterWorldY + .08f)
                 return false;

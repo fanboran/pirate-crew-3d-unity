@@ -1,5 +1,4 @@
 using CheckersBrawl.Core;
-using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
 using UnityEngine;
 
@@ -37,24 +36,24 @@ namespace CheckersBrawl.Battle
 
         void HandlePlaceOperation()
         {
-            if (!IsPointerOverUi())
+            bool overUi = IsPointerOverUi();
+            if (!overUi && TryPlacementPointer(_intent.PointerScreenPosition, out var point))
             {
-                if (TryPlacementPointer(_intent.PointerScreenPosition, out var point))
-                {
-                    _placeParams = new PlaceParams(point);
-                    _hasPlacementTarget = true;
-                    _placementTargetValid = battle.TryPlacementSite(_opWeapon, _selected, point, out var center);
-                    Vector3 half = PlaceModuleRules.HalfExtents(_opWeapon);
-                    ShowPlacementGuide(_placementTargetValid ? center : point + Vector3.up * half.y,
-                        half, _placementTargetValid);
-                }
-                else
-                {
-                    _hasPlacementTarget = _placementTargetValid = false;
-                    if (_placementGuide != null) _placementGuide.enabled = false;
-                }
+                _placeParams = new PlaceParams(point);
+                _hasPlacementTarget = true;
+                _placementTargetValid = battle.TryPlacementSite(_opWeapon, _selected, point, out var center);
+                Vector3 half = PlaceModuleRules.HalfExtents(_opWeapon);
+                ShowPlacementGuide(_placementTargetValid ? center : point + Vector3.up * half.y,
+                    half, _placementTargetValid);
             }
-            if (_hasPlacementTarget && (_intent.ConfirmPressed || (_intent.PrimaryPressed && !IsPointerOverUi())))
+            else
+            {
+                _hasPlacementTarget = _placementTargetValid = false;
+                if (_placementGuide != null) _placementGuide.enabled = false;
+            }
+            if (_intent.PrimaryPressed)
+                TryPlaceAtPointer(_intent.PointerScreenPosition, overUi);
+            else if (_placementTargetValid && _intent.ConfirmPressed)
                 TryPlaceAt(_placeParams.TargetPosition);
         }
 
@@ -62,13 +61,20 @@ namespace CheckersBrawl.Battle
         {
             point = default;
             if (battleCamera == null || battle == null) return false;
-            int w = Mathf.Max(1, battleCamera.pixelWidth > 0 ? battleCamera.pixelWidth : Screen.width);
-            int h = Mathf.Max(1, battleCamera.pixelHeight > 0 ? battleCamera.pixelHeight : Screen.height);
-            Vector2 view = PixelScaleContract.ZoomToView(pointer, new Vector2(w * .5f, h * .5f), PixelartZoom.Current);
-            var ray = battleCamera.ViewportPointToRay(new Vector3(view.x / w, view.y / h, 0f));
-            return battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500f,
-                out point, out _, out _, _selected != null ? _selected.CrewId : int.MinValue);
+            // Match normal aiming's camera/pixel transform, but never fall back to a guessed floor.
+            Ray ray = AimRay(pointer);
+            var world = battle.PhysicsWorld;
+            if (!world.Raycast(ray.origin, ray.direction, 500f, out point, out Vector3 normal, out bool water)
+                || water || normal.y < .8f) return false;
+            // An obstacle may be the frontmost ray hit. Do not place through it onto a different surface.
+            return world.TerrainCollision != null && world.TerrainCollision.Raycast(ray.origin,
+                ray.direction, 500f, out var land) && Vector3.SqrMagnitude(land.Point - point) < .0025f
+                && land.Kind == BallisticHitKind.Floor;
         }
+
+        /// <summary>Placed items consume actual projected world clicks, never HUD clicks.</summary>
+        public bool TryPlaceAtPointer(Vector2 pointer, bool pointerOverUi) => !pointerOverUi && IsPlacementActive
+            && TryPlacementPointer(pointer, out var ground) && TryPlaceAt(ground);
 
         /// <summary>同一部署命令供指针、确认键与正式对局自动化调用。每次都会重新验地面和占位。</summary>
         public bool TryPlaceAt(Vector3 groundPoint)
