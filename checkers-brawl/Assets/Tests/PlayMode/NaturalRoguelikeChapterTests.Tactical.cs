@@ -657,6 +657,27 @@ namespace CheckersBrawl.Tests
                 return !wet && !absent;
             }
 
+            public string DescribeFocusedEnemy(BattleController battle, CrewBase enemy)
+            {
+                if (enemy == null || !enemy.Alive) return "蓝棋已不在场";
+                var camera = Camera.main;
+                var selected = battle.GetTeam(0).SelectedCharacter;
+                bool locked = selected != null && !TurnRules.CanSwitchSelection(selected.CurrentAction);
+                var results = new List<string>();
+                foreach (var actor in battle.GetTeam(0).Characters)
+                {
+                    if (actor == null || !actor.Alive || !actor.IsGrounded || (locked && actor != selected) ||
+                        (!actor.CurrentAction.CanShoot && !actor.CurrentAction.CanThrow)) continue;
+                    bool pick = TryVisiblePoint(_world, camera, actor, enemy.PhysicsCenter, out var cursor,
+                        out var aim, out var reject, _uiHits, ref _uiPointer, diagnostics: true);
+                    float distance = pick ? Vector3.Distance(aim.Point, enemy.PhysicsCenter) : float.NaN;
+                    results.Add($"{actor.CrewId}@{cursor:F1} " + (pick
+                        ? $"首面={aim.Point:F3} 距中心={distance:F4} 中心可见={distance < .9f}"
+                        : reject));
+                }
+                return $"可行动红棋={results.Count} [" + string.Join(" | ", results) + "]";
+            }
+
             public bool SeenFromCurrentView(CrewBase enemy) =>
                 _allies.Any(actor => actor.IsGrounded && (actor.CurrentAction.CanShoot || actor.CurrentAction.CanThrow)
                     && VisibleEnemy(actor, enemy));

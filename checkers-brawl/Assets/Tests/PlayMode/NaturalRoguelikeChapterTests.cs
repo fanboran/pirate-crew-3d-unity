@@ -367,19 +367,38 @@ namespace CheckersBrawl.Tests
                             var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
                             var beforeFocus = team.SelectedCharacter;
                             string visibleBefore = bootsFocus ? tactical.ReadableEnemyIds() : null;
+                            bool cameraTrace = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CAMERA_TRACE") == "1";
+                            var driverBefore = cameraTrace ? UnityEngine.Object.FindObjectOfType<BattleCameraDriver>() : null;
+                            Vector3 goalBefore = driverBefore != null ? driverBefore.GoalPosition : Vector3.zero;
                             var foe = bootsFocus && hud != null ? FocusUnseenEnemy(hud, battle, tactical) : null;
+                            float sinceClick = Time.realtimeSinceStartup;
+                            Coroutine earlyFrame = null;
                             if (foe == null)
                             {
                                 trace.Log("当前视角没有正收益动作；点真实居中，重新观察一次");
                                 Click(SerializedButton(hud, "centerButton"), "真实玩家居中");
                             }
                             else
+                            {
                                 trace.Log($"远景与原视图没有正收益动作；真实点击未看清的蓝棋血条 id={foe.CrewId}，此前可见=[{visibleBefore}]");
+                                if (cameraTrace)
+                                {
+                                    trace.Log($"蓝血条点击前目标={goalBefore:F3} 状态={input.State}");
+                                    LogBloodbarFrame(trace, foe, sinceClick, "click");
+                                    earlyFrame = battle.StartCoroutine(LogBloodbarEarlyFrame(trace, foe, sinceClick));
+                                }
+                            }
                             tactical.Accepted(); // view changed; previously unavailable buttons/points may now be reachable
                             yield return new WaitForSecondsRealtime(.35f);
                             if (foe != null)
                             {
                                 Assert.AreSame(beforeFocus, team.SelectedCharacter, "点击血条只移动玩家镜头，不得换棋");
+                                if (earlyFrame != null) battle.StopCoroutine(earlyFrame);
+                                if (cameraTrace)
+                                {
+                                    LogBloodbarFrame(trace, foe, sinceClick, "0.35");
+                                    trace.Log(tactical.DescribeFocusedEnemy(battle, foe));
+                                }
                                 trace.Log($"血条取景后可见=[{tactical.ReadableEnemyIds()}]；下一帧按真实视口重选");
                             }
                             continue;

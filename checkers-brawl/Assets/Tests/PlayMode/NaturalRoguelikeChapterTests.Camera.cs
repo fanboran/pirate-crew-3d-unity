@@ -221,6 +221,26 @@ namespace CheckersBrawl.Tests
             return null;
         }
 
+        static void LogBloodbarFrame(BattleTrace trace, CrewBase foe, float sinceClick, string frame)
+        {
+            var driver = Object.FindObjectOfType<BattleCameraDriver>();
+            var camera = Camera.main;
+            if (foe == null || driver == null || camera == null) return;
+            Vector3 raw = camera.WorldToScreenPoint(foe.PhysicsCenter);
+            Vector2 pixel = PixelScaleContract.ViewToZoomed((Vector2)raw, camera.pixelRect.center,
+                Mathf.Max(1f, PixelartZoom.Current));
+            trace.Log($"蓝血条帧 {frame} +{Time.realtimeSinceStartup - sinceClick:F3}s id={foe.CrewId}" +
+                $" alive={foe.Alive} ground={foe.IsGrounded} world={foe.PhysicsCenter:F3} cursor={pixel:F1} z={raw.z:F2}" +
+                $" cam={camera.transform.position:F3} yaw={driver.FocusYawDegrees:F1} focus={driver.FocusPoint:F3}" +
+                $" goal={driver.GoalPosition:F3} overview={driver.OverviewActive}");
+        }
+
+        static IEnumerator LogBloodbarEarlyFrame(BattleTrace trace, CrewBase foe, float sinceClick)
+        {
+            while (Time.realtimeSinceStartup - sinceClick < .10f) yield return null;
+            LogBloodbarFrame(trace, foe, sinceClick, "0.10");
+        }
+
         static bool FindUncoveredPointer(Rect viewport, List<RaycastResult> hits, out Vector2 point)
         {
             // Find empty screen space after the operation card really appears, not a
