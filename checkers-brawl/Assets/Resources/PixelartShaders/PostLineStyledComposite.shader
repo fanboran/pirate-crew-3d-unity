@@ -49,7 +49,6 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                     float3 nearView=centerView;
                     float centerZ=centerView.z;
                     float3 centerWorld=mul(UNITY_MATRIX_I_V,float4(centerView,1)).xyz;
-                    if (zone.z>0.0) color=PostLineApplyLockGrid(color,id,centerWorld,zone);
                     float worldFacing=1.0-mul((float3x3)UNITY_MATRIX_V,SampleSceneNormals(anchorUV)).z;
                     float cut=_ZDeltaCutoff*(1.0+_AngleZScale*saturate(
                         (worldFacing-_AngleZCutoff)/max(1e-5,1.0-_AngleZCutoff)));
@@ -80,7 +79,11 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                         PostLineApplyStatus(rim.rgb,rim.a,id,centerWorld,1.0,canvas);
                     }
                 }
-                return half4(lerp(color,rim.rgb,rim.a),1);
+                float3 composed=lerp(color,rim.rgb,rim.a);
+                // The screen stencil sits over visible face detail; internal crease lines cannot
+                // cut gaps through a band. Actual foreground pixels still win via the center ID.
+                if (zone.z>0.0) composed=PostLineApplyLockBands(composed,id,canvas,zone);
+                return half4(composed,1);
             }
             ENDHLSL
         }

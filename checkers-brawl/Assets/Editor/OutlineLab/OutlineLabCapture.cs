@@ -18,18 +18,21 @@ namespace CheckersBrawl.EditorTools
         const int W=1920, H=1080, Fps=12;
         static readonly string[] ShotNames=
         {
-            "atlas.png","a-b-monochrome.png","a-b-prism.png","material.png","surface-only.png",
+            "atlas.png","a-b-monochrome.png","a-b-prism.png","glaze.png","glaze-only.png",
             "states.png","states-low.png","mixed.png","wall.png","states-no-markers.png","atlas-original-pass.png",
             "disabled-mixed.png","disabled-wall.png",
             "prism-instrument.png","prism-instrument-rear.png","prism-instrument-outline.png",
-            "prism-instrument-disabled.png"
+            "prism-instrument-disabled.png","disabled-camera-a.png","disabled-camera-b.png",
+            "atlas-later.png","glaze-base.png"
         };
-        static readonly string[] ClipNames={"rarity-motion","material-motion","states-orbit","prism-instrument-orbit"};
+        static readonly string[] ClipNames={"rarity-motion","glaze-motion","states-orbit","prism-instrument-orbit","disabled-camera"};
+        const int FirstCameraWitness=17;
+        static readonly Vector3 BandFocus=new Vector3(0,1.27f,-4.98f);
         static bool Armed=>SessionState.GetBool(ArmedKey,false);
         static OutlineLabHost _lab;
         static RenderTexture _target;
         static Texture2D _full,_small;
-        static Color32[] _canvas, _monochrome, _locked;
+        static Color32[] _canvas, _monochrome, _locked, _firstBandCamera, _earlyAtlas, _glazeBoth, _glazeOnly;
         static int _shot,_frame,_last=-1,_waitFrames;
         static string _out;
         static bool _clips, _failedWitness, _stillPosed, _clipPosed, _heroOnly;
@@ -97,7 +100,8 @@ namespace CheckersBrawl.EditorTools
                 _last=Time.frameCount;
                 if (_waitFrames-- > 0) return;
 
-                if (_shot<ShotNames.Length)
+                int stillCount=_heroOnly?FirstCameraWitness:ShotNames.Length;
+                if (_shot<stillCount)
                 {
                     int shot=_shot;
                     if (!_stillPosed)
@@ -114,18 +118,26 @@ namespace CheckersBrawl.EditorTools
                     bool expected=shot!=10 && shot!=13 && shot!=14;
                     if (OutlineIdRegistry.HasStyles != expected)
                         throw new InvalidOperationException("Outline state variant activation mismatch on "+ShotNames[shot]);
+                    if (shot==0) _earlyAtlas=_full.GetPixels32();
                     if (shot==1) _monochrome=_full.GetPixels32();
                     if (shot==2) _failedWitness=!VerifyProbeDifference(_monochrome,_full.GetPixels32());
+                    if (shot==3) _glazeBoth=_full.GetPixels32();
+                    if (shot==4) _glazeOnly=_full.GetPixels32();
                     if (shot==5) _locked=_full.GetPixels32();
                     if (shot==9) _failedWitness|=!VerifyDisabledInterior(_locked,_full.GetPixels32());
                     if (shot==12) _failedWitness|=!VerifyDisabledOcclusion(_full.GetPixels32());
+                    if (shot==FirstCameraWitness) _firstBandCamera=_full.GetPixels32();
+                    if (shot==FirstCameraWitness+1)
+                        _failedWitness|=!VerifyStationaryBandPhase(_firstBandCamera,_full.GetPixels32());
+                    if (shot==19) _failedWitness|=!VerifyOutlineMotion(_earlyAtlas,_full.GetPixels32());
+                    if (shot==20) _failedWitness|=!VerifySeparateGlaze(_glazeBoth,_glazeOnly,_full.GetPixels32());
                     File.WriteAllBytes(Path.Combine(_out,ShotNames[shot]),_full.EncodeToPNG());
                     Debug.Log("[OutlineLab] "+ShotNames[shot]);
                     return;
                 }
 
-                int c=_shot-ShotNames.Length+(_heroOnly?3:0);
-                if (!_clips || c>=ClipNames.Length)
+                int c=_shot-stillCount+(_heroOnly?3:0);
+                if (!_clips || c>=(_heroOnly?4:ClipNames.Length))
                 {
                     Done(_failedWitness?1:0);
                     return;
@@ -171,21 +183,28 @@ namespace CheckersBrawl.EditorTools
 
         static void PoseStill(int shot)
         {
-            _lab.Select(shot>=13 ? 3 : shot<3 || shot==10 ? 0 : shot<5 ? 1 : 2);
+            bool cameraWitness=shot==FirstCameraWitness || shot==FirstCameraWitness+1;
+            bool lateAtlas=shot==19, glazeBase=shot==20;
+            _lab.Select(cameraWitness?2:lateAtlas?0:glazeBase?1:shot>=13?3:shot<3||shot==10?0:shot<5?1:2);
             _lab.SetBypass(shot==10);
-            _lab.SetClock(1.5f);
+            _lab.SetClock(lateAtlas?3.24f:1.5f);
             _lab.SetTestCaption(shot!=1 && shot!=2);
             _lab.SetLightAngle(32f);
-            _lab.SetFinishView(shot==4?2:0);
-            _lab.SetProbe(shot==1?2:shot==2?3:7,0);
-            _lab.SetStateSelection(shot==7?4:shot==11||shot==12?5:0);
+            _lab.SetGlazeView(shot==4?2:glazeBase?3:0);
+            _lab.SetProbe(shot==1?2:shot==2?3:7);
+            _lab.SetStateSelection(shot==7?4:shot==11||shot==12||cameraWitness?5:0);
             _lab.SetLow(shot==6);
             _lab.SetOverlays(shot!=9);
             _lab.SetObstruction(shot==8||shot==12);
             if (shot==8 || shot==12) _lab.MoveShutter(shot==12?-2.90f:2.92f);
-            if(shot>=13)
+            if(cameraWitness)
             {
-                _lab.SetHero(shot==15?8:shot==16?10:0,0);
+                PixelartZoom.SetImmediate(1.57f);
+                _lab.SetView(OutlineLabHost.HomeYaw+(shot==FirstCameraWitness?-21f:28f),BandFocus);
+            }
+            else if(shot>=13 && shot<FirstCameraWitness)
+            {
+                _lab.SetHero(shot==15?8:shot==16?10:0);
                 _lab.SetView(OutlineLabHost.HomeYaw+(shot==14?199f:20f));
             }
         }
@@ -194,25 +213,30 @@ namespace CheckersBrawl.EditorTools
         {
             if (frame==0)
             {
-                _lab.Select(clip);
+                _lab.Select(clip==4?2:clip);
                 _lab.SetTestCaption(true);
                 _lab.SetBypass(false);
                 _lab.SetLow(false);
                 _lab.SetOverlays(true);
                 _lab.SetObstruction(clip==2);
+                if(clip==4)
+                {
+                    _lab.SetStateSelection(5);
+                    PixelartZoom.SetImmediate(1.57f);
+                }
             }
             float phase=frame/59f;
             _lab.SetClock(frame/(float)Fps);
             if (clip==0)
             {
                 if(frame==0 || frame==20 || frame==40)
-                    _lab.SetProbe(frame==0?7:frame==20?8:9,0);
+                    _lab.SetProbe(frame==0?7:frame==20?8:9);
             }
             else if (clip==1)
             {
-                if(frame==0 || frame==20 || frame==40) _lab.SetFinishView(frame/20);
-                _lab.SetLightAngle(32+Mathf.Sin(phase*6.283185f)*57);
-                _lab.SetView(OutlineLabHost.HomeYaw+Mathf.Sin(phase*6.283185f)*17);
+                if(frame==0 || frame==20 || frame==40) _lab.SetGlazeView(frame/20);
+                _lab.SetLightAngle(32f);
+                _lab.SetView(OutlineLabHost.HomeYaw+Mathf.Sin(phase*6.283185f)*13);
             }
             else if (clip==2)
             {
@@ -222,12 +246,17 @@ namespace CheckersBrawl.EditorTools
                 _lab.MoveShutter(Mathf.Lerp(-6.75f,2.95f,Mathf.SmoothStep(0f,1f,phase)));
                 _lab.SetView(OutlineLabHost.HomeYaw+Mathf.Sin(phase*6.283185f)*19);
             }
-            else
+            else if(clip==3)
             {
                 if(frame==0 || frame==26 || frame==47)
-                    _lab.SetHero(frame==0?0:frame==26?8:10,0);
+                    _lab.SetHero(frame==0?0:frame==26?8:10);
                 _lab.SetLightAngle(32+Mathf.Sin(phase*6.283185f)*26);
                 _lab.SetView(OutlineLabHost.HomeYaw+20+phase*360f);
+            }
+            else
+            {
+                // A camera-facing stencil should not follow the changing face normals.
+                _lab.SetView(OutlineLabHost.HomeYaw+24f*Mathf.Cos(phase*6.2831853f),BandFocus);
             }
         }
 
@@ -280,6 +309,67 @@ namespace CheckersBrawl.EditorTools
             string msg=$"[OutlineLab] locked face: {withRed} red witness pixels; {withoutRed} with coverage off.";
             if(success) Debug.Log(msg); else Debug.LogError(msg);
             return success;
+        }
+
+        static bool VerifyOutlineMotion(Color32[] a,Color32[] b)
+        {
+            int monochrome=0,rarity=0;
+            for(int y=H-790;y<H-583;y++) for(int x=150;x<362;x++)
+            {
+                var c=a[y*W+x];var d=b[y*W+x];
+                if(Mathf.Abs(c.r-c.g)<=4 && Mathf.Abs(d.r-d.g)<=4 && Mathf.Abs(c.r-d.r)>=12)
+                    ++monochrome;
+            }
+            for(int y=H-408;y<H-242;y++) for(int x=145;x<1770;x++)
+            {
+                var c=a[y*W+x];var d=b[y*W+x];
+                if(Mathf.Max(Mathf.Abs(c.r-d.r),Mathf.Abs(c.g-d.g),Mathf.Abs(c.b-d.b))>=14)
+                    ++rarity;
+            }
+            string metric=$"[OutlineLab] outline motion: {monochrome} neutral reference pixels; {rarity} rarity edge pixels.";
+            bool ok=monochrome>=80 && rarity>=140;
+            if(ok) Debug.Log(metric); else Debug.LogError(metric);
+            return ok;
+        }
+
+        static bool VerifySeparateGlaze(Color32[] together,Color32[] glaze,Color32[] original)
+        {
+            Vector3 c=_lab.MainCamera.WorldToScreenPoint(new Vector3(7.70f,1.28f,-5.47f));
+            int affectedByGlaze=0, retainedGlazeInGaps=0, hasBand=0;
+            int cy=Mathf.RoundToInt(c.y),cx=Mathf.RoundToInt(c.x);
+            for(int y=cy-28;y<=cy+28;y++) for(int x=cx-39;x<=cx+39;x++)
+            {
+                int i=y*W+x;
+                var a=together[i];var b=glaze[i];var d=original[i];
+                bool changed=Mathf.Max(Mathf.Abs(b.r-d.r),Mathf.Abs(b.g-d.g),Mathf.Abs(b.b-d.b))>=12;
+                if(changed) ++affectedByGlaze;
+                if(changed && a.Equals(b)) ++retainedGlazeInGaps;
+                if(!a.Equals(b) && RedWarning(a)) ++hasBand;
+            }
+            bool ok=affectedByGlaze>=300 && retainedGlazeInGaps>=150 && hasBand>=100;
+            string metric=$"[OutlineLab] independent cosmetic glaze: {affectedByGlaze} changed; {retainedGlazeInGaps} identical gaps when locked; {hasBand} separate red bands.";
+            if(ok) Debug.Log(metric); else Debug.LogError(metric);
+            return ok;
+        }
+
+        static bool VerifyStationaryBandPhase(Color32[] a,Color32[] b)
+        {
+            static bool SaturatedBand(Color32 c)=>c.r>150 && c.r>c.g+64 && c.r>c.b+54;
+            int redA=0,redB=0,diff=0,total=0;
+            // A fixed patch entirely inside the locked object's silhouette from both angles.
+            for(int y=H/2-30;y<H/2+30;y+=2)
+            for(int x=W/2-46;x<W/2+46;x+=2)
+            {
+                bool before=SaturatedBand(a[y*W+x]), after=SaturatedBand(b[y*W+x]);
+                if(before) ++redA;
+                if(after) ++redB;
+                if(before!=after) ++diff;
+                ++total;
+            }
+            bool ok=redA>total/5 && redB>total/5 && redA<total/2 && redB<total/2 && diff<=total/30;
+            string metric=$"[OutlineLab] screen stripe phase after 49 degree camera orbit: {redA}/{redB} saturated pixels; {diff}/{total} different classifications.";
+            if(ok) Debug.Log(metric); else Debug.LogError(metric);
+            return ok;
         }
 
         static bool VerifyDisabledOcclusion(Color32[] pixels)

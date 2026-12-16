@@ -1,7 +1,7 @@
 #ifndef CHECKERS_POSTLINE_STATUS_PATTERNS
 #define CHECKERS_POSTLINE_STATUS_PATTERNS
 // Only the experimental opt-in variant reads these arrays. Ordinary scenes keep the existing four line classes.
-// Opt-in ID table: stroke, two colors, height span + hatch enable/pitch, and hatch color.
+// Opt-in ID table: stroke, two colors, height span + band enable/period, and band color.
 TEXTURE2D(_PostLineStyles);
 float _PostLineStyleTime;
 
@@ -22,21 +22,18 @@ float PostLineBenchOrdered4(int2 pixel)
     return (4.0*low+high+0.5)/16.0;
 }
 
-float3 PostLineApplyLockGrid(float3 color,int id,float3 world,float4 zone)
+float3 PostLineApplyLockBands(float3 color,int id,int2 canvas,float4 zone)
 {
     if (zone.z<=0.0 || !PostLineIsObject(id) || PostLineNoOutline(id)
         || PostLineIsUnderwater(id)) return color;
     float4 dye=LOAD_TEXTURE2D(_PostLineStyles,int2(id,4));
-    // Two nonparallel object-surface slices, a dominant run and a weaker return.
-    // Width is expressed in the pattern: at the 1/36 m art grid both have a real pixel foot.
-    float pitch=zone.w;
-    float p=abs(frac(dot(world,float3(.74,.91,.53))*pitch + .5)-.5);
-    float q=abs(frac(dot(world,float3(.74,-.77,-.53))*pitch + .5)-.5);
-    float primary=1.0-smoothstep(.075,.145,p);
-    float crossBand=1.0-smoothstep(.035,.11,q);
-    float grid=max(primary,dye.a*crossBand);
-    float3 ground=lerp(color*.72,dye.rgb*.22,.23);
-    return lerp(color,lerp(ground,dye.rgb,.16+.84*grid),saturate(zone.z));
+    // A screen-oriented stencil; only the visible center ID above clips it.
+    // Project onto the unit normal so spacing and width are measured in actual canvas pixels.
+    float period=max(6.0,zone.w);
+    float along=(float(canvas.x+canvas.y)+1.0)*.70710678;
+    float centerDistance=abs(frac(along/period)-.5)*period;
+    float stripe=1.0-step(.195*period,centerDistance);
+    return lerp(color,dye.rgb,stripe*saturate(zone.z*dye.a));
 }
 
 void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 world,
@@ -52,12 +49,15 @@ void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 
     float phase = frac(dot(world, float3(0.72, 0.62, -0.33)) * mode.w - _PostLineStyleTime * mode.z);
     float3 paint = high.rgb;
     float strength = mode.y;
-    if (mode.x > 1.5 && mode.x < 2.5) // achromatic height ramp, no timed stepping
+    if (mode.x > 1.5 && mode.x < 2.5) // soft grey current with stable black and white endpoints
     {
         float2 y=LOAD_TEXTURE2D(_PostLineStyles,int2(id,3)).xy;
         float height=saturate((world.y-y.x)/max(.001,y.y-y.x));
-        // Put half-grey in the middle after conversion from linear to display colour.
-        float ramp=height*height;
+        // A travelling diagonal wave moves the intermediate greys. Multiplying by the
+        // height envelope preserves black and white together even in a single still frame.
+        float wave=cos(phase*6.2831853);
+        float flowing=saturate(height+height*(1.0-height)*1.08*wave);
+        float ramp=flowing*flowing;
         paint=lerp(low,high.rgb,ramp);
     }
     else if (mode.x > 2.5 && mode.x < 3.5) // six-colour current with a moving reflected white edge
@@ -103,6 +103,14 @@ void PostLineApplyStatus(inout float3 result, inout float alpha, int id, float3 
             t=(floor(level)+step(PostLineBenchOrdered4(pixel),frac(level)))*.25;
         }
         paint=lerp(low,high.rgb,t);
+    }
+    else if (mode.x > 10.5 && mode.x < 11.5) // rarity hue family plus one short travelling white sweep
+    {
+        float beat=.5-.5*cos((_PostLineStyleTime*.23+float(id)*.137)*6.2831853);
+        paint=lerp(high.rgb,low,beat);
+        float march=frac(dot(world,float3(.21,.19,-.17))-_PostLineStyleTime*.30);
+        float flash=1.0-smoothstep(.021,.056,abs(march-.5));
+        paint=lerp(paint,float3(1,1,1),flash*.94);
     }
     strength *= lerp(1.0, high.a, inward);
     if (strength <= 0.0) return;

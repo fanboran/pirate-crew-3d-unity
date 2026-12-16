@@ -6,6 +6,7 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
         _TintColor("Surface accent", Color) = (.66,.79,.93,1)
         _Finish("Finish mode", Float) = 0
         _LowChroma("Low chroma", Float) = 0
+        _LabGlaze("Cosmetic sheen / strength", Vector) = (0,0,0,0)
         _Stamped("Profile seams", Float) = 1
         _CreaseMode("Creases", Float) = 2
         _OutlinePriority("Outline priority", Float) = 128
@@ -13,8 +14,8 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
         _OutlineStyle("Edge state", Vector) = (0,0,0,1)
         _OutlineStyleA("Primary line / inboard strength", Color) = (.94,.95,1,.22)
         _OutlineStyleB("Secondary line / chromatic flag", Color) = (.06,.08,.11,1)
-        _OutlineOverlay("Warning coverage blend and pitch", Vector) = (0,3.25,0,0)
-        _OutlineHatchColor("Warning coverage color / cross strength", Color) = (1,.32,.43,.62)
+        _OutlineOverlay("Warning coverage blend / art pixels per period", Vector) = (0,22,0,0)
+        _OutlineHatchColor("Warning band color / opacity", Color) = (.97,.22,.29,.97)
         [HideInInspector] _SrcBlend("Source blending", Float) = 1
         [HideInInspector] _DstBlend("Destination blending", Float) = 0
         [HideInInspector] _OutlineId("Renderer id", Float) = 0
@@ -43,7 +44,7 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
             float _PostLineStyleTime;
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _TintColor, _RimLightColor, _OutlineStyleA, _OutlineStyleB;
-                float4 _OutlineStyle, _OutlineOverlay, _OutlineHatchColor;
+                float4 _OutlineStyle, _OutlineOverlay, _OutlineHatchColor, _LabGlaze;
                 float _Finish, _LowChroma, _Stamped, _CreaseMode, _OutlinePriority, _SrcBlend, _DstBlend;
             CBUFFER_END
 
@@ -100,22 +101,26 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
                     color = lerp(_TintColor.rgb * (.68+.20*diffuse), glint, rim + surfaceCatch);
                     alpha = .25 + rim + surfaceCatch;
                 }
-                else if (_Finish > 2.5 && _Finish < 3.5)
-                {
-                    // Interference bands evolve over the material, not over the stencil or the figure's ID.
-                    float phase = frac(dot(i.item,float3(.20,.36,-.13)) + grazing*.72 - _PostLineStyleTime*.19);
-                    float h = floor(phase * 16.0) / 16.0;
-                    float3 hue = saturate(abs(frac(h + float3(1,.666667,.333333))*6.0-3.0)-1.0);
-                    float iridescent = .38 + .36 * step(.28,grazing);
-                    color = lerp(color, hue*.77 + .12, iridescent) * (.72+.28*diffuse);
-                    color += .12 * step(.90, dot(reflect(-view,n),light.direction));
-                }
-
                 else if (_Finish > 3.5)
                 {
                     // The optic is the main value accent even with all state outlines turned off.
                     float core = step(.75, dot(reflect(-view,n),light.direction));
                     color = substrate*(.68+.32*diffuse)+_TintColor.rgb*(.08+.12*core);
+                }
+
+                if (_LabGlaze.x > .5)
+                {
+                    // Cosmetic illumination. It can change the surface facing the light / camera,
+                    // but it cannot change the lock stencil or completely replace the pigment.
+                    float phase=frac(dot(i.item,float3(.28,.37,-.20))+grazing*.19-_PostLineStyleTime*.27);
+                    float wave=.5-.5*cos(phase*6.2831853);
+                    float spec=smoothstep(.52,.93,wave);
+                    float silver=lerp(.047,.80,smoothstep(.19,.93,wave));
+                    float satPhase=frac(phase*.71+grazing*.32+_PostLineStyleTime*.071);
+                    float3 spectrum=saturate(abs(frac(satPhase+float3(1,.666667,.333333))*6.0-3.0)-1.0);
+                    float3 wash=_LabGlaze.x<1.5?silver.xxx:.14+spectrum*.69;
+                    float mix=lerp(.12,.48,spec)*_LabGlaze.y;
+                    color=lerp(color,wash,mix);
                 }
 
                 float gray = dot(color, float3(.2126,.7152,.0722));

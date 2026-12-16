@@ -7,13 +7,18 @@ namespace CheckersBrawl.OutlineLab
     public sealed partial class OutlineLabHost
     {
         static readonly string[] ModeLabels={"原始描边","纯色描边","黑白渐变","多色流光","虚线","呼吸","扫描",
-            "高度渐变","流动渐变","像素抖动","红斜网"};
-        static readonly string[] FinishLabels={"哑光","金属","玻璃","虹彩"};
+            "高度渐变","流动渐变","像素抖动","禁用斜带"};
         static readonly Color Neutral=C(75,77,83), Chalk=C(223,232,237), Muted=C(142,166,184);
         static readonly Color[] Rarities={
             C(200,214,225), C(65,242,132), C(80,172,255),
             C(207,124,255), C(255,199,69), C(255,90,124)
         };
+
+        static readonly Color[] RarityNeighbours={
+            C(228,236,240), C(91,245,169), C(117,198,255),
+            C(225,157,247), C(255,221,128), C(252,110,154)
+        };
+        const int AnimatedRarity=11;
 
         sealed class Part
         {
@@ -26,11 +31,11 @@ namespace CheckersBrawl.OutlineLab
         {
             public readonly System.Collections.Generic.List<Part> Parts=new System.Collections.Generic.List<Part>();
             public Color Primary, Secondary;
-            public int Mode, Finish;
+            public int Mode, Glaze;
             public float Mix=1f, Speed=.64f, Frequency=.67f, Inside=.63f, Hatch;
         }
 
-        Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f,bool instrument=false)
+        Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f,bool instrument=false,Color? substrate=null)
         {
             var sample=new Sample{Primary=Chalk,Secondary=C(21,35,54)};
             _samples.Add(sample);
@@ -39,8 +44,9 @@ namespace CheckersBrawl.OutlineLab
             slot.transform.localPosition=new Vector3(x,y,z);
             if (!instrument)
             {
-                Material reference=FinishMaterial(name+" / dark neutral reference",Neutral);
-                sample.Parts.Add(new Part{Material=reference,Role="Custom",Color=Neutral});
+                Color color=substrate??Neutral;
+                Material reference=FinishMaterial(name+" / diagnostic reference",color);
+                sample.Parts.Add(new Part{Material=reference,Role="Custom",Color=color});
                 slot.transform.localScale=Vector3.one*scale;
                 MeshObject(slot.transform,name,Vector3.zero,_hexReference,reference);
                 return sample;
@@ -118,19 +124,6 @@ namespace CheckersBrawl.OutlineLab
                         bool edge=part.Role=="EnamelEdge";
                         body=edge?C(59,129,155):C(36,84,118);
                         tint=edge?C(86,155,180):body;
-                        finish=s.Finish;
-                        if(finish==1)
-                        {
-                            body=edge?C(152,110,58):C(103,71,53);
-                            tint=C(255,222,164);
-                            rim=C(247,211,131,.72f);
-                        }
-                        else if(finish==2)
-                        {
-                            body=C(99,162,178);
-                            tint=edge?C(104,192,199):C(58,153,166);
-                            rim=C(218,245,249,.83f);
-                        }
                         break;
                     case "Iron": body=C(48,61,80);tint=C(132,165,175);finish=1;break;
                     case "Seam": body=C(28,38,56);break;
@@ -143,7 +136,7 @@ namespace CheckersBrawl.OutlineLab
                     case "GlassEdge": body=C(103,189,203);tint=C(112,216,224);finish=2;break;
                     case "Optic": body=C(66,193,181);tint=C(91,244,225);finish=4;break;
                     case "OpticDark": body=C(25,105,126);tint=C(65,175,184);finish=4;break;
-                    default: finish=s.Finish; tint=s.Primary; break;
+                    default: tint=s.Primary; break;
                 }
                 Material m=part.Material;
                 if (_low) rim=Grey(rim,0,1);
@@ -153,9 +146,10 @@ namespace CheckersBrawl.OutlineLab
                 m.SetColor(StyleA,primary);
                 m.SetColor(StyleB,secondary);
                 m.SetVector(StyleId,_bypass?Vector4.zero:new Vector4(s.Mode,s.Mix,s.Speed,s.Frequency));
-                m.SetVector(OverlayId,new Vector4(!_layers || _bypass?0f:s.Hatch,3.25f,0,0));
-                m.SetColor(HatchColorId,_low?C(232,232,232,.62f):C(251,83,110,.62f));
+                m.SetVector(OverlayId,new Vector4(!_layers || _bypass?0f:s.Hatch,22f,0,0));
+                m.SetColor(HatchColorId,_low?C(218,218,218,.97f):C(248,56,74,.97f));
                 m.SetFloat(FinishId,finish);
+                m.SetVector(GlazeId,new Vector4(s.Glaze,1f,0f,0f));
                 m.SetFloat(LowId,_low?.91f:0f);
                 bool glass=finish==2;
                 m.SetFloat("_SrcBlend",glass?(float)BlendMode.SrcAlpha:(float)BlendMode.One);
@@ -205,14 +199,15 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(0,"I | Rarity and kinetic outline").transform;
             Deck(r,"Pose-locked atlas");
-            Caption(r,"01  稀有度 · 深灰六棱柱",0,.14f,10.36f,4.1f,Chalk);
+            Caption(r,"01  稀有度 · 缓慢变色与斜向扫光",0,.14f,10.36f,4.1f,Chalk);
             var tiers=new[]{"普通","优良","稀有","史诗","传说","遗物"};
             for(int i=0;i<6;++i)
             {
                 float x=-9.75f+i*3.9f,z=5.30f;
                 Base(r,x,z,3.29f,2.80f);
                 Sample s=SampleAt(r,tiers[i],x,z,1.12f);
-                s.Mode=1;s.Primary=Rarities[i];s.Inside=.78f;Apply(s);
+                s.Mode=AnimatedRarity;s.Primary=Rarities[i];s.Secondary=RarityNeighbours[i];
+                s.Inside=.78f;Apply(s);
                 Caption(r,tiers[i],x,.19f,z-1.87f,3.5f,Chalk);
                 // Position, label, and number stay readable when the brightness and hue are compared separately.
                 Pips(r,x,z-2.44f,i+1);
@@ -236,7 +231,7 @@ namespace CheckersBrawl.OutlineLab
                 Apply(s);
                 Caption(r,labels[i],x,.22f,z-2.27f,3.55f,Chalk);
             }
-            _probeLegend=Caption(r,"对照  高度渐变 / 哑光",0,.18f,-8.16f,3.5f,Muted);
+            _probeLegend=Caption(r,"切换对照  高度渐变",0,.18f,-8.16f,3.5f,Muted);
         }
 
         static void ConfigureSwatch(Sample s,int mode)
@@ -248,7 +243,7 @@ namespace CheckersBrawl.OutlineLab
             s.Inside=.84f;
             s.Primary=Chalk;
             s.Secondary=C(21,35,54);
-            if(mode==2){s.Primary=C(253,253,253);s.Secondary=C(9,9,9);s.Inside=.96f;}
+            if(mode==2){s.Primary=C(253,253,253);s.Secondary=C(9,9,9);s.Inside=.96f;s.Speed=.37f;}
             if(mode==7){s.Primary=C(255,229,171);s.Secondary=C(163,104,250);}
             if(mode==8){s.Primary=C(129,247,249);s.Secondary=C(247,124,217);}
             if(mode==9){s.Primary=C(255,237,182);s.Secondary=C(107,157,255);}
@@ -270,49 +265,36 @@ namespace CheckersBrawl.OutlineLab
             MeshObject(r,"Printed rank",new Vector3(0,.012f,0),Own(d.Build("Rank marks")),_ink);
         }
 
-        void BuildFinishBench()
+        void BuildGlazeBench()
         {
-            Transform r=Section(1,"II | Material and surface variants").transform;
-            Deck(r,"Material comparison stage");
-            Caption(r,"03  材质 · 随光变化的边缘",0,.14f,10.36f,4.3f,Chalk);
-            var finish=new[]{"哑光涂层","抛光金属","透色玻璃","虹彩表皮"};
-            for(int i=0;i<4;++i)
+            Transform r=Section(1,"II | Cosmetic glaze and lock masking").transform;
+            Deck(r,"Cosmetic glaze comparisons");
+            Color baseTint=C(57,141,123);
+            Caption(r,"03  同一青绿色底色的炫彩",0,.14f,10.36f,4.3f,Chalk);
+            string[] upper={"原色，无炫彩","黑白炫彩","彩色炫彩"};
+            for (int i=0;i<upper.Length;++i)
             {
-                float x=-8.65f+i*(17.30f/3f),z=4.29f;
-                Base(r,x,z,4.8f,3.8f);
-                if(i==2) Backing(r,x,z);
-                Sample s=SampleAt(r,finish[i],x,z,1.46f);
-                s.Finish=i;Apply(s);
-                Caption(r,finish[i],x,.13f,z-2.55f,3.6f,Chalk);
+                float x=(i-1)*7.70f,z=4.44f;
+                Base(r,x,z,5.04f,3.70f);
+                var s=SampleAt(r,upper[i],x,z,1.48f,substrate:baseTint);
+                s.Glaze=i;
+                Apply(s);
+                Caption(r,upper[i],x,.16f,z-2.50f,3.64f,Chalk);
             }
-            Line(r,1.28f);
-            Caption(r,"04  表皮与描边",0,.24f,.46f,4.3f,Chalk);
-            var cases=new[]{"仅描边","仅表皮","描边和表皮"};
-            for(int i=0;i<3;++i)
-            {
-                float x=(i-1)*7.48f,z=-5.55f;
-                Base(r,x,z,5.4f,3.8f);
-                Sample s=SampleAt(r,cases[i],x,z,1.52f);
-                s.Finish=i==0?0:3;s.Mode=i==1?0:3;s.Frequency=.72f;s.Speed=i==2?-.48f:.64f;
-                s.Inside=.42f;Apply(s);
-                TextLabel(r,cases[i],x,z,i==2,s);
-            }
-        }
 
-        void TextLabel(Transform r,string text,float x,float z,bool control,Sample sample)
-        {
-            var caption=Caption(r,text,x,.20f,z-2.5f,3.6f,Chalk);
-            if(control){_finishLegend=caption;_finishProbe=sample;}
-        }
-
-        void Backing(Transform r,float x,float z)
-        {
-            // Behind the glass, not painted onto it. Angle the light or orbit to verify this.
-            for(int i=0;i<8;++i)
+            Line(r,1.29f);
+            Caption(r,"04  炫彩与状态覆盖是两层",0,.25f,.38f,4.28f,Chalk);
+            string[] lower={"只有彩色炫彩","只有禁用斜带","炫彩和禁用叠加"};
+            for (int i=0;i<lower.Length;++i)
             {
-                float dx=(i-3.5f)*.36f;
-                Plate(r,"Glass transmission backing",x+dx,.301f,z+.42f,.18f,3.39f,.014f,
-                    i%2==0?_shell:_plinth);
+                float x=(i-1)*7.70f,z=-5.47f;
+                Base(r,x,z,5.17f,3.70f);
+                var s=SampleAt(r,lower[i],x,z,1.48f,substrate:baseTint);
+                s.Glaze=i==1?0:2;
+                if(i==0) Apply(s);
+                else ConfigureState(s,ShowcaseState.Locked);
+                var caption=Caption(r,lower[i],x,.18f,z-2.50f,3.64f,Chalk);
+                if(i==2){_glazeProbe=s;_glazeLegend=caption;}
             }
         }
     }

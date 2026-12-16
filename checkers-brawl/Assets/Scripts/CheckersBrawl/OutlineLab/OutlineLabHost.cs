@@ -35,20 +35,21 @@ namespace CheckersBrawl.OutlineLab
         static readonly int BaseId=Shader.PropertyToID("_BaseColor");
         static readonly int TintId=Shader.PropertyToID("_TintColor");
         static readonly int FinishId=Shader.PropertyToID("_Finish");
+        static readonly int GlazeId=Shader.PropertyToID("_LabGlaze");
         static readonly int LowId=Shader.PropertyToID("_LowChroma");
         static readonly int RimId=Shader.PropertyToID("_RimLightColor");
 
         Shader _specShader, _markShader;
         Mesh _hexReference;
-        Sample _probe, _stateProbe, _finishProbe, _hero;
+        Sample _probe, _stateProbe, _glazeProbe, _hero;
         Transform _shutter;
-        OutlineLabCaption _probeLegend, _stateLegend, _finishLegend;
+        OutlineLabCaption _probeLegend, _stateLegend, _glazeLegend;
         Material _shell, _plinth, _ink, _softInk;
         TMP_FontAsset _captionFont;
         Font _font;
         float _clock;
         bool _ready, _low, _running=true, _hud=true, _layers=true, _obstruct, _returnToOrbit, _bypass;
-        int _page, _probeMode, _probeFinish, _stateMode, _finishView, _lightView, _heroMode, _heroFinish;
+        int _page, _probeMode, _stateMode, _glazeView, _heroMode;
 
         public Camera MainCamera=>mainCamera;
         public bool Ready=>_ready;
@@ -86,7 +87,6 @@ namespace CheckersBrawl.OutlineLab
             foreach(string title in PageTitles) OutlineLabCaption.RequireGlyphs(_captionFont,title);
             foreach(string hint in HudHints) OutlineLabCaption.RequireGlyphs(_captionFont,hint);
             foreach(string mode in ModeLabels) OutlineLabCaption.RequireGlyphs(_captionFont,mode);
-            foreach(string finish in FinishLabels) OutlineLabCaption.RequireGlyphs(_captionFont,finish);
             OutlineIdRegistry.RegisterExtraShader(SampleShaderName);
             _hexReference=Own(OutlineLabMesh.ReferenceHex());
             _shell=FinishMaterial("Graphite stage", C(48,57,73));
@@ -94,7 +94,7 @@ namespace CheckersBrawl.OutlineLab
             _ink=MarkMaterial(C(155,175,189,.8f));
             _softInk=MarkMaterial(C(119,146,160,.52f));
             BuildAtlas();
-            BuildFinishBench();
+            BuildGlazeBench();
             BuildStateBench();
             BuildHeroBench();
             Select(0);
@@ -123,22 +123,12 @@ namespace CheckersBrawl.OutlineLab
             if (Input.GetKeyDown(KeyCode.F1)) _hud=!_hud;
             if (Input.GetKeyDown(KeyCode.P)) _running=!_running;
             if (Input.GetKeyDown(KeyCode.O) && _page==2) SetObstruction(!_obstruct);
-            if (Input.GetKeyDown(KeyCode.M))
-            {
-                if (_page==0) SetProbe(_probeMode,(_probeFinish+1)%4);
-                if (_page==3) SetHero(_heroMode,(_heroFinish+1)%4);
-                if (_page==1)
-                {
-                    _lightView=(_lightView+1)%3;
-                    SetLightAngle(32f+_lightView*62f);
-                }
-            }
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 if (_page==2) SetStateSelection((_stateMode+1)%6);
-                else if (_page==1) SetFinishView((_finishView+1)%4);
-                else if (_page==3) SetHero((_heroMode+1)%ModeLabels.Length,_heroFinish);
-                else SetProbe((_probeMode+1)%ModeLabels.Length,_probeFinish);
+                else if (_page==1) SetGlazeView((_glazeView+1)%4);
+                else if (_page==3) SetHero((_heroMode+1)%ModeLabels.Length);
+                else SetProbe((_probeMode+1)%ModeLabels.Length);
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -147,11 +137,10 @@ namespace CheckersBrawl.OutlineLab
                 SetBypass(false);
                 SetOverlays(true);
                 SetObstruction(false);
-                SetProbe(7,0);
+                SetProbe(7);
                 SetStateSelection(0);
-                SetFinishView(0);
-                SetHero(0,0);
-                _lightView=0;
+                SetGlazeView(0);
+                SetHero(0);
                 SetLightAngle(32f);
                 PixelartZoom.SetImmediate(_page==3?1.86f:1f);
                 SetView(_page==3?HomeYaw+20f:HomeYaw);
@@ -180,9 +169,10 @@ namespace CheckersBrawl.OutlineLab
             OutlineIdRegistry.Invalidate();
         }
 
-        public void SetView(float yaw)
+        public void SetView(float yaw,Vector3? focus=null)
         {
-            orbit.Configure(_page==3?new Vector3(0f,2.25f,0):new Vector3(0f,.63f,.32f),yaw,30f,54f);
+            var home=_page==3?new Vector3(0f,2.25f,0):new Vector3(0f,.63f,.32f);
+            orbit.Configure(focus??home,yaw,30f,54f);
             UpdateCaptions();
         }
 
@@ -199,38 +189,34 @@ namespace CheckersBrawl.OutlineLab
                 if (t.gameObject.activeInHierarchy) t.rotation=mainCamera.transform.rotation;
         }
 
-        public void SetProbe(int mode,int finish)
+        public void SetProbe(int mode)
         {
             _probeMode=Mathf.Clamp(mode,0,ModeLabels.Length-1);
-            _probeFinish=Mathf.Clamp(finish,0,3);
             if (_probe==null) return;
             ConfigureSwatch(_probe,_probeMode);
-            _probe.Finish=_probeFinish;
             Apply(_probe);
             if (_probeLegend!=null)
-                _probeLegend.Text="对照  "+ModeLabels[_probeMode]+" / "+FinishLabels[_probeFinish];
+                _probeLegend.Text="切换对照  "+ModeLabels[_probeMode];
             OutlineIdRegistry.Invalidate();
         }
 
-        public void SetFinishView(int view)
+        public void SetGlazeView(int view)
         {
-            _finishView=Mathf.Clamp(view,0,3);
-            if (_finishProbe==null) return;
-            _finishProbe.Finish=_finishView==1 || _finishView==3 ? 0 : 3;
-            _finishProbe.Mode=_finishView==2 || _finishView==3 ? 0 : 3;
-            Apply(_finishProbe);
-            if (_finishLegend!=null)
-                _finishLegend.Text=new[]{"描边和表皮","仅描边","仅表皮","无强化"}[_finishView];
+            _glazeView=Mathf.Clamp(view,0,3);
+            if (_glazeProbe==null) return;
+            _glazeProbe.Glaze=_glazeView==0 || _glazeView==2?2:0;
+            ConfigureState(_glazeProbe,_glazeView<2
+                ? ShowcaseState.Locked : ShowcaseState.Normal);
+            if (_glazeLegend!=null)
+                _glazeLegend.Text=new[]{"炫彩和禁用叠加","只有禁用斜带","只有彩色炫彩","只看原色"}[_glazeView];
             OutlineIdRegistry.Invalidate();
         }
 
-        public void SetHero(int mode,int finish)
+        public void SetHero(int mode)
         {
             _heroMode=Mathf.Clamp(mode,0,ModeLabels.Length-1);
-            _heroFinish=Mathf.Clamp(finish,0,3);
             if (_hero==null) return;
             ConfigureSwatch(_hero,_heroMode);
-            _hero.Finish=_heroFinish;
             Apply(_hero);
             OutlineIdRegistry.Invalidate();
         }
@@ -296,19 +282,19 @@ namespace CheckersBrawl.OutlineLab
         }
 
 
-        static readonly string[] PageTitles={"稀有度与流动描边","材质、表皮和轮廓","场景状态与遮挡","折光仪近观"};
+        static readonly string[] PageTitles={"稀有度与流动描边","黑白和彩色炫彩","场景状态与遮挡","折光仪近观"};
         const string HudTitle="状态描边实验室  /  ";
         const string HudNavigation="     [1-4 / Tab] 换页    [右拖 / 滚轮] 检视";
         const string HudToggles="     B 原描边   C 低彩   P 暂停   F 侧视   R 复位";
         static readonly string[] HudHints={HudTitle,HudNavigation,HudToggles,
-            "空格 换对照描边   M 换表皮","空格 换右侧对照   M 转主光",
-            "空格 改状态   O 遮挡   V 指示层","空格 换描边   M 换表皮"};
+            "空格 换对照描边","空格 换右侧对照   V 撤状态覆盖",
+            "空格 改状态   O 遮挡   V 指示层","空格 换描边"};
 
         void OnGUI()
         {
             if (!_ready || !_hud || ExternalClock) return;
             string title=PageTitles[_page];
-            if (_page==3) title+="  "+ModeLabels[_heroMode]+" / "+FinishLabels[_heroFinish];
+            if (_page==3) title+="  "+ModeLabels[_heroMode];
             float scale=Mathf.Max(.65f,Mathf.Min(Screen.width/1440f,1.2f));
             var style=new GUIStyle(GUI.skin.label)
             {
