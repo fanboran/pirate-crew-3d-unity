@@ -38,7 +38,7 @@ namespace CheckersBrawl.UI
         public const string RunConcedeAction = "放弃冒险";
         public const string RunConcedeConfirm = "放弃本次冒险？进度会清空。";
         public const string RunConcededTitle = "已放弃本次冒险";
-        public const string RunConcedeReturn = "返回并开始新局";
+        public const string RunConcedeReturn = "返回闯关入口";
 
         // ==================================================================
         // 主菜单（§6.2）
