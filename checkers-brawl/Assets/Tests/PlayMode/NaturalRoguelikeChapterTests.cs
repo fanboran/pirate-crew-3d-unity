@@ -62,6 +62,7 @@ namespace CheckersBrawl.Tests
                 RequireClear + " 只接受 0 或 1");
             _requireClear = requireClear == "1";
 
+            Assert.IsTrue(Application.isBatchMode, "此冒险探针须在独立 batch 进程执行，避免接触现有存档");
             HeadlessFrustumNoise.Suppress();
             _previousScale = Time.timeScale;
             _previousRandom = UnityEngine.Random.state;
@@ -72,12 +73,8 @@ namespace CheckersBrawl.Tests
             yield return SceneFlowTests.WaitForTransitionEnd();
 
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun, "只在隔离的无头验证会话运行，不覆盖既有冒险");
-            if (_fullRun || concede)
-            {
-                Assert.IsTrue(Application.isBatchMode, "此冒险测试须在独立 batch 进程执行");
-                Assert.IsNotNull(_fullRunStartupSaveRoot, "启动期临时目录未挂载，不读默认存档");
-                Assert.AreEqual(_fullRunStartupSaveRoot, SaveManager.Instance.SaveRootPath);
-            }
+            Assert.IsNotNull(_fullRunStartupSaveRoot, "启动期临时目录未挂载，不读默认存档");
+            Assert.AreEqual(_fullRunStartupSaveRoot, SaveManager.Instance.SaveRootPath);
             _previousSaveRoot = SaveManager.Instance.SaveRootPath;
             _previousAim = AimSettings.Mode;
             SaveManager.Instance.SaveRootPath = Path.Combine(Path.GetTempPath(), "pc3d-rogue-natural-" + Guid.NewGuid().ToString("N"));
@@ -430,7 +427,8 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(choice.Bag.HasBranch(choice.Branch), "没有给所选骰组装配进化");
                 Debug.Log("[RogueNatural] 选择真实进化 " + choice.Row);
             }
-            else if (FindRow("LootGamblerDice") != null && (!tactical || FindRow("LootArmorShell") == null) &&
+            else if (FindRow("LootGamblerDice") != null && (!tactical || FindRow("LootArmorShell") == null
+                || !run.Pieces.Any(p => CanEquip(p, AttachmentId.ArmorShell))) &&
                 (run.Weapons.Count == 0 ||
                 (preferDice && !run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.GamblerDice))))
             {
@@ -988,6 +986,7 @@ namespace CheckersBrawl.Tests
             public int InitialQuota => _quota;
             public int PlayerCommands { get; private set; }
             public int PlayerShots { get; private set; }
+            int _redRingOuts, _blueRingOuts;
 
             public BattleTrace(int seed, RoguelikeRunState run, bool pass)
             { _seed = seed; _chapter = run.CurrentChapter; _stage = run.CurrentLevel; Map = run.CurrentMapNumber;
@@ -1023,6 +1022,11 @@ namespace CheckersBrawl.Tests
             {
                 CrewBase crew = Battle.AllCrews.FirstOrDefault(x => x != null && x.CrewId == p.CrewId);
                 string cause = crew == null ? "未知" : crew.WentOutOfBounds ? "场外" : crew.Drowned ? "落水" : "HP";
+                if (crew != null && (crew.WentOutOfBounds || crew.Drowned))
+                {
+                    if (p.TeamIndex == 0) _redRingOuts++;
+                    else _blueRingOuts++;
+                }
                 Log($"出局 team={p.TeamIndex} id={p.CrewId} reason={cause} HP={crew?.Health} at={crew?.transform.position}");
             }
             void OnFinish(MatchFinishedPayload p)
@@ -1042,7 +1046,8 @@ namespace CheckersBrawl.Tests
             public void Log(string item) => _log.Add(Time.fixedTime.ToString("F2") + " " + item);
             public string Report(string reason) =>
                 $"[RogueNatural] seed={_seed} {_chapter}-{_stage} map={Map} node={_node} openQuota={_quota}"
-                + $" crowns={InitialBlueCrowns} redShots={PlayerShots} passOnly={PassOnly} outcome={Outcome} {reason}\n"
+                + $" crowns={InitialBlueCrowns} redShots={PlayerShots} redJumps={PlayerCommands - PlayerShots}"
+                + $" rings=red:{_redRingOuts}/blue:{_blueRingOuts} passOnly={PassOnly} outcome={Outcome} {reason}\n"
                 + string.Join("\n", _log);
         }
     }
