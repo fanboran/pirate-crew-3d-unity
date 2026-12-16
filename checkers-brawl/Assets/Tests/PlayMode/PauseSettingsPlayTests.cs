@@ -9,7 +9,6 @@ using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.UI;
 using NUnit.Framework;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
@@ -63,8 +62,12 @@ namespace CheckersBrawl.Tests
             Assert.That(menu.transform.localScale, Is.EqualTo(Vector3.one));
             Assert.That(GameObject.Find("PlayBorder"), Is.Null);
             Assert.That(Resources.Load<Texture2D>("MainMenu/TitleMark"), Is.Null);
-            foreach (var label in menu.GetComponentsInChildren<TMP_Text>())
-                Assert.That(new[] {8f,10f,12f,16f}, Does.Contain(label.fontSize), label.name);
+            var labels = menu.GetComponentsInChildren<MaskableGraphic>()
+                .Where(g => g.GetType().Name == "TextMeshProUGUI").ToArray();
+            Assert.That(labels.Length, Is.GreaterThanOrEqualTo(3));
+            foreach (var label in labels)
+                Assert.That(new[] {8f,10f,12f,16f},
+                    Does.Contain((float)label.GetType().GetProperty("fontSize").GetValue(label)), label.name);
             Press("SettingsButton");
             yield return Settled();
             var menuStack = Object.FindObjectOfType<UiModalStack>();
