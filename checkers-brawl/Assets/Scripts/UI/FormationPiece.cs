@@ -8,9 +8,17 @@ using UnityEngine.UI;
 namespace CheckersBrawl.UI
 {
     /// <summary>将战斗单位的两个凸网格正交投影到画布，按面着色。编成页无需额外相机。</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class FormationPiece : MaskableGraphic, IPointerClickHandler, IBeginDragHandler,
         IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
     {
+        protected override void Awake()
+        {
+            useLegacyMeshGeneration = false;
+            base.Awake();
+        }
+
+        public int VertexCount { get; private set; }
         public const int Step = 48;
         static readonly MeshData Body = CrewMeshFactory.Frustum(CrewMeshLibrary.BodyTopRadius,
             CrewMeshLibrary.BodyBottomRadius, CrewMeshLibrary.BodyHeight, CrewMeshLibrary.BodySides);
@@ -100,6 +108,7 @@ namespace CheckersBrawl.UI
             float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
             DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
             DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
+            VertexCount = vh.currentVertCount;
             for (int i = 0; i < _kits; i++)
             {
                 float x = 8 + i * 6;
