@@ -1,0 +1,336 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Core;
+using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed class AdventureDiceHudTests
+    {
+        static readonly DieKind[] Faces = (DieKind[])Enum.GetValues(typeof(DieKind));
+
+        [Test]
+        public void DiceCopyMatchesEveryFaceAndTruePayment()
+        {
+            var describe = typeof(BattleHud).GetMethod("DescribeDie", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(describe);
+            string Copy(DieKind die, int group, bool loaded, bool doubleRoll, bool pairing, bool free) =>
+                (string)describe.Invoke(null, new object[] { die, 3, group, 1, loaded, doubleRoll, pairing, free });
+            foreach (var kind in Faces)
+            {
+                int sides = DieFace.Resolve(kind, 1, false).Sides;
+                int high = DieFace.Resolve(kind, sides, true).Score;
+                Assert.That(Copy(kind, 7, false, false, false, false), Does.Contain($"满面×2（{high}）").And.Contain("掷1落空"));
+                int anchor = Enumerable.Range(1, sides).First(n => DieFace.Resolve(kind, n, true).GrantsBonus);
+                Assert.That(Copy(kind, 7, true, false, false, false), Does.Contain("1有效").And.Contain($"{anchor}+"));
+            }
+            Assert.That(Copy(DieKind.Percentile, 7, true, false, false, false),
+                Does.Contain("随机伤一枚活棋").And.Contain("含自己与队友"));
+            Assert.That(Copy(DieKind.D4, 2, false, true, true, false),
+                Does.Contain("是第二颗").And.Contain("扣2颗").And.Contain("升级消失"));
+            Assert.That(Copy(DieKind.D4, 1, true, true, false, false),
+                Does.Contain("改投单颗").And.Contain("扣1颗").And.Contain("升级消失"));
+            Assert.That(Copy(DieKind.D4, 1, true, true, false, true),
+                Does.Contain("永动免扣").And.Not.Contain("升级消失"));
+        }
+
+        [UnityTest]
+        public IEnumerator AdventureDiceHud_RealNarrowTabsPairCancelAndFinalGroup()
+        {
+            HeadlessFrustumNoise.Suppress();
+            int previousScale = PixelScaleService.AppliedUnit;
+            try
+            {
+                yield return SceneFlowTests.LoadBootstrapperFresh();
+                yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                Click(GameObject.Find("BattleButton").GetComponent<Button>());
+                yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+
+                var maps = PendingLevel.RunMaps();
+                Assert.That(maps, Is.Not.Empty);
+                // 只布置库存条件；选、配、取消、正式投出和扣除仍用战斗的原生 UI。
+                var run = RoguelikeRunApi.StartNewRun(114, maps);
+                Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int first));
+                Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int pair));
+                Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int last));
+                Assert.IsTrue(run.TryUnlockBranch(pair, RoguelikeCatalog.LoadedDiceBranch));
+                Assert.IsTrue(run.TryUnlockBranch(pair, RoguelikeCatalog.DoubleRollBranch));
+                Assert.IsTrue(run.TryUnlockBranch(last, RoguelikeCatalog.LoadedDiceBranch));
+                Assert.IsTrue(run.TryUnlockBranch(last, RoguelikeCatalog.DoubleRollBranch));
+                foreach (var kind in Faces.Where(k => k != DieKind.D4))
+                    Assert.IsTrue(run.TryPlayDie(last, 0, kind, out _));
+                Object.FindObjectOfType<LevelSelectController>().Refresh();
+                yield return null;
+                Click(GameObject.Find("EnterRunBattle").GetComponent<Button>());
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = Object.FindObjectOfType<BattleController>();
+                var input = Object.FindObjectOfType<BattleInteractionController>();
+                var hud = Object.FindObjectOfType<BattleHud>();
+                Assert.IsTrue(battle.IsPlayerRunBattle);
+                yield return Until(() => battle.AllCrews.All(c => c.Alive && c.IsGrounded) &&
+                    !battle.IsAnythingActive(), "实际冒险开局未站稳");
+                var canvas = hud.GetComponentInParent<Canvas>();
+                var panel = Find<RectTransform>(canvas.transform, "WeaponPanel");
+                var field = (RectTransform)panel.parent;
+                var map = canvas.GetComponentInChildren<BattleMinimap>(true).transform;
+                Assert.AreSame(field.parent, map.parent);
+                var viewport = (RectTransform)new GameObject("DiceQaViewport", typeof(RectTransform)).transform;
+                viewport.SetParent(canvas.transform, false);
+                viewport.SetSiblingIndex(Mathf.Min(field.GetSiblingIndex(), map.GetSiblingIndex()));
+                foreach (var child in new[] { field.transform, map }.OrderBy(t => t.GetSiblingIndex()).ToArray())
+                    child.SetParent(viewport, false);
+                viewport.anchorMin = viewport.anchorMax = viewport.pivot = Vector2.zero;
+                viewport.anchoredPosition = Vector2.zero;
+                Assert.IsTrue(PixelScaleService.SetScale(4));
+                yield return null;
+                viewport.sizeDelta = new Vector2(160, 120);
+                float fit = Mathf.Min(1f, canvas.pixelRect.width / 640f, canvas.pixelRect.height / 480f);
+                viewport.localScale = new Vector3(fit, fit, 1);
+                yield return null;
+                Assert.That(canvas.scaleFactor, Is.EqualTo(4f).Within(.01f));
+
+                var actor = battle.GetTeam(0).FirstAlive();
+                Assert.IsTrue(input.SelectUnit(actor));
+                yield return Until(() => Ready(panel), "冒险库存未显示");
+                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
+                CheckDock(panel, field);
+                Click(Find<Button>(panel, "DiceSet0"));
+                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(first));
+                Click(Find<Button>(panel, "DiceSet2"));
+                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
+                Assert.IsTrue(run.TryGetWeapon(pair, out var both));
+                int beforePair = both.AmmoRemaining;
+
+                // 按真实库存页把七颗逐一找到。每格的实悬停本身也不能拦住同一点击点。
+                foreach (var kind in Faces)
+                {
+                    Button cell = null;
+                    yield return PageTo(panel, "Die_" + kind, b => cell = b);
+                    yield return Hover(cell, canvas, field,
+                        kind == DieKind.Percentile ? "D% · 百分骰" : $"{kind} · 赌徒骰组",
+                        kind == DieKind.Percentile ? "含自己与队友" : "伤害上限", "灌铅", "确认扣2颗");
+                }
+
+                Button die = null;
+                yield return PageTo(panel, "Die_D4", b => die = b);
+                Click(die);
+                Assert.IsTrue(BattleApi.SelectedDie.NeedsPartner);
+                Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair));
+                var cancelPair = Find<Button>(panel, "CancelPair");
+                Inside((RectTransform)cancelPair.transform, panel);
+                yield return Hover(cancelPair, canvas, field, "取消双骰配对", "尚未扣骰");
+                yield return DemoCapture.Observe("adventure-dice-pair");
+                Click(cancelPair);
+                Assert.That(BattleApi.SelectedDie, Is.Null);
+                Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair));
+                CheckDock(panel, field);
+
+                yield return PageTo(panel, "Die_D4", b => die = b);
+                Click(die);
+                yield return PageTo(panel, "Die_D6", b => die = b);
+                Click(die);
+                Assert.That(BattleApi.SelectedDie.Second, Is.EqualTo(DieKind.D6));
+                yield return Until(() => Find<Button>(field, "ConfirmOperationButton").IsInteractable() &&
+                    Ready((RectTransform)Find<Button>(field, "ConfirmOperationButton").transform.parent), "双骰真瞄准未就绪");
+                Click(Find<Button>(field, "ConfirmOperationButton"));
+                Assert.That(both.AmmoRemaining, Is.EqualTo(beforePair - 2), "真实双骰确认恰扣两颗");
+                RectTransform receipt = Find<RectTransform>(field, "DiceResult");
+                Assert.IsTrue(receipt.gameObject.activeInHierarchy);
+                Assert.That(receipt.rect.height, Is.GreaterThan(42f), "短画布的两颗结果应换成两行");
+                CheckReceipt(receipt, field, "本次扣 2 颗");
+                MeshFits(receipt.Find("Result").GetComponent<TMP_Text>());
+                MeshFits(receipt.Find("SecondResult").GetComponent<TMP_Text>());
+
+                yield return Until(() => !battle.IsMatchOver && battle.CurrentTeam == battle.GetTeam(0)
+                    && !battle.IsAnythingActive() && input.State == InteractionState.FreeCamera, "实战未返回红方", 35f);
+                actor = battle.GetTeam(0).FirstAlive();
+                Assert.IsTrue(input.SelectUnit(actor));
+                yield return Until(() => Ready(panel), "下回合库存未展开");
+                if (BattleApi.CurrentDiceSet.InstanceId != pair)
+                    Click(Find<Button>(panel, "DiceSet2"));
+                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
+                Click(Find<Button>(panel, "DiceSet2"));
+                Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(last));
+                yield return PageTo(panel, "Die_D4", b => die = b);
+                yield return Hover(die, canvas, field, "D4 · 赌徒骰组", "改投单颗", "确认扣1颗", "骰组连同升级消失");
+                Click(die);
+                Assert.IsFalse(BattleApi.SelectedDie.NeedsPartner, "只剩最后一颗时双掷降为单掷");
+                yield return Until(() => Find<Button>(field, "ConfirmOperationButton").IsInteractable() &&
+                    Ready((RectTransform)Find<Button>(field, "ConfirmOperationButton").transform.parent), "末骰真瞄准未就绪");
+                Click(Find<Button>(field, "ConfirmOperationButton"));
+                Assert.IsFalse(run.TryGetWeapon(last, out _), "末骰实际确认后整组实例与升级一起移除");
+                Assert.That(run.Weapons.Count(w => w.WeaponId == RoguelikeWeaponId.GamblerDice), Is.EqualTo(2));
+                CheckReceipt(receipt, field, "骰组耗尽 · 组与升级已移除");
+                Assert.IsFalse(receipt.Find("SecondResult").gameObject.activeSelf);
+                yield return DemoCapture.Observe("adventure-dice-exhausted");
+            }
+            finally
+            {
+                PendingLevel.ClearPending();
+                BattleApi.ForceResume();
+                PixelScaleService.SetScale(previousScale);
+                RoguelikeRunApi.Reset();
+            }
+        }
+
+        static void CheckDock(Transform panel, RectTransform field)
+        {
+            foreach (string name in new[] { "DiceSet0", "DiceSet1", "DiceSet2", "ThrowSelfButton", "EndGoButton" })
+            {
+                var button = Find<Button>(panel, name);
+                Inside((RectTransform)button.transform, (RectTransform)panel);
+                Inside((RectTransform)button.transform, field);
+                Hit(button);
+            }
+        }
+
+        static IEnumerator PageTo(Transform panel, string name, Action<Button> found)
+        {
+            var target = Find<Button>(panel, name);
+            Assert.NotNull(target, name);
+            if (!target.isActiveAndEnabled)
+            {
+                var previous = Find<Button>(panel, "InventoryPrevious");
+                for (int n = 0; n < 32 && previous.IsInteractable() && !target.isActiveAndEnabled; n++)
+                {
+                    Click(previous);
+                    yield return null;
+                }
+                var next = Find<Button>(panel, "InventoryNext");
+                for (int n = 0; n < 32 && next.IsInteractable() && !target.isActiveAndEnabled; n++)
+                {
+                    Click(next);
+                    yield return null;
+                }
+            }
+            Hit(target);
+            found(target);
+        }
+
+        static IEnumerator Hover(Button button, Canvas canvas, RectTransform frame, string title, params string[] expected)
+        {
+            var p = Hit(button);
+            var hit = p.pointerCurrentRaycast.gameObject;
+            ExecuteEvents.ExecuteHierarchy(hit, p, ExecuteEvents.pointerEnterHandler);
+            yield return Until(() => Find<RectTransform>(canvas.transform, "BattleWeaponTooltip")?.gameObject.activeInHierarchy == true,
+                "真实指针没有显示说明：" + button.name);
+            var tip = Find<RectTransform>(canvas.transform, "BattleWeaponTooltip");
+            var name = tip.Find("Name").GetComponent<TMP_Text>();
+            var body = tip.Find("Use").GetComponent<TMP_Text>();
+            Assert.AreEqual(title, name.text);
+            foreach (string word in expected) StringAssert.Contains(word, body.text);
+            Assert.That(tip.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+            Inside(tip, frame);
+            MeshFits(name);
+            MeshFits(body);
+            Hit(button);
+            ExecuteEvents.ExecuteHierarchy(hit, p, ExecuteEvents.pointerExitHandler);
+            Assert.IsFalse(tip.gameObject.activeSelf);
+            yield return null;
+        }
+
+        static void CheckReceipt(RectTransform receipt, RectTransform frame, string content)
+        {
+            Inside(receipt, frame);
+            Assert.IsFalse(receipt.GetComponent<CanvasGroup>().blocksRaycasts);
+            var label = receipt.Find("DiceCost").GetComponent<TMP_Text>();
+            StringAssert.Contains(content, label.text);
+            MeshFits(label);
+        }
+
+        static void MeshFits(TMP_Text label)
+        {
+            Assert.IsTrue(label.isActiveAndEnabled);
+            label.ForceMeshUpdate();
+            Vector3 size = label.textBounds.size;
+            Assert.That(size.x, Is.GreaterThan(0f).And.LessThanOrEqualTo(label.rectTransform.rect.width + 1f),
+                "文字超出实际宽度：" + label.text);
+            Assert.That(size.y, Is.GreaterThan(0f).And.LessThanOrEqualTo(label.rectTransform.rect.height + 2f),
+                "文字超出实际高度：" + label.text);
+        }
+
+        static bool Ready(RectTransform root)
+        {
+            if (root == null || !root.gameObject.activeInHierarchy) return false;
+            var group = root.GetComponent<CanvasGroup>();
+            return group == null || (group.blocksRaycasts && group.interactable && group.alpha >= .99f);
+        }
+
+        static IEnumerator Until(Func<bool> done, string failure, float seconds = 8f)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (!done())
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(end), failure);
+                yield return null;
+            }
+        }
+
+        static T Find<T>(Transform root, string name) where T : Component =>
+            root.GetComponentsInChildren<T>(true).FirstOrDefault(x => x.name == name && x.gameObject.activeInHierarchy)
+            ?? root.GetComponentsInChildren<T>(true).FirstOrDefault(x => x.name == name);
+
+        static void Inside(RectTransform rect, RectTransform bounds)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            foreach (Vector3 corner in corners)
+            {
+                Vector3 p = bounds.InverseTransformPoint(corner);
+                Assert.That(p.x, Is.InRange(bounds.rect.xMin - .6f, bounds.rect.xMax + .6f), rect.name + " 横向裁切");
+                Assert.That(p.y, Is.InRange(bounds.rect.yMin - .6f, bounds.rect.yMax + .6f), rect.name + " 纵向裁切");
+            }
+        }
+
+        static PointerEventData Hit(Button button)
+        {
+            Canvas.ForceUpdateCanvases();
+            Assert.That(button != null && button.isActiveAndEnabled && button.IsInteractable(), Is.True,
+                "现役按钮不可点：" + button?.name);
+            var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
+            var rect = (RectTransform)button.transform;
+            var at = RectTransformUtility.WorldToScreenPoint(
+                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
+                rect.TransformPoint(rect.rect.center));
+            Assert.IsTrue(canvas.pixelRect.Contains(at), $"画幅外按钮 {button.name}: {at}");
+            var data = new PointerEventData(EventSystem.current)
+            {
+                position = at, pressPosition = at, button = PointerEventData.InputButton.Left, eligibleForClick = true
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, hits);
+            Assert.IsNotEmpty(hits, button.name);
+            Assert.AreSame(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject),
+                $"{button.name} 被 {hits[0].gameObject.name} 遮挡");
+            data.pointerCurrentRaycast = data.pointerPressRaycast = hits[0];
+            return data;
+        }
+
+        static void Click(Button button)
+        {
+            var data = Hit(button);
+            var hit = data.pointerCurrentRaycast.gameObject;
+            data.pointerPress = ExecuteEvents.ExecuteHierarchy(hit, data, ExecuteEvents.pointerDownHandler);
+            if (data.pointerPress == null) data.pointerPress = button.gameObject;
+            Assert.AreSame(button.gameObject, data.pointerPress);
+            ExecuteEvents.Execute(data.pointerPress, data, ExecuteEvents.pointerUpHandler);
+            Assert.IsTrue(ExecuteEvents.Execute(data.pointerPress, data, ExecuteEvents.pointerClickHandler));
+        }
+    }
+}

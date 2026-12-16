@@ -9,71 +9,192 @@ namespace CheckersBrawl.UI
 {
     public sealed partial class BattleHud
     {
+        const float RollSeconds = 1.6f;
+        RectTransform _rollPanel;
+        TMPro.TextMeshProUGUI _rollText, _rollSecondText, _rollBill;
+        float _rollUntil, _rollWidth;
+        Image _rollIcon, _rollSecondIcon;
+        DieRoll _visibleRoll;
+
         void UpdateRoll()
         {
-            if (_rollPanel != null && _rollPanel.gameObject.activeSelf)
+            if (_rollPanel == null || !_rollPanel.gameObject.activeSelf) return;
+            float remaining = _rollUntil - Time.unscaledTime;
+            if (remaining <= 0 || (_panelVisible && BattleApi.Selection.IsSelectedIdle))
             {
-                float remaining = _rollUntil - Time.unscaledTime;
-                if (remaining <= 0) _rollPanel.gameObject.SetActive(false);
-                else if (_rollIcon.enabled)
-                {
-                    float progress = Mathf.Clamp01((1.6f - remaining) / 0.48f);
-                    int frame = Mathf.FloorToInt(8f * progress * (2f - progress));
-                    _rollIcon.sprite = BattleApi.DieIcon(_rollKind, frame);
-                }
+                _rollPanel.gameObject.SetActive(false);
+                return;
             }
+            FitDiceResult();
+            float progress = Mathf.Clamp01((RollSeconds - remaining) / 0.48f);
+            int frame = Mathf.Min(7, Mathf.FloorToInt(8f * progress * (2f - progress)));
+            if (_rollIcon.enabled) _rollIcon.sprite = BattleApi.DieIcon(_visibleRoll.First.Kind, frame);
+            if (_rollSecondIcon.enabled && _visibleRoll.Second is DieFace second)
+                _rollSecondIcon.sprite = BattleApi.DieIcon(second.Kind, frame);
         }
-
-        RectTransform _rollPanel;
-        TMPro.TextMeshProUGUI _rollText;
-        float _rollUntil;
-        Image _rollIcon;
-        DieKind _rollKind;
 
         void ShowRoll(DieRoll result)
         {
-            var roll = result.First;
             if (weaponPanelRoot == null) return;
             if (_rollPanel == null)
             {
                 _rollPanel = UiKit.CreatePanel("DiceResult", weaponPanelRoot.transform.parent,
-                    Vector2.zero, Vector2.zero, new Vector2(6, 8), new Vector2(156, 26));
-                _rollPanel.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                _rollText = UiKit.CreateText("Result", _rollPanel, "", UiSkin.Font.Body,
-                    TMPro.TextAlignmentOptions.Center, Color.white, null);
-                UiKit.Stretch(_rollText.rectTransform);
-                var icon = UiKit.CreateRect("Die", _rollPanel);
-                UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(4, 0));
-                _rollIcon = icon.gameObject.AddComponent<Image>();
-                _rollIcon.raycastTarget = false;
+                    Vector2.zero, Vector2.zero, new Vector2(6f, 8f), Vector2.zero);
+                var gate = _rollPanel.gameObject.AddComponent<CanvasGroup>();
+                gate.blocksRaycasts = gate.interactable = false;
+                TMPro.TextMeshProUGUI Text(string name, int size)
+                {
+                    var label = UiKit.CreateText(name, _rollPanel, "", size,
+                        TMPro.TextAlignmentOptions.MidlineLeft, PixelSkin.PaperWhite, null, wrap: false);
+                    label.raycastTarget = false;
+                    return label;
+                }
+                Image Icon(string name)
+                {
+                    var image = UiKit.CreateRect(name, _rollPanel).gameObject.AddComponent<Image>();
+                    image.raycastTarget = false;
+                    return image;
+                }
+                _rollText = Text("Result", UiSkin.Font.Body);
+                _rollSecondText = Text("SecondResult", UiSkin.Font.Body);
+                _rollBill = Text("DiceCost", UiSkin.Font.Hint);
+                _rollIcon = Icon("Die");
+                _rollSecondIcon = Icon("SecondDie");
             }
-            _rollKind = roll.Kind;
-            _rollIcon.sprite = BattleApi.DieIcon(roll.Kind);
-            _rollIcon.enabled = _rollIcon.sprite != null;
-            _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 22 : 0, 0);
-            string Result(DieFace face) => $"{DieLabel(face.Kind)}  {face.Value}"
-                + (face.IsDud ? " 落空" : face.IsMaximum ? " ×2" : "") + (face.GrantsBonus ? " +锚" : "");
-            bool paired = result.Second.HasValue;
-            _rollPanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, paired ? 292 : 180);
-            _rollText.color = roll.IsMaximum || roll.GrantsBonus || result.Second?.IsMaximum == true || result.Second?.GrantsBonus == true
-                ? new Color32(225, 184, 95, 255) : Color.white;
-            _rollText.text = result.Second is DieFace partner
-                ? $"{Result(roll)}    +    {Result(partner)}"
-                : Result(roll);
+            _visibleRoll = result;
+            ApplyFace(result.First, _rollText, _rollIcon);
+            bool paired = result.Second is DieFace;
+            _rollSecondText.gameObject.SetActive(paired);
+            _rollSecondIcon.gameObject.SetActive(paired);
+            if (result.Second is DieFace partner) ApplyFace(partner, _rollSecondText, _rollSecondIcon);
+            var cost = result.Cost;
+            _rollBill.text = cost.WeaponDestroyed ? "骰组耗尽 · 组与升级已移除"
+                : cost.FreeByRule ? $"永动免扣 · 组余 {cost.AmmoRemainingAfter}"
+                : $"本次扣 {(paired ? 2 : 1)} 颗 · 组余 {cost.AmmoRemainingAfter}";
+            _rollPanel.SetAsLastSibling();
             _rollPanel.gameObject.SetActive(true);
-            _rollUntil = Time.unscaledTime + 1.6f;
+            _rollUntil = Time.unscaledTime + RollSeconds;
+            FitDiceResult(force: true);
+        }
+
+        static void ApplyFace(DieFace face, TMPro.TextMeshProUGUI label, Image icon)
+        {
+            icon.sprite = BattleApi.DieIcon(face.Kind);
+            icon.enabled = icon.sprite != null;
+            string result = face.IsDud ? "落空" : face.IsMaximum ? $"{face.Value}×2" : face.Value.ToString();
+            label.text = $"{DieLabel(face.Kind)}  {result}" + (face.GrantsBonus ? " +锚" : "");
+            label.color = face.IsMaximum || face.GrantsBonus ? new Color32(225, 184, 95, 255) : PixelSkin.PaperWhite;
+        }
+
+        internal static Vector2 DiceResultSize(float width, bool paired)
+        {
+            float w = Mathf.Max(1f, Mathf.Floor(Mathf.Min(paired ? 224f : 156f, width - 12f)));
+            return new Vector2(w, paired && w < 180f ? 61f : 42f);
+        }
+
+        void FitDiceResult(bool force = false)
+        {
+            float width = FieldSize.x;
+            if (!force && width == _rollWidth) return;
+            _rollWidth = width;
+            bool paired = _visibleRoll.Second.HasValue;
+            var size = DiceResultSize(width, paired);
+            bool stacked = size.y > 42f;
+            _rollPanel.sizeDelta = size;
+            float lane = paired && !stacked ? Mathf.Floor(size.x * .5f) : size.x;
+            void Line(Image icon, TMPro.TextMeshProUGUI label, float left, float top)
+            {
+                UiKit.PlaceTopLeft(icon.rectTransform, left + 5f, top, new Vector2(16f, 16f));
+                float labelLeft = icon.enabled ? 24f : 6f;
+                UiKit.PlaceTopLeft(label.rectTransform, left + labelLeft, top,
+                    new Vector2(Mathf.Max(1f, lane - labelLeft - 4f), 16f));
+            }
+            Line(_rollIcon, _rollText, 0, 3f);
+            if (paired) Line(_rollSecondIcon, _rollSecondText, stacked ? 0 : lane, stacked ? 22f : 3f);
+            UiKit.PlaceTopLeft(_rollBill.rectTransform, 6f, stacked ? 42f : 23f, new Vector2(size.x - 12f, 15f));
         }
 
         readonly Image[] _diceIcons = new Image[(int)DieKind.Percentile + 1];
         readonly SketchButton[] _diceButtons = new SketchButton[(int)DieKind.Percentile + 1];
-
-        static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
-
         SketchButton _pairPrompt;
         readonly SketchButton[] _setTabs = new SketchButton[3];
         readonly int[] _setIds = new int[3];
 
-        void RefreshSetTabs(bool pairing)
+        static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
+
+        internal static string DescribeDie(DieKind kind, int setNumber, int group, int available,
+            bool loaded, bool upgradedPair, bool pairing, bool free)
+        {
+            DieFace low = DieFace.Resolve(kind, 1, loaded);
+            DieFace high = DieFace.Resolve(kind, low.Sides, loaded);
+            string effect = kind == DieKind.Percentile ? "随机伤一枚活棋，含自己与队友。"
+                : "投掷爆炸，点数是伤害上限。";
+            string roll = $"满面×2（{high.Score}）；";
+            if (low.IsDud) roll += "掷1落空。";
+            else
+            {
+                int bonusAt = 1;
+                while (!DieFace.Resolve(kind, bonusAt, true).GrantsBonus) bonusAt++;
+                roll += $"灌铅：1有效，{bonusAt}+加重锚。";
+            }
+            bool pair = upgradedPair && group >= 2;
+            int spends = pair ? 2 : 1;
+            string pick = pairing ? "是第二颗" : pair ? "先选两颗" : upgradedPair ? "余1，改投单颗" : "选一颗";
+            string bill = free ? "永动免扣" : $"确认扣{spends}颗";
+            string last = !free && group <= spends ? "\n本次耗尽，骰组连同升级消失。" : "";
+            return $"{effect}\n{roll}\n组{setNumber}余{group} · 本格×{available} · {pick}，{bill}。{last}";
+        }
+
+        static bool DiceFreeByFrame()
+        {
+            var selection = BattleApi.Selection.Unit;
+            int id = BattleApi.RunPieceId(selection);
+            var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
+            if (id == 0 || run == null) return false;
+            for (int i = 0; i < run.Pieces.Count; i++)
+                if (run.Pieces[i].Id == id)
+                    return run.TryGetSlotEffects(i, out var effects) && effects.NoAmmoConsume;
+            return false;
+        }
+
+        static string DiceBranches(WeaponInstanceState bag)
+        {
+            bool loaded = bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch);
+            bool doubleRoll = bag.HasBranch(RoguelikeCatalog.DoubleRollBranch);
+            string mode = doubleRoll ? (bag.CanPair ? "双掷" : "余1单掷") : "单掷";
+            return loaded ? "灌铅 · " + mode : mode;
+        }
+
+        bool HasDiceControls => BattleApi.CurrentDiceSet != null &&
+            ((BattleApi.SelectedDie?.NeedsPartner ?? false) || BattleApi.DiceSets.Count > 1);
+
+        void BindDiceHover(SketchButton button, string title, System.Func<string> description)
+        {
+            var hover = button.gameObject.AddComponent<BattleWeaponHover>();
+            hover.BindAction(button, title, description, _canvasRect, _fieldViewport);
+        }
+
+        string DescribeSelectedDie(DieKind kind)
+        {
+            var bag = BattleApi.CurrentDiceSet;
+            if (bag == null) return "";
+            var choice = BattleApi.SelectedDie;
+            bool pairing = choice != null && choice.NeedsPartner;
+            int count = pairing ? BattleApi.PartnerCount(choice, kind) : bag.DiceCount(kind);
+            return DescribeDie(kind, bag.DiceSetNumber, bag.AmmoRemaining, count,
+                bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch), bag.HasBranch(RoguelikeCatalog.DoubleRollBranch),
+                pairing, DiceFreeByFrame());
+        }
+
+        string DescribeSet(int index)
+        {
+            foreach (var bag in BattleApi.DiceSets)
+                if (bag.InstanceId == _setIds[index])
+                    return $"骰组 {bag.DiceSetNumber} · {DiceBranches(bag)} · 共余 {bag.AmmoRemaining} 颗。\n点此切换，不消耗。";
+            return "";
+        }
+
+        void RefreshSetTabs(bool pairing, TMPro.TMP_FontAsset font)
         {
             var sets = BattleApi.DiceSets;
             var current = BattleApi.CurrentDiceSet;
@@ -96,44 +217,68 @@ namespace CheckersBrawl.UI
                 {
                     int index = i;
                     tab = _setTabs[i] = SketchButton.Create(weaponPanelRoot.transform, "DiceSet" + i,
-                        Vector2.up, Vector2.zero, new Vector2(2 + 147 * i, 28), new Vector2(145, 20),
-                        SketchButton.LabelOf(weaponButtons[0]).font, "", UiSkin.Font.Body);
+                        Vector2.up, Vector2.up, Vector2.zero, new Vector2(40f, 16f), font, "", UiSkin.Font.Tiny);
                     tab.onClick.AddListener(() => BattleApi.SwitchDiceSet(_setIds[index]));
+                    BindDiceHover(tab, "切换骰组", () => DescribeSet(index));
                 }
-                bool side = carousel && i != 1;
-                var rect = (RectTransform)tab.transform;
-                rect.anchoredPosition = new Vector2(carousel ? (i == 0 ? 2 : i == 1 ? 76 : 222) : 2 + i * 147, 28);
-                rect.sizeDelta = new Vector2(side ? 72 : carousel ? 144 : 145, 20);
                 var bag = carousel ? sets[(selected + i - 1 + sets.Count) % sets.Count] : sets[i];
                 _setIds[i] = bag.InstanceId;
-                tab.gameObject.SetActive(true);
                 tab.Sticky = bag == current;
-                string mode = bag.CanPair ? "双骰" : "单骰";
-                if (bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch)) mode = "灌铅" + mode;
-                string name = $"骰组 {bag.DiceSetNumber}";
-                UiTextUtil.SetText(tab.Label, side ? (i == 0 ? "< " + name : name + " >")
-                    : $"{name}   {mode}   余 {bag.AmmoRemaining}");
+                tab.gameObject.SetActive(true);
+            }
+        }
+
+        // 与字段栏共用真实宽度。配对时替换同一行，多组不会在狭窄画幅把控件顶到小地图上。
+        void FitDiceControls(float width)
+        {
+            if (!HasDiceControls) return;
+            const float top = 28f, height = 14f;
+            var choice = BattleApi.SelectedDie;
+            if (choice?.NeedsPartner == true && _pairPrompt != null)
+            {
+                UiKit.PlaceTopLeft((RectTransform)_pairPrompt.transform, 5f, top, new Vector2(width - 10f, height));
+                UiTextUtil.SetText(_pairPrompt.Label, width < 155f ? $"{DieLabel(choice.Kind)} · 取消配对"
+                    : $"已选 {DieLabel(choice.Kind)}  ·  选第二颗  /  点此取消");
+                return;
+            }
+
+            var sets = BattleApi.DiceSets;
+            int tabs = Mathf.Min(sets.Count, _setTabs.Length);
+            if (tabs < 2) return;
+            float stride = Mathf.Floor((width - 10f) / tabs);
+            for (int i = 0; i < tabs; i++)
+            {
+                var tab = _setTabs[i];
+                if (tab == null || !tab.gameObject.activeSelf) continue;
+                UiKit.PlaceTopLeft((RectTransform)tab.transform, 5f + i * stride, top,
+                    new Vector2(stride - 2f, height));
+                foreach (var bag in sets)
+                {
+                    if (bag.InstanceId != _setIds[i]) continue;
+                    string name = stride < 64f ? $"组{bag.DiceSetNumber}" : $"组{bag.DiceSetNumber} · 余{bag.AmmoRemaining}";
+                    if (stride >= 130f) name += $" · {DiceBranches(bag)}";
+                    if (tabs > 2 && i != 1) name = i == 0 ? "<" + name : name + ">";
+                    UiTextUtil.SetText(tab.Label, name);
+                    break;
+                }
             }
         }
 
         void RefreshDice()
         {
             if (weaponPanelRoot == null || weaponButtons == null || weaponButtons.Length == 0) return;
+            var font = SketchButton.LabelOf(weaponButtons[0])?.font;
             var choice = BattleApi.SelectedDie;
-            bool pairing = choice != null && choice.NeedsPartner;
-            RefreshSetTabs(pairing);
+            bool pairing = choice?.NeedsPartner == true;
+            RefreshSetTabs(pairing, font);
             if (pairing && _pairPrompt == null)
             {
-                _pairPrompt = SketchButton.Create(weaponPanelRoot.transform, "CancelPair", Vector2.up, Vector2.zero,
-                    new Vector2(2, 28), new Vector2(292, 20), SketchButton.LabelOf(weaponButtons[0]).font,
-                    "", UiSkin.Font.Body);
+                _pairPrompt = SketchButton.Create(weaponPanelRoot.transform, "CancelPair", Vector2.up, Vector2.up,
+                    Vector2.zero, new Vector2(42f, 15f), font, "", UiSkin.Font.Tiny);
                 _pairPrompt.onClick.AddListener(() => BattleApi.CancelPair());
+                BindDiceHover(_pairPrompt, "取消双骰配对", () => "第一颗只做选择，尚未扣骰。取消后保留骰组和全部余量。");
             }
-            if (_pairPrompt != null)
-            {
-                _pairPrompt.gameObject.SetActive(pairing);
-                if (pairing) UiTextUtil.SetText(_pairPrompt.Label, $"已选 {DieLabel(choice.Kind)}    选第二颗    点此取消");
-            }
+            if (_pairPrompt != null) _pairPrompt.gameObject.SetActive(pairing);
             bool any = BattleApi.CurrentDiceSet != null;
 
             for (int i = 0; i < _diceButtons.Length; i++)
@@ -147,29 +292,29 @@ namespace CheckersBrawl.UI
                 }
                 if (button == null)
                 {
-                    var label = SketchButton.LabelOf(weaponButtons[0]);
-                    if (label == null) return;
                     button = _diceButtons[i] = SketchButton.Create(weaponPanelRoot.transform, "Die_" + kind,
-                        Vector2.up, Vector2.zero, new Vector2(2 + 42 * i, 2), new Vector2(40, 24),
-                        label.font, DieLabel(kind), UiSkin.Font.Tiny);
+                        Vector2.up, Vector2.up, Vector2.zero, new Vector2(38f, 29f),
+                        font, DieLabel(kind), UiSkin.Font.Tiny);
                     button.onClick.AddListener(() => BattleApi.SelectDie(kind));
+                    BindDiceHover(button, kind == DieKind.Percentile ? "D% · 百分骰" : $"{DieLabel(kind)} · 赌徒骰组",
+                        () => DescribeSelectedDie(kind));
                     var sprite = BattleApi.DieIcon(kind);
                     if (sprite != null)
                     {
                         var icon = UiKit.CreateRect("DieIcon", button.transform);
-                        UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(1, 0));
+                        UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20f, 20f), new Vector2(1f, 0));
                         var image = _diceIcons[i] = icon.gameObject.AddComponent<Image>();
                         image.raycastTarget = false;
                         image.sprite = sprite;
                         var text = SketchButton.LabelOf(button);
-                        text.rectTransform.offsetMin = new Vector2(19, 1);
-                        text.rectTransform.offsetMax = new Vector2(-1, -1);
+                        text.rectTransform.offsetMin = new Vector2(19f, 1f);
+                        text.rectTransform.offsetMax = new Vector2(-1f, -1f);
                         text.enableWordWrapping = false;
                     }
                 }
                 int count = pairing ? BattleApi.PartnerCount(choice, kind) : BattleApi.DiceCount(kind);
                 button.gameObject.SetActive(true);
-                button.interactable = count != 0;
+                button.interactable = count > 0;
                 bool hasIcon = _diceIcons[i] != null;
                 if (hasIcon) _diceIcons[i].color = count > 0 ? Color.white : new Color(1, 1, 1, 0.33f);
                 var face = SketchButton.LabelOf(button);
@@ -177,7 +322,7 @@ namespace CheckersBrawl.UI
                 if (count == 0 && button.transform.Find("LabelShadow") is RectTransform shadow)
                 {
                     shadow.sizeDelta = face.rectTransform.sizeDelta;
-                    shadow.anchoredPosition = face.rectTransform.anchoredPosition + new Vector2(1, -1);
+                    shadow.anchoredPosition = face.rectTransform.anchoredPosition + new Vector2(1f, -1f);
                     UiTextUtil.SetText(shadow.GetComponent<TMPro.TextMeshProUGUI>(), face.text);
                 }
             }
