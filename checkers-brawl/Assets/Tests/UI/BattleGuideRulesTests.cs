@@ -1,0 +1,46 @@
+using CheckersBrawl.UI;
+using NUnit.Framework;
+
+namespace CheckersBrawl.UI.Tests
+{
+    public sealed class BattleGuideRulesTests
+    {
+        [Test]
+        public void ManualNamesItsRealControlsWithoutTeachingThoseInputsForOtherActions()
+        {
+            string full = BattleGuideRules.Text(BattleGuideStage.Manual);
+            Assert.That(full, Does.Contain("A/D").And.Contain("W/S").And.Contain("空格")
+                .And.Contain("Shift").And.Contain("回车").And.Contain("Q 切落点"));
+            foreach (var stage in new[] { BattleGuideStage.PickBlue, BattleGuideStage.BlueAi,
+                BattleGuideStage.PlaceFirst, BattleGuideStage.Field, BattleGuideStage.PassingTurn })
+                Assert.That(BattleGuideRules.Text(stage), Does.Not.Contain("Q ").And.Not.Contain("W/S"));
+        }
+
+        [Test]
+        public void CurrentActionAndOutcomeAreSpelledOutBeforeAndAfterAJump()
+        {
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.PickAction), Does.Contain("先跳再用道具").And.Contain("落定"));
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.ActionAfterJump),
+                Does.Contain("还能用道具").And.Contain("不再换棋"));
+            Assert.That(BattleGuideRules.JumpDescription(false, true), Does.Not.Contain("仍可"));
+            Assert.That(BattleGuideRules.JumpDescription(true, true), Does.Contain("落地后仍可用道具"));
+            Assert.That(BattleGuideRules.EndTurnDescription, Does.Contain("放弃剩余").And.Contain("落定"));
+        }
+
+        [Test]
+        public void NarrowViewportKeepsAnActualGuideAndMovesItAboveTheCommandColumn()
+        {
+            var broad = BattleGuideRules.PlaceAt(960f, 540f);
+            Assert.That(broad.AboveControls, Is.False);
+            Assert.That(broad.CommandReserve, Is.EqualTo(211f));
+            var thin = BattleGuideRules.PlaceAt(160f, 120f);
+            Assert.That(thin.AboveControls, Is.True);
+            Assert.That(thin.Width, Is.EqualTo(144f));
+            Assert.That(thin.Bottom(120f, 42f), Is.EqualTo(72f));
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.PointJump, BattleGuideAimWarning.JumpWater),
+                Does.Contain("落水会出局"));
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.PointThrow, BattleGuideAimWarning.OutOfRange),
+                Does.Contain("射程边界"));
+        }
+    }
+}

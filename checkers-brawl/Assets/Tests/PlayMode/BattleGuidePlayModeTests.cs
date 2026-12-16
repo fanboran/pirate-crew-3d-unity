@@ -1,0 +1,201 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using CheckersBrawl.ArtReview;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Core;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace CheckersBrawl.Tests
+{
+    public sealed class BattleGuidePlayModeTests
+    {
+        BattleController _battle;
+        BattleInteractionController _input;
+        Canvas _canvas;
+        RectTransform _orders, _field, _legend;
+        TextMeshProUGUI _guide;
+        AimMode _oldAim;
+        int _oldScale, _oldReview;
+
+        [SetUp]
+        public void Begin()
+        {
+            HeadlessFrustumNoise.Suppress();
+            _oldAim = AimSettings.Mode;
+            _oldScale = PixelScaleService.AppliedUnit;
+            _oldReview = ArtReviewCaptureOverride.LevelNumber;
+            AimSettings.SetCached(AimMode.Point);
+            ArtReviewCaptureOverride.LevelNumber = 0;
+        }
+
+        [TearDown]
+        public void End()
+        {
+            if (_input != null) _input.ReviewPointAimWorldTarget = null;
+            PixelScaleService.SetScale(_oldScale);
+            AimSettings.SetCached(_oldAim);
+            ArtReviewCaptureOverride.LevelNumber = _oldReview;
+            PendingLevel.ClearPending();
+            BattleApi.ForceResume();
+        }
+
+        [UnityTest]
+        public IEnumerator FirstRedTurnTeachesPlanAndKeysThenTheSamePawnCanShootAfterJump()
+        {
+            yield return Open();
+            Assert.That(_guide.text, Does.Contain("左键选红棋").And.Not.Contain("Q "));
+            var red = _battle.CurrentTeam.Characters.First(c => c.Alive && c.IsGrounded);
+            Assert.IsTrue(_input.SelectUnit(red));
+            yield return Until(() => _guide.text.Contains("先跳再用道具"), "选中后的行动选择没有显示。");
+
+            Button jump = FindButton("ThrowSelfButton");
+            jump.onClick.Invoke();
+            yield return Until(() => _guide.text.Contains("左键起跳"), "没有给默认落点模式的具体操作。");
+            Assert.That(_guide.text, Does.Contain("回车").And.Contain("Q 切手动").And.Not.Contain("W/S"));
+            Assert.IsTrue(BattleApi.ToggleAimMode());
+            yield return Until(() => _guide.text.Contains("W/S"), "切到手动后没有换快捷键提示。");
+            Assert.That(_guide.text, Does.Contain("A/D").And.Contain("空格").And.Contain("Shift").And.Contain("回车"));
+            int allGuides = _canvas.GetComponentsInChildren<TMP_Text>()
+                .Count(t => t.gameObject.activeInHierarchy && t.text.Contains("Q 切"));
+            Assert.That(allGuides, Is.EqualTo(1), "同一个切换键不在标题和提示条各写一次。");
+            Assert.IsTrue(BattleApi.ToggleAimMode());
+            _input.ReviewPointAimWorldTarget = red.PhysicsCenter - Vector3.up * red.WorldHalfExtents.y;
+            yield return Until(() => _input.AimImpactHit.Kind == BallisticHitKind.Floor, "正式碰撞中没有找到支持。");
+            BattleApi.ConfirmOperation();
+            Assert.AreEqual(InteractionState.Executing, _input.State);
+            _input.ReviewPointAimWorldTarget = null;
+            yield return Until(() => _input.State == InteractionState.SelectedIdle && _guide.text.Contains("还能用道具"),
+                "正常落地后没有给同一棋子的下一步。");
+            Assert.That(BattleApi.Selection.Unit.CrewId, Is.EqualTo(red.CrewId));
+            Assert.IsFalse(jump.interactable);
+            Assert.IsTrue(BattleApi.Selection.Unit.CanUseItem);
+            FindButton("EndGoButton").onClick.Invoke();
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1 && _guide.text.Contains("左键选蓝棋"),
+                "热座蓝方应接手并显示可选蓝棋。");
+            _battle.GetTeam(1).AiControlled = true;
+            yield return Until(() => _guide.text == "蓝方行动中", "AI 轮不能显示给人类的按键提示。");
+        }
+
+        [UnityTest]
+        public IEnumerator ActionHoverAndNarrowManualGuideStayReadableAndDoNotInterceptCommands()
+        {
+            yield return Open();
+            Assert.IsTrue(PixelScaleService.SetScale(4));
+            _field.anchorMin = _field.anchorMax = _field.pivot = Vector2.zero;
+            _field.anchoredPosition = Vector2.zero;
+            // Same 640×480 @ 4X role as the live rack regression.
+            _field.sizeDelta = new Vector2(160f, 120f);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsTrue(_input.SelectUnit(_battle.CurrentTeam.Characters.First(c => c.Alive)));
+            yield return Until(() => _orders.gameObject.activeInHierarchy, "没有显示选中操作面板。");
+            var jump = FindButton("ThrowSelfButton");
+            var end = FindButton("EndGoButton");
+            yield return CheckTip(jump, "跳跃", "落地后仍可用道具");
+            yield return CheckTip(end, "结束回合", "落定后");
+            Assert.IsTrue(BattleApi.ToggleAimMode());
+            jump.onClick.Invoke();
+            yield return Until(() => _guide.text.Contains("W/S"), "窄窗手动说明消失。");
+            _guide.ForceMeshUpdate();
+            Canvas.ForceUpdateCanvases();
+
+            Assert.That(_guide.text, Does.Contain("Shift").And.Contain("回车").And.Contain("Q 切落点"));
+            Assert.IsFalse(_guide.isTextOverflowing, "实际字体在紧凑画幅内不能截断。");
+            Assert.That(_guide.textBounds.size.x, Is.LessThanOrEqualTo(_guide.rectTransform.rect.width + .6f));
+            Assert.That(_guide.textBounds.size.y, Is.LessThanOrEqualTo(_guide.rectTransform.rect.height + .6f));
+            var operation = _field.Find("OperationPanel") as RectTransform;
+            Assert.NotNull(operation);
+            Assert.That(Edges(_legend).yMin, Is.GreaterThanOrEqualTo(Edges(operation).yMax + .5f),
+                "最窄时提示应在操作窗上方而非盖在按钮上。");
+            Assert.That(Edges(_legend).yMax, Is.LessThanOrEqualTo(_field.rect.yMax + .1f));
+            Assert.IsFalse(_legend.GetComponent<CanvasGroup>().blocksRaycasts);
+            Assert.IsFalse(_guide.raycastTarget);
+            CanvasRayDoesNotHit(_legend);
+        }
+
+        IEnumerator Open()
+        {
+            Assert.IsTrue(PendingLevel.SetPending(1));
+            void Loaded(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.name != SceneNames.Battle) return;
+                var battle = Object.FindObjectOfType<BattleController>();
+                if (battle != null) battle.GetTeam(0).AiControlled = battle.GetTeam(1).AiControlled = false;
+            }
+            SceneManager.sceneLoaded += Loaded;
+            try { yield return SceneManager.LoadSceneAsync(SceneNames.Battle); }
+            finally { SceneManager.sceneLoaded -= Loaded; }
+
+            _battle = Object.FindObjectOfType<BattleController>();
+            _input = Object.FindObjectOfType<BattleInteractionController>();
+            var hud = Object.FindObjectOfType<BattleHud>();
+            Assert.NotNull(hud);
+            _canvas = hud.GetComponentInParent<Canvas>();
+            _orders = _canvas.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "WeaponPanel");
+            _field = (RectTransform)_orders.parent;
+            _legend = (RectTransform)_field.Find("ControlLegend");
+            Assert.NotNull(_legend, "使用已有战斗提示区，不另建页面。");
+            _guide = _legend.GetComponentInChildren<TextMeshProUGUI>(true);
+            Assert.NotNull(_guide);
+            yield return Until(() => _battle.CurrentTeam != null && !_battle.IsAnythingActive() &&
+                _guide.text.Contains("左键选红棋"), "正式开局未显示可执行的第一个输入。");
+        }
+
+        Button FindButton(string name) => _orders.GetComponentsInChildren<Button>(true).Single(b => b.name == name);
+
+        IEnumerator CheckTip(Button source, string title, string body)
+        {
+            var hover = source.GetComponent<BattleWeaponHover>();
+            Assert.NotNull(hover);
+            hover.OnPointerEnter(null);
+            yield return Until(() => _canvas.transform.Find("BattleWeaponTooltip") != null, title + " 没有悬停说明。");
+            var card = (RectTransform)_canvas.transform.Find("BattleWeaponTooltip");
+            Assert.That(card.Find("Name").GetComponent<TMP_Text>().text, Is.EqualTo(title));
+            Assert.That(card.Find("Use").GetComponent<TMP_Text>().text, Does.Contain(body));
+            Assert.IsFalse(card.GetComponent<CanvasGroup>().blocksRaycasts);
+            CanvasRayDoesNotHit(card);
+            hover.OnPointerExit(null);
+            yield return null;
+        }
+
+        Rect Edges(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(v => _field.InverseTransformPoint(v).x),
+                corners.Min(v => _field.InverseTransformPoint(v).y),
+                corners.Max(v => _field.InverseTransformPoint(v).x),
+                corners.Max(v => _field.InverseTransformPoint(v).y));
+        }
+
+        void CanvasRayDoesNotHit(RectTransform item)
+        {
+            Canvas.ForceUpdateCanvases();
+            var cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            var point = RectTransformUtility.WorldToScreenPoint(cam, item.TransformPoint(item.rect.center));
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+            Assert.IsFalse(hits.Any(h => h.gameObject.transform == item || h.gameObject.transform.IsChildOf(item)));
+        }
+
+        static IEnumerator Until(Func<bool> ok, string failure)
+        {
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (!ok() && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(ok(), failure);
+        }
+    }
+}
