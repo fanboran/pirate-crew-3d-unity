@@ -9,7 +9,7 @@ namespace CheckersBrawl.Battle
         enum ReactionPhase { None, Travel, Hold }
         ReactionPhase _reactionPhase;
         CrewBase _reactionCrew;
-        Vector3 _reactionOrigin, _reactionFocus, _reactionTrail;
+        Vector3 _reactionOrigin, _reactionFocus, _reactionTrail, _reactionPrevious;
         float _reactionWeight, _reactionBegin, _reactionTime, _reactionQuiet, _reactionEnd;
         bool _reactionExit;
         CrewBase _preparedActor;
@@ -70,7 +70,7 @@ namespace CheckersBrawl.Battle
             _reactionCrew = crew;
             _reactionPhase = ReactionPhase.Travel;
             _reactionExit = false;
-            _reactionOrigin = _reactionTrail = crew.PhysicsCenter;
+            _reactionOrigin = _reactionTrail = _reactionPrevious = crew.PhysicsCenter;
             _reactionFocus = ComposeShot(crew.PhysicsCenter,
                 _followState == CameraFollowState.FollowProjectile ? _followLastPosition : (Vector3?)null,
                 CameraComposition.EstablishingAnchor);
@@ -137,19 +137,12 @@ namespace CheckersBrawl.Battle
                 !_reactionCrew.IsMoving(.25f);
             _reactionQuiet = settled ? _reactionQuiet + scaledDt : 0f;
             Vector3 point = _reactionCrew.PhysicsCenter;
-            if ((point - _reactionTrail).sqrMagnitude > 5f * 5f)
-                _reactionTrail = Vector3.Lerp(_reactionTrail, point, .44f);
-
-            Vector3 lookAhead = point + CameraComposition.Anticipation(_reactionCrew.CurrentVelocity, pawn: true);
-            if (!ReactionFits(point, lookAhead, _reactionFocus))
-            {
-                // Compose dead-zone shots rather than parenting the camera to a tumbling mesh.
-                // When the original bank fits, keep it; otherwise a trailing piece of the path
-                // is better than snapping back to the old player or staring at an empty splash.
-                Vector3 frame = ComposeShot(point, ReactionContext(point), CameraComposition.AirborneAnchor);
-                Vector3 led = frame + (lookAhead - point) * .55f;
-                _reactionFocus = IsSafeOnScreen(point, led) ? led : frame;
-            }
+            _reactionTrail = Vector3.Lerp(_reactionTrail, point, CameraFeelRules.ApproachAlpha(3f, scaledDt));
+            var basis = ShotBasis();
+            _reactionFocus = CameraComposition.AdvanceReactionFocus(_reactionFocus, _reactionOrigin,
+                _reactionPrevious, point, _reactionCrew.WorldHalfExtents, _reactionCrew.CurrentVelocity,
+                basis * Vector3.right, basis * Vector3.up, EffectiveVisibleSize(), scaledDt);
+            _reactionPrevious = point;
 
             if (_reactionQuiet >= .15f || _reactionTime >= 3.5f)
             {

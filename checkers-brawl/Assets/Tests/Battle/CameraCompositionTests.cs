@@ -130,6 +130,76 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void LongKnockbackAvoidsTheOldHoldAndRecenterOscillation()
+        {
+            // R62 千嶂飞练的同一枚红棋：以近似的实际俯角、速度、落差和取景，
+            // 对照原内框判定跳到新构图，不靠改变焦距/帧率把问题藏起来。
+            var size = new Vector2(1280f / 48f, 720f / 48f);
+            // 导出的相机 Euler 为 (30,225,0)，直接用该投影平面，和驱动 yaw 参数分开。
+            Vector3 right = new Vector3(-.707107f, 0f, .707107f);
+            Vector3 up = new Vector3(-.353553f, .866025f, -.353553f);
+            var origin = new Vector3(39.65f, 4.02f, 43.18f);
+            var half = new Vector3(.33f, .86f, .33f);
+            var launch = new Vector3(24.25f, 23.55f, -7.46f);
+            const float gravity = 29.8f;
+            var trail = origin;
+            var legacy = CameraComposition.Frame(origin, null, right, up, size, CameraComposition.EstablishingAnchor);
+            var next = legacy;
+            var oldLens = legacy;
+            var newLens = next;
+            Vector3 previous = origin;
+            Vector2 oldLastMove = Vector2.zero, newLastMove = Vector2.zero;
+            float oldLargest = 0f, newLargest = 0f;
+            for (int frame = 1; frame <= 41; frame++)
+            {
+                float t = Mathf.Floor(frame * (25f / 24f)) / 25f;
+                Vector3 velocity = launch - Vector3.up * (gravity * t);
+                Vector3 point = origin + launch * t - Vector3.up * (.5f * gravity * t * t);
+                if ((point - trail).sqrMagnitude > 25f) trail = Vector3.Lerp(trail, point, .44f);
+                Vector3 lead = CameraComposition.Anticipation(velocity, pawn: true);
+                if (!CameraComposition.ReactionFits(point, point + lead, legacy, right, up, size))
+                {
+                    var context = CameraComposition.ReactionContext(point, origin, trail, right, up, size);
+                    Vector3 framed = CameraComposition.Frame(point, context, right, up, size, CameraComposition.AirborneAnchor);
+                    Vector3 led = framed + lead * .55f;
+                    legacy = CameraComposition.IsSafe(point, led, right, up, size) ? led : framed;
+                }
+                next = CameraComposition.AdvanceReactionFocus(next, origin, previous, point, half,
+                    velocity, right, up, size, 1f / 24f);
+                float alpha = CameraFeelRules.ApproachAlpha(6f * 2.08f, .074f);
+                Vector3 moveOld = Vector3.Lerp(oldLens, legacy, alpha) - oldLens;
+                Vector3 moveNew = Vector3.Lerp(newLens, next, alpha) - newLens;
+                oldLens += moveOld;
+                newLens += moveNew;
+                Vector2 oldStep = Plane(moveOld), newStep = Plane(moveNew);
+                oldLargest = Mathf.Max(oldLargest, (oldStep - oldLastMove).magnitude);
+                newLargest = Mathf.Max(newLargest, (newStep - newLastMove).magnitude);
+                oldLastMove = oldStep;
+                newLastMove = newStep;
+                Assert.That(CameraComposition.IsSafe(point, newLens, right, up, size), Is.True,
+                    $"快速离岸仍需拍清受击人，帧 {frame}");
+                previous = point;
+            }
+
+            Assert.That(oldLargest, Is.GreaterThan(1.5f), "旧构图从停到追的速度变化大于一个正常物理步");
+            Assert.That(newLargest, Is.LessThan(oldLargest * .70f),
+                $"相同焦距与输出平滑下，不能把每次离开内框变成一次新的猛追；旧/新 {oldLargest:F2}/{newLargest:F2}m");
+
+            Vector2 Plane(Vector3 offset) => new Vector2(Vector3.Dot(offset, right), Vector3.Dot(offset, up));
+        }
+
+        [Test]
+        public void SmallReadableRecoilDoesNotSendTheCameraDrifting()
+        {
+            Vector3 origin = Vector3.zero;
+            Vector3 point = new Vector3(.32f, .11f, .22f);
+            Vector3 focus = Vector3.right * .40f;
+            Assert.That(CameraComposition.AdvanceReactionFocus(focus, origin, origin, point,
+                new Vector3(.33f, .86f, .33f), new Vector3(7f, 2f, 3f),
+                Vector3.right, Vector3.up, Wide, .04f), Is.EqualTo(focus));
+        }
+
+        [Test]
         public void Lead_HasBoundAndKeepsDirection()
         {
             Vector3 lead = CameraComposition.Anticipation(new Vector3(-60f, 9f, 0f), pawn: false);

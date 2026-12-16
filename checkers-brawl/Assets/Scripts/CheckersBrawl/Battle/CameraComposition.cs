@@ -30,6 +30,51 @@ namespace CheckersBrawl.Battle
                    calm.Contains(SubjectViewport(ahead, focus, right, up, visible));
         }
 
+        /// <summary>
+        /// A sustained knockback advances the same shot instead of starting a new one at
+        /// each screen edge. Short, readable recoil keeps the bank fixed. Correct the
+        /// minimum motion needed for the current body and the space it is travelling into.
+        /// </summary>
+        public static Vector3 AdvanceReactionFocus(Vector3 focus, Vector3 origin, Vector3 previous,
+            Vector3 subject, Vector3 half, Vector3 velocity, Vector3 right, Vector3 up, Vector2 visible,
+            float gameSeconds)
+        {
+            Vector3 excursion = subject - origin;
+            Vector2 plannedSpeed = new Vector2(Vector3.Dot(velocity, right), Vector3.Dot(velocity, up));
+            // Smoothly enter the travelling shot once the pawn actually leaves its impact
+            // area. Playable short hits don't pan merely because they were strong for one tick.
+            float departure = Mathf.Clamp01((excursion.magnitude - .9f) / 2.4f);
+            float momentum = Mathf.Clamp01((plannedSpeed.magnitude - 1.8f) / 5.5f);
+            float follow = Ease(departure) * Ease(momentum);
+            Vector3 observed = subject - previous;
+            Vector3 step = Vector3.Lerp(observed, velocity * gameSeconds, .70f) * follow;
+            Vector3 relative = subject - focus;
+            float x = MoveAxis(right, visible.x, .28f, .72f, plannedSpeed.x);
+            float y = MoveAxis(up, visible.y, .32f, .65f, plannedSpeed.y);
+
+            // Orthographic depth doesn't affect the framing, but a long path parallel to
+            // the camera may otherwise cross the near plane. Leave small bumps anchored.
+            Vector3 normal = Vector3.Cross(right, up);
+            float depth = Vector3.Dot(relative, normal);
+            float depthMove = Mathf.Clamp(Vector3.Dot(observed, normal) * Ease(departure), depth - 12f, depth + 12f);
+            return focus + right * x + up * y + normal * depthMove;
+
+            float MoveAxis(Vector3 axis, float span, float lo, float hi, float speed)
+            {
+                float body = Mathf.Abs(axis.x) * half.x + Mathf.Abs(axis.y) * half.y + Mathf.Abs(axis.z) * half.z;
+                float window = (hi - lo) * span;
+                float radius = Mathf.Min(body + .12f, window * .44f);
+                float room = Mathf.Max(0f, window - radius * 2f);
+                float lead = Mathf.Clamp(speed * .15f, -room, room);
+                float center = Vector3.Dot(relative, axis);
+                float min = center + radius + Mathf.Max(0f, lead) - (hi - .5f) * span;
+                float max = center - radius + Mathf.Min(0f, lead) - (lo - .5f) * span;
+                return Mathf.Clamp(Vector3.Dot(step, axis), min, Mathf.Max(min, max));
+            }
+
+            static float Ease(float value) => value * value * (3f - 2f * value);
+        }
+
         /// <summary>优先同框命中处；距离太远保留刚经过的方向，绝不为此拉成全图。</summary>
         public static Vector3? ReactionContext(Vector3 subject, Vector3 origin, Vector3 trail,
             Vector3 right, Vector3 up, Vector2 visible)
