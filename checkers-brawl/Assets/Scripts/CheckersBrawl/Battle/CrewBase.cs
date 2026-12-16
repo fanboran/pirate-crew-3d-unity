@@ -667,7 +667,7 @@ namespace CheckersBrawl.Battle
                     _crewId,
                     out bool groundedDet,
                     out bool hitWater,
-                    out bool outOfBounds);
+                    out bool outOfBounds, jumping: _jumpActive);
 
                 Vector3 rootPosition = _simPosition - centerOffset;
                 if (body != null)
@@ -687,32 +687,12 @@ namespace CheckersBrawl.Battle
                     return;
                 }
 
-                // 确定性步进的接地判定来自 SimulateStep，不走 PhysX 碰撞回调。
-                _isGrounded = groundedDet;
-                if (_jumpGraceSeconds > 0f)
-                    _jumpGraceSeconds = Mathf.Max(0f, _jumpGraceSeconds - dt);
-                if (_knockbackGraceSeconds > 0f)
-                    _knockbackGraceSeconds = Mathf.Max(0f, _knockbackGraceSeconds - dt);
-                _prevRollRotation = _rollRotation;
-
-                if (enableRolling && _rollPivot != null)
-                    UpdateRollVisual(_simVelocity, groundedDet, dt, applyPhysXFriction: false);
+                UpdateGroundState(_simVelocity, groundedDet, dt, applyPhysXFriction: false);
                 return;
             }
 
-            // PhysX 兜底路径（孤立测试无 BattleController）：
-            // 消费上一步 OnCollision* 队列的"法线朝上接触"（物理步之后触发，故滞后一步，物理语义足够）。
             bool grounded = _groundContactQueued;
             _groundContactQueued = false;
-            _isGrounded = grounded;
-
-            if (_jumpGraceSeconds > 0f)
-                _jumpGraceSeconds = Mathf.Max(0f, _jumpGraceSeconds - dt);
-            if (_knockbackGraceSeconds > 0f)
-                _knockbackGraceSeconds = Mathf.Max(0f, _knockbackGraceSeconds - dt);
-
-            _prevRollRotation = _rollRotation;
-
             if (body != null && !body.isKinematic)
                 _preStepVelocity = body.velocity;   // 物理步步前速度；反弹与落地压扁用它近似碰撞前 vy
 
@@ -726,11 +706,15 @@ namespace CheckersBrawl.Battle
             if (body == null || body.isKinematic)
                 return;
 
-            UpdateRollVisual(body.velocity, grounded, dt, applyPhysXFriction: true);
+            UpdateGroundState(body.velocity, grounded, dt, applyPhysXFriction: true);
         }
 
-        void UpdateRollVisual(Vector3 velocity, bool grounded, float dt, bool applyPhysXFriction)
+        void UpdateGroundState(Vector3 velocity, bool grounded, float dt, bool applyPhysXFriction)
         {
+            _isGrounded = grounded;
+            _jumpGraceSeconds = Mathf.Max(0f, _jumpGraceSeconds - dt);
+            _knockbackGraceSeconds = Mathf.Max(0f, _knockbackGraceSeconds - dt);
+            _prevRollRotation = _rollRotation;
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
             float horizontalSpeed = flat.magnitude;
 

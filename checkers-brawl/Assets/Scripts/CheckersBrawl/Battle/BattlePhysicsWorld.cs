@@ -83,7 +83,7 @@ namespace CheckersBrawl.Battle
     /// </summary>
     public sealed class BattlePhysicsWorld
     {
-        const float SurfaceSkinOffset = 0.002f;
+        internal const float SurfaceSkinOffset = 0.002f;
         const float DefaultOutOfMapMargin = 4f;
 
         readonly List<PhysicsObstacle> _obstacles = new List<PhysicsObstacle>(32);

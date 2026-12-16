@@ -22,16 +22,78 @@ namespace CheckersBrawl.Tests.Battle
             Vector3 pos = new Vector3(10f, 0.502f, 10f);
             Vector3 vel = Vector3.zero;
 
-            CrewPhysicsRules.SimulateStep(
-                world, ref pos, ref vel, half, LevelGeometry.FrameSeconds, selfCrewId: 1,
-                out bool grounded, out bool hitWater, out bool outOfBounds);
+            for (int i = 0; i < 60; i++)
+            {
+                CrewPhysicsRules.SimulateStep(world, ref pos, ref vel, half, LevelGeometry.FrameSeconds, 1,
+                    out bool grounded, out bool water, out bool outside);
+                Assert.IsTrue(grounded);
+                Assert.IsFalse(water || outside);
+                Assert.AreEqual(Vector3.zero, vel);
+            }
+            Assert.AreEqual(new Vector3(10f, 0.502f, 10f), pos);
+        }
 
-            Assert.IsTrue(grounded);
-            Assert.IsFalse(hitWater);
-            Assert.IsFalse(outOfBounds);
+        [Test]
+        public void StationaryCrewWithoutSupport_FallsOnNextStep()
+        {
+            Vector3 pos = new Vector3(10f, 2f, 10f);
+            Vector3 vel = Vector3.zero;
+            CrewPhysicsRules.SimulateStep(FlatWorld(), ref pos, ref vel, Vector3.one * 0.5f,
+                LevelGeometry.FrameSeconds, 1, out bool grounded, out bool water, out bool outside);
+            Assert.IsFalse(grounded || water || outside);
+            Assert.Less(vel.y, 0f);
+            Assert.Less(pos.y, 2f);
+        }
+
+        // 模拟只报告严格穿过表面的盒扫，起点贴面或终点恰好触面均不报告。
+        sealed class OpenEndedFloor : ITerrainCollision
+        {
+            readonly FlatPlaneTerrain _plane = new FlatPlaneTerrain(0f);
+            public float MaxHeight => 0f;
+            public bool Raycast(Vector3 origin, Vector3 direction, float distance, out BallisticHit hit)
+                => _plane.Raycast(origin, direction, distance, out hit);
+            public bool SampleTopY(float x, float z, float fromY, out float y)
+                => _plane.SampleTopY(x, z, fromY, out y);
+            public bool BoxCast(Vector3 start, Vector3 end, Vector3 half, out BallisticHit hit)
+            {
+                hit = BallisticHit.None;
+                return start.y > half.y + 0.00001f && end.y < half.y - 0.00001f
+                    && _plane.BoxCast(start, end, half, out hit);
+            }
+        }
+
+        [Test]
+        public void VerticalJump_ApexIsAirborneAndEndpointContactStopsAtFloor()
+        {
+            var world = new BattlePhysicsWorld();
+            world.Configure(new OpenEndedFloor(), -2f, 40f, 40f);
+            var pos = new Vector3(10f, 0.5f, 10f);
+            var vel = Vector3.up * 6f;
+            for (int step = 1; step <= 20; step++)
+            {
+                CrewPhysicsRules.SimulateStep(world, ref pos, ref vel, Vector3.one * 0.5f,
+                    LevelGeometry.FrameSeconds, 1, out bool grounded, out bool water, out bool outside, jumping: true);
+                Assert.IsFalse(water || outside);
+                Assert.AreEqual(step >= 9, grounded, $"物理步 {step}");
+                if (step == 5) Assert.AreEqual(0f, vel.y, 0.0001f);
+                Assert.GreaterOrEqual(pos.y, 0.5f);
+            }
             Assert.AreEqual(Vector3.zero, vel);
-            Assert.AreEqual(10f, pos.x, 1e-4f);
-            Assert.AreEqual(0.502f, pos.y, 1e-4f);
+        }
+
+        [Test]
+        public void GlancingWallHit_ReversesOnlyNormalVelocity()
+        {
+            var world = FlatWorld();
+            world.AddObstacle(new PhysicsObstacle(2, new Vector3(11f, 0f, 8f), new Vector3(12f, 8f, 13f), false));
+            var pos = new Vector3(10.4f, 3f, 10f);
+            var vel = new Vector3(5f, 0f, 2f);
+            CrewPhysicsRules.SimulateStep(world, ref pos, ref vel, Vector3.one * 0.5f,
+                LevelGeometry.FrameSeconds, 1, out bool grounded, out _, out _);
+            Assert.IsFalse(grounded);
+            Assert.Less(vel.x, 0f);
+            Assert.AreEqual(2f, vel.z, 0.001f);
+            Assert.Less(pos.x, 10.5f);
         }
 
         [Test]
