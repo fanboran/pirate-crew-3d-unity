@@ -613,6 +613,9 @@ namespace CheckersBrawl.Tests
             var px = camera.WorldToScreenPoint(world);
             Rect view = camera.pixelRect;
             screen = PixelScaleContract.ViewToZoomed((Vector2)px, view.center, Mathf.Max(1f, PixelartZoom.Current));
+            // 对照轨的鼠标取显示设备的一格整数像素，而非由世界坐标反投的亚像素。
+            // 取整后再按真实 UGUI 和地形首碰筛选；不固定世界落点、初速或动作结果。
+            screen = new Vector2(Mathf.Round(screen.x), Mathf.Round(screen.y));
             return px.z > 0f && screen.x > 16 && screen.x < view.width - 16 &&
                 screen.y > 30 && screen.y < view.height - 30 && !HitsUi(screen);
         }
