@@ -124,9 +124,9 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | 频道 | 载荷类型 | 发布方 | 订阅方 |
 | --- | --- | --- | --- |
 | `BattleEvents.BattleStarted` | `BattleStartedPayload` | `BattleController` | HUD（`BattleHud`）/ 交互（`BattleInteractionController`）/ `AudioService` / `CampaignApi`（**相机不订阅本事件**——它订阅的最早事件是 `TurnEnded`；环境层 `AmbientDirector` 只订阅 `ProjectileDetonated`） |
-| `BattleEvents.TurnStarted` | `TurnStartedPayload`（队伍编号 + 累计回合数） | `TurnManager` | HUD / `AudioService`（**相机不订阅**——回合开始不再自动 pan） |
+| `BattleEvents.TurnStarted` | `TurnStartedPayload`（队伍编号 + 累计回合数） | `TurnManager` | HUD / `AudioService` / `BattleCameraDriver`（每队首回合建立镜头，手动接管后不干预） |
 | `BattleEvents.TurnEnded` | `int` 队伍编号 | `TurnManager` | HUD / 相机 / `BattleController` / `BattleInteractionController` / `AudioService` |
-| `BattleEvents.SelectionChanged` | `SelectionChangedPayload`（CrewId + 是否选中） | `BattleInteractionController`（选中/取消/换人） | HUD（操作菜单开合）/ `AudioService`（选中音）；**相机不订阅本事件**——相机只跟 `ActionSelected`（跟随演出）/ 显式 `CameraFocusRequested` / `CameraCenterRequested`；规格见[交互操作契约](../交互操作契约.md) §事件 |
+| `BattleEvents.SelectionChanged` | `SelectionChangedPayload`（CrewId + 是否选中） | `BattleInteractionController`（选中/取消/换人） | HUD（操作菜单开合）/ `AudioService`（选中音）/ `BattleCameraDriver`（未手动接管时仅校正被遮挡的新目标）；规格见[交互操作契约](../交互操作契约.md) §事件 |
 | `BattleEvents.OperationChanged` | `OperationChangedPayload`（CrewId + 是否武器 + WeaponId + 是否激活 + 操作模组 + 确认掷骰时的点数与消耗） | `BattleInteractionController`（模组激活/取消） | HUD（操作 HUD 显隐）/ `AudioService`（进入武器操作音） |
 | `BattleEvents.ActionSelected` | `ActionSelectedPayload` | `BattleInteractionController` / `BattleController` | HUD（操作面收起）/ 相机（`BattleCameraDriver` 跟随） |
 | `BattleEvents.CrewDamaged` | `CrewDamagedPayload` | `CrewBase` | HUD（血条）/ 相机（震屏）/ `AudioService`（受击音） |
