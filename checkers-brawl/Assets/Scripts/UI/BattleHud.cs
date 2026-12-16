@@ -20,14 +20,10 @@ namespace CheckersBrawl.UI
     /// 战斗 HUD：战斗状态一律经 <see cref="BattleApi"/> 读（交互状态由战斗侧的交互控制器唯一持有）。
     ///
     /// 【信息架构】
-    ///   · **顶栏双队合成血条**：中轴两侧各一条，长随编成人数伸缩（每名单位 = 一段
-    ///     标准段，受击只掉自己那段，白色 damage ghost 残影延迟回落），点击分段定位对应单位；
-    ///   · **中央回合徽章**：平涂当前队色，回合切换弹跳；
-    ///   · **操作菜单**（选中·浏览态弹出，贴底靠左）：17 武器各占一格
-    ///     文字钮，跳跃 / 结束回合为文字按钮；
-    ///   · **操作 HUD**（操作中弹出，与操作菜单互斥同位）：方向/仰角/力度三读数 + 发射/取消钮；
-    ///   · **操作提示裸字**（正右方贴边，无底盘）与**回合提示盘**（徽章正下方）：
-    ///     前者静态两行常驻（点击单位选中 / 右键拖动旋转视角），后者宽随文案自适应；
+    ///   · 世界图两翼是自适应棋列，血量与残影分段，点击分段定位对应单位。
+    ///   · 图下回合及胜负目标；队色标记本回合行动方。
+    ///   · 左下为选中棋子的头像、血量、实际持有物、跳跃/结束图标，操作时换为读数面板。
+    ///   · 右下是居中/缩放与操作提示；窄屏只留可交互按钮。
     ///   · 底部无文字钮：暂停走 P，返回走 Esc → 退出确认（确认后 GoBack 回上一页）；
     ///     暂停面板内的返回钮走同一张确认弹窗（Esc 矩阵由交互控制器解析，经本类公开口开合面板）。
     ///
@@ -66,16 +62,10 @@ namespace CheckersBrawl.UI
         [Header("回合徽章（中央，底色随行动阵营变红/蓝）")]
         [SerializeField] Image badgeRing;
 
-        /// <summary>右下操作提示裸字（纯指示，不接点击）：矮画布下降级隐藏，给底部面板让位。</summary>
+        /// <summary>操作提示按画布宽度收起；原有相机按钮始终可用。</summary>
         [SerializeField] MaskableGraphic sideHint;
-
-        /// <summary>徽章的烘焙基准 Y 与顶带累计下移量（小地图变高时只按基准偏移，不累加）。</summary>
-        float _badgeBaseY;
-        float _topBandDelta;
         Canvas _canvas;
         RectTransform _canvasRect;
-        bool _tierApplied;
-        bool _shortCanvas;
 
         [Header("操作菜单（贴底靠左，选中·浏览态）")]
         [SerializeField] GameObject weaponPanelRoot;
@@ -221,8 +211,7 @@ namespace CheckersBrawl.UI
             _motion = gameObject.AddComponent<UiMotion>();
             _canvas = GetComponentInParent<Canvas>();
             _canvasRect = _canvas != null ? (RectTransform)_canvas.transform : null;
-            if (badgeRing != null)
-                _badgeBaseY = badgeRing.rectTransform.anchoredPosition.y;
+            EquipField();
             InteractionWiredByAssembly = interaction != null;
             if (interaction == null)
             {
@@ -295,27 +284,13 @@ namespace CheckersBrawl.UI
                 RefreshOperationReadout();
         }
 
-        /// <summary>矮画布降级摆位（4×）：画布高低于 <see cref="ShortCanvasHeight"/> 时，
-        /// 回合提示盘移到徽章右侧、右下操作提示隐藏——底部武器面板在 480×270 下会顶到提示盘。
-        /// 只动指示件；可点件（武器格 / 跳跃 / 结束回合）保持烘焙锚点不动。</summary>
         void ApplyCanvasTier()
         {
-            if (_canvas == null)
-                return;
-
-            // 画布矩形在首帧可能还没按 scaleFactor 定尺，等它算出来再判档（免得闪一帧降级摆位）。
-            float canvasHeight = _canvasRect != null ? _canvasRect.rect.height : 0f;
-            if (canvasHeight <= 0f)
-                return;
-
-            bool shortCanvas = canvasHeight < ShortCanvasHeight;
-            if (_tierApplied && shortCanvas == _shortCanvas)
-                return;
-            _tierApplied = true;
-            _shortCanvas = shortCanvas;
-
-            if (sideHint != null)
-                sideHint.gameObject.SetActive(!shortCanvas);
+            if (_canvasRect == null) return;
+            var size = _canvasRect.rect.size;
+            if (size.x <= 0 || size.y <= 0 || size == _lastFieldSize) return;
+            _lastFieldSize = size;
+            LayoutField(size.x, size.y);
         }
 
         void WireWeaponButtons()
@@ -567,26 +542,6 @@ namespace CheckersBrawl.UI
         RectTransform _objectiveRibbon;
         TMPro.TextMeshProUGUI _objectiveCaption;
 
-        void RefreshObjective()
-        {
-            if (!BattleApi.IsPlayerRunBattle || weaponPanelRoot == null) return;
-            var goal = BattleApi.Objective;
-            if (!goal.GuardFirst && goal.EnemyCrowns == 0) return;
-            if (_objectiveRibbon == null)
-            {
-                var top = new Vector2(0.5f, 1f);
-                _objectiveRibbon = UiKit.CreatePanel("RunObjective", weaponPanelRoot.transform.parent,
-                    top, top, new Vector2(0f, -41f), new Vector2(150f, 18f));
-                _objectiveRibbon.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                _objectiveCaption = UiKit.CreateText("Goal", _objectiveRibbon, string.Empty, UiSkin.Font.Body,
-                    TMPro.TextAlignmentOptions.Center, Color.white, null);
-                UiKit.Stretch(_objectiveCaption.rectTransform);
-            }
-            string own = goal.GuardFirst ? "保红冠    " : string.Empty;
-            string rival = goal.EnemyCrowns == 0 ? "清除蓝棋" : $"夺蓝冠 {goal.EnemyCrowns - BattleApi.CrownsLeft}/{goal.EnemyCrowns}";
-            _objectiveCaption.text = own + rival;
-        }
-
         void OnBattleStarted(BattleStartedPayload payload)
         {
             // 载荷（关卡/队伍数）不进 HUD，只用“一局开始”这个时机重建面板。
@@ -616,6 +571,9 @@ namespace CheckersBrawl.UI
         void OnTurnStarted(TurnStartedPayload payload)
         {
             // 行动角色/镜头目标由相机层消费，HUD 只刷新回合徽章与队伍条。
+            _round = Mathf.Max(1, payload.TotalTurnsTaken);
+            RefreshObjective();
+            RefreshSeats();
             RefreshBadge(punch: true);
             RefreshTeamBars();
             RefreshWeaponPanel(hide: true);
@@ -638,6 +596,7 @@ namespace CheckersBrawl.UI
 
         void OnSelectionChanged(SelectionChangedPayload payload)
         {
+            RefreshSeats();
             // 选中/取消/换人/落定回浏览——操作菜单随之开合；读数面板只在操作中（OperationChanged 管）。
             RefreshWeaponPanel();
         }
@@ -685,6 +644,7 @@ namespace CheckersBrawl.UI
         void OnCrewDied(CrewDiedPayload died)
         {
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
+            RefreshSeats();
             RefreshObjective();
         }
 
@@ -714,13 +674,11 @@ namespace CheckersBrawl.UI
                 _motion.Pop(badgeRing);
         }
 
-        /// <summary>
-        /// 兼容入口：回合徽章已内嵌到小地图顶栏（随小地图同锚不动），面板增高不再下推顶部中心区域。
-        /// </summary>
+        /// <summary>世界图已按关卡跨度定尺，左右棋列在下一帧按实际画布重排。</summary>
         public void ShiftTopBand(float delta)
         {
-            if (delta > 0f)
-                _topBandDelta = delta;
+            _nativeMapSize = Vector2.zero;
+            _lastFieldSize = Vector2.zero;
         }
 
         // ------------------------------------------------------------------
@@ -730,6 +688,8 @@ namespace CheckersBrawl.UI
         /// </summary>
         void RefreshUnitHpBar(BattleUnitView unit)
         {
+            if (_hpNumber != null && unit.IsValid)
+                _hpNumber.text = $"{Mathf.Max(0, unit.Health)}/{unit.MaxHealth}";
             if (!unit.IsValid || unitHpBar == null || unitHpBar.fill == null)
                 return;
 
@@ -768,14 +728,7 @@ namespace CheckersBrawl.UI
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selection.Unit.TeamIndex));
             }
 
-            if (weaponPortrait != null)
-            {
-                bool lowHp = selection.Unit.MaxHealth > 0
-                    && selection.Unit.Health * 10 <= selection.Unit.MaxHealth * 3;
-                weaponPortrait.SetUnit(
-                    selection.Unit.TeamIndex,
-                    lowHp ? PawnPortraitState.LowHp : PawnPortraitState.Selected);
-            }
+            if (_orderPawn != null) _orderPawn.ShowPortrait(selection.Unit.TeamIndex);
 
             RefreshUnitHpBar(selection.Unit);
             RefreshDice();
@@ -851,6 +804,7 @@ namespace CheckersBrawl.UI
                         UiKit.ApplyThemeButton(weaponButtons[i], weaponFrames[i], sticky: chosen);
                 }
             }
+            FitOrders();
         }
 
         /// <summary>操作菜单显隐唯一入口：状态翻转才动效 + 音。</summary>
@@ -918,12 +872,7 @@ namespace CheckersBrawl.UI
             else
                 operationPanelRoot.SetActive(true);
 
-            if (operationPortrait != null)
-            {
-                BattleUnitView selected = BattleApi.Selection.Unit;
-                int teamIdx = selected.TeamIndex;
-                operationPortrait.SetUnit(teamIdx, PawnPortraitState.Aiming);
-            }
+            if (_aimPawn != null) _aimPawn.ShowPortrait(BattleApi.Selection.Unit.TeamIndex);
 
             _lastReadoutStatus = int.MinValue;
             RefreshOperationHeader();

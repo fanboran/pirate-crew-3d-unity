@@ -19,7 +19,7 @@ namespace CheckersBrawl.UI
     /// 【结算弹窗】战役结算链**占位冻结休眠**（无数据来源；星级/跨关卡玩法尚未设计，
     /// 见 docs/项目/待办/地图重做.md），弹窗管线保留；解冻时需一并修弹窗几何错位。
     /// </summary>
-    public sealed class LevelSelectController : MonoBehaviour, IEscapeHandler
+    public sealed partial class LevelSelectController : MonoBehaviour, IEscapeHandler
     {
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
@@ -130,6 +130,7 @@ namespace CheckersBrawl.UI
             _layout = ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.LevelSelect);
 
             ApplyStaticTexts();
+            MountManifest();
 
             if (crewButton != null)
                 crewButton.onClick.AddListener(OnCrewClicked);
@@ -423,12 +424,14 @@ namespace CheckersBrawl.UI
             RuntimeUiBuilder.ClearChildren(levelListContainer);
 
             int index = 0;
+            StartManifest();
             AddRunRows(ref index);
             if (_replaceTarget == null && (!RoguelikeRunApi.HasPlayerRun ||
                 !(RoguelikeRunApi.Run.HasPendingLoot || RoguelikeRunApi.Run.HasPendingRoute || RoguelikeRunApi.Run.WorkshopPending)))
                 AddFreeBattleRows(ref index);
-            if (_layout != null)
-                _layout.SetListRows(index);
+            _actualRows = index;
+            if (_wall != null) ArrangeManifest();
+            else if (_layout != null) _layout.SetListRows(index);
         }
 
         void AddFreeBattleRows(ref int index)
@@ -442,7 +445,7 @@ namespace CheckersBrawl.UI
 
         void AddRow(int index, string label, System.Action<Button> action, string controlName = null)
         {
-            RectTransform row = RuntimeUiBuilder.CreateRow(levelListContainer, index, RowHeight);
+            RectTransform row = RuntimeUiBuilder.CreateRow(levelListContainer, index, CurrentRowHeight);
             Button button = RuntimeUiBuilder.RowButton(row);
             if (controlName != null) button.name = controlName;
             TextMeshProUGUI text = RuntimeUiBuilder.CreateText("Label", row, label, UiSkin.Font.Body,
@@ -453,7 +456,8 @@ namespace CheckersBrawl.UI
                     return;
                 action(button);
             });
-            RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
+            RuntimeUiBuilder.LayoutRowContent(row, text, CurrentRowHeight);
+            AddChoice(row, text, controlName, label, index);
         }
 
         bool AddDiceUpgradeRows(ref int index, bool workshop)

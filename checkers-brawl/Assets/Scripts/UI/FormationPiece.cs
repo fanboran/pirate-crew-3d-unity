@@ -109,23 +109,7 @@ namespace CheckersBrawl.UI
             if (_selected || _hover || _dragging)
                 Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
             float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
-            int start = vh.currentVertCount;
-            DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
-            DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
-            // 两个部件共用底色轮廓，先提交四向偏移的三角形，再覆盖原色，交界处保持干净。
-            int end = vh.currentVertCount;
-            var vertex = default(UIVertex);
-            foreach (var offset in OutlineOffsets)
-            {
-                int outline = vh.currentVertCount;
-                for (int i = start; i < end; i++)
-                {
-                    vh.PopulateUIVertex(ref vertex, i);
-                    vh.AddVert(vertex.position + offset, ink, Vector2.zero);
-                }
-                DrawTriangles(vh, outline, vh.currentVertCount);
-            }
-            DrawTriangles(vh, start, end);
+            DrawPawn(vh, lift, 1f, UiSkin.TeamRed, new Color32(255, 204, 143, 255), ink);
 
             if (_items == null) return;
             for (int i = 0; i < _items.Count; i++)
@@ -152,7 +136,29 @@ namespace CheckersBrawl.UI
             }
         }
 
-        static void Box(VertexHelper vh, float x, float y, float w, float h, Color32 tint)
+        /// <summary>编成页、战斗队列和当前棋子共用实物投影，缩小时仍在最终画布格对齐，不缩放贴图。</summary>
+        internal static void DrawPawn(VertexHelper vh, float lift, float scale, Color body, Color head, Color32 ink)
+        {
+            int start = vh.currentVertCount;
+            DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, scale, body);
+            DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, scale, head);
+            // 两个部件共用底色轮廓，先提交四向偏移的三角形，再覆盖原色，交界处保持干净。
+            int end = vh.currentVertCount;
+            var vertex = default(UIVertex);
+            foreach (var offset in OutlineOffsets)
+            {
+                int outline = vh.currentVertCount;
+                for (int i = start; i < end; i++)
+                {
+                    vh.PopulateUIVertex(ref vertex, i);
+                    vh.AddVert(vertex.position + offset, ink, Vector2.zero);
+                }
+                DrawTriangles(vh, outline, vh.currentVertCount);
+            }
+            DrawTriangles(vh, start, end);
+        }
+
+        internal static void Box(VertexHelper vh, float x, float y, float w, float h, Color32 tint)
         {
             int i = vh.currentVertCount;
             vh.AddVert(new Vector3(x, y), tint, Vector2.zero);
@@ -169,7 +175,7 @@ namespace CheckersBrawl.UI
                 vh.AddTriangle(i, i + 1, i + 2);
         }
 
-        static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, Color tint)
+        static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, float scale, Color tint)
         {
             for (int i = 0; i < mesh.Triangles.Length; i += 3)
             {
@@ -183,7 +189,7 @@ namespace CheckersBrawl.UI
                 for (int j = 0; j < 3; j++)
                 {
                     Vector3 point = View * (mesh.Vertices[mesh.Triangles[i + j]] + Vector3.up * height);
-                    vh.AddVert(new Vector3(Mathf.Round(point.x * 22f), Mathf.Round(point.y * 22f) - 18f + lift),
+                    vh.AddVert(new Vector3(Mathf.Round(point.x * 22f * scale), Mathf.Round((point.y * 22f - 18f) * scale + lift)),
                         shade, Vector2.zero);
                 }
             }

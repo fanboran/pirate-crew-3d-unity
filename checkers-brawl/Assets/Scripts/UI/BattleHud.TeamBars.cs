@@ -95,6 +95,7 @@ namespace CheckersBrawl.UI
 
             BuildOneTeamBar(teamBarRed, BattleApi.Team(0), 0);
             BuildOneTeamBar(teamBarBlue, BattleApi.Team(1), 1);
+            RefreshSeats();
         }
 
         void BuildOneTeamBar(TeamBarView bar, BattleTeamView team, int teamIndex)
@@ -152,39 +153,9 @@ namespace CheckersBrawl.UI
                     bar.segments[i].root.SetActive(false);
             }
 
-            // 段按实际人数重排：每单位一段**标准段长**,条总长 = 两端 inset + n×段长
-            // + (n-1)×缝,随人数伸缩（固定缘不动:红条 pivot 右 / 蓝条 pivot 左,向各自
-            // 外侧伸展）。标准段长 33 画布像素;公式与 BattleHudBuilder.BuildOneTeamBar
-            // 同式,常量同源（Editor 侧 BattleHudZones.TeamBarSegmentLength/SegmentGap/SegmentInset）
-            // ——改一处必改两处。
-            if (count > 0 && bar.segments != null && bar.segmentRoot != null)
-            {
-                float segmentWidth = Mathf.Floor(SegmentLength);
-                float trackWidth = 2f * SegmentInset + count * segmentWidth + (count - 1) * SegmentGap;
-                bar.segmentRoot.sizeDelta = new Vector2(trackWidth, bar.segmentRoot.sizeDelta.y);
-                for (int i = 0; i < count && i < bar.segments.Length; i++)
-                {
-                    var rect = bar.segments[i] != null
-                        ? bar.segments[i].root.transform as RectTransform
-                        : null;
-                    if (rect == null)
-                        continue;
-
-                    rect.sizeDelta = new Vector2(segmentWidth, rect.sizeDelta.y);
-                    rect.anchoredPosition = new Vector2(SegmentInset + i * (segmentWidth + SegmentGap), 0f);
-                }
-            }
-
+            _fieldCount[teamIndex] = count;
+            ArrangeSide(bar, teamIndex);
         }
-
-    /// <summary>段间距 / 段区**两端**内边距（画布像素；与 BattleHudBuilder 同源=1——
-    /// 平涂槽 1 格缝即分段读感，两端各缩 1 露暗槽）。</summary>
-    const float SegmentGap = 1f;
-    const float SegmentInset = 1f;
-
-    /// <summary>标准段长 33 画布像素（每单位一段）；
-    /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
-    const float SegmentLength = 33f;
 
         static int SegmentKey(int teamIndex, int slot) => teamIndex * 100 + slot;
 

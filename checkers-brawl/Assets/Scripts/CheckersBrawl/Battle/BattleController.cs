@@ -103,6 +103,8 @@ namespace CheckersBrawl.Battle
 
         public RunObjective Objective => _objective;
         public int CrownsLeft => (IsAlive(_blueKing) ? 1 : 0) + (IsAlive(_blueTwin) ? 1 : 0);
+        internal bool HasCrown(CrewBase unit) => unit != null &&
+            (unit == _protectedFirst || unit == _blueKing || unit == _blueTwin);
         public bool LostCrown => _objective.GuardFirst && !IsAlive(_protectedFirst);
 
         static bool IsAlive(CrewBase unit) => unit != null && unit.Alive;

@@ -83,6 +83,8 @@ namespace CheckersBrawl.Battle
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;
         public static RunObjective Objective => IsPlayerRunBattle ? _battle.Objective : default;
         public static int CrownsLeft => IsPlayerRunBattle ? _battle.CrownsLeft : 0;
+        public static bool HasCrown(BattleUnitView unit) =>
+            IsPlayerRunBattle && unit.IsValid && _battle.HasCrown(unit.Source);
         public static bool LostCrown => IsPlayerRunBattle && _battle.LostCrown;
 
         /// <summary>对局是否已分出胜负（回合管理器与战斗控制器都接上才算）。</summary>

@@ -1,0 +1,286 @@
+using CheckersBrawl.Data.Levels;
+using System;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI.Skin;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CheckersBrawl.UI
+{
+    /// <summary>战役页只编排舞台；预览不会改变出战、物品或路线归属。保留原堆栈作为小视口落位。</summary>
+    public sealed partial class LevelSelectController
+    {
+        static readonly Color32 Navy = new Color32(21, 23, 32, 255);
+        static readonly Color32 Slate = new Color32(33, 37, 50, 255);
+        static readonly Color32 Seam = new Color32(67, 76, 94, 255);
+        static readonly Color32 Dim = new Color32(171, 185, 202, 255);
+        static readonly Color32 Frost = new Color32(130, 214, 232, 255);
+        static readonly Color32 Brass = new Color32(244, 196, 112, 255);
+
+        RectTransform _manifest, _lobby, _actions, _wall, _rule, _bottomRule, _inset, _squadBackground;
+        TextMeshProUGUI _name, _mode, _tip, _chapter;
+        RawImage _vista;
+        readonly Image[] _track = new Image[RoguelikeRules.ChapterCount * RoguelikeRules.LevelsPerChapter];
+        bool _wide;
+        Vector2 _viewport;
+        int _actualRows;
+        int _homeMap;
+        int _previewMap;
+        float CurrentRowHeight => !_wide ? RowHeight : _viewport.y >= 426 ? 30f : 22f;
+
+        static RectTransform Block(string name, Transform parent, Color tint)
+        {
+            var rect = UiKit.CreateRect(name, parent);
+            var fill = rect.gameObject.AddComponent<Image>();
+            fill.raycastTarget = false;
+            fill.color = tint;
+            return rect;
+        }
+
+        TextMeshProUGUI Caption(string name, int size, Color tint) =>
+            UiKit.CreateText(name, _wall, string.Empty, size, TextAlignmentOptions.Left, tint, bodyFont);
+
+        void MountManifest()
+        {
+            var root = transform.parent as RectTransform;
+            if (root == null || titleText == null || listTitleText == null || headerText == null ||
+                chapterNameText == null || fixedArenaHintText == null || statusText == null || backButton == null)
+                return;
+            _lobby = root;
+            _manifest = root.Find("LevelList") as RectTransform;
+            _actions = (RectTransform)backButton.transform.parent;
+            if (_manifest == null || _actions == null) return;
+            var ground = Block("NavigationInk", root, Navy);
+            ground.SetSiblingIndex(titleText.transform.GetSiblingIndex());
+            UiKit.Stretch(ground);
+            _wall = UiKit.CreateRect("Lookout", ground);
+            UiKit.Stretch(_wall);
+            _squadBackground = Block("Formation", _wall, Slate);
+            _inset = Block("Field", _wall, Slate);
+            _rule = Block("TopRule", _wall, Seam);
+            _bottomRule = Block("BottomRule", _wall, Seam);
+            _vista = UiKit.CreateRect("Map", _wall).gameObject.AddComponent<RawImage>();
+            _vista.raycastTarget = false;
+            _mode = Caption("Mode", UiSkin.Font.Body, Frost);
+            _name = Caption("Name", UiSkin.Font.Title, PixelSkin.PaperWhite);
+            _chapter = Caption("Progress", UiSkin.Font.Body, Brass);
+            _tip = Caption("Brief", UiSkin.Font.Body, Dim);
+            for (int i = 0; i < _track.Length; ++i)
+                _track[i] = Block("Stage" + i, _wall, Seam).GetComponent<Image>();
+            titleText.text = "小队整备";
+            if (crewButton != null) crewButton.gameObject.SetActive(false);
+            fixedArenaHintText.color = Dim;
+            statusText.color = Brass;
+            chapterNameText.color = Frost;
+            ArrangeManifest();
+        }
+
+        void LateUpdate()
+        {
+            if (_wall == null || _lobby == null || _viewport == _lobby.rect.size) return;
+            ArrangeManifest();
+        }
+
+        void ArrangeManifest()
+        {
+            if (_wall == null || _lobby == null) return;
+            _viewport = _lobby.rect.size;
+            _wide = _viewport.x >= 628 && _viewport.y >= 330;
+            _wall.gameObject.SetActive(_wide);
+            if (_layout != null) _layout.enabled = !_wide;
+            // 切档不重建可点击对象，避免换分辨率时吞掉键盘焦点、拖拽或滚动位置。
+            if (levelListContainer != null)
+                foreach (Transform row in levelListContainer)
+                {
+                    if (!row.TryGetComponent(out LayoutElement size)) continue;
+                    size.minHeight = size.preferredHeight = CurrentRowHeight;
+                }
+            if (!_wide)
+            {
+                var anchor = new Vector2(.5f, 1f);
+                foreach (var rect in new[] { titleText.rectTransform, headerText.rectTransform,
+                    chapterNameText.rectTransform, _manifest, _actions,
+                    fixedArenaHintText.rectTransform, statusText.rectTransform })
+                {
+                    rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
+                    rect.anchoredPosition = new Vector2(0f, rect.anchoredPosition.y);
+                }
+                _actions.sizeDelta = new Vector2(_actions.sizeDelta.x, UiSkin.Px.Button);
+                titleText.rectTransform.sizeDelta = new Vector2(300f, 15f);
+                fixedArenaHintText.rectTransform.sizeDelta = statusText.rectTransform.sizeDelta = new Vector2(334, 12);
+                chapterNameText.rectTransform.sizeDelta = new Vector2(334f, 15f);
+                if (_layout != null) _layout.SetListRows(_actualRows);
+                return;
+            }
+
+            bool tall = _viewport.y >= 426;
+            float width = Mathf.Min(880, _viewport.x - 36), height = Mathf.Min(466, _viewport.y - 24);
+            float x = Mathf.Round((_viewport.x - width) / 2), y = Mathf.Round((_viewport.y - height) / 2);
+            float left = Mathf.Clamp(Mathf.Round(width * .43f), 292, 350);
+            float cut = x + left + (tall ? 24 : 14), right = x + width - cut;
+            float footer = y + height - 36;
+            void Box(RectTransform rect, float px, float py, float w, float h) =>
+                UiKit.PlaceTopLeft(rect, Mathf.Round(px), Mathf.Round(py), new Vector2(Mathf.Round(w), Mathf.Round(h)));
+            Box(_rule, x, y, width, 1);
+            Box(_bottomRule, x, footer, width, 1);
+            Box(titleText.rectTransform, x, y + 6, left, 22);
+            Box(_squadBackground, x, y + 31, left, tall ? 84 : 73);
+            Box(headerText.rectTransform, x, y + (tall ? 39 : 33), left, 50);
+            Box(chapterNameText.rectTransform, x, y + (tall ? 93 : 85), left, 15);
+            float listY = y + (tall ? 126 : 111);
+            Box(_manifest, x, listY, left, Mathf.Min(footer - listY - 9,
+                38f + Mathf.Max(3, _actualRows) * (CurrentRowHeight + 1)));
+            Box(_actions, x, footer + 7, left, 24);
+            Box(fixedArenaHintText.rectTransform, cut, footer + 4, right, 14);
+            Box(statusText.rectTransform, cut, footer + 18, right, 16);
+            Box(_mode.rectTransform, cut + 2, y + 6, right, 22);
+
+            float insetTop = y + 31, insetH = footer - insetTop - 9;
+            Box(_inset, cut, insetTop, right, insetH);
+            float inner = right - 20;
+            float picture = Mathf.Min(Mathf.Round(inner * 9f / 16f), insetH - (tall ? 119 : 104));
+            Box(_vista.rectTransform, cut + 10, insetTop + 10, inner, picture);
+            float baseline = insetTop + 14 + picture;
+            Box(_name.rectTransform, cut + 12, baseline, inner, 25);
+            Box(_tip.rectTransform, cut + 12, baseline + 25, inner - 4, tall ? 40 : 32);
+            float slots = _track.Length;
+            float step = Mathf.Floor((inner - 16) / slots);
+            float rail = insetTop + insetH - 12;
+            Box(_chapter.rectTransform, cut + 12, rail - 23, inner, 16);
+            for (int i = 0; i < _track.Length; i++)
+                Box(_track[i].rectTransform, cut + 10 + i * step + 8 * (i / RoguelikeRules.LevelsPerChapter),
+                    rail, step - 2, 4);
+            CropVista();
+        }
+
+        void CropVista()
+        {
+            if (_vista == null || _vista.texture == null) return;
+            var size = _vista.rectTransform.rect.size;
+            if (size.y <= 0 || size.x <= 0) return;
+            float source = _vista.texture.width / (float)_vista.texture.height;
+            float goal = size.x / size.y;
+            float u = Mathf.Min(1f, goal / source), v = Mathf.Min(1f, source / goal);
+            _vista.uvRect = new Rect((1 - u) / 2f, (1 - v) / 2f, u, v);
+        }
+
+        void StartManifest()
+        {
+            if (_wall == null) return;
+            bool active = RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete;
+            var run = active ? RoguelikeRunApi.Run : null;
+            int chapter = run?.CurrentChapter ?? 1;
+            int floor = run?.CurrentLevel ?? 1;
+            if (run != null && run.HasPendingRoute)
+            {
+                chapter = run.RouteTargetChapter;
+                floor = run.RouteTargetLevel;
+            }
+            _homeMap = run?.CurrentMapNumber ?? 0;
+            if (_homeMap <= 0)
+            {
+                var deck = PendingLevel.RunMaps();
+                if (deck.Count > 0) _homeMap = deck[0];
+            }
+            titleText.text = run == null ? "小队整备" : run.HasPendingLoot ? "战后补给" :
+                run.WorkshopPending ? "整备工坊" : run.HasPendingRoute ? "下一站" : "小队整备";
+            _chapter.text = $"第 {chapter} 章     第 {floor} 战";
+            int current = (chapter - 1) * RoguelikeRules.LevelsPerChapter + floor - 1;
+            for (int i = 0; i < _track.Length; i++)
+                _track[i].color = i < current ? Frost : i == current ? Brass : Seam;
+        }
+
+        void AddChoice(RectTransform row, TextMeshProUGUI text, string key, string label, int index)
+        {
+            if (_wall == null) return;
+            var flow = row.GetComponent<HorizontalLayoutGroup>();
+            if (flow != null) flow.padding = new RectOffset(11, 7, 0, 0);
+            // 点击区仍是整行。主体、用途和所属地图分层；不靠颜色单独传达风险。
+            bool free = key != null && key.StartsWith("FreeBattle", StringComparison.Ordinal);
+            bool route = key != null && key.StartsWith("Route", StringComparison.Ordinal);
+            bool begin = key == "EnterRunBattle";
+            bool chosen = _chosenLoot.HasValue && key == "Loot" + _chosenLoot.Value;
+            bool utility = key == null || key == "CancelReplacement";
+            int map = _homeMap;
+            if ((free || route) && int.TryParse(key.Substring(free ? 10 : 5), out int number)) map = number;
+            var accent = begin || chosen ? Brass : free || utility ? Dim : Frost;
+            var stripe = Block("Rail", row, accent);
+            UiLayout.Ignore(stripe.gameObject);
+            stripe.anchorMin = Vector2.zero;
+            stripe.anchorMax = Vector2.up;
+            stripe.offsetMin = new Vector2(3, 3);
+            stripe.offsetMax = new Vector2(5, -3);
+            var plate = row.GetComponent<Image>();
+            if (plate != null)
+                plate.color = begin || chosen ? new Color32(77, 59, 32, 255) : index % 2 == 0
+                    ? new Color32(38, 41, 48, 255) : new Color32(32, 35, 41, 255);
+            text.color = begin || chosen ? Brass : utility ? Dim : PixelSkin.PaperWhite;
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+
+            string[] parts = label.Split(new[] { "    " }, StringSplitOptions.RemoveEmptyEntries);
+            if (free && parts.Length > 1)
+            {
+                text.text = parts[1];
+                var side = UiKit.CreateText("Mode", row, "自由对战", UiSkin.Font.Hint,
+                    TextAlignmentOptions.Right, Dim, bodyFont, wrap: false);
+                UiLayout.Ignore(side.gameObject);
+                UiKit.SetAnchored(side.rectTransform, new Vector2(1, .5f), new Vector2(58, 14), new Vector2(-8, 0));
+            }
+
+            var choice = row.gameObject.AddComponent<ExpeditionChoice>();
+            choice.Inspect = () => Inspect(map, key, label, begin, free, route);
+            if (index == 0 || chosen) choice.Inspect();
+        }
+
+        void Inspect(int map, string key, string text, bool begin, bool free, bool route)
+        {
+            if (_name == null) return;
+            string art = map switch
+            {
+                1 => "CloudWalk", 5 => "Volcano", 6 => "Snowfield", 7 => "Switchyard",
+                8 => "InkPass", 9 => "EngineHall", 11 => "SandRift", _ => null
+            };
+            if (_previewMap != map || _vista.texture == null)
+            {
+                _previewMap = map;
+                _vista.texture = art != null ? Resources.Load<Texture2D>("MainMenu/" + art) : null;
+                _vista.enabled = _vista.texture != null;
+                CropVista();
+            }
+            bool battle = free || route || begin;
+            for (int i = 0; i < _track.Length; i++) _track[i].enabled = !free;
+            _chapter.enabled = !free;
+            string[] parts = text.Split(new[] { "    " }, StringSplitOptions.RemoveEmptyEntries);
+            var heading = parts.Length == 0 ? text : parts[0];
+            if (battle)
+            {
+                _name.text = LevelAssetLibrary.TryGetLevel(map, out var field) ? field.displayName : heading;
+                _mode.text = free ? "自由对战    /    独立对局" : begin ? "闯关    /    三章十二战"
+                    : $"闯关    /    {heading}    /    {(parts.Length > 2 ? parts[2] : "挑战")}";
+                var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
+                _tip.text = free ? "使用这张地图的初始阵容，不改变闯关进度。"
+                    : begin ? run != null && !run.RunComplete ? GoalText(RunObjective.For(run.CurrentNode, run.CurrentChapter))
+                        : "把蓝棋打下场。战后选一份奖励，带着小队奔赴下一站。"
+                    : statusText.text;
+                if (route && run != null)
+                    foreach (var option in run.RouteDoors)
+                        if (!option.IsWorkshop && option.MapNumber == map)
+                            _tip.text = GoalText(RunObjective.For(option.NodeType, run.RouteTargetChapter));
+                return;
+            }
+            _mode.text = listTitleText.text;
+            _name.text = heading == "已选" && parts.Length > 1 ? parts[1] : heading;
+            if (key == "LootGamblerDice")
+                _tip.text = "全队共用一套骰子。选一颗掷出，点数决定结果。";
+            else if (key == "LootArmorShell" || key == "LootSpringBoots" || key == "LootFirstAidKit")
+                _tip.text = parts[parts.Length - 1] + "。选好后，点左边的棋子装备。";
+            else if (key == "VisitWorkshop")
+                _tip.text = "本章一次。先补给或改造骰组，再从原来的两条路线中出发。";
+            else
+                _tip.text = parts.Length > 1 ? string.Join("，", parts, 1, parts.Length - 1) : chapterNameText.text;
+        }
+    }
+}
