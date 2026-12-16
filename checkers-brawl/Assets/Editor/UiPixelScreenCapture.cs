@@ -57,7 +57,9 @@ namespace CheckersBrawl.EditorTools
         public static void CaptureDice() => StartDice(false);
         public static void CaptureDicePair() => StartDice(true);
 
-        static void StartDice(bool paired)
+        public static void CaptureDiceRoute() => StartDice(false, true);
+
+        static void StartDice(bool paired, bool route = false)
         {
             var setup = EditorSceneManager.GetSceneManagerSetup();
             if (EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool(PendingKey, false)
@@ -66,18 +68,18 @@ namespace CheckersBrawl.EditorTools
                 throw new InvalidOperationException("抓帧需要单个已保存的场景和空闲编辑器。");
             SessionState.SetString(DiceScene, setup[0].path);
             SessionState.SetBool(DiceStage + ".Pair", paired);
-            SetDiceStep(DiceStep.StartRun);
+            SetDiceStep(route ? DiceStep.RouteStart : DiceStep.StartRun);
             SessionState.SetString(QueueKey, "");
             SessionState.SetBool(AutoQuitKey, false);
             Start(SceneNames.LevelSelect);
-            SessionState.SetString(PathKey, Path.GetFullPath(paired ? "../temp/scene-review/dice-pair/battle.png" : "../temp/scene-review/dice-hud/battle.png"));
+            SessionState.SetString(PathKey, Path.GetFullPath(route ? "../temp/scene-review/dice-route/upgrade.png" : paired ? "../temp/scene-review/dice-pair/battle.png" : "../temp/scene-review/dice-hud/battle.png"));
         }
 
         enum DiceStep
         {
             Idle, StartRun, Loot, Claim, Workshop, EnterBattle, SelectUnit, Battle,
             SwitchSet, SingleSet, CancelSingle, Personal, ReturnToShared, Cancel,
-            Partner, Confirm, Flight, Result
+            Partner, Confirm, Flight, Result, RouteStart, RouteMenu, RouteWin, RouteLoot
         }
 
         static void SetDiceStep(DiceStep step) => SessionState.SetInt(DiceStage, (int)step);
@@ -87,7 +89,40 @@ namespace CheckersBrawl.EditorTools
             if (!EditorApplication.isPlaying || Time.frameCount < 45) return false;
             bool paired = SessionState.GetBool(DiceStage + ".Pair", false);
             int elapsed = Time.frameCount - SessionState.GetInt(SettledFrameKey, 0);
-            if (stage == DiceStep.StartRun)
+            if (stage == DiceStep.RouteStart || stage == DiceStep.RouteWin)
+            {
+                var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
+                if (menu == null || elapsed < 10) return false;
+                bool start = stage == DiceStep.RouteStart;
+                var run = start ? RoguelikeRunApi.StartNewRun(3) : RoguelikeRunApi.Run;
+                if (!start)
+                {
+                    foreach (var door in run.RouteDoors)
+                        if (!door.IsWorkshop && door.RewardType == RewardType.BuildTreeUpgrade &&
+                            RoguelikeRunApi.TryChooseDoor(door)) break;
+                }
+                string previous = RoguelikeRunApi.SaveUnlocks();
+                if (!RoguelikeRunApi.RequestBattle(1)) throw new InvalidOperationException("进化路线未就绪");
+                var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                try
+                {
+                    if (!RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]) ||
+                        !(start ? RoguelikeRunApi.TryClaimDiceSet() : RoguelikeRunApi.HasDiceUpgradeLoot))
+                        throw new InvalidOperationException("进化路线奖励异常");
+                }
+                finally { RoguelikeRunApi.TryLoadUnlocks(previous); }
+                menu.Refresh();
+                SetDiceStep(start ? DiceStep.RouteMenu : DiceStep.RouteLoot);
+            }
+            else if (stage == DiceStep.RouteMenu)
+            {
+                if (elapsed < 20) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "doors.png"));
+                SetDiceStep(DiceStep.RouteWin);
+            }
+            else if (stage == DiceStep.RouteLoot) return elapsed >= 20;
+            else if (stage == DiceStep.StartRun)
             {
                 var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
                 if (menu == null) return false;

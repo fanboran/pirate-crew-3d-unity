@@ -240,10 +240,23 @@ namespace CheckersBrawl.Roguelike
             AttachmentId.FirstAidKit, AttachmentId.ArmorShell, AttachmentId.SpringBoots
         });
 
+        public static bool HasDiceUpgradeLoot => CanChoose && _run.HasPendingLoot
+            && _run.CurrentReward == RewardType.BuildTreeUpgrade && _run.HasDiceUpgradeTarget;
+
+        public static bool TryClaimDiceUpgrade(int id, string branch)
+        {
+            if (!HasDiceUpgradeLoot ||
+                (branch != RoguelikeCatalog.DoubleRollBranch && branch != RoguelikeCatalog.LoadedDiceBranch) ||
+                !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice ||
+                !_run.TryUnlockBranch(id, branch)) return false;
+            _run.ClearPendingLoot();
+            return true;
+        }
+
         /// <summary>只可领取池中已解锁的物件，挂载失败时保留本次选择。</summary>
         public static bool TryClaimAttachment(int pieceId, AttachmentId item, AttachmentId? replace = null)
         {
-            if (!CanChoose || !_run.HasPendingLoot || !Unlocks.IsUnlocked(item))
+            if (!CanChoose || !_run.HasPendingLoot || HasDiceUpgradeLoot || !Unlocks.IsUnlocked(item))
                 return false;
             bool offered = false;
             foreach (var candidate in LootPool)
@@ -254,7 +267,7 @@ namespace CheckersBrawl.Roguelike
             return true;
         }
 
-        public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot
+        public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot && !HasDiceUpgradeLoot
             && Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice);
 
         /// <summary>整套归全队，与本次挂件奖励互斥。</summary>

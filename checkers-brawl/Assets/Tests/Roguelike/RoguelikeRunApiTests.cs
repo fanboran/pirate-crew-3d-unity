@@ -21,6 +21,48 @@ namespace CheckersBrawl.Roguelike.Tests
             RoguelikeRunApi.Reset();
         }
 
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void UpgradeDoor_SettlesOnceAgainstSurvivingSets(bool spent, bool complete)
+        {
+            var run = RoguelikeRunApi.StartNewRun(3);
+            Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id));
+            Assert.IsTrue(run.TryUnlockBranch(id, RoguelikeCatalog.DoubleRollBranch));
+            if (complete) Assert.IsTrue(run.TryUnlockBranch(id, RoguelikeCatalog.LoadedDiceBranch));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, new bool[run.PieceCount]));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.LoadedDiceBranch));
+            Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+            foreach (var door in run.RouteDoors)
+                if (!door.IsWorkshop && door.RewardType == RewardType.BuildTreeUpgrade &&
+                    RoguelikeRunApi.TryChooseDoor(door)) break;
+            Assert.AreEqual(RewardType.BuildTreeUpgrade, run.CurrentReward);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var second = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            if (spent)
+                for (int i = 0; i < 7; i++) Assert.IsTrue(run.TryFireWeapon(id, 2));
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(second, true, new bool[run.PieceCount]));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimDiceUpgrade(-1, RoguelikeCatalog.LoadedDiceBranch));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.DoubleRollBranch));
+            Assert.IsTrue(run.HasPendingLoot);
+            if (spent || complete)
+            {
+                Assert.IsFalse(RoguelikeRunApi.HasDiceUpgradeLoot);
+                Assert.IsTrue(RoguelikeRunApi.TryClaimDiceSet());
+            }
+            else
+            {
+                Assert.IsFalse(RoguelikeRunApi.TryClaimDiceSet());
+                Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(run.Pieces[0].Id, AttachmentId.FirstAidKit));
+                Assert.IsTrue(RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.LoadedDiceBranch));
+                Assert.IsTrue(run.HasUnlockedBranch(id, RoguelikeCatalog.LoadedDiceBranch));
+            }
+            Assert.IsFalse(RoguelikeRunApi.TrySkipLoot());
+            Assert.IsFalse(run.HasPendingLoot);
+        }
+
         [TestCase(DieKind.D4, 4, 4)]
         [TestCase(DieKind.D6, 6, 5)]
         [TestCase(DieKind.D8, 8, 7)]

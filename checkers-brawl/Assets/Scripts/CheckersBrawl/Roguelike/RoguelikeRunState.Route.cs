@@ -34,6 +34,20 @@ namespace CheckersBrawl.Roguelike
         /// <summary>当前战斗关是否为章末 Boss 关。</summary>
         public bool IsCurrentBossLevel => CurrentLevel == RoguelikeRules.BossLevelWithinChapter;
 
+        public RewardType? CurrentReward { get; private set; }
+
+        public bool HasDiceUpgradeTarget
+        {
+            get
+            {
+                foreach (var bag in Weapons)
+                    if (bag.WeaponId == RoguelikeWeaponId.GamblerDice &&
+                        (!bag.HasBranch(RoguelikeCatalog.DoubleRollBranch) ||
+                         !bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))) return true;
+                return false;
+            }
+        }
+
         /// <summary>当前待选的路线门（无则空列表）。</summary>
         public IReadOnlyList<RouteDoor> RouteDoors => _routeDoors;
 
@@ -128,6 +142,7 @@ namespace CheckersBrawl.Roguelike
                 return true;
             }
 
+            CurrentReward = door.RewardType;
             CurrentChapter = door.TargetChapter;
             CurrentLevel = door.TargetLevel;
             _routePrepared = false;

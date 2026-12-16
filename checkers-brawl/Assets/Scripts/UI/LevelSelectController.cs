@@ -455,6 +455,28 @@ namespace CheckersBrawl.UI
             RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
         }
 
+        bool AddDiceUpgradeRows(ref int index, bool workshop)
+        {
+            var run = RoguelikeRunApi.Run;
+            bool hasDice = false;
+            foreach (var bag in run.Weapons)
+            {
+                if (bag.WeaponId != RoguelikeWeaponId.GamblerDice) continue;
+                hasDice = true;
+                int id = bag.InstanceId;
+                string set = $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}";
+                if (!bag.HasBranch(RoguelikeCatalog.DoubleRollBranch))
+                    AddRow(index++, $"{set}    双骰连掷    一次选两颗",
+                        button => Choose(button, workshop ? RoguelikeRunApi.TryWorkshopDoubleRoll(id)
+                        : RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.DoubleRollBranch)), "DoubleRoll" + id);
+                if (!bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))
+                    AddRow(index++, $"{set}    灌铅底面    保底1点，高点落锚",
+                        button => Choose(button, workshop ? RoguelikeRunApi.TryWorkshopLoadedDice(id)
+                        : RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.LoadedDiceBranch)), "LoadedDice" + id);
+            }
+            return hasDice;
+        }
+
         void CancelReplacement()
         {
             _replaceTarget = null;
@@ -516,6 +538,14 @@ namespace CheckersBrawl.UI
 
             if (!fresh && run.HasPendingLoot)
             {
+                if (RoguelikeRunApi.HasDiceUpgradeLoot)
+                {
+                    if (listTitleText != null) listTitleText.text = "骰组进化";
+                    if (chapterNameText != null) chapterNameText.text = "选择一套骰组，解锁一项升级";
+                    AddDiceUpgradeRows(ref index, false);
+                    AddRow(index++, "放弃进化", button => Choose(button, RoguelikeRunApi.TrySkipLoot()));
+                    return;
+                }
                 if (listTitleText != null) listTitleText.text = "选择一件战利品";
                 if (RoguelikeRunApi.CanClaimDiceSet)
                     AddRow(index++, "赌徒骰组    全队共享七颗骰子", button =>
@@ -547,20 +577,7 @@ namespace CheckersBrawl.UI
             if (!fresh && run.WorkshopPending)
             {
                 if (listTitleText != null) listTitleText.text = "整备工坊";
-                bool hasDice = false;
-                foreach (var bag in run.Weapons)
-                {
-                    if (bag.WeaponId != RoguelikeWeaponId.GamblerDice) continue;
-                    hasDice = true;
-                    int id = bag.InstanceId;
-                    string set = $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}";
-                    if (!bag.HasBranch(RoguelikeCatalog.DoubleRollBranch))
-                        AddRow(index++, $"{set}    双骰连掷    一次选两颗",
-                            button => Choose(button, RoguelikeRunApi.TryWorkshopDoubleRoll(id)), "DoubleRoll" + id);
-                    if (!bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))
-                        AddRow(index++, $"{set}    灌铅底面    保底1点，高点落锚",
-                            button => Choose(button, RoguelikeRunApi.TryWorkshopLoadedDice(id)), "LoadedDice" + id);
-                }
+                bool hasDice = AddDiceUpgradeRows(ref index, true);
                 string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
                 AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
                     button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()));
@@ -570,14 +587,21 @@ namespace CheckersBrawl.UI
             if (!fresh && run.HasPendingRoute)
             {
                 if (listTitleText != null) listTitleText.text = "选择路线";
-                // 样板地图共用同一战斗配置，等价的战斗门只展示一次。
-                bool battleShown = false;
+                // 共用战斗地图时，按实际可领取的奖励合并入口。
+                bool standardShown = false;
                 foreach (var door in run.RouteDoors)
                 {
-                    if (!door.IsWorkshop && battleShown) continue;
-                    if (!door.IsWorkshop) battleShown = true;
+                    bool finale = door.TargetChapter == RoguelikeRules.ChapterCount &&
+                        door.TargetLevel == RoguelikeRules.LevelsPerChapter;
+                    bool upgrade = !finale && door.RewardType == RewardType.BuildTreeUpgrade && run.HasDiceUpgradeTarget;
+                    if (!door.IsWorkshop && !upgrade)
+                    {
+                        if (standardShown) continue;
+                        standardShown = true;
+                    }
+                    string reward = finale ? "最终战" : upgrade ? "骰组进化" : "战利品";
                     string title = door.IsWorkshop ? "整备工坊" :
-                        $"前往第 {door.TargetChapter} 章   第 {door.TargetLevel} 关";
+                        $"第 {door.TargetChapter} 章   第 {door.TargetLevel} 关    {reward}";
                     AddRow(index++, title, button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)));
                 }
                 return;
