@@ -1,58 +1,70 @@
-"""雪原遗迹的小尺度语汇：古代星官以蓝冰埋线，低地风化，山脊保留弦月标柱。"""
-from math import cos,sin,tau,pi,radians
-from craft import Form, X, Y, Z, V
+"""聚落仍在使用的痕迹：背风檐下的柴、工棚旁的雪橇、走得通的窄道边的标桩。"""
+from math import sin,pi
+from random import Random
+from craft import Form,V,X,Y,Z
 from orrery import anchor
-from charted_ice import FLOES
-import snowpack
+from station_town import frame,box
 
 
-def traces(name,points):
-    ground=anchor(name)
-    if snowpack.top(name)=='Snow': ground.z+=.062
-    m=Form()
-    pts=[ground+V((x,y,.028)) for x,y in points]
-    for i,p in enumerate(pts):
-        a=.21 if i==0 or i==len(pts)-1 else .135
-        # 脚下封进冰面的星距尺，断成一小串，临近雪檐即结束。
-        m.fleck(p,a*2,a*2,pi/4,'Azure')
-        m.fleck(p+Z*.004,a*1.65,a*1.65,0,'Glass')
-        if i:
-            d=(p-pts[i-1]).normalized()
-            u=pts[i-1]+d*.17
-            v=p-d*.17
-            w=Z.cross(d)*.043
-            m.face(m.loop((u-w,v-w,v+w,u+w)),'Wall')
-    m.finish('Chart_'+name,ground,open_face=True)
-
-
-def sundial(name,side):
-    """上脊路标：弯月刻尺从背风面的蓝冰中生出。"""
-    p=anchor(name,side*.15,2.1)
-    u=(X*.953 + Y*(side*.303))
-    v=Z
+def firewood(label,dx,dz,yaw,seed):
+    o=anchor(label,dx,dz)
+    u,n=frame(yaw)
     f=Form()
-    f.lathe(p,[(-.26,.87,'Deep'),(.29,.84,'Azure'),(.43,.71,'Snow'),(.57,.55,'Deep')],9)
-    center=p+Z*1.74
-    # 向内开口的弦月，沿弦向尖端渐薄。
-    for i in range(29):
-        a=radians(-118+i*236/28)
-        d=u*(cos(a)*side)+v*sin(a)
-        thickness=.14+.23*sin(i*pi/28)
-        row=f.loop(center+d*(1.15 + radial*thickness) + u.cross(v)*z*thickness for radial,z in
-                   [(-.65,-.65),(.62,-.65),(1,0),(.6,.65),(-.62,.65),(-1,0)])
-        if i:
-            f.skin(prev,row,lambda j:'Snow' if j in (1,2,4,5) else 'Azure')
-        else:f.face(row,'Light')
-        prev=row
-    f.face(prev,'Light')
-    f.lathe(center,[(-.44,.04,'Deep'),(-.29,.29,'Glass'),(-.07,.39,'Core'),
-                    (.12,.38,'Core'),(.33,.28,'Rime'),(.41,.08,'Snow')],12)
-    f.band(center,.47,.086,.10,'Snow',U=u,W=Y*.89+Z*.455,n=24)
-    f.finish('Bastion_Crescent_'+name,p)
+    rnd=Random(seed)
+    for j in range(4):
+        for i in range(5-j):
+            w=rnd.uniform(.095,.175)
+            q=o +u*((i-(4-j)*.5)*.29) + Z*(j*.221+w) + n*rnd.uniform(-.07,.08)
+            d=rnd.uniform(.63,.96)
+            f.lathe(q,[(-d*.52,w*.88,'Oak'),(-d*.51,w,'Spruce'),
+                       (d*.44,w*.83,'Spruce'),(d*.50,w*.77,'Brownstone'),
+                       (d*.506,w*.70,'StonePale')],18,.09*(i+j),U=u,W=Z)
+            if j>=1 and (i+j)%2:
+                f.lathe(q+n*.15,[(w*.72,w*.82,'RoofSnow'),(w*.91,w*.59,'RoofSnow'),
+                                 (w*.95,w*.16,'LipSnow')],18)
+    f.finish('Settlement_Wood_'+label,o,smooth=True)
 
 
-def clocks():
-    sundial('Sextant',1)
-    # 断开的星距刻痕只在观测长廊附近保留。
-    traces('Meridian',[(-1.15,-1.34),(.03,-1.71),(.86,-1.12),(1.81,-1.38),(2.54,-.92)])
-    traces('RedShift',[(-2.86,-.08),(-1.81,-.68),(-.55,-1.69),(.82,-1.54),(2,-1.91)])
+def work_sled():
+    o=anchor('Quarter',-2.86,-1.1)
+    u,n=frame(13)
+    f=Form()
+    for s in (1,-1):
+        p=o+n*s*.43
+        pts=[p+u*x+Z*z for x,z in [(-1.41,.29),(-1.26,.07),(-.89,.045),
+                                  (1.01,.045),(1.36,.23),(1.59,.47),(1.49,.63)]]
+        f.tube(pts,.066,'Oak',11)
+        f.tube([q-Z*.043 for q in pts],.032,'Iron',8)
+        for i in range(4):
+            q=p+u*(i-1.5)*.54
+            f.tube([q+Z*.083,q+Z*.41],.061,'Mullion',9)
+    for x in range(8):
+        q=o+u*(x*.32-1.12)+Z*.395
+        box(f,q,u,n,.27,1.09,.105,'Oak',.027)
+    f.tube([o+u*1.5+n*r*.42+Z*(.55+.045*sin(r*pi)) for r in (-1,-.6,0,.6,1)],.038,'Stone',9)
+    for j in range(3):
+        q=o-u*.39+Z*(.52+j*.19)
+        f.tube([q-u*1.0+n*j*.10,q+u*.49+n*j*.10],.093,'Spruce',14)
+    f.finish('Settlement_LoadSled',o,smooth=True)
+
+
+def path_stakes():
+    # 物件只放进过岬口后的缓坡外沿，玩家跳跃线路仍然空着。
+    for i,(name,x,z,yaw) in enumerate([
+        ('Meridian',2.74,2.81,-21),('Harbor',1.86,1.47,31),('Quarter',3.25,.42,36)]):
+        o=anchor(name,x,z)
+        u,n=frame(yaw)
+        f=Form()
+        f.tube([o-Z*.07,o+u*.065+Z*.62,o+u*.104+Z*.90],[.12,.093,.07],'Oak',11)
+        f.lathe(o+u*.064,[(.57,.10,'Spruce'),(.63,.10,'StonePale'),(.69,.096,'Spruce'),
+                           (.74,.10,'StonePale'),(.80,.091,'Oak')],15)
+        f.lathe(o,[(.01,.35,'LipSnow'),(.09,.28,'RoofSnow'),(.21,.12,'RoofSnow')],
+                24,.03)
+        f.finish('Settlement_Route_'+str(i),o)
+
+
+def build():
+    firewood('Harbor',-1.13,-1.81,94,941)
+    firewood('NorthPost',2.88,2.06,-8,107)
+    work_sled()
+    path_stakes()

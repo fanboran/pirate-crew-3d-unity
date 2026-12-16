@@ -2,6 +2,7 @@
 from math import sin,cos,pi,radians
 from craft import Form,V,X,Y,Z
 from orrery import anchor
+import roof_snow
 
 
 def frame(yaw):
@@ -100,6 +101,7 @@ def house(f,o,u,n,w,d,eave,crest,seed,stone=False,door_center=0.):
 
     for sign in (-1,1):
         roof(f,o,u,n,w,d,eave,crest,sign,seed)
+    deposit(o,u,n,w,d,eave,crest,seed)
 
 
 def surface(o,u,n,w,d,h,crest,side,t,r):
@@ -122,23 +124,16 @@ def roof(f,o,u,n,w,d,h,crest,side,seed):
         q=surface(o,u,n,w,d,h,crest,side,t,r)
         return q-Z*(.235*k)
     skin('Slate',bare,lambda j:'Slate' if j<20 else 'Gable')
-    # 一侧薄雪、另一侧厚堆；沿瓦自上而下压落，在风口留下深色屋顶。两种材料都有连续曲线。
-    def drift(t,r,k):
-        rough=.067*sin(17*t+seed) + .024*sin(37*t+side) + .014*sin(73*t+seed*1.6)
-        start=.047+.17*sin(3.5*t + seed)**2 if side>0 else .33+.14*sin(t*7.8+seed)
-        stop=1.025+rough*.38 if side>0 else .91 + .11*sin(t*8+seed)+rough*.64
-        at=start+(stop-start)*r
-        q=surface(o,u,n,w,d,h,crest,side,t*.984+.008,at)
-        bump=(.09+.26*sin(r*pi*.92))*(.82 + .18 *sin(t*11.2+seed)) + .039*sin(t*19.4+side*r*7)
-        return q+Z*(bump if not k else -.081)
-    skin('RoofSnow',drift,lambda j:'RoofSnow' if j<20 else 'LipSnow')
     # 暴露的瓦行只保留薄层，不把描边细线密铺到整座白屋上。
     for p in (.18,.37,.54,.69,.81,.93):
-        if side>0 and p>.22:continue
         pts=[surface(o,u,n,w,d,h,crest,side,t/24,p)+Z*.018 for t in range(1,24)]
         f.tube(pts,.029,'Mullion',7,Z)
     rim=[surface(o,u,n,w,d,h,crest,side,t/24,1)-Z*.15 for t in range(25)]
     f.tube(rim,.14,'Gable',10,n)
+
+def deposit(o,u,n,w,d,h,crest,seed):
+    roof_snow.deposit(str(seed).replace('.','_'),o,u,n,w,d,h,crest,seed,surface)
+
 
 def arches(f,o,u,n,w,d,h,key='Stone'):
     """实心石拱和半层筑雪，开口是空间，不是黑色装饰贴纸。"""
@@ -184,21 +179,8 @@ def station():
     tr=terrace+u*.57+Z*2.65
     roof(f,tr,n,u,3.75,1.92,0,.61,1,2.1)
     roof(f,tr,n,u,3.75,1.92,0,.61,-1,2.1)
-    # 北面的屋顶露出台站风筒与一座密闭的圆顶望远室，轮廓不是另一座员工宿舍。
-    rot=o+u*1.14-n*1.81+Z*3.80
-    f.lathe(rot,[(-.32,1.34,'Stone'),(.72,1.46,'StonePale'),
-                 (1.21,1.42,'Stone'),(2.21,1.38,'Gable'),(2.52,1.48,'Slate')],30)
-    for k in range(24):
-        a=k*pi/12
-        e=(cos(a)*u+sin(a)*n)
-        q=rot+e*1.40+Z*2.20
-        f.tube([q-Z*.19,q+Z*.13],.055,'Iron',6)
-    cup=rot+Z*2.48
-    f.lathe(cup,[(0,1.48,'Iron'),(.18,1.45,'Slate'),(.36,1.39,'Slate'),(.62,1.26,'Slate'),
-                 (.92,1.06,'Gable'),(1.11,.81,'LipSnow'),(1.26,.65,'RoofSnow'),
-                 (1.39,.37,'RoofSnow'),(1.43,.16,'RoofSnow')],42)
-    # 圆顶前的一缕铸铁开缝是实际刻在面上的环线。
-    f.band(cup,1.482,.062,.10,'Iron',20,277,U=u,W=n,n=48)
+    deposit(tr,n,u,3.75,1.92,0,.61,2.1)
+    # 普通木石房顶部只留具备用途的排风烟道。
     f.finish('Bastion_StationArchive',o)
 
 
@@ -208,25 +190,7 @@ def harbor_beacon():
     u,n=frame(94)
     f=Form()
     house(f,o,u,n,5.8,3.85,3.43,1.9,7.1,stone=False,door_center=-.18)
-    tower=o+u*3.65-n*.49
-    f.lathe(tower,[(-.39,1.46,'Stone'),(.1,1.51,'Stone'),(.38,1.54,'StonePale'),
-                   (.62,1.36,'Stone'),(2.72,1.15,'Brownstone'),(4.82,1.02,'Stone'),
-                   (5.10,1.11,'StonePale'),(5.19,1.27,'Mullion'),(5.49,1.27,'Iron'),
-                   (5.62,1.16,'StonePale')],40,.02)
-    ko=tower+Z*5.57
-    f.lathe(ko,[(.02,.86,'Mullion'),(.17,.91,'StonePale'),(1.0,.84,'WarmInner'),
-                (1.02,.9,'Iron')],30)
-    for i in range(8):
-        a=pi*i/4
-        r=V((cos(a),sin(a),0))
-        s=Z.cross(r)
-        window(f,ko+r*.84+Z*.16,s,r,.46,.68,True)
-        q=ko+r*.91
-        f.tube([q,q+Z*1.12],.07,'Iron',9,r)
-    f.lathe(ko,[(.96,1.02,'Iron'),(1.18,1.17,'Slate'),(1.48,1.02,'LipSnow'),
-                (1.81,.79,'RoofSnow'),(2.44,.28,'RoofSnow'),(2.58,.09,'Iron')],40,.02)
-    box(f,tower+n*1.21,u,n,1.14,.34,2.4,'WarmInner',.06)
-    arches(f,tower+n*1.31,u,n,1.21,.25,2.43)
+    chimney(f,o-u*1.68-n*.51+Z*3.28,u,n,.64,2.57)
     f.finish('Bastion_HarborGables',o)
 
 
@@ -242,6 +206,7 @@ def foundry():
     box(f,annex,u,n,2.53,4.06,.29,'Stone')
     roof(f,annex,u,n,3.2,4.32,3.08,.71,1,4.8)
     roof(f,annex,u,n,3.2,4.32,3.08,.71,-1,4.8)
+    deposit(annex,u,n,3.2,4.32,3.08,.71,4.8)
     for s in (-1,1):
         for q in (-1.42,1.42):
             base=annex+u*(1.3*s)+n*q

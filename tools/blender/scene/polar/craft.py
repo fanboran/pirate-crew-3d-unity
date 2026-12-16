@@ -14,7 +14,9 @@ PALETTE = {
     'FarNight':'182A53', 'FarCold':'225084', 'FarBlue':'4486BA', 'FarLip':'83CBED',
     'Spruce':'435369', 'Oak':'655E67', 'Gable':'566C83', 'Slate':'314B6E', 'Iron':'293848',
     'Stone':'697787', 'StonePale':'8394A7','Brownstone':'6D6B73', 'Mullion':'374E68',
-    'RoofSnow':'DBEAFE', 'LipSnow':'BACDEA','Amber':'D4B495','WarmInner':'7C6C71',
+    'RoofDrift':'ECF6FC', 'RoofSnow':'DBEAFE', 'LipSnow':'BACDEA','Amber':'D4B495','WarmInner':'7C6C71',
+    'PenguinBack':'26303D', 'PenguinBreast':'E4E6E4', 'PenguinFeet':'99918B',
+    'PenguinBeak':'51423D', 'PenguinEye':'141A20',
     'Cloud':'839DD6', 'Shade':'4054A2', 'Wake':'65C0D4', 'Sky':'0C1635',
 }
 MATS = {}

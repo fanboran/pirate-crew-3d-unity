@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using CheckersBrawl.Core;
+using CheckersBrawl.Battle;
 using CheckersBrawl.Rendering;
 
 namespace CheckersBrawl.SceneArt
@@ -8,7 +10,7 @@ namespace CheckersBrawl.SceneArt
     [DisallowMultipleComponent]
     public sealed class PolarOrreryMotion : MonoBehaviour
     {
-        public enum Element { Mist, Ice, Pennon, Meridian, Ecliptic, Orbit, Heart, Beacon, Ray, FinL, FinR, Distant }
+        public enum Element { Mist, Ice, Pennon, Beacon, Distant, PenguinLook }
 
         [Serializable]
         public struct Body
@@ -22,14 +24,24 @@ namespace CheckersBrawl.SceneArt
         [SerializeField] Body[] bodies = Array.Empty<Body>();
         [SerializeField] Renderer sky;
         [SerializeField] ParticleSystem snow;
+        [SerializeField] Transform battleOpening;
         static readonly int SkyTurn = Shader.PropertyToID("_AuroraYawOffset");
         MaterialPropertyBlock _block;
 
-        public void Bind(Body[] targets, Renderer backdrop, ParticleSystem snowfall)
+        public void Bind(Body[] targets, Renderer backdrop, ParticleSystem snowfall, Transform opening)
         {
             bodies = targets;
             sky = backdrop;
             snow = snowfall;
+            battleOpening = opening;
+        }
+
+        void Start()
+        {
+            // 默认战斗场景的预置相机中心属于 40×30 的首关；高处居中的
+            // 选手先入画，但不锁镜头、不重设玩家的缩放，也不影响审阅场景。
+            if (battleOpening == null || FindFirstObjectByType<BattleController>() == null) return;
+            EventBus.Publish(BattleEvents.CameraFocusRequested,battleOpening);
         }
 
         void LateUpdate()
@@ -49,11 +61,6 @@ namespace CheckersBrawl.SceneArt
             }
             float t = seconds;
             Vector3 far = Quaternion.Euler(0,cameraYaw,0) * Vector3.forward;
-            var shift = new Vector3(3.8f * Mathf.Sin(.24f*t), .44f * Mathf.Sin(.67f*t),
-                1.08f * Mathf.Cos(.34f*t));
-            float bank = Mathf.Sin(.54f*t) * 6f;
-            float beat = Mathf.Sin(t * 1.42f + .7f) * 21f;
-            var glide = Quaternion.Euler(bank, 6f*Mathf.Sin(.46f*t), -3.6f*Mathf.Sin(.67f*t));
             for (int i=0; i<bodies.Length; i++)
             {
                 Body b = bodies[i];
@@ -77,30 +84,13 @@ namespace CheckersBrawl.SceneArt
                     case Element.Pennon:
                         q = Quaternion.Euler(0, Mathf.Sin(3.5f*t+i)*9f, Mathf.Sin(2.4f*t)*4f)*q;
                         break;
-                    case Element.Meridian:
-                        q = Quaternion.AngleAxis(-t*8f, Vector3.up)*q;
-                        break;
-                    case Element.Ecliptic:
-                        q = Quaternion.AngleAxis(t*12f, Vector3.forward)*q;
-                        break;
-                    case Element.Orbit:
-                        q = Quaternion.AngleAxis(t*17f, Vector3.right)*q;
-                        break;
                     case Element.Beacon:
-                    case Element.Heart:
                         p.y += .12f*Mathf.Sin(1.4f*t);
                         q = Quaternion.Euler(0, t*29f, 0)*q;
                         break;
-                    case Element.Ray:
-                        p += shift;
-                        q = glide*q;
-                        break;
-                    case Element.FinL:
-                    case Element.FinR:
-                        float side = b.element == Element.FinL ? -1f : 1f;
-                        var shoulder = Vector3.forward * (side*.46f);
-                        p += shift + glide*shoulder - shoulder;
-                        q = glide * Quaternion.AngleAxis(beat*side, Vector3.right)*q;
+                    case Element.PenguinLook:
+                        q = Quaternion.Euler(Mathf.Sin(.7f*t + i*.8f)*7.5f,
+                            Mathf.Sin(.43f*t+i*1.4f)*16,0)*q;
                         break;
                 }
                 b.node.SetLocalPositionAndRotation(p,q);

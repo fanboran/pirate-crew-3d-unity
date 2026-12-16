@@ -23,29 +23,6 @@ def windharp():
     f.finish('Bastion_WindHarp',o)
 
 
-def sled():
-    """西谷旧雪橇，雪埋到滑条，篷布下面有半截观测镜。"""
-    o=anchor('Vale',-2.38,-1.69)+Z*.04
-    u=V((.976,-.217,0)); v=Z.cross(u)
-    f=Form()
-    for side in (-1,1):
-        base=o+v*side*.43
-        f.tube([base+u*x+Z*z for x,z in [(-1.13,.26),(-.95,.04),(.61,.04),(.96,.18),(1.12,.51),(1.05,.68)]],
-               .081,'Deep',7)
-        for x in [-.65, .01, .6]:
-            p=base+u*x
-            f.tube([p,p+Z*.39],.067,'Glass',6)
-    for i in range(6):
-        x=-.89+i*.29
-        p=o+u*x+Z*.36
-        f.tube([p-v*.50,p+v*.50],.16,'Rime' if i%2==0 else 'Wall',6)
-    barrel=o+Z*.72
-    f.lathe(barrel,[(-.75,.19,'Deep'),(-.32,.18,'Wall'),(-.29,.25,'Rime'),(.68,.26,'Deep'),
-                    (.73,.37,'Rime'),(.83,.34,'Deep'),(.86,.26,'Glass')],10,U=v,W=Z)
-    f.tube([o-u*.88+v*y+Z*h for y,h in [(-.41,.32),(-.43,1.02),(.45,1.02),(.45,.32)]],.07,'Wall',6)
-    f.finish('Bastion_Sled',o)
-
-
 def breakwater():
     """背风岸卷成一排雪浪，暗湾的弧拱开口朝向村子。"""
     o=anchor('Sound',1.44,-2.65)
@@ -65,25 +42,6 @@ def breakwater():
             prev=row
         f.face(row,'Wall')
     f.finish('Bastion_WindDrift',o)
-
-
-def lens():
-    """被冻在盘边、仍然指向极星的短管望远镜。"""
-    o=anchor('Astrolabe',1.32,3.68)
-    f=Form()
-    for j in range(3):
-        a=j*tau/3
-        f.tube([o+X*cos(a)*.61+Y*sin(a)*.61-Z*.12,o+Z*.97],[.14,.08],'Deep',6)
-    f.lathe(o,[(.79,.20,'Wall'),(.96,.36,'Rime'),(1.19,.27,'Deep')],10)
-    u=(X*.73+Y*.47+Z*.52).normalized()
-    v=Z.cross(u).normalized()
-    w=u.cross(v)
-    p=o+Z*1.31
-    f.lathe(p,[(-1.03,.14,'Deep'),(-.77,.16,'Rime'),(-.72,.24,'Deep'),(.1,.24,'Wall'),
-               (.16,.31,'Deep'),(.75,.34,'Rime'),(.81,.43,'Deep'),(.94,.39,'Cornice'),(.95,.32,'Glass')],
-            12,U=v,W=w)
-    f.band(p+u*.66,.37,.08,.12,'Light',U=v,W=w,n=12)
-    f.finish('Bastion_FrozenLens',o)
 
 
 def skein():
@@ -112,7 +70,5 @@ def skein():
 
 def build():
     windharp()
-    sled()
     breakwater()
-    lens()
     skein()

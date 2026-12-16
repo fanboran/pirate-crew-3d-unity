@@ -42,5 +42,5 @@ def wall(label):
 
 
 def build():
-    for label in ('BlueShift','RedShift','Astrolabe','Meridian'):
+    for label in ('BlueShift','RedShift','Meridian'):
         wall(label)

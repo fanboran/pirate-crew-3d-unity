@@ -272,7 +272,19 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 float crust = step(.59,_SnowBlend) * step(.51,n.y);
                 half3 result;
                 UNITY_BRANCH
-                if (_SnowBlend > .39 && _SnowBlend < .52 && n.y > .9)
+                if (_SnowBlend > .953 && _SnowBlend < .974)
+                {
+                    // UV.x 是沉降求解得到的雪深（米），不是装饰贴图透明度。
+                    float depth = input.uv.x;
+                    float grain = CloudSeaNoise(ws.xz * 21.2 + ws.y * float2(13.2,9.6));
+                    half3 powder = lerp(_SnowShadowColor.rgb, _SnowColor.rgb,
+                                            .43 + .57*smoothstep(.30,.69,lit));
+                    powder *= 1.0 - (1.0-smoothstep(.16,.62,grain))*.068;
+                    float dust = smoothstep(.014,.072,depth + .019*(grain-.5)+(bayer-.5)*.012);
+                    half3 slush = lerp(_ShadeColor.rgb,_BaseColor.rgb, .52 + .48*lit);
+                    result = lerp(slush,powder,dust);
+                }
+                else if (_SnowBlend > .39 && _SnowBlend < .52 && n.y > .9)
                     result = FrozenPlate(ws,view,lit,bayer);
                 else if (crust > .5)
                 {

@@ -2,6 +2,8 @@
 from math import pi, tau, sin, cos, atan2, sqrt, radians
 from craft import Form, X, Y, Z, V
 from orrery import anchor
+from station_town import roof,deposit
+from charted_ice import FLOES,coast
 
 
 def walls(f,o,section,path,u,v):
@@ -36,10 +38,23 @@ def portal(f,o,u,n,w,h):
 
 def snowhouse(name):
     """六道交错排缝环砌的雪屋。偏心通风口顶着积雪，入口前伸。"""
-    p=anchor(name,-5.12,.05)
+    p=anchor(name,-4.54,.52)
     n=V((.67,-.743,0));u=Z.cross(n)
     f=Form()
     r=1.96
+    # 落在画出来的真实站立轮廓内，不把屋基中心碰到地形当成整圈有支撑。
+    outline=list(coast(FLOES[name]))
+    def inside(x,z):
+        state=False
+        for i,(a,b) in enumerate(outline):
+            c,d=outline[i-1]
+            if (b>z)!=(d>z) and x < a+(z-b)*(c-a)/(d-b):
+                state=not state
+        return state
+    if any(not inside(p.x+(r+.22)*cos(i*tau/64),p.y+(r+.22)*sin(i*tau/64)) for i in range(64)):
+        raise ValueError('圆雪屋底圈超出冰檐：'+name)
+    f.lathe(p,[(-.24,r*1.087,'Stone'),(-.09,r*1.082,'Stone'),(.07,r*1.055,'StonePale'),
+               (.14,r*1.029,'LipSnow'),(.17,r*.977,'LipSnow')],48)
     # 冰砌内衬填缝，防止外轮廓透星。
     profile=[(-.25,r,'Wall'),(.4,r,'Wall'),(1.04,1.86,'Wall'),(1.51,1.58,'Wall'),
              (1.92,1.19,'Wall'),(2.2,.61,'Wall')]
@@ -82,23 +97,15 @@ def snowhouse(name):
 
 def chalet(name):
     """不对称 A 字屋。两片弧曲的厚雪脊、外挑椽尾、带窗的小耳房。"""
-    p=anchor(name,2.75,1.77)
+    p=anchor(name,2.30,2.44)
     n=V((-.61,-.7924,0));u=Z.cross(n)
     f=Form()
     section=[(-1.66,-.12),(-1.52,.97),(-.72,2.18),(.05,3.75),(1.27,1.57),(1.64,.68),(1.6,-.12)]
-    walls(f,p,section,[(-1.5,'Spruce'),(1.16,'Gable')],u,n)
-    for s in (-1,1):
-        # 轮廓在两端翻起，雪盖比承重冰梁更宽。
-        rib=[(s*x,h) for x,h in [(.06,3.48),(.61,2.1),(1.42,.75),(2.15,.49),
-                                    (2.21,.91),(1.64,1.17),(.77,2.54),(.11,4.03),(-.15,3.92)]]
-        walls(f,p,rib,[(-1.78,'Mullion'),(1.52,'Slate')],u,n)
-        cap=[(s*x,h) for x,h in [(-.1,3.82),(.68,2.39),(1.58,1.06),(2.23,.78),
-                                  (2.36,1.25),(1.83,1.40),(.85,2.73),(.24,4.24),(-.11,4.25)]]
-        walls(f,p,cap,[(-1.87,'RoofSnow'),(1.65,'RoofSnow')],u,n)
-        # 悬垂的凇冰。深蓝的倒影在白檐后形成剪影。
-        for i in range(7):
-            q=p+u*(s*2.18)+n*(i*.47-1.41)+Z*.83
-            f.lathe(q,[(-.24-.26*abs(sin(i*1.62)),.012,'Glass'),(.06,.103,'Cornice')],5)
+    walls(f,p,section,[(-1.32,'Spruce'),(1.16,'Gable')],u,n)
+    # 小屋陡屋面也使用同一离线雪深求解；坡陡处只留风扫过的薄雪。
+    roof(f,p,n,u,2.80,2.85,.665,3.34,1,6.8)
+    roof(f,p,n,u,2.80,2.85,.665,3.34,-1,6.8)
+    deposit(p,n,u,2.80,2.85,.665,3.34,6.8)
     front=p+n*1.20
     portal(f,front,u,n,1.08,1.65)
     f.lathe(front+Z*2.25,[(.0,.39,'Deep'),(.05,.34,'Keel'),(.11,.27,'Amber')],4,U=u,W=Z)

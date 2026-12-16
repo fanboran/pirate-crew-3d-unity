@@ -83,6 +83,8 @@ namespace CheckersBrawl.EditorTools
                             origin = r.transform.localPosition, rotation = r.transform.localRotation, element = Element.Distant });
                         continue;
                     }
+                    if (id.StartsWith("RoofDrift_") || id.StartsWith("EaveIce_"))
+                        r.shadowCastingMode = ShadowCastingMode.Off;
                     if (id.StartsWith("Powder_"))
                     {
                         r.shadowCastingMode = ShadowCastingMode.Off;
@@ -106,7 +108,7 @@ namespace CheckersBrawl.EditorTools
                     if (id.StartsWith("Mist_") || id.StartsWith("Calves_") ||
                         id.StartsWith("Sastrugi_") || id.StartsWith("Inlay_") || id.StartsWith("Chart_") || id == "Compass")
                         r.shadowCastingMode = ShadowCastingMode.Off;
-                    if (id == "Heart" || id.StartsWith("Beacon_"))
+                    if (id.StartsWith("Beacon_"))
                         r.gameObject.AddComponent<OutlineSeparate>();
                     else
                         r.gameObject.AddComponent<OutlineGroup>();
@@ -122,7 +124,10 @@ namespace CheckersBrawl.EditorTools
                 instance.AddComponent<PolarOrrerySnow>().Bind(blankets.ToArray(),
                     new Vector2(level.sizeX,level.sizeZ));
                 var snow = MakeSnow(instance.transform);
-                instance.AddComponent<PolarOrreryMotion>().Bind(bodies.ToArray(), sky, snow);
+                var opening = new GameObject("PolarBattleOpening").transform;
+                opening.SetParent(instance.transform,false);
+                opening.localPosition = new Vector3(-8f,4.1f,1.85f);
+                instance.AddComponent<PolarOrreryMotion>().Bind(bodies.ToArray(), sky, snow, opening);
                 instance.AddComponent<SceneSunShadow>();
                 if (PrefabUtility.SaveAsPrefabAsset(instance, Piece) == null)
                     throw new IOException("极夜星仪 prefab 写入失败");
@@ -155,13 +160,7 @@ namespace CheckersBrawl.EditorTools
             else if (name.StartsWith("Calves_")) element = Element.Ice;
             else if (name.StartsWith("Pennon_")) element = Element.Pennon;
             else if (name.StartsWith("Beacon_")) element = Element.Beacon;
-            else if (name == "Heart") element = Element.Heart;
-            else if (name == "Spin_Equator") element = Element.Meridian;
-            else if (name == "Spin_Ecliptic") element = Element.Ecliptic;
-            else if (name == "Spin_Orbit") element = Element.Orbit;
-            else if (name == "StarRay") element = Element.Ray;
-            else if (name == "Fin_L") element = Element.FinL;
-            else if (name == "Fin_R") element = Element.FinR;
+            else if (name.StartsWith("PenguinHead_")) element = Element.PenguinLook;
             else { element = default; return false; }
             return true;
         }
@@ -208,6 +207,18 @@ namespace CheckersBrawl.EditorTools
                     m.SetFloat("_CreaseMode", 0f);
                     m.SetFloat("_OutlinePriority", PixelartMaterialFactory.OutlinePriorityGround);
                     break;
+                case "RoofDrift":
+                    m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
+                    m.SetFloat("_SnowBlend",.964f);
+                    m.SetColor("_SnowColor",Hex("E5F1FC"));
+                    m.SetColor("_SnowShadowColor",Hex("879EBF"));
+                    m.SetColor("_BaseColor",Hex("516992"));
+                    m.SetColor("_ShadeColor",Hex("3F5376"));
+                    m.SetColor("_CrackColor",Hex("EAF6FF"));
+                    m.SetColor("_SubsurfaceColor",Hex("8AB5C8"));
+                    m.SetFloat("_CreaseMode",0f);
+                    m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
+                    break;
                 case "RoofSnow": case "LipSnow":
                     m = NewMaterial("CheckersBrawl/PolarOrreryGlaze");
                     m.SetFloat("_SnowBlend",.84f);
@@ -219,6 +230,7 @@ namespace CheckersBrawl.EditorTools
                     m.SetColor("_CrackColor",Hex("C8DFF0"));
                     m.SetFloat("_OutlinePriority",PixelartMaterialFactory.OutlinePriorityGround);
                     break;
+                case "PenguinBack": case "PenguinBreast": case "PenguinFeet": case "PenguinBeak": case "PenguinEye":
                 case "Spruce": case "Oak": case "Gable": case "Slate": case "Iron":
                 case "Stone": case "StonePale": case "Brownstone": case "Mullion":
                     // 普通木石在背光也要读得出，避免与发光冰使用同一亮度，也不压成黑皮。

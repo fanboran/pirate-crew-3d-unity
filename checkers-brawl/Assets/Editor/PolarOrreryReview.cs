@@ -92,6 +92,36 @@ namespace CheckersBrawl.EditorTools
             Capture();
         }
 
+        static void CheckDressing(Transform root)
+        {
+            foreach (string erased in new[] { "Bastion_Atlas","Tropic","Bastion_Crescent_Sextant",
+                "Zodiac","Compass","Bastion_FrozenLens","StarRay","Fin_L","Fin_R" })
+                if (root.Find(erased) != null) throw new InvalidDataException("已撤陈设仍在场景："+erased);
+            var baseRing = root.Find("Bastion_SnowHouse");
+            if (baseRing == null) throw new InvalidDataException("北站圆雪屋缺失");
+            for (int i=0; i<24; ++i)
+            {
+                float a = i*Mathf.PI/12f;
+                Vector3 p = baseRing.position + new Vector3(Mathf.Cos(a)*2.14f,12f,Mathf.Sin(a)*2.14f);
+                bool hasSupport = false;
+                foreach (var hit in Physics.RaycastAll(p, Vector3.down, 15f, BattleLayers.TerrainMask))
+                    if (hit.transform.parent.name == "Shelf_NorthPost" &&
+                        Mathf.Abs(hit.point.y-baseRing.position.y) < .03f)
+                        hasSupport = true;
+                if (!hasSupport) throw new InvalidDataException("北站圆屋底圈外露："+p);
+            }
+            int birds = 0;
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.name.StartsWith("PenguinBody_",StringComparison.Ordinal)) continue;
+                if (r.transform.position.y >= -.4f || r.GetComponent<TerrainSurfaceMarker>() != null)
+                    throw new InvalidDataException("企鹅进入了可打区域："+r.name);
+                birds++;
+            }
+            if (birds!=5) throw new InvalidDataException("背风搁冰企鹅数量不符");
+            Debug.Log(Log+" 北站圆屋整圈有冰架支撑（24/24），5 只企鹅处于落水线下，无战斗碰撞。");
+        }
+
         public static void Capture()
         {
             EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
@@ -137,9 +167,10 @@ namespace CheckersBrawl.EditorTools
                 Shot("gables",new Vector3(-35.8f,9.89f,-3.5f),28,-21,11.15f);
                 Shot("boatyard",new Vector3(16.25f,4.93f,-23.5f),27,159,10.4f);
                 Shot("workshop",new Vector3(-9.9f,5.43f,-9.1f),31,-17,5.46f);
+                Shot("penguins",new Vector3(5.6f,-1.88f,-15.35f),32,24,2.15f);
                 Shot("station",new Vector3(15,2.9f,-9.5f),30,24,7.5f);
                 Shot("rift",new Vector3(-2.5f,6.4f,0),40,-25,36.4f);
-                Shot("drift",new Vector3(2.1f,2f,1.5f),31,-9,8.5f);
+                Shot("shelter",new Vector3(-25.07f,-2.12f,-12.0f),32,-9,2.24f);
                 var snow = motion.GetComponent<PolarOrrerySnow>();
                 // 用定长接地点复核材质，不给普通实拍加假脚印。先验冰面，再验雪面、腾空与拖行。
                 if (snow.ReviewContact(-1,c+new Vector3(-2.6f,3.5f,-12f),.4f,true) != 0)
@@ -169,6 +200,7 @@ namespace CheckersBrawl.EditorTools
             }
             if (!LevelAssetLibrary.TryGetLevel(PolarOrreryBaker.Number, out var data)) throw new InvalidDataException("关卡未加载");
             Physics.SyncTransforms();
+            CheckDressing(motion.transform);
             PolarOrreryRoutes.Check(motion.gameObject, data);
             var report = LevelAssetValidator.Validate();
             if (report.Errors.Count>0) throw new InvalidDataException(string.Join("\n",report.Errors));

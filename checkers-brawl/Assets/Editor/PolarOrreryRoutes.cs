@@ -108,6 +108,7 @@ namespace CheckersBrawl.EditorTools
             CheckCrossing("WestSpur","Harbor","Sunset");
             CheckCrossing("Meridian","NorthPost","Sextant");
             CheckCrossing("Sound","Quarter","Moonrise");
+            CheckCrossing("Transit","Moonrise");
             Debug.Log($"[Polar] PhysX 中心点跳跃 {nodes.Count} 座全连通；{total} 条有向直达，{reversible/2} 对双向直达。");
         }
     }
