@@ -107,6 +107,63 @@ namespace CheckersBrawl.UI.Tests
         }
 
         [Test]
+        public void RecentHumanResultOutlivesTheAiTurnMarkerButYieldsToItsRealPreparation()
+        {
+            var feedback = Battle();
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana, ThrowEndKind.Burst), now: 12.58f);
+            feedback.RecordExit(new CrewDiedPayload(4, 0, "piece", CrewExitKind.Water));
+            feedback.StartTurn(1, ai: true, now: 13f);
+
+            Assert.That(feedback.Text(BattleGuideStage.BlueAi, default, 0, now: 13.4f),
+                Is.EqualTo("红方 #7 · 香蕉\n引爆，未伤到棋子"));
+            Assert.That(feedback.Text(BattleGuideStage.PickBlue, default, 0, now: 13.4f),
+                Does.Contain("左键选蓝棋").And.Not.Contain("香蕉"));
+            feedback.PrepareAi(3);
+            Assert.That(feedback.ShowsHandoff(BattleGuideStage.BlueAi, now: 13.45f), Is.False);
+            Assert.That(feedback.Text(BattleGuideStage.BlueAi, default, 0, now: 13.45f),
+                Is.EqualTo("蓝方 #2 准备行动"));
+        }
+
+        [Test]
+        public void HandoffDeadlineRunsFromResultAndCannotBlockAnUnannouncedNewThrow()
+        {
+            var feedback = Battle();
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana, ThrowEndKind.Water), now: 10f);
+            feedback.StartTurn(1, ai: true, now: 11.1f);
+            Assert.That(feedback.ShowsHandoff(BattleGuideStage.BlueAi, now: 11.2f), Is.True);
+            Assert.That(feedback.Text(BattleGuideStage.BlueAi, default, 0, now: 11.5f), Is.EqualTo("蓝方行动中"));
+
+            feedback.StartTurn(0, now: 12f);
+            feedback.BeginThrow(new ThrowFeedbackPayload(2, 0, 0, WeaponId.Banana));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(2, 0, 0, WeaponId.Banana, ThrowEndKind.Burst), now: 13f);
+            feedback.StartTurn(1, ai: true, now: 13.1f);
+            feedback.BeginThrow(new ThrowFeedbackPayload(3, 3, 1, WeaponId.Dynamite));
+            Assert.That(feedback.Text(BattleGuideStage.BlueAi, default, 0, now: 13.2f),
+                Is.EqualTo("蓝方 #2 · 鸣铃\n正在结算"));
+        }
+
+        [TestCase(ThrowEndKind.InFlight, true, false, 2f)]
+        [TestCase(ThrowEndKind.Other, true, false, 2f)]
+        [TestCase(ThrowEndKind.Burst, false, false, 2f)]
+        [TestCase(ThrowEndKind.Burst, true, true, 2f)]
+        [TestCase(ThrowEndKind.Burst, true, false, 4f)]
+        public void HandoffRequiresRecentConfirmedHumanEffectAndAnIncomingComputer(
+            ThrowEndKind result, bool enteringAi, bool outgoingAi, float swapTime)
+        {
+            var feedback = Battle();
+            feedback.StartTurn(0, ai: outgoingAi, now: 1f);
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana, result), now: 1.9f);
+            feedback.StartTurn(1, ai: enteringAi, now: swapTime);
+            Assert.That(feedback.ShowsHandoff(BattleGuideStage.BlueAi, now: swapTime), Is.False);
+            Assert.That(feedback.Text(BattleGuideStage.PickBlue, default, 0, now: swapTime),
+                Does.Contain("左键选蓝棋").And.Not.Contain("香蕉"));
+        }
+
+
+        [Test]
         public void CoinsReportRealRemainingThrowsAndDoNotPromiseInputBeforeThePreviousOneSettles()
         {
             var feedback = Battle();

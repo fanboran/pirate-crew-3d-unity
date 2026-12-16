@@ -14,6 +14,7 @@ namespace CheckersBrawl.UI
         BattleGuideAimWarning _lastGuideWarning;
         readonly BattleActionFeedback _guideFeedback = new();
         int _lastFeedbackRevision = -1, _lastCoinsRemaining;
+        bool _lastHandoffVisible;
 
         void SubscribeGuideFeedback()
         {
@@ -21,7 +22,7 @@ namespace CheckersBrawl.UI
             EventBus.Subscribe(BattleEvents.TurnStarted, OnGuideTurnStarted);
             EventBus.Subscribe(BattleEvents.AiActionPreparing, _guideFeedback.PrepareAi);
             EventBus.Subscribe(BattleEvents.ThrowBegan, _guideFeedback.BeginThrow);
-            EventBus.Subscribe(BattleEvents.ThrowResolved, _guideFeedback.ResolveThrow);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, OnGuideThrowResolved);
             EventBus.Subscribe(BattleEvents.CrewDied, _guideFeedback.RecordExit);
         }
 
@@ -31,7 +32,7 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.TurnStarted, OnGuideTurnStarted);
             EventBus.Unsubscribe(BattleEvents.AiActionPreparing, _guideFeedback.PrepareAi);
             EventBus.Unsubscribe(BattleEvents.ThrowBegan, _guideFeedback.BeginThrow);
-            EventBus.Unsubscribe(BattleEvents.ThrowResolved, _guideFeedback.ResolveThrow);
+            EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnGuideThrowResolved);
             EventBus.Unsubscribe(BattleEvents.CrewDied, _guideFeedback.RecordExit);
         }
 
@@ -51,7 +52,14 @@ namespace CheckersBrawl.UI
             }
         }
 
-        void OnGuideTurnStarted(TurnStartedPayload turn) => _guideFeedback.StartTurn(turn.TeamNumber - 1);
+        void OnGuideThrowResolved(ThrowFeedbackPayload result) =>
+            _guideFeedback.ResolveThrow(result, Time.unscaledTime);
+
+        void OnGuideTurnStarted(TurnStartedPayload turn)
+        {
+            int team = turn.TeamNumber - 1;
+            _guideFeedback.StartTurn(team, BattleApi.Team(team).AiControlled, Time.unscaledTime);
+        }
 
         void RefreshBattleGuide(bool force = false)
         {
@@ -70,12 +78,16 @@ namespace CheckersBrawl.UI
                 ? actor.CoinThrowsRemaining : 0;
 
             int feedbackRevision = _guideFeedback.Revision;
+            float now = Time.unscaledTime;
+            bool handoffVisible = _guideFeedback.ShowsHandoff(stage, now);
             if (!force && _lastGuideStage == stage && _lastGuideWarning == warning
-                && _lastFeedbackRevision == feedbackRevision && _lastCoinsRemaining == coins) return;
+                && _lastFeedbackRevision == feedbackRevision && _lastCoinsRemaining == coins
+                && _lastHandoffVisible == handoffVisible) return;
             _lastGuideStage = stage;
             _lastGuideWarning = warning;
             _lastFeedbackRevision = feedbackRevision;
             _lastCoinsRemaining = coins;
+            _lastHandoffVisible = handoffVisible;
             var size = FieldSize;
             var dock = BattleGuideRules.PlaceAt(size.x, size.y);
             if (guide.fontSize != dock.Font)
@@ -85,7 +97,7 @@ namespace CheckersBrawl.UI
             }
 
             const float Padding = 6f;
-            string text = _guideFeedback.Text(stage, warning, coins);
+            string text = _guideFeedback.Text(stage, warning, coins, now);
             guide.text = text;
             // Actual TMP font metrics bound the card, including Latin key labels.
             // The bottom guide grows by lines; it doesn't squeeze or truncate the words.

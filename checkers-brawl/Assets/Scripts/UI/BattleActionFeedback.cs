@@ -11,9 +11,15 @@ namespace CheckersBrawl.UI
         int _team = -1;
         int _latestToken;
         int _preparingId = -1;
+        bool _turnIsAi;
+        float _resultAt, _handoffUntil;
+        string _handoff;
         ThrowFeedbackPayload? _throw, _resolved;
         CrewDiedPayload? _exit;
         public int Revision { get; private set; }
+
+        // 从结果第一次可读时起计；既不延迟换手，也不在进入 AI 回合后重新计时。
+        const float ResultReadSeconds = 1.4f;
 
         readonly struct Seat
         {
@@ -40,9 +46,19 @@ namespace CheckersBrawl.UI
                 _seats.Add(crewId, new Seat(team, seatNumber, runPieceId));
         }
 
-        public void StartTurn(int team)
+        public void StartTurn(int team, bool ai = false, float now = 0f)
         {
+            _handoff = null;
+            if (ai && !_turnIsAi && _team >= 0 && team != _team && _resolved.HasValue
+                && now < _resultAt + ResultReadSeconds && HasConfirmedResult(_resolved.Value))
+            {
+                var result = _resolved.Value;
+                _handoff = Heading(result) + "\n" + EffectText(result);
+                _handoffUntil = _resultAt + ResultReadSeconds;
+            }
+
             _team = team;
+            _turnIsAi = ai;
             _preparingId = -1;
             _throw = _resolved = null;
             _exit = null;
@@ -51,9 +67,10 @@ namespace CheckersBrawl.UI
 
         public void PrepareAi(int crewId)
         {
-            if (_throw.HasValue || crewId == _preparingId
-                || !_seats.TryGetValue(crewId, out Seat seat) || seat.Team != _team)
+            if (_throw.HasValue || crewId < 0 || crewId == _preparingId
+                || (_seats.TryGetValue(crewId, out Seat seat) && seat.Team != _team))
                 return;
+            _handoff = null;
             _preparingId = crewId;
             Revision++;
         }
@@ -63,19 +80,21 @@ namespace CheckersBrawl.UI
             if (action.TeamIndex != _team || action.Token <= _latestToken || action.End != ThrowEndKind.InFlight)
                 return;
             _latestToken = action.Token;
+            _handoff = null;
             _throw = action;
             _resolved = null;
             Revision++;
         }
 
-        public void ResolveThrow(ThrowFeedbackPayload result)
+        public void ResolveThrow(ThrowFeedbackPayload result, float now = 0f)
         {
-            if (!_throw.HasValue || result.Token != _throw.Value.Token
+            if (!_throw.HasValue || _resolved.HasValue || result.Token != _throw.Value.Token
                 || result.Weapon != _throw.Value.Weapon || result.CrewId != _throw.Value.CrewId
                 || result.TeamIndex != _throw.Value.TeamIndex || result.End == ThrowEndKind.InFlight)
                 return;
 
             _resolved = result;
+            _resultAt = now;
             Revision++;
         }
 
@@ -86,8 +105,13 @@ namespace CheckersBrawl.UI
             Revision++;
         }
 
-        public string Text(BattleGuideStage stage, BattleGuideAimWarning warning, int remainingCoins)
+        public bool ShowsHandoff(BattleGuideStage stage, float now)
+            => _handoff != null && now < _handoffUntil
+                && stage == (_team == 0 ? BattleGuideStage.RedAi : BattleGuideStage.BlueAi);
+
+        public string Text(BattleGuideStage stage, BattleGuideAimWarning warning, int remainingCoins, float now = 0f)
         {
+            if (ShowsHandoff(stage, now)) return _handoff;
             string guide = BattleGuideRules.Text(stage, warning);
             if (stage == BattleGuideStage.ContinueCoins)
             {
@@ -105,7 +129,7 @@ namespace CheckersBrawl.UI
                 return _throw?.Weapon == expected ? Heading(_throw.Value) + "\n" + guide : guide;
             }
 
-            bool ai = stage == BattleGuideStage.RedAi || stage == BattleGuideStage.BlueAi;
+            bool ai = IsAiGuide(stage);
             if (!ai && stage != BattleGuideStage.SettlingJump && stage != BattleGuideStage.SettlingAction
                 && stage != BattleGuideStage.PassingTurn)
                 return guide; // 新回合选棋、瞄准和补给等阶段始终优先。
@@ -131,6 +155,13 @@ namespace CheckersBrawl.UI
             string feedback = heading + "\n" + (result ?? "正在结算");
             return exit == null ? feedback : feedback + "\n" + exit;
         }
+
+        static bool IsAiGuide(BattleGuideStage stage) =>
+            stage == BattleGuideStage.RedAi || stage == BattleGuideStage.BlueAi;
+
+        static bool HasConfirmedResult(ThrowFeedbackPayload result) =>
+            result.Damage > 0 || result.PushOnlyCount > 0
+            || result.End == ThrowEndKind.Burst || result.End == ThrowEndKind.Water || result.End == ThrowEndKind.Outside;
 
         string Heading(ThrowFeedbackPayload action)
         {
