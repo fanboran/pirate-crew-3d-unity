@@ -286,7 +286,7 @@ namespace CheckersBrawl.OutlineLab
                 Caption(r,finish[i],x,.13f,z-2.55f,3.6f,Chalk);
             }
             Line(r,1.28f);
-            Caption(r,"04  分离表皮与轮廓",0,.46f,.46f,4.3f,Chalk);
+            Caption(r,"04  表皮与描边",0,.24f,.46f,4.3f,Chalk);
             var cases=new[]{"仅描边","仅表皮","描边和表皮"};
             for(int i=0;i<3;++i)
             {
