@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5e279542bade5f41a7351daae4820c6, type: 3}
+  m_Name: flywheel
+  m_EditorClassIdentifier: 
+  data:
+    levelNumber: 9
+    suiteKey: flywheel
+    modelPath: Assets/Art/Models/SceneKit/Flywheel.fbx
+    blenderSource: tools/blender/scene/flywheel/assemble.py
+    pieces:
+    - pieceId: 1
+      prefab: {fileID: 4704237259643795553, guid: 729c27f2b972101449e3b45306a74566, type: 3}

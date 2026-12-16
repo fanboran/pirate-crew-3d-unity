@@ -232,6 +232,7 @@ namespace CheckersBrawl.Battle.Tests
             "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/12/7.5/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
             // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
             "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_animLevel",
+            "9|flywheel|飞轮总装厂|68x68|-0.4||units=redCrewCaptain/0/28.3/22.9/5;cabinBoyCaptain/1/37.8/46.9/5;redCrew/0/43.9/14.1/5;cabinBoy/1/11/42.4/5;redCrew/0/50.9/17.85/5;cabinBoy/1/29.7/52.7/5;redCrew/0/48/34.05/5;cabinBoy/1/50.4/44.5/5|air=Dynamite:10|terrain=24/84|pieces=1/Flywheel",
         };
 
         /// <summary>
@@ -304,7 +305,7 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(pending.Notice, Is.Null);
 
             // ②' 覆盖给坏关号时仍占住通道：不改走待战关卡，落兜底并留告警。
-            LevelSource badOverride = LevelSourceResolver.Resolve(9, 1);
+            LevelSource badOverride = LevelSourceResolver.Resolve(int.MaxValue, 1);
             Assert.That(badOverride.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber));
             Assert.That(badOverride.Notice, Is.Not.Null, "坏覆盖号必须留回落告警");
 

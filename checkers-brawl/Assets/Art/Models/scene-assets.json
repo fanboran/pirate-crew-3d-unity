@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "note": "场景资产总清单（生成器 SceneAssetManifestBuilder.BuildAll；手工编辑会被覆盖）。格式为提案/待定。",
-  "assetCount": 31,
+  "assetCount": 33,
   "assets": [
     { "path": "SceneKit/Baked/Lowpoly_CloudPaleGold.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/Baked/Lowpoly_CloudWarmWhite.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
@@ -12,6 +12,8 @@
     { "path": "SceneKit/CrystalIsland.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/CrystalIslandAssetBaker.cs（由 CrystalIsland.fbx 烘焙）" },
     { "path": "SceneKit/Dock.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
     { "path": "SceneKit/Flagship.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
+    { "path": "SceneKit/Flywheel.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/flywheel/assemble.py" },
+    { "path": "SceneKit/Flywheel.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/SceneKits/FlywheelBaker.cs" },
     { "path": "SceneKit/GemMap.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/crystal/gem_map.py（Blender 无头；巨宝石金币岛）" },
     { "path": "SceneKit/GemMap.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/GemMapAssetBaker.cs（由 GemMap.fbx 烘焙）" },
     { "path": "SceneKit/GemMapLevel.prefab", "kind": "prefab", "origin": "generated", "source": "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：gem_map；上游 GemMap.prefab）" },

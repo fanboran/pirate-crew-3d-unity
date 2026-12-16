@@ -65,6 +65,7 @@ namespace CheckersBrawl.Core
 
         /// <summary>云端漫步关卡试点场景（可玩试点）。</summary>
         public const string PixelartCloud = "PixelartCloud";
+        public const string PixelartFlywheel = "PixelartFlywheel";
 
         /// <summary>机械标准件示范场景。</summary>
         public const string PixelartMechDemo = "PixelartMechDemo";
