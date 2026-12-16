@@ -102,6 +102,16 @@ namespace CheckersBrawl.Battle
         public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
         List<CrewBase> _runTeam;
 
+        readonly Dictionary<DieKind, DieArtwork> _diceArt = new Dictionary<DieKind, DieArtwork>();
+
+        internal DieArtwork ArtFor(DieKind kind)
+        {
+            if (!DieArtwork.Supports(kind)) return null;
+            if (!_diceArt.TryGetValue(kind, out var art))
+                _diceArt.Add(kind, art = new DieArtwork(kind));
+            return art;
+        }
+
         internal int DiceCount(CrewBase unit, DieKind kind) =>
             IsPlayerRunBattle && unit != null ? RoguelikeRunApi.DiceCount(_runBinding, _runTeam.IndexOf(unit), kind) : 0;
 
@@ -270,6 +280,8 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            foreach (var art in _diceArt.Values) art.Release();
+            _diceArt.Clear();
             RoguelikeRunApi.AbortBattle(_runBinding);
             // 物理口径是本局临时覆写：退出战斗时还原，避免菜单/其它场景继续吃 -30 m/s² 与 25 Hz。
             if (!_physicsConventionApplied)
@@ -751,7 +763,7 @@ namespace CheckersBrawl.Battle
             IReadOnlyList<ProjectileSpawn> plan = ProjectileSpawnPlanner.Plan(stats, originWorld, velocity);
 
             for (int i = 0; i < plan.Count; i++)
-                CreateProjectile(stats, owner, plan[i]).Roll = roll;
+                CreateProjectile(stats, owner, plan[i], roll);
 
             return plan.Count;
         }
@@ -763,7 +775,7 @@ namespace CheckersBrawl.Battle
             live[UnityEngine.Random.Range(0, live.Count)].SubtractHealth(roll.Score);
         }
 
-        WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn)
+        WeaponProjectile CreateProjectile(WeaponStats stats, CrewBase owner, in ProjectileSpawn spawn, DieRoll? roll)
         {
             ProjectileProfile profile = ProjectileProfile.FromStats(stats);
 
@@ -772,7 +784,8 @@ namespace CheckersBrawl.Battle
             BoxCollider box;
             Material fallbackMaterial = null;
 
-            GameObject prefab = ResolveVisualPrefab(stats.Id);
+            var art = roll.HasValue ? ArtFor(roll.Value.Kind) : null;
+            GameObject prefab = art == null ? ResolveVisualPrefab(stats.Id) : null;
             if (prefab != null)
             {
                 go = Instantiate(prefab, spawn.WorldPosition, Quaternion.identity, transform);
@@ -789,7 +802,8 @@ namespace CheckersBrawl.Battle
                 go.transform.SetParent(transform, false);
                 go.transform.position = spawn.WorldPosition;
 
-                fallbackMaterial = BuildFallbackVisual(go.transform, profile, stats.Id);
+                if (art == null)
+                    fallbackMaterial = BuildFallbackVisual(go.transform, profile, stats.Id);
 
                 body = go.AddComponent<Rigidbody>();
                 box = go.AddComponent<BoxCollider>();
@@ -803,6 +817,8 @@ namespace CheckersBrawl.Battle
                 projectile = go.AddComponent<WeaponProjectile>();
 
             projectile.Initialize(stats, this, owner, spawn.Kinematic, spawn.WorldVelocity);
+            projectile.Roll = roll;
+            if (art != null) projectile.DieVisual = art.Attach(go.transform);
             // 兜底材质所有权移交弹体（OnDestroy 按播放/编辑分支销毁）。工厂无缓存、每弹一份
             // 独立实例，逐弹销毁不会误伤其他弹体或任何资产材质。
             projectile.AttachOwnedMaterial(fallbackMaterial);

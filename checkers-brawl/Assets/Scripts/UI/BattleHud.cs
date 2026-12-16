@@ -288,8 +288,17 @@ namespace CheckersBrawl.UI
         void Update()
         {
             ApplyCanvasTier();
-            if (_rollPanel != null && _rollPanel.gameObject.activeSelf && Time.unscaledTime >= _rollUntil)
-                _rollPanel.gameObject.SetActive(false);
+            if (_rollPanel != null && _rollPanel.gameObject.activeSelf)
+            {
+                float remaining = _rollUntil - Time.unscaledTime;
+                if (remaining <= 0) _rollPanel.gameObject.SetActive(false);
+                else if (_rollIcon.enabled)
+                {
+                    float progress = Mathf.Clamp01((1.6f - remaining) / 0.48f);
+                    int frame = Mathf.FloorToInt(8f * progress * (2f - progress));
+                    _rollIcon.sprite = BattleApi.DieIcon(_rollKind, frame);
+                }
+            }
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
@@ -717,6 +726,8 @@ namespace CheckersBrawl.UI
         RectTransform _rollPanel;
         TMPro.TextMeshProUGUI _rollText;
         float _rollUntil;
+        Image _rollIcon;
+        DieKind _rollKind;
 
         void ShowRoll(DieRoll roll)
         {
@@ -729,7 +740,15 @@ namespace CheckersBrawl.UI
                 _rollText = UiKit.CreateText("Result", _rollPanel, "", UiSkin.Font.Body,
                     TMPro.TextAlignmentOptions.Center, Color.white, null);
                 UiKit.Stretch(_rollText.rectTransform);
+                var icon = UiKit.CreateRect("Die", _rollPanel);
+                UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(4, 0));
+                _rollIcon = icon.gameObject.AddComponent<Image>();
+                _rollIcon.raycastTarget = false;
             }
+            _rollKind = roll.Kind;
+            _rollIcon.sprite = BattleApi.DieIcon(roll.Kind);
+            _rollIcon.enabled = _rollIcon.sprite != null;
+            _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 22 : 0, 0);
             string bonus = roll.IsOne ? "  落空" : roll.IsMaximum ? "  满点 ×2" : "";
             _rollText.color = roll.IsMaximum ? new Color32(225, 184, 95, 255) : Color.white;
             _rollText.text = $"{DieLabel(roll.Kind)}   掷出 {roll.Value}{bonus}";
@@ -737,6 +756,7 @@ namespace CheckersBrawl.UI
             _rollUntil = Time.unscaledTime + 1.6f;
         }
 
+        readonly Image[] _diceIcons = new Image[(int)DieKind.Percentile + 1];
         readonly SketchButton[] _diceButtons = new SketchButton[(int)DieKind.Percentile + 1];
 
         static string DieLabel(DieKind kind) => kind == DieKind.Percentile ? "D%" : kind.ToString();
@@ -765,11 +785,27 @@ namespace CheckersBrawl.UI
                         Vector2.up, Vector2.zero, new Vector2(2 + 42 * i, 2), new Vector2(40, 24),
                         label.font, DieLabel(kind), UiSkin.Font.Tiny);
                     button.onClick.AddListener(() => BattleApi.SelectDie(kind));
+                    var sprite = BattleApi.DieIcon(kind);
+                    if (sprite != null)
+                    {
+                        var icon = UiKit.CreateRect("DieIcon", button.transform);
+                        UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(1, 0));
+                        var image = _diceIcons[i] = icon.gameObject.AddComponent<Image>();
+                        image.raycastTarget = false;
+                        image.sprite = sprite;
+                        var text = SketchButton.LabelOf(button);
+                        text.rectTransform.offsetMin = new Vector2(19, 1);
+                        text.rectTransform.offsetMax = new Vector2(-1, -1);
+                        text.enableWordWrapping = false;
+                    }
                 }
                 int count = BattleApi.DiceCount(kind);
                 button.gameObject.SetActive(true);
                 button.interactable = count != 0;
-                UiTextUtil.SetText(SketchButton.LabelOf(button), $"{DieLabel(kind)} ×{count}");
+                bool hasIcon = _diceIcons[i] != null;
+                if (hasIcon) _diceIcons[i].color = count > 0 ? Color.white : new Color(1, 1, 1, 0.33f);
+                UiTextUtil.SetText(SketchButton.LabelOf(button),
+                    hasIcon ? $"{DieLabel(kind)}\n×{count}" : $"{DieLabel(kind)} ×{count}");
             }
         }
 

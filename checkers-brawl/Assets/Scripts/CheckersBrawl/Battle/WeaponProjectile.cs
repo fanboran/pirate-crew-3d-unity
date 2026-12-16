@@ -67,6 +67,7 @@ namespace CheckersBrawl.Battle
         int _launchFrame;
         bool _pendingClickDetonate;
         internal DieRoll? Roll { get; set; }
+        internal Transform DieVisual { get; set; }
         bool _fuseArmed;
         int _fuseFramesRemaining;
         int _ignoreProximityFrames;
@@ -242,6 +243,9 @@ namespace CheckersBrawl.Battle
         {
             if (!_initialized || _detonated)
                 return;
+
+            if (DieVisual != null)
+                DieVisual.Rotate(new Vector3(2, 3, 1), 510f * Time.deltaTime, Space.Self);
 
             // 玩家点击引爆（如 banana）：排除发射同帧鼠标事件，避免出手瞬间自爆。
             if (!_placed && _inFlight

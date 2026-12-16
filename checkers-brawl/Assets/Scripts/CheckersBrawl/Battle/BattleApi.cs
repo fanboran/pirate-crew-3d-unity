@@ -108,6 +108,9 @@ namespace CheckersBrawl.Battle
         // 操作钮命令（HUD 的武器格 / 跳跃 / 结束回合 / 发射 / 取消）
         // ------------------------------------------------------------------
 
+        public static Sprite DieIcon(DieKind kind, int frame = 0) =>
+            Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7) : null;
+
         public static int DiceCount(DieKind kind) =>
             Exists(_battle) && Exists(_interaction) ? _battle.DiceCount(_interaction.SelectedCharacter, kind) : 0;
 

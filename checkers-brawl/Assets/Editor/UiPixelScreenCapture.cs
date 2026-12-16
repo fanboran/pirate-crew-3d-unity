@@ -136,6 +136,8 @@ namespace CheckersBrawl.EditorTools
                 if (CheckersBrawl.Battle.BattleApi.DiceCount(DieKind.D4) != 1 || !CheckersBrawl.Battle.BattleApi.SelectDie(DieKind.D20))
                     throw new InvalidOperationException("取消选骰后库存异常");
                 var choice = CheckersBrawl.Battle.BattleApi.SelectedDie;
+                SessionState.SetFloat(DiceStage + ".Speed", Time.timeScale);
+                Time.timeScale = 0.2f;
                 input.ConfirmOperationFromUi();
                 input.ConfirmOperationFromUi();
                 if (!RoguelikeRunApi.Run.TryGetWeapon(choice.InstanceId, out var bag)
@@ -144,7 +146,14 @@ namespace CheckersBrawl.EditorTools
                 SessionState.SetString(PathKey, Path.Combine(Path.GetDirectoryName(path), "roll.png"));
                 SessionState.SetInt(DiceStage, 7);
             }
-            else return elapsed >= 5;
+            else if (stage == 7)
+            {
+                if (elapsed < 3) return false;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(path), "flight.png"));
+                Time.timeScale = SessionState.GetFloat(DiceStage + ".Speed", 1f);
+                SessionState.SetInt(DiceStage, 8);
+            }
+            else return elapsed >= 12;
             SessionState.SetInt(SettledFrameKey, Time.frameCount);
             return false;
         }
@@ -627,6 +636,8 @@ namespace CheckersBrawl.EditorTools
                         }
                         catch (Exception e)
                         {
+                            if (diceStage == 6 || diceStage == 7)
+                                Time.timeScale = SessionState.GetFloat(DiceStage + ".Speed", 1f);
                             Debug.LogException(e);
                             EditorApplication.isPlaying = false;
                             SessionState.SetInt(StateKey, 4);
