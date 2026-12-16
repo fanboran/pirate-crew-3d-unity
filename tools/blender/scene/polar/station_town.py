@@ -1,7 +1,7 @@
 """极地三个作业区。用木屋架、冷色石材、真实屋檐积雪与人的尺度辨认不同街区。"""
 from math import sin,cos,pi,radians
 from craft import Form,V,X,Y,Z
-from orrery import anchor
+from orrery import anchor, fitted_anchor, bearing_rectangle
 import roof_snow
 
 
@@ -161,8 +161,10 @@ def chimney(f,o,u,n,w,h):
 def station():
     """北脊整栋铺设仪器的档案室、外露木屋架和测星小廊；南面无遮挡。"""
     f=Form()
-    o=anchor('NorthPost',.05,4.54)
     u,n=frame(-8)
+    footprint=bearing_rectangle(u,n,-4.08,4.08,-2.23,2.23)
+    footprint+=bearing_rectangle(u,n,2.72,5.17,-1.42,2.32) # 原副廊和外柱
+    o=fitted_anchor('NorthPost',.05,4.54,footprint)
     house(f,o,u,n,8.1,4.4,3.86,2.8,3.4,stone=True)
     chimney(f,o+u*2.78-n*.84+Z*3.48,u,n,.73,2.62)
     chimney(f,o-u*2.72-n*.54+Z*3.41,u,n,.61,2.61)

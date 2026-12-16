@@ -12,6 +12,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
         _CrackColor ("Internal Fracture Color", Color) = (0.76, 0.96, 1.0, 1)
         _SparkColor ("Ice Specular Color", Color) = (1.0, 1.0, 1.0, 1)
         _SnowBlend ("Snow Top Blend (0=DeepIce 1=SnowCrust)", Range(0.0, 1.0)) = 0.35
+        _DrySnow ("Dry Snow, no crystal glint", Range(0,1)) = 0
 
         [NoScaleOffset] _PressureMask ("Compacted Snow", 2D) = "black" {}
         [Header(Outline)]
@@ -42,6 +43,7 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
             half4 _CrackColor;
             half4 _SparkColor;
             float _SnowBlend;
+            float _DrySnow;
             half4 _RimLightColor;
             float _OutlinePriority;
             float _CreaseMode;
@@ -284,6 +286,14 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                     half3 slush = lerp(_ShadeColor.rgb,_BaseColor.rgb, .52 + .48*lit);
                     result = lerp(slush,powder,dust);
                 }
+                else if (_DrySnow > .5)
+                {
+                    // 柔和漫反射只依赖阳向和雪粒，不因屋檐朝侧面突然切到冰晶反光。
+                    float grain = CloudSeaNoise(ws.xz * 16.4 + ws.y * float2(10.2,7.3));
+                    float diffuse = smoothstep(.10,.80,lit * .87 + .08*n.y);
+                    result = lerp(_SnowShadowColor.rgb, _SnowColor.rgb, .22 + .78*diffuse)
+                        * (.953 + smoothstep(.19,.78,grain)*.047);
+                }
                 else if (_SnowBlend > .39 && _SnowBlend < .52 && n.y > .9)
                     result = FrozenPlate(ws,view,lit,bayer);
                 else if (crust > .5)
@@ -294,7 +304,10 @@ Shader "CheckersBrawl/PolarOrreryGlaze"
                 else
                     result = IceFace(ws,input.pivotWS,n,view,lit,bayer);
                 float2 glintPos = lerp(float2(ws.x*.79 + ws.z*.60, ws.y), ws.xz, crust);
-                float spark = Diamond(glintPos*1.08,_Time.y) * (.30 + .70*exposure) * step(.12,_SnowBlend);
+                float spark = 0.0;
+                UNITY_BRANCH
+                if (_DrySnow < .5)
+                    spark = Diamond(glintPos*1.08,_Time.y) * (.30 + .70*exposure) * step(.12,_SnowBlend);
                 return half4(lerp(result, _SparkColor.rgb,saturate(spark)),1);
             }
             ENDHLSL

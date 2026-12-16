@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _CreaseMode: 0
+    - _DrySnow: 1
     - _NoOutline: 0
     - _OutlinePriority: 64
     - _SnowBlend: 0.964
@@ -38,8 +39,8 @@ Material:
     - _CrackColor: {r: 0.91764706, g: 0.9647059, b: 1, a: 1}
     - _RimLightColor: {r: 0.47999996, g: 0.96, b: 0.92, a: 0.72}
     - _ShadeColor: {r: 0.24705882, g: 0.3254902, b: 0.4627451, a: 1}
-    - _SnowColor: {r: 0.8980392, g: 0.94509804, b: 0.9882353, a: 1}
-    - _SnowShadowColor: {r: 0.5294118, g: 0.61960787, b: 0.7490196, a: 1}
+    - _SnowColor: {r: 0.8392157, g: 0.92156863, b: 0.9764706, a: 1}
+    - _SnowShadowColor: {r: 0.43529412, g: 0.57254905, b: 0.7254902, a: 1}
     - _SparkColor: {r: 1, g: 1, b: 1, a: 1}
     - _SubsurfaceColor: {r: 0.5411765, g: 0.70980394, b: 0.78431374, a: 1}
   m_BuildTextureStacks: []
