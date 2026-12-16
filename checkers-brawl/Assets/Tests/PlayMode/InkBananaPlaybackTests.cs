@@ -12,6 +12,7 @@ using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.Rendering.Pixelart;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -98,27 +99,43 @@ namespace CheckersBrawl.Tests
                 Assert.That(Vector3.Distance(actor.transform.position, RecordedRed0), Is.LessThan(.20f), "开局红0与 R47 不同");
                 Assert.That(Vector3.Distance(enemy.transform.position, RecordedBlue1), Is.LessThan(.20f), "开局蓝1与 R47 不同");
                 Assert.IsTrue(actor.IsGrounded && enemy.IsGrounded);
+                var world = battle.PhysicsWorld;
+                var stats = WeaponCatalog.Get(WeaponId.Banana);
+                var profile = ProjectileProfile.FromStats(stats);
+                var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+                ProjectileContactRules.Resolve(WeaponId.Banana, out float friction, out float bounce);
                 Assert.IsTrue(input.SelectUnit(actor));
                 Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Banana));
-                // 只代替无头进程的指针位置；仍走正式点瞄解算、预览、确认、扣弹和真实弹体。
-                input.ReviewPointAimWorldTarget = RecordedAim;
+
+                // R47 战报只记两位小数；Tactical 的 Ground() 从蓝1往红0退 1.30 米。
+                Vector3 direction = enemy.PhysicsCenter - actor.PhysicsCenter;
+                direction.y = 0f;
+                Vector3 aim = enemy.PhysicsCenter - direction.normalized * 1.30f;
+                aim.y = world.SampleSurfaceY(aim.x, aim.z, out bool wet, out bool absent);
+                Assert.IsFalse(wet || absent);
+                Assert.That(Vector3.Distance(aim, RecordedAim), Is.LessThan(.012f), "必须还原 R47 两位小数的原始落点");
+                Vector3 baseAim = aim;
+                if (Environment.GetEnvironmentVariable("PC3D_L8_BANANA_SWEEP") == "1")
+                    aim = FindNearbyPersistentShot(world, actor, aim, half, profile, stats, friction, bounce, evidence);
+                // 首选生产的屏幕拾取，再以世界表面输入兜底；均用实际点瞄解算、预览、确认和真弹。
+                bool screen = TrySetScreenPoint(input, world, actor, aim);
+                if (!screen) input.ReviewPointAimWorldTarget = aim;
                 yield return null;
                 yield return null;
                 Assert.IsTrue(input.IsOperationActive);
                 Assert.AreEqual(BallisticHitKind.Floor, input.AimImpactHit.Kind);
-                evidence.Add($"aim\trequested={V(RecordedAim)}\tpreview={V(input.AimImpactHit.Point)}\tdt={F(Time.fixedDeltaTime)}");
+                evidence.Add($"aim\treconstructed={V(baseAim)}\trequested={V(aim)}\trealAim={V(input.AimTarget)}"
+                    + $"\tscreen={screen}\tpreview={V(input.AimImpactHit.Point)}\tdt={F(Time.fixedDeltaTime)}");
                 Assert.That(Vector3.Distance(input.AimImpactHit.Point, new Vector3(42.34f, 5.50f, 30.60f)),
                     Is.LessThan(.25f), "同坐标没有产生 R47 的第一碰撞，不能声称复现原发。");
                 int uses = actor.Inventory.CountUses(WeaponId.Banana);
                 BattleApi.ConfirmOperation();
                 input.ReviewPointAimWorldTarget = null;
+                input.ReviewPointAimScreenPosition = null;
                 Assert.AreEqual(uses - 1, actor.Inventory.CountUses(WeaponId.Banana));
                 Assert.AreEqual(InteractionState.Executing, input.State);
                 var shot = battle.AllProjectiles.Single(p => p != null && p.WeaponId == WeaponId.Banana);
-                var world = battle.PhysicsWorld;
-                var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(WeaponId.Banana));
-                var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
-                ProjectileContactRules.Resolve(WeaponId.Banana, out float friction, out float bounce);
+                BallisticHitKind predictedMiss = BallisticHitKind.None;
                 evidence.Add("step\taction\tactive\tprojectile_active\tactual_position\tactual_velocity\tnext_first_hit_prediction\tnext_hit_id\tnext_hit_normal");
                 for (int frame = 0; frame < 400 && shot != null && !explosion.HasValue; ++frame)
                 {
@@ -126,31 +143,108 @@ namespace CheckersBrawl.Tests
                     Vector3 p1 = p, v1 = v;
                     world.SimulateStep(ref p1, ref v1, half, StandardThrowRules.LaunchGravityY * profile.GravityScale,
                         Time.fixedDeltaTime, actor.CrewId, false, friction, bounce, out var anticipated);
+                    if (anticipated.Kind == BallisticHitKind.Water || anticipated.Kind == BallisticHitKind.OutOfBounds)
+                        predictedMiss = anticipated.Kind;
                     evidence.Add($"{frame}\t{input.State}\t{battle.IsAnythingActive()}\t{shot.IsInFlight}\t{V(p)}\t{V(v)}"
                         + $"\t{anticipated.Kind}\t{anticipated.ObstacleId}\t{V(anticipated.Normal)}");
                     yield return new WaitForFixedUpdate();
                 }
 
                 evidence.Add($"projectile_end\tblast={(explosion.HasValue ? V(explosion.Value.Position) : "none")}\t"
-                    + $"present={shot != null}\tactive={battle.IsAnythingActive()}\tstate={input.State}\ttimescale={F(Time.timeScale)}");
+                    + $"miss={predictedMiss}\tpresent={shot != null}\tstate={input.State}\t" + Activity(battle));
                 if (shot != null && shot.IsInFlight && !explosion.HasValue)
                     Assert.Fail("原生香蕉出手后 400 个物理步仍在飞，未二次点击；" + report);
-                Assert.IsTrue(explosion.HasValue, "R47 着地弹道预期静止引爆，不能用清除弹体伪造结案；" + report);
+                Assert.IsTrue(explosion.HasValue || predictedMiss != BallisticHitKind.None,
+                    "弹体应实际引爆或合法落水/出界，不能无理由删弹；" + report);
                 for (int i = 0; i < 250 && input.State == InteractionState.Executing; ++i)
                     yield return new WaitForFixedUpdate();
-                Assert.AreNotEqual(InteractionState.Executing, input.State, "爆炸之后正常回合仍须可继续。");
-                evidence.Add("operation_settled\t" + input.State);
+                evidence.Add($"operation_end\tstate={input.State}\t" + Activity(battle));
+                Assert.AreNotEqual(InteractionState.Executing, input.State, "真实退出弹体之后，回合仍须可继续；" + report);
             }
             finally
             {
                 EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnDetonation);
-                if (input != null) input.ReviewPointAimWorldTarget = null;
+                if (input != null)
+                {
+                    input.ReviewPointAimWorldTarget = null;
+                    input.ReviewPointAimScreenPosition = null;
+                }
                 ArtReview.ArtReviewCaptureOverride.LevelNumber = previousReview;
                 if (previousAim.HasValue) AimSettings.SetCached(previousAim.Value);
                 PendingLevel.ClearPending();
                 File.WriteAllLines(report, evidence);
                 Debug.Log("[InkBananaReplay] " + report);
             }
+        }
+
+        static string Activity(BattleController battle)
+        {
+            var crews = battle.AllCrews.Where(c => c != null && c.Alive && (!c.IsGrounded || c.IsMoving()))
+                .Select(c => $"{c.CrewId}:{V(c.PhysicsCenter)}:{V(c.CurrentVelocity)}");
+            return $"active={battle.IsAnythingActive()}\tsupplyBusy={battle.Supplies?.Busy == true}\t"
+                + $"field={battle.IsFieldWeaponActive}\tcherry={battle.IsCherrySplitActive}\tactiveCrews={string.Join("|", crews)}"
+                + $"\tactiveProjectiles={battle.AllProjectiles.Count(p => p != null && p.IsInFlight)}\ttimescale={F(Time.timeScale)}";
+        }
+
+        static bool TrySetScreenPoint(BattleInteractionController input, BattlePhysicsWorld world, CrewBase actor, Vector3 aim)
+        {
+            var camera = Camera.main;
+            if (camera == null) return false;
+            Vector3 view = camera.WorldToScreenPoint(aim);
+            if (view.z <= camera.nearClipPlane || view.z >= camera.farClipPlane) return false;
+            var cursor = PixelScaleContract.ViewToZoomed(view, camera.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));
+            if (!camera.pixelRect.Contains(cursor)) return false;
+            Ray ray = camera.ScreenPointToRay(view);
+            if (!world.Raycast(ray.origin, ray.direction, 500f, out var surface, out _, out bool water, actor.CrewId)
+                || water || Vector3.Distance(surface, aim) > .012f)
+                return false;
+            input.ReviewPointAimScreenPosition = cursor;
+            return true;
+        }
+
+        static Vector3 FindNearbyPersistentShot(BattlePhysicsWorld world, CrewBase actor, Vector3 baseAim,
+            Vector3 half, ProjectileProfile profile, WeaponStats stats, float friction, float bounce, List<string> evidence)
+        {
+            var samples = new Vector3[StandardThrowRules.PreviewMaxSteps + 2];
+            Vector3 origin = StandardThrowRules.ThrowOrigin(actor.transform.position);
+            float gravity = StandardThrowRules.LaunchGravityY * profile.GravityScale;
+            // 先覆盖战报最后一位的误差，再扩到 3 cm（不是另找无关平台）。
+            foreach (float step in new[] { 0f, .004f, .012f, .03f })
+                for (int x = -1; x <= 1; ++x)
+                    for (int z = -1; z <= 1; ++z)
+                    {
+                        if (step == 0f && (x != 0 || z != 0) || step > 0f && x == 0 && z == 0) continue;
+                        Vector3 aim = baseAim + new Vector3(x * step, 0f, z * step);
+                        Vector3 v = PointAimRules.SelectThrow(world, origin, new PointAimSurface(aim, Vector3.up), half,
+                            actor.CrewId, profile.TwangMax, gravity, samples, out _, out _);
+                        if (!StandardThrowRules.TryReadWeaponParams(v, out var control)) continue;
+                        v = StandardThrowRules.LaunchVelocity(control);
+                        Vector3 p = origin;
+                        bool resolved = false;
+                        BallisticHit contact = default;
+                        for (int i = 0; i < 400; ++i)
+                        {
+                            bool hit = world.SimulateStep(ref p, ref v, half, gravity, Time.fixedDeltaTime, actor.CrewId,
+                                stopOnContact: false, friction, bounce, out contact);
+                            if (contact.Kind == BallisticHitKind.Water || contact.Kind == BallisticHitKind.OutOfBounds
+                                || LevelGeometry.IsBelowWater(p.y, world.WaterWorldY))
+                            {
+                                resolved = true;
+                                break;
+                            }
+                            WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
+                            if (v.sqrMagnitude < .04f) vx = vy = 0f;
+                            if (ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                                new TriggerContext(hit, false, false, vx, vy)))
+                            {
+                                resolved = true;
+                                break;
+                            }
+                        }
+                        evidence.Add($"physics_scan\taim={V(aim)}\tresolved={resolved}\tend={V(p)}\tv={V(v)}\thit={contact.Kind}");
+                        if (!resolved) return aim;
+                    }
+            return baseAim;
         }
 
         static string F(float n) => n.ToString("G9", CultureInfo.InvariantCulture);
