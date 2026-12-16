@@ -276,6 +276,17 @@ namespace CheckersBrawl.Battle
         IEnumerator Probe()
         {
             var input = FindObjectOfType<BattleInteractionController>();
+            if (LocalDuelSnowOrbit.Requested(_battle))
+            {
+                bool renderEvidenceValid = false;
+                string folder = LocalDuel.TryGet(out var key, out _) ? LocalDuel.Folder(key) : "";
+                yield return LocalDuelSnowOrbit.Run(_battle, input, folder, ready => renderEvidenceValid = ready);
+                if (!renderEvidenceValid)
+                {
+                    Application.Quit(45);
+                    yield break;
+                }
+            }
             float deadline = Time.realtimeSinceStartup + 110f;
             float scale = Time.timeScale;
             Time.timeScale = 4f;

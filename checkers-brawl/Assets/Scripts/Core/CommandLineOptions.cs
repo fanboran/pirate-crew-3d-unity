@@ -184,6 +184,8 @@ namespace CheckersBrawl.Core
         public const string DuelProbe = "-duelProbe";
         /// <summary>在已锁定的独立探针中改从实际菜单点入和退出。</summary>
         public const string DuelFromMenu = "-duelFromMenu";
+        /// <summary>仅在发行版隔离菜单探针的第六关收集真实旋转绘制数据。</summary>
+        public const string DuelOrbitProbe = "-duelOrbitProbe";
 
         /// <summary>按单人战斗实际红队人数试跑一场肉鸽结算。</summary>
         public const string RoguelikeBattle = "-roguelikeBattle";

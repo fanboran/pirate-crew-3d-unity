@@ -85,6 +85,9 @@ namespace CheckersBrawl.Rendering.PostLine
 
         public Settings settings = new Settings();
 
+        /// <summary>仅限隔离发行探针观察 PostLine 主线程记录和入队；正常游戏无订阅者。</summary>
+        public static event System.Action<Camera, bool> ProbePostLineSubmission;
+
         PostLinePass m_Pass;
 
         /// <summary>本 feature 自建的材质（Dispose 时销毁；外部赋值的资产材质不动）。</summary>
@@ -415,6 +418,8 @@ namespace CheckersBrawl.Rendering.PostLine
                     return;
                 }
 
+                var observer = ProbePostLineSubmission;
+                if (observer != null) observer(renderingData.cameraData.camera, false);
                 CommandBuffer cmd = CommandBufferPool.Get();
                 using (new ProfilingScope(cmd, profilingSampler))
                 {
@@ -490,6 +495,7 @@ namespace CheckersBrawl.Rendering.PostLine
 
                 context.ExecuteCommandBuffer(cmd);
                 CommandBufferPool.Release(cmd);
+                if (observer != null) observer(renderingData.cameraData.camera, true);
             }
 
             /// <summary>画布 RT 释放（feature Dispose 调；RTHandle 自管生命周期）。</summary>
