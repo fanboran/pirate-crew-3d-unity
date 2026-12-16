@@ -46,6 +46,87 @@ namespace CheckersBrawl.Tests
         public IEnumerator PlayerInput_FullRunReportsNaturalOutcomeAndRestarts() =>
             WithinFullRunBudget(FullRunThroughPlayerEntry());
 
+        // Read-only diagnostic running alongside the real test; it never waits on behalf
+        // of the player loop or writes a simulated result back into the live projectile.
+        static IEnumerator ObserveStalledProjectile(BattleController battle, BattleInteractionController input, BattleTrace trace)
+        {
+            var nextStep = new WaitForFixedUpdate();
+            WeaponProjectile shot = null;
+            float started = 0f;
+            int samples = 0;
+            while (trace.Outcome == null && battle != null && input != null)
+            {
+                yield return nextStep;
+                if (battle == null || input == null) yield break;
+                if (input.State != InteractionState.Executing)
+                {
+                    shot = null;
+                    continue;
+                }
+                if (shot == null || !shot.IsInFlight)
+                {
+                    shot = battle.AllProjectiles.FirstOrDefault(p => p != null && p.IsInFlight);
+                    samples = 0;
+                    started = Time.fixedTime;
+                }
+                if (shot == null || samples >= 8 || Time.fixedTime - started <= 5f) continue;
+                try
+                {
+                    trace.Log(SampleStalledProjectile(battle.PhysicsWorld, shot, ++samples, Time.fixedTime - started));
+                }
+                catch (Exception exception)
+                {
+                    trace.Log($"弹体长飞遥测不可用：{exception.Message}");
+                    samples = 8; // optional evidence must not change the test outcome
+                }
+            }
+        }
+
+        static string SampleStalledProjectile(BattlePhysicsWorld world, WeaponProjectile shot, int frame, float age)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            T Read<T>(string field) => (T)typeof(WeaponProjectile).GetField(field, flags).GetValue(shot);
+            Vector3 p = Read<Vector3>("_position"), v = Read<Vector3>("_velocity"), half = Read<Vector3>("_halfExtents");
+            bool flight = Read<bool>("_inFlight"), placed = Read<bool>("_placed"), clicked = Read<bool>("_pendingClickDetonate");
+            var policy = Read<CheckersBrawl.Data.WeaponTrigger>("_effectiveTrigger");
+            var state = $"弹体长飞 {frame}/8 {shot.WeaponId} age={age:F5} t={Time.fixedTime:F5} p={p:F7} v={v:F7}" +
+                $" flight={flight} placed={placed} click={clicked} trigger={policy}";
+            // Boulder and the player-steered parasol change the integration itself.
+            if (world == null || shot.WeaponId == WeaponId.Boulder || shot.WeaponId == WeaponId.ParachuteBomb)
+                return state + " (非标准抛体，不推算下一碰撞)";
+
+            var profile = Read<ProjectileProfile>("_profile");
+            float gravity = profile.UsesGravity ? StandardThrowRules.LaunchGravityY * profile.GravityScale : 0f;
+            int ignore = Read<int>("_ignoreCrewId");
+            Vector3 p1 = p, v1 = v;
+            BallisticHit hit = BallisticHit.None;
+            bool hitNow = !placed && world.SimulateStep(ref p1, ref v1, half, gravity, Time.fixedDeltaTime, ignore,
+                Read<bool>("_stopOnContact"), Read<float>("_friction"), Read<float>("_bounce"), out hit);
+            float snap = (float)typeof(WeaponProjectile).GetField("RestSnapSpeed",
+                BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+            bool snapped = placed || v1.sqrMagnitude < snap * snap;
+            WeaponProjectile.FlashRestComponents(snapped ? Vector3.zero : v1, out float vx, out float vy);
+            var context = new TriggerContext(hitNow, clicked, false, vx, vy,
+                Read<bool>("_fuseArmed"), Read<int>("_fuseFramesRemaining"));
+            bool missed = hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds;
+            bool trigger = !missed && ProjectileTriggerRules.ShouldDetonateThisFrame(policy, context);
+
+            string Support(Vector3 offset)
+            {
+                var terrain = world.TerrainCollision;
+                if (terrain == null || !terrain.Raycast(p + offset + Vector3.up * (half.y + .25f),
+                    Vector3.down, half.y * 2f + 1.25f, out var floor)) return "无";
+                float gap = p.y - half.y - floor.SurfacePoint.y;
+                return $"{floor.Kind}#{floor.TerrainColliderId}@{floor.SurfacePoint.y:F7}/{gap:F7}";
+            }
+            return state + $" next={hit.Kind} obs={hit.ObstacleId} terrain={hit.TerrainColliderId} n={hit.Normal:F7}" +
+                $" cp={hit.SurfacePoint:F7} p1={p1:F7} v1={v1:F7} g={gravity:F5} hit={hitNow}" +
+                $" support center/west/east/south/north={Support(Vector3.zero)}|{Support(Vector3.left * half.x)}|" +
+                $"{Support(Vector3.right * half.x)}|{Support(Vector3.back * half.z)}|{Support(Vector3.forward * half.z)}" +
+                $" downNow={v.y < 0f} snap={snapped} flashXZ={vx:F7} flashY={vy:F7}" +
+                $" stopIfNoContact={snapped && !hitNow} genericTrigger={trigger} sweepMiss={missed}";
+        }
+
         IEnumerator FullRunThroughPlayerEntry()
         {
             yield return EnterModeAndSeed();

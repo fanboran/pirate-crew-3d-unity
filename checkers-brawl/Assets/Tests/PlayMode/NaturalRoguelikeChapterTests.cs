@@ -263,6 +263,8 @@ namespace CheckersBrawl.Tests
             int scoutTurn = -1;
             bool scoutEnabled = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_SCOUT") != "1";
             CameraMouseAdapter cameraMouse = null;
+            Coroutine projectileObserver = _fullRun && !trace.PassOnly
+                ? battle.StartCoroutine(ObserveStalledProjectile(battle, input, trace)) : null;
             try
             {
                 if (tactical != null && !trace.PassOnly)
@@ -561,6 +563,7 @@ namespace CheckersBrawl.Tests
                     input.ReviewPointAimScreenPosition = null;
                     input.ReviewDollPickerWorldPoint = null;
                 }
+                if (projectileObserver != null && battle != null) battle.StopCoroutine(projectileObserver);
                 if (cameraMouse != null) UnityEngine.Object.Destroy(cameraMouse);
                 Time.timeScale = original;
                 trace.Unsubscribe();
