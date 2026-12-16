@@ -91,6 +91,44 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(trace != null && trace.VisiblePointCount > 0, "换边后色线仍应在棋盘上。");
         }
 
+        [UnityTest]
+        public IEnumerator ParasolChimeGlidesAndPlayerClickFoldsWithoutDetonatingInAir()
+        {
+            yield return Open();
+            CrewBase owner = null;
+            Vector3 target = default;
+            var world = _battle.PhysicsWorld;
+            var item = WeaponId.ParachuteBomb;
+            var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(item));
+            var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+            var samples = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            ProjectileContactRules.Resolve(item, out float friction, out float bounce);
+            foreach (var crew in _battle.CurrentTeam.Characters.Where(c => c.Alive && c.IsGrounded))
+            {
+                Vector3 hand = StandardThrowRules.ThrowOrigin(crew.transform.position);
+                foreach (var candidate in CandidateFloors(world, crew.transform.position, 4f, 13f))
+                {
+                    if (!BallisticAimRules.TrySolveVelocity(hand, candidate, StandardThrowRules.MaxLaunchSpeed,
+                            StandardThrowRules.LaunchGravityY, out var v)
+                        || !ParasolGlideRules.PredictLanding(world, hand, v, half, _battle.LevelNumber,
+                            StandardThrowRules.LaunchGravityY, friction, bounce, crew.CrewId, samples,
+                            out _, out var hit, out float t, out _)
+                        || t < .72f || hit.Kind != BallisticHitKind.Floor) continue;
+                    owner = crew;
+                    target = candidate;
+                    break;
+                }
+                if (owner != null) break;
+            }
+            Assert.NotNull(owner, "正式战斗应有实际开伞窗口可验。");
+            yield return FireRealKit(item, owner, target);
+            var chime = _battle.AllProjectiles.Single(p => p != null && p.WeaponId == item);
+            yield return Until(() => chime != null && chime.IsParasolGliding, "未在真实投掷下降段开伞。");
+            _battle.RequestClickDetonateForCurrentPlayer();
+            yield return Until(() => chime == null || !chime.IsParasolGliding, "正常操作点击未收伞。");
+            Assert.IsTrue(chime != null && chime.IsInFlight, "收伞应恢复下落，而不是空中引爆。");
+        }
+
         IEnumerator Open()
         {
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);

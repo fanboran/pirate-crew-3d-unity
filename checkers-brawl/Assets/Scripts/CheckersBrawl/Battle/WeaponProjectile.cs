@@ -84,6 +84,7 @@ namespace CheckersBrawl.Battle
         /// <summary>外部输入层或测试请求在下一个物理步触发点击引爆（仅对带 OnClick 触发的武器有效）。</summary>
         public void RequestClickDetonate()
         {
+            if (TryRequestParasolClose()) return;
             if (!_detonated && _initialized && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger))
                 _pendingClickDetonate = true;
         }
@@ -182,6 +183,7 @@ namespace CheckersBrawl.Battle
             {
                 float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
                 float gravityY = _profile.UsesGravity ? StandardThrowRules.LaunchGravityY * _profile.GravityScale : 0f;
+                gravityY = PrepareParasolGravity(gravityY, dt);
 
                 if (_battle != null)
                 {

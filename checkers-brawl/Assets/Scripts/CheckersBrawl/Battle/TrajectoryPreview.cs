@@ -133,6 +133,7 @@ namespace CheckersBrawl.Battle
             public bool Clamped;
             public bool BlockedByObstacle;
             public bool Jump;
+            public int ParasolLevel;
             public Vector3? DesiredTarget;
             public bool DrawOriginLeadIn;
             public Color? RingColorOverride;
@@ -272,11 +273,16 @@ namespace CheckersBrawl.Battle
             bool landed = options.Jump
                 ? JumpRules.PredictLanding(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
                     options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds, out blocked)
-                : ThrowTrajectory.Simulate(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
-                    options.GravityY, options.StopOnContact, options.Friction, options.Bounce,
-                    options.MaxBounces, options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds);
+                : options.ParasolLevel > 0
+                    ? ParasolGlideRules.PredictLanding(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                        options.ParasolLevel, options.GravityY, options.Friction, options.Bounce, options.IgnoreObstacleId,
+                        _samples, out count, out hit, out flightSeconds, out blocked)
+                    : ThrowTrajectory.Simulate(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                        options.GravityY, options.StopOnContact, options.Friction, options.Bounce,
+                        options.MaxBounces, options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds);
             obstructed = options.BlockedByObstacle || blocked;
-            if (landed && options.DesiredTarget is Vector3 target && hit.Kind != BallisticHitKind.Water)
+            if (landed && options.ParasolLevel == 0 && options.DesiredTarget is Vector3 target
+                && hit.Kind != BallisticHitKind.Water)
             {
                 float intended = new Vector2(target.x - originWorld.x, target.z - originWorld.z).magnitude;
                 float reached = new Vector2(hit.SurfacePoint.x - originWorld.x, hit.SurfacePoint.z - originWorld.z).magnitude;
