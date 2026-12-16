@@ -193,37 +193,35 @@ namespace CheckersBrawl.Roguelike
         /// <summary>
         /// 给指定棋子挂载单体物件。每名棋子最多 3 件；贴身重锚会同时创建归属该棋子的
         /// 专属武器实例（每关限量 2 发，随棋子永久减员销毁）。
-        /// 【提案/待定】允许同一棋子挂多件同名物件（上限仍按 3 件总槽计）。
+        /// 弹簧靴每人限一双。满槽时须明确指定要替换的物件。
         /// </summary>
-        public bool TryAttachItem(int pieceId, AttachmentId attachmentId)
+        public bool TryAttachItem(int pieceId, AttachmentId attachmentId, AttachmentId? replace = null)
         {
             if (!RoguelikeCatalog.TryGetAttachment(attachmentId, out AttachmentDefinition definition))
                 return false;
             if (!TryGetPiece(pieceId, out PieceState piece))
                 return false;
-            if (piece.AttachmentsMutable.Count >= RoguelikeRules.MaxAttachmentsPerPiece
+            bool full = piece.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece;
+            if (full != replace.HasValue || replace == attachmentId
                 || (attachmentId == AttachmentId.SpringBoots && piece.HasAttachment(attachmentId)))
                 return false;
 
-            piece.AttachmentsMutable.Add(attachmentId);
+            int index = replace.HasValue ? piece.AttachmentsMutable.IndexOf(replace.Value) : piece.Attachments.Count;
+            if (index < 0)
+                return false;
 
-            if (definition.HasAttachedWeapon)
-            {
-                if (!TryAddWeapon(definition.AttachedWeaponId, out _, pieceId))
-                {
-                    piece.AttachmentsMutable.RemoveAt(piece.AttachmentsMutable.Count - 1);
-                    return false;
-                }
-            }
-
+            // 先完成所有可能失败的校验和创建，避免挂载失败时丢失原物件或其附属状态。
+            if (definition.HasAttachedWeapon && !TryAddWeapon(definition.AttachedWeaponId, out _, pieceId))
+                return false;
+            if (replace.HasValue)
+                RemoveAttachmentAt(piece, index);
+            piece.AttachmentsMutable.Insert(index, attachmentId);
             return true;
         }
 
         /// <summary>移除指定棋子的一个单体物件（贴身重锚会连带移除对应专属武器）。</summary>
         public bool TryRemoveAttachment(int pieceId, AttachmentId attachmentId)
         {
-            if (!RoguelikeCatalog.TryGetAttachment(attachmentId, out AttachmentDefinition definition))
-                return false;
             if (!TryGetPiece(pieceId, out PieceState piece))
                 return false;
 
@@ -231,21 +229,26 @@ namespace CheckersBrawl.Roguelike
             if (index < 0)
                 return false;
 
+            RemoveAttachmentAt(piece, index);
+            return true;
+        }
+
+        void RemoveAttachmentAt(PieceState piece, int index)
+        {
+            var definition = RoguelikeCatalog.GetAttachment(piece.Attachments[index]);
             piece.AttachmentsMutable.RemoveAt(index);
 
             if (definition.HasAttachedWeapon)
             {
                 for (int i = 0; i < _weapons.Count; i++)
                 {
-                    if (_weapons[i].OwnerPieceId == pieceId && _weapons[i].WeaponId == definition.AttachedWeaponId)
+                    if (_weapons[i].OwnerPieceId == piece.Id && _weapons[i].WeaponId == definition.AttachedWeaponId)
                     {
                         _weapons.RemoveAt(i);
                         break;
                     }
                 }
             }
-
-            return true;
         }
 
         /// <summary>某槽位棋子的单体物件列表；非法槽位返回空列表。</summary>

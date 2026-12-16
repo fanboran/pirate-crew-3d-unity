@@ -111,6 +111,39 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void FullPiece_OnlyExplicitValidReplacementConsumesReward()
+        {
+            var run = RoguelikeRunApi.StartNewRun(7);
+            var piece = run.Pieces[0];
+            int id = piece.Id;
+            const AttachmentId armor = AttachmentId.ArmorShell;
+            const AttachmentId kit = AttachmentId.FirstAidKit;
+            const AttachmentId boots = AttachmentId.SpringBoots;
+            Assert.IsTrue(run.TryAttachItem(id, armor));
+            Assert.IsTrue(run.TryAttachItem(id, boots));
+            Assert.IsTrue(run.TryAttachItem(id, armor));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, new bool[4]));
+
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, kit));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, armor, armor));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, boots, armor));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, kit, AttachmentId.SniperScope));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(first[1], kit, armor));
+            CollectionAssert.AreEqual(new[] { armor, boots, armor }, piece.Attachments);
+            Assert.IsTrue(run.HasPendingLoot);
+
+            Assert.IsTrue(RoguelikeRunApi.TryClaimAttachment(id, kit, armor));
+            CollectionAssert.AreEqual(new[] { kit, boots, armor }, piece.Attachments);
+            Assert.IsFalse(run.HasPendingLoot);
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(id, kit, boots));
+            Assert.IsTrue(run.TryGetAttachmentBonusesAtSlot(0, out var bonuses));
+            Assert.AreEqual(40, bonuses.MaxHealthBonus);
+            Assert.AreEqual(1, bonuses.ExtraJumps);
+        }
+
+        [Test]
         public void TwoBattles_RewardFollowsPieceAndProtectsQuotaOnce()
         {
             var run = RoguelikeRunApi.StartNewRun(7);

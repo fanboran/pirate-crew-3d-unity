@@ -151,14 +151,14 @@ namespace CheckersBrawl.Roguelike
         });
 
         /// <summary>只可领取池中已解锁的物件，挂载失败时保留本次选择。</summary>
-        public static bool TryClaimAttachment(int pieceId, AttachmentId item)
+        public static bool TryClaimAttachment(int pieceId, AttachmentId item, AttachmentId? replace = null)
         {
             if (!CanChoose || !_run.HasPendingLoot || !Unlocks.IsUnlocked(item))
                 return false;
             bool offered = false;
             foreach (var candidate in LootPool)
                 if (candidate == item) offered = true;
-            if (!offered || !_run.TryAttachItem(pieceId, item))
+            if (!offered || !_run.TryAttachItem(pieceId, item, replace))
                 return false;
             _run.ClearPendingLoot();
             return true;
