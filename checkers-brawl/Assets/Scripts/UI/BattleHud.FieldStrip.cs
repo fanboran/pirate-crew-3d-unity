@@ -13,7 +13,8 @@ namespace CheckersBrawl.UI
         readonly int[] _fieldCount = new int[2];
         readonly Image[] _sideStripes = new Image[2];
         readonly FieldPiece[,] _portraits = new FieldPiece[2, MaxSegmentsPerTeam];
-        RectTransform _mapFrame, _legend;
+        RectTransform _mapFrame, _legend, _fieldViewport;
+        float _operationNaturalWidth;
         Vector2 _lastFieldSize, _nativeMapSize;
         int _round = 1;
         TextMeshProUGUI _hpNumber;
@@ -56,12 +57,17 @@ namespace CheckersBrawl.UI
             _aimPawn = Portrait(operationPortrait);
             if (weaponPanelRoot == null) return;
             var panel = (RectTransform)weaponPanelRoot.transform;
+            _fieldViewport = panel.parent as RectTransform;
             UiKit.EnsurePanel(panel, PixelTone.Frame);
             var label = UiKit.TitleLabelOf(panel);
             if (label != null) label.gameObject.SetActive(false);
             panel.anchoredPosition = new Vector2(8, 8);
             if (operationPanelRoot != null)
-                ((RectTransform)operationPanelRoot.transform).anchoredPosition = panel.anchoredPosition;
+            {
+                var operation = (RectTransform)operationPanelRoot.transform;
+                operation.anchoredPosition = panel.anchoredPosition;
+                _operationNaturalWidth = operation.rect.width;
+            }
             if (weaponPortrait != null)
                 UiKit.PlaceTopLeft((RectTransform)weaponPortrait.transform.parent, 7, 7, new Vector2(60, 60));
             if (unitNameText != null) UiKit.PlaceTopLeft(unitNameText.rectTransform, 75, 8, new Vector2(41, 14));
@@ -195,7 +201,7 @@ namespace CheckersBrawl.UI
             if (_rackGrid == null) return;
             EnsureRackControls(panel, _rackGrid);
 
-            Vector2 size = _canvasRect != null ? _canvasRect.rect.size : new Vector2(960, 540);
+            Vector2 size = FieldSize;
             if (size.x <= 0 || size.y <= 0) return;
             bool legend = _legend != null && size.x >= 520f && size.y >= ShortCanvasHeight;
             var plan = PlanRack(size.x, size.y, legend, BattleApi.CurrentDiceSet != null, _rackItems.Count);
@@ -350,6 +356,19 @@ namespace CheckersBrawl.UI
             }
         }
 
+        // 战斗框本身占用的区域与相机 HUD 可以不同；下单、翻页、操作窗共用这道边界。
+        Vector2 FieldSize => _fieldViewport != null ? _fieldViewport.rect.size
+            : _canvasRect != null ? _canvasRect.rect.size : new Vector2(960f, 540f);
+
+        void FitOperationWindow(float width, bool showLegend)
+        {
+            if (operationPanelRoot == null || _operationNaturalWidth <= 0f) return;
+            float available = width - 8f - (showLegend ? 211f : 45f);
+            // 窄画布操作窗右端仍要留给相机控制；原排版、确认热区和阅读层一起缩放。
+            float fit = Mathf.Clamp01(Mathf.Max(60f, available) / _operationNaturalWidth);
+            operationPanelRoot.transform.localScale = new Vector3(fit, fit, 1f);
+        }
+
         void LayoutField(float width, float height)
         {
             if (_mapFrame != null)
@@ -366,6 +385,7 @@ namespace CheckersBrawl.UI
 
             bool showHint = _legend != null && width >= 520f && height >= ShortCanvasHeight;
             if (_legend != null) _legend.gameObject.SetActive(showHint);
+            FitOperationWindow(width, showHint);
             float right = showHint ? -174f : -8f;
             if (centerButton != null)
                 UiKit.SetAnchored((RectTransform)centerButton.transform, Vector2.right,
@@ -382,9 +402,10 @@ namespace CheckersBrawl.UI
             if (bar?.segmentRoot == null || count == 0 || bar.segments == null) return;
             RectTransform root = bar.segmentRoot;
             float mapEdge = _mapFrame == null ? 68 : Mathf.Round(_mapFrame.rect.width * .5f);
-            float span = _canvasRect == null || _canvasRect.rect.width <= 0 ? 960 : _canvasRect.rect.width;
+            Vector2 field = FieldSize;
+            float span = field.x <= 0 ? 960 : field.x;
             float unit = Mathf.Clamp(Mathf.Floor((span * .5f - mapEdge - 16) / count), 21f, 48f);
-            float h = unit < 35f || (_canvasRect != null && _canvasRect.rect.height < 340) ? 38 : 52;
+            float h = unit < 35f || field.y < 340 ? 38 : 52;
             root.anchoredPosition = new Vector2((side == 0 ? -1f : 1f) * (mapEdge - 1), -11f);
             root.sizeDelta = new Vector2(unit * count + 8f, h);
             if (_sideStripes[side] == null)
