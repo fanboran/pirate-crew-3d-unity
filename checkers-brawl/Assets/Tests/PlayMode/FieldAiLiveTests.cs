@@ -92,6 +92,92 @@ namespace CheckersBrawl.Tests
             finally { EventBus.Unsubscribe(BattleEvents.ShotReleased, Released); }
         }
 
+        [UnityTest]
+        public IEnumerator FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn()
+        {
+            HeadlessFrustumNoise.Suppress();
+            BattleApi.ForceResume();
+            HotSeatSession.Exit();
+            PendingLevel.ClearPending();
+            Assert.That(PendingLevel.SetPending(9), Is.True);
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            var battle = Object.FindObjectOfType<BattleController>();
+            var turn = Object.FindObjectOfType<TurnManager>();
+            Assert.That(battle, Is.Not.Null);
+            Assert.That(turn, Is.Not.Null);
+            Assert.That(battle.LevelNumber, Is.EqualTo(9));
+            CrewBase At(int id) => System.Linq.Enumerable.First(battle.AllCrews, c => c.CrewId == id);
+            CrewBase red = At(0), redFar = At(2), blue = At(3);
+            var blueTeam = battle.GetTeam(1);
+            // Reconstitute the three survivors from R74 without changing the board,
+            // stats or the production AI; the unused pawns are not extra obstacles.
+            foreach (var crew in battle.AllCrews)
+                if (crew != red && crew != redFar && crew != blue) crew.SubtractHealth(crew.Health);
+            Pose(red, new Vector3(19.23698f, 5.00350f, 18.05460f));
+            Pose(redFar, new Vector3(40.48893f, 3.75350f, 10.53556f));
+            Vector3 refinery = new Vector3(14.75474f, 4.90350f, 32.57149f);
+            Pose(blue, refinery);
+            foreach (var used in new[] { WeaponId.Dynamite, WeaponId.TidalWave })
+                while (blue.Inventory.EquipFirst(used))
+                    Assert.That(blue.Inventory.ConsumeEquipped(), Is.True, "R74 已用掉两件有限消耗品");
+            Physics.SyncTransforms();
+            for (int i = 0; i < 40 && (i < 5 || battle.IsAnythingActive()); i++) yield return Tick;
+            Assert.That(blue.IsGrounded, Is.True);
+            Assert.That(Vector3.Distance(blue.transform.position, refinery), Is.LessThan(.08f));
+            Assert.That(battle.IsAnythingActive(), Is.False);
+
+            var enemies = new[]
+            {
+                new BattleAiTarget(red.transform.position, red.Health, red.MaxHealth, false),
+                new BattleAiTarget(redFar.transform.position, redFar.Health, redFar.MaxHealth, false),
+            };
+            var actor = new BattleAiActor(blue.CrewId, blue.transform.position, blue.PhysicsCenter,
+                blue.WorldHalfExtents, blue.Inventory, true, true);
+            var planner = new BattleAiTurnPlanner();
+            Assert.That(planner.TryPlan(new[] { actor }, enemies, battle.PhysicsWorld, blue.CrewId,
+                false, default, null, out _), Is.False, "真实起点没有可直接攻击的角度");
+
+            int hops = 0, shots = 0, endDamage = -1;
+            Vector3 firedFrom = default;
+            int ownToken = -1;
+            void Action(ActionSelectedPayload payload)
+            {
+                if (payload.TeamIndex != 1) return;
+                Assert.That(payload.CrewId, Is.EqualTo(blue.CrewId));
+                if (payload.Kind == BattleActionKind.ThrowSelf) hops++;
+                if (payload.Kind == BattleActionKind.UseWeapon) { shots++; firedFrom = blue.transform.position; }
+            }
+            void Begins(ThrowFeedbackPayload p) { if (p.CrewId == blue.CrewId && ownToken < 0) ownToken = p.Token; }
+            void Resolved(ThrowFeedbackPayload p) { if (p.Token == ownToken) endDamage = p.Damage; }
+            EventBus.Subscribe(BattleEvents.ActionSelected, Action);
+            EventBus.Subscribe(BattleEvents.ThrowBegan, Begins);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, Resolved);
+            try
+            {
+                Assert.That(blueTeam.AiControlled, Is.True);
+                turn.RequestEndTurn();
+                Assert.That(turn.CurrentTeam, Is.SameAs(blueTeam));
+                for (int i = 0; i < 180 && endDamage < 0 && turn.CurrentTeam == blueTeam; i++) yield return Tick;
+                Assert.That(hops, Is.EqualTo(1), "不是跳回原点来掩盖过手");
+                Assert.That(shots, Is.GreaterThanOrEqualTo(1), "落地后应真从正式行动入口出手");
+                Assert.That(Vector3.Distance(firedFrom, refinery), Is.GreaterThan(1.5f));
+                Assert.That(endDamage, Is.GreaterThanOrEqualTo(0), "至少读到真实首投结论，不拿预测当命中");
+                Debug.Log($"[Flywheel standoff] crew={blue.CrewId} hop={hops} shots={shots} newPivot={firedFrom:F4} firstThrowHp={endDamage}");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, Action);
+                EventBus.Unsubscribe(BattleEvents.ThrowBegan, Begins);
+                EventBus.Unsubscribe(BattleEvents.ThrowResolved, Resolved);
+            }
+        }
+
+        static void Pose(CrewBase pawn, Vector3 root)
+        {
+            if (pawn.Body != null) pawn.Body.position = root;
+            pawn.transform.position = root;
+        }
+
         static void Place(CrewBase pawn, float x, float z)
         {
             var center = new Vector3(x, Top + pawn.WorldHalfExtents.y + .006f, z);

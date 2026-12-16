@@ -245,6 +245,40 @@ namespace CheckersBrawl.Tests.Battle
                 "有退台本身不代表能绕出去，不能用原地来回跳掩盖堵路");
         }
 
+        [Test]
+        public void LocalCoverMoveNeedsAnActualFiringLaneAndLandingSupport()
+        {
+            var actor = Actor(3, 6f);
+            var targets = new[] { new Vector3(14f, 0f, 20f) };
+            var start = Rect.MinMaxRect(4.8f, 18.8f, 7.2f, 21.2f);
+            var side = Rect.MinMaxRect(1.9f, 21.15f, 6.25f, 24.0f);
+            var goal = Rect.MinMaxRect(12f, 18.7f, 16f, 21.3f);
+            BattlePhysicsWorld Board(bool withSupport)
+            {
+                var w = World(withSupport ? new RegionalFloor(start, side, goal) : new RegionalFloor(start, goal));
+                w.AddObstacle(new PhysicsObstacle(-1, new Vector3(8.2f, -1f, 0f),
+                    new Vector3(8.85f, 12f, 20.75f), false));
+                AddEnemyBody(w, targets[0], 4);
+                return w;
+            }
+            var planner = new BattleAiTurnPlanner();
+            var world = Board(true);
+            Assert.IsFalse(planner.TryPlan(new[] { actor }, targets, world, actor.CrewId, false, out _),
+                "墙还挡着开局的真弹道");
+            Assert.IsTrue(planner.TryPlan(new[] { actor }, targets, world, null, true, out var move),
+                "只有侧向找角度才能恢复实际开火");
+            Assert.AreEqual(BattleAiActionKind.Jump, move.Kind);
+            Assert.That(move.LandingCenter.z, Is.GreaterThan(21.5f));
+            Assert.That(move.LandingCenter.x, Is.LessThan(6f), "不靠逼近敌人赚位置分");
+            var arrived = new BattleAiActor(actor.CrewId, move.LandingCenter + (actor.Pivot - actor.Center),
+                move.LandingCenter, actor.HalfExtents, actor.Inventory, false, true);
+            Assert.IsTrue(planner.TryPlan(new[] { arrived }, targets, world, actor.CrewId, false, out var shot));
+            Assert.AreEqual(BattleAiActionKind.Shoot, shot.Kind);
+            Assert.AreEqual(actor.CrewId, shot.CrewId);
+            Assert.IsFalse(planner.TryPlan(new[] { actor }, targets, Board(false), null, true, out _),
+                "拆掉侧台后必须仍可过手，不能把没有承接的方向当成战术");
+        }
+
         static BattlePhysicsWorld RelayWorld(bool links)
         {
             var start = Rect.MinMaxRect(3f, 17.8f, 8f, 22f);

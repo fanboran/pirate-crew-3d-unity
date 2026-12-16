@@ -355,7 +355,8 @@ namespace CheckersBrawl.Battle
                 hasDirect || movedWithShot ? bestValue : bestFallback, out var supply);
             BattleAiPlan detour = default;
             bool detourFound = mayNeedDetour && !movedWithShot && !supplied &&
-                TryFindDetour(actors, enemies, world, ref remaining, ref remainingSteps, out detour);
+                (TryFindCoverStep(actors, enemies, world, ref remaining, ref remainingSteps, out detour) ||
+                TryFindDetour(actors, enemies, world, ref remaining, ref remainingSteps, out detour));
             LastSpeculativeTrajectoryCount = SpeculativeTrajectoryLimit - remaining;
             LastSpeculativePhysicsSteps = SpeculativeStepLimit - remainingSteps;
 

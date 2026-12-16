@@ -15,6 +15,12 @@ namespace CheckersBrawl.Battle
         // 方位分区保留至少一条横向/后向的完整起跳，不让朝敌人的四个半径吃光整个采样预算。
         static readonly float[] DetourAngles = { 0f, 60f, -60f, 120f, -120f, 180f, 30f, -30f, 90f, -90f, 150f, -150f };
         static readonly float[] DetourRings = { .94f, .68f, .43f, .23f };
+        // A small fan around the backside can expose a firing slit without heading
+        // toward the wall. The fan is symmetric and rotates with the present target.
+        static readonly float[] CoverAngles = { 180f, 173f, -173f, 105f, -105f, 53f, -53f, 0f };
+        static readonly float[] CoverSteps = { 2.25f, 2f };
+        const int CoverLandingLimit = 16;
+        const int CoverShotChecks = 5;
 
         readonly List<int> _detourActors = new List<int>(8);
         readonly List<DetourNode> _detourFront = new List<DetourNode>(48);
@@ -59,10 +65,8 @@ namespace CheckersBrawl.Battle
         static bool SameDetourArea(Vector3 a, Vector3 b) => Mathf.Abs(a.y - b.y) < .8f &&
             BattleAiTacticalTerrain.HorizontalDistanceSquared(a, b) < DetourNodeSpacing * DetourNodeSpacing;
 
-        bool TryFindDetour(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies, BattlePhysicsWorld world,
-            ref int remainingTrajectories, ref int remainingSteps, out BattleAiPlan plan)
+        void RankDetourActors(IReadOnlyList<Vector3> enemies)
         {
-            plan = default;
             _detourActors.Clear();
             for (int i = 0; i < _situations.Count; i++)
                 if (_situations[i].Actor.CanJump) _detourActors.Add(i);
@@ -73,6 +77,75 @@ namespace CheckersBrawl.Battle
                 int diff = rankA.CompareTo(rankB);
                 return diff != 0 ? diff : a.CompareTo(b);
             });
+        }
+
+        // Masses of terrain can block both shots and the straight approach. Look for an
+        // actual firing lane from a short change of footing, including away from the foe.
+        // A safe jump alone is not evidence: do not move unless the same pawn can shoot.
+        bool TryFindCoverStep(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies,
+            BattlePhysicsWorld world, ref int remaining, ref int remainingSteps, out BattleAiPlan plan)
+        {
+            plan = default;
+            RankDetourActors(enemies);
+            int checkedShots = 0;
+            for (int i = 0; i < Mathf.Min(DetourActors, _detourActors.Count); i++)
+            {
+                var current = _situations[_detourActors[i]];
+                var actor = current.Actor;
+                TargetRange(actor.Center, enemies, out var nearest);
+                Vector3 forward = nearest - actor.Center;
+                forward.y = 0f;
+                forward = forward.sqrMagnitude > .001f ? forward.normalized : Vector3.forward;
+                LookUpAllies(actors, actor.CrewId);
+
+                // Divide both quotas between actors and keep most of the ordinary detour
+                // budget for a genuine relay if a short change of angle doesn't work.
+                int landingEnd = CoverLandingLimit * (i + 1) / Mathf.Min(DetourActors, _detourActors.Count);
+                int shotEnd = CoverShotChecks * (i + 1) / Mathf.Min(DetourActors, _detourActors.Count);
+                foreach (float angle in CoverAngles)
+                foreach (float step in CoverSteps)
+                {
+                    if (LastDetourLandingProbes >= landingEnd || checkedShots >= shotEnd ||
+                        remaining <= 8 || remainingSteps <= 220) break;
+                    float a = angle * Mathf.Deg2Rad;
+                    float c = Mathf.Cos(a), s = Mathf.Sin(a);
+                    Vector3 target = actor.Center +
+                        new Vector3(forward.x * c - forward.z * s, 0f, forward.x * s + forward.z * c) * step;
+                    if (!TryTerrainHeight(world, target.x, target.z, actor.Center.y + 2.8f, out float y)) continue;
+                    target.y = y + actor.HalfExtents.y;
+                    LastDetourLandingProbes++;
+                    if (!TrySafeLanding(world, actor, target, out var velocity, out var landing, out float flight) ||
+                        BattleAiTacticalTerrain.HorizontalDistanceSquared(actor.Center, landing) < 1.6f * 1.6f ||
+                        ReturnsToDetourOrigin(actor.CrewId, landing) || TargetRange(landing, enemies, out _) < 2f)
+                        continue;
+                    var danger = BattleAiTacticalTerrain.At(world, landing, actor.HalfExtents, enemies);
+                    bool crown = actor.HasCrown && _objective.ProtectCrown;
+                    if (danger.Value > (crown ? .24f : .43f) ||
+                        danger.Value > current.Exposure.Value + (crown ? .035f : .16f))
+                        continue;
+
+                    checkedShots++;
+                    int shotBudget = Mathf.Min(12, remaining - 8), stepBudget = Mathf.Min(250, remainingSteps - 220);
+                    int left = shotBudget, leftSteps = stepBudget;
+                    Shot shot = BestShot(actor, landing + (actor.Pivot - actor.Center), enemies, world, ref left, ref leftSteps);
+                    remaining -= shotBudget - left;
+                    remainingSteps -= stepBudget - leftSteps;
+                    if (!shot.CanFire || CombatValue(shot, danger, actor) <= RepositionCost(flight))
+                        continue;
+
+                    plan = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, velocity, landing,
+                        isDetour: true);
+                    return true; // enough to resume the fight; don't optimize every bolt around the same rock
+                }
+            }
+            return false;
+        }
+
+        bool TryFindDetour(IReadOnlyList<BattleAiActor> actors, IReadOnlyList<Vector3> enemies, BattlePhysicsWorld world,
+            ref int remainingTrajectories, ref int remainingSteps, out BattleAiPlan plan)
+        {
+            plan = default;
+            RankDetourActors(enemies);
 
             float best = float.NegativeInfinity;
             int actorCount = Mathf.Min(_detourActors.Count, DetourActors);
