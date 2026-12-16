@@ -128,14 +128,31 @@ namespace CheckersBrawl.Tests
 
                 var outside = pawns[3];
                 int offHealth = outside.Health;
-                outside.transform.position = new Vector3(
-                    battle.PhysicsWorld.WorldWidth + CrewPhysicsRules.DefaultOutOfBoundsMargin + 3f,
-                    battle.WaterWorldY + 5f, outside.transform.position.z);
-                outside.ApplyLaunchVelocity(Vector3.right * 2f);
-                float deadline = Time.realtimeSinceStartup + 2.5f;
-                while (outside.Alive && Time.realtimeSinceStartup < deadline) yield return null;
-                Assert.That(outside.WentOutOfBounds, Is.True, "须经过真实确定性物理边界");
-                Assert.That(deaths.Single(d => d.CrewId == outside.CrewId).Cause, Is.EqualTo(CrewExitKind.OutOfBounds));
+                var world = battle.PhysicsWorld;
+                Assert.That(world.WorldWidth > 0f && world.WorldDepth > 0f, Is.True, "正式地图须配边界");
+                float limit = world.WorldWidth + CrewPhysicsRules.DefaultOutOfBoundsMargin;
+                var start = new Vector3(limit - .48f, world.WaterWorldY + 7f, world.WorldDepth * .5f);
+                var root = start - outside.ColliderCenterOffset;
+                Assert.NotNull(outside.Body);
+                Assert.That(outside.Body.isKinematic, Is.True, "须由正式棋子自己积分");
+                // kinematic + Interpolate 持有物理姿态：只写 Transform 会在固定步被原刚体姿态盖回。
+                outside.Body.position = root;
+                outside.transform.position = root;
+                Physics.SyncTransforms();
+                Assert.That(outside.PhysicsCenter.x, Is.EqualTo(start.x).Within(.02f));
+                CrewPhysicsRules.CheckBounds(world, outside.PhysicsCenter, out bool wetAtStart, out bool farAtStart);
+                Assert.That(wetAtStart || farAtStart, Is.False, "棋子起步在干燥边界内，随后实际跨过去");
+                float launchTick = Time.fixedTime;
+                outside.ApplyLaunchVelocity(Vector3.right * 10f);
+                for (int tick = 0; tick < 24 && outside.Alive; tick++)
+                    yield return new WaitForFixedUpdate();
+                string trace = $"pos={outside.PhysicsCenter:F2} limit={limit:F2} v={outside.CurrentVelocity:F2} " +
+                    $"rigid={outside.Body.position:F2} water={outside.Drowned} fixed={Time.fixedTime - launchTick:F3}";
+                Assert.That(Time.fixedTime, Is.GreaterThan(launchTick), trace);
+                Assert.That(outside.WentOutOfBounds, Is.True, "须经过真实确定性物理边界：" + trace);
+                var outNotice = deaths.Single(d => d.CrewId == outside.CrewId);
+                Assert.That(outNotice.Cause, Is.EqualTo(CrewExitKind.OutOfBounds));
+                Assert.That(outNotice.Position.x + outside.ColliderCenterOffset.x, Is.GreaterThan(limit));
                 var outCue = Cue(canvas, outside, "Exit");
                 Assert.That(Text(outCue, "Value"), Is.EqualTo("界外出局"));
                 Assert.That(Text(outCue, "Detail"), Is.EqualTo($"余血损失 {offHealth}"));
