@@ -631,6 +631,7 @@ namespace CheckersBrawl.UI
 
         void OnCrewDamaged(CrewDamagedPayload damaged)
         {
+            MarkImpact(damaged.TeamIndex, damaged.CrewId, damaged.Damage, false);
             UpdateUnitSegment(damaged.TeamIndex, damaged.CrewId, damaged.Health, damaged.MaxHealth);
 
             // 受伤者 = 当前选中单位时同步右列血条（否则只有顶栏段掉血，右列停留在选中时的旧值）。
@@ -643,6 +644,7 @@ namespace CheckersBrawl.UI
 
         void OnCrewDied(CrewDiedPayload died)
         {
+            MarkImpact(died.TeamIndex, died.CrewId, 0, true);
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
             RefreshSeats();
             RefreshObjective();
@@ -651,7 +653,7 @@ namespace CheckersBrawl.UI
         void OnMatchFinished(MatchFinishedPayload finished)
         {
             if (_objectiveRibbon != null) _objectiveRibbon.gameObject.SetActive(false);
-            ShowSettlement(finished);
+            if (!_settling) StartCoroutine(SettleAfterExit(finished));
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
         }

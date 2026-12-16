@@ -415,6 +415,8 @@ namespace CheckersBrawl.Tests
                 }
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第一场未结算");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                    yield return new WaitForSeconds(1.2f);
                 yield return Observe("06-aftermath");
                 Assert.IsTrue(run.HasPendingLoot);
                 EventBus.Publish(SceneEvents.GoBack);

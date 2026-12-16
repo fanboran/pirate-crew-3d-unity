@@ -254,6 +254,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否存活。</summary>
         public bool Alive => BattleApi.Exists(Source) && Source.Alive;
+        public bool Fell => BattleApi.Exists(Source) && Source.Drowned;
 
         /// <summary>世界坐标。</summary>
         public Vector3 Position => BattleApi.Exists(Source) ? TransformOf(Source).position : Vector3.zero;

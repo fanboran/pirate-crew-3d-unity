@@ -111,9 +111,16 @@ namespace CheckersBrawl.Battle
             _crown.gameObject.SetActive(false);
         }
 
+        float _showUntil;
+        void OnHit(CrewBase source, int hp, int max)
+        {
+            if (hp > 0 && hp < max) _showUntil = Time.time + 1.25f;
+        }
+
         void Awake()
         {
             _crew = GetComponent<CrewBase>();
+            if (_crew != null) _crew.HealthChanged += OnHit;
             ResolveCamera();
         }
 
@@ -123,7 +130,7 @@ namespace CheckersBrawl.Battle
                 return;
 
             // 出手后选中状态会保留至落定，头顶空间留给离手动画。
-            bool visible = _crew.Selected && _crew.Alive && !_crew.WeaponFired;
+            bool visible = _crew.Alive && ((_crew.Selected && !_crew.WeaponFired) || Time.time < _showUntil);
             if (visible && !_built)
                 Build();
 
@@ -289,6 +296,7 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            if (_crew != null) _crew.HealthChanged -= OnHit;
             if (_root != null)
             {
                 if (Application.isPlaying)

@@ -315,6 +315,9 @@ namespace CheckersBrawl.Battle
             _action = ActionState.Start;
             _inventory = new WeaponInventory(entry.InitialWeapons);
             Drowned = false;
+            WentOutOfBounds = false;
+            _sinkSeconds = 0f;
+            if (bodyCollider != null) bodyCollider.enabled = true;
 
             // 翻滚/演出状态复位（战斗重建时不得残留上一场的滚动角与落水演出）。
             _drownPerforming = false;
@@ -326,7 +329,7 @@ namespace CheckersBrawl.Battle
             _lastImpactDownSpeed = 0f;
             SnapRollUpright();
             if (visualAnimator != null)
-                visualAnimator.ResetMotionState();
+                visualAnimator.ResetForSpawn();
 
             transform.position = entry.WorldPosition;
             _simPosition = PhysicsCenter;
@@ -430,6 +433,10 @@ namespace CheckersBrawl.Battle
             _alive = false;
             _selected = false;
             _hovered = false;
+
+            if (bodyCollider != null) bodyCollider.enabled = false;
+            if (!Drowned) SnapRollUpright();
+            if (visualAnimator != null) visualAnimator.NotifyDeath(Drowned);
 
             Died?.Invoke(this);
             EventBus.Publish(BattleEvents.CrewDied, new CrewDiedPayload(_crewId, teamIndex, crewType));
@@ -691,6 +698,7 @@ namespace CheckersBrawl.Battle
                 if (outOfBounds)
                 {
                     Drowned = true;
+                    WentOutOfBounds = true;
                     _simVelocity = Vector3.zero;
                     Kill();
                     return;
@@ -877,9 +885,17 @@ namespace CheckersBrawl.Battle
                 _drownSpinAxis = Vector3.forward;   // 近垂直入水：兜底绕世界 Z 侧滚，演出保持稳定
         }
 
+        float _sinkSeconds;
         void AdvanceDrownPerformance()
         {
             float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+            _sinkSeconds += dt;
+            if (_sinkSeconds >= CrewExitMotion.WaterSeconds)
+            {
+                _drownPerforming = false;
+                _simVelocity = Vector3.zero;
+                return;
+            }
 
             if (UseDeterministicPhysics)
             {
@@ -923,5 +939,23 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否因落水而死（表现层据此播"下沉"而不是"倒地"）。</summary>
         public bool Drowned { get; private set; }
+        public bool WentOutOfBounds { get; private set; }
+        internal int ArenaId => _battle != null ? _battle.LevelNumber : 0;
+        internal float ExitPlane => _battle != null ? _battle.WaterWorldY : transform.position.y;
+
+        /// <summary>视觉落地前用对局的障碍判定预留倾倒空间，避免把头放进墙里或悬在崖外。</summary>
+        internal bool CanTopple(Vector3 toward)
+        {
+            if (_battle == null) return false;
+            var world = _battle.PhysicsWorld;
+            var feet = transform.position - Vector3.up * CrewMeshLibrary.RootOriginAboveFeet;
+            Vector3 from = feet + Vector3.up * .38f;
+            Vector3 end = from + toward * 1.53f;
+            if (world.SweepStep(from, end, Vector3.one * CrewMeshLibrary.BodyBottomRadius,
+                    _crewId, out _)) return false;
+            return world.Raycast(end, Vector3.down, .5f, out Vector3 hit, out var normal,
+                       out bool water, _crewId) && !water && normal.y > .75f
+                   && Mathf.Abs(hit.y - feet.y) <= CrewExitMotion.FloorMargin;
+        }
     }
 }
