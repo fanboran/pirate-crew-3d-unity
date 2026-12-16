@@ -31,6 +31,27 @@ bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScri
 - 发布自检单独运行：`-batchmode -bootBattle 8 -duelRecord check-ink-<唯一数字> -duelProbe` 并指定本机日志。批处理、专用键前缀、探针开关三者同时成立，才由测试程序代红方发起一次合法行动并让过后续回合。检查实际结算栏、回到主菜单且历史为空、退出码零；这不是玩家试玩，也不证明点击区域没有遮挡。真人启动绝不加探针参数。
 - 菜单实机探针只在同一组自检开关上额外加 `-duelFromMenu`：`-batchmode -bootBattle 7 -duelRecord check-menu-<唯一数字> -duelProbe -duelFromMenu`。关号仅定位实际选关行，启动仍是主菜单；从现役按钮进入、滚动列表并经 UGUI 命中选关，保留原实战探针首发/CPU/结算，然后点击真实按钮回选关与主菜单。以 `[LocalDuelMenu] success=true`、输出目录与退出码零为准；自检每次随机后缀隔离存档，并保留原因日志。
 
+## Windows 冒险流程（只用于内部验收）
+
+普通包不包含测试类。验证暂停、认输和新开局要另起一份专用 EXE，不能给普通包拼接参数冒充。沿用本页首段构建命令，改三项：
+
+* 入口为 `CheckersBrawl.EditorTools.BuildSystem.BuildScript.BuildWindows64AdventureQaFromCommandLineArgs`。
+* 输出为 `temp/internal-qa/<新批次>/win64`，报告为 `temp/internal-qa/<同批次>/build-report.json`。整个批次目录必须尚不存在；保持 Release / Demo / Win64 Mono、全清构建、不压缩。只给本次 BuildPlayer 注入 `PC3D_WIN_ADVENTURE_QA`，不写全局 scripting defines。
+* 验证对象是 `CheckersBrawl-AdventureQA.exe`，不是可交付的 `CheckersBrawl.exe`。测试进程串行、隐藏，在自己的批次里各写独立 `-logFile`，不要占用玩家窗口或真实进度。
+
+```text
+-batchmode -force-d3d11 -screen-width 1280 -screen-height 720 -screen-fullscreen 0
+-duelProbe -duelFromMenu -bootBattle 1 -duelRecord check-adventure-<本次唯一标识>
+-duelAdventureProbe
+```
+
+1. 先**省去最后一项**做负例。要求 `refused_before_save`、退出码 45，不能进入服务装配或菜单。入口和备用启动都要拦住；只检查一条报错不足以证明安全退出。
+2. 再用新键和所有参数做正例。要求 `guard=isolated_before_save` 先于装配；实际从主菜单进冒险，用真射线、库存、对手回合，走 Esc 原消费路径并先取消，再确认放弃；结算返回，再从全新一局进入首战。退出码 0 和 `success=true result=conceded_not_cleared` 是这条受控流程通过，不是自然败退或通关。它不发送操作系统按键，不测物理键盘。
+
+## 极夜转镜取样
+
+普通包的 L6 菜单探针额外传 `-duelOrbitProbe`，有图形设备，1280×720，不能加 `-nographics`。仅从该次 `[LocalDuelOrbit]` 给出的路径读取 `snow-orbit.csv` 和 `snow-orbit-summary.txt`。同位置、同视幅、相近方位比较静止和转动，分开有无小地图。每个有效样本只允许主相机一次开始/结束、一次 PostLine；没有真实渲染、重复或覆盖不足须标无效。CPU 提交用时不等于 GPU 帧时、显示器帧率或真人流畅度。
+
 ## 运行时地形碰撞与正式入口验收
 
 Battle 场景的各关地形由套件真实件上的 `TerrainSurfaceMarker` 声明，播放器进入战场才生成 MeshCollider。不能以编辑器里能站、FBX 入包报告有文件或场景可见代替可站证明。若碰撞引用的是 FBX 子网格，`ModelImporter.isReadable` 必须开启（同一个 FBX 的子网格共享导入设置）；独立碰撞网格也应保留可读 CPU 数据。套件注册表按真实引用固化，Release 预检逐标记阻止缺件、无地形及不可读碰撞源。与判定无关的背景、实验场和摆设不打开全局读写。
