@@ -369,21 +369,59 @@ namespace CheckersBrawl.UI
             operationPanelRoot.transform.localScale = new Vector3(fit, fit, 1f);
         }
 
-        void LayoutField(float width, float height)
+        bool _topMapCollapsed;
+        const float ObjectiveNormalHeight = 22f;
+        const float ObjectiveCompactHeight = 14f;
+
+        void FitTopMap(float width, float height, bool showLegend)
         {
-            if (_mapFrame != null)
+            if (_mapFrame == null) return;
+            if (_nativeMapSize == Vector2.zero) _nativeMapSize = _mapFrame.sizeDelta;
+            var inside = _nativeMapSize - new Vector2(12f, 14f);
+            var rack = PlanRack(width, height, showLegend, false, 0);
+            // 顶部图框和回合条不得占用底部下单热区。空间不够显示有用底图时，
+            // 利用原远景按钮查看战场，顶部仍显示回合、目标和双方棋列。
+            float rackTop = 8f + rack.Height;
+            float available = height + _mapFrame.anchoredPosition.y - rackTop - 4f;
+            float mapHeight = available - ObjectiveNormalHeight - 2f;
+            _topMapCollapsed = mapHeight < 38f;
+            if (_topMapCollapsed)
+                _mapFrame.sizeDelta = Vector2.zero;
+            else
             {
-                if (_nativeMapSize == Vector2.zero) _nativeMapSize = _mapFrame.sizeDelta;
-                var inside = _nativeMapSize - new Vector2(12f, 14f);
-                // 相机贴图和碰撞映射不变。小视口只缩可见窗口，留出实际作战空间。
-                float factor = Mathf.Min(1f, Mathf.Max(48f, height * .24f - 14f) / Mathf.Max(inside.y, 1f));
+                float contentHeight = Mathf.Min(mapHeight - 14f, Mathf.Max(48f, height * .24f - 14f));
+                float factor = Mathf.Min(1f, contentHeight / Mathf.Max(inside.y, 1f));
                 _mapFrame.sizeDelta = new Vector2(Mathf.Round(inside.x * factor * .5f) * 2f + 12f,
                     Mathf.Round(inside.y * factor) + 14f);
             }
+            SetMapPart("Plate", !_topMapCollapsed);
+            SetMapPart("MinimapContent", !_topMapCollapsed);
+            // 独立的徽条随实际小地图收折，不把回合/目标读数一起隐藏。
+            if (badgeRing != null) badgeRing.gameObject.SetActive(!_topMapCollapsed);
+            if (_objectiveCaption != null)
+            {
+                int size = _topMapCollapsed ? UiSkin.Font.Hint : UiSkin.Font.Body;
+                if (_objectiveCaption.fontSize != size)
+                {
+                    _objectiveCaption.font = UiKit.ResolvePixelFont(size, _objectiveCaption.font);
+                    _objectiveCaption.fontSize = size;
+                }
+                LayoutObjectiveRibbon(width);
+            }
+        }
+
+        void SetMapPart(string name, bool visible)
+        {
+            Transform part = _mapFrame.Find(name);
+            if (part != null && part.gameObject.activeSelf != visible) part.gameObject.SetActive(visible);
+        }
+
+        void LayoutField(float width, float height)
+        {
+            bool showHint = _legend != null && width >= 520f && height >= ShortCanvasHeight;
+            FitTopMap(width, height, showHint);
             ArrangeSide(teamBarRed, 0);
             ArrangeSide(teamBarBlue, 1);
-
-            bool showHint = _legend != null && width >= 520f && height >= ShortCanvasHeight;
             if (_legend != null) _legend.gameObject.SetActive(showHint);
             FitOperationWindow(width, showHint);
             float right = showHint ? -174f : -8f;
@@ -401,12 +439,12 @@ namespace CheckersBrawl.UI
             int count = _fieldCount[side];
             if (bar?.segmentRoot == null || count == 0 || bar.segments == null) return;
             RectTransform root = bar.segmentRoot;
-            float mapEdge = _mapFrame == null ? 68 : Mathf.Round(_mapFrame.rect.width * .5f);
+            float mapEdge = _topMapCollapsed ? 4f : _mapFrame == null ? 68f : Mathf.Round(_mapFrame.rect.width * .5f);
             Vector2 field = FieldSize;
             float span = field.x <= 0 ? 960 : field.x;
-            float unit = Mathf.Clamp(Mathf.Floor((span * .5f - mapEdge - 16) / count), 21f, 48f);
-            float h = unit < 35f || field.y < 340 ? 38 : 52;
-            root.anchoredPosition = new Vector2((side == 0 ? -1f : 1f) * (mapEdge - 1), -11f);
+            float unit = Mathf.Clamp(Mathf.Floor((span * .5f - mapEdge - 16) / count), _topMapCollapsed ? 9f : 21f, 48f);
+            float h = _topMapCollapsed ? 13f : unit < 35f || field.y < 340 ? 38f : 52f;
+            root.anchoredPosition = new Vector2((side == 0 ? -1f : 1f) * (mapEdge - 1), _topMapCollapsed ? -21f : -11f);
             root.sizeDelta = new Vector2(unit * count + 8f, h);
             if (_sideStripes[side] == null)
             {
@@ -456,6 +494,15 @@ namespace CheckersBrawl.UI
             }
         }
 
+        int _objectiveRibbonWidth = 78;
+
+        void LayoutObjectiveRibbon(float width)
+        {
+            if (_objectiveRibbon == null) return;
+            _objectiveRibbon.sizeDelta = new Vector2(_topMapCollapsed ? Mathf.Min(_objectiveRibbonWidth, width - 8f)
+                : _objectiveRibbonWidth, _topMapCollapsed ? ObjectiveCompactHeight : ObjectiveNormalHeight);
+        }
+
         void RefreshObjective()
         {
             if (_objectiveCaption == null) return;
@@ -468,7 +515,8 @@ namespace CheckersBrawl.UI
                 status += $"   夺蓝冠 {goal.EnemyCrowns - BattleApi.CrownsLeft}/{goal.EnemyCrowns}";
                 w += 70;
             }
-            _objectiveRibbon.sizeDelta = new Vector2(w, 22);
+            _objectiveRibbonWidth = w;
+            LayoutObjectiveRibbon(FieldSize.x);
             _objectiveCaption.text = status;
         }
     }
