@@ -69,6 +69,11 @@ namespace CheckersBrawl.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/Flywheel.prefab", Origin = "generated",
                 Source = "Assets/Editor/SceneKits/FlywheelBaker.cs" },
 
+            new UpstreamEntry { PathInModels = "SceneKit/PolarOrrery.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/polar/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/PolarOrrery.prefab", Origin = "generated",
+                Source = "Assets/Editor/PolarOrreryBaker.cs" },
+
             new UpstreamEntry { PathInModels = "SceneKit/SandRift.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/sand_rift/assemble.py" },
             new UpstreamEntry { PathInModels = "SceneKit/SandRift.prefab", Origin = "generated",
