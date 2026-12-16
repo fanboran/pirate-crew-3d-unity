@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
@@ -23,6 +24,7 @@ namespace CheckersBrawl.Tests
         int _coinBlasts;
         int _releases;
         Vector3 _foundAim;
+        GameObject _board;
 
         [SetUp]
         public void Before()
@@ -39,6 +41,7 @@ namespace CheckersBrawl.Tests
         public void After()
         {
             if (_input != null) _input.ReviewPointAimWorldTarget = null;
+            if (_board != null) Object.Destroy(_board);
             AimSettings.SetCached(_oldMode);
             BattleApi.ForceResume();
             PendingLevel.ClearPending();
@@ -125,6 +128,67 @@ namespace CheckersBrawl.Tests
             Assert.That(_red.CoinThrowsRemaining, Is.Zero);
             Assert.That(_red.Inventory.CountUses(Coin), Is.EqualTo(8), "不得退回旧组或误扣下一组");
             Assert.That(_releases, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator BlueReplansCoinsAfterOneRealJumpAndCannotOpenSecondPack()
+        {
+            yield return EnterCloudWalk();
+            BattleApi.EndGo();
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "未切到蓝队");
+
+            var world = _battle.PhysicsWorld;
+            float midX = world.WorldWidth * .5f, midZ = world.WorldDepth * .5f;
+            const float floor = 14f;
+            // 夹具只改变阵形和初始库存；预测、发射、碰撞及回合推进仍用正式运行层。
+            _board = new GameObject("Coin AI PhysX board") { layer = BattleLayers.Terrain };
+            _board.transform.position = new Vector3(midX, floor - .5f, midZ);
+            _board.AddComponent<BoxCollider>().size = new Vector3(31f, 1f, 17f);
+            var red = _battle.GetTeam(0);
+            var blue = _battle.GetTeam(1);
+            var shooter = blue.FirstAlive();
+            Place(shooter, midX - 8f, floor, midZ);
+            for (int i = 0; i < red.Characters.Count; i++)
+                Place(red.Characters[i], midX + 1f + (i / 2) * 4.5f, floor, midZ + (i % 2) * 3.5f);
+            for (int i = 1; i < blue.Characters.Count; i++)
+                Place(blue.Characters[i], midX - 10f, floor, midZ - i * 2f);
+            var bag = new WeaponInventory(new[] { new WeaponStack(Coin, 2) });
+            var inventory = typeof(CrewBase).GetField("_inventory", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(inventory, Is.Not.Null);
+            inventory.SetValue(shooter, bag);
+            Physics.SyncTransforms();
+            for (int t = 0; t < 6; t++) yield return new WaitForFixedUpdate();
+
+            Assert.That(_input.SelectUnit(shooter), Is.True);
+            Assert.That(_input.SelectThrowSelf(), Is.True);
+            _input.ReviewPointAimWorldTarget = new Vector3(midX - 6f, floor, midZ);
+            yield return Until(() => _input.AimImpactHit.Kind == BallisticHitKind.Floor, "蓝棋未取得合法跳点");
+            BattleApi.ConfirmOperation();
+            yield return Until(() => BattleApi.Selection.IsSelectedIdle, "真实跳跃未落定");
+            _input.ReviewPointAimWorldTarget = null;
+            Assert.That(shooter.CurrentAction.Thrown, Is.True);
+            Assert.That(BattleAiRules.TryPlanThrow(shooter.transform.position, shooter.CrewId,
+                red.Characters.Select(c => c.transform.position).ToArray(),
+                blue.Characters.Where(c => c != shooter).Select(c => c.transform.position).ToArray(),
+                world, WeaponCatalog.Get(Coin), out _, out _), Is.True, "夹具须有安全真射线");
+
+            int shotsBeforeCoins = _releases;
+            blue.AiControlled = true;
+            yield return Until(() => _releases > shotsBeforeCoins, "AI 未用持有的第一份");
+            Assert.That(blue.SelectedCharacter, Is.SameAs(shooter));
+            Assert.That(bag.CountUses(Coin), Is.EqualTo(8), "第一枚只扣一整份");
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 0 || _battle.IsMatchOver,
+                "AI 没有在有界连续投掷后交还回合", 24f);
+            Assert.That(_releases - shotsBeforeCoins, Is.InRange(2, 8));
+            Assert.That(_coinBlasts, Is.GreaterThanOrEqualTo(2));
+            Assert.That(bag.CountUses(Coin), Is.EqualTo(8), "同回合不可打开第二份");
+        }
+
+        static void Place(CrewBase unit, float x, float floor, float z)
+        {
+            Vector3 pivot = new Vector3(x, floor + unit.WorldHalfExtents.y + .006f, z) - unit.ColliderCenterOffset;
+            if (unit.Body != null) unit.Body.position = pivot;
+            unit.transform.position = pivot;
         }
 
         IEnumerator FindAim(bool water)
