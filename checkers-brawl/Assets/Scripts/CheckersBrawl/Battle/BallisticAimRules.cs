@@ -27,7 +27,8 @@ namespace CheckersBrawl.Battle
         /// <paramref name="gravityY"/> 为负值（与 <see cref="StandardThrowRules.LaunchGravityY"/> 同号）。
         /// </summary>
         public static bool TrySolveVelocity(
-            Vector3 origin, Vector3 target, float speed, float gravityY, out Vector3 velocity)
+            Vector3 origin, Vector3 target, float speed, float gravityY, out Vector3 velocity,
+            bool highArc = false)
         {
             velocity = Vector3.zero;
             speed = Mathf.Max(0.01f, speed);
@@ -51,13 +52,29 @@ namespace CheckersBrawl.Battle
             if (discriminant < 0f)
                 return false;
 
-            float tan = (v2 - Mathf.Sqrt(discriminant)) / (gravity * horizontal);
+            float root = Mathf.Sqrt(discriminant);
+            float tan = (v2 + (highArc ? root : -root)) / (gravity * horizontal);
             float cos = 1f / Mathf.Sqrt(1f + tan * tan);
             float sin = tan * cos;
 
             Vector3 flatDirection = new Vector3(delta.x, 0f, delta.z) / horizontal;
             velocity = flatDirection * (speed * cos) + Vector3.up * (speed * sin);
             return true;
+        }
+
+        /// <summary>AI 与特种投掷可保留候选策略，但出手只能是同一套手动能输入的参数。</summary>
+        public static bool TrySolveWeaponVelocity(
+            Vector3 origin, Vector3 target, float speed, float gravityY, out Vector3 velocity)
+        {
+            for (int arc = 0; arc <= 1; arc++)
+                if (TrySolveVelocity(origin, target, speed, gravityY, out var candidate, highArc: arc != 0)
+                    && StandardThrowRules.TryReadWeaponParams(candidate, out var parameters))
+                {
+                    velocity = StandardThrowRules.LaunchVelocity(parameters);
+                    return true;
+                }
+            velocity = Vector3.zero;
+            return false;
         }
 
         /// <summary>

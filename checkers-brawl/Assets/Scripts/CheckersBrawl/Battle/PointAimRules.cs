@@ -40,7 +40,11 @@ namespace CheckersBrawl.Battle
     public static class PointAimRules
     {
         const float ClearTargetError = .40f;
-        const int AlternativeTicks = 3;
+        // Impact can happen between two 25 Hz steps. Sub-step candidate times allow
+        // clicking actual edge-of-range landings (including a manually released 45°).
+        const int AimSamplesPerStep = 4;
+        const int AlternativeTicks = 3 * AimSamplesPerStep;
+        static float AimTimeStep => LevelGeometry.FrameSeconds / AimSamplesPerStep;
 
         /// <summary>Inverse of the game's gravity-before-movement integration, including a partial final sweep.</summary>
         public static Vector3 VelocityAtTime(Vector3 delta, float gravityY, float seconds)
@@ -109,11 +113,20 @@ namespace CheckersBrawl.Battle
                 // excess from the discrete simulation. No horizontal fallback onto some other angle.
                 Vector3 reachable = BallisticAimRules.ClampToReachable(origin, target + offset, speed, gravity, out _);
                 Vector3 close = reachable;
-                close.x = origin.x;
-                close.z = origin.z;
+                Vector3 heading = reachable - origin;
+                heading.y = 0f;
+                close.x = origin.x + heading.normalized.x * .5f;
+                close.z = origin.z + heading.normalized.z * .5f;
                 if (!GetThrowTimes(close - origin, speed, gravity, out primary, out first, out last))
-                    close.y = origin.y + Mathf.Min(close.y - origin.y, speed * speed / (-2f * gravity) +
-                        gravity * LevelGeometry.FrameSeconds);
+                {
+                    // At an unreachable height or essentially vertical target we cannot
+                    // honestly invent a 90° shot. Show a red out-of-range target and preview
+                    // the conventional legal launch in that bearing.
+                    clamped = true;
+                    float yaw = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg;
+                    close = origin + StandardThrowRules.LaunchDirection(yaw,
+                        StandardThrowRules.DefaultElevationDegrees) * 6f;
+                }
                 float low = 0f, high = 1f;
                 for (int i = 0; i < 12; i++)
                 {
@@ -126,10 +139,13 @@ namespace CheckersBrawl.Battle
                 target = origin + delta - offset;
                 clamped = true;
                 if (!GetThrowTimes(delta, speed, gravity, out primary, out first, out last))
-                    return Vector3.up * speed;
+                {
+                    float yaw = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg;
+                    return StandardThrowRules.LaunchVelocity(StandardThrowRules.Initial(yaw));
+                }
             }
 
-            Vector3 At(int steps) => VelocityAtTime(delta, gravity, steps * LevelGeometry.FrameSeconds);
+            Vector3 At(int steps) => VelocityAtTime(delta, gravity, steps * AimTimeStep);
             Vector3 best = At(primary);
             if (world == null) return best;
             Vector3 surfacePoint = target;
@@ -151,7 +167,7 @@ namespace CheckersBrawl.Battle
             {
                 if (steps == primary) return false;
                 Vector3 candidate = At(steps);
-                if (candidate.sqrMagnitude > speed * speed) return false;
+                if (candidate.sqrMagnitude > speed * speed || !StandardThrowRules.IsLegalWeaponVelocity(candidate)) return false;
                 float error = ThrowError(world, origin, candidate, surfacePoint, half, crew, gravity, n, samples);
                 if (error >= leastError) return false;
                 leastError = error;
@@ -171,15 +187,15 @@ namespace CheckersBrawl.Battle
             int closest = 0;
             first = last = preferred = 0;
             float maxSquared = maxSpeed * maxSpeed;
-            float step = LevelGeometry.FrameSeconds;
+            float step = AimTimeStep;
             float g = -gravity;
-            int span = Mathf.Min(StandardThrowRules.PreviewMaxSteps,
+            int span = Mathf.Min(StandardThrowRules.PreviewMaxSteps * AimSamplesPerStep,
                 Mathf.CeilToInt((maxSpeed + Mathf.Sqrt(maxSquared + 2f * g * Mathf.Max(0f, -delta.y))) / (g * step)) + 1);
             for (int i = 1; i <= span; i++)
             {
                 Vector3 v = VelocityAtTime(delta, gravity, i * step);
                 float power = v.sqrMagnitude;
-                if (power > maxSquared) continue;
+                if (power > maxSquared || !StandardThrowRules.IsLegalWeaponVelocity(v)) continue;
                 if (first == 0) first = i;
                 last = i;
                 if (power < best) { best = power; closest = i; }

@@ -61,6 +61,10 @@ namespace CheckersBrawl.Battle
         /// <summary>仰角上限（度，提案）。</summary>
         public const float ElevationMaxDegrees = 85f;
 
+        /// <summary>下投仍属于合法的武器控制；跳跃不沿用这个下限。</summary>
+        public const float WeaponElevationMinDegrees = -ElevationMaxDegrees;
+        static readonly float WeaponVerticalRatio = Mathf.Sin(ElevationMaxDegrees * Mathf.Deg2Rad);
+
         /// <summary>默认仰角（度，提案）：延续旧口径 atan(0.7) ≈ 35° 的等效仰角。</summary>
         public const float DefaultElevationDegrees = 35f;
 
@@ -103,12 +107,13 @@ namespace CheckersBrawl.Battle
         /// 一帧的参数推进。方向输入取 -1/0/+1（A=-1 逆时针、D=+1 顺时针；W=+1 升仰角；
         /// Space=+1 升力度），dt 为帧时长。方向角不夹取（全周），仰角/力度夹到契约范围。
         /// </summary>
-        public static ThrowParams Advance(ThrowParams p, int yawInput, int elevationInput, int powerInput, float dt)
+        public static ThrowParams Advance(ThrowParams p, int yawInput, int elevationInput, int powerInput, float dt,
+            bool weapon = false)
         {
             p.YawDegrees += yawInput * YawRateDegreesPerSecond * dt;
             p.ElevationDegrees = Mathf.Clamp(
                 p.ElevationDegrees + elevationInput * ElevationRateDegreesPerSecond * dt,
-                ElevationMinDegrees, ElevationMaxDegrees);
+                weapon ? WeaponElevationMinDegrees : ElevationMinDegrees, ElevationMaxDegrees);
             p.Power = Mathf.Clamp(
                 p.Power + powerInput * PowerRatePerSecond * dt,
                 MinPower, MaxPower);
@@ -154,6 +159,26 @@ namespace CheckersBrawl.Battle
         public static Vector3 LaunchVelocity(ThrowParams p)
         {
             return LaunchDirection(p.YawDegrees, p.ElevationDegrees) * LaunchSpeed(p);
+        }
+
+        /// <summary>点瞄与 AI 不能提出手动投掷无法表达的速度。</summary>
+        public static bool IsLegalWeaponVelocity(Vector3 velocity)
+        {
+            float speedSquared = velocity.sqrMagnitude;
+            const float MinSpeed = MinPower * MaxLaunchSpeed;
+            return speedSquared >= MinSpeed * MinSpeed - .0001f &&
+                speedSquared <= MaxLaunchSpeed * MaxLaunchSpeed + .001f &&
+                velocity.y * velocity.y <= speedSquared * WeaponVerticalRatio * WeaponVerticalRatio + .0001f;
+        }
+
+        public static bool TryReadWeaponParams(Vector3 velocity, out ThrowParams parameters)
+        {
+            parameters = default;
+            if (!IsLegalWeaponVelocity(velocity)) return false;
+            parameters = BallisticAimRules.ToThrowParams(velocity);
+            parameters.ElevationDegrees = Mathf.Clamp(parameters.ElevationDegrees,
+                WeaponElevationMinDegrees, ElevationMaxDegrees);
+            return true;
         }
 
         /// <summary>投掷起点世界坐标：单位枢轴 + <see cref="ThrowOriginHeight"/>×UP。</summary>
