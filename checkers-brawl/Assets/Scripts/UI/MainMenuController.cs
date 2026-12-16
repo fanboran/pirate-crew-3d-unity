@@ -22,7 +22,7 @@ namespace CheckersBrawl.UI
     /// 【行为】
     ///   - 进入战斗：发布 EventBus 切场景频道（<see cref="SceneEvents.ChangeScene"/>，载荷为场景名），
     ///     由 SceneLoader 统一处理，以此示范事件驱动架构——UI 不直接持有 SceneLoader 引用。
-    ///   - 战斗入口 → <see cref="SceneNames.LevelSelect"/>（必经选关）；单位管理 → <see cref="SceneNames.CrewManagement"/>。
+    ///   - 战斗入口 → <see cref="SceneNames.LevelSelect"/>（必经选关）；开发版保留单位管理与调试场景入口。
     ///   - 设置（**真接线**）：音量四路实时改 <see cref="AudioService"/>、画质档与全屏立即切
     ///     <see cref="VideoSettingsService"/>；全部改动在关面板时统一落盘（设置槽 9）。
     ///     像素比例（2× / 3× / 4×）走 <see cref="PixelScaleService"/>：改了就立即落盘，
@@ -190,11 +190,13 @@ namespace CheckersBrawl.UI
             _modalStack = UiModalStack.Ensure(transform.parent != null ? transform.parent : transform, _motion);
             UiKeyboardFocus.Ensure(transform.parent != null ? transform.parent : transform, _modalStack);
 
-            // 主菜单窗体可拖动（按住标题带拖——Aseprite 窗口感）。
-            Transform menuWindow = transform.parent != null ? transform.parent.Find("MenuWindow") : null;
-            if (menuWindow is RectTransform menuRect)
+            ApplyStaticTexts();
+
+            if (transform.parent != null && transform.parent.Find("MenuWindow") is RectTransform menuRect)
             {
-                Controls.WindowDragger.Attach(menuRect);
+                Button developmentCrew = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                developmentCrew = crewButton;
                 UiScreenBuilder.DebugEntryResult debug =
                     UiScreenBuilder.BuildDebugEntry(menuRect.parent, menuRect, settingsButton);
                 debugScenesButton = debug.Button;
@@ -202,12 +204,11 @@ namespace CheckersBrawl.UI
                 debugScenesCloseButton = debug.Panel.CloseButton;
                 debugScenesBackButton = debug.Panel.BackButton;
                 debugScenesList = debug.Panel.List;
-
-                // 清单窗是纵排栈（清单窗弹性、返回钮在下），随画布重排——窗根默认关着，落位件挂在它身上。
                 ScreenStackLayout.Ensure((RectTransform)debug.Panel.Root.transform, ScreenStackId.DebugScenes);
+#endif
+                MainMenuLanding.Mount(menuRect, battleButton, settingsButton, quitButton,
+                    debugScenesButton, developmentCrew, versionText, statusText);
             }
-
-            ApplyStaticTexts();
 
             if (battleButton != null)
                 battleButton.onClick.AddListener(OnBattleClicked);
