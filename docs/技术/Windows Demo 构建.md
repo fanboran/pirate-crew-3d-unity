@@ -27,6 +27,7 @@ bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScri
 - 左键选红棋；可先跳再用同一枚棋子的道具，直接用道具则结束该轮行动。P 暂停，Esc 依次取消当前操作、取消选中、请求离场；从命令行直达的关卡没有上一页，离开时回主菜单。
 - 在工程根用 `py -3.12 -X utf8 tools/playtest/summarize_duel.py "<明确指定的单局 battle.tsv 路径>"` 只读汇总。日志秒数是局内时间，不是人在等待的墙钟时间；事件前后相邻不能证明命中归因，缺少二次动作记录也不能推断用户意图。
 - 发布自检单独运行：`-batchmode -bootBattle 8 -duelRecord check-ink-<唯一数字> -duelProbe` 并指定本机日志。批处理、专用键前缀、探针开关三者同时成立，才由测试程序代红方发起一次合法行动并让过后续回合。检查实际结算栏、回到主菜单且历史为空、退出码零；这不是玩家试玩，也不证明点击区域没有遮挡。真人启动绝不加探针参数。
+- 菜单实机探针只在同一组自检开关上额外加 `-duelFromMenu`：`-batchmode -bootBattle 7 -duelRecord check-menu-<唯一数字> -duelProbe -duelFromMenu`。关号仅定位实际选关行，启动仍是主菜单；从现役按钮进入、滚动列表并经 UGUI 命中选关，保留原实战探针首发/CPU/结算，然后点击真实按钮回选关与主菜单。以 `[LocalDuelMenu] success=true`、输出目录与退出码零为准；自检每次随机后缀隔离存档，并保留原因日志。
 
 ## 运行时地形碰撞与正式入口验收
 
@@ -38,4 +39,4 @@ Battle 场景的各关地形由套件真实件上的 `TerrainSurfaceMarker` 声�
 
 1. EditMode `ReleaseTerrainMeshImportTests` 检查正式目录的实际碰撞网格引用，包括初始休眠的交换机活动平台。
 2. PlayMode `ReleaseMapReentryTests` 经主菜单选交换机、换图热座、重回自由战，查真实棋子站面/镜头/局别与旧海岸活物；同时注入缺套件，查错误一次、没有伪胜负、安全回选关、恢复后重进。
-3. Windows Release 同一新构建至少走 L7 的菜单路线和 `-bootBattle 7 -duelProbe`。诊断以真实出生、回合/结算以及没有 `CollisionMeshData ... non-accessible` 为准。探针只代表自动路径，不能顶替手动按键、导航与可读性验收。
+3. Windows Release 同一新构建至少走 L7 的菜单路线和直接开战探针。诊断以真实出生、回合/结算以及没有 `CollisionMeshData ... non-accessible` 为准。探针只代表自动路径，不能顶替手动按键、导航与可读性验收。

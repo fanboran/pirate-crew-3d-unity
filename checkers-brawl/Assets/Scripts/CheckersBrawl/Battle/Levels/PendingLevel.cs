@@ -128,6 +128,7 @@ namespace CheckersBrawl.Battle.Levels
             if (_commandLineScanned)
                 return;
             _commandLineScanned = true;
+            if (LocalDuel.IsMenuProbe) return; // 探针关号只用于找菜单行，和玩家一样由列表按钮真正设关。
 
             string boot = CommandLineOptions.GetValue(ToolFlags.BootBattle);
             if (string.IsNullOrEmpty(boot) || !int.TryParse(boot, out int bootLevel) || bootLevel <= 0)

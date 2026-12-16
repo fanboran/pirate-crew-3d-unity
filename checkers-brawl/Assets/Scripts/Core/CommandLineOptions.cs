@@ -182,6 +182,8 @@ namespace CheckersBrawl.Core
         public const string DuelRecord = "-duelRecord";
         /// <summary>仅供独立无头 Player 自动走一次玩家操作、验证结算。不参与普通试玩。</summary>
         public const string DuelProbe = "-duelProbe";
+        /// <summary>在已锁定的独立探针中改从实际菜单点入和退出。</summary>
+        public const string DuelFromMenu = "-duelFromMenu";
 
         /// <summary>按单人战斗实际红队人数试跑一场肉鸽结算。</summary>
         public const string RoguelikeBattle = "-roguelikeBattle";
