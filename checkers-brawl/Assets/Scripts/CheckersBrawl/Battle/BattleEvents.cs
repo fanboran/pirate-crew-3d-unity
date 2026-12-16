@@ -67,6 +67,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>武器弹体引爆（载荷 <see cref="ProjectileDetonatedPayload"/>，供表现层做爆炸特效）。</summary>
         public static readonly Event<ProjectileDetonatedPayload> ProjectileDetonated = new();
+
+        /// <summary>一瓶染料的实际终止结果，不冒充通用爆炸。</summary>
+        public static readonly Event<DyeBottleImpactPayload> DyeBottleImpact = new();
     }
 
     /// <summary>动作种类（<see cref="BattleEvents.ActionSelected"/> 载荷用，对应 §3.4 三路径）。</summary>
@@ -253,6 +256,27 @@ namespace CheckersBrawl.Battle
             Outcome = outcome;
             Score = score;
             Team1IsAi = team1IsAi;
+        }
+    }
+
+    /// <summary>染色瓶首次且唯一的触物、触地或落空反馈。</summary>
+    public readonly struct DyeBottleImpactPayload
+    {
+        public readonly BallisticHitKind ContactKind;
+        public readonly Vector3 Position;
+        public readonly int CrewId;
+        public readonly int Damage;
+        public readonly Vector3? PaintPoint;
+        public bool PaintLaid => PaintPoint.HasValue;
+
+        public DyeBottleImpactPayload(BallisticHitKind contactKind, Vector3 position, int crewId,
+            int damage, Vector3? paintPoint)
+        {
+            ContactKind = contactKind;
+            Position = position;
+            CrewId = crewId;
+            Damage = damage;
+            PaintPoint = paintPoint;
         }
     }
 

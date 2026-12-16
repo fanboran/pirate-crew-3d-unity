@@ -7,6 +7,7 @@ namespace CheckersBrawl.Battle
     {
         public const float SameShelfHeight = .78f;
         public const float DyeStep = .16f;
+        public const int DyeContactDamage = 7;
         public const float DyeHalfWidth = .34f;
         public const int DyeStepsPerArm = 24;
         const float DyeFloorStep = .22f;

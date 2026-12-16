@@ -226,7 +226,7 @@ namespace CheckersBrawl.Battle
 
                 if (hitNow && (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds))
                 {
-                    Vanish();
+                    VanishFromMiss(hit.Kind, hit.SurfacePoint);
                     return;
                 }
 
@@ -398,7 +398,7 @@ namespace CheckersBrawl.Battle
             // 落水即熄火消失（不引爆）：水面阈值方向无关（3D 空间模型对齐 §4）。
             if (LevelGeometry.IsBelowWater(transform.position.y, _battle.WaterWorldY))
             {
-                Vanish();
+                VanishFromMiss(BallisticHitKind.Water, transform.position);
                 return;
             }
 
@@ -414,7 +414,7 @@ namespace CheckersBrawl.Battle
                             || p.y < LevelGeometry.WaterSurfaceY - OutOfMapMargin;
 
             if (outOfMap)
-                Vanish();
+                VanishFromMiss(BallisticHitKind.OutOfBounds, p);
         }
 
         /// <summary>离开场上（落水/出界）：标记已消费并销毁，避免同帧再走引爆逻辑。</summary>
