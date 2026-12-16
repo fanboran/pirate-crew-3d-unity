@@ -1,0 +1,506 @@
+{
+  "palette": [
+    {
+      "slot": "GP_Iron",
+      "hex": "#37414E"
+    },
+    {
+      "slot": "GP_Ridge",
+      "hex": "#74888E"
+    },
+    {
+      "slot": "GP_Silver",
+      "hex": "#B7CED0"
+    },
+    {
+      "slot": "GP_Ink",
+      "hex": "#232C38"
+    },
+    {
+      "slot": "GP_Ceramic",
+      "hex": "#E7DDB7"
+    },
+    {
+      "slot": "GP_Amber",
+      "hex": "#E4AF59"
+    },
+    {
+      "slot": "GP_Ivory",
+      "hex": "#F7EAC6"
+    },
+    {
+      "slot": "GP_Rubber",
+      "hex": "#3E3C4B"
+    },
+    {
+      "slot": "GP_Brick",
+      "hex": "#C66450"
+    },
+    {
+      "slot": "GP_Moss",
+      "hex": "#8CAE6D"
+    },
+    {
+      "slot": "GP_Jade",
+      "hex": "#278D77"
+    },
+    {
+      "slot": "GP_Mint",
+      "hex": "#83E8C5"
+    },
+    {
+      "slot": "GP_Ocean",
+      "hex": "#276B83"
+    },
+    {
+      "slot": "GP_Cyan",
+      "hex": "#79C9DF"
+    },
+    {
+      "slot": "GP_Aubergine",
+      "hex": "#614E76"
+    },
+    {
+      "slot": "GP_Lilac",
+      "hex": "#B3A1E4"
+    },
+    {
+      "slot": "GP_Sand",
+      "hex": "#B88C6D"
+    },
+    {
+      "slot": "GP_Chalk",
+      "hex": "#DCCA9E"
+    },
+    {
+      "slot": "GP_Wood",
+      "hex": "#926342"
+    },
+    {
+      "slot": "GP_Sienna",
+      "hex": "#665040"
+    },
+    {
+      "slot": "GP_Copper",
+      "hex": "#CF8C67"
+    },
+    {
+      "slot": "GP_Plum",
+      "hex": "#914A64"
+    },
+    {
+      "slot": "GP_Fruit",
+      "hex": "#DC5F78"
+    },
+    {
+      "slot": "GP_Coral",
+      "hex": "#F2A07E"
+    },
+    {
+      "slot": "GP_Peel",
+      "hex": "#F1CC5B"
+    },
+    {
+      "slot": "GP_PeelShade",
+      "hex": "#BE8F47"
+    },
+    {
+      "slot": "GP_Leaf",
+      "hex": "#5A9B74"
+    }
+  ],
+  "items": [
+    {
+      "name": "BarricadeCrate",
+      "label": "战术木箱",
+      "group": "武器",
+      "key": "WeaponId.WoodenCrate;RoguelikeWeaponId.TacticalCrate",
+      "pivot": "ground",
+      "triangles": 14844,
+      "slots": [
+        "GP_Sienna",
+        "GP_Wood",
+        "GP_Sand",
+        "GP_Chalk",
+        "GP_Iron",
+        "GP_Ridge"
+      ]
+    },
+    {
+      "name": "SealedCask",
+      "label": "封印桶",
+      "group": "武器",
+      "key": "WeaponId.GunpowderBarrel;RoguelikeWeaponId.DynamiteBarrel",
+      "pivot": "ground",
+      "triangles": 3092,
+      "slots": [
+        "GP_Iron",
+        "GP_Copper",
+        "GP_Wood",
+        "GP_Ridge",
+        "GP_Silver",
+        "GP_Plum"
+      ]
+    },
+    {
+      "name": "CloudAnchor",
+      "label": "云叉重锚",
+      "group": "武器",
+      "key": "WeaponId.Anchor;RoguelikeWeaponId.HeavyAnchor",
+      "pivot": "center",
+      "triangles": 524,
+      "slots": [
+        "GP_Iron",
+        "GP_Ridge",
+        "GP_Silver",
+        "GP_Jade",
+        "GP_Mint",
+        "GP_Amber",
+        "GP_Ocean"
+      ]
+    },
+    {
+      "name": "CherryCharge",
+      "label": "双枝樱桃弹",
+      "group": "投掷物",
+      "key": "RoguelikeWeaponId.CherryBomb",
+      "pivot": "center",
+      "triangles": 1944,
+      "slots": [
+        "GP_Plum",
+        "GP_Fruit",
+        "GP_Coral",
+        "GP_Ceramic",
+        "GP_Leaf",
+        "GP_Jade",
+        "GP_Mint"
+      ]
+    },
+    {
+      "name": "SpringBanana",
+      "label": "弹跳蕉",
+      "group": "投掷物",
+      "key": "WeaponId.Banana;RoguelikeWeaponId.BananaBouncer",
+      "pivot": "center",
+      "triangles": 3504,
+      "slots": [
+        "GP_Sienna",
+        "GP_Peel",
+        "GP_Leaf",
+        "GP_PeelShade",
+        "GP_Chalk",
+        "GP_Wood"
+      ]
+    },
+    {
+      "name": "LoadStone",
+      "label": "滚石",
+      "group": "投掷物",
+      "key": "WeaponId.Boulder;RoguelikeWeaponId.Boulder",
+      "pivot": "center",
+      "triangles": 336,
+      "slots": [
+        "GP_Sienna",
+        "GP_Sand",
+        "GP_Chalk",
+        "GP_Silver"
+      ]
+    },
+    {
+      "name": "BatteryBoard",
+      "label": "电池板",
+      "group": "投掷物",
+      "key": "RoguelikeWeaponId.BatteryPanel",
+      "pivot": "center",
+      "triangles": 6465,
+      "slots": [
+        "GP_Iron",
+        "GP_Ocean",
+        "GP_Ridge",
+        "GP_Jade",
+        "GP_Silver",
+        "GP_Ink",
+        "GP_Mint",
+        "GP_Ivory"
+      ]
+    },
+    {
+      "name": "VotiveDoll",
+      "label": "木偶",
+      "group": "投掷物",
+      "key": "WeaponId.VoodooDoll;RoguelikeWeaponId.VoodooDoll",
+      "pivot": "center",
+      "triangles": 2792,
+      "slots": [
+        "GP_Wood",
+        "GP_Sand",
+        "GP_Chalk",
+        "GP_Copper",
+        "GP_Sienna",
+        "GP_Ink",
+        "GP_Aubergine",
+        "GP_Ivory"
+      ]
+    },
+    {
+      "name": "AmmoSpares",
+      "label": "三枚补给",
+      "group": "弹药",
+      "key": "reserve-ammo;visual-only",
+      "pivot": "ground",
+      "triangles": 9240,
+      "slots": [
+        "GP_Ink",
+        "GP_Ridge",
+        "GP_Ocean",
+        "GP_Silver",
+        "GP_Jade",
+        "GP_Mint",
+        "GP_Ivory"
+      ]
+    },
+    {
+      "name": "AirdropSupply",
+      "label": "补给箱",
+      "group": "空投",
+      "key": "airdrop-container;proposal",
+      "pivot": "ground",
+      "triangles": 7913,
+      "slots": [
+        "GP_Ink",
+        "GP_Ridge",
+        "GP_Jade",
+        "GP_Mint",
+        "GP_Ivory",
+        "GP_Ocean"
+      ]
+    },
+    {
+      "name": "AirdropReserve",
+      "label": "重装补给箱",
+      "group": "空投",
+      "key": "airdrop-container;proposal",
+      "pivot": "ground",
+      "triangles": 12594,
+      "slots": [
+        "GP_Iron",
+        "GP_Copper",
+        "GP_Sienna",
+        "GP_Amber",
+        "GP_Chalk",
+        "GP_Ink",
+        "GP_Ridge",
+        "GP_Ivory"
+      ]
+    },
+    {
+      "name": "AirdropCare",
+      "label": "急救补给箱",
+      "group": "空投",
+      "key": "airdrop-container;proposal",
+      "pivot": "ground",
+      "triangles": 7918,
+      "slots": [
+        "GP_Ink",
+        "GP_Silver",
+        "GP_Ocean",
+        "GP_Cyan",
+        "GP_Ivory",
+        "GP_Ridge",
+        "GP_Jade"
+      ]
+    },
+    {
+      "name": "CloudCanopy",
+      "label": "浮云伞盖",
+      "group": "空投",
+      "key": "airdrop-canopy;visual-only",
+      "pivot": "ground",
+      "triangles": 1306,
+      "slots": [
+        "GP_Ocean",
+        "GP_Cyan",
+        "GP_Ivory",
+        "GP_Ceramic",
+        "GP_Silver",
+        "GP_Iron",
+        "GP_Ridge"
+      ]
+    },
+    {
+      "name": "CloudBudReady",
+      "label": "浮云陶苞 · 待领取",
+      "group": "空投·待领",
+      "key": "airdrop-draw-ready;proposal",
+      "pivot": "ground",
+      "triangles": 14304,
+      "slots": [
+        "GP_Ocean",
+        "GP_Ceramic",
+        "GP_Ivory",
+        "GP_Amber"
+      ]
+    },
+    {
+      "name": "CloudBudTriggered",
+      "label": "浮云陶苞 · 触发",
+      "group": "空投·触发",
+      "key": "airdrop-draw-pulse;proposal",
+      "pivot": "ground",
+      "triangles": 12732,
+      "slots": [
+        "GP_Ocean",
+        "GP_Ceramic",
+        "GP_Ivory",
+        "GP_Amber"
+      ]
+    },
+    {
+      "name": "DataCapsuleReady",
+      "label": "矩阵折翼 · 待领取",
+      "group": "空投·待领",
+      "key": "airdrop-draw-ready;proposal",
+      "pivot": "ground",
+      "triangles": 16344,
+      "slots": [
+        "GP_Jade",
+        "GP_Iron",
+        "GP_Silver",
+        "GP_Mint",
+        "GP_Ocean"
+      ]
+    },
+    {
+      "name": "DataCapsuleTriggered",
+      "label": "矩阵折翼 · 触发",
+      "group": "空投·触发",
+      "key": "airdrop-draw-pulse;proposal",
+      "pivot": "ground",
+      "triangles": 16344,
+      "slots": [
+        "GP_Jade",
+        "GP_Iron",
+        "GP_Silver",
+        "GP_Mint",
+        "GP_Ocean"
+      ]
+    },
+    {
+      "name": "GlacierClaspReady",
+      "label": "极光冰颌 · 待领取",
+      "group": "空投·待领",
+      "key": "airdrop-draw-ready;proposal",
+      "pivot": "ground",
+      "triangles": 12256,
+      "slots": [
+        "GP_Iron",
+        "GP_Ocean",
+        "GP_Cyan",
+        "GP_Silver",
+        "GP_Ivory",
+        "GP_Amber"
+      ]
+    },
+    {
+      "name": "GlacierClaspTriggered",
+      "label": "极光冰颌 · 触发",
+      "group": "空投·触发",
+      "key": "airdrop-draw-pulse;proposal",
+      "pivot": "ground",
+      "triangles": 12256,
+      "slots": [
+        "GP_Iron",
+        "GP_Ocean",
+        "GP_Cyan",
+        "GP_Silver",
+        "GP_Ivory",
+        "GP_Amber"
+      ]
+    },
+    {
+      "name": "ArmorShell",
+      "label": "铁甲护壳",
+      "group": "构筑",
+      "key": "AttachmentId.ArmorShell",
+      "pivot": "ground",
+      "triangles": 4020,
+      "slots": [
+        "GP_Iron",
+        "GP_Silver",
+        "GP_Rubber",
+        "GP_Ridge",
+        "GP_Copper",
+        "GP_Amber"
+      ]
+    },
+    {
+      "name": "SpringBoots",
+      "label": "弹簧靴",
+      "group": "构筑",
+      "key": "AttachmentId.SpringBoots",
+      "pivot": "ground",
+      "triangles": 10992,
+      "slots": [
+        "GP_Iron",
+        "GP_Ridge",
+        "GP_Silver",
+        "GP_Amber",
+        "GP_Copper",
+        "GP_Ocean",
+        "GP_Jade",
+        "GP_Ink"
+      ]
+    },
+    {
+      "name": "FirstAidKit",
+      "label": "急救备件",
+      "group": "构筑",
+      "key": "AttachmentId.FirstAidKit",
+      "pivot": "ground",
+      "triangles": 2614,
+      "slots": [
+        "GP_Ink",
+        "GP_Jade",
+        "GP_Mint",
+        "GP_Ivory",
+        "GP_Ridge",
+        "GP_Silver"
+      ]
+    },
+    {
+      "name": "ScopeLens",
+      "label": "目镜",
+      "group": "构筑",
+      "key": "AttachmentId.SniperScope",
+      "pivot": "ground",
+      "triangles": 4856,
+      "slots": [
+        "GP_Iron",
+        "GP_Ridge",
+        "GP_Ink",
+        "GP_Aubergine",
+        "GP_Silver",
+        "GP_Ocean",
+        "GP_Cyan",
+        "GP_Lilac"
+      ]
+    },
+    {
+      "name": "EchoToken",
+      "label": "回响晶",
+      "group": "构筑",
+      "key": "BreakFrameId.EchoFuse",
+      "pivot": "ground",
+      "triangles": 456,
+      "slots": [
+        "GP_Ink",
+        "GP_Iron",
+        "GP_Aubergine",
+        "GP_Silver",
+        "GP_Lilac",
+        "GP_Cyan",
+        "GP_Ivory"
+      ]
+    }
+  ]
+}
