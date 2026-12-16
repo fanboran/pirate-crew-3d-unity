@@ -93,6 +93,9 @@ namespace CheckersBrawl.Battle
         public static int CrownsLeft => IsPlayerRunBattle ? _battle.CrownsLeft : 0;
         public static bool HasCrown(BattleUnitView unit) =>
             IsPlayerRunBattle && unit.IsValid && _battle.HasCrown(unit.Source);
+        /// <summary>本次冒险中该棋子的稳定编号。自由战、热座及蓝方均没有这个编号，返回 0。</summary>
+        public static int RunPieceId(BattleUnitView unit) =>
+            IsPlayerRunBattle && unit.IsValid ? _battle.RunPieceIdFor(unit.Source) : 0;
         public static bool LostCrown => IsPlayerRunBattle && _battle.LostCrown;
 
         /// <summary>对局是否已分出胜负（回合管理器与战斗控制器都接上才算）。</summary>

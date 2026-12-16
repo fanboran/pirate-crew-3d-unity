@@ -90,13 +90,19 @@ namespace CheckersBrawl.UI
                 else if (run.IsCurrentBossLevel)
                     stage += "    首领已败";
                 lines.Add(stage);
-                lines.Add($"复活额度  {result.ReviveQuotaAfter}     消耗  {result.ReviveQuotaSpent}");
-                if (RoguelikeRunApi.HasUnsavedUnlocks)
-                    lines.Add("解锁进度未保存，返回选关时重试。");
+                // 急救也包含在 RevivedPieceIds 之内，不把它算成第二次救援。
+                var viaQuota = new List<int>(result.RevivedPieceIds);
+                foreach (int id in result.FirstAidKitUsedPieceIds) viaQuota.Remove(id);
+                string used = viaQuota.Count == 0 ? "" : $" (-{result.ReviveQuotaSpent})   复活 {string.Join("/", viaQuota)} 号";
+                lines.Add($"复活额度 {result.ReviveQuotaAfter}" + used);
+                var roster = new List<string>(2);
                 if (result.FirstAidKitUsedPieceIds.Count > 0)
-                    lines.Add($"急救备件生效  {result.FirstAidKitUsedPieceIds.Count}");
+                    roster.Add($"急救 {string.Join("/", result.FirstAidKitUsedPieceIds)} 号");
                 if (result.PermanentDeathPieceIds.Count > 0)
-                    lines.Add($"永久减员  {result.PermanentDeathPieceIds.Count}");
+                    roster.Add($"永久减员 {string.Join("/", result.PermanentDeathPieceIds)} 号");
+                if (roster.Count > 0) lines.Add(string.Join("   ", roster));
+                if (RoguelikeRunApi.HasUnsavedUnlocks)
+                    lines.Add("解锁未保存，回选关重试。");
                 var label = settlementBackButton != null ? RuntimeUiBuilder.GetButtonLabel(settlementBackButton) : null;
                 if (label != null) label.text = BattleApi.PlayerConcededRun
                     ? UiStrings.RunConcedeReturn : run.RunComplete ? "返回选关" : "领取奖励";

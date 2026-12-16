@@ -134,6 +134,15 @@ namespace CheckersBrawl.Battle
             return art;
         }
 
+        // _runBinding 是入场时冻结的“红方席位 → 永久棋号”。战后阵亡会缩短编队，
+        // 因此不可再用当前 Run.Pieces、交错的 CrewId，或战斗中的顺序反推身份。
+        internal int RunPieceIdFor(CrewBase unit)
+        {
+            if (!IsPlayerRunBattle || unit == null || _runTeam == null) return 0;
+            int slot = _runTeam.IndexOf(unit);
+            return slot >= 0 && slot < _runBinding.Count ? _runBinding[slot] : 0;
+        }
+
         internal void CollectDiceSets(CrewBase unit, List<WeaponInstanceState> sets) =>
             RoguelikeRunApi.CollectDiceSets(_runBinding, IsPlayerRunBattle && unit != null ? _runTeam.IndexOf(unit) : -1, sets);
 

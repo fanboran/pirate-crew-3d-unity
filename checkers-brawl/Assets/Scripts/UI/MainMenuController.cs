@@ -7,6 +7,7 @@ using CheckersBrawl.Core;
 using CheckersBrawl.Audio;
 using CheckersBrawl.Data;
 using CheckersBrawl.Settings;
+using CheckersBrawl.Roguelike;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -336,6 +337,17 @@ namespace CheckersBrawl.UI
         {
             if (quitConfirmPanel != null)
             {
+                // 只在真正打开时读取现况。旧烘焙和运行时菜单都有 Flow/Message；
+                // 不为判断退出提示而用懒加载的 Run 创建一局。
+                var prompt = quitConfirmPanel.GetComponentsInChildren<TMP_Text>(true);
+                foreach (var text in prompt)
+                {
+                    if (text.name != "Message") continue;
+                    text.text = RoguelikeRunApi.HasUnsavedUnlocks ? UiStrings.MainQuitUnsaved
+                        : RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete
+                            ? UiStrings.MainQuitRun : UiStrings.MainQuitConfirm;
+                    break;
+                }
                 if (settingsPanel != null)
                 {
                     if (_modalStack != null)

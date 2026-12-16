@@ -823,11 +823,11 @@ namespace CheckersBrawl.UI
             if (!visible)
                 return;
 
-            // 左下头条：队伍色 + 编队编号（无职业体系）+ 2D 像素棋子动态头像。
+            // 冒险沿用编成页的棋号；只有普通对战、热座和蓝方按队内顺序编号。
             if (unitNameText != null)
             {
-                int indexInTeam = team.IndexOf(selection.Unit);
-                int order = indexInTeam >= 0 ? indexInTeam + 1 : 1;
+                int order = BattleApi.RunPieceId(selection.Unit);
+                if (order == 0) order = team.IndexOf(selection.Unit) + 1;
                 UiTextUtil.SetText(unitNameText,
                     UiTextRules.CrewUnitLabel(selection.Unit.TeamIndex, order));
                 UiTextUtil.SetColor(unitNameText, UiSkin.TeamText(selection.Unit.TeamIndex));

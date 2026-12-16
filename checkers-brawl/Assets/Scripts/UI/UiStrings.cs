@@ -69,6 +69,8 @@ namespace CheckersBrawl.UI
 
         /// <summary>主菜单：退出确认弹窗正文。</summary>
         public const string MainQuitConfirm = "确定要退出游戏吗？";
+        public const string MainQuitRun = "退出将丢失本次闯关进度";
+        public const string MainQuitUnsaved = "进度未保存，仍要退出？";
 
         /// <summary>主菜单：把像素比例调到 3× / 4× 之前的可读性警告弹窗正文（两行）。</summary>
         public const string MainPixelScaleWarning = "像素变粗，可能看不清。\n确定要改吗？";

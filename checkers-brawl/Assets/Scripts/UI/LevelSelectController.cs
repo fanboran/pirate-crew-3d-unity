@@ -576,8 +576,13 @@ namespace CheckersBrawl.UI
                         ? "骰组直接领取，挂件需选择棋子" : "先选战利品，再点选棋子") :
                     run.WorkshopPending ? "本次可选一项整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
             if (fixedArenaHintText != null)
+            {
+                // 只有当额度可能不够时才打断常规整备信息。选择王冠仍沿用上方原提示。
                 fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
-                    : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
+                    : run.ReviveQuota < run.PieceCount && !run.HasPendingLoot && !run.WorkshopPending
+                        ? $"{run.CurrentChapter}-{run.CurrentLevel}    额度 {run.ReviveQuota}   急救优先，再从左到右复活，超额永久减员"
+                        : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
+            }
 
             if (!fresh && run.HasPendingLoot)
             {
