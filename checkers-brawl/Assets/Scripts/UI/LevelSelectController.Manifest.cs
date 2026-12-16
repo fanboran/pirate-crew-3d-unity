@@ -1,6 +1,7 @@
 using CheckersBrawl.Data.Levels;
 using System;
 using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Battle;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI.Skin;
 using TMPro;
@@ -169,6 +170,13 @@ namespace CheckersBrawl.UI
         void StartManifest()
         {
             if (_wall == null) return;
+            if (HotSeatSession.Active)
+            {
+                var maps = BuildLevelList();
+                _homeMap = maps.Count > 0 ? maps[0].LevelNumber : 0;
+                _chapter.text = $"本系列  红 {HotSeatSession.RedWins}  /  蓝 {HotSeatSession.BlueWins}  /  平 {HotSeatSession.Draws}";
+                return;
+            }
             bool active = RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete;
             var run = active ? RoguelikeRunApi.Run : null;
             int chapter = run?.CurrentChapter ?? 1;
@@ -224,7 +232,7 @@ namespace CheckersBrawl.UI
             if (free && parts.Length > 1)
             {
                 text.text = parts[1];
-                var side = UiKit.CreateText("Mode", row, "自由对战", UiSkin.Font.Hint,
+                var side = UiKit.CreateText("Mode", row, HotSeatSession.Active ? "同机双人" : "自由对战", UiSkin.Font.Hint,
                     TextAlignmentOptions.Right, Dim, bodyFont, wrap: false);
                 UiLayout.Ignore(side.gameObject);
                 UiKit.SetAnchored(side.rectTransform, new Vector2(1, .5f), new Vector2(58, 14), new Vector2(-8, 0));
@@ -258,6 +266,13 @@ namespace CheckersBrawl.UI
             if (battle)
             {
                 _name.text = LevelAssetLibrary.TryGetLevel(map, out var field) ? field.displayName : heading;
+                if (HotSeatSession.Active && free)
+                {
+                    _mode.text = "同机双人    /    红蓝轮流";
+                    _chapter.enabled = true;
+                    _tip.text = "双方使用这一场的原有阵容和同一套操作，不消耗闯关进度。";
+                    return;
+                }
                 _mode.text = free ? "自由对战    /    独立对局" : begin ? "闯关    /    三章十二战"
                     : $"闯关    /    {heading}    /    {(parts.Length > 2 ? parts[2] : "挑战")}";
                 var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;

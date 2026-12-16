@@ -440,7 +440,7 @@ namespace CheckersBrawl.Battle
             _plan = _source.Plan;
             _waterWorldY = _source.WaterWorldY;
             _teams[0] = new BattleTeam(1, aiControlled: false);
-            _teams[1] = new BattleTeam(2, aiControlled: team1IsAi);
+            _teams[1] = new BattleTeam(2, aiControlled: team1IsAi && !HotSeatSession.OwnsBattle(_source.LevelNumber));
             return true;
         }
 
