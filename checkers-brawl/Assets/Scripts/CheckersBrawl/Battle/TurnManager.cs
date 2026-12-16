@@ -50,7 +50,7 @@ namespace CheckersBrawl.Battle
         BattleTeam _currentTeam;
         readonly BattleAiTurnPlanner _ai = new BattleAiTurnPlanner();
         readonly List<BattleAiActor> _aiActors = new List<BattleAiActor>(8);
-        readonly List<Vector3> _aiEnemies = new List<Vector3>(8);
+        readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
         bool _aiRepositioned;
 
         /// <summary>当前行动队伍。</summary>
@@ -151,7 +151,7 @@ namespace CheckersBrawl.Battle
                     continue;
                 _aiActors.Add(new BattleAiActor(crew.CrewId, crew.transform.position, crew.PhysicsCenter,
                     crew.WorldHalfExtents, crew.Inventory, crew.IsGrounded && crew.CurrentAction.CanThrow,
-                    crew.CurrentAction.CanShoot));
+                    crew.CurrentAction.CanShoot, battle.HasCrown(crew)));
             }
 
             BattleTeam enemy = battle.GetTeam(1 - _currentTeam.TeamIndex);
@@ -159,17 +159,24 @@ namespace CheckersBrawl.Battle
             for (int i = 0; i < enemy.Characters.Count; i++)
             {
                 CrewBase crew = enemy.Characters[i];
-                if (crew != null && crew.Alive) _aiEnemies.Add(crew.transform.position);
+                if (crew != null && crew.Alive)
+                    _aiEnemies.Add(new BattleAiTarget(crew.transform.position, crew.Health, crew.MaxHealth, battle.HasCrown(crew)));
             }
 
             CrewBase selected = _currentTeam.SelectedCharacter;
             int? locked = selected != null && (_aiRepositioned || !TurnRules.CanSwitchSelection(selected.CurrentAction))
                 ? selected.CrewId : (int?)null;
-            // 未动时可争夺能真实跳到的补给；跳后仍走原锁棋逻辑，只能由同一人继续。
-            BattleAiPlan plan = default;
-            bool chase = !locked.HasValue && !_aiRepositioned && battle.Supplies != null
-                && battle.Supplies.TryJump(_currentTeam, out plan);
-            if (!chase && !_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned, out plan))
+            // 正式目标只来自现场可见的冠；热座两队均由人控制，不进入此 AI 执行点。
+            bool blue = _currentTeam.TeamIndex == CrewCatalog.BlueTeamIndex;
+            var objective = new BattleAiObjective(
+                huntCrown: blue ? battle.Objective.GuardFirst : battle.Objective.EnemyCrowns > 0,
+                protectCrown: blue ? battle.Objective.EnemyCrowns > 0 : battle.Objective.GuardFirst);
+            BattleAiPlan? supply = null;
+            if (!locked.HasValue && !_aiRepositioned && battle.Supplies != null &&
+                battle.Supplies.TryJump(_currentTeam, out var reachable))
+                supply = reachable;
+            if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned,
+                    objective, supply, out var plan))
                 return false;
 
             for (int i = 0; i < members.Count; i++)
