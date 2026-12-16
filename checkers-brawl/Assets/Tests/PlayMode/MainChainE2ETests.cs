@@ -273,6 +273,9 @@ namespace CheckersBrawl.Tests
                     var target = actor.transform.position + Vector3.down;
                     interaction.ReviewPointAimWorldTarget = target;
                     yield return WaitForTrue(() => interaction.AimTarget == target, "跳跃落点未更新");
+                    var predicted = interaction.AimImpactHit;
+                    Assert.AreEqual(BallisticHitKind.Floor, predicted.Kind);
+                    Assert.AreEqual(9 * LevelGeometry.FrameSeconds, interaction.AimFlightSeconds, 0.001f);
                     BattleApi.ConfirmOperation();
                     Assert.IsTrue(actor.IsJumping);
                     Assert.AreEqual(JumpRules.MinDownwardJumpUpVelocity, actor.CurrentVelocity.y, 0.001f);
@@ -295,6 +298,8 @@ namespace CheckersBrawl.Tests
                         yield return null;
                     }
                     Assert.IsTrue(actor.IsGrounded);
+                    Assert.Less(Vector3.Distance(predicted.Point, actor.PhysicsCenter), 0.001f,
+                        "跳跃预览中心与实际落地中心不一致");
                     Assert.IsFalse(actor.IsJumping);
                     Assert.AreEqual(actor.CrewId, BattleApi.Selection.Unit.CrewId);
                     Assert.IsFalse(interaction.SelectUnit(teammate), "起跳后本回合应锁定行动者");

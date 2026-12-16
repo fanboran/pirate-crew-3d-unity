@@ -516,30 +516,13 @@ namespace CheckersBrawl.Battle
                     IgnoreObstacleId = ignoreId,
                     BlastRadiusMeters = CurrentBlastRadiusMeters,
                     Clamped = _aimClamped,
-                    BlockedByObstacle = false,
+                    Jump = !_opIsWeapon,
+                    DesiredTarget = desiredTarget,
                     DrawOriginLeadIn = _opIsWeapon,
                 };
 
-                BallisticHit hit = trajectory.Show(origin, velocity, options, out float flightSeconds);
-                bool obstructed = false;
-                if (desiredTarget.HasValue && hit.Kind != BallisticHitKind.None && hit.Kind != BallisticHitKind.Water)
-                {
-                    float targetHoriz = new Vector2(desiredTarget.Value.x - origin.x, desiredTarget.Value.z - origin.z).magnitude;
-                    float impactHoriz = new Vector2(hit.SurfacePoint.x - origin.x, hit.SurfacePoint.z - origin.z).magnitude;
-                    float deltaToIntended = Vector3.Distance(hit.SurfacePoint, desiredTarget.Value);
-                    if (deltaToIntended > 1.75f && impactHoriz < targetHoriz - 1.25f)
-                        obstructed = true;
-                }
-
-                if (obstructed)
-                {
-                    options.BlockedByObstacle = true;
-                    hit = trajectory.Show(origin, velocity, options, out flightSeconds);
-                }
-
+                BallisticHit hit = trajectory.Show(origin, velocity, options, out _aimFlightSeconds, out _aimObstructed);
                 _aimHit = hit;
-                _aimFlightSeconds = flightSeconds;
-                _aimObstructed = obstructed;
 
                 Vector3 impactRef = hit.Kind != BallisticHitKind.None
                     ? (hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point)

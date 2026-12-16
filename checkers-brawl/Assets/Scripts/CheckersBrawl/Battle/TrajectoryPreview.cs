@@ -8,11 +8,10 @@ using CheckersBrawl.Battle.Terrain;
 namespace CheckersBrawl.Battle
 {
     /// <summary>
-    /// 弹道轨迹预览（MonoBehaviour 薄壳，采样用纯逻辑 <see cref="ThrowTrajectory"/>）。
+    /// 轨迹预览。跳跃由 JumpRules 采样，其余轨迹由 ThrowTrajectory 采样。
     ///
     /// 【预览规格（投掷行为契约 #9）】可判定行为：
-    ///   1. **落点终止**：弧线积分到首次穿地（<see cref="ThrowTrajectory.TryPredictUntilImpact"/>），
-    ///      不按飞行时长截断；
+    ///   1. **落点终止**：跳跃沿碰撞后的路径继续至实际落点、落水或出界；
     ///   2. **不入地**：写入的全部采样点 y ≥ 地面（穿地点按 y 插值收在地面）；
     ///   3. **落点标记恒显**：兜底步数内穿地必显示标记；
     ///   4. **方向可读**：整条弧线连续可见，落点用高对比度准星标出。
@@ -133,6 +132,8 @@ namespace CheckersBrawl.Battle
             public float BlastRadiusMeters;
             public bool Clamped;
             public bool BlockedByObstacle;
+            public bool Jump;
+            public Vector3? DesiredTarget;
             public bool DrawOriginLeadIn;
             public Color? RingColorOverride;
         }
@@ -259,24 +260,29 @@ namespace CheckersBrawl.Battle
         public BallisticHit Show(
             Vector3 originWorld, Vector3 velocity, in PreviewOptions options, out float flightSeconds)
         {
-            flightSeconds = 0f;
-            bool landed = ThrowTrajectory.Simulate(
-                options.PhysicsWorld,
-                originWorld,
-                velocity,
-                options.HalfExtents,
-                options.GravityY,
-                options.StopOnContact,
-                options.Friction,
-                options.Bounce,
-                options.MaxBounces,
-                options.IgnoreObstacleId,
-                _samples,
-                out int count,
-                out BallisticHit hit,
-                out flightSeconds);
+            return Show(originWorld, velocity, options, out flightSeconds, out _);
+        }
 
-            // 兜底步数内不穿地（理论不可达的极端平射）：整条隐藏，不出半截线。
+        public BallisticHit Show(Vector3 originWorld, Vector3 velocity, in PreviewOptions options,
+            out float flightSeconds, out bool obstructed)
+        {
+            int count;
+            BallisticHit hit;
+            bool blocked = false;
+            bool landed = options.Jump
+                ? JumpRules.PredictLanding(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                    options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds, out blocked)
+                : ThrowTrajectory.Simulate(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                    options.GravityY, options.StopOnContact, options.Friction, options.Bounce,
+                    options.MaxBounces, options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds);
+            obstructed = options.BlockedByObstacle || blocked;
+            if (landed && options.DesiredTarget is Vector3 target && hit.Kind != BallisticHitKind.Water)
+            {
+                float intended = new Vector2(target.x - originWorld.x, target.z - originWorld.z).magnitude;
+                float reached = new Vector2(hit.SurfacePoint.x - originWorld.x, hit.SurfacePoint.z - originWorld.z).magnitude;
+                obstructed |= Vector3.Distance(hit.SurfacePoint, target) > 1.75f && reached < intended - 1.25f;
+            }
+
             if (!landed || count < 1)
             {
                 HideVisuals();
@@ -298,6 +304,7 @@ namespace CheckersBrawl.Battle
             }
 
             Vector3 impact = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            bool changedLanding = _sampleCount != count || _lastImpact != impact;
             _sampleCount = count;
             _visible = true;
             _lastImpact = impact;
@@ -305,14 +312,14 @@ namespace CheckersBrawl.Battle
             _lastHit = hit;
             _lastBlastRadius = Mathf.Max(0f, options.BlastRadiusMeters);
             _lastClamped = options.Clamped;
-            _lastBlocked = options.BlockedByObstacle;
+            _lastBlocked = obstructed;
             _lastDrawLeadIn = options.DrawOriginLeadIn;
             _lastRingColorOverride = options.RingColorOverride;
 
             ITerrainCollision terrain = options.PhysicsWorld != null ? options.PhysicsWorld.TerrainCollision : null;
             float unitNow = ScreenArtPixelWorldSize();
 
-            bool dirty = !_hasSignature
+            bool dirty = !_hasSignature || changedLanding
                 || _sigOrigin != originWorld
                 || _sigVelocity != velocity
                 || !ReferenceEquals(_sigTerrain, terrain)

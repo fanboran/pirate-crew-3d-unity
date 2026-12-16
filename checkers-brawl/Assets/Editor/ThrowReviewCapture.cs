@@ -399,10 +399,8 @@ namespace CheckersBrawl.EditorTools
                     Vector3 jumpTarget = groundTarget + Vector3.up * actor.WorldHalfExtents.y;
                     jumpTarget = JumpRules.ClampTarget(origin, jumpTarget, out _);
                     Vector3 vel = JumpRules.LaunchVelocity(origin, jumpTarget);
-                    if (battle.PhysicsWorld != null && ThrowTrajectory.Simulate(
-                        battle.PhysicsWorld, origin, vel, actor.WorldHalfExtents,
-                        StandardThrowRules.LaunchGravityY, true, 0.25f, 0f, 0,
-                        actor.CrewId, simBuf, out _, out BallisticHit hit, out _))
+                    if (JumpRules.PredictLanding(battle.PhysicsWorld, origin, vel, actor.WorldHalfExtents,
+                        actor.CrewId, simBuf, out _, out BallisticHit hit, out _, out bool blocked) && !blocked)
                     {
                         if (hit.Kind == BallisticHitKind.Floor
                             && Vector3.Distance(hit.SurfacePoint, groundTarget) < 1.25f)

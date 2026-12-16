@@ -895,6 +895,8 @@ namespace CheckersBrawl.EditorTools
         // PC3D_CAPTURE_FPS           采样率（默认 12；缩放动画默认 20）
         // PC3D_CAPTURE_ZOOM_ANIM     峰值倍数（只在序列模式有效；前半升、后半降，ease-in-out）
         static CrewBase _jumpUnit;
+        static BattleInteractionController _jumpInteraction;
+        static AimMode _previousJumpMode;
         static bool JumpCapture => SeqFrames > 0 && EnvInt("PC3D_CAPTURE_JUMP", 0) == 1;
         static int SeqFrames => EnvInt("PC3D_CAPTURE_FRAMES", 0);
         static float ZoomAnimPeak => EnvFloat("PC3D_CAPTURE_ZOOM_ANIM", 0f);
@@ -997,8 +999,19 @@ namespace CheckersBrawl.EditorTools
             {
                 if (_seqIndex == 1)
                 {
-                    _jumpUnit.ApplyLaunchVelocity(new Vector3(1.5f, 8f, 0f));
-                    _jumpUnit.MarkThrowSelf();
+                    _previousJumpMode = AimSettings.Mode;
+                    _jumpInteraction = Object.FindFirstObjectByType<BattleInteractionController>();
+                    AimSettings.SetCached(AimMode.Point);
+                    if (!_jumpInteraction.SelectUnit(_jumpUnit) || !_jumpInteraction.SelectThrowSelf())
+                        throw new System.InvalidOperationException("跳跃样例无法进入瞄准状态");
+                    _jumpInteraction.ReviewPointAimWorldTarget = _jumpUnit.transform.position + Vector3.right * 2f;
+                }
+                else if (_seqIndex == Mathf.Clamp(Mathf.RoundToInt(SeqFps * 0.4f), 2, SeqFrames - 1))
+                {
+                    var hit = _jumpInteraction.AimImpactHit;
+                    Debug.Log($"[BattleHudScreenshot] 跳跃预计落点 {hit.Kind} {hit.Point:F4}");
+                    _jumpInteraction.ConfirmOperationFromUi();
+                    _jumpInteraction.ReviewPointAimWorldTarget = null;
                 }
             }
             else if (Time.time < _seqNextTime)
@@ -1418,6 +1431,12 @@ namespace CheckersBrawl.EditorTools
             {
                 _videoEncoder.Dispose();
                 _videoEncoder = null;
+            }
+            if (_jumpInteraction != null)
+            {
+                _jumpInteraction.ReviewPointAimWorldTarget = null;
+                AimSettings.SetCached(_previousJumpMode);
+                _jumpInteraction = null;
             }
             if (VideoMode || JumpCapture)
                 Time.captureFramerate = 0;
