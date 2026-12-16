@@ -41,9 +41,12 @@ namespace CheckersBrawl.Battle
             float maxSpeed,
             float gravityY,
             out Vector3 bestVelocity)
-            => TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions,
-                physicsWorld, blastRadiusWorld, maxSpeed, gravityY, Vector3.one * 0.22f,
-                out bestVelocity, out _);
+        {
+            int remaining = int.MaxValue, steps = int.MaxValue;
+            return TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions,
+                physicsWorld, blastRadiusWorld, maxSpeed, gravityY, Vector3.one * .22f,
+                ref remaining, ref steps, out bestVelocity, out _, out _, out _);
+        }
 
         /// <summary>按实际弹体截面和重力试投，返回最接近敌人的爆点质量（0 为爆炸边缘，1 为正中）。</summary>
         public static bool TryPlanThrow(
@@ -51,21 +54,37 @@ namespace CheckersBrawl.Battle
             IReadOnlyList<Vector3> allyPositions, BattlePhysicsWorld physicsWorld, in WeaponStats stats,
             out Vector3 bestVelocity, out float quality)
         {
+            int remaining = int.MaxValue, steps = int.MaxValue;
+            return TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions, physicsWorld,
+                stats, ref remaining, ref steps, out bestVelocity, out quality, out _, out _);
+        }
+
+        // 试跳后的估值共用整个回合的弹道预算；预算耗尽保留已经证明可射的结果。
+        internal static bool TryPlanThrow(
+            Vector3 shooterPivotPosition, int shooterCrewId, IReadOnlyList<Vector3> enemyPositions,
+            IReadOnlyList<Vector3> allyPositions, BattlePhysicsWorld physicsWorld, in WeaponStats stats,
+            ref int remainingTrajectories, ref int remainingSteps, out Vector3 bestVelocity, out float quality,
+            out Vector3 bestImpact, out int targetIndex)
+        {
             ProjectileProfile profile = ProjectileProfile.FromStats(stats);
             var halfExtents = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
             float gravity = profile.UsesGravity ? StandardThrowRules.LaunchGravityY * profile.GravityScale : 0f;
             return TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions,
-                physicsWorld, BlastRadiusWorld(stats), profile.TwangMax, gravity, halfExtents, out bestVelocity, out quality);
+                physicsWorld, BlastRadiusWorld(stats), profile.TwangMax, gravity, halfExtents,
+                ref remainingTrajectories, ref remainingSteps, out bestVelocity, out quality, out bestImpact, out targetIndex);
         }
 
         static bool TryPlanThrow(
             Vector3 shooterPivotPosition, int shooterCrewId, IReadOnlyList<Vector3> enemyPositions,
             IReadOnlyList<Vector3> allyPositions, BattlePhysicsWorld physicsWorld,
             float blastRadiusWorld, float maxSpeed, float gravityY, Vector3 halfExtents,
-            out Vector3 bestVelocity, out float quality)
+            ref int remainingTrajectories, ref int remainingSteps, out Vector3 bestVelocity, out float quality,
+            out Vector3 bestImpact, out int targetIndex)
         {
             bestVelocity = Vector3.zero;
             quality = 0f;
+            bestImpact = default;
+            targetIndex = -1;
             if (enemyPositions == null || enemyPositions.Count == 0 || physicsWorld == null || blastRadiusWorld <= 0f)
                 return false;
 
@@ -95,9 +114,12 @@ namespace CheckersBrawl.Battle
                             continue;
                     }
 
+                    if (remainingTrajectories <= 0 || remainingSteps <= 0)
+                        return found;
+                    remainingTrajectories--;
                     if (!SimulateImpactPoint(
                         physicsWorld, origin, candidateVel, halfExtents, gravityY, dt, shooterCrewId,
-                        out Vector3 impactPoint))
+                        ref remainingSteps, out Vector3 impactPoint))
                     {
                         continue;
                     }
@@ -122,11 +144,15 @@ namespace CheckersBrawl.Battle
 
                     // 计算离最近敌人的命中距离
                     float minEnemyDist = float.MaxValue;
+                    int hitTarget = -1;
                     for (int k = 0; k < enemyPositions.Count; k++)
                     {
                         float d = Vector3.Distance(impactPoint, enemyPositions[k]);
                         if (d < minEnemyDist)
+                        {
                             minEnemyDist = d;
+                            hitTarget = k;
+                        }
                     }
 
                     if (minEnemyDist > maxHitDist)
@@ -137,6 +163,8 @@ namespace CheckersBrawl.Battle
                     {
                         bestScore = score;
                         bestVelocity = candidateVel;
+                        bestImpact = impactPoint;
+                        targetIndex = hitTarget;
                         quality = 1f - minEnemyDist / blastRadiusWorld;
                         found = true;
                     }
@@ -154,14 +182,16 @@ namespace CheckersBrawl.Battle
             float gravityY,
             float dt,
             int ignoreCrewId,
+            ref int remainingSteps,
             out Vector3 impactPoint)
         {
             Vector3 pos = origin;
             Vector3 vel = velocity;
             impactPoint = origin;
 
-            for (int step = 0; step < MaxSimulateSteps; step++)
+            for (int step = 0; step < MaxSimulateSteps && remainingSteps > 0; step++)
             {
+                remainingSteps--;
                 if (world.SimulateStep(
                     ref pos, ref vel, halfExtents, gravityY, dt,
                     ignoreCrewId, stopOnContact: true, friction: 0.3f, bounce: 0.2f,

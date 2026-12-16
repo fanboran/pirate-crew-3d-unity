@@ -112,6 +112,121 @@ namespace CheckersBrawl.Tests.Battle
                 shooter.CrewId, false, out _));
         }
 
+        [Test]
+        public void AThreatenedLedgeRetreatsSidewaysEvenWhenARealShotExists()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(8, 18.35f);
+            var enemies = new[] { new Vector3(11.2f, 0f, 20f) };
+            // 西侧敌台、东北仅四米宽的原射击台、南侧能挡住西→东击退的深台面。
+            var world = World(new RegionalFloor(
+                Rect.MinMaxRect(9.8f, 18.75f, 12.25f, 21.25f),
+                Rect.MinMaxRect(17.88f, 18f, 19f, 21f),
+                Rect.MinMaxRect(18.2f, 22f, 34f, 32f)));
+            AddEnemyBody(world, enemies[0], 16);
+
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, enemies, world, null, false, out var hold));
+            Assert.AreEqual(BattleAiActionKind.Shoot, hold.Kind, "反例必须先证明原地确实有一发可打");
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, enemies, world, null, true, out var move));
+            Assert.AreEqual(BattleAiActionKind.Jump, move.Kind, $"复算跳 {ai.LastRepositionProbes}，试射 {ai.LastSpeculativeTrajectoryCount}");
+            Assert.That(move.LandingCenter.z, Is.GreaterThan(22.4f), "应撤上南侧深台，而非往悬崖继续推进");
+            Assert.That(Vector3.Distance(move.LandingCenter, enemies[0]),
+                Is.GreaterThan(Vector3.Distance(actor.Center, enemies[0])),
+                "不能把更接近对手当作选择此跳的唯一理由");
+            Assert.IsTrue(JumpRules.PredictLanding(world, actor.Center, move.Velocity, actor.HalfExtents, actor.CrewId,
+                new Vector3[48], out _, out var landed, out _, out var blocked));
+            Assert.IsFalse(blocked);
+            Assert.AreEqual(BallisticHitKind.Floor, landed.Kind);
+
+            var samePawn = new BattleAiActor(actor.CrewId, move.LandingCenter + (actor.Pivot - actor.Center),
+                move.LandingCenter, actor.HalfExtents, actor.Inventory, false, true);
+            Assert.IsTrue(ai.TryPlan(new[] { samePawn, Actor(9, 27f, 25f) }, enemies, world,
+                actor.CrewId, false, out var followUp));
+            Assert.AreEqual(BattleAiActionKind.Shoot, followUp.Kind);
+            Assert.AreEqual(actor.CrewId, followUp.CrewId, "不能把其他棋子的炮算成此跳兑现机会");
+        }
+
+        [Test]
+        public void UsefulOutwardFacingLedgeStaysWhenIncomingBlastPushesOntoLand()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(8, 8.55f);
+            var enemy = new[] { new Vector3(1.7f, 0f, 20f) };
+            var world = World(new BandedFloor(new Vector2(0f, 4f), new Vector2(8.0f, 24f)));
+
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, enemy, world, null, true, out var plan));
+            Assert.AreEqual(BattleAiActionKind.Shoot, plan.Kind);
+            Assert.AreEqual(0, ai.LastSpeculativeTrajectoryCount, "安全有效的炮法不额外搜索撤位");
+        }
+
+        [Test]
+        public void DangerousButTrappedStillFiresInsteadOfBlindJumpOrPass()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(8, 7.2f);
+            var enemy = new[] { new Vector3(20.25f, 0f, 20f) };
+            var world = World(new BandedFloor(new Vector2(6.6f, 8.5f), new Vector2(18.95f, 25f)));
+            AddEnemyBody(world, enemy[0], 16);
+
+            Assert.That(ai.TryPlan(new[] { actor }, enemy, world, null, false, out _), Is.True,
+                "反例必须确实存在不跳的弹道");
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, enemy, world, null, true, out var plan));
+            Assert.AreEqual(BattleAiActionKind.Shoot, plan.Kind, "没能站稳的退路不应吞掉当前可用炮法");
+        }
+
+        [Test]
+        public void MultipleDangerousActors_KeepDeterministicGlobalSpeculationBudget()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actors = new[] { Actor(1, 18.35f, 19.2f), Actor(2, 18.35f, 20.6f),
+                Actor(3, 18.35f, 21.4f), Actor(4, 18.35f, 22.3f) };
+            var enemies = new[] { new Vector3(10.5f, 0f, 19f), new Vector3(11.2f, 0f, 21.5f),
+                new Vector3(12.0f, 0f, 23.5f), new Vector3(12.4f, 0f, 24.6f) };
+            var world = World(new RegionalFloor(
+                Rect.MinMaxRect(8f, 17f, 14f, 27f),
+                Rect.MinMaxRect(15f, 18f, 19f, 24f),
+                Rect.MinMaxRect(18.2f, 25f, 34f, 33f)));
+            Assert.IsTrue(ai.TryPlan(actors, enemies, world, null, true, out var a));
+            Assert.That(ai.LastSpeculativeTrajectoryCount, Is.InRange(1, BattleAiTurnPlanner.SpeculativeTrajectoryLimit));
+            Assert.That(ai.LastRepositionProbes, Is.InRange(1, actors.Length * 8));
+            Assert.That(ai.LastSpeculativePhysicsSteps, Is.InRange(1, BattleAiTurnPlanner.SpeculativeStepLimit));
+            int probes = ai.LastSpeculativeTrajectoryCount;
+            Assert.IsTrue(ai.TryPlan(actors, enemies, world, null, true, out var b));
+            Assert.AreEqual(a.CrewId, b.CrewId);
+            Assert.AreEqual(a.Kind, b.Kind);
+            Assert.AreEqual(a.Velocity, b.Velocity);
+            Assert.AreEqual(probes, ai.LastSpeculativeTrajectoryCount);
+        }
+
+        static void AddEnemyBody(BattlePhysicsWorld world, Vector3 floor, int id)
+        {
+            Vector3 half = new Vector3(.25f, .5f, .25f);
+            Vector3 center = floor + Vector3.up * .5f;
+            world.AddObstacle(new PhysicsObstacle(id, center - half, center + half, true));
+        }
+
+        sealed class RegionalFloor : ITerrainCollision
+        {
+            readonly FlatPlaneTerrain _flat = new FlatPlaneTerrain(0f);
+            readonly Rect[] _regions;
+            public RegionalFloor(params Rect[] regions) => _regions = regions;
+            public float MaxHeight => 0f;
+
+            bool Contains(float x, float z)
+            {
+                foreach (Rect region in _regions)
+                    if (region.Contains(new Vector2(x, z))) return true;
+                return false;
+            }
+
+            public bool SampleTopY(float x, float z, float fromY, out float y)
+                => _flat.SampleTopY(x, z, fromY, out y) && Contains(x, z);
+            public bool Raycast(Vector3 start, Vector3 direction, float distance, out BallisticHit hit)
+                => _flat.Raycast(start, direction, distance, out hit) && Contains(hit.SurfacePoint.x, hit.SurfacePoint.z);
+            public bool BoxCast(Vector3 start, Vector3 end, Vector3 half, out BallisticHit hit)
+                => _flat.BoxCast(start, end, half, out hit) && Contains(hit.SurfacePoint.x, hit.SurfacePoint.z);
+        }
+
         // 只把真实有立足面的 X 带算成沙台；其余地面不存在，物理世界会继续下落到水面。
         sealed class BandedFloor : ITerrainCollision
         {
