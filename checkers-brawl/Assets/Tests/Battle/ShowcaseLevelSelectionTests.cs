@@ -21,8 +21,8 @@ namespace CheckersBrawl.Battle.Tests
         /// <summary>现役关卡号：1 云端漫步。</summary>
         const int CloudWalk = 1;
 
-        /// <summary>当前无对应资产的关卡号——用来证明"不存在的关卡号会被拒绝"。</summary>
-        const int MissingLevel = 9;
+        /// <summary>不在关卡号段的正数哨兵；新关卡不会占用此值。</summary>
+        const int MissingLevel = int.MaxValue;
 
         [SetUp]
         public void SetUp()
