@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2da6b1367ca4e6ca7f13f4d8ca4cf5d, type: 3}
+  m_Name: CherrySplitArt
+  m_EditorClassIdentifier:
+  fruit: {fileID: 2959732910116393295, guid: 325c99b1b9c93ed408b5ec5461e05c6f, type: 3}
+  mint: {fileID: 2100000, guid: adc6f8abe1c365f4db8231282cb5b290, type: 2}
+  darkMint: {fileID: 2100000, guid: 5f03acce0acbf794b92e41da1b45f347, type: 2}

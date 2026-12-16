@@ -62,6 +62,8 @@ namespace CheckersBrawl.Battle
         int _ignoreCrewId = int.MinValue;
         float _friction;
         float _bounce;
+        float _cherryAge;
+        Vector3 _cherryApproach;
         global::CheckersBrawl.Data.WeaponTrigger _effectiveTrigger;
         bool _stopOnContact;
         int _launchFrame;
@@ -143,6 +145,9 @@ namespace CheckersBrawl.Battle
                 ? stats.Trigger
                 : StandardBombRules.Trigger;
             _stopOnContact = (_effectiveTrigger & global::CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
+            _cherryAge = 0f;
+            _cherryApproach = worldVelocity;
+            if (stats.Id == WeaponId.CherryBomb) _stopOnContact = false;
 
             if (body == null)
                 body = GetComponent<Rigidbody>();
@@ -212,6 +217,9 @@ namespace CheckersBrawl.Battle
                     return;
             }
 
+            // 拆分甜果只认真实支撑接触，绝不由通用 OnContact 路由为一个爆点。
+            if (HandleCherryContact(hitNow, hit)) return;
+
             // 邻近引信步进（地雷等带 ProximityFuse 触发的武器，放置态与投掷态均生效）。
             if (ProjectileTriggerRules.HasProximityFuse(_effectiveTrigger))
             {
@@ -244,6 +252,19 @@ namespace CheckersBrawl.Battle
                 Detonate();
                 return;
             }
+        }
+
+        bool HandleCherryContact(bool hitNow, in BallisticHit hit)
+        {
+            if (_stats.Id != WeaponId.CherryBomb) return false;
+            _cherryAge += Time.fixedDeltaTime;
+            _inFlight = true;
+            if (hitNow && hit.Kind == BallisticHitKind.Floor && hit.Normal.y > .47f &&
+                _battle != null && _battle.StartCherrySplit(_owner, hit.SurfacePoint, _cherryApproach))
+                Vanish();
+            else if (_cherryAge >= CherrySplitRules.MotherMaximumFlight)
+                Vanish();
+            return true;
         }
 
         void Update()

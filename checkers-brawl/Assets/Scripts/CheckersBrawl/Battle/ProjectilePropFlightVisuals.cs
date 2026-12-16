@@ -14,7 +14,8 @@ namespace CheckersBrawl.Battle
         float _spinRate;
         bool _alertToken;
 
-        public static bool IsMappedWeapon(WeaponId id) => id == WeaponId.Banana || id == WeaponId.Dynamite;
+        public static bool IsMappedWeapon(WeaponId id) => id == WeaponId.Banana || id == WeaponId.Dynamite
+            || id == WeaponId.CherryBomb;
 
         /// <summary>在标准弹体 Initialize 后调用；没登记或加载失败时保持原表现。</summary>
         public static bool TryReplace(WeaponId id, WeaponProjectile projectile, ProjectileProfile profile, Vector3 launchVelocity)
@@ -27,11 +28,13 @@ namespace CheckersBrawl.Battle
             var art = Resources.Load<ProjectilePropViewArt>(ProjectilePropViewArt.ResourceKey);
             if (art == null) return false;
             bool alert = id == WeaponId.Dynamite;
-            GameObject source = alert ? Resources.Load<GameObject>(ProjectilePropViewArt.AlertTokenKey) : art.Banana;
+            bool cherry = id == WeaponId.CherryBomb;
+            GameObject source = alert ? Resources.Load<GameObject>(ProjectilePropViewArt.AlertTokenKey)
+                : cherry ? Resources.Load<CherrySplitArt>(CherrySplitArt.ResourceKey)?.Fruit : art.Banana;
             if (source == null) return false;
 
             Renderer[] previous = projectile.GetComponentsInChildren<Renderer>(true);
-            var pivot = new GameObject(alert ? "DynamiteAlertWindchime" : "SpringBananaFlight");
+            var pivot = new GameObject(alert ? "DynamiteAlertWindchime" : cherry ? "CherryFruitFlight" : "SpringBananaFlight");
             // 验证失败的模型永不激活：不让误加在资源里的碰撞体或行为有一帧进战斗。
             pivot.SetActive(false);
             pivot.transform.SetParent(projectile.transform, false);

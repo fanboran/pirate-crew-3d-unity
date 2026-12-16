@@ -8,11 +8,11 @@ namespace CheckersBrawl.Battle.Tests
     public sealed class ProjectilePropFlightVisualsTests
     {
         [Test]
-        public void OnlyBananaAndDynamiteUseTheNewVisualBinding()
+        public void OnlyExplicitlyMappedOriginalArtworkReplacesStandardShell()
         {
             Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.Banana), Is.True);
             Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.Dynamite), Is.True);
-            Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.CherryBomb), Is.False);
+            Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.CherryBomb), Is.True);
             Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.Boulder), Is.False);
             Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.Cannonball), Is.False);
             Assert.That(ProjectilePropFlightVisuals.IsMappedWeapon(WeaponId.PiecesOfEight), Is.False);

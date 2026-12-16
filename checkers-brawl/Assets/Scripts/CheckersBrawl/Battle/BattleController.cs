@@ -360,6 +360,7 @@ namespace CheckersBrawl.Battle
         void OnDestroy()
         {
             ClearFieldWeapon();
+            ClearCherrySplits();
             Supplies?.Dispose();
             foreach (var art in _diceArt.Values) art.Release();
             _diceArt.Clear();
@@ -394,6 +395,7 @@ namespace CheckersBrawl.Battle
         {
             if (!_spawned || _matchFinished || BattlePause.IsPaused) return;
             StepFieldWeapon(Time.fixedDeltaTime);
+            StepCherrySplits(Time.fixedDeltaTime);
             Supplies?.Tick(Time.fixedDeltaTime);
         }
 
@@ -610,7 +612,7 @@ namespace CheckersBrawl.Battle
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
-            if (_pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive) return true;
+            if (_pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -1108,7 +1110,7 @@ namespace CheckersBrawl.Battle
         public void CheckMatchOver()
         {
             // 先兑现已触箱的奖励，避免最后一击与短演出同帧导致已领物品消失。
-            if (_matchFinished || Supplies?.Busy == true || IsFieldWeaponActive)
+            if (_matchFinished || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive)
                 return;
 
             bool team0Alive = PlayerStanding;
