@@ -87,6 +87,7 @@ namespace CheckersBrawl.UI
         }
 
         const float RackSlotHeight = 36f;
+        const float RackDiceSlot = 46f;
         const float RackGap = 2f;
         const float RackPagerWidth = 15f;
         readonly System.Collections.Generic.List<RackEntry> _rackItems =
@@ -131,7 +132,7 @@ namespace CheckersBrawl.UI
             const float rowLeft = 5f;
             float rowTop = compact ? 32f : 24f;
             float right = compact ? 5f : 57f;
-            float slot = dice ? 38f : 26f;
+            float slot = dice ? RackDiceSlot : 26f;
             float filled = Mathf.Max(1, entries) * (slot + RackGap) - RackGap;
             // 空库存不把外框拉满，所有道具都拿齐时才用到完整行。
             float width = Mathf.Min(limit, Mathf.Max(compact ? 106f : 149f, rowLeft + filled + right));
@@ -236,6 +237,8 @@ namespace CheckersBrawl.UI
                 entry.Button.gameObject.SetActive(true);
                 if (entry.WeaponIndex >= 0)
                     LayoutRackItem(slot, entry.WeaponIndex, plan.Slot, dice);
+                else
+                    LayoutDieRackItem(slot, entry.Button);
             }
 
             float pagerHeight = Mathf.Min(27f, plan.RowHeight - 4f);
@@ -269,18 +272,18 @@ namespace CheckersBrawl.UI
 
         void LayoutRackItem(RectTransform slot, int index, float width, bool dice)
         {
-            bool shortRow = slot.rect.height < RackSlotHeight;
             Vector2 iconSize = new Vector2(20f, 20f);
             if (slot.Find("WeaponIcon") is RectTransform icon)
             {
-                // 冒险短行留足图源本身的像素：普通 20px，落锚纹理是 24px。
+                // 冒险格内并排，不为 24px 落锚加高底盘，也不裁掉 8px 字档的 12px 行框。
                 if (dice && icon.TryGetComponent<Image>(out var image) && image.sprite != null)
                     iconSize = image.sprite.rect.size;
-                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - iconSize.x) * .5f), dice ? 0f : 2f, iconSize);
+                UiKit.PlaceTopLeft(icon, dice ? 2f : Mathf.Floor((width - iconSize.x) * .5f),
+                    dice ? Mathf.Floor((slot.rect.height - iconSize.y) * .5f) : 2f, iconSize);
             }
             if (weaponAmmoTexts == null || index >= weaponAmmoTexts.Length ||
                 !(weaponAmmoTexts[index] is TextMeshProUGUI ammo)) return;
-            int size = shortRow || ammo.text.Length > 2 ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
+            int size = dice || ammo.text.Length > 2 ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
             if (ammo.fontSize != size)
             {
                 ammo.font = UiKit.ResolvePixelFont(size, ammo.font);
@@ -288,9 +291,14 @@ namespace CheckersBrawl.UI
             }
             ammo.alignment = TextAlignmentOptions.Center;
             ammo.overflowMode = TextOverflowModes.Overflow;
-            float countTop = dice ? Mathf.Max(21f, iconSize.y) : 21f;
-            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, countTop,
-                new Vector2(width - 2f, Mathf.Min(14f, slot.rect.height - countTop)));
+            if (dice)
+            {
+                float countLeft = iconSize.x + 4f;
+                UiKit.PlaceTopLeft(ammo.rectTransform, countLeft, Mathf.Floor((slot.rect.height - 14f) * .5f),
+                    new Vector2(width - countLeft - 2f, 14f));
+            }
+            else
+                UiKit.PlaceTopLeft(ammo.rectTransform, 1f, 21f, new Vector2(width - 2f, 14f));
         }
 
 

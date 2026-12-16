@@ -116,6 +116,8 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int last));
                 Assert.IsTrue(run.TryUnlockBranch(pair, RoguelikeCatalog.LoadedDiceBranch));
                 Assert.IsTrue(run.TryUnlockBranch(pair, RoguelikeCatalog.DoubleRollBranch));
+                // 正常补给接口制造两位数骰量；随后仍经真投掷扣除。
+                Assert.IsTrue(run.TryResupplyTotalAmmo(pair, Faces.Length * 11));
                 Assert.IsTrue(run.TryUnlockBranch(last, RoguelikeCatalog.LoadedDiceBranch));
                 Assert.IsTrue(run.TryUnlockBranch(last, RoguelikeCatalog.DoubleRollBranch));
                 foreach (var kind in Faces.Where(k => k != DieKind.D4))
@@ -161,8 +163,12 @@ namespace CheckersBrawl.Tests
                 var actor = battle.GetTeam(0).FirstAlive();
                 var addStock = typeof(WeaponInventory).GetMethod("AddFiniteSupply", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.NotNull(addStock);
-                addStock.Invoke(actor.Inventory, new object[] { WeaponId.Banana });
-                addStock.Invoke(actor.Inventory, new object[] { WeaponId.Anchor });
+                foreach (var item in new[] { WeaponId.Banana, WeaponId.Anchor })
+                {
+                    for (int i = 0; i < 12 && actor.Inventory.CountUses(item) < 12; i++)
+                        addStock.Invoke(actor.Inventory, new object[] { item });
+                    Assert.That(actor.Inventory.CountUses(item), Is.EqualTo(12), "布景只有真实两位数库存");
+                }
                 Assert.IsTrue(input.SelectUnit(actor));
                 yield return Until(() => Ready(panel), "冒险库存未显示");
                 Assert.That(BattleApi.CurrentDiceSet.InstanceId, Is.EqualTo(pair));
@@ -184,8 +190,7 @@ namespace CheckersBrawl.Tests
                     Assert.That(ammo.text, Is.EqualTo(actor.Inventory.CountUses(weapon).ToString()));
                     MeshFits(ammo);
                     Inside(ammo.rectTransform, (RectTransform)stock.transform);
-                    Assert.That(ammo.rectTransform.anchoredPosition.y,
-                        Is.LessThanOrEqualTo(icon.rectTransform.anchoredPosition.y - pixels), "余量字不压住图案");
+                    SeparateColumn(icon, ammo);
                 }
 
                 // 按真实库存页把七颗逐一找到。每格的实悬停本身也不能拦住同一点击点。
@@ -193,8 +198,17 @@ namespace CheckersBrawl.Tests
                 {
                     Button cell = null;
                     yield return PageTo(panel, "Die_" + kind, b => cell = b);
+                    var face = cell.transform.Find("Label").GetComponent<TMP_Text>();
+                    Assert.That(both.DiceCount(kind), Is.GreaterThanOrEqualTo(10), "布景需覆盖每种两位数余量");
+                    StringAssert.Contains($"\n×{both.DiceCount(kind)}", face.text);
+                    Inside(face.rectTransform, (RectTransform)cell.transform);
+                    MeshFits(face);
                     if (kind is DieKind.D6 or DieKind.D20)
-                        NativeSprite(cell.transform.Find("DieIcon").GetComponent<Image>(), 20, canvas, field);
+                    {
+                        var icon = cell.transform.Find("DieIcon").GetComponent<Image>();
+                        NativeSprite(icon, 20, canvas, field);
+                        SeparateColumn(icon, face);
+                    }
                     yield return Hover(cell, canvas, field,
                         kind == DieKind.Percentile ? "D% · 百分骰" : $"{kind} · 赌徒骰组",
                         kind == DieKind.Percentile ? "含自己与队友" : "伤害上限", "灌铅", "确认扣2颗");
@@ -228,9 +242,9 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(receipt.gameObject.activeInHierarchy);
                 Assert.That(receipt.rect.height, Is.GreaterThan(43f), "短画布的两颗结果应换成两行");
                 CheckReceipt(receipt, field, "本次扣 2 颗");
-                NativeSprite(receipt.Find("SecondDie").GetComponent<Image>(), 20, canvas, field);
-                MeshFits(receipt.Find("Result").GetComponent<TMP_Text>());
-                MeshFits(receipt.Find("SecondResult").GetComponent<TMP_Text>());
+                var secondFace = receipt.Find("SecondDie").GetComponent<Image>();
+                NativeSprite(secondFace, 20, canvas, field);
+                SeparateColumn(secondFace, receipt.Find("SecondResult").GetComponent<TMP_Text>());
 
                 yield return Until(() => !battle.IsMatchOver && battle.CurrentTeam == battle.GetTeam(0)
                     && !battle.IsAnythingActive() && input.State == InteractionState.FreeCamera, "实战未返回红方", 35f);
@@ -319,6 +333,13 @@ namespace CheckersBrawl.Tests
             yield return null;
         }
 
+        static void SeparateColumn(Image icon, TMP_Text label)
+        {
+            Assert.That(label.rectTransform.anchoredPosition.x,
+                Is.GreaterThanOrEqualTo(icon.rectTransform.anchoredPosition.x + icon.rectTransform.rect.width),
+                $"{label.name} 的文字区不能压住 {icon.name} 的图源区域");
+        }
+
         static void NativeSprite(Image image, int pixels, Canvas canvas, RectTransform frame)
         {
             canvas = canvas.rootCanvas;
@@ -349,7 +370,18 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(receipt.GetComponent<CanvasGroup>().blocksRaycasts);
             var label = receipt.Find("DiceCost").GetComponent<TMP_Text>();
             StringAssert.Contains(content, label.text);
+            Inside(label.rectTransform, receipt);
             MeshFits(label);
+            foreach (string name in new[] { "Result", "SecondResult" })
+            {
+                var result = receipt.Find(name).GetComponent<TMP_Text>();
+                if (!result.gameObject.activeSelf) continue;
+                Inside(result.rectTransform, receipt);
+                MeshFits(result);
+                Assert.That(label.rectTransform.anchoredPosition.y,
+                    Is.LessThanOrEqualTo(result.rectTransform.anchoredPosition.y - result.rectTransform.rect.height),
+                    result.name + " 不应压住扣除说明");
+            }
         }
 
         static void MeshFits(TMP_Text label)

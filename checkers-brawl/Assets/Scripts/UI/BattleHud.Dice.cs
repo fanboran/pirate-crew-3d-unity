@@ -184,7 +184,10 @@ namespace CheckersBrawl.UI
             gate = button.gameObject.AddComponent<CanvasGroup>();
             // 和库存翻页同理：留着图元注册。翻页/配对切态的首帧也要能命中，不漏到 Plate。
             button.image.canvasRenderer.cullTransparentMesh = false;
-            UiKit.Stretch(button.Label.rectTransform, 2f);
+            var label = button.Label.rectTransform;
+            UiKit.Stretch(label);
+            label.offsetMin = new Vector2(2f, 1f);
+            label.offsetMax = new Vector2(-2f, -1f);
             return button;
         }
 
@@ -278,6 +281,26 @@ namespace CheckersBrawl.UI
             }
         }
 
+        void LayoutDieRackItem(RectTransform slot, Button button)
+        {
+            float labelLeft = 3f;
+            if (slot.Find("DieIcon") is RectTransform icon && icon.TryGetComponent<Image>(out var image)
+                && image.sprite != null)
+            {
+                Vector2 pixels = image.sprite.rect.size;
+                UiKit.PlaceTopLeft(icon, 2f, Mathf.Floor((slot.rect.height - pixels.y) * .5f), pixels);
+                labelLeft = 4f + pixels.x;
+            }
+
+            // 两行各是原生 8px 字的 12px 行框，不借用图标列的透明边。
+            float labelTop = Mathf.Floor((slot.rect.height - 26f) * .5f);
+            var labelSize = new Vector2(slot.rect.width - labelLeft - 2f, 26f);
+            if (SketchButton.LabelOf(button) is TMPro.TextMeshProUGUI face)
+                UiKit.PlaceTopLeft(face.rectTransform, labelLeft, labelTop, labelSize);
+            if (slot.Find("LabelShadow") is RectTransform shadow)
+                UiKit.PlaceTopLeft(shadow, labelLeft + 1f, labelTop + 1f, labelSize);
+        }
+
         void RefreshDice()
         {
             if (weaponPanelRoot == null || weaponButtons == null || weaponButtons.Length == 0) return;
@@ -306,7 +329,7 @@ namespace CheckersBrawl.UI
                 if (button == null)
                 {
                     button = _diceButtons[i] = SketchButton.Create(weaponPanelRoot.transform, "Die_" + kind,
-                        Vector2.up, Vector2.up, Vector2.zero, new Vector2(38f, 29f),
+                        Vector2.up, Vector2.up, Vector2.zero, new Vector2(RackDiceSlot, 32f),
                         font, DieLabel(kind), UiSkin.Font.Tiny);
                     button.onClick.AddListener(() => BattleApi.SelectDie(kind));
                     BindDiceHover(button, kind == DieKind.Percentile ? "D% · 百分骰" : $"{DieLabel(kind)} · 赌徒骰组",
@@ -315,14 +338,9 @@ namespace CheckersBrawl.UI
                     if (sprite != null)
                     {
                         var icon = UiKit.CreateRect("DieIcon", button.transform);
-                        UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20f, 20f), new Vector2(1f, 0));
                         var image = _diceIcons[i] = icon.gameObject.AddComponent<Image>();
                         image.raycastTarget = false;
                         image.sprite = sprite;
-                        var text = SketchButton.LabelOf(button);
-                        text.rectTransform.offsetMin = new Vector2(19f, 1f);
-                        text.rectTransform.offsetMax = new Vector2(-1f, -1f);
-                        text.enableWordWrapping = false;
                     }
                 }
                 int count = pairing ? BattleApi.PartnerCount(choice, kind) : BattleApi.DiceCount(kind);
@@ -331,13 +349,9 @@ namespace CheckersBrawl.UI
                 bool hasIcon = _diceIcons[i] != null;
                 if (hasIcon) _diceIcons[i].color = count > 0 ? Color.white : new Color(1, 1, 1, 0.33f);
                 var face = SketchButton.LabelOf(button);
-                UiTextUtil.SetText(face, hasIcon ? $"{DieLabel(kind)}\n×{count}" : $"{DieLabel(kind)} ×{count}");
+                UiTextUtil.SetText(face, $"{DieLabel(kind)}\n×{count}");
                 if (count == 0 && button.transform.Find("LabelShadow") is RectTransform shadow)
-                {
-                    shadow.sizeDelta = face.rectTransform.sizeDelta;
-                    shadow.anchoredPosition = face.rectTransform.anchoredPosition + new Vector2(1f, -1f);
                     UiTextUtil.SetText(shadow.GetComponent<TMPro.TextMeshProUGUI>(), face.text);
-                }
             }
         }
     }
