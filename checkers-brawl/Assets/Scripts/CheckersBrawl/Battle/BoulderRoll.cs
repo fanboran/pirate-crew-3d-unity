@@ -5,9 +5,9 @@ using UnityEngine;
 namespace CheckersBrawl.Battle
 {
     /// <summary>同标准初速和真实碰撞几何的碾压体。无引信、半径伤害或爆炸回调。</summary>
-    internal sealed class BoulderRoll
+    public sealed class BoulderRoll
     {
-        internal enum Outcome { Moving, Settled, Lost }
+        public enum Outcome { Moving, Settled, Lost }
         internal const float MaxSeconds = 5.6f;
         const float GroundDrag = 6.3f;
         const float WallRestitution = .26f;
@@ -19,9 +19,9 @@ namespace CheckersBrawl.Battle
         int _quietFloorSteps;
         bool _landed;
 
-        internal BoulderRoll(int ownerId) => _ownerId = ownerId;
+        public BoulderRoll(int ownerId) => _ownerId = ownerId;
 
-        internal Outcome Step(BattlePhysicsWorld world, ref Vector3 position, ref Vector3 velocity,
+        public Outcome Step(BattlePhysicsWorld world, ref Vector3 position, ref Vector3 velocity,
             Vector3 halfExtents, float gravityY, float dt, Action<int, Vector3, float> strike = null)
         {
             if (dt <= 0f) return Outcome.Moving;
