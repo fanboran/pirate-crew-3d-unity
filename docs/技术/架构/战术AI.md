@@ -23,6 +23,13 @@
 - 同样五次补充试炮上限，先留近掩体的短挪，再用两格试更远的两侧，不在同一个缺口反复磨坐标。只有同棋落地仍有正收益、脚下安全才执行；不预付弹药、不送第二跳，没有证据可以按原规则过手。
 - `LocalCoverMoveNeedsAnActualFiringLaneAndLandingSupport` 对照实墙、可站侧台、拆掉承接三种状态。`FieldAiLiveTests.FlywheelRefineryStandoffUsesOneRealSidestepThenFiresFromSamePawn` 和 `FlywheelRefineryR81OffsetStillGetsARealActionInThisTurn` 分别以真实 L9 复原两组站位，从正式换队入口查一次起跳、同棋实投与逐发结论。离线网格只证明规划发现新候选，不以预测代替原生命中，更不以此宣称冒险通关。
 
+### 重复擦伤：保持最后一发，先比较别人的实招
+
+- 原生 R98 飞轮总装厂是 Windows 菜单合成对局：红队首手一炮后过手 20 次。蓝7 对红4 同墙位擦伤十轮（每次 2–4 HP）；到第38回合才换站位，蓝3 第40回合换角后用原有炸药实扣 21 HP。不是整局双方困死，也不是同地图所有实战会如此。
+- 只回看自己的两个连续已完成回合。保底炮须是同一真实弹体的起落记录（Token）、同棋同唯一敌方受伤者、同区爆点、实扣 1–5 HP，且落定时其他棋不移动换层、不变化血量、没有退场；对手回合改变阵形或血量就不能沿用。脚下疑有落差、沿炸点推出可能掉台、贴身补刀或其他武器表现不属于这条。
+- 只有当前本来仍会选这发擦弹时，才允许试另外队员原本不会试的安全站面。走实际跳弧、脚下四角和同棋合法弹道；后手要有显著增伤、可靠收尾或推出潜力，仍要扣真实跳跃/等待/站位成本并胜过原炮。正常撤位优先用原名额；全局 72 条试射/1800 步不变。没有更好的炮位仍照原样出手；不派棋空跳来凑变化。
+- 离线规则对照：`RepeatedLowCannonRequiresTwoRealLinkedResultsAndAnUnchangedBoard`、`AChipOnTheEdgeIsNotSafeToIgnore`、`RepeatedChipLetsAnotherPawnUseARealFiringLaneButDoesNotThrowAwayTheLastShot`。原生候选需用同风格 Windows 菜单探针和至少一条真人动作反例，看实际重复轮次、哪棋跳后出手、实扣/击退/落水和总轮次；不以缩短脚本耗时、预测命中或提高 AI 难度作为通过。
+
 ### 落锚与潮汐
 
 - CPU 先在当前真实棋位调用 `TryPlanFieldWeapon`。它通过与玩家一致的场地几何确认射程、锚点站面和水浪受墙裁切，按当前棋子位置评估命中；不读未来动作，也不假设跳后仍可施放。己方持冠棋位于作用范围时否决，不能用击中多个敌人抵偿。

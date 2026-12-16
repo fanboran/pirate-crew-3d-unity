@@ -35,7 +35,8 @@ namespace CheckersBrawl.Battle
             _token = 0;
             EventBus.Publish(BattleEvents.ThrowResolved, new ThrowFeedbackPayload(
                 token, _sourceId, _sourceTeam, _stats.Id, reason, _directDamage, _pushOnly,
-                _directCount == 1 ? _soleVictim : -1));
+                _directCount == 1 ? _soleVictim : -1,
+                reason == ThrowEndKind.Burst ? transform.position : (UnityEngine.Vector3?)null));
         }
     }
 }

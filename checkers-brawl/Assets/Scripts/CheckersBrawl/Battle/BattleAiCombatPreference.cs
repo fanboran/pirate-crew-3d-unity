@@ -7,15 +7,16 @@ namespace CheckersBrawl.Battle
     public readonly struct BattleAiTarget
     {
         public readonly Vector3 Pivot;
-        public readonly int Health, MaxHealth;
+        public readonly int Health, MaxHealth, CrewId;
         public readonly bool HasCrown;
 
-        public BattleAiTarget(Vector3 pivot, int health, int maxHealth, bool hasCrown)
+        public BattleAiTarget(Vector3 pivot, int health, int maxHealth, bool hasCrown, int crewId = -1)
         {
             Pivot = pivot;
             Health = Mathf.Max(1, health);
             MaxHealth = Mathf.Max(Health, maxHealth);
             HasCrown = hasCrown;
+            CrewId = crewId;
         }
     }
 

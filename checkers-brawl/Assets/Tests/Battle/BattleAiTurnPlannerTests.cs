@@ -279,6 +279,168 @@ namespace CheckersBrawl.Tests.Battle
                 "拆掉侧台后必须仍可过手，不能把没有承接的方向当成战术");
         }
 
+
+        [Test]
+        public void RepeatedLowCannonRequiresTwoRealLinkedResultsAndAnUnchangedBoard()
+        {
+            var world = World(new FlatPlaneTerrain(0f));
+            var history = new BattleAiRepeatPressure();
+            var shooter = Actor(3, 15f);
+            var ally = Actor(5, 20f, 12f);
+            var victim = new Vector3(30f, 0f, 20f);
+            var impact = new Vector3(28f, .3f, 20f);
+            var before = RepeatBoard(shooter, ally, victim, 74);
+            var once = RepeatBoard(shooter, ally, victim, 70);
+            var twice = RepeatBoard(shooter, ally, victim, 67);
+            RecordChip(history, world, before, once, 1, impact, 4);
+            Assert.IsFalse(history.Get(once).HasValue, "一次擦伤不是重复");
+            RecordChip(history, world, once, twice, 2, impact, 3, resolvedToken: 1);
+            Assert.IsFalse(history.Get(twice).HasValue, "不得把旧弹或附近连锁当成当前弹");
+            history.Clear();
+
+            RecordChip(history, world, before, once, 3, impact, 4);
+            RecordChip(history, world, once, twice, 4, impact + Vector3.forward * .02f, 3);
+            Assert.That(history.Get(twice)?.Damage, Is.EqualTo(4));
+            Assert.IsFalse(history.Get(RepeatBoard(shooter, ally, victim + Vector3.forward, 67)).HasValue,
+                "对手选择移动后要从头审局");
+            Assert.IsFalse(history.Get(RepeatBoard(shooter, ally, victim, 66)).HasValue,
+                "另一回合的实际受伤也不是相同局势");
+            history.Complete(twice, world);
+            Assert.IsFalse(history.Get(twice).HasValue, "没开保底炮的己方回合会中断连续记录");
+
+            RecordChip(history, world, before, once, 5, impact, 4);
+            RecordChip(history, world, once, twice, 6, impact + Vector3.forward * 2f, 3);
+            Assert.IsFalse(history.Get(twice).HasValue, "不同爆点不能合并");
+            history.Clear();
+
+            RecordChip(history, world, before, once, 7, impact, 4);
+            RecordChip(history, world, once, RepeatBoard(shooter, ally, victim + Vector3.forward, 67), 8, impact, 3);
+            Assert.IsFalse(history.Get(twice).HasValue, "实际推出一米不是刮痧");
+        }
+
+        [Test]
+        public void AChipOnTheEdgeIsNotSafeToIgnore()
+        {
+            var world = World(new BandedFloor(new Vector2(10f, 30.4f)));
+            var history = new BattleAiRepeatPressure();
+            var shooter = Actor(3, 15f);
+            var ally = Actor(5, 20f, 12f);
+            var victim = new Vector3(30f, 0f, 20f);
+            var impact = new Vector3(28f, .3f, 20f);
+
+            RecordChip(history, world, RepeatBoard(shooter, ally, victim, 74),
+                RepeatBoard(shooter, ally, victim, 70), 1, impact, 4);
+            RecordChip(history, world, RepeatBoard(shooter, ally, victim, 70),
+                RepeatBoard(shooter, ally, victim, 67), 2, impact, 3);
+            Assert.IsFalse(history.Get(RepeatBoard(shooter, ally, victim, 67)).HasValue,
+                "向外推的危险窄台不能按剩余血量判为废炮");
+
+        }
+
+        [Test]
+        public void RepeatedChipLetsAnotherPawnUseARealFiringLaneButDoesNotThrowAwayTheLastShot()
+        {
+            var shooter = Actor(3, 15f, jump: false);
+            var ally = Actor(5, 32f, 8f);
+            var victim = new Vector3(30f, 0f, 20f);
+            var enemy = new[] { new BattleAiTarget(victim, 67, 100, false, 23) };
+
+            BattlePhysicsWorld Board(bool access)
+            {
+                var world = World(new FlatPlaneTerrain(0f));
+                AddEnemyBody(world, victim, 23);
+                world.AddObstacle(new PhysicsObstacle(-1, new Vector3(28.6f, -1f, 19f),
+                    new Vector3(28.8f, 10f, 21f), false));
+                world.AddObstacle(access
+                    ? new PhysicsObstacle(-2, new Vector3(30.45f, -1f, 15.2f), new Vector3(31.15f, 13f, 15.8f), false)
+                    : new PhysicsObstacle(-2, new Vector3(0f, -1f, 10.2f), new Vector3(84f, 13f, 10.8f), false));
+                return world;
+            }
+
+            var ai = new BattleAiTurnPlanner();
+            var w = Board(true);
+            var impact = PredictCannonImpact(w, shooter, ally, victim);
+            var history = new BattleAiRepeatPressure();
+            var board = RepeatBoard(shooter, ally, victim, 67);
+            RecordChip(history, w, RepeatBoard(shooter, ally, victim, 74), RepeatBoard(shooter, ally, victim, 70), 1, impact, 4);
+            RecordChip(history, w, RepeatBoard(shooter, ally, victim, 70), board, 2, impact, 3);
+            var repeat = history.Get(board);
+            Assert.IsTrue(repeat.HasValue);
+
+            Assert.IsTrue(ai.TryPlan(new[] { shooter, ally }, enemy, w, null, true, default, null, out var original));
+            Assert.AreEqual(BattleAiActionKind.Shoot, original.Kind);
+            Assert.AreEqual(shooter.CrewId, original.CrewId);
+            Assert.AreEqual(0, ai.LastRepositionProbes);
+
+            Assert.IsTrue(ai.TryPlan(new[] { shooter, ally }, enemy, w, null, true, default, null, null,
+                out var move, repeat));
+            Assert.AreEqual(BattleAiActionKind.Jump, move.Kind);
+            Assert.AreEqual(ally.CrewId, move.CrewId);
+            Assert.That(ai.LastSpeculativeTrajectoryCount, Is.InRange(1, BattleAiTurnPlanner.SpeculativeTrajectoryLimit));
+            Assert.That(ai.LastSpeculativePhysicsSteps, Is.InRange(1, BattleAiTurnPlanner.SpeculativeStepLimit));
+            Assert.IsTrue(JumpRules.PredictLanding(w, ally.Center, move.Velocity, ally.HalfExtents, ally.CrewId,
+                new Vector3[48], out _, out var landing, out _, out bool blocked));
+            Assert.IsFalse(blocked);
+            Assert.AreEqual(BallisticHitKind.Floor, landing.Kind);
+            var arrived = new BattleAiActor(ally.CrewId, move.LandingCenter + (ally.Pivot - ally.Center),
+                move.LandingCenter, ally.HalfExtents, ally.Inventory, false, true);
+            Assert.IsTrue(ai.TryPlan(new[] { shooter, arrived }, enemy, w, ally.CrewId, false, default, null,
+                null, out var followUp, repeat));
+            Assert.AreEqual(BattleAiActionKind.Shoot, followUp.Kind);
+            Assert.AreEqual(ally.CrewId, followUp.CrewId, "不把另一棋的炮算成这次跳的收益");
+
+            Assert.IsTrue(ai.TryPlan(new[] { shooter, ally }, enemy, Board(false), null, true, default, null, null,
+                out var held, repeat));
+            Assert.AreEqual(BattleAiActionKind.Shoot, held.Kind);
+            Assert.AreEqual(shooter.CrewId, held.CrewId);
+            Assert.Greater(ai.LastRepositionProbes, 0);
+            Assert.AreEqual(original.Velocity, held.Velocity, "尝试合法跳位但找不到出手角时，绝不能弃掉现有炮");
+
+            // 完全同一角、同一爆点和另一棋真实可跳可打，只把那枚目标降到小伤也能迅速收尾的血量。
+            history.Clear();
+            RecordChip(history, w, RepeatBoard(shooter, ally, victim, 12), RepeatBoard(shooter, ally, victim, 8), 3, impact, 4);
+            RecordChip(history, w, RepeatBoard(shooter, ally, victim, 8), RepeatBoard(shooter, ally, victim, 5), 4, impact, 3);
+            var finishing = history.Get(RepeatBoard(shooter, ally, victim, 5));
+            Assert.IsTrue(finishing.HasValue);
+            Assert.IsTrue(ai.TryPlan(new[] { shooter, ally }, new[] { new BattleAiTarget(victim, 5, 100, false, 23) },
+                w, null, true, default, null, null, out var finishPlan, finishing));
+            Assert.AreEqual(BattleAiActionKind.Shoot, finishPlan.Kind);
+            Assert.AreEqual(shooter.CrewId, finishPlan.CrewId);
+            Assert.AreEqual(0, ai.LastRepositionProbes, "同一擦弹现在足以近手收尾，不启动查重");
+        }
+
+        static Vector3 PredictCannonImpact(BattlePhysicsWorld world, BattleAiActor shooter, BattleAiActor ally,
+            Vector3 victim)
+        {
+            // 和相邻 RecordExecutedDetour 用例一样，通过测试访问内部诊断，不扩大正式运行 API。
+            MethodInfo evaluate = null;
+            foreach (var method in typeof(BattleAiRules).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
+                if (method.Name == "TryPlanThrow" && method.GetParameters().Length == 13)
+                    evaluate = method;
+            Assert.NotNull(evaluate);
+            object[] args = { shooter.Pivot, shooter.CrewId, new[] { victim }, new[] { ally.Pivot }, world,
+                WeaponCatalog.Get(WeaponId.Cannonball), null, 100, 3000, null, 0f, null, -1 };
+            Assert.That(evaluate.Invoke(null, args), Is.True, "必须先有可实算的原地擦炮");
+            Assert.That((float)args[10], Is.InRange(.02f, .12f), "基准挡墙只许擦伤，不能以好炮冒充拖延");
+            return (Vector3)args[11];
+        }
+
+        static BattleAiRepeatPressure.Pawn[] RepeatBoard(BattleAiActor shooter, BattleAiActor ally, Vector3 victim, int hp)
+            => new[] { new BattleAiRepeatPressure.Pawn(shooter.CrewId, 1, 100, shooter.Pivot),
+                new BattleAiRepeatPressure.Pawn(ally.CrewId, 1, 100, ally.Pivot),
+                new BattleAiRepeatPressure.Pawn(23, 0, hp, victim) };
+
+        static void RecordChip(BattleAiRepeatPressure history, BattlePhysicsWorld world,
+            BattleAiRepeatPressure.Pawn[] before, BattleAiRepeatPressure.Pawn[] after, int token,
+            Vector3 impact, int damage, int? resolvedToken = null)
+        {
+            history.Begin(before[0].Id, 1, before);
+            history.Started(new ThrowFeedbackPayload(token, before[0].Id, 1, WeaponId.Cannonball));
+            history.Resolved(new ThrowFeedbackPayload(resolvedToken ?? token, before[0].Id, 1, WeaponId.Cannonball,
+                ThrowEndKind.Burst, damage, 0, before[2].Id, impact));
+            history.Complete(after, world);
+        }
+
         static BattlePhysicsWorld RelayWorld(bool links)
         {
             var start = Rect.MinMaxRect(3f, 17.8f, 8f, 22f);

@@ -53,6 +53,9 @@ namespace CheckersBrawl.Battle
         readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
         readonly List<BattleAiFieldOption> _aiFields = new List<BattleAiFieldOption>(8);
         bool _aiRepositioned;
+        readonly BattleAiRepeatPressure[] _aiRepeat =
+            { new BattleAiRepeatPressure(), new BattleAiRepeatPressure() };
+        readonly List<BattleAiRepeatPressure.Pawn> _aiBoard = new List<BattleAiRepeatPressure.Pawn>(8);
         // Hold an already validated move briefly so the camera can establish the actual actor.
         // This is not a new opportunity to plan, change inventory, or consume an action.
         const int PrepareSteps = 10;
@@ -93,6 +96,40 @@ namespace CheckersBrawl.Battle
                 return;
             _inactivityFrames = 0;
             EndTeamTurn();
+        }
+
+        void OnEnable()
+        {
+            EventBus.Subscribe(BattleEvents.ThrowBegan, OnThrowBegan);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, OnThrowResolved);
+        }
+
+        void OnDisable()
+        {
+            EventBus.Unsubscribe(BattleEvents.ThrowBegan, OnThrowBegan);
+            EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnThrowResolved);
+            foreach (var history in _aiRepeat) history.Clear();
+        }
+
+        void OnThrowBegan(ThrowFeedbackPayload shot)
+        {
+            if (_currentTeam?.AiControlled == true && _currentTeam.TeamIndex == shot.TeamIndex)
+                _aiRepeat[shot.TeamIndex].Started(shot);
+        }
+
+        void OnThrowResolved(ThrowFeedbackPayload shot)
+        {
+            if (_currentTeam?.AiControlled == true && _currentTeam.TeamIndex == shot.TeamIndex)
+                _aiRepeat[shot.TeamIndex].Resolved(shot);
+        }
+
+        void ReadAiBoard()
+        {
+            _aiBoard.Clear();
+            foreach (var pawn in battle.AllCrews)
+                if (pawn != null && pawn.Alive)
+                    _aiBoard.Add(new BattleAiRepeatPressure.Pawn(
+                        pawn.CrewId, pawn.TeamIndex, pawn.Health, pawn.transform.position));
         }
 
         void FixedUpdate()
@@ -196,7 +233,8 @@ namespace CheckersBrawl.Battle
             {
                 CrewBase crew = enemy.Characters[i];
                 if (crew != null && crew.Alive)
-                    _aiEnemies.Add(new BattleAiTarget(crew.transform.position, crew.Health, crew.MaxHealth, battle.HasCrown(crew)));
+                    _aiEnemies.Add(new BattleAiTarget(crew.transform.position, crew.Health, crew.MaxHealth,
+                        battle.HasCrown(crew), crew.CrewId));
             }
 
             CrewBase selected = _currentTeam.SelectedCharacter;
@@ -225,8 +263,14 @@ namespace CheckersBrawl.Battle
                         _aiFields.Add(new BattleAiFieldOption(crew.CrewId, WeaponId.Seagull, flight, gullScore));
                 }
             }
+            BattleAiRepeatPressure.Evidence? repeat = null;
+            if (!locked.HasValue && !_aiRepositioned)
+            {
+                ReadAiBoard();
+                repeat = _aiRepeat[_currentTeam.TeamIndex].Get(_aiBoard);
+            }
             if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned,
-                    objective, supply, _aiFields, out var plan))
+                    objective, supply, _aiFields, out var plan, repeat))
                 return false;
 
             for (int i = 0; i < members.Count; i++)
@@ -270,9 +314,17 @@ namespace CheckersBrawl.Battle
                 {
                     if (!battle.TryThrowCoin(crew, origin, plan.Velocity)) return false;
                 }
-                else if (!crew.MarkUseWeapon(out WeaponId used) ||
-                    battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
-                    return false;
+                else
+                {
+                    if (!crew.MarkUseWeapon(out WeaponId used)) return false;
+                    if (used == WeaponId.Cannonball)
+                    {
+                        ReadAiBoard();
+                        _aiRepeat[crew.TeamIndex].Begin(crew.CrewId, crew.TeamIndex, _aiBoard);
+                    }
+                    if (battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
+                        return false;
+                }
                 action = BattleActionKind.UseWeapon;
             }
 
@@ -334,6 +386,11 @@ namespace CheckersBrawl.Battle
 
             _preparing = null;
             int endedNumber = _currentTeam.Number;
+            if (_currentTeam.AiControlled && battle != null)
+            {
+                ReadAiBoard();
+                _aiRepeat[_currentTeam.TeamIndex].Complete(_aiBoard, battle.PhysicsWorld);
+            }
             _currentTeam.FinishTurn();
 
             TurnEnded?.Invoke(endedNumber);

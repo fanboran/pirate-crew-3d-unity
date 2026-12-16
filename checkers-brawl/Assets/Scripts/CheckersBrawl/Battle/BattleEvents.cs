@@ -330,9 +330,11 @@ namespace CheckersBrawl.Battle
         public readonly int Token, CrewId, TeamIndex, Damage, PushOnlyCount, VictimId;
         public readonly WeaponId Weapon;
         public readonly ThrowEndKind End;
+        public readonly Vector3? Impact;
 
         public ThrowFeedbackPayload(int token, int crewId, int teamIndex, WeaponId weapon,
-            ThrowEndKind end = ThrowEndKind.InFlight, int damage = 0, int pushOnlyCount = 0, int victimId = -1)
+            ThrowEndKind end = ThrowEndKind.InFlight, int damage = 0, int pushOnlyCount = 0, int victimId = -1,
+            Vector3? impact = null)
         {
             Token = token;
             CrewId = crewId;
@@ -342,6 +344,7 @@ namespace CheckersBrawl.Battle
             Damage = damage;
             PushOnlyCount = pushOnlyCount;
             VictimId = victimId;
+            Impact = impact;
         }
     }
 

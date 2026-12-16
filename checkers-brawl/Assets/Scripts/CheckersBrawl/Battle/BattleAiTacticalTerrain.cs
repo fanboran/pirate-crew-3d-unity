@@ -84,6 +84,23 @@ namespace CheckersBrawl.Battle
                 estimatedHalf, enemyPivot - impact, Mathf.Lerp(.46f, 1f, blastQuality), cover: true);
         }
 
+        // 爆炸伤害很小也会给一段冲量；不能拿伤害或普通环出估值的下限把靠岸的机会筛掉。
+        internal static bool ChipCouldChangeFooting(BattlePhysicsWorld world, Vector3 pivot, Vector3 impact)
+        {
+            if (world?.TerrainCollision == null) return true;
+            Vector3 half = new Vector3(.28f, .5f, .28f);
+            Vector3 center = pivot + Vector3.up * half.y, push = pivot - impact;
+            if (HorizontalDistanceSquared(pivot, impact) < .04f)
+            {
+                // 近垂直爆点没有可靠的水平推向，保守回查四周，别把窄柱上的小伤当作稳定局面。
+                return GroundLoss(world, pivot + Vector3.right * .7f, pivot.y) > .04f ||
+                    GroundLoss(world, pivot - Vector3.right * .7f, pivot.y) > .04f ||
+                    GroundLoss(world, pivot + Vector3.forward * .7f, pivot.y) > .04f ||
+                    GroundLoss(world, pivot - Vector3.forward * .7f, pivot.y) > .04f;
+            }
+            return PushRouteRisk(world, center, half, push, travelScale: .66f, cover: true) > .04f;
+        }
+
         static float PushRouteRisk(BattlePhysicsWorld world, Vector3 center, Vector3 half,
             Vector3 heading, float travelScale, bool cover)
         {
