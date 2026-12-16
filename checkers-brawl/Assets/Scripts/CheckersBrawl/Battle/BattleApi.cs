@@ -87,6 +87,8 @@ namespace CheckersBrawl.Battle
         public static bool MayDropGullCargo => IsBound && _battle.CanReleaseGullCargo
             && _battle.CurrentTeam?.AiControlled == false;
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;
+        public static bool PlayerConcededRun => IsPlayerRunBattle && _battle.PlayerConcededRun;
+        public static bool TryConcedePlayerRun() => IsPlayerRunBattle && _battle.TryConcedePlayerRun();
         public static RunObjective Objective => IsPlayerRunBattle ? _battle.Objective : default;
         public static int CrownsLeft => IsPlayerRunBattle ? _battle.CrownsLeft : 0;
         public static bool HasCrown(BattleUnitView unit) =>

@@ -525,10 +525,17 @@ namespace CheckersBrawl.UI
         }
 
         /// <summary>关闭返回确认弹窗（Esc 矩阵 C1 经 BattleUiBridge 的动作口）。</summary>
+        bool _pauseFromLeaveConfirm;
+        float _scaleBeforeLeaveConfirm;
+
         public void CloseConfirmDialog()
         {
             BattleUiBridge.ConfirmDialogOpen = false;
             CloseModal(confirmDialogRoot);
+            if (!_pauseFromLeaveConfirm) return;
+            _pauseFromLeaveConfirm = false;
+            BattleApi.Resume();
+            Time.timeScale = _scaleBeforeLeaveConfirm;
         }
 
         /// <summary>再来一局：重载 Battle 场景（同名目标自动不压栈，栈顶返回点天然保住）。
@@ -579,22 +586,48 @@ namespace CheckersBrawl.UI
         /// </summary>
         void ShowBackConfirm()
         {
+            if (BattleUiBridge.ConfirmDialogOpen) return;
+            bool run = BattleApi.IsPlayerRunBattle && !BattleApi.IsMatchDecided;
             if (confirmDialogRoot == null)
             {
-                OnBackClicked();
+                // A missing dialog cannot stand in for explicit adventure surrender.
+                if (!run) OnBackClicked();
                 return;
             }
 
+            if (run && !BattleApi.IsPaused)
+            {
+                _pauseFromLeaveConfirm = true;
+                _scaleBeforeLeaveConfirm = Time.timeScale;
+                BattleApi.Pause();
+            }
             if (confirmMessage != null)
-                UiTextUtil.SetText(confirmMessage, UiStrings.BackConfirm);
+                UiTextUtil.SetText(confirmMessage, run ? UiStrings.RunConcedeConfirm : UiStrings.BackConfirm);
+            var confirmLabel = confirmOkButton != null ? RuntimeUiBuilder.GetButtonLabel(confirmOkButton) : null;
+            if (confirmLabel != null) confirmLabel.text = run ? UiStrings.RunConcedeAction : UiStrings.Confirm;
             BattleUiBridge.ConfirmDialogOpen = true;
             OpenModal(confirmDialogRoot, confirmCard);
         }
 
         void ConfirmLeaveBattle()
         {
-            BattleUiBridge.ConfirmDialogOpen = false;
-            CloseModal(confirmDialogRoot);
+            if (!BattleUiBridge.ConfirmDialogOpen) return;
+            if (BattleApi.IsPlayerRunBattle)
+            {
+                if (!BattleApi.TryConcedePlayerRun())
+                {
+                    CloseConfirmDialog();
+                    return;
+                }
+                _pauseFromLeaveConfirm = false;
+                CloseConfirmDialog();
+                CloseModal(pausePanelRoot);
+                BattleApi.ForceResume();
+                AudioService.PlayUi(SfxId.UiClick);
+                return;
+            }
+
+            CloseConfirmDialog();
             BattleApi.ForceResume();
             AudioService.PlayUi(SfxId.UiClick);
             EventBus.Publish(SceneEvents.GoBack);
@@ -618,9 +651,12 @@ namespace CheckersBrawl.UI
             {
                 if (pauseRestartButton != null) pauseRestartButton.gameObject.SetActive(false);
                 if (settlementRestartButton != null) settlementRestartButton.gameObject.SetActive(false);
+                var pauseExitLabel = pauseBackButton != null ? RuntimeUiBuilder.GetButtonLabel(pauseBackButton) : null;
+                if (pauseExitLabel != null) pauseExitLabel.text = UiStrings.RunConcedeAction;
             }
 
             // 重开一局经场景重载进来：清掉可能残留的暂停态与旧模态。
+            _pauseFromLeaveConfirm = false;
             BattleApi.ForceResume();
             CloseModal(settlementPanelRoot);
             CloseModal(confirmDialogRoot);
