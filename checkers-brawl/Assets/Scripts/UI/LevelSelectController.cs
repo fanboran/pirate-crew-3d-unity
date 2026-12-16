@@ -594,7 +594,7 @@ namespace CheckersBrawl.UI
                 bool hasDice = AddDiceUpgradeRows(ref index, true);
                 string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
                 AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
-                    button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()));
+                    button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()), "WorkshopResupply");
                 return;
             }
 

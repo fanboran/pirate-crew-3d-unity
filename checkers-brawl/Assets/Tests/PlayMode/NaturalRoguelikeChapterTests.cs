@@ -302,17 +302,12 @@ namespace CheckersBrawl.Tests
         static IEnumerator ChooseVisibleNextDoor(RoguelikeRunState run)
         {
             // 工坊与路线都用真实按钮；给各轮对照保留关闭整备的试验条件。
-            string resupplyToken = "整备补给";
             if (Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_WORKSHOP") != "1" &&
                 FindRow("VisitWorkshop") != null)
             {
                 ClickRow("VisitWorkshop");
                 yield return Wait(() => run.WorkshopPending, "整备门没有进入工坊");
-                var resupply = UnityEngine.Object.FindObjectsOfType<TMPro.TMP_Text>()
-                    .FirstOrDefault(x => x.text.StartsWith(resupplyToken, StringComparison.Ordinal));
-                Assert.NotNull(resupply, "工坊没有真实整备补给按钮");
-                var click = resupply.GetComponentInParent<UnityEngine.UI.Button>();
-                Click(click, resupplyToken);
+                ClickRow("WorkshopResupply");
                 yield return Wait(() => !run.WorkshopPending, "工坊没有回到路线");
                 Debug.Log("[RogueNatural] 工坊整备后复活额度=" + run.ReviveQuota);
             }
