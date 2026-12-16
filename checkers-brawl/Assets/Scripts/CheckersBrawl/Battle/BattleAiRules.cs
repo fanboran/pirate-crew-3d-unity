@@ -15,6 +15,7 @@ namespace CheckersBrawl.Battle
     public static class BattleAiRules
     {
         const int MaxSimulateSteps = 150;
+        static readonly float[] SpeedFactors = { 0.72f, 0.92f, 0.55f };
 
         /// <summary>
         /// AI 安全/命中评估用的爆炸半径（米）：与实弹结算共用
@@ -40,29 +41,51 @@ namespace CheckersBrawl.Battle
             float maxSpeed,
             float gravityY,
             out Vector3 bestVelocity)
+            => TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions,
+                physicsWorld, blastRadiusWorld, maxSpeed, gravityY, Vector3.one * 0.22f,
+                out bestVelocity, out _);
+
+        /// <summary>按实际弹体截面和重力试投，返回最接近敌人的爆点质量（0 为爆炸边缘，1 为正中）。</summary>
+        public static bool TryPlanThrow(
+            Vector3 shooterPivotPosition, int shooterCrewId, IReadOnlyList<Vector3> enemyPositions,
+            IReadOnlyList<Vector3> allyPositions, BattlePhysicsWorld physicsWorld, in WeaponStats stats,
+            out Vector3 bestVelocity, out float quality)
+        {
+            ProjectileProfile profile = ProjectileProfile.FromStats(stats);
+            var halfExtents = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+            float gravity = profile.UsesGravity ? StandardThrowRules.LaunchGravityY * profile.GravityScale : 0f;
+            return TryPlanThrow(shooterPivotPosition, shooterCrewId, enemyPositions, allyPositions,
+                physicsWorld, BlastRadiusWorld(stats), profile.TwangMax, gravity, halfExtents, out bestVelocity, out quality);
+        }
+
+        static bool TryPlanThrow(
+            Vector3 shooterPivotPosition, int shooterCrewId, IReadOnlyList<Vector3> enemyPositions,
+            IReadOnlyList<Vector3> allyPositions, BattlePhysicsWorld physicsWorld,
+            float blastRadiusWorld, float maxSpeed, float gravityY, Vector3 halfExtents,
+            out Vector3 bestVelocity, out float quality)
         {
             bestVelocity = Vector3.zero;
-            if (enemyPositions == null || enemyPositions.Count == 0 || physicsWorld == null)
+            quality = 0f;
+            if (enemyPositions == null || enemyPositions.Count == 0 || physicsWorld == null || blastRadiusWorld <= 0f)
                 return false;
 
             Vector3 origin = StandardThrowRules.ThrowOrigin(shooterPivotPosition);
             float safeSelfRadius = Mathf.Max(1.0f, blastRadiusWorld * 1.15f);
-            float maxHitDist = Mathf.Max(2.5f, blastRadiusWorld * 1.6f);
-            Vector3 halfExtents = new Vector3(0.22f, 0.22f, 0.22f);
+            // 只承认爆炸半径内的机会，不能把碰巧落在目标附近的空弹算成可以出手。
+            float maxHitDist = blastRadiusWorld * 0.96f;
             float dt = LevelGeometry.FrameSeconds;
 
             float bestScore = float.NegativeInfinity;
             bool found = false;
 
             // 试探中等与偏高速两档初速，避开高台边角并保留抛物线可读性
-            float[] speedFactors = { 0.72f, 0.92f, 0.55f };
 
             for (int e = 0; e < enemyPositions.Count; e++)
             {
                 Vector3 target = enemyPositions[e];
-                for (int s = 0; s < speedFactors.Length; s++)
+                for (int s = 0; s < SpeedFactors.Length; s++)
                 {
-                    float speed = Mathf.Clamp(maxSpeed * speedFactors[s], 4f, maxSpeed);
+                    float speed = Mathf.Clamp(maxSpeed * SpeedFactors[s], 4f, maxSpeed);
                     Vector3 candidateVel;
                     if (!BallisticAimRules.TrySolveVelocity(origin, target, speed, gravityY, out candidateVel))
                     {
@@ -114,6 +137,7 @@ namespace CheckersBrawl.Battle
                     {
                         bestScore = score;
                         bestVelocity = candidateVel;
+                        quality = 1f - minEnemyDist / blastRadiusWorld;
                         found = true;
                     }
                 }
@@ -145,7 +169,8 @@ namespace CheckersBrawl.Battle
                 {
                     if (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds)
                         return false;
-                    impactPoint = hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : pos;
+                    // 爆炸取弹体中心而非地表接触点（避免把脚下炸得到当成半空炸得到）。
+                    impactPoint = pos;
                     return true;
                 }
             }
