@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
@@ -195,6 +197,46 @@ namespace CheckersBrawl.Tests
             var pointer = FormationPointer(id);
             Assert.IsTrue(ExecuteEvents.Execute(pointer.pointerPressRaycast.gameObject, pointer,
                 ExecuteEvents.pointerClickHandler));
+        }
+
+        [UnityTest]
+        public IEnumerator SevenFreeRows_FourNewMapsStartWithFourCrewsPerTeam()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var menu = UnityEngine.Object.FindObjectOfType<MainMenuController>();
+            var start = typeof(MainMenuController).GetField("battleButton",
+                BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(menu) as Component;
+            Assert.NotNull(start, "主菜单战斗入口");
+            Assert.IsTrue(ExecuteEvents.Execute(start.gameObject, new PointerEventData(EventSystem.current),
+                ExecuteEvents.pointerClickHandler));
+
+            foreach (int id in new[] { 6, 8, 9, 11 })
+            {
+                yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var rows = UnityEngine.Object.FindObjectsOfType<RectTransform>()
+                    .Where(x => x.name.StartsWith("FreeBattle", StringComparison.Ordinal))
+                    .OrderBy(x => x.GetSiblingIndex()).Select(x => x.name).ToArray();
+                CollectionAssert.AreEqual(new[] { "FreeBattle1", "FreeBattle5", "FreeBattle6",
+                    "FreeBattle7", "FreeBattle8", "FreeBattle9", "FreeBattle11" }, rows);
+                ClickRewardRow("FreeBattle" + id);
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                var art = UnityEngine.Object.FindObjectOfType<RuntimeSceneArt>();
+                Assert.NotNull(battle);
+                Assert.NotNull(art);
+                yield return WaitForTrue(() => battle.Plan != null &&
+                    art.LastLevelNumber > 0 && battle.AllCrews.Count >= 8, "地图未装好：" + id);
+                Assert.AreEqual(id, battle.LevelNumber);
+                Assert.AreEqual(id, art.LastLevelNumber);
+                Assert.AreEqual(8, battle.AllCrews.Count);
+                for (int faction = 0; faction <= 1; faction++)
+                    Assert.AreEqual(4, battle.AllCrews.Count(c => c != null && c.TeamIndex == faction));
+                Debug.Log($"[DEMO7] native menu/Battle/SceneKit {id} with 4+4 crews");
+                if (id != 11) EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+            }
         }
 
         static void ClickRewardRow(string name)
