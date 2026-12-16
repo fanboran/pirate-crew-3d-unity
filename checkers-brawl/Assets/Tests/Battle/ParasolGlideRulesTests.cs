@@ -68,5 +68,60 @@ namespace CheckersBrawl.Battle.Tests
             Assert.IsFalse(state.Open);
             Assert.IsTrue(state.Spent);
         }
+        [Test]
+        public void ThrowingClickCannotBecomeFanAndHoldingReleaseIsNotATap()
+        {
+            var gesture = new ParasolFanGesture();
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, true, false, false, .5f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, false, true, false, .02f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(true, true, false, false, .02f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, true, false, false, .10f));
+            Assert.AreEqual(ParasolGestureAction.Fan, gesture.Step(false, true, false, false, .07f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, false, true, false, .02f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(true, true, false, false, .02f));
+            Assert.AreEqual(ParasolGestureAction.Tap, gesture.Step(false, false, true, false, .02f));
+        }
+
+        [Test]
+        public void CrossingUiCancelsEvenIfThePointerComesBackWhileHeld()
+        {
+            var gesture = new ParasolFanGesture();
+            gesture.Step(true, true, false, false, .02f);
+            Assert.AreEqual(ParasolGestureAction.Fan, gesture.Step(false, true, false, false, .18f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, true, false, true, .10f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, true, false, false, .20f));
+            Assert.AreEqual(ParasolGestureAction.None, gesture.Step(false, false, true, false, .02f));
+        }
+
+        [Test]
+        public void BlowingFromEitherSideOnlyChangesHorizontalVoluntaryDrift()
+        {
+            Vector3 center = new Vector3(12, 9, 12);
+            Vector3 fromWest = ParasolGlideRules.DirectionAwayFromPointer(center, center + Vector3.left * 2f);
+            Vector3 fromEast = ParasolGlideRules.DirectionAwayFromPointer(center, center + Vector3.right * 2f);
+            Assert.AreEqual(Vector3.right, fromWest);
+            Assert.AreEqual(Vector3.left, fromEast);
+            Assert.AreEqual(Vector3.zero, ParasolGlideRules.DirectionAwayFromPointer(center, center + Vector3.right * .05f));
+            var neutral = ParasolGlideRules.Begin(Vector3.forward * 18f, 1);
+            var pushedRight = neutral;
+            var pushedLeft = neutral;
+            var v0 = new Vector3(0f, -1f, 18f);
+            var vRight = v0;
+            var vLeft = v0;
+            for (int i = 0; i < 12; i++)
+            {
+                float g = ParasolGlideRules.PrepareStep(ref neutral, ref v0, -30, .04f, false);
+                Assert.AreEqual(g, ParasolGlideRules.PrepareStep(ref pushedRight, ref vRight, -30, .04f, false, fromWest));
+                Assert.AreEqual(g, ParasolGlideRules.PrepareStep(ref pushedLeft, ref vLeft, -30, .04f, false, fromEast));
+            }
+            Assert.That(vRight.x - v0.x, Is.GreaterThan(3f));
+            Assert.That(vLeft.x - v0.x, Is.LessThan(-3f));
+            Assert.AreEqual(v0.y, vRight.y);
+            Assert.AreEqual(neutral.Age, pushedRight.Age);
+            float previous = vRight.x - v0.x;
+            ParasolGlideRules.PrepareStep(ref neutral, ref v0, -30, .04f, false);
+            ParasolGlideRules.PrepareStep(ref pushedRight, ref vRight, -30, .04f, false);
+            Assert.That(Mathf.Abs(vRight.x - v0.x), Is.LessThan(previous), "松手停止吹动而不是立刻取消惯性。");
+        }
     }
 }

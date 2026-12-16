@@ -7,6 +7,23 @@ namespace CheckersBrawl.Battle
     {
         ParasolGlideRules.State _parasol;
         bool _closeParasol;
+        Vector3 _playerFan;
+        ParasolFanView _fanView;
+
+        public bool IsPlayerFanning => IsParasolGliding && _playerFan.sqrMagnitude > .001f;
+
+        internal bool CanReceiveParasolFan(CrewBase acting) =>
+            acting != null && _owner == acting && _stats.Id == WeaponId.ParachuteBomb
+            && IsInFlight && !_parasol.Spent && Time.frameCount > _launchFrame;
+
+        internal void SetPlayerFan(Vector3 fan)
+        {
+            _playerFan = IsParasolGliding ? fan : Vector3.zero;
+            if (_fanView == null && _playerFan.sqrMagnitude > .001f)
+                _fanView = ParasolFanView.Attach(transform);
+            if (_fanView != null)
+                _fanView.UpdateDirection(transform.position + Vector3.up * .32f, _playerFan);
+        }
         Transform[] _petals;
         Vector3[] _petalScales;
 
@@ -16,6 +33,7 @@ namespace CheckersBrawl.Battle
         {
             _parasol = ParasolGlideRules.Begin(_velocity, _battle != null ? _battle.LevelNumber : 1);
             _closeParasol = false;
+            _playerFan = Vector3.zero;
             _boardItemView = BoardFieldItemView.Attach(transform, "ParasolChime", _halfExtents);
             if (_boardItemView == null) return;
             var petals = new System.Collections.Generic.List<Transform>(2);
@@ -38,9 +56,13 @@ namespace CheckersBrawl.Battle
         {
             if (_stats.Id != WeaponId.ParachuteBomb) return gravity;
             bool before = _parasol.Open;
-            float now = ParasolGlideRules.PrepareStep(ref _parasol, ref _velocity, gravity, dt, _closeParasol);
+            float now = ParasolGlideRules.PrepareStep(ref _parasol, ref _velocity, gravity, dt, _closeParasol, _playerFan);
             _closeParasol = false;
-            if (before != _parasol.Open) ShowParasol(_parasol.Open);
+            if (before != _parasol.Open)
+            {
+                ShowParasol(_parasol.Open);
+                if (!_parasol.Open) SetPlayerFan(Vector3.zero);
+            }
             return now;
         }
 

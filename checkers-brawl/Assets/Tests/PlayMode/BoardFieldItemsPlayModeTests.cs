@@ -2,12 +2,14 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.Rendering.Pixelart;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -33,7 +35,11 @@ namespace CheckersBrawl.Tests
         [TearDown]
         public void End()
         {
-            if (_input != null) _input.ReviewPointAimWorldTarget = null;
+            if (_input != null)
+            {
+                _input.ReviewPointAimWorldTarget = null;
+                _input.ReviewExecutingPointer = null;
+            }
             PendingLevel.ClearPending();
             AimSettings.SetCached(_mode);
             BattleApi.ForceResume();
@@ -95,8 +101,83 @@ namespace CheckersBrawl.Tests
         public IEnumerator ParasolChimeGlidesAndPlayerClickFoldsWithoutDetonatingInAir()
         {
             yield return Open();
-            CrewBase owner = null;
-            Vector3 target = default;
+            var item = WeaponId.ParachuteBomb;
+            Assert.IsTrue(ChooseParasolShot(.72f, out var owner, out var target));
+            yield return FireRealKit(item, owner, target);
+            var chime = _battle.AllProjectiles.Single(p => p != null && p.WeaponId == item);
+            yield return Until(() => chime != null && chime.IsParasolGliding, "未在真实投掷下降段开伞。");
+            _battle.RequestClickDetonateForCurrentPlayer();
+            yield return Until(() => chime == null || !chime.IsParasolGliding, "正常操作点击未收伞。");
+            Assert.IsTrue(chime != null && chime.IsInFlight, "收伞应恢复下落，而不是空中引爆。");
+        }
+
+        [UnityTest]
+        public IEnumerator ParasolChimeHoldFansReleaseKeepsCanopyAndAnExplicitTapFolds()
+        {
+            yield return Open(6);
+            var item = WeaponId.ParachuteBomb;
+            Assert.IsTrue(ChooseParasolShot(1.16f, out var owner, out var target),
+                "极夜应有真正能开伞并维持操控窗口的一次出手。");
+            yield return FireRealKit(item, owner, target);
+            var chime = _battle.AllProjectiles.Single(p => p != null && p.WeaponId == item);
+            _input.ReviewExecutingPointer = new BattleIntentFrame { PrimaryHeld = true };
+            yield return Until(() => chime != null && chime.IsParasolGliding, "未开伞。");
+            Assert.IsTrue(BattleApi.ParasolFanAvailable);
+            Assert.IsFalse(BattleApi.IsFanningParasol, "发射动作留下的按住不是一次新按下。");
+
+            var cam = Camera.main;
+            Object.FindObjectOfType<BattleCameraDriver>().ApplyCaptureYaw(24f, chime.transform.position);
+            Vector3 axis = cam.transform.right;
+            axis.y = 0f;
+            axis.Normalize();
+            Vector2 PointerFromLeft() => PixelScaleContract.ViewToZoomed(
+                (Vector2)cam.WorldToScreenPoint(chime.transform.position - axis * 2.6f),
+                cam.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));
+
+            _input.ReviewExecutingPointer = new BattleIntentFrame { PrimaryReleased = true };
+            yield return null;
+            _input.ReviewExecutingPointer = new BattleIntentFrame
+            {
+                PrimaryPressed = true, PrimaryHeld = true, PointerScreenPosition = PointerFromLeft()
+            };
+            yield return null;
+            while (chime != null && chime.IsParasolGliding && !chime.IsPlayerFanning)
+            {
+                _input.ReviewExecutingPointer = new BattleIntentFrame
+                {
+                    PrimaryHeld = true, PointerScreenPosition = PointerFromLeft()
+                };
+                yield return null;
+            }
+            Assert.IsTrue(chime != null && chime.IsPlayerFanning, "执行输入的长按未对真实弹体施风。");
+            var stateField = chime.GetType().GetField("_parasol", BindingFlags.Instance | BindingFlags.NonPublic);
+            var vField = chime.GetType().GetField("_velocity", BindingFlags.Instance | BindingFlags.NonPublic);
+            var baseline = (ParasolGlideRules.State)stateField.GetValue(chime);
+            Vector3 noFan = (Vector3)vField.GetValue(chime);
+            ParasolGlideRules.PrepareStep(ref baseline, ref noFan, StandardThrowRules.LaunchGravityY,
+                Time.fixedDeltaTime, false);
+            yield return new WaitForFixedUpdate();
+            Assert.IsTrue(chime != null && chime.IsParasolGliding);
+            Assert.That(Vector3.Dot((Vector3)vField.GetValue(chime) - noFan, axis), Is.GreaterThan(.35f),
+                "不是只有特效：比较同一时刻免风对照后的真实速度必须背离指针。");
+
+            _input.ReviewExecutingPointer = new BattleIntentFrame { PrimaryReleased = true };
+            yield return Until(() => chime != null && !chime.IsPlayerFanning, "松手未停风。");
+            Assert.IsTrue(chime.IsParasolGliding, "长按后松手不得连带收伞。");
+            _input.ReviewExecutingPointer = new BattleIntentFrame
+            {
+                PrimaryPressed = true, PrimaryHeld = true, PointerScreenPosition = PointerFromLeft()
+            };
+            yield return null;
+            _input.ReviewExecutingPointer = new BattleIntentFrame { PrimaryReleased = true };
+            yield return Until(() => chime != null && !chime.IsParasolGliding, "短按抬手必须收伞。");
+            Assert.IsTrue(chime.IsInFlight);
+        }
+
+        bool ChooseParasolShot(float minFlight, out CrewBase owner, out Vector3 target)
+        {
+            owner = null;
+            target = default;
             var world = _battle.PhysicsWorld;
             var item = WeaponId.ParachuteBomb;
             var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(item));
@@ -106,39 +187,33 @@ namespace CheckersBrawl.Tests
             foreach (var crew in _battle.CurrentTeam.Characters.Where(c => c.Alive && c.IsGrounded))
             {
                 Vector3 hand = StandardThrowRules.ThrowOrigin(crew.transform.position);
-                foreach (var candidate in CandidateFloors(world, crew.transform.position, 4f, 13f))
+                foreach (var candidate in CandidateFloors(world, crew.transform.position, 4f, minFlight > 1f ? 24f : 13f))
                 {
                     if (!BallisticAimRules.TrySolveVelocity(hand, candidate, StandardThrowRules.MaxLaunchSpeed,
                             StandardThrowRules.LaunchGravityY, out var v)
                         || !ParasolGlideRules.PredictLanding(world, hand, v, half, _battle.LevelNumber,
                             StandardThrowRules.LaunchGravityY, friction, bounce, crew.CrewId, samples,
                             out _, out var hit, out float t, out _)
-                        || t < .72f || hit.Kind != BallisticHitKind.Floor) continue;
+                        || t < minFlight || hit.Kind != BallisticHitKind.Floor) continue;
                     owner = crew;
                     target = candidate;
                     break;
                 }
                 if (owner != null) break;
             }
-            Assert.NotNull(owner, "正式战斗应有实际开伞窗口可验。");
-            yield return FireRealKit(item, owner, target);
-            var chime = _battle.AllProjectiles.Single(p => p != null && p.WeaponId == item);
-            yield return Until(() => chime != null && chime.IsParasolGliding, "未在真实投掷下降段开伞。");
-            _battle.RequestClickDetonateForCurrentPlayer();
-            yield return Until(() => chime == null || !chime.IsParasolGliding, "正常操作点击未收伞。");
-            Assert.IsTrue(chime != null && chime.IsInFlight, "收伞应恢复下落，而不是空中引爆。");
+            return owner != null;
         }
 
-        IEnumerator Open()
+        IEnumerator Open(int level = 1)
         {
             Assert.IsFalse(RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
-            Assert.IsTrue(PendingLevel.SetPending(1));
+            Assert.IsTrue(PendingLevel.SetPending(level));
             yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
             _battle = Object.FindObjectOfType<BattleController>();
             _input = Object.FindObjectOfType<BattleInteractionController>();
             Assert.NotNull(_battle);
             Assert.NotNull(_input);
-            Assert.AreEqual(1, _battle.LevelNumber);
+            Assert.AreEqual(level, _battle.LevelNumber);
             _battle.GetTeam(0).AiControlled = _battle.GetTeam(1).AiControlled = false;
             yield return Until(() => _battle.CurrentTeam != null && _battle.CurrentTeam.Characters.Any(c => c.IsGrounded),
                 "自由对局没有可行动的真实队伍。");
