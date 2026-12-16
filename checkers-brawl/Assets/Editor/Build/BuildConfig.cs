@@ -74,8 +74,8 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 "覆盖版本号（三段 major.minor.patch）。缺省用 BuildVersion.Current。"),
             new BuildArg("-buildOutput", null, false, "<dir>", "<仓库根>/external/build/<版本>/win64",
                 "产物输出目录。相对路径按仓库根解析。"),
-            new BuildArg("-buildScenes", null, false, "release|development|a,b,c", "release",
-                "场景集：release（发行集）/ development（开发集）/ 逗号分隔的场景名；场景清单以 BuildScenes 为准。"),
+            new BuildArg("-buildScenes", null, false, "release|development|demo|a,b,c", "release",
+                "场景集：release（普通发行集）/ development（开发集）/ demo（仅游戏外壳）/ 自定义。"),
             new BuildArg("-buildScriptingBackend", null, false, "mono|il2cpp", "mono",
                 "脚本后端。本机 Unity 只装了 Mono 变体，il2cpp 会在预检阶段明确报错而不是构建到一半失败。"),
             new BuildArg("-buildCommit", null, false, "<sha>", "读 .git/HEAD",
@@ -86,8 +86,10 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 "应用标识（PlayerSettings.applicationIdentifier，Standalone 组）。"),
             new BuildArg("-buildClean", null, true, null, "关",
                 "附加 BuildOptions.CleanBuildCache：丢弃增量构建缓存，用于排除脏缓存造成的怪问题。"),
-            new BuildArg("-buildZip", null, true, null, "release 档默认开，development 档默认关",
-                "构建成功后把产物目录压成 <仓库根>/external/build/<版本>/CheckersBrawl_v<版本>_win64.zip。"),
+            new BuildArg("-buildZip", null, true, null, "普通 release 档开，development 和 demo 关",
+                "另存 ZIP，不替代可运行目录。不能与 -buildNoZip 同时使用。"),
+            new BuildArg("-buildNoZip", null, true, null, "关",
+                "只生成可运行目录，不另存 ZIP。"),
             new BuildArg("-buildNoPlayerSettings", null, true, null, "关",
                 "跳过 PlayerSettings 写入。给「只想验证构建、不许工程被改写」的场合用。"),
             new BuildArg("-buildReport", null, false, "<path>", "<输出目录>/build-report.json",
@@ -111,6 +113,9 @@ namespace CheckersBrawl.EditorTools.BuildSystem
 
         /// <summary><c>-buildScenes</c> 的原始值，写进构建报告便于追溯。</summary>
         public string SceneSet = "release";
+
+        /// <summary>仅包含玩家可达外壳的 Windows Demo。</summary>
+        public bool IsDemo => string.Equals(SceneSet, "demo", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>git commit（CI 注入优先，否则读 .git）。</summary>
         public string Commit;
@@ -298,9 +303,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             config.Clean = values.ContainsKey("-buildClean");
             config.ApplyPlayerSettings = !values.ContainsKey("-buildNoPlayerSettings");
 
-            // zip：只有显式给了 -buildZip 才开（菜单/默认档的开关在 Finalize 里按构建档定）
-            config.Zip = values.ContainsKey("-buildZip");
-            config.ZipExplicit = values.ContainsKey("-buildZip");
+            bool zip = values.ContainsKey("-buildZip");
+            bool noZip = values.ContainsKey("-buildNoZip");
+            if (zip && noZip)
+                problems.Add("-buildZip 和 -buildNoZip 不能同时使用。");
+            config.Zip = zip && !noZip;
+            config.ZipExplicit = zip || noZip;
 
             Finalize(config);
             Validate(config, problems);
@@ -326,7 +334,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             config.ExecutablePath = config.OutputDir + "/" + BuildVersion.ExecutableName;
 
             if (!config.ZipExplicit)
-                config.Zip = config.Flavor == BuildFlavor.Release;
+                config.Zip = config.Flavor == BuildFlavor.Release && !config.IsDemo;
 
             string[] scenes;
             string error;
@@ -352,8 +360,13 @@ namespace CheckersBrawl.EditorTools.BuildSystem
 
             if (config.Scenes == null || config.Scenes.Length == 0)
                 problems.Add("场景集解析失败: \"" + config.SceneSet + "\"");
+            else if (config.IsDemo)
+                problems.AddRange(BuildScenes.ValidateDemo(config.Scenes));
             else
                 problems.AddRange(BuildScenes.Validate(config.Scenes, config.Flavor == BuildFlavor.Release));
+
+            if (config.IsDemo && config.Flavor != BuildFlavor.Release)
+                problems.Add("Demo 必须使用 release 构建档，避免重新打开开发菜单和脚本调试。");
 
             if (config.ScriptingBackend != "mono" && config.ScriptingBackend != "il2cpp")
                 problems.Add("未知脚本后端 \"" + config.ScriptingBackend + "\"；可用 mono | il2cpp。");
