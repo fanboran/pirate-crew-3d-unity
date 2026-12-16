@@ -33,9 +33,8 @@ namespace CheckersBrawl.Battle
             if (owner == null || !owner.Alive || !owner.IsGrounded || _placed.Count >= MaxPlacedProps)
                 return false;
             Vector3 half = PlaceModuleRules.HalfExtents(item);
-            Vector3 feet = owner.PhysicsCenter - Vector3.up * owner.WorldHalfExtents.y;
             SyncPhysicsObstacles(force: true);
-            if (!PlaceModuleRules.TrySite(_physicsWorld, item, feet, selectedFloor, out center)) return false;
+            if (!PlaceModuleRules.TrySite(_physicsWorld, item, selectedFloor, out center)) return false;
             if (Physics.CheckBox(center, half - Vector3.one * .027f, Quaternion.identity,
                     BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore))
                 return false;

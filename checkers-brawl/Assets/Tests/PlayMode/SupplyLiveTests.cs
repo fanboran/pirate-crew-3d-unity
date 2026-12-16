@@ -91,6 +91,28 @@ namespace CheckersBrawl.Tests
         [UnityTest] public IEnumerator L09_HallSupply() => RealContact(9);
         [UnityTest] public IEnumerator L11_SandSupply() => RealContact(11);
 
+        [UnityTest]
+        public IEnumerator L08_UntouchedSealedCrateSurvivesMoreThanEightTeamTurns()
+        {
+            if (Environment.GetEnvironmentVariable("PC3D_WORLD_FIXES") != "1") Assert.Ignore("设置 PC3D_WORLD_FIXES=1");
+            yield return Load(8);
+            var original = Object.FindObjectOfType<SupplyCrateBody>();
+            var turn = Object.FindObjectOfType<TurnManager>();
+            var floor = _battle.Supplies.Floor;
+            for (int i = 0; i < 10; i++)
+            {
+                int team = _battle.CurrentTeam.TeamIndex;
+                turn.RequestEndTurn();
+                Assert.AreNotEqual(team, _battle.CurrentTeam.TeamIndex, "必须确实经过交接而非修改时钟字段。");
+                for (int tick = 0; tick < 5; tick++) yield return new WaitForFixedUpdate();
+                Assert.AreSame(original, Object.FindObjectOfType<SupplyCrateBody>(), "密封箱不能随回合老化消失或被换箱。");
+                Assert.IsTrue(_battle.Supplies.Resting);
+                Assert.That(Vector3.Distance(floor, _battle.Supplies.Floor), Is.LessThan(.06f));
+            }
+            Assert.AreEqual(0, _opens);
+            Assert.AreEqual(0, _grants);
+        }
+
         IEnumerator RealContact(int level, bool record = false)
         {
             yield return Load(level);

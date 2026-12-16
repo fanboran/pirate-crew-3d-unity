@@ -18,7 +18,7 @@ namespace CheckersBrawl.Battle
         readonly int _battleLootSeed;
         readonly IReadOnlyList<WeaponStack> _authoredPool;
         readonly SupplyReceipt _receipt = new SupplyReceipt();
-        readonly Vector3[] _excludedFloors = new Vector3[2];
+        readonly Vector3[] _excludedFloors = new Vector3[1];
 
         SupplyBeaconView _view;
         SupplyCrateBody _body;
@@ -94,7 +94,7 @@ namespace CheckersBrawl.Battle
             }
 
             int turn = (_battle.GetTeam(0)?.TotalTurnsTaken ?? 0) + (_battle.GetTeam(1)?.TotalTurnsTaken ?? 0);
-            if (turn < _nextDropTurn || Busy || _opened || _battle.IsAnythingActive())
+            if (Armed || turn < _nextDropTurn || Busy || _opened || _battle.IsAnythingActive())
             {
                 _stableSeconds = 0f;
                 return;
@@ -102,7 +102,7 @@ namespace CheckersBrawl.Battle
             _stableSeconds += seconds;
             if (_stableSeconds < OpeningStableSeconds) return;
 
-            // 若四个队伍回合未领，先找新公平点。老箱仍可领，直到找到替代点。
+            // 密封箱不计寿命；补给点只在领取、出界或未能实际落地之后再寻找。
             _nextDropTurn = turn + TeamTurnsBetweenDrops;
             _stableSeconds = 0f;
             int seed = unchecked(FirstSeed + _dropCount * 97 + Math.Max(0, turn - 1) * 11);
@@ -110,7 +110,6 @@ namespace CheckersBrawl.Battle
             if (_hasLastFloor)
             {
                 _excludedFloors[0] = _lastFloor;
-                _excludedFloors[1] = Floor;
                 excluded = _excludedFloors;
             }
             if (!SupplyLandingRules.TryFind(_battle, seed, excluded, out Vector3 floor, out _, out _))
