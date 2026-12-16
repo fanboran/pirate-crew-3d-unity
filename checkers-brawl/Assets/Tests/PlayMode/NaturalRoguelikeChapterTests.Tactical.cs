@@ -35,7 +35,7 @@ namespace CheckersBrawl.Tests
             readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
             readonly HashSet<int> _crowned;
             readonly CrewBase _guard;
-            readonly bool _guardOpening;
+            readonly bool _guardOpening, _shotFirst;
             BattlePhysicsWorld _world;
             Camera _camera;
             readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
@@ -55,18 +55,19 @@ namespace CheckersBrawl.Tests
             bool CanTry(CrewBase unit, WeaponId weapon, bool jump = false) =>
                 !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
-            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false)
+            public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false, bool shotFirst = false)
             {
                 _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
                 _guard = guard;
                 _guardOpening = guardOpening;
+                _shotFirst = shotFirst;
             }
 
             public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
             {
                 chosen = default;
                 VisibleAttackScore = ChosenScore = 0f;
-                _surveying = survey;
+                _surveying = survey || _shotFirst;
                 _world = battle.PhysicsWorld;
                 _camera = Camera.main;
                 if (_camera == null || _world?.TerrainCollision == null) return false;
@@ -109,7 +110,9 @@ namespace CheckersBrawl.Tests
                 {
                     if (!unit.IsGrounded || (locked && unit != acting) ||
                         (opened.HasValue && unit != opened.Value.Crew)) continue;
-                    float exposure = Exposure(unit.PhysicsCenter, unit.WorldHalfExtents);
+                    // Standing still costs the same exposure whether we attack or pass.
+                    // Penalise only actual friendly damage here; price movement separately.
+                    float exposure = _shotFirst ? 0f : Exposure(unit.PhysicsCenter, unit.WorldHalfExtents);
                     if (unit.CoinThrowsRemaining > 0)
                     {
                         if (CanTry(unit, WeaponId.PiecesOfEight) &&
@@ -134,10 +137,18 @@ namespace CheckersBrawl.Tests
                                 ConsiderThrow(unit, weapon, exposure, ref best, ref chosen);
                         }
                     }
-                    if (unit.CurrentAction.CanThrow && unit.CoinThrowsRemaining == 0 && CanTry(unit, default, jump: true) &&
-                        (!opened.HasValue || opened.Value.Jump))
+                    if (!_shotFirst && unit.CurrentAction.CanThrow && unit.CoinThrowsRemaining == 0 &&
+                        CanTry(unit, default, jump: true) && (!opened.HasValue || opened.Value.Jump))
                         ConsiderJump(battle, unit, exposure, ref best, ref chosen);
                 }
+                if (_shotFirst && best <= 0f && !locked && (!opened.HasValue || opened.Value.Jump))
+                    foreach (var unit in _allies)
+                    {
+                        if (!unit.IsGrounded || !unit.CurrentAction.CanThrow || !unit.CurrentAction.CanShoot ||
+                            unit.CoinThrowsRemaining > 0 || !CanTry(unit, default, jump: true) ||
+                            (opened.HasValue && opened.Value.Crew != unit)) continue;
+                        ConsiderAdvance(battle, unit, ref best, ref chosen);
+                    }
                 ChosenScore = best;
                 return best > 0f;
             }
@@ -163,7 +174,10 @@ namespace CheckersBrawl.Tests
                     foreach (float offset in LaunchOffsets)
                     {
                         Ground(fromUnit * -offset);
-                        if (offset >= .60f)
+                        // Keep the original 15-point ceiling. Save the two outermost lateral
+                        // cannon guesses per visible opponent for same-pawn landing checks.
+                        if (offset >= .60f && !(_shotFirst && weapon == WeaponId.Cannonball &&
+                            unit.CurrentAction.CanThrow && offset == LaunchOffsets[LaunchOffsets.Length - 1]))
                         {
                             Ground(tangent * offset);
                             Ground(tangent * -offset);
@@ -185,7 +199,8 @@ namespace CheckersBrawl.Tests
                         // A real coin group can follow up with the same shooter, but its first hit must still be useful.
                         if (weapon == WeaponId.PiecesOfEight && unit.CoinThrowsRemaining == 0)
                             score *= 1.24f;
-                        score -= (stock == int.MaxValue || unit.CoinThrowsRemaining > 0 ? 0f : 3f);
+                        if (stock != int.MaxValue && unit.CoinThrowsRemaining == 0)
+                            score -= _shotFirst ? .5f : 3f;
                         score -= ExposureCost(unit, exposure);
                         VisibleAttackScore = Mathf.Max(VisibleAttackScore, score);
                         if (score <= best + .01f) continue;
@@ -296,7 +311,7 @@ namespace CheckersBrawl.Tests
                     Vector3 floor = weapon == WeaponId.Anchor && Floor(point, out var land) ? land : point;
                     if (!Pick(unit, floor, out var aim) ||
                         !battle.TryPreviewFieldWeapon(unit, weapon, aim.Point, out var plan)) continue;
-                    float score = -3f - ExposureCost(unit, exposure);
+                    float score = (_shotFirst ? -.5f : -3f) - ExposureCost(unit, exposure);
                     foreach (var target in _all)
                     {
                         if ((target.TeamIndex != unit.TeamIndex && !KnownForSurvey(unit, target)) ||
@@ -330,7 +345,7 @@ namespace CheckersBrawl.Tests
                             if (!Pick(unit, ledge, out var aim) || !aim.Water ||
                                 !battle.TryPreviewDoll(unit, target, aim.Point, out var plan) ||
                                 plan.Destination.Kind != BallisticHitKind.Water) continue;
-                            float score = MaterialValue(target, 0, true) - 12f - ExposureCost(unit, exposure);
+                            float score = MaterialValue(target, 0, true) - (_shotFirst ? .5f : 12f) - ExposureCost(unit, exposure);
                             VisibleAttackScore = Mathf.Max(VisibleAttackScore, score);
                             if (score <= best) continue;
                             best = score;
@@ -366,6 +381,52 @@ namespace CheckersBrawl.Tests
                     best = score;
                     command = new Command(unit, aim.Point, default, jump: true,
                         tactic: $"脚下暴露 {exposure:F2}→{risk:F2} 距敌 {currentRange:F1}→{range:F1}");
+                }
+            }
+
+            void ConsiderAdvance(BattleController battle, CrewBase unit, ref float best, ref Command command)
+            {
+                var seen = _foes.Where(f => VisibleEnemy(unit, f)).ToArray();
+                if (seen.Length == 0) return;
+                Vector3 here = unit.PhysicsCenter, half = unit.WorldHalfExtents;
+                float before = Exposure(here, half, seen);
+                float Range(Vector3 at) => seen.Min(f => Flat(f.PhysicsCenter - at).magnitude);
+                float distance = Range(here);
+                var supply = battle.Supplies;
+                var moves = new List<(Vector3 Point, Vector3 Landing, float Rank, bool Progress)>(25);
+                void Inspect(Vector3 spot)
+                {
+                    if (!TryVisibleJump(unit, spot, out var aim, out var hit)) return;
+                    float risk = Exposure(hit.Point, half, seen);
+                    float range = Range(hit.Point);
+                    if (range < 5.75f || risk > (unit == _guard ? Mathf.Min(.40f, before + .02f) : .62f)) return;
+                    float gain = distance - range;
+                    bool pickup = supply != null && supply.Resting && risk <= before + .05f &&
+                        Vector3.Distance(hit.SurfacePoint, supply.Floor) < .85f;
+                    bool rescue = before >= .40f && before - risk >= .24f;
+                    bool closeGap = gain >= 3f && distance > 15f && (unit != _guard || _allies.Count == 1);
+                    float rank = gain + (before - risk) * (unit == _guard ? 24f : 12f) +
+                        SameLevelClearance(hit.Point, half) * .6f + (pickup ? 6f : 0f);
+                    moves.Add((aim.Point, hit.Point, rank, rescue || closeGap || pickup));
+                }
+                foreach (var dir in Compass)
+                    foreach (float radius in JumpRadii)
+                        if (Floor(here + dir * radius, out var floor)) Inspect(floor);
+                if (supply != null && supply.Resting) Inspect(supply.Floor);
+
+                // Reuse the reserved samples only on our two best landings. A projected
+                // angle is a reason to move, not a shot: re-evaluate after real landing.
+                int landings = unit.Inventory.Contains(WeaponId.Cannonball) && CanTry(unit, WeaponId.Cannonball) ? 2 : 0;
+                foreach (var move in moves.OrderByDescending(m => m.Rank))
+                {
+                    bool window = landings-- > 0 && HasVisibleCannonWindow(unit, move.Landing, seen, Mathf.Min(2, seen.Length));
+                    if (!window && !move.Progress) continue;
+                    float rank = move.Rank + (window ? 48f : 0f);
+                    if (rank <= best + .01f) continue;
+                    best = rank;
+                    command = new Command(unit, move.Point, default, jump: true,
+                        tactic: (window ? "同棋可续攻" : "推进/脱险/补给") +
+                            $" 距敌 {distance:F1}→{Range(move.Landing):F1} 暴露 {before:F2}→{Exposure(move.Landing, half, seen):F2}");
                 }
             }
 
@@ -415,7 +476,7 @@ namespace CheckersBrawl.Tests
                 // The actual choice is made again on the landed pawn and current viewport.
                 foreach (var candidate in safe.OrderByDescending(c => c.Rank).Take(2))
                 {
-                    if (!HasVisibleCannonWindow(candidate.Landing, seen)) continue;
+                    if (!HasVisibleCannonWindow(_guard, candidate.Landing, seen)) continue;
                     chosen = new Command(_guard, candidate.Point, default, jump: true, guardOpening: true,
                         tactic: $"首轮护冠：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}，有同棋可用炮窗");
                     return true;
@@ -437,12 +498,12 @@ namespace CheckersBrawl.Tests
                 return dry;
             }
 
-            bool HasVisibleCannonWindow(Vector3 landing, IReadOnlyList<CrewBase> seen)
+            bool HasVisibleCannonWindow(CrewBase unit, Vector3 landing, IReadOnlyList<CrewBase> seen, int limit = 4)
             {
                 var stats = WeaponCatalog.Get(WeaponId.Cannonball);
                 var profile = ProjectileProfile.FromStats(stats);
                 var shotHalf = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
-                Vector3 pivot = landing - _guard.ColliderCenterOffset;
+                Vector3 pivot = landing - unit.ColliderCenterOffset;
                 Vector3 origin = StandardThrowRules.ThrowOrigin(pivot);
                 float gravity = profile.UsesGravity ? StandardThrowRules.LaunchGravityY * profile.GravityScale : 0f;
                 ProjectileContactRules.Resolve(WeaponId.Cannonball, out float friction, out float bounce);
@@ -450,16 +511,17 @@ namespace CheckersBrawl.Tests
                 foreach (var foe in seen.OrderBy(f => (f.PhysicsCenter - landing).sqrMagnitude).Take(2))
                     foreach (float height in new[] { 0f, .45f })
                     {
-                        if (!Pick(_guard, foe.PhysicsCenter + Vector3.up * height, out var aim) || aim.Water)
+                        if (limit-- <= 0) return false;
+                        if (!Pick(unit, foe.PhysicsCenter + Vector3.up * height, out var aim) || aim.Water)
                             continue;
-                        Vector3 v = PointAimRules.SelectThrow(_world, origin, aim, shotHalf, _guard.CrewId,
+                        Vector3 v = PointAimRules.SelectThrow(_world, origin, aim, shotHalf, unit.CrewId,
                             profile.TwangMax, gravity, _flight, out _, out _);
                         if (!StandardThrowRules.TryReadWeaponParams(v, out var controls) ||
                             !FindBlast(origin, StandardThrowRules.LaunchVelocity(controls), shotHalf, gravity,
-                                _guard.CrewId, true, friction, bounce, out var blast) ||
+                                unit.CrewId, true, friction, bounce, out var blast) ||
                             Vector3.Distance(blast, foe.transform.position) >= radius * .9f ||
                             Vector3.Distance(blast, pivot) < radius ||
-                            _allies.Any(a => a != _guard && Vector3.Distance(blast, a.transform.position) < radius))
+                            _allies.Any(a => a != unit && Vector3.Distance(blast, a.transform.position) < radius))
                             continue;
                         return true;
                     }

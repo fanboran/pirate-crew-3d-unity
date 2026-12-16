@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using CheckersBrawl.Battle;
+using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.UI;
 using NUnit.Framework;
@@ -96,7 +97,39 @@ namespace CheckersBrawl.Tests
             public readonly List<Vector2> Drags = new List<Vector2>(2);
         }
 
-        static IEnumerator ScoutVisibleFarBank(CameraMouseAdapter mouse, BattleController battle, SurveyView visit)
+        // Read only the rendered HUD markers, rounded to a coarse direction. A dot can
+        // steer a drag, never supply a firing point, elevation or visibility verdict.
+        static Vector3 SurveyFocus(Vector3 fallback, BattlePhysicsWorld world)
+        {
+            var map = Object.FindObjectOfType<BattleMinimap>();
+            if (map == null || !map.isActiveAndEnabled || map.DotLayer == null) return fallback;
+            var frame = MinimapFramingRules.ForArena(world.WorldWidth, world.WorldDepth).Mapping;
+            var red = new List<Vector3>();
+            var blue = new List<Vector3>();
+            foreach (var dot in map.DotLayer.GetComponentsInChildren<Image>())
+            {
+                if (!dot.isActiveAndEnabled || dot.canvasRenderer.cull || dot.color.a < .99f ||
+                    !dot.name.StartsWith("MinimapDot_")) continue;
+                Vector2 uv = dot.rectTransform.anchorMin - Vector2.one * .5f;
+                var coarse = new Vector3(Mathf.Round(uv.x * frame.CoverX / 2f) * 2f, 0f,
+                    Mathf.Round(-uv.y * frame.CoverZ / 2f) * 2f);
+                (dot.color.b > dot.color.r ? blue : red).Add(fallback + coarse);
+            }
+            float nearest = float.PositiveInfinity;
+            Vector3 focus = fallback;
+            foreach (var enemy in blue)
+                foreach (var ally in red)
+                {
+                    float distance = (enemy - ally).sqrMagnitude;
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    focus = Vector3.Lerp(enemy, ally, .20f);
+                }
+            return focus;
+        }
+
+        static IEnumerator ScoutVisibleFarBank(CameraMouseAdapter mouse, BattleController battle, SurveyView visit,
+            bool shotFirst = false)
         {
             var driver = Object.FindObjectOfType<BattleCameraDriver>();
             var hud = Object.FindObjectOfType<BattleHud>();
@@ -111,10 +144,10 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(driver.OverviewActive, "使用正式远景而不是暗改投影");
             }
 
-            // The same board envelope is on the player's minimap. Pan towards it
-            // without using any enemy positions, hidden or otherwise, to steer.
+            // Control pans to board center. Shot-first may use the visible minimap instead.
             var world = battle.PhysicsWorld;
             Vector3 boardCenter = new Vector3(world.WorldWidth * .5f, driver.FocusPoint.y, world.WorldDepth * .5f);
+            if (shotFirst) boardCenter = SurveyFocus(boardCenter, world);
             for (int step = 0; step < 2; step++)
             {
                 Rect view = camera.pixelRect;

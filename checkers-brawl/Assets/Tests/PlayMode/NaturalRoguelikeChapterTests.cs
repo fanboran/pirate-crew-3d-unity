@@ -245,7 +245,9 @@ namespace CheckersBrawl.Tests
             // the same run/route/clock with the first-turn guard option. Use the real
             // blue countermove and live crown position, not the floor preview, as evidence.
             bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
-            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening) : null;
+            bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
+            var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst) : null;
+            if (shotFirst) trace.Log("战术对照：实攻优先，落地后按同棋当前视图重选");
             bool checkedLoadout = false;
             int refocusTurn = -1;
             int scoutTurn = -1;
@@ -304,7 +306,8 @@ namespace CheckersBrawl.Tests
                     var team = battle.CurrentTeam;
                     int turnNumber = team.TotalTurnsTaken;
                     if (tactical != null && scoutEnabled && scoutTurn != turnNumber &&
-                        (team.SelectedCharacter == null || TurnRules.CanSwitchSelection(team.SelectedCharacter.CurrentAction)) &&
+                        (team.SelectedCharacter == null || TurnRules.CanSwitchSelection(team.SelectedCharacter.CurrentAction) ||
+                         (shotFirst && team.SelectedCharacter.CurrentAction.CanShoot)) &&
                         !cmd.GuardOpening && tactical.VisibleAttackScore <= 0f && (!canAct || cmd.Jump))
                     {
                         // A/B from 70232: on the same sixth red turn, R47 found a real dynamite shot
@@ -313,14 +316,23 @@ namespace CheckersBrawl.Tests
                         scoutTurn = turnNumber;
                         float beforeSurvey = tactical.ChosenScore;
                         var visit = new SurveyView();
-                        yield return ScoutVisibleFarBank(cameraMouse, battle, visit);
+                        yield return ScoutVisibleFarBank(cameraMouse, battle, visit, shotFirst);
                         bool surveyed = tactical.TryChoose(battle, out Command scanned, survey: true);
                         float after = tactical.ChosenScore;
-                        if (surveyed && tactical.VisibleAttackScore > 0f && !scanned.Jump && after > beforeSurvey + .01f)
+                        if (surveyed && tactical.VisibleAttackScore > 0f && !scanned.Jump &&
+                            (shotFirst || after > beforeSurvey + .01f))
                         {
                             cmd = scanned;
                             canAct = true;
-                            trace.Log($"侦察后实看出手胜过原跳/结束 {beforeSurvey:F1}→{after:F1}：{cmd}");
+                            trace.Log(shotFirst
+                                ? $"侦察发现实攻 {after:F1}，原视图仅有移位或结束：{cmd}"
+                                : $"侦察后实看出手胜过原跳/结束 {beforeSurvey:F1}→{after:F1}：{cmd}");
+                        }
+                        else if (shotFirst && surveyed && scanned.Jump && after > beforeSurvey + .01f)
+                        {
+                            cmd = scanned;
+                            canAct = true;
+                            trace.Log($"侦察后有更好落脚 {beforeSurvey:F1}→{after:F1}：{cmd}");
                         }
                         else
                         {
@@ -450,7 +462,7 @@ namespace CheckersBrawl.Tests
                     Assert.IsTrue(input.IsOperationActive, trace.Report("武器/跳跃未进入玩家操作态"));
                     var aim = input.AimImpactHit;
                     if (tactical != null && (cmd.Jump ? aim.Kind != BallisticHitKind.Floor
-                        || (cmd.GuardOpening && Vector3.Distance(aim.SurfacePoint, cmd.Point) > .9f)
+                        || ((cmd.GuardOpening || shotFirst) && Vector3.Distance(aim.SurfacePoint, cmd.Point) > .9f)
                         : FieldWeaponRules.Handles(cmd.Weapon) ? !input.FieldTargetValid
                         : aim.Kind == BallisticHitKind.Water || aim.Kind == BallisticHitKind.OutOfBounds))
                     {
