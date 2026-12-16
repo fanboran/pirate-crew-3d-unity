@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -17,6 +18,7 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using Debug = UnityEngine.Debug;
 
 namespace CheckersBrawl.Tests
 {
@@ -24,6 +26,7 @@ namespace CheckersBrawl.Tests
     public sealed class FormalStageOrbitAuditTests
     {
         const string AuditPath = "PC3D_STAGE_ORBIT_AUDIT_DIR";
+        const string ForceDraw = "PC3D_STAGE_ORBIT_FORCE_DRAW";
         static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
         static string _startupSave;
 
@@ -71,18 +74,22 @@ namespace CheckersBrawl.Tests
                 .ToArray();
             Assert.IsNotEmpty(meshes);
             var frames = new StringBuilder().AppendLine(
-                "phase,frame,yaw_deg,wall_ms,cpu_ms,gpu_ms,main_ns,render_ns,draw_calls,triangles");
+                "phase,frame,yaw_deg,wall_ms,cpu_ms,gpu_ms,main_ns,render_ns,draw_calls,triangles,camera_render_cpu_ms");
             var cuts = new StringBuilder().AppendLine(
                 "phase,yaw_deg,renderer,source_triangles,active,near_m,far_m,min_depth_m,max_depth_m,frustum_aabb");
             try
             {
                 yield return new WaitForSecondsRealtime(1.5f);
+                Assert.IsTrue(battle.AllCrews.Count == 8 && battle.AllCrews.All(c => c != null && c.Alive && c.IsGrounded),
+                    "正式关 4+4 开局无首轮输入应都生还并有真实支撑");
                 File.WriteAllLines(Path.Combine(path, prefix + "-settings.txt"), new[]
                 {
                     $"editor={Application.isEditor}", $"screen={Screen.width}x{Screen.height}",
                     $"window={cam.pixelWidth}x{cam.pixelHeight}", $"vsync={QualitySettings.vSyncCount}",
                     $"targetFrameRate={Application.targetFrameRate}", $"gpu={SystemInfo.graphicsDeviceName}",
-                    "只测生产 Battle，同进程相对性能；-1 表示计数器不可用。截图在采样之后。"
+                    $"controlled_draw={Environment.GetEnvironmentVariable(ForceDraw) == "1"}; target=1280x720",
+                    "camera_render_cpu_ms 是真相机逐样本绘制调用耗时，不是 GPU 或实际显示帧率。-1 为缺测。"
+
                 });
                 yield return Measure("still", 2.1f, 0f, cam, rig, injector, meshes, frames, cuts);
                 yield return Measure("orbit", 6.8f, 310f, cam, rig, injector, meshes, frames, cuts);
@@ -122,6 +129,29 @@ namespace CheckersBrawl.Tests
                             yield return DemoCapture.Observe($"{prefix}-view{i}-54m");
                         }
                     }
+                    if (Environment.GetEnvironmentVariable("PC3D_STAGE_ORBIT_DETAIL") == "1")
+                    {
+                        if (level == 6)
+                        {
+                            var overview = new Vector3(46f, 6f, 37f);
+                            rig.ApplyCaptureFraming(overview, 34f);
+                            rig.ApplyCaptureYaw(45f, overview, 82f);
+                            yield return DemoCapture.Observe("L06-complete-45");
+                            var station = meshes.First(r => r.name == "Bastion_StationArchive").bounds.center - Vector3.up * .8f;
+                            rig.ApplyCaptureFraming(station, 8f);
+                            rig.ApplyCaptureYaw(-45f, station, 36f);
+                            yield return DemoCapture.Observe("L06-station-foundation");
+                        }
+                        else
+                        {
+                            Vector3 vent = new Vector3(25.5f, 8.2f, 13.1f);
+                            rig.ApplyCaptureFraming(vent, 11.5f);
+                            rig.ApplyCaptureYaw(0f, vent, 36f);
+                            yield return DemoCapture.Observe("L05-vent-front");
+                            rig.ApplyCaptureYaw(90f, vent, 36f);
+                            yield return DemoCapture.Observe("L05-vent-side");
+                        }
+                    }
                 }
             }
             finally
@@ -142,28 +172,56 @@ namespace CheckersBrawl.Tests
             using var tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
             var timing = new FrameTiming[1];
             var views = new List<ViewSample>(20);
+            var previousTarget = cam.targetTexture;
+            bool controlledDraw = Environment.GetEnvironmentVariable(ForceDraw) == "1";
+            RenderTexture target = controlledDraw
+                ? RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32) : null;
+            if (target != null) cam.targetTexture = target;
             input.Moving = expectedTurn > 0f;
             float lastYaw = ActualYaw(cam), angle = 0f, nextCut = 0f;
-            double start = Time.realtimeSinceStartupAsDouble;
-            int frame = 0;
-            while (Time.realtimeSinceStartupAsDouble - start < seconds)
+            double start = Time.realtimeSinceStartupAsDouble, nextRender = start;
+            int frame = 0, drawn = 0;
+            try
             {
-                yield return null;
-                FrameTimingManager.CaptureFrameTimings();
-                bool hasTiming = FrameTimingManager.GetLatestTimings(1, timing) == 1;
-                float yaw = ActualYaw(cam);
-                angle += Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw));
-                lastYaw = yaw;
-                Append(frames, phase, frame++, yaw, 1000 * Time.unscaledDeltaTime,
-                    hasTiming ? timing[0].cpuFrameTime : -1d, hasTiming && timing[0].gpuFrameTime > 0 ? timing[0].gpuFrameTime : -1d,
-                    Value(main), Value(render), Value(calls), Value(tris));
-                if (Time.realtimeSinceStartupAsDouble - start >= nextCut)
+                while (Time.realtimeSinceStartupAsDouble - start < seconds)
                 {
-                    nextCut += .45f;
-                    views.Add(new ViewSample(cam, yaw));
+                    yield return null;
+                    double drawMs = -1d;
+                    var now = Time.realtimeSinceStartupAsDouble;
+                    if (target != null && now >= nextRender)
+                    {
+                        // 批处理空转帧常完全不渲染；同大小独立 RT 明确绘制每个实际样本。
+                        nextRender = now + 1d/40d;
+                        long started = Stopwatch.GetTimestamp();
+                        cam.Render();
+                        drawMs = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency;
+                        drawn++;
+                    }
+                    FrameTimingManager.CaptureFrameTimings();
+                    bool hasTiming = FrameTimingManager.GetLatestTimings(1, timing) == 1;
+                    float yaw = ActualYaw(cam);
+                    angle += Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw));
+                    lastYaw = yaw;
+                    Append(frames, phase, frame++, yaw, 1000 * Time.unscaledDeltaTime,
+                        hasTiming ? timing[0].cpuFrameTime : -1d, hasTiming && timing[0].gpuFrameTime > 0 ? timing[0].gpuFrameTime : -1d,
+                        Value(main), Value(render), Value(calls), Value(tris), drawMs);
+                    if (now - start >= nextCut)
+                    {
+                        nextCut += .45f;
+                        views.Add(new ViewSample(cam, yaw));
+                    }
                 }
             }
-            input.Moving = false;
+            finally
+            {
+                input.Moving = false;
+                if (target != null)
+                {
+                    cam.targetTexture = previousTarget;
+                    RenderTexture.ReleaseTemporary(target);
+                }
+            }
+            if (controlledDraw) Assert.Greater(drawn, 20, phase + " 显式绘制样本太少");
             foreach (var view in views) SampleBounds(phase, view, geometry, cuts);
             Assert.Greater(frame, 20, phase + " 证据帧太少");
             Assert.GreaterOrEqual(angle, expectedTurn, $"{phase} 没走到足够相机角度；实测 {angle:F1}°");
