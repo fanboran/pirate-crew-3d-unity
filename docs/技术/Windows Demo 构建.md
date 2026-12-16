@@ -6,10 +6,12 @@
 stamp="$(git rev-parse --short HEAD)-$(date +%Y%m%d-%H%M%S)"
 out="external/build/demo/$stamp/win64"
 bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScript.BuildFromCommandLineArgs \
-  -buildFlavor release -buildTarget win64 -buildScenes demo -buildScriptingBackend mono -buildNoZip \
+  -buildFlavor release -buildTarget win64 -buildScenes demo -buildScriptingBackend mono -buildNoZip -buildClean \
   -buildOutput "$out" -buildReport "external/build/demo/$stamp/build-report.json" \
   -buildCommit "$(git rev-parse HEAD)" -buildBranch "$(git rev-parse --abbrev-ref HEAD)"
 ```
+
+交付取干净构建。增量命中有时只给出成功状态，实际打入资源表为空，此时报告为 Rejected；不能以日志里的 Build Successful 或存在 exe 代替。换全新输出目录并使用 -buildClean 重建，只操作自己的隔离工作树。
 
 在已导入且依赖包缓存齐全的工作树可离线执行；刚开的工作树缺少锁定的 Git/UPM 包缓存会在 Unity 打开时失败，与打包开关无关。使用已激活的项目 Unity 和 Windows Mono 播放器模块。构建会按发布预设写入 PlayerSettings，适合独立干净工作树。
 
