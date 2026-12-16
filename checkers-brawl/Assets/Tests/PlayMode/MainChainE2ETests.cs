@@ -284,7 +284,16 @@ namespace CheckersBrawl.Tests
                     Assert.IsFalse(actor.IsGrounded);
                     Assert.AreEqual(0f, actor.CurrentVelocity.y, 0.01f);
                     Assert.IsTrue(battle.IsAnythingActive(), "最高点不能提前结束行动");
-                    yield return WaitForTrue(() => BattleApi.Selection.IsSelectedIdle, "落地后未恢复操作");
+                    float deadline = Time.realtimeSinceStartup + 5f;
+                    while (!BattleApi.Selection.IsSelectedIdle)
+                    {
+                        if (!actor.Alive || battle.CurrentTeam != battle.GetTeam(0)
+                            || interaction.SelectedCharacter != actor || Time.realtimeSinceStartup > deadline)
+                            Assert.Fail($"第 {jump + 1} 跳未恢复操作，交互 {interaction.State}，队伍 {battle.CurrentTeam?.Number}，"
+                                + $"生命 {actor.Health}，坐标 {actor.transform.position}，速度 {actor.CurrentVelocity}，"
+                                + $"接地 {actor.IsGrounded}，动作 {actor.CurrentAction}，场上活动 {battle.IsAnythingActive()}");
+                        yield return null;
+                    }
                     Assert.IsTrue(actor.IsGrounded);
                     Assert.IsFalse(actor.IsJumping);
                     Assert.AreEqual(actor.CrewId, BattleApi.Selection.Unit.CrewId);
