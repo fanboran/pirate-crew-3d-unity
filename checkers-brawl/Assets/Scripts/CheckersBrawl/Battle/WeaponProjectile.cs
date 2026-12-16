@@ -165,10 +165,14 @@ namespace CheckersBrawl.Battle
                 body.constraints = RigidbodyConstraints.FreezeAll;
                 // 运动由纯 C# 确定性步进器推进（与 TrajectoryPreview 逐帧同源），
                 // 刚体设为 kinematic、碰撞体继续服务爆炸/连锁的 OverlapSphere 查询。
-                body.isKinematic = true;
+                // 与棋子装配一致：接管前停掉动态惯性；运动学刚体禁止写入 PhysX 速度。
+                if (!body.isKinematic)
+                {
+                    body.velocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                    body.isKinematic = true;
+                }
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.velocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
             }
 
             // 不与投掷者自身碰撞，避免 Overlap/辅助碰撞误触发。
