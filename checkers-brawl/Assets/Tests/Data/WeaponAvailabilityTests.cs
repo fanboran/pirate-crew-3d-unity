@@ -3,20 +3,17 @@ using CheckersBrawl.Data;
 
 namespace CheckersBrawl.Tests.Data
 {
-    /// <summary>武器面板可玩集合：只有普通炸弹与八枚金币接通投掷链。</summary>
+    /// <summary>仅接通真实玩法的武器可以装备或作为补给。</summary>
     public sealed class WeaponAvailabilityTests
     {
         [Test]
-        public void OnlyBombAndPiecesOfEightArePlayable()
+        public void OnlyCompleteWeaponBehaviorsArePlayable()
         {
-            Assert.IsTrue(WeaponAvailability.IsPlayable(WeaponId.Cannonball));
-            Assert.IsTrue(WeaponAvailability.IsPlayable(WeaponId.PiecesOfEight));
-
             foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
             {
-                if (id == WeaponId.Cannonball || id == WeaponId.PiecesOfEight)
-                    continue;
-                Assert.IsFalse(WeaponAvailability.IsPlayable(id), id + " 现阶段不应可按");
+                bool expected = id == WeaponId.Cannonball || id == WeaponId.Dynamite
+                    || id == WeaponId.Banana || id == WeaponId.PiecesOfEight;
+                Assert.That(WeaponAvailability.IsPlayable(id), Is.EqualTo(expected), id.ToString());
             }
         }
     }

@@ -114,6 +114,9 @@ namespace CheckersBrawl.Battle
         int _nextCrewId;
         IReadOnlyList<int> _runBinding;
         public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
+
+        /// <summary>本场密封补给。开局广播前已建立；UI 不参与发奖。</summary>
+        public BattleSupply Supplies { get; private set; }
         List<CrewBase> _runTeam;
 
         readonly Dictionary<DieKind, DieArtwork> _diceArt = new Dictionary<DieKind, DieArtwork>();
@@ -268,6 +271,18 @@ namespace CheckersBrawl.Battle
                 if (_runBinding == null)
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }
+
+            int lootSeed;
+            if (IsPlayerRunBattle)
+            {
+                var run = RoguelikeRunApi.Run;
+                lootSeed = SupplyLootRules.DropSeed(
+                    RoguelikeRouteRules.DoorSeed(run.Seed, run.CurrentChapter, run.CurrentLevel),
+                    LevelNumber, (int)run.CurrentNode);
+            }
+            else
+                lootSeed = unchecked((int)DateTime.UtcNow.Ticks ^ Environment.TickCount);
+            Supplies = new BattleSupply(this, _source.Asset.airdropPool, lootSeed);
         }
 
         // 王位只在开局分配，阵亡不递补。第二顶蓝冠放在与第一顶相隔最远的另一出生位。
@@ -340,6 +355,7 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            Supplies?.Dispose();
             foreach (var art in _diceArt.Values) art.Release();
             _diceArt.Clear();
             RoguelikeRunApi.AbortBattle(_runBinding);
@@ -368,6 +384,14 @@ namespace CheckersBrawl.Battle
                     Destroy(projectile.gameObject);
             }
         }
+
+        void FixedUpdate()
+        {
+            if (_spawned && !_matchFinished && !BattlePause.IsPaused)
+                Supplies?.Tick(Time.fixedDeltaTime);
+        }
+
+        void LateUpdate() => Supplies?.SyncVisualFloor();
 
         void Update()
         {
@@ -565,10 +589,22 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        /// <summary>战场上的人类点击命令，只发给本回合自己的可远爆弹体。</summary>
+        public void RequestClickDetonateForCurrentPlayer()
+        {
+            var team = CurrentTeam;
+            var crew = team?.SelectedCharacter;
+            if (team == null || team.AiControlled || crew == null || !crew.Alive || IsMatchOver
+                || BattlePause.IsPaused || BattleUiBridge.ConfirmDialogOpen || Supplies?.Busy == true)
+                return;
+            for (int i = 0; i < _projectiles.Count; i++)
+                if (_projectiles[i] != null) _projectiles[i].RequestClickDetonateFor(crew);
+        }
+
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
-            if (_pendingDice != 0) return true;
+            if (_pendingDice != 0 || Supplies?.Busy == true) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -648,6 +684,7 @@ namespace CheckersBrawl.Battle
         {
             float radiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
             BattleExplosionFx.Spawn(worldCenter, radiusWorld, PhysicsWorld);
+            Supplies?.ApplyExplosion(worldCenter, radiusWorld, maxDamage);
             int overlapCount = OverlapSphereScratch(
                 ref _explosionOverlapScratch, worldCenter, radiusWorld, crewLayerMask);
             Collider[] overlaps = _explosionOverlapScratch;
@@ -1060,7 +1097,8 @@ namespace CheckersBrawl.Battle
         /// <summary>双方按本场目标判定胜负。无王冠规则时为全灭判定。</summary>
         public void CheckMatchOver()
         {
-            if (_matchFinished)
+            // 先兑现已触箱的奖励，避免最后一击与短演出同帧导致已领物品消失。
+            if (_matchFinished || Supplies?.Busy == true)
                 return;
 
             bool team0Alive = PlayerStanding;
@@ -1069,6 +1107,7 @@ namespace CheckersBrawl.Battle
                 return;
 
             _matchFinished = true;
+            Supplies?.Dispose();
 
             MatchOutcome outcome = TurnRules.ComputeOutcome(team0Alive, team1Alive, _teams[1].AiControlled);
 

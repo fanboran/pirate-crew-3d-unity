@@ -81,7 +81,7 @@ namespace CheckersBrawl.Combat
         /// <summary>该武器是否启用 Ballistics 手动积分（= 覆写表里有登记；未登记走 PhysX 现状）。</summary>
         public static bool HasManualIntegration(WeaponId id)
         {
-            return ProjectileContactOverrides.TryGet(id, out _);
+            return id == WeaponId.Banana || ProjectileContactOverrides.TryGet(id, out _);
         }
 
         /// <summary>取该武器的撞地积分参数（无覆写回退全局默认）。</summary>
@@ -91,6 +91,13 @@ namespace CheckersBrawl.Combat
             {
                 friction = overwrite.Friction;
                 bounce = overwrite.Bounce;
+            }
+            else if (id == WeaponId.Banana)
+            {
+                // 香蕉的专属跳弹同时用于瞄准预览和真弹，不能只让图标不同。
+                WeaponStats stats = WeaponCatalog.Get(id);
+                friction = stats.Friction;
+                bounce = stats.Bounce;
             }
             else
             {

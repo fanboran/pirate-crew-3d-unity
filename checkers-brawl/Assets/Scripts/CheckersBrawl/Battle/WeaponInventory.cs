@@ -148,6 +148,26 @@ namespace CheckersBrawl.Battle
             return FirstIndexOf(id) >= 0;
         }
 
+        /// <summary>同物品所有有限槽剩余的实际出手次数；无限库存返回 int.MaxValue。</summary>
+        public int CountUses(WeaponId id)
+        {
+            int total = 0;
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                Slot slot = _slots[i];
+                if (slot.Id != id) continue;
+                if (slot.Infinite) return int.MaxValue;
+                total = (int)System.Math.Min(int.MaxValue - 1L, (long)total + slot.UsesRemaining);
+            }
+            return total;
+        }
+
+        /// <summary>补给一件有限的、真正可出手的武器；不改现有装备，不把叠加数量误作无限。</summary>
+        internal void AddFiniteSupply(WeaponId id)
+        {
+            _slots.Add(new Slot { Id = id, Infinite = false, UsesRemaining = ReuseCount(id) });
+        }
+
         /// <summary>装备指定槽位；索引非法返回 false。</summary>
         public bool Equip(int index)
         {

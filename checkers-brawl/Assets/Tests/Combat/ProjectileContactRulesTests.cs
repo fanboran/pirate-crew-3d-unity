@@ -7,8 +7,7 @@ namespace CheckersBrawl.Combat.Tests
     /// <summary>
     /// S2 弹跳/摩擦参数化的数据面与 3D 积分封装测试。
     ///
-    /// 【回归钉】覆写表现役为空 → 全部武器回退全局默认（BalanceConfig.Defaults），
-    /// 与参数化前逐位一致；登记后才按武器分叉。
+    /// 【回归钉】香蕉使用目录里的专属跳弹；其它未覆写武器仍走全局默认。
     /// 【积分数学】断言只覆盖 <see cref="Ballistics"/> 口径在世界向量上的拆装
     /// （方向保持/下限保护/竖直独立），公式本体由 BallisticsTests 钉住。
     /// </summary>
@@ -31,19 +30,22 @@ namespace CheckersBrawl.Combat.Tests
         }
 
         // ------------------------------------------------------------------
-        // 覆写表：空表回退全局默认（现状逐位一致）
+        // 覆写表优先；基础解析仅给已接实战的香蕉专属跳弹
         // ------------------------------------------------------------------
 
         [Test]
-        public void EmptyTable_AllWeaponsResolveToGlobalDefaults()
+        public void EmptyTable_UsesBananaCatalogBounceWithDefaultsForOtherWeapons()
         {
             Assert.AreEqual(0, ProjectileContactOverrides.Count);
 
             foreach (WeaponStats stats in WeaponCatalog.All)
             {
                 ProjectileContactRules.Resolve(stats.Id, out float friction, out float bounce);
-                Assert.AreEqual(BalanceConfig.Defaults.DefaultFriction, friction, Eps, stats.Id.ToString());
-                Assert.AreEqual(BalanceConfig.Defaults.DefaultBounce, bounce, Eps, stats.Id.ToString());
+                bool jumping = stats.Id == WeaponId.Banana;
+                Assert.AreEqual(jumping ? stats.Friction : BalanceConfig.Defaults.DefaultFriction,
+                    friction, Eps, stats.Id.ToString());
+                Assert.AreEqual(jumping ? stats.Bounce : BalanceConfig.Defaults.DefaultBounce,
+                    bounce, Eps, stats.Id.ToString());
             }
         }
 
@@ -51,14 +53,14 @@ namespace CheckersBrawl.Combat.Tests
         public void Registered_OverrideChangesOnlyThatWeapon()
         {
             ProjectileContactOverrides.Register(
-                WeaponId.Banana, new ProjectileContactOverride(friction: 0.5f, bounce: 0.8f));
+                WeaponId.Banana, new ProjectileContactOverride(friction: 0.32f, bounce: 0.68f));
             Assert.AreEqual(1, ProjectileContactOverrides.Count);
             Assert.IsTrue(ProjectileContactRules.HasManualIntegration(WeaponId.Banana));
             Assert.IsFalse(ProjectileContactRules.HasManualIntegration(WeaponId.CherryBomb));
 
             ProjectileContactRules.Resolve(WeaponId.Banana, out float friction, out float bounce);
-            Assert.AreEqual(0.5f, friction, Eps);
-            Assert.AreEqual(0.8f, bounce, Eps);
+            Assert.AreEqual(0.32f, friction, Eps);
+            Assert.AreEqual(0.68f, bounce, Eps);
 
             // 其余武器仍回退默认。
             ProjectileContactRules.Resolve(WeaponId.CherryBomb, out float otherFriction, out float otherBounce);

@@ -88,6 +88,13 @@ namespace CheckersBrawl.Battle
                 _pendingClickDetonate = true;
         }
 
+        internal void RequestClickDetonateFor(CrewBase acting)
+        {
+            if (acting == null || _owner != acting || _placed || !IsInFlight || Time.frameCount <= _launchFrame)
+                return;
+            RequestClickDetonate();
+        }
+
         /// <summary>
         /// 把 3D 世界速度折算成 Flash「静止」判据需要的 (vx, vy)（px/帧）。
         ///   · vx = XZ 平面速度模长；vy = 世界 Y 速度 / FlashSpeedScale。
@@ -247,14 +254,6 @@ namespace CheckersBrawl.Battle
             if (DieVisual != null)
                 DieVisual.Rotate(new Vector3(2, 3, 1), 510f * Time.deltaTime, Space.Self);
 
-            // 玩家点击引爆（如 banana）：排除发射同帧鼠标事件，避免出手瞬间自爆。
-            if (!_placed && _inFlight
-                && Time.frameCount > _launchFrame
-                && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger)
-                && Input.GetMouseButtonDown(0))
-            {
-                _pendingClickDetonate = true;
-            }
 
             HandleWaterAndBounds();
         }
