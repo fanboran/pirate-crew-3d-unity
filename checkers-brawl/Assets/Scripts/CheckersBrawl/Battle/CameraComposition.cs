@@ -47,6 +47,72 @@ namespace CheckersBrawl.Battle
             return Mathf.Clamp(desired, minFocus, maxFocus);
         }
 
+        // 首镜比单目标的保守安全区略宽，但避开 HUD 中轴和两侧底栏。
+        public static readonly Rect OpeningSafeArea = Rect.MinMaxRect(.11f, .19f, .89f, .74f);
+
+        /// <summary>单位的视平面包围盒。含脚、头、头顶状态条，而不是只算单位世界坐标。</summary>
+        public struct OpeningBounds
+        {
+            public Vector2 Min { get; private set; }
+            public Vector2 Max { get; private set; }
+            public int Count { get; private set; }
+
+            public void AddPawn(Vector3 center, Vector3 half, Vector3 right, Vector3 up)
+            {
+                Vector2 projected = new Vector2(Vector3.Dot(center, right), Vector3.Dot(center, up));
+                var ext = new Vector2(ProjectExtent(half, right) + .18f, ProjectExtent(half, up) + .14f);
+                var lo = projected - ext;
+                var hi = projected + ext + new Vector2(0f, .36f);
+                if (Count++ == 0)
+                {
+                    Min = lo;
+                    Max = hi;
+                }
+                else
+                {
+                    Min = Vector2.Min(Min, lo);
+                    Max = Vector2.Max(Max, hi);
+                }
+            }
+
+            static float ProjectExtent(Vector3 half, Vector3 axis)
+            {
+                return Mathf.Abs(axis.x) * half.x + Mathf.Abs(axis.y) * half.y + Mathf.Abs(axis.z) * half.z;
+            }
+        }
+
+        /// <summary>只容许小幅拓宽普通镜头。放不下便拒绝整组解，交给局部构图，而不是越拉越远。</summary>
+        public static bool TryOpeningFrame(Vector3 lead, in OpeningBounds group, Vector3 right, Vector3 up,
+            Vector2 normalVisible, float maxScale, out Vector3 focus, out float scale)
+        {
+            focus = lead;
+            scale = 1f;
+            if (group.Count == 0 || normalVisible.x <= .01f || normalVisible.y <= .01f)
+                return false;
+
+            Rect safe = OpeningSafeArea;
+            // 视口再缩半个百分点，补偿吸附与受击前的轻微摆动。
+            const float guard = .005f;
+            Vector2 span = group.Max - group.Min;
+            float need = Mathf.Max(span.x / ((safe.width - 2f * guard) * normalVisible.x),
+                                   span.y / ((safe.height - 2f * guard) * normalVisible.y));
+            if (need > maxScale)
+                return false;
+            scale = Mathf.Max(1f, need);
+            var visible = normalVisible * scale;
+            var leadPlane = new Vector2(Vector3.Dot(lead, right), Vector3.Dot(lead, up));
+            var center = (group.Min + group.Max) * .5f;
+            // 出战双方为画面主角；仍稍向先手队员靠近，而不是选哪边画面就跳到哪边。
+            Vector2 desired = Vector2.Lerp(center, leadPlane, .18f);
+            Vector2 aim = desired - (safe.center - new Vector2(.5f, .5f)) * visible;
+            aim.x = Mathf.Clamp(aim.x, group.Max.x - (safe.xMax - guard - .5f) * visible.x,
+                group.Min.x - (safe.xMin + guard - .5f) * visible.x);
+            aim.y = Mathf.Clamp(aim.y, group.Max.y - (safe.yMax - guard - .5f) * visible.y,
+                group.Min.y - (safe.yMin + guard - .5f) * visible.y);
+            focus += right * (aim.x - leadPlane.x) + up * (aim.y - leadPlane.y);
+            return true;
+        }
+
         /// <summary>短暂前视，因时间步抖动不能一次跳过数米；跟随本身仍由驱动平滑。</summary>
         public static Vector3 Anticipation(Vector3 velocity, bool pawn)
         {

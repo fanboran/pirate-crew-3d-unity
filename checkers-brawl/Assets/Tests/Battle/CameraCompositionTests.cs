@@ -37,6 +37,50 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void CloudWalkSpawns_AreReadableWithBothTeamsAndAModestOpeningLens()
+        {
+            // 云端漫步双方站位与可站面高差：红四棋、蓝三棋。
+            var pawns = new[]
+            {
+                new Vector3(23f, 6.5f, 23.5f), new Vector3(25f, 6.5f, 23.5f),
+                new Vector3(23f, 6.5f, 26.5f), new Vector3(25f, 6.5f, 26.5f),
+                new Vector3(15.5f, 7.5f, 6.5f), new Vector3(18.5f, 7.5f, 6.5f),
+                new Vector3(17f, 7.5f, 3f)
+            };
+            Vector3 forward = -CameraFraming.ComputeFocusOffset(0f, 30f, 1f);
+            Quaternion rotation = CameraFraming.ComputeRotationLooking(forward, 0f);
+            Vector3 right = CameraFraming.Rotate(rotation, Vector3.right);
+            Vector3 up = CameraFraming.Rotate(rotation, Vector3.up);
+            var group = new CameraComposition.OpeningBounds();
+            foreach (var pawn in pawns)
+                group.AddPawn(pawn, new Vector3(.33f, .86f, .33f), right, up);
+            var normal = new Vector2(40f, 22.5f);
+            Assert.IsTrue(CameraComposition.TryOpeningFrame(
+                pawns[3], group, right, up, normal, 1.24f, out var focus, out float scale));
+            Assert.That(scale, Is.InRange(1f, 1.24f));
+            var viewportCenter = new Vector2(Vector3.Dot(focus, right), Vector3.Dot(focus, up));
+            var minimum = (group.Min - viewportCenter) / (normal * scale) + new Vector2(.5f, .5f);
+            var maximum = (group.Max - viewportCenter) / (normal * scale) + new Vector2(.5f, .5f);
+            Assert.That(CameraComposition.OpeningSafeArea.Contains(minimum), Is.True);
+            Assert.That(CameraComposition.OpeningSafeArea.Contains(maximum), Is.True);
+            Vector3 oldFocus = CameraComposition.Frame(pawns[3], pawns[2], right, up, normal,
+                CameraComposition.EstablishingAnchor);
+            Assert.That(CameraComposition.IsSafe(pawns[6], oldFocus, right, up, normal), Is.False,
+                "回归必须能揭露原先以单队为焦点会丢另一队");
+        }
+
+        [Test]
+        public void LongOpeningArena_RejectsAForcedOverview()
+        {
+            var group = new CameraComposition.OpeningBounds();
+            var half = new Vector3(.3f, .9f, .3f);
+            group.AddPawn(new Vector3(-25f, 2f, -9f), half, Vector3.right, Vector3.up);
+            group.AddPawn(new Vector3(25f, 9f, 11f), half, Vector3.right, Vector3.up);
+            Assert.That(CameraComposition.TryOpeningFrame(Vector3.zero, group, Vector3.right, Vector3.up,
+                new Vector2(40f, 22.5f), 1.24f, out _, out _), Is.False);
+        }
+
+        [Test]
         public void RemoteReaction_DoesNotPullPrimaryOutOfFrame()
         {
             var primary = new Vector3(2f, 2f, 0f);

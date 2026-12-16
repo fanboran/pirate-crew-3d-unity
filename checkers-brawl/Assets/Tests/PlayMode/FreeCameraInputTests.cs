@@ -218,6 +218,10 @@ namespace CheckersBrawl.Tests
             Assert.IsNotNull(selected, "当前回合应有存活单位");
 
             SetState(InteractionState.OperationActive, selected);
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            for (int i = 0; i < 30 && _driver.CurrentOrthoScaleMultiplier >
+                CameraFraming.DefaultOrthoScaleMultiplier + .025f; i++)
+                yield return new WaitForSecondsRealtime(.02f);
             Vector3 startGoal = _driver.GoalPosition;
             Assert.AreEqual(CameraFraming.DefaultOrthoScaleMultiplier, _driver.CurrentOrthoScaleMultiplier, 0.05f,
                 "战斗默认视野应处于中间态倍率（1.5× = 22.5m）");
@@ -272,6 +276,38 @@ namespace CheckersBrawl.Tests
             yield return null;
             Assert.IsTrue(_driver.OverviewActive, "玩家手动打开的远景退出操作后应继续保留");
             EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_FirstSelectionKeepsBothTeamsOutOfHud()
+        {
+            if (_battle.LevelNumber != 1 || Camera.main.aspect < 1.25f)
+                Assert.Ignore("本用例验证小地图宽画幅。狭长窗口、其他关允许采用局部对位。");
+            CrewBase red = _battle.GetTeam(0).FirstAlive();
+            Assert.IsNotNull(red);
+            Assert.That(_interaction.SelectUnit(red), Is.True);
+            yield return new WaitForSecondsRealtime(.2f);
+
+            Vector3 focus = _driver.GoalPosition;
+            int redVisible = 0;
+            int blueVisible = 0;
+            foreach (CrewBase pawn in _battle.AllCrews)
+            {
+                if (!pawn.Alive) continue;
+                float extent = pawn.WorldHalfExtents.y;
+                Vector3 floor = Camera.main.WorldToViewportPoint(pawn.PhysicsCenter - Vector3.up * extent);
+                Vector3 head = Camera.main.WorldToViewportPoint(pawn.PhysicsCenter + Vector3.up * (extent + .26f));
+                Assert.That(floor.z, Is.GreaterThan(0f), "棋子应在镜头前方");
+                Assert.That(head.x, Is.InRange(.09f, .91f), "两队棋子不裁到两侧");
+                Assert.That(floor.y, Is.GreaterThan(.16f), "脚下要露出才好判断落点和距离");
+                Assert.That(head.y, Is.LessThan(.76f), "棋子头顶不能压在上方 HUD");
+                if (pawn.TeamIndex == 0) redVisible++;
+                else blueVisible++;
+            }
+            Assert.That(redVisible, Is.GreaterThan(0));
+            Assert.That(blueVisible, Is.GreaterThan(0));
+            Assert.That(_driver.GoalPosition, Is.EqualTo(focus), "普通点选保留对阵镜头");
+            Assert.That(_driver.OverviewActive, Is.False);
         }
 
         [UnityTest]
