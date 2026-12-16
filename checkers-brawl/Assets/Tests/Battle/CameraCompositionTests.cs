@@ -36,8 +36,10 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(IsSafe(landing, pose, Wide), Is.True);
         }
 
-        [Test]
-        public void CloudWalkSpawns_AreReadableWithBothTeamsAndAModestOpeningLens()
+        [TestCase(640, 480)]
+        [TestCase(1280, 720)]
+        [TestCase(1920, 1080)]
+        public void CloudWalkSpawns_AreReadableWithBothTeamsWithinTheSameWorldSpan(int width, int height)
         {
             // 云端漫步双方站位与可站面高差：红四棋、蓝三棋。
             var pawns = new[]
@@ -54,10 +56,14 @@ namespace CheckersBrawl.Battle.Tests
             var group = new CameraComposition.OpeningBounds();
             foreach (var pawn in pawns)
                 group.AddPawn(pawn, new Vector3(.33f, .86f, .33f), right, up);
-            var normal = new Vector2(40f, 22.5f);
+            // 两倍像素下，40/22.5 是 1080p 的保底视野，但 640×480 原生验证不能沿用这个倍率。
+            float ordinaryHeight = height / 48f;
+            var normal = new Vector2(ordinaryHeight * width / height, ordinaryHeight);
             Assert.IsTrue(CameraComposition.TryOpeningFrame(
-                pawns[3], group, right, up, normal, 1.24f, out var focus, out float scale));
-            Assert.That(scale, Is.InRange(1f, 1.24f));
+                pawns[3], group, right, up, normal, CameraComposition.OpeningHeightLimit,
+                out var focus, out float scale));
+            Assert.That(ordinaryHeight * scale, Is.LessThanOrEqualTo(CameraComposition.OpeningHeightLimit));
+            Assert.That(scale, Is.GreaterThanOrEqualTo(1f));
             var viewportCenter = new Vector2(Vector3.Dot(focus, right), Vector3.Dot(focus, up));
             var minimum = (group.Min - viewportCenter) / (normal * scale) + new Vector2(.5f, .5f);
             var maximum = (group.Max - viewportCenter) / (normal * scale) + new Vector2(.5f, .5f);
@@ -77,7 +83,19 @@ namespace CheckersBrawl.Battle.Tests
             group.AddPawn(new Vector3(-25f, 2f, -9f), half, Vector3.right, Vector3.up);
             group.AddPawn(new Vector3(25f, 9f, 11f), half, Vector3.right, Vector3.up);
             Assert.That(CameraComposition.TryOpeningFrame(Vector3.zero, group, Vector3.right, Vector3.up,
-                new Vector2(40f, 22.5f), 1.24f, out _, out _), Is.False);
+                new Vector2(40f, 22.5f), CameraComposition.OpeningHeightLimit, out _, out _), Is.False);
+        }
+
+        [Test]
+        public void Resize_TransfersTheLensWithoutJumpingTheWorldSpan()
+        {
+            const float physical = 25f;
+            const float small = 240f / 36f;
+            const float large = 360f / 36f;
+            float optical = CameraComposition.TransferOpticalScale(physical / small, small, large);
+            Assert.That(optical * large, Is.EqualTo(physical).Within(.001f));
+            Assert.That(CameraComposition.TransferOpticalScale(optical, large, small) * small,
+                Is.EqualTo(physical).Within(.001f));
         }
 
         [Test]
