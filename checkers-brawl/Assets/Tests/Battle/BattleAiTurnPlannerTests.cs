@@ -1,3 +1,4 @@
+using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Data;
@@ -196,6 +197,67 @@ namespace CheckersBrawl.Tests.Battle
             Assert.AreEqual(a.Kind, b.Kind);
             Assert.AreEqual(a.Velocity, b.Velocity);
             Assert.AreEqual(probes, ai.LastSpeculativeTrajectoryCount);
+        }
+
+        [Test]
+        public void BlockedDirectApproachTakesARealSideRelayWithoutReturningToItsOldSpot()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(3, 6f);
+            var enemy = new[] { new Vector3(44f, 0f, 20f) };
+            var world = RelayWorld(true);
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, enemy, world, null, true, out var detour));
+            Assert.IsTrue(detour.IsDetour, "直线推进无解时才触发绕行");
+            Assert.AreEqual(BattleAiActionKind.Jump, detour.Kind);
+            Assert.AreEqual(actor.CrewId, detour.CrewId);
+            Assert.That(detour.LandingCenter.z, Is.GreaterThan(26.45f));
+            Assert.That(Vector3.Distance(detour.LandingCenter, enemy[0]),
+                Is.GreaterThan(Vector3.Distance(actor.Center, enemy[0])), "第一跳应真实远离对手以绕过障碍");
+            Assert.IsTrue(JumpRules.PredictLanding(world, actor.Center, detour.Velocity, actor.HalfExtents, actor.CrewId,
+                new Vector3[48], out _, out var landing, out _, out bool blocked));
+            Assert.IsFalse(blocked);
+            Assert.AreEqual(BallisticHitKind.Floor, landing.Kind);
+            Assert.AreEqual(detour.LandingCenter, landing.Point);
+            Assert.That(ai.LastDetourLandingProbes, Is.InRange(1, BattleAiTurnPlanner.DetourLandingProbeLimit));
+            Assert.That(ai.LastSpeculativeTrajectoryCount, Is.LessThanOrEqualTo(BattleAiTurnPlanner.SpeculativeTrajectoryLimit));
+            Assert.That(ai.LastSpeculativePhysicsSteps, Is.LessThanOrEqualTo(BattleAiTurnPlanner.SpeculativeStepLimit));
+
+            var committed = typeof(BattleAiTurnPlanner).GetMethod("RecordExecutedDetour", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(committed);
+            committed.Invoke(ai, new object[] { actor.CrewId, actor.Center });
+            var arrived = new BattleAiActor(actor.CrewId, landing.Point + (actor.Pivot - actor.Center),
+                landing.Point, Half, actor.Inventory, true, true);
+            Assert.IsFalse(ai.TryPlan(new[] { arrived }, enemy, world, arrived.CrewId, false, out _),
+                "本回合不能用假想的第二跳或提前射击");
+            Assert.IsTrue(ai.TryPlan(new[] { arrived }, enemy, world, null, true, out var next));
+            Assert.AreEqual(BattleAiActionKind.Jump, next.Kind);
+            Assert.AreEqual(actor.CrewId, next.CrewId);
+            Assert.That(next.LandingCenter.x, Is.GreaterThan(11.5f), "换回合后走真中继，不跳回刚离开的原台");
+        }
+
+        [Test]
+        public void SidePatchWithoutAnyUsefulFurtherLandingDoesNotTriggerBlindMovement()
+        {
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(3, 6f);
+            var enemy = new[] { new Vector3(44f, 0f, 20f) };
+            Assert.IsFalse(ai.TryPlan(new[] { actor }, enemy, RelayWorld(false), null, true, out _),
+                "有退台本身不代表能绕出去，不能用原地来回跳掩盖堵路");
+        }
+
+        static BattlePhysicsWorld RelayWorld(bool links)
+        {
+            var start = Rect.MinMaxRect(3f, 17.8f, 8f, 22f);
+            var side = Rect.MinMaxRect(3.6f, 26.0f, 7.8f, 32f);
+            var target = Rect.MinMaxRect(42f, 17f, 48f, 23f);
+            var world = World(links
+                ? new RegionalFloor(start, side, target, Rect.MinMaxRect(11.5f, 26.8f, 17.2f, 32.4f),
+                    Rect.MinMaxRect(20.5f, 25f, 25.5f, 32.5f))
+                : new RegionalFloor(start, side, target));
+            world.AddObstacle(new PhysicsObstacle(-1, new Vector3(8.8f, -1f, 0f),
+                new Vector3(10.8f, 12f, 26.2f), false));
+            AddEnemyBody(world, new Vector3(44f, 0f, 20f), 4);
+            return world;
         }
 
         static void AddEnemyBody(BattlePhysicsWorld world, Vector3 floor, int id)

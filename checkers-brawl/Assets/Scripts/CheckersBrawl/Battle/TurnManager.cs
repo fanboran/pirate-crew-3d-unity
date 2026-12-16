@@ -206,8 +206,10 @@ namespace CheckersBrawl.Battle
                 if (plan.Kind == BattleAiActionKind.Jump)
                 {
                     if (!crew.IsGrounded || !crew.CurrentAction.CanThrow) return false;
+                    Vector3 departure = crew.PhysicsCenter;
                     crew.ApplyLaunchVelocity(plan.Velocity);
                     crew.MarkThrowSelf();
+                    if (plan.IsDetour) _ai.RecordExecutedDetour(crew.CrewId, departure);
                     _aiRepositioned = true;
                     action = BattleActionKind.ThrowSelf;
                 }
