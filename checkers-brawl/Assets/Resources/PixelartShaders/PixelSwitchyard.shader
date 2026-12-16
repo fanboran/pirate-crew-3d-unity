@@ -17,6 +17,7 @@ Shader "CheckersBrawl/PixelSwitchyard"
         float _OutlinePriority, _CreaseMode, _NoOutline, _Housing, _SignalSpeed;
         CBUFFER_END
         float4 _SwitchyardEcho;
+        float4 _SwitchyardRoute;
         float _OutlineId;
 
         struct InData
@@ -128,6 +129,25 @@ Shader "CheckersBrawl/PixelSwitchyard"
                     float delta = length(ws.xz-_SwitchyardEcho.xy) - 9.*elapsed;
                     if (elapsed>=0. && elapsed<1.32 && abs(delta)<.26)
                         rgb = lerp(rgb,Inks[13]/255.,slot>=10u ? .75 : .16);
+                }
+                // 电荷只沿这轮的线路传到插口，不在空孔上造出假桥，也不把整张图闪白。
+                float age = _Time.y-_SwitchyardRoute.z;
+                if (_SwitchyardRoute.w>.5 && age>=0 && age<.88)
+                {
+                    float2 pos=ws.xz-_SwitchyardRoute.xy;
+                    float2 lane=abs(float2(pos.y-pos.x,pos.x+pos.y))*.70710678;
+                    if (_SwitchyardRoute.w>1.5) lane=lane.yx;
+                    float reach=age*26.;
+                    float away=length(float2(lane.x,lane.y-min(lane.y,9.2)));
+                    float follow=abs(lane.y-9.2);
+                    float routeDist=min(away,follow);
+                    float pulseAlong=min(lane.y,9.2)+lane.x;
+                    float trail=reach-pulseAlong;
+                    if (routeDist<2.35 && trail>-.3 && trail<3.8)
+                    {
+                        float amount=(trail<1.2?.94:.5)*(routeDist<1.2?1.:.56);
+                        rgb=lerp(rgb,Inks[13]/255.,amount*(slot>=10u?1.:.34));
+                    }
                 }
                 #ifndef UNITY_COLORSPACE_GAMMA
                     rgb = SRGBToLinear(saturate(rgb));

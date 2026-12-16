@@ -13,6 +13,7 @@ namespace CheckersBrawl.SceneArt
         public Renderer[] offMapDetails;
 
         static readonly int Outline = Shader.PropertyToID("_CyberOutlineTint");
+        static readonly int Route = Shader.PropertyToID("_SwitchyardRoute");
         static readonly int Echo = Shader.PropertyToID("_SwitchyardEcho");
         static readonly Vector3 Right = new Vector3(-.707107f, 0, .707107f);
         static readonly Vector3 Back = new Vector3(-.707107f, 0, -.707107f);
@@ -26,7 +27,8 @@ namespace CheckersBrawl.SceneArt
         Light _sun;
         LightShadows _shadows;
         float _strength;
-        Vector4 _oldTint, _oldEcho;
+        Vector4 _oldTint, _oldEcho, _oldRoute;
+        float _switchAt = -5;
         Vector3 _eyeOrigin, _readerOrigin;
         Pivot _hand, _cage, _chip, _wheel;
 
@@ -81,6 +83,8 @@ namespace CheckersBrawl.SceneArt
             _owns = true;
             _oldTint = Shader.GetGlobalVector(Outline);
             _oldEcho = Shader.GetGlobalVector(Echo);
+            _oldRoute = Shader.GetGlobalVector(Route);
+            Shader.SetGlobalVector(Route, Vector4.zero);
             Shader.SetGlobalVector(Outline, new Vector4(.18f, 1, .52f, 1));
             Shader.SetGlobalVector(Echo, Vector4.zero);
             _sun = RenderSettings.sun;
@@ -100,9 +104,19 @@ namespace CheckersBrawl.SceneArt
             _owns = false;
             Shader.SetGlobalVector(Outline, _oldTint);
             Shader.SetGlobalVector(Echo, _oldEcho);
+            Shader.SetGlobalVector(Route, _oldRoute);
             if (_sun == null) return;
             _sun.shadows = _shadows;
             _sun.shadowStrength = _strength;
+        }
+
+        // 换向时先让储能环扣紧，再由芯核沿着刚接通的两条弦向四个插口放电。
+        public void OnRerouted(int phase)
+        {
+            if (!_owns) return;
+            _switchAt=Time.time;
+            var center=transform.position;
+            Shader.SetGlobalVector(Route,new Vector4(center.x,center.z,_switchAt,phase+1));
         }
 
         void LateUpdate()
@@ -133,7 +147,9 @@ namespace CheckersBrawl.SceneArt
             _hand.Pose(Quaternion.AngleAxis(Mathf.Floor(t*8)*1.875f,Axis));
             float lift=Mathf.Sin(beat*2.4f);
             _chip.Pose(Quaternion.Euler(22,beat*48,19),lift*.22f);
-            _cage.Pose(Quaternion.AngleAxis(-beat*21,Vector3.up),-lift*.14f);
+            float stroke = Mathf.Clamp01((t-_switchAt)*1.8f);
+            float preload = Mathf.Sin(stroke*Mathf.PI);
+            _cage.Pose(Quaternion.AngleAxis(-beat*21-preload*42, Vector3.up),-lift*.14f+.33f*preload);
             _wheel.Pose(Quaternion.AngleAxis(beat*40,Axis));
             reader.localPosition=_readerOrigin+Vector3.up*1.26f*Mathf.Sin(beat*2.35f);
         }

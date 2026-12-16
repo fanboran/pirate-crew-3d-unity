@@ -46,7 +46,7 @@ namespace CheckersBrawl.EditorTools
 
         static void Arm()
         {
-            _timeout = EditorApplication.timeSinceStartup + 80;
+            _timeout = EditorApplication.timeSinceStartup + 160;
             _frames = _motionCursor = 0;
             _lastMotionFrame = -1;
             _recording = Environment.GetEnvironmentVariable("PC3D_SWITCHYARD_CLIP")=="1";
@@ -81,7 +81,8 @@ namespace CheckersBrawl.EditorTools
                     var motion = Directory.CreateDirectory(Path.Combine(Folder,"motion"));
                     string id=_motionCursor.ToString("D3");
                     Shot(main,center,Path.Combine("motion","core-"+id),0,0,1.58f,30,45,7.5f,1920,1080);
-                    Shot(main,center,Path.Combine("motion","whole-"+id),0,1.5f,5.5f,30,45,22,1280,720);
+                    Shot(main,center,Path.Combine("motion","whole-"+id),0,1.5f,5.5f,30,45,22,3840,2160);
+                    Shot(main,center,Path.Combine("motion","reader-"+id),-12.7f,14.8f,2.3f,30,45,7.5f,1920,1080);
                     Shot(main,center,Path.Combine("motion","archive-"+id),-28.1f,1.4f,1.4f,30,45,7.5f,1920,1080);
                     if (++_motionCursor==24 || _motionCursor==48)
                     {
@@ -157,7 +158,7 @@ namespace CheckersBrawl.EditorTools
                 texture.ReadPixels(new Rect(0,0,width,height),0,0,false);
                 texture.Apply(false,false);
                 string file = Path.Combine(Folder,name+".png");
-                if (_recording && name.StartsWith("motion",StringComparison.Ordinal) && width==1920)
+                if (_recording && name.StartsWith("motion",StringComparison.Ordinal))
                 {
                     // 同母题格子的出图口径。每个艺术像素只采一次，不做滤波或二次插值。
                     var cells = new Texture2D(width/2,height/2,TextureFormat.RGB24,false);
@@ -238,6 +239,23 @@ namespace CheckersBrawl.EditorTools
             Physics.SyncTransforms();
             for (int i=0;i<4;i++) turns.RequestEndTurn();
             Check(0,0);
+            // 两个横向口同时留置。使用真实注册表的无归属占位盒，半个盒子贴着圆盘边沿。
+            var props=controller.PersistentObjects;
+            int Hold(int index)
+            {
+                var b=bus.ports[index].plate.bounds;
+                var point=new Vector3(b.max.x-.10f,b.max.y+.245f,b.center.z);
+                return props.Register(new PersistentObjectEntry(0,default,point,Vector3.one*.245f,-1));
+            }
+            int north=Hold(0),south=Hold(1);
+            turns.RequestEndTurn();
+            turns.RequestEndTurn();
+            Check(1,2);
+            if (!props.Remove(north) || !props.Remove(south))
+                throw new InvalidOperationException("测试占位物未登记");
+            for (int i=0;i<4;i++) turns.RequestEndTurn();
+            Check(1,0);
+            Debug.Log("[Switchyard] 双插口边沿占位及释放通过");
             if (!phaseZeroConnected || !phaseOneConnected)
                 throw new InvalidOperationException("至少一个交换相位没有通过逐跳连通性验证");
         }

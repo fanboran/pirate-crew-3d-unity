@@ -45,9 +45,11 @@ namespace CheckersBrawl.SceneArt
         public int Phase { get; private set; }
         BattleController _battle;
         TurnManager _turns;
+        SwitchyardSignal _signal;
 
         void Start()
         {
+            _signal = GetComponent<SwitchyardSignal>();
             _battle = FindFirstObjectByType<BattleController>();
             _turns = FindFirstObjectByType<TurnManager>();
             if (_battle == null || _turns == null) return;
@@ -75,6 +77,7 @@ namespace CheckersBrawl.SceneArt
                 port.Set(scheduled || latched, latched);
             }
             Physics.SyncTransforms();
+            if (_signal != null) _signal.OnRerouted(phase);
         }
     }
 }
