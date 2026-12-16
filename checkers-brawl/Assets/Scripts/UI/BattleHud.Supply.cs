@@ -191,9 +191,9 @@ namespace CheckersBrawl.UI
                 r.Tail.enabled = false;
                 r.Glint.gameObject.SetActive(false);
                 r.Caption.gameObject.SetActive(true);
-                var sprite = PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
-                r.Icon.sprite = sprite;
-                r.Icon.enabled = sprite != null;
+                var sprite = item.Id == WeaponId.Dynamite ? Resources.Load<Sprite>("UI/wpn_dynamite") : null;
+                r.Icon.sprite = sprite != null ? sprite : PawnPortraitAnimator.GetOrCreateWeaponIconSprite(item.Id);
+                r.Icon.enabled = r.Icon.sprite != null;
                 r.Name.text = UiTextRules.WeaponName(item.Id) + (item.CopiesSoFar > 1 ? " ×" + item.CopiesSoFar : "");
                 r.Order.text = item.Total > 1 ? item.Number + "/" + item.Total : "";
                 r.Order.transform.parent.gameObject.SetActive(item.Total > 1);
