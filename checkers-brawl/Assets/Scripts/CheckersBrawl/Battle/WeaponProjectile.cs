@@ -33,7 +33,7 @@ namespace CheckersBrawl.Battle
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     [DisallowMultipleComponent]
-    public sealed class WeaponProjectile : MonoBehaviour
+    public sealed partial class WeaponProjectile : MonoBehaviour
     {
         /// <summary>
         /// 视为「静止」的世界总速度阈值（Flash 0.2px/帧 ≈ 0.15625 米/秒，这里取 0.2 略宽）。
@@ -79,7 +79,7 @@ namespace CheckersBrawl.Battle
         public WeaponId WeaponId => _stats.Id;
 
         /// <summary>是否仍在本回合物理运动（用于 <see cref="BattleController.IsAnythingActive"/>）。</summary>
-        public bool IsInFlight => !_detonated && _initialized && _inFlight;
+        public bool IsInFlight => !_detonated && _initialized && (_inFlight || IsGlowWarning);
 
         /// <summary>是否会在被爆炸命中时连锁引爆（数据锚 <c>Trigger</c> 含 OnExplosionHit 的武器保留此语义）。</summary>
         public bool TriggersOnBlast => _boulder == null && ProjectileTriggerRules.CanChainFromBlast(_stats.Trigger);
@@ -176,6 +176,7 @@ namespace CheckersBrawl.Battle
                 _boulderStrike = StrikeByBoulder;
                 _boulderView = BoulderRollVisual.Attach(transform, _profile.HalfWidth);
             }
+            InitializeBoardField();
         }
 
         void FixedUpdate()
@@ -227,7 +228,9 @@ namespace CheckersBrawl.Battle
                     return;
             }
 
-            // 邻近引信步进（地雷等带 ProximityFuse 触发的武器，放置态与投掷态均生效）。
+            if (HandleBoardFieldStep(hitNow, hit)) return;
+
+            // 通用邻近触发只处理未注册自有地面玩法的弹体。
             if (ProjectileTriggerRules.HasProximityFuse(_effectiveTrigger))
             {
                 bool crewNear = HasMovingCrewWithinProximity();
