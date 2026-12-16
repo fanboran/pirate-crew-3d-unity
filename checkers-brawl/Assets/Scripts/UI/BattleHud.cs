@@ -564,6 +564,29 @@ namespace CheckersBrawl.UI
         // EventBus 回调
         // ------------------------------------------------------------------
 
+        RectTransform _objectiveRibbon;
+        TMPro.TextMeshProUGUI _objectiveCaption;
+
+        void RefreshObjective()
+        {
+            if (!BattleApi.IsPlayerRunBattle || weaponPanelRoot == null) return;
+            var goal = BattleApi.Objective;
+            if (!goal.GuardFirst && goal.EnemyCrowns == 0) return;
+            if (_objectiveRibbon == null)
+            {
+                var top = new Vector2(0.5f, 1f);
+                _objectiveRibbon = UiKit.CreatePanel("RunObjective", weaponPanelRoot.transform.parent,
+                    top, top, new Vector2(0f, -41f), new Vector2(150f, 18f));
+                _objectiveRibbon.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+                _objectiveCaption = UiKit.CreateText("Goal", _objectiveRibbon, string.Empty, UiSkin.Font.Body,
+                    TMPro.TextAlignmentOptions.Center, Color.white, null);
+                UiKit.Stretch(_objectiveCaption.rectTransform);
+            }
+            string own = goal.GuardFirst ? "保红冠    " : string.Empty;
+            string rival = goal.EnemyCrowns == 0 ? "清除蓝棋" : $"夺蓝冠 {goal.EnemyCrowns - BattleApi.CrownsLeft}/{goal.EnemyCrowns}";
+            _objectiveCaption.text = own + rival;
+        }
+
         void OnBattleStarted(BattleStartedPayload payload)
         {
             // 载荷（关卡/队伍数）不进 HUD，只用“一局开始”这个时机重建面板。
@@ -584,6 +607,7 @@ namespace CheckersBrawl.UI
             CloseModal(pausePanelRoot);
 
             BuildTeamBars();
+            RefreshObjective();
             RefreshBadge();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
@@ -661,10 +685,12 @@ namespace CheckersBrawl.UI
         void OnCrewDied(CrewDiedPayload died)
         {
             UpdateUnitSegment(died.TeamIndex, died.CrewId, 0, CrewCatalog.MaxHealth);
+            RefreshObjective();
         }
 
         void OnMatchFinished(MatchFinishedPayload finished)
         {
+            if (_objectiveRibbon != null) _objectiveRibbon.gameObject.SetActive(false);
             ShowSettlement(finished);
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();

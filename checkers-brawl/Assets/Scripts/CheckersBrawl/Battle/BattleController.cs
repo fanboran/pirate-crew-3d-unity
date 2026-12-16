@@ -96,6 +96,18 @@ namespace CheckersBrawl.Battle
         int _obstaclesSyncedFrame = -1;
         bool _spawned;
         bool _matchFinished;
+        RunObjective _objective;
+        CrewBase _protectedFirst;
+        CrewBase _blueKing;
+        CrewBase _blueTwin;
+
+        public RunObjective Objective => _objective;
+        public int CrownsLeft => (IsAlive(_blueKing) ? 1 : 0) + (IsAlive(_blueTwin) ? 1 : 0);
+        public bool LostCrown => _objective.GuardFirst && !IsAlive(_protectedFirst);
+
+        static bool IsAlive(CrewBase unit) => unit != null && unit.Alive;
+        bool PlayerStanding => _objective.PlayerStanding(_teams[0].AnyAlive, IsAlive(_protectedFirst));
+        bool RivalStanding => _objective.RivalStanding(_teams[1].AnyAlive, CrownsLeft);
         float _waterWorldY;
         int _nextCrewId;
         IReadOnlyList<int> _runBinding;
@@ -212,7 +224,7 @@ namespace CheckersBrawl.Battle
             turnManager != null ? turnManager.PickCenterTarget() : null;
 
         /// <summary>对局是否已结束。</summary>
-        public bool IsMatchOver => TurnRules.IsMatchOver(_teams[0].AnyAlive, _teams[1].AnyAlive);
+        public bool IsMatchOver => TurnRules.IsMatchOver(PlayerStanding, RivalStanding);
 
         // ------------------------------------------------------------------
         // 生命周期
@@ -245,9 +257,45 @@ namespace CheckersBrawl.Battle
                         if (RoguelikeRunApi.Run.TryGetAttachmentBonusesAtSlot(i, out var bonus))
                             _runTeam[i].SetRunBonuses(bonus.MaxHealthBonus, bonus.ExtraJumps > 0, bonus.ReducesKnockback);
                     }
+                if (IsPlayerRunBattle)
+                    BindObjective(RoguelikeRunApi.Run);
                 if (_runBinding == null)
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }
+        }
+
+        // 王位只在开局分配，阵亡不递补。第二顶蓝冠放在与第一顶相隔最远的另一出生位。
+        void BindObjective(RoguelikeRunState run)
+        {
+            _objective = RunObjective.For(run.CurrentNode, run.CurrentChapter);
+            if (_objective.GuardFirst)
+            {
+                _protectedFirst = _runTeam[0];
+                _protectedFirst.GetComponent<SelectionHealthBar>()?.ShowCrown();
+            }
+            if (_objective.EnemyCrowns == 0) return;
+            _blueKing = _teams[1].Captain() ?? _teams[1].FirstAlive();
+            CrownRival(_blueKing);
+            if (_objective.EnemyCrowns == 1 || _blueKing == null) return;
+
+            float farthest = -1f;
+            foreach (var unit in _teams[1].Characters)
+            {
+                if (unit == _blueKing || !IsAlive(unit)) continue;
+                float distance = (unit.transform.position - _blueKing.transform.position).sqrMagnitude;
+                if (distance <= farthest) continue;
+                farthest = distance;
+                _blueTwin = unit;
+            }
+            CrownRival(_blueTwin);
+        }
+
+        static void CrownRival(CrewBase unit)
+        {
+            if (!IsAlive(unit)) return;
+            var armor = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell);
+            unit.SetRunBonuses(armor.MaxHealthBonus, false, true);
+            unit.GetComponent<SelectionHealthBar>()?.ShowCrown();
         }
 
         void Start()
@@ -1020,14 +1068,14 @@ namespace CheckersBrawl.Battle
         // §3.3 胜负与得分
         // ------------------------------------------------------------------
 
-        /// <summary>检查并结算对局结果（任一方全灭即结束）。幂等。</summary>
+        /// <summary>双方按本场目标判定胜负。无王冠规则时为全灭判定。</summary>
         public void CheckMatchOver()
         {
             if (_matchFinished)
                 return;
 
-            bool team0Alive = _teams[0].AnyAlive;
-            bool team1Alive = _teams[1].AnyAlive;
+            bool team0Alive = PlayerStanding;
+            bool team1Alive = RivalStanding;
             if (!TurnRules.IsMatchOver(team0Alive, team1Alive))
                 return;
 

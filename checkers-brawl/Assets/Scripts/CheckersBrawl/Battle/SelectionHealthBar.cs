@@ -56,11 +56,65 @@ namespace CheckersBrawl.Battle
         Material _backgroundMaterial;
         Material _fillMaterial;
         bool _built;
+        Transform _crown;
+        Material _crownMaterial;
+        Texture2D _crownPixels;
+
+        // 王冠是一层跟随棋子的提示，不参与几何、描边编号、拾取或碰撞。
+        internal void ShowCrown()
+        {
+            if (_crown != null) return;
+            _crownMaterial = CreateMaterial("ObjectiveCrown", Color.white);
+            if (_crownMaterial == null) return;
+            string[] glyph =
+            {
+                "......###......",
+                ".....##w##.....",
+                "##...#wgg#...##",
+                "#w#.##gog##.#w#",
+                "#gw##wgggg##gg#",
+                ".#ggwg###gggo#.",
+                ".#gggo#t#oggo#.",
+                "..#ooo###ooo#..",
+                "..###########..",
+                "..#wwgggggoo#..",
+                "..###########.."
+            };
+            int width = glyph[0].Length;
+            _crownPixels = new Texture2D(width, glyph.Length, TextureFormat.RGBA32, false)
+            {
+                name = "ObjectiveCrown",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Point
+            };
+            var jewel = _crew.TeamIndex == 0 ? new Color32(255, 86, 82, 255) : new Color32(64, 193, 255, 255);
+            for (int y = 0; y < glyph.Length; y++)
+            for (int x = 0; x < width; x++)
+            {
+                Color32 color = glyph[y][x] switch
+                {
+                    '#' => new Color32(38, 28, 46, 255),
+                    'w' => new Color32(255, 255, 212, 255),
+                    'g' => new Color32(255, 205, 54, 255),
+                    'o' => new Color32(212, 117, 25, 255),
+                    't' => jewel,
+                    _ => new Color32(0, 0, 0, 0)
+                };
+                _crownPixels.SetPixel(x, glyph.Length - 1 - y, color);
+            }
+            _crownPixels.Apply(false, true);
+            _crownMaterial.mainTexture = _crownPixels;
+            float pixel = PixelScaleContract.ArtPixelMeters;
+            _crown = CreateQuad("ObjectiveCrown", null, _crownMaterial,
+                new Vector3(width * pixel, glyph.Length * pixel, 1f), Vector3.zero);
+            _crown.gameObject.layer = OverlayLayer;
+            _crown.gameObject.SetActive(false);
+        }
 
         void Awake()
         {
             _crew = GetComponent<CrewBase>();
-            _camera = Camera.main;
+            ResolveCamera();
         }
 
         void Update()
@@ -73,20 +127,14 @@ namespace CheckersBrawl.Battle
             if (visible && !_built)
                 Build();
 
-            if (!_built || _root == null)
-                return;
-
-            if (_root.gameObject.activeSelf != visible)
-                _root.gameObject.SetActive(visible);
-            if (!visible)
-                return;
-
             Camera cam = ResolveCamera();
-            if (cam == null)
-            {
-                _root.gameObject.SetActive(false);
-                return;
-            }
+            bool showBar = visible && cam != null && _root != null;
+            bool showCrown = _crown != null && cam != null && _crew.Alive;
+            if (_root != null && _root.gameObject.activeSelf != showBar)
+                _root.gameObject.SetActive(showBar);
+            if (_crown != null && _crown.gameObject.activeSelf != showCrown)
+                _crown.gameObject.SetActive(showCrown);
+            if (!showBar && !showCrown) return;
 
             Vector3 position = transform.position
                 + Vector3.up * (CameraFraming.UnitVisualHeight + Headroom);
@@ -100,10 +148,16 @@ namespace CheckersBrawl.Battle
                     origin.z + Mathf.Round((position.z - origin.z) / unit) * unit);
             }
 
-            _root.position = position;
-            _root.rotation = cam.transform.rotation;
-
-            RefreshFill();
+            if (showCrown)
+            {
+                float lift = (showBar ? 12 : 6) * PixelScaleContract.ArtPixelMeters;
+                _crown.SetPositionAndRotation(position + cam.transform.up * lift, cam.transform.rotation);
+            }
+            if (showBar)
+            {
+                _root.SetPositionAndRotation(position, cam.transform.rotation);
+                RefreshFill();
+            }
         }
 
         Camera ResolveCamera()
@@ -227,6 +281,8 @@ namespace CheckersBrawl.Battle
 
         void OnDisable()
         {
+            if (_crown != null)
+                _crown.gameObject.SetActive(false);
             if (_root != null)
                 _root.gameObject.SetActive(false);
         }
@@ -241,6 +297,17 @@ namespace CheckersBrawl.Battle
                     DestroyImmediate(_root.gameObject);
             }
 
+            if (_crown != null)
+            {
+                if (Application.isPlaying) Destroy(_crown.gameObject);
+                else DestroyImmediate(_crown.gameObject);
+            }
+            if (_crownPixels != null)
+            {
+                if (Application.isPlaying) Destroy(_crownPixels);
+                else DestroyImmediate(_crownPixels);
+            }
+            DestroyMaterial(_crownMaterial);
             DestroyMaterial(_backgroundMaterial);
             DestroyMaterial(_fillMaterial);
             _backgroundMaterial = null;

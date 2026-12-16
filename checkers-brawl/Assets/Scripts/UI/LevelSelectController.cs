@@ -523,6 +523,15 @@ namespace CheckersBrawl.UI
         {
             var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
             bool fresh = run == null || run.RunComplete;
+            if (statusText != null)
+            {
+                statusText.text = fresh || run.WorkshopPending || run.HasPendingLoot ? string.Empty
+                    : run.HasPendingRoute
+                        ? run.RouteTargetLevel == RoguelikeRules.BossLevelWithinChapter
+                            ? GoalText(RunObjective.For(NodeType.Boss, run.RouteTargetChapter))
+                            : "普通：清场    精英：还须保护排首棋子"
+                        : GoalText(RunObjective.For(run.CurrentNode, run.CurrentChapter));
+            }
             if (_replaceTarget != null && _chosenLoot.HasValue)
             {
                 AddReplacementRows(ref index, _replaceTarget, _chosenLoot.Value);
@@ -622,6 +631,9 @@ namespace CheckersBrawl.UI
                 return;
             }
             string action = fresh ? "开始闯关" : "继续闯关";
+            var goal = RunObjective.For(fresh ? NodeType.Normal : run.CurrentNode, fresh ? 1 : run.CurrentChapter);
+            if (!fresh && goal.GuardFirst && chapterNameText != null)
+                chapterNameText.text = $"保护 {run.Pieces[0].Id} 号    拖到排首更换王冠";
             string detail = fresh ? "三章十二战" : NodeName(run.CurrentNode);
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {
@@ -633,6 +645,14 @@ namespace CheckersBrawl.UI
                 if (!started && statusText != null)
                     statusText.text = "无法进入关卡，请重试。";
             }, "EnterRunBattle");
+        }
+
+        static string GoalText(RunObjective goal)
+        {
+            if (goal.EnemyCrowns == 0)
+                return goal.GuardFirst ? "保护排首红冠，清除所有蓝棋" : "清除蓝棋，落水即出局";
+            if (goal.GuardFirst) return "保护排首红冠，夺下两顶蓝冠";
+            return goal.EnemyCrowns == 2 ? "击落两枚蓝冠棋子，不必清场" : "击落蓝冠棋子，不必清场";
         }
 
         static string NodeName(NodeType type) => type switch

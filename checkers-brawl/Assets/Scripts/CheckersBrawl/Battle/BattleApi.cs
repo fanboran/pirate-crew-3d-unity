@@ -81,6 +81,9 @@ namespace CheckersBrawl.Battle
         /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
         public static bool IsBound => Exists(_battle);
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;
+        public static RunObjective Objective => IsPlayerRunBattle ? _battle.Objective : default;
+        public static int CrownsLeft => IsPlayerRunBattle ? _battle.CrownsLeft : 0;
+        public static bool LostCrown => IsPlayerRunBattle && _battle.LostCrown;
 
         /// <summary>对局是否已分出胜负（回合管理器与战斗控制器都接上才算）。</summary>
         public static bool IsMatchDecided => Exists(_turnManager) && Exists(_battle) && _battle.IsMatchOver;

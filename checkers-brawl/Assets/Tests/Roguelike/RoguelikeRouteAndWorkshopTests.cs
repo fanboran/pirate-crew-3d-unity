@@ -9,6 +9,24 @@ namespace CheckersBrawl.Roguelike.Tests
     /// </summary>
     public class RoguelikeRouteAndWorkshopTests
     {
+        [TestCase(NodeType.Normal, 1, false, 0)]
+        [TestCase(NodeType.Elite, 1, true, 0)]
+        [TestCase(NodeType.Boss, 1, false, 1)]
+        [TestCase(NodeType.Boss, 2, false, 2)]
+        [TestCase(NodeType.Boss, 3, true, 2)]
+        public void CrownContract_OnlyMarkedPiecesChangeTheVictoryCondition(NodeType node, int chapter, bool guard, int crowns)
+        {
+            var goal = RunObjective.For(node, chapter);
+            Assert.AreEqual(guard, goal.GuardFirst);
+            Assert.AreEqual(crowns, goal.EnemyCrowns);
+            Assert.IsFalse(goal.PlayerStanding(false, false));
+            Assert.AreEqual(!guard, goal.PlayerStanding(true, false));
+            Assert.IsTrue(goal.PlayerStanding(true, true));
+            Assert.AreEqual(crowns == 0, goal.RivalStanding(true, 0));
+            Assert.IsTrue(goal.RivalStanding(true, 1));
+            Assert.IsFalse(goal.RivalStanding(false, 0));
+        }
+
         [Test]
         public void RouteStructure_IsThreeChaptersByFourLevels_WithBossOnFourth()
         {

@@ -73,7 +73,16 @@ namespace CheckersBrawl.UI
                 var result = RoguelikeRunApi.LastBattle;
                 var run = RoguelikeRunApi.Run;
                 lines.Clear();
-                lines.Add($"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关");
+                string stage = $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关";
+                if (run.RunComplete && settlementTitleText != null)
+                    UiTextUtil.SetText(settlementTitleText, run.RunFailed
+                        ? BattleApi.LostCrown ? "红冠失守" : "闯关失败"
+                        : "三章通关");
+                if (run.RunComplete)
+                    stage += $"    已过 {run.CurrentStageIndex + (run.RunFailed ? 0 : 1)} 战";
+                else if (run.IsCurrentBossLevel)
+                    stage += "    首领已败";
+                lines.Add(stage);
                 lines.Add($"复活额度  {result.ReviveQuotaAfter}     消耗  {result.ReviveQuotaSpent}");
                 if (RoguelikeRunApi.HasUnsavedUnlocks)
                     lines.Add("解锁进度未保存，返回选关时重试。");
