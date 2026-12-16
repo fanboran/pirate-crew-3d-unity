@@ -269,6 +269,12 @@ namespace CheckersBrawl.UI
             if (s_WeaponIconCache.TryGetValue(id, out Sprite cached) && cached != null)
                 return cached;
 
+            if (id == WeaponId.Dynamite)
+            {
+                var token = Resources.Load<Sprite>("UI/wpn_dynamite");
+                if (token != null) return s_WeaponIconCache[id] = token;
+            }
+
             const int size = 20;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
             {

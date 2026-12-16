@@ -283,6 +283,8 @@ namespace CheckersBrawl.Battle
             else
                 lootSeed = unchecked((int)DateTime.UtcNow.Ticks ^ Environment.TickCount);
             Supplies = new BattleSupply(this, _source.Asset.airdropPool, lootSeed);
+            Supplies.Revealed += BattleUiBridge.RevealSupply;
+            Supplies.Received += BattleUiBridge.ReceiveSupply;
         }
 
         // 王位只在开局分配，阵亡不递补。第二顶蓝冠放在与第一顶相隔最远的另一出生位。
@@ -979,6 +981,7 @@ namespace CheckersBrawl.Battle
             projectile.Initialize(stats, this, owner, spawn.Kinematic, spawn.WorldVelocity);
             projectile.Roll = roll;
             if (art != null) projectile.DieVisual = art.Attach(go.transform);
+            else ProjectilePropFlightVisuals.TryReplace(stats.Id, projectile, profile, spawn.WorldVelocity);
             // 兜底材质所有权移交弹体（OnDestroy 按播放/编辑分支销毁）。工厂无缓存、每弹一份
             // 独立实例，逐弹销毁不会误伤其他弹体或任何资产材质。
             projectile.AttachOwnedMaterial(fallbackMaterial);

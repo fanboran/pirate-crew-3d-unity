@@ -278,6 +278,10 @@ namespace CheckersBrawl.Battle
             return BattleApi.Exists(Source) && Source.Inventory != null && Source.Inventory.Contains((WeaponId)weaponId);
         }
 
+        /// <summary>所有同类槽的剩余使用次数合计；无限道具不显示虚假的有限数量。</summary>
+        public int RemainingUses(WeaponId id) =>
+            BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.CountUses(id) : 0;
+
         /// <summary>当前装备的武器 id（未装备返回 false）。</summary>
         public bool TryGetEquippedWeapon(out int weaponId)
         {

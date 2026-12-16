@@ -81,7 +81,7 @@ namespace CheckersBrawl.Battle
         /// <summary>主动结束当前队回合（玩家点 end go / 测试用）。</summary>
         public void RequestEndTurn()
         {
-            if (!_started)
+            if (!_started || (battle != null && battle.Supplies?.Busy == true))
                 return;
             _inactivityFrames = 0;
             EndTeamTurn();
@@ -165,7 +165,11 @@ namespace CheckersBrawl.Battle
             CrewBase selected = _currentTeam.SelectedCharacter;
             int? locked = selected != null && (_aiRepositioned || !TurnRules.CanSwitchSelection(selected.CurrentAction))
                 ? selected.CrewId : (int?)null;
-            if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned, out var plan))
+            // 未动时可争夺能真实跳到的补给；跳后仍走原锁棋逻辑，只能由同一人继续。
+            BattleAiPlan plan = default;
+            bool chase = !locked.HasValue && !_aiRepositioned && battle.Supplies != null
+                && battle.Supplies.TryJump(_currentTeam, out plan);
+            if (!chase && !_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned, out plan))
                 return false;
 
             for (int i = 0; i < members.Count; i++)

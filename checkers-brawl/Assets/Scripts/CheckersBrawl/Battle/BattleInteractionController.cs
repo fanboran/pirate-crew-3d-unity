@@ -63,6 +63,7 @@ namespace CheckersBrawl.Battle
 
         internal bool SwitchDiceSet(int instanceId)
         {
+            if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive || _die != null)
                 return false;
             var next = _sets.Find(set => set.InstanceId == instanceId);
@@ -77,6 +78,7 @@ namespace CheckersBrawl.Battle
 
         internal bool SelectDie(DieKind kind)
         {
+            if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive
                 || !_selected.CurrentAction.CanShoot || battle == null)
                 return false;
@@ -135,6 +137,8 @@ namespace CheckersBrawl.Battle
 
         /// <summary>当前交互状态（相机驱动据此分派模式）。</summary>
         public InteractionState State => _state;
+
+        bool WaitingForReceipt => battle != null && battle.Supplies?.Busy == true;
 
         /// <summary>当前选中角色（无则 null）。</summary>
         public CrewBase SelectedCharacter => _selected;
@@ -294,7 +298,7 @@ namespace CheckersBrawl.Battle
                 TogglePause();
 
             // 暂停中：P 之外冻结一切玩法输入（Esc 由 EscapeRouter 在暂停层解析为恢复）。
-            if (BattlePause.IsPaused)
+            if (BattlePause.IsPaused || WaitingForReceipt)
             {
                 SetHoverTarget(null);
                 return;
@@ -313,6 +317,9 @@ namespace CheckersBrawl.Battle
                     HandleOperation();
                     break;
                 case InteractionState.Executing:
+                    if (_intent.PrimaryPressed && !_intent.PausePressed && !BattleUiBridge.ConfirmDialogOpen
+                        && !IsPointerOverUi())
+                        battle.RequestClickDetonateForCurrentPlayer();
                     HandleExecuting();
                     break;
             }
@@ -337,6 +344,7 @@ namespace CheckersBrawl.Battle
         /// <summary>通过状态机正式选中指定己方单位（点击拾取与自动化演示共用）。</summary>
         public bool SelectUnit(CrewBase picked)
         {
+            if (WaitingForReceipt) return false;
             if (picked == null || picked == _selected)
                 return false;
             if (_state != InteractionState.FreeCamera && _state != InteractionState.SelectedIdle)
@@ -399,6 +407,7 @@ namespace CheckersBrawl.Battle
         /// </summary>
         public bool SelectWeaponForModule(WeaponId weapon, OperationModuleKind module)
         {
+            if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive)
                 return false;
             if (!_selected.CurrentAction.CanShoot)
@@ -421,6 +430,7 @@ namespace CheckersBrawl.Battle
         /// <summary>HUD 入口：选择"跳跃"（抛自己）→ 进入标准投掷操作。本回合已抛过 → false。</summary>
         public bool SelectThrowSelf()
         {
+            if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive)
                 return false;
             if (!_selected.CurrentAction.CanThrow)
@@ -668,8 +678,22 @@ namespace CheckersBrawl.Battle
             if (battle != null && battle.PhysicsWorld != null)
             {
                 int ignoreId = _selected != null ? _selected.CrewId : int.MinValue;
-                if (battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500f,
-                        out Vector3 hitPoint, out _, out _, ignoreId))
+                bool hitWorld = battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500f,
+                    out Vector3 hitPoint, out _, out _, ignoreId);
+                // 只有跳跃且指针真的指向落稳的密封物时，才把指向目标投到脚底。
+                // 不把可推动的箱子塞进静态地形，也不能隔着前景高墙吸走玩家的落点。
+                var drop = battle.Supplies;
+                if (!_opIsWeapon && drop != null && drop.Resting)
+                {
+                    var shape = new Bounds(drop.Center, 2f * SupplyCrateBody.HalfExtentsForLevel(battle.LevelNumber));
+                    if (shape.IntersectRay(ray, out float crateEntry)
+                        && (!hitWorld || crateEntry <= Vector3.Distance(ray.origin, hitPoint) + .015f))
+                    {
+                        point = drop.Floor;
+                        return true;
+                    }
+                }
+                if (hitWorld)
                 {
                     ClampToArena(ref hitPoint);
                     point = hitPoint;
@@ -796,6 +820,7 @@ namespace CheckersBrawl.Battle
         /// <summary>屏幕确认钮入口（HUD 调用；与回车同一条执行路径）。</summary>
         public void ConfirmOperationFromUi()
         {
+            if (WaitingForReceipt) return;
             if (_state != InteractionState.OperationActive || _selected == null)
                 return;
 
@@ -935,6 +960,7 @@ namespace CheckersBrawl.Battle
         /// <summary>HUD 入口：结束回合（end go）——直接清选中回自由镜头，回合推进交给回合机。</summary>
         public bool EndGo()
         {
+            if (WaitingForReceipt) return false;
             if (_selected == null)
                 return false;
 

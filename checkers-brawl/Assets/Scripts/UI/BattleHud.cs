@@ -235,6 +235,8 @@ namespace CheckersBrawl.UI
         void OnEnable()
         {
             // Esc 矩阵的 UI 层接线（BattleUiBridge 跨程序集门面；订阅成对增删）。
+            BattleUiBridge.SupplyRevealed += RevealSupply;
+            BattleUiBridge.SupplyReceived += RefreshSupplyStock;
             BattleUiBridge.OpenPauseRequested += OpenPause;
             BattleUiBridge.ResumePauseRequested += ClosePause;
             BattleUiBridge.CloseDialogRequested += CloseConfirmDialog;
@@ -257,6 +259,8 @@ namespace CheckersBrawl.UI
             // 离场兜底：暂停中直接回主菜单/选关，绝不能把 timeScale=0 带出战斗场景。
             BattleApi.ForceResume();
             BattleUiBridge.ConfirmDialogOpen = false;
+            BattleUiBridge.SupplyRevealed -= RevealSupply;
+            BattleUiBridge.SupplyReceived -= RefreshSupplyStock;
             BattleUiBridge.OpenPauseRequested -= OpenPause;
             BattleUiBridge.ResumePauseRequested -= ClosePause;
             BattleUiBridge.CloseDialogRequested -= CloseConfirmDialog;
@@ -278,6 +282,7 @@ namespace CheckersBrawl.UI
         {
             ApplyCanvasTier();
             UpdateRoll();
+            UpdateSupply();
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
@@ -291,6 +296,13 @@ namespace CheckersBrawl.UI
             if (size.x <= 0 || size.y <= 0 || size == _lastFieldSize) return;
             _lastFieldSize = size;
             LayoutField(size.x, size.y);
+        }
+
+        void RefreshSupplyStock(BattleUnitView unit, IReadOnlyList<WeaponId> items)
+        {
+            var selection = BattleApi.Selection;
+            if (selection.IsSelectedIdle && selection.Unit.Equals(unit))
+                RefreshWeaponPanel();
         }
 
         void WireWeaponButtons()
@@ -788,10 +800,8 @@ namespace CheckersBrawl.UI
 
                     if (weaponAmmoTexts != null && i < weaponAmmoTexts.Length && weaponAmmoTexts[i] != null)
                     {
-                        int slotIdx = selection.Unit.TryGetWeaponSlot(id, out BattleWeaponSlotView slot) ? slot.Index : -1;
-                        string ammoLabel = string.Empty;
-                        if (slotIdx >= 0 && !slot.Infinite)
-                            ammoLabel = slot.UsesRemaining.ToString();
+                        int uses = selection.Unit.RemainingUses((WeaponId)id);
+                        string ammoLabel = uses > 0 && uses != int.MaxValue ? uses.ToString() : string.Empty;
                         UiTextUtil.SetText(weaponAmmoTexts[i], ammoLabel);
                     }
                 }
