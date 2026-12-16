@@ -894,7 +894,7 @@ namespace CheckersBrawl.Battle
         }
 
         void AdvanceManualAim(int yaw, int elevation, int power, float dt) =>
-            _params = StandardThrowRules.Advance(_params, yaw, elevation, power, dt);
+            _params = StandardThrowRules.Advance(_params, yaw, elevation, power, dt, weapon: _opIsWeapon);
 
         /// <summary>
         /// 落点选择式：玩家指向一个世界表面；自动运镜不重新拾取目标。
@@ -1011,22 +1011,38 @@ namespace CheckersBrawl.Battle
                     // 独立伞降改变飞行，保留现有释放口径，不用普通弧线给它挑路线。
                     _aimPoint = BallisticAimRules.ClampToReachable(origin, surface.Point, profile.TwangMax,
                         gravity, out _aimClamped);
-                    if (!BallisticAimRules.TrySolveVelocity(origin, _aimPoint, profile.TwangMax, gravity, out _aimVelocity))
-                        _aimVelocity = StandardThrowRules.LaunchVelocity(_params);
+                    if (!BallisticAimRules.TrySolveWeaponVelocity(origin, _aimPoint, profile.TwangMax, gravity, out _aimVelocity))
+                    {
+                        _aimClamped = true;
+                        _aimVelocity = StandardThrowRules.LaunchVelocity(StandardThrowRules.Initial(_params.YawDegrees));
+                    }
                 }
                 else
                 {
                     _aimVelocity = PointAimRules.SelectThrow(world, origin, surface, half, crew, profile.TwangMax,
                         gravity, _pointAimSamples, out _aimPoint, out _aimClamped);
                 }
+                // Inverse modes choose parameters; the positive launch transform is the same
+                // one used for manually selecting all three inputs.
+                if (StandardThrowRules.TryReadWeaponParams(_aimVelocity, out var selected))
+                {
+                    _params = selected;
+                    _aimVelocity = StandardThrowRules.LaunchVelocity(_params);
+                }
+                else
+                {
+                    _aimClamped = true;
+                    _params = StandardThrowRules.Initial(_params.YawDegrees);
+                    _aimVelocity = StandardThrowRules.LaunchVelocity(_params);
+                }
             }
             else
             {
                 _aimPoint = JumpRules.ClampTarget(origin, surface.Point, out _aimClamped);
                 _aimVelocity = PointAimRules.SelectJump(world, origin, _aimPoint, half, crew, _pointAimSamples);
+                _params = BallisticAimRules.ToThrowParams(_aimVelocity);
             }
             _hasAim = true;
-            _params = BallisticAimRules.ToThrowParams(_aimVelocity);
         }
 
         /// <summary>

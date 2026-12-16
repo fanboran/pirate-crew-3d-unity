@@ -116,11 +116,11 @@ namespace CheckersBrawl.Battle
                 {
                     float speed = Mathf.Clamp(maxSpeed * SpeedFactors[s], 4f, maxSpeed);
                     Vector3 candidateVel;
-                    if (!BallisticAimRules.TrySolveVelocity(origin, target, speed, gravityY, out candidateVel))
+                    if (!BallisticAimRules.TrySolveWeaponVelocity(origin, target, speed, gravityY, out candidateVel))
                     {
                         Vector3 reachable = BallisticAimRules.ClampToReachable(
                             origin, target, speed, gravityY, out _);
-                        if (!BallisticAimRules.TrySolveVelocity(origin, reachable, speed, gravityY, out candidateVel))
+                        if (!BallisticAimRules.TrySolveWeaponVelocity(origin, reachable, speed, gravityY, out candidateVel))
                             continue;
                     }
 
