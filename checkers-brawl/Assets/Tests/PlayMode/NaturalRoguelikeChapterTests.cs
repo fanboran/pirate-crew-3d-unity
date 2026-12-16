@@ -241,10 +241,17 @@ namespace CheckersBrawl.Tests
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
             var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed) : null;
             bool checkedLoadout = false;
+            int refocusTurn = -1;
             try
             {
                 if (tactical != null && !trace.PassOnly)
                 {
+                    var configuredCamera = typeof(BattleInteractionController).GetField("battleCamera",
+                        BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(input);
+                    Assert.NotNull(Camera.main, "正式战斗没有可投影的主相机");
+                    Assert.AreSame(Camera.main, configuredCamera, "探针和玩家必须经过相同镜头射线");
+                    Assert.That(Time.fixedDeltaTime, Is.EqualTo(LevelGeometry.FrameSeconds).Within(.0001f),
+                        "切图不得改变真实 25Hz 物理步长");
                     var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
                     Click(SerializedButton(hud, "overviewButton"), "先用实际远景观察两边落脚与空隙");
                     yield return new WaitForSecondsRealtime(.40f);
@@ -274,9 +281,20 @@ namespace CheckersBrawl.Tests
 
                     if (!(tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd)))
                     {
+                        if (tactical != null && refocusTurn != battle.CurrentTeam.TotalTurnsTaken)
+                        {
+                            refocusTurn = battle.CurrentTeam.TotalTurnsTaken;
+                            trace.Log("当前视角没有正收益动作；点真实居中，重新观察一次");
+                            var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                            Click(SerializedButton(hud, "centerButton"), "真实玩家居中");
+                            tactical.Accepted(); // view changed; previously unavailable buttons/points may now be reachable
+                            yield return new WaitForSecondsRealtime(.35f);
+                            continue;
+                        }
                         var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
                         Assert.IsTrue(current != null && (input.SelectedCharacter == current || input.SelectUnit(current)), trace.Report("无合法攻击，结束回合入口又拒绝"));
-                        trace.Log("无安全出手，本回合结束");
+                        trace.Log(tactical == null ? "无安全出手，本回合结束" :
+                            $"当前实际视图无可用操作；排除 {tactical.TriedOperations} 个已试棋子/武器后结束");
                         BattleApi.EndGo();
                         yield return null;
                         continue;
@@ -325,16 +343,27 @@ namespace CheckersBrawl.Tests
 
                     if (tactical != null)
                     {
-                        // Camera may move during selection. Re-pick from the actual camera after the operation opened.
-                        yield return null;
-                        if (!TryVisiblePoint(battle.PhysicsWorld, Camera.main, cmd.Crew, cmd.Point,
-                                out var cursor, out var visible, rejectUi: true))
+                        // Compare the operation's finished HUD, not the old browsing layer or a tween's first frame.
+                        // The player can change the target while aiming, and can cancel without forfeiting a turn.
+                        yield return new WaitForSecondsRealtime(UiMotionRules.PanelShowSeconds + .035f);
+                        string reason = null;
+                        bool Pick(Command candidate, out Vector2 cursor, out PointAimSurface visible) =>
+                            tactical.ReadOpenPointer(candidate.Crew, candidate.Point, out cursor, out visible, out reason) &&
+                            (candidate.Doll == null || tactical.ReadOpenPointer(candidate.Crew,
+                                candidate.Doll.PhysicsCenter, out _, out _, out reason));
+                        if (!Pick(cmd, out Vector2 cursor, out var visible))
                         {
-                            trace.Log("待选位置被遮挡，撤销瞄准并保留库存 " + cmd);
-                            BattleApi.CancelOperation();
-                            BattleApi.EndGo();
-                            yield return null;
-                            continue;
+                            trace.Log("操作窗打开后重选落点 " + cmd + "；" + reason);
+                            if (!tactical.TryChoose(battle, out var alternative, opened: cmd) ||
+                                !Pick(alternative, out cursor, out visible))
+                            {
+                                tactical.Decline(cmd);
+                                BattleApi.CancelOperation();
+                                trace.Log("本操作当前视图不可点，保留库存；同回合试别的操作");
+                                yield return null;
+                                continue;
+                            }
+                            cmd = alternative;
                         }
                         if (cmd.Doll != null)
                         {
@@ -359,8 +388,8 @@ namespace CheckersBrawl.Tests
                         trace.Log("最终真实预览表明目标无效，撤销而不是强投 " + cmd + " 实际=" + aim.Kind);
                         input.ReviewPointAimWorldTarget = null;
                         input.ReviewPointAimScreenPosition = null;
+                        tactical.Decline(cmd);
                         BattleApi.CancelOperation();
-                        BattleApi.EndGo();
                         yield return null;
                         continue;
                     }
@@ -370,6 +399,7 @@ namespace CheckersBrawl.Tests
                     input.ReviewPointAimWorldTarget = null;
                     input.ReviewPointAimScreenPosition = null;
                     Assert.AreEqual(before + 1, trace.PlayerCommands, trace.Report("确认未发出真实行动"));
+                    tactical?.Accepted();
                     if (cmd.Die.HasValue)
                     {
                         Assert.NotNull(dice);
