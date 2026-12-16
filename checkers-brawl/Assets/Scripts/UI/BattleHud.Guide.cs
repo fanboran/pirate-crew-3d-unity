@@ -1,4 +1,5 @@
 using CheckersBrawl.Battle;
+using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.UI.Skin;
 using CheckersBrawl.UI.Stick.Controls;
@@ -11,6 +12,46 @@ namespace CheckersBrawl.UI
     {
         BattleGuideStage _lastGuideStage;
         BattleGuideAimWarning _lastGuideWarning;
+        readonly BattleActionFeedback _guideFeedback = new();
+        int _lastFeedbackRevision = -1, _lastCoinsRemaining;
+
+        void SubscribeGuideFeedback()
+        {
+            EventBus.Subscribe(BattleEvents.BattleStarted, OnGuideBattleStarted);
+            EventBus.Subscribe(BattleEvents.TurnStarted, OnGuideTurnStarted);
+            EventBus.Subscribe(BattleEvents.AiActionPreparing, _guideFeedback.PrepareAi);
+            EventBus.Subscribe(BattleEvents.ThrowBegan, _guideFeedback.BeginThrow);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, _guideFeedback.ResolveThrow);
+            EventBus.Subscribe(BattleEvents.CrewDied, _guideFeedback.RecordExit);
+        }
+
+        void UnsubscribeGuideFeedback()
+        {
+            EventBus.Unsubscribe(BattleEvents.BattleStarted, OnGuideBattleStarted);
+            EventBus.Unsubscribe(BattleEvents.TurnStarted, OnGuideTurnStarted);
+            EventBus.Unsubscribe(BattleEvents.AiActionPreparing, _guideFeedback.PrepareAi);
+            EventBus.Unsubscribe(BattleEvents.ThrowBegan, _guideFeedback.BeginThrow);
+            EventBus.Unsubscribe(BattleEvents.ThrowResolved, _guideFeedback.ResolveThrow);
+            EventBus.Unsubscribe(BattleEvents.CrewDied, _guideFeedback.RecordExit);
+        }
+
+        void OnGuideBattleStarted(BattleStartedPayload battle)
+        {
+            // 开局冻结冒险棋号和队列席位，之后没有必要查找已退场的角色。
+            _guideFeedback.StartBattle();
+            for (int side = 0; side < battle.TeamCount; side++)
+            {
+                var team = BattleApi.Team(side);
+                for (int i = 0; i < team.UnitCount; i++)
+                {
+                    var unit = team.UnitAt(i);
+                    if (unit.IsValid)
+                        _guideFeedback.AddSeat(unit.CrewId, side, i + 1, BattleApi.RunPieceId(unit));
+                }
+            }
+        }
+
+        void OnGuideTurnStarted(TurnStartedPayload turn) => _guideFeedback.StartTurn(turn.TeamNumber - 1);
 
         void RefreshBattleGuide(bool force = false)
         {
@@ -23,9 +64,18 @@ namespace CheckersBrawl.UI
                 _lastGuideStage = BattleGuideStage.Hidden;
                 return;
             }
-            if (!force && _lastGuideStage == stage && _lastGuideWarning == warning) return;
+            var team = BattleApi.CurrentTeam;
+            var actor = BattleApi.Selection.Unit;
+            int coins = actor.IsValid && actor.TeamIndex == team.TeamIndex && !team.AiControlled
+                ? actor.CoinThrowsRemaining : 0;
+
+            int feedbackRevision = _guideFeedback.Revision;
+            if (!force && _lastGuideStage == stage && _lastGuideWarning == warning
+                && _lastFeedbackRevision == feedbackRevision && _lastCoinsRemaining == coins) return;
             _lastGuideStage = stage;
             _lastGuideWarning = warning;
+            _lastFeedbackRevision = feedbackRevision;
+            _lastCoinsRemaining = coins;
             var size = FieldSize;
             var dock = BattleGuideRules.PlaceAt(size.x, size.y);
             if (guide.fontSize != dock.Font)
@@ -35,7 +85,7 @@ namespace CheckersBrawl.UI
             }
 
             const float Padding = 6f;
-            string text = BattleGuideRules.Text(stage, warning);
+            string text = _guideFeedback.Text(stage, warning, coins);
             guide.text = text;
             // Actual TMP font metrics bound the card, including Latin key labels.
             // The bottom guide grows by lines; it doesn't squeeze or truncate the words.
@@ -79,6 +129,7 @@ namespace CheckersBrawl.UI
 
             if (selection.IsExecuting)
             {
+                if (BattleApi.CanClickDetonateBanana) return BattleGuideStage.BananaClick;
                 if (BattleApi.ParasolFanAvailable)
                     return BattleApi.IsFanningParasol ? BattleGuideStage.ParasolBlowing : BattleGuideStage.Parasol;
                 if (BattleApi.GullCargoInFlight)

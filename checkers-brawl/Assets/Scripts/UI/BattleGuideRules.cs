@@ -9,7 +9,7 @@ namespace CheckersBrawl.UI
         Hidden, PickRed, PickBlue, RedAi, BlueAi, PickAction, RepeatJump, ActionAfterJump, JumpOnly, EndOnly,
         PairDice, ContinueCoins, PointJump, PointThrow, Manual, LineLaunch, PlaceFirst, PlaceMore,
         Field, DollPawn, DollFloor, GullRoute, SettlingJump, SettlingAction, PassingTurn, Supply,
-        Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty
+        Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty, BananaClick
     }
 
     public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked }
@@ -50,6 +50,7 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.GullReady => "左键点场地投下",
                 BattleGuideStage.GullWaiting => "等待可投放的位置",
                 BattleGuideStage.GullEmpty => "果囊已经投完",
+                BattleGuideStage.BananaClick => "左键引爆",
                 _ => string.Empty
             };
             if (stage != BattleGuideStage.PointJump && stage != BattleGuideStage.PointThrow

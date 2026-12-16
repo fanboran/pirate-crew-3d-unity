@@ -255,6 +255,7 @@ namespace CheckersBrawl.UI
             EventBus.Subscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Subscribe(BattleEvents.OperationChanged, OnOperationChanged);
             EventBus.Subscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
+            SubscribeGuideFeedback();
         }
 
         void OnDisable()
@@ -281,6 +282,7 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.SelectionChanged, OnSelectionChanged);
             EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
             EventBus.Unsubscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
+            UnsubscribeGuideFeedback();
         }
 
         void OnSetupFailed(string reason)

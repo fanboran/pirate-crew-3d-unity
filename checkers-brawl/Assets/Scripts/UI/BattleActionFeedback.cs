@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using CheckersBrawl.Battle;
+using CheckersBrawl.Data;
+
+namespace CheckersBrawl.UI
+{
+    /// <summary>只消费已经发生的出手、效果和出界；提示层不根据帧间先后反推因果。</summary>
+    public sealed class BattleActionFeedback
+    {
+        readonly Dictionary<int, Seat> _seats = new();
+        int _team = -1;
+        int _latestToken;
+        int _preparingId = -1;
+        ThrowFeedbackPayload? _throw, _resolved;
+        CrewDiedPayload? _exit;
+        public int Revision { get; private set; }
+
+        readonly struct Seat
+        {
+            public readonly int Team;
+            public readonly string Label;
+
+            public Seat(int team, int seatNumber, int runPieceId)
+            {
+                Team = team;
+                Label = UiTextRules.CrewUnitLabel(team, runPieceId > 0 ? runPieceId : seatNumber);
+            }
+        }
+
+        public void StartBattle()
+        {
+            _seats.Clear();
+            _latestToken = 0;
+            StartTurn(-1);
+        }
+
+        public void AddSeat(int crewId, int team, int seatNumber, int runPieceId)
+        {
+            if (crewId >= 0 && team >= 0 && team <= 1 && seatNumber > 0 && !_seats.ContainsKey(crewId))
+                _seats.Add(crewId, new Seat(team, seatNumber, runPieceId));
+        }
+
+        public void StartTurn(int team)
+        {
+            _team = team;
+            _preparingId = -1;
+            _throw = _resolved = null;
+            _exit = null;
+            Revision++;
+        }
+
+        public void PrepareAi(int crewId)
+        {
+            if (_throw.HasValue || crewId == _preparingId
+                || !_seats.TryGetValue(crewId, out Seat seat) || seat.Team != _team)
+                return;
+            _preparingId = crewId;
+            Revision++;
+        }
+
+        public void BeginThrow(ThrowFeedbackPayload action)
+        {
+            if (action.TeamIndex != _team || action.Token <= _latestToken || action.End != ThrowEndKind.InFlight)
+                return;
+            _latestToken = action.Token;
+            _throw = action;
+            _resolved = null;
+            Revision++;
+        }
+
+        public void ResolveThrow(ThrowFeedbackPayload result)
+        {
+            if (!_throw.HasValue || result.Token != _throw.Value.Token
+                || result.Weapon != _throw.Value.Weapon || result.CrewId != _throw.Value.CrewId
+                || result.TeamIndex != _throw.Value.TeamIndex || result.End == ThrowEndKind.InFlight)
+                return;
+
+            _resolved = result;
+            Revision++;
+        }
+
+        public void RecordExit(CrewDiedPayload exit)
+        {
+            if (exit.Cause != CrewExitKind.Water && exit.Cause != CrewExitKind.OutOfBounds) return;
+            _exit = exit;
+            Revision++;
+        }
+
+        public string Text(BattleGuideStage stage, BattleGuideAimWarning warning, int remainingCoins)
+        {
+            string guide = BattleGuideRules.Text(stage, warning);
+            if (stage == BattleGuideStage.ContinueCoins)
+            {
+                if (remainingCoins > 0) guide = $"还可投 {remainingCoins} 枚金币\n结束回合可收手";
+                return _throw?.Weapon == WeaponId.PiecesOfEight ? Heading(_throw.Value) + "\n" + guide : guide;
+            }
+
+            if (stage == BattleGuideStage.BananaClick || stage == BattleGuideStage.Parasol
+                || stage == BattleGuideStage.ParasolBlowing || stage == BattleGuideStage.GullReady
+                || stage == BattleGuideStage.GullWaiting || stage == BattleGuideStage.GullEmpty)
+            {
+                WeaponId expected = stage == BattleGuideStage.BananaClick ? WeaponId.Banana
+                    : stage == BattleGuideStage.Parasol || stage == BattleGuideStage.ParasolBlowing
+                        ? WeaponId.ParachuteBomb : WeaponId.Seagull;
+                return _throw?.Weapon == expected ? Heading(_throw.Value) + "\n" + guide : guide;
+            }
+
+            bool ai = stage == BattleGuideStage.RedAi || stage == BattleGuideStage.BlueAi;
+            if (!ai && stage != BattleGuideStage.SettlingJump && stage != BattleGuideStage.SettlingAction
+                && stage != BattleGuideStage.PassingTurn)
+                return guide; // 新回合选棋、瞄准和补给等阶段始终优先。
+
+            string exit = ExitText();
+            if (!_throw.HasValue)
+            {
+                if (exit != null) return exit + "\n等场上动作落定";
+                if (ai && _seats.TryGetValue(_preparingId, out Seat seat)) return seat.Label + " 准备行动";
+                return guide;
+            }
+
+            string heading = Heading(_throw.Value);
+            string result = _resolved.HasValue ? EffectText(_resolved.Value) : null;
+            if (_throw.Value.Weapon == WeaponId.PiecesOfEight && remainingCoins > 0)
+            {
+                // 投掷尚未落定，剩余枚数不是“现在可投”的承诺。
+                string coins = $"等落定 · 还剩 {remainingCoins} 枚";
+                string lastBeat = exit ?? result;
+                return lastBeat == null ? heading + "\n" + coins : heading + "\n" + coins + "\n" + lastBeat;
+            }
+
+            string feedback = heading + "\n" + (result ?? "正在结算");
+            return exit == null ? feedback : feedback + "\n" + exit;
+        }
+
+        string Heading(ThrowFeedbackPayload action)
+        {
+            return Label(action.CrewId, action.TeamIndex) + " · " + UiTextRules.WeaponName(action.Weapon);
+        }
+
+        string EffectText(ThrowFeedbackPayload result)
+        {
+            if (result.Damage > 0)
+            {
+                if (_seats.TryGetValue(result.VictimId, out Seat seat))
+                    return $"{seat.Label} -{result.Damage} HP";
+                return $"棋子合计 -{result.Damage} HP";
+            }
+
+            if (result.PushOnlyCount > 0)
+                return $"只推开 {result.PushOnlyCount} 枚棋子";
+
+            return result.End switch
+            {
+                ThrowEndKind.Burst => "引爆，未伤到棋子",
+                ThrowEndKind.Water => "道具落水",
+                ThrowEndKind.Outside => "道具飞出场地",
+                _ => "已出手" // 不知道通用物件的效果时，不宣布“没命中”。
+            };
+        }
+
+        string ExitText()
+        {
+            if (!_exit.HasValue) return null;
+            CrewDiedPayload exit = _exit.Value;
+            string what = exit.Cause == CrewExitKind.Water ? " 落水出局" : " 出界";
+            return Label(exit.CrewId, exit.TeamIndex) + what;
+        }
+
+        string Label(int crewId, int team)
+        {
+            if (_seats.TryGetValue(crewId, out Seat seat) && seat.Team == team) return seat.Label;
+            return team == 0 ? "红方棋子" : team == 1 ? "蓝方棋子" : "棋子";
+        }
+    }
+}
