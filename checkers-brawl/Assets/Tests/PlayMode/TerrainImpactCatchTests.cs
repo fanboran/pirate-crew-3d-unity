@@ -21,7 +21,7 @@ using Object = UnityEngine.Object;
 namespace CheckersBrawl.Tests
 {
     /// <summary>实战地形的控变量抽样，不是自然对局出水率。运行时全程使用真实 Terrain 碰撞和棋子步进。</summary>
-    public sealed class TerrainImpactCatchTests
+    public sealed partial class TerrainImpactCatchTests
     {
         const string OptIn = "PC3D_TERRAIN_IMPACTS";
         const int MaxTicks = 175;
