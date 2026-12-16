@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: FieldWeaponArt
   m_EditorClassIdentifier:
   cloudAnchor: {fileID: 7308568560773934052, guid: 06170874628b6eb438688144e436ba32, type: 3}
+  votiveDoll: {fileID: 4329706454198270969, guid: 99417c7a72b09b2489fd7503854ed84e, type: 3}

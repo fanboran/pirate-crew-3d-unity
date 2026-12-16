@@ -501,6 +501,18 @@ namespace CheckersBrawl.Battle
         {
             _action = TurnRules.ApplyThrowSelf(_action, _extraJump);
             _thrown = true;
+            StartJumpMotion();
+        }
+
+        /// <summary>影偶只执行一次物理跳跃；不持有输入，也不消费被命中者的回合动作。</summary>
+        internal void BeginForcedJump(Vector3 velocity)
+        {
+            ApplyLaunchVelocity(velocity);
+            StartJumpMotion();
+        }
+
+        void StartJumpMotion()
+        {
             _jumpActive = true;
             _jumpGraceSeconds = LaunchGroundGraceSeconds;
             _blastKnockbackActive = false;

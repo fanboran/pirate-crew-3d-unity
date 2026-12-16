@@ -22,7 +22,9 @@ namespace CheckersBrawl.Battle
         readonly List<int> _t = new List<int>(600);
         Mesh _mesh;
         Material _material;
-        Transform _anchor;
+        Transform _anchor, _doll;
+        static readonly Color32 DollThread = new Color32(197, 166, 242, 223);
+        static readonly Color32 DollDanger = new Color32(255, 112, 125, 238);
         float _anchorBottomOffset;
         bool _started;
 
@@ -204,6 +206,78 @@ namespace CheckersBrawl.Battle
                 }
             }
         }
+
+        internal void ShowDoll(CrewBase owner, CrewBase target, in DollMovePlan plan, bool showPath, float age)
+        {
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            BeginMesh();
+            if (owner == null || target == null || !target.Alive) { PutMesh(); return; }
+            Vector3 head = target.PhysicsCenter + Vector3.up * (target.WorldHalfExtents.y + .27f);
+            Vector3 pivot = owner.PhysicsCenter + Vector3.up * (owner.WorldHalfExtents.y + .22f);
+            bool danger = showPath && plan.Destination.Kind == BallisticHitKind.Water;
+            Color32 color = danger ? DollDanger : DollThread;
+            // The targeted piece identified before aiming, distinct from ordinary selection.
+            float r = .27f + .045f * Mathf.Sin(age * 14f);
+            MarkDiamond(head, r, color);
+            if (age > 0f)
+            {
+                if (_doll == null)
+                {
+                    GameObject prefab = Resources.Load<FieldWeaponArt>(FieldWeaponArt.ResourceKey)?.VotiveDoll;
+                    if (prefab != null)
+                    {
+                        var root = new GameObject("影偶 · 结绳");
+                        root.transform.SetParent(transform, true);
+                        root.AddComponent<OutlineGroup>();
+                        _doll = root.transform;
+                        var model = Instantiate(prefab, _doll, false);
+                        model.transform.localScale *= .72f;
+                    }
+                }
+                if (_doll != null)
+                {
+                    _doll.position = pivot + Vector3.up * .25f;
+                    _doll.localRotation = Quaternion.Euler(0f, age * 105f, 0f);
+                }
+            }
+
+            Vector3 bow = (pivot + head) * .5f + Vector3.up * .8f;
+            for (int i = 0; i < 13; i += 2)
+            {
+                float a = i / 13f, b = (i + 1) / 13f;
+                Stroke(Curve(pivot, bow, head, a), Curve(pivot, bow, head, b), .027f, Fade(DollThread, .68f));
+            }
+
+            if (showPath && plan.SampleCount > 0)
+            {
+                Vector3 from = plan.Origin;
+                for (int i = 0; i < plan.SampleCount; i++)
+                {
+                    Vector3 to = plan.Samples[i];
+                    if ((i & 1) == 0) Stroke(from, to, .036f, Fade(color, .86f));
+                    from = to;
+                }
+                Vector3 p = plan.Destination.SurfacePoint + Vector3.up * .055f;
+                MarkDiamond(p, .53f, color);
+                if (danger)
+                {
+                    Stroke(p + new Vector3(-.26f, 0, -.26f), p + new Vector3(.26f, 0, .26f), .035f, color);
+                    Stroke(p + new Vector3(.26f, 0, -.26f), p + new Vector3(-.26f, 0, .26f), .035f, color);
+                }
+            }
+            PutMesh();
+        }
+
+        void MarkDiamond(Vector3 p, float r, Color32 color)
+        {
+            Vector3 a = p + Vector3.right * r, b = p + Vector3.forward * r;
+            Vector3 c = p + Vector3.left * r, d = p + Vector3.back * r;
+            Stroke(a, b, .036f, color); Stroke(b, c, .036f, color);
+            Stroke(c, d, .036f, color); Stroke(d, a, .036f, color);
+        }
+
+        static Vector3 Curve(Vector3 a, Vector3 b, Vector3 c, float t) =>
+            Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t);
 
         void BeginMesh()
         {
