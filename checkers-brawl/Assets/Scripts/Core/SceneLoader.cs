@@ -135,7 +135,18 @@ namespace CheckersBrawl.Core
             return currentSceneName != targetSceneName;
         }
 
-        /// <summary>返回是否接受切场。接受后在目标 Awake 执行完或加载失败时通知发起方。</summary>
+        /// <summary>装配失败不是胜负。返回前页，直接启动无前页时回主菜单，不把失败关卡压回栈。</summary>
+        public bool TryLeaveFailedBattle()
+        {
+            if (_isLoading || SceneManager.GetActiveScene().name != SceneNames.Battle)
+                return false;
+            while (_sceneStack.Count > 0 && _sceneStack.Peek() == SceneNames.Battle)
+                _sceneStack.Pop();
+            string destination = _sceneStack.Count > 0 ? _sceneStack.Peek() : SceneNames.MainMenu;
+            return RequestSceneChange(destination, true, pushCurrent: false);
+        }
+
+        /// <summary>尝试请求切换场景；回调报告是否成功<b>加载</b>目标场景。</summary>
         public bool TryChangeScene(string sceneName, System.Action<bool> onLoaded)
         {
             return RequestSceneChange(sceneName, true, true, onLoaded);
