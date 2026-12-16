@@ -1,6 +1,9 @@
 using System.Collections.Generic;
-using NUnit.Framework;
+using System.Reflection;
+using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Data.Levels;
 using CheckersBrawl.UI;
+using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,53 +11,129 @@ using UnityEngine.UI;
 namespace CheckersBrawl.Tests.UI
 {
     /// <summary>
-    /// 战斗 HUD 的防撞契约：折叠后的 <c>BattleRig.prefab</c> 里，同屏可见的顶层部件在布局档（960×540、
-    /// 1366×768 的 2×、1080p 的 3×）下两两不相叠；降级档（1080p 的 4×，玩家调高时已被告知可读性下降）
-    /// 只要求可点件之间不相叠、可点件都落在画布内——指示件相叠不算事故。烘焙自检只告警，这里落成会红的断言。
+    /// 保留烘焙件的防撞检查。顶栏在对局开始及改画幅时还会按真实地图与席位重排，
+    /// 因此用运行时上半截给加载的 prefab 定尺，再验实际能点到的部件。
     /// </summary>
     public sealed class HudLayoutTiersTests
     {
         const string RigPrefab = "Assets/Prefabs/CheckersBrawl/Battle/BattleRig.prefab";
-        const string CanvasPath = "BattleCanvas";
-
+        const string LevelCatalogPath = "Assets/Data/Levels/Resources/LevelCatalog.asset";
+        const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
         static CanvasTier[] Tiers => CanvasTiers.All;
 
         [Test]
         public void TopParts_DoNotOverlapPerTierRule([ValueSource(nameof(Tiers))] CanvasTier tier)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(RigPrefab);
+            var viewport = new GameObject("LayoutReferenceOnly", typeof(RectTransform));
             try
             {
-                Transform canvas = root.transform.Find(CanvasPath);
-                Assert.IsNotNull(canvas, "预制体里找不到 " + CanvasPath);
+                var canvas = root.transform.Find("BattleCanvas");
+                Assert.IsNotNull(canvas);
+                var layout = canvas.Find("HudLayout");
+                Assert.IsNotNull(layout);
+                var map = canvas.Find("MinimapPanel") as RectTransform;
+                Assert.IsNotNull(map);
 
-                var parts = new List<RectTransform>();
-                HudOverlapRules.CollectTopParts(canvas.Find("HudLayout"), parts);
-                HudOverlapRules.CollectTopParts(canvas, parts);
+                var hud = root.GetComponentInChildren<BattleHud>(true);
+                Assert.IsNotNull(hud);
+                Assert.IsTrue(hud.HasTeamBarWiring);
+                var red = Field<BattleHud.TeamBarView>(hud, "teamBarRed");
+                var blue = Field<BattleHud.TeamBarView>(hud, "teamBarBlue");
 
-                Vector2 referenceSize = new Vector2(tier.Width, tier.Height);
-                List<string> overlaps = HudOverlapRules.FindOverlaps(parts, referenceSize);
-                if (!tier.Strict)
+                // Isolate the sizing input from Editor's actual desktop GameView. The original
+                // rects/anchors/children are still the serialized ones; only normal top code can move them.
+                var reference = new Vector2(tier.Width, tier.Height);
+                var field = (RectTransform)viewport.transform;
+                field.anchorMin = field.anchorMax = Vector2.zero;
+                field.sizeDelta = reference;
+                PrivateField("_fieldViewport").SetValue(hud, field);
+                PrivateField("_mapFrame").SetValue(hud, map);
+                var counts = Field<int[]>(hud, "_fieldCount");
+                counts[0] = red.segments.Length;
+                counts[1] = blue.segments.Length;
+
+                var catalog = AssetDatabase.LoadAssetAtPath<LevelCatalog>(LevelCatalogPath);
+                Assert.IsNotNull(catalog);
+                Assert.IsNotEmpty(catalog.Levels);
+                foreach (var level in catalog.Levels)
                 {
-                    // 降级档：只留「两边都可点」的相叠对。
-                    overlaps.RemoveAll(pair => !IsClickablePair(parts, pair));
-                }
+                    Assert.IsNotNull(level);
+                    var source = MinimapFramingRules.ForArena(level.Data.sizeX, level.Data.sizeZ);
+                    map.sizeDelta = new Vector2(source.PanelWidth, source.PanelHeight);
+                    hud.ShiftTopBand(source.TopBandShift);
+                    // At these four widths and heights, both rack reservations give the same top-map
+                    // height budget. The lower racks/guide stay uninitialized, as they aren't under test.
+                    CallTop(hud, "FitTopMap", (float)tier.Width, (float)tier.Height, false);
+                    CallTop(hud, "ArrangeSide", red, 0);
+                    CallTop(hud, "ArrangeSide", blue, 1);
 
-                Assert.IsEmpty(overlaps, tier.Name + " 下 HUD 顶层部件相叠：" + string.Join("；", overlaps));
-
-                // 可点件在每一档都必须够得着（整只在画布内）。
-                foreach (RectTransform part in parts)
-                {
-                    if (!IsClickable(part))
-                        continue;
-
-                    Assert.IsTrue(HudOverlapRules.Inside(HudOverlapRules.FromRectTransform(part, referenceSize), tier),
-                        tier.Name + " 下可点件出画布：" + part.name);
+                    string caption = tier.Name + " / " + level.DisplayName;
+                    CheckTopParts(canvas, layout, reference, tier, caption);
+                    CheckSeats(red, reference, tier, caption);
+                    CheckSeats(blue, reference, tier, caption);
                 }
             }
             finally
             {
+                Object.DestroyImmediate(viewport);
                 PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        static FieldInfo PrivateField(string name)
+        {
+            var field = typeof(BattleHud).GetField(name, InstanceFields);
+            Assert.IsNotNull(field, "BattleHud." + name);
+            return field;
+        }
+
+        static T Field<T>(BattleHud hud, string name) => (T)PrivateField(name).GetValue(hud);
+
+        static void CallTop(BattleHud hud, string name, params object[] args)
+        {
+            var method = typeof(BattleHud).GetMethod(name, InstanceFields);
+            Assert.IsNotNull(method, "BattleHud." + name);
+            method.Invoke(hud, args);
+        }
+
+        static void CheckTopParts(Transform canvas, Transform layout, Vector2 reference, CanvasTier tier, string label)
+        {
+            var parts = new List<RectTransform>();
+            HudOverlapRules.CollectTopParts(layout, parts);
+            HudOverlapRules.CollectTopParts(canvas, parts);
+
+            List<string> overlaps = HudOverlapRules.FindOverlaps(parts, reference);
+            if (!tier.Strict) overlaps.RemoveAll(pair => !IsClickablePair(parts, pair));
+
+            Assert.IsEmpty(overlaps, label + " 下 HUD 顶层部件相叠：" + string.Join("；", overlaps));
+            foreach (RectTransform part in parts)
+            {
+                if (!IsClickable(part)) continue;
+                var bounds = HudOverlapRules.FromRectTransform(part, reference);
+                Assert.IsTrue(HudOverlapRules.Inside(bounds, tier), label + " 下可点件出画布：" + part.name + " " + bounds);
+            }
+        }
+
+        static void CheckSeats(BattleHud.TeamBarView bar, Vector2 reference, CanvasTier tier, string label)
+        {
+            RectTransform root = bar.segmentRoot;
+            var outer = HudOverlapRules.FromRectTransform(root, reference);
+            var size = new Vector2(outer.XMax - outer.XMin, outer.YMax - outer.YMin);
+            var boxes = new List<HudOverlapRules.Rect>();
+            foreach (var seat in bar.segments)
+            {
+                var rect = seat.root.transform as RectTransform;
+                string context = label + " / " + root.name + "/" + seat.root.name;
+                Assert.IsTrue(rect.gameObject.activeSelf && IsClickable(rect), context + " 不可点");
+                var local = HudOverlapRules.FromRectTransform(rect, size);
+                var bounds = new HudOverlapRules.Rect(outer.XMin + local.XMin, outer.YMin + local.YMin,
+                    outer.XMin + local.XMax, outer.YMin + local.YMax);
+                Assert.IsTrue(HudOverlapRules.Inside(bounds, tier) && HudOverlapRules.Contains(outer, bounds),
+                    context + " 座位越界 " + bounds);
+                foreach (var prior in boxes)
+                    Assert.IsFalse(HudOverlapRules.Intersects(prior, bounds), context + " 座位相叠");
+                boxes.Add(bounds);
             }
         }
 
@@ -66,23 +145,12 @@ namespace CheckersBrawl.Tests.UI
             return IsClickable(a) && IsClickable(b);
         }
 
-        /// <summary>"可点" = 有可交互、且目标图开射线（真能接住点击）的 Selectable。
-        /// 提示盘 / 状态钮这类纯指示件虽然挂了按钮皮，但 Image 关了 raycast，不算可点件。</summary>
         static bool IsClickable(RectTransform part)
         {
-            if (part == null)
-                return false;
-
+            if (part == null) return false;
             foreach (Selectable selectable in part.GetComponentsInChildren<Selectable>(true))
-            {
-                if (!selectable.IsInteractable())
-                    continue;
-
-                Graphic target = selectable.targetGraphic;
-                if (target != null && target.raycastTarget)
+                if (selectable.IsInteractable() && selectable.targetGraphic != null && selectable.targetGraphic.raycastTarget)
                     return true;
-            }
-
             return false;
         }
     }
