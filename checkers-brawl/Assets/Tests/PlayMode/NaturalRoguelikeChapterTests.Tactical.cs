@@ -32,6 +32,17 @@ namespace CheckersBrawl.Tests
             readonly CrewBase _guard;
             BattlePhysicsWorld _world;
             Camera _camera;
+            readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
+                new HashSet<(int, WeaponId, bool)>();
+            readonly List<RaycastResult> _uiHits = new List<RaycastResult>(12);
+            PointerEventData _uiPointer;
+            int _choiceTurn = -1;
+            public int TriedOperations => _triedOperations.Count;
+
+            public void Decline(Command cmd) => _triedOperations.Add((cmd.Crew.CrewId, cmd.Weapon, cmd.Jump));
+            public void Accepted() => _triedOperations.Clear();
+            bool CanTry(CrewBase unit, WeaponId weapon, bool jump = false) =>
+                !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
             public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard)
             {
@@ -39,13 +50,18 @@ namespace CheckersBrawl.Tests
                 _guard = guard;
             }
 
-            public bool TryChoose(BattleController battle, out Command chosen)
+            public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null)
             {
                 chosen = default;
                 _world = battle.PhysicsWorld;
                 _camera = Camera.main;
                 if (_camera == null || _world?.TerrainCollision == null) return false;
                 var team = battle.GetTeam(0);
+                if (_choiceTurn != team.TotalTurnsTaken)
+                {
+                    _choiceTurn = team.TotalTurnsTaken;
+                    _triedOperations.Clear();
+                }
                 _redSlots = team.Characters;
                 var acting = team.SelectedCharacter;
                 bool locked = acting != null && !TurnRules.CanSwitchSelection(acting.CurrentAction);
@@ -67,11 +83,14 @@ namespace CheckersBrawl.Tests
                 float best = 0f;
                 foreach (CrewBase unit in _allies)
                 {
-                    if (!unit.IsGrounded || (locked && unit != acting)) continue;
+                    if (!unit.IsGrounded || (locked && unit != acting) ||
+                        (opened.HasValue && unit != opened.Value.Crew)) continue;
                     float exposure = Exposure(unit.PhysicsCenter, unit.WorldHalfExtents);
                     if (unit.CoinThrowsRemaining > 0)
                     {
-                        ConsiderThrow(unit, WeaponId.PiecesOfEight, exposure, ref best, ref chosen);
+                        if (CanTry(unit, WeaponId.PiecesOfEight) &&
+                            (!opened.HasValue || (!opened.Value.Jump && opened.Value.Weapon == WeaponId.PiecesOfEight)))
+                            ConsiderThrow(unit, WeaponId.PiecesOfEight, exposure, ref best, ref chosen);
                         continue;
                     }
                     if (unit.CurrentAction.CanShoot)
@@ -79,7 +98,9 @@ namespace CheckersBrawl.Tests
                         _weapons.Clear();
                         for (int i = 0; i < unit.Inventory.Count; i++)
                         {
-                            if (!unit.Inventory.TryGetWeaponAt(i, out var weapon) || !_weapons.Add(weapon)) continue;
+                            if (!unit.Inventory.TryGetWeaponAt(i, out var weapon) || !_weapons.Add(weapon) ||
+                                !CanTry(unit, weapon) ||
+                                (opened.HasValue && (opened.Value.Jump || opened.Value.Weapon != weapon))) continue;
                             if (weapon == WeaponId.Anchor || weapon == WeaponId.TidalWave)
                                 ConsiderField(battle, unit, weapon, exposure, ref best, ref chosen);
                             else if (weapon == WeaponId.VoodooDoll)
@@ -89,7 +110,8 @@ namespace CheckersBrawl.Tests
                                 ConsiderThrow(unit, weapon, exposure, ref best, ref chosen);
                         }
                     }
-                    if (unit.CurrentAction.CanThrow && unit.CoinThrowsRemaining == 0)
+                    if (unit.CurrentAction.CanThrow && unit.CoinThrowsRemaining == 0 && CanTry(unit, default, jump: true) &&
+                        (!opened.HasValue || opened.Value.Jump))
                         ConsiderJump(battle, unit, exposure, ref best, ref chosen);
                 }
                 return best > 0f;
@@ -365,29 +387,53 @@ namespace CheckersBrawl.Tests
                 return !wet && !absent;
             }
 
-            bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim) =>
-                TryVisiblePoint(_world, _camera, unit, world, out _, out aim, rejectUi: true);
+            bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim)
+            {
+                return TryVisiblePoint(_world, _camera, unit, world, out _, out aim, out _,
+                    _uiHits, ref _uiPointer, diagnostics: false);
+            }
+
+            public bool ReadOpenPointer(CrewBase unit, Vector3 point, out Vector2 cursor,
+                out PointAimSurface aim, out string reason) =>
+                TryVisiblePoint(_world, Camera.main, unit, point, out cursor, out aim, out reason,
+                    _uiHits, ref _uiPointer, diagnostics: true);
         }
 
         static bool TryVisiblePoint(BattlePhysicsWorld world, Camera camera, CrewBase unit, Vector3 desired,
-            out Vector2 cursor, out PointAimSurface aim, bool rejectUi = false)
+            out Vector2 cursor, out PointAimSurface aim, out string reason, List<RaycastResult> hits,
+            ref PointerEventData pointer, bool diagnostics)
         {
             cursor = default;
             aim = default;
-            if (camera == null) return false;
+            reason = null;
+            if (camera == null) { reason = "没有战斗主相机"; return false; }
             Vector3 p = camera.WorldToScreenPoint(desired);
             Rect bounds = camera.pixelRect;
             cursor = PixelScaleContract.ViewToZoomed((Vector2)p, bounds.center, Mathf.Max(1f, PixelartZoom.Current));
-            if (p.z < camera.nearClipPlane || p.z > camera.farClipPlane || !bounds.Contains(cursor)) return false;
-            if (rejectUi && EventSystem.current != null)
+            if (p.z < camera.nearClipPlane || p.z > camera.farClipPlane || !bounds.Contains(cursor))
             {
-                var hits = new List<RaycastResult>();
-                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = cursor }, hits);
-                if (hits.Any(h => h.module is UnityEngine.UI.GraphicRaycaster)) return false;
+                if (diagnostics) reason = $"屏外/裁切 cursor={cursor:F1} view={bounds} z={p.z:F1}/{camera.farClipPlane:F1}";
+                return false;
+            }
+            if (EventSystem.current != null)
+            {
+                if (pointer == null) pointer = new PointerEventData(EventSystem.current);
+                pointer.position = cursor;
+                EventSystem.current.RaycastAll(pointer, hits);
+                foreach (var hit in hits)
+                {
+                    if (!(hit.module is UnityEngine.UI.GraphicRaycaster)) continue;
+                    if (diagnostics) reason = $"HUD={hit.gameObject.transform.parent?.name}/{hit.gameObject.name} cursor={cursor:F1}";
+                    return false;
+                }
             }
             Ray ray = camera.ScreenPointToRay(p);
             if (!world.Raycast(ray.origin, ray.direction, 500f, out var point, out var normal, out bool water, unit.CrewId)
-                || Vector3.Distance(point, desired) > .95f) return false;
+                || Vector3.Distance(point, desired) > .95f)
+            {
+                if (diagnostics) reason = $"镜头射线首面={point:F2} 期望={desired:F2} cursor={cursor:F1}";
+                return false;
+            }
             point.x = Mathf.Clamp(point.x, 0f, world.WorldWidth);
             point.z = Mathf.Clamp(point.z, 0f, world.WorldDepth);
             aim = new PointAimSurface(point, normal, water);
