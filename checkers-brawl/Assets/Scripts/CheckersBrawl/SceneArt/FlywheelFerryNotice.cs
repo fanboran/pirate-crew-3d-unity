@@ -12,7 +12,9 @@ namespace CheckersBrawl.SceneArt
         RectTransform _panel;
         Image _plate;
         TextMeshProUGUI _label;
-        TMP_FontAsset _font;
+#if UNITY_EDITOR
+        TMP_FontAsset _editorFont;
+#endif
         int _key=-1;
         static readonly Color Night=new Color32(20,39,68,238);
         static readonly Color Danger=new Color32(158,33,44,248);
@@ -36,12 +38,17 @@ namespace CheckersBrawl.SceneArt
             _label.rectTransform.anchorMax=Vector2.one;
             _label.rectTransform.offsetMin=_label.rectTransform.offsetMax=Vector2.zero;
             _label.raycastTarget=false;
-            // 播放和批量出图不得把新增汉字写回全局 UI 的动态图集。
+            // 发布包复用预制字体绑定的位图材质。运行时 CreateFontAsset 会去反查
+            // TMP 自带的 MobileBitmap；裁剪后的构建里它并不是本作字体实际引用的着色器。
             var face=Resources.Load<TMP_FontAsset>("Fonts/FusionPixel12");
-            _font=TMP_FontAsset.CreateFontAsset(face.sourceFontFile,12,face.atlasPadding,
+#if UNITY_EDITOR
+            // 编辑器批量出图另用临时图集，避免把站牌汉字写回全局资源。
+            _editorFont=TMP_FontAsset.CreateFontAsset(face.sourceFontFile,12,face.atlasPadding,
                 face.atlasRenderMode,256,256,AtlasPopulationMode.Dynamic,false);
-            _font.atlasTexture.filterMode=FilterMode.Point;
-            _label.font=_font;
+            face=_editorFont;
+#endif
+            _label.font=face;
+            face.atlasTexture.filterMode=FilterMode.Point;
             _label.alignment=TextAlignmentOptions.Center;
             _label.enableWordWrapping=false;
             _label.color=new Color32(255,246,215,255);
@@ -51,12 +58,14 @@ namespace CheckersBrawl.SceneArt
         void OnDestroy()
         {
             if (_overlay!=null) Destroy(_overlay.gameObject);
-            if (_font!=null)
+#if UNITY_EDITOR
+            if (_editorFont!=null)
             {
-                Destroy(_font.material);
-                Destroy(_font.atlasTexture);
-                Destroy(_font);
+                Destroy(_editorFont.material);
+                Destroy(_editorFont.atlasTexture);
+                Destroy(_editorFont);
             }
+#endif
         }
 
         void OnDisable()
