@@ -82,6 +82,35 @@ namespace CheckersBrawl.Tests.Battle
         }
 
         [Test]
+        public void JumpPreview_WallAndLandingInOneStep_PreservesBothContacts()
+        {
+            var world = FlatWorld();
+            world.AddObstacle(new PhysicsObstacle(2, new Vector3(11f, 0f, 8f), new Vector3(12f, 8f, 13f), false));
+            var pos = new Vector3(10.4f, 0.65f, 10f);
+            var vel = new Vector3(5f, -4f, 0f);
+            var samples = new Vector3[1];
+            Assert.IsTrue(JumpRules.PredictLanding(world, pos, vel, Vector3.one * 0.5f, 1,
+                samples, out int count, out var hit, out float seconds, out bool blocked));
+            Assert.IsTrue(blocked);
+            Assert.AreEqual(BallisticHitKind.Floor, hit.Kind);
+            Assert.AreEqual(1, count);
+            Assert.AreEqual(LevelGeometry.FrameSeconds, seconds);
+            Assert.Less(hit.Point.x, 10.5f);
+            Assert.AreEqual(0f, hit.SurfacePoint.y, 0.003f);
+            Assert.AreEqual(hit.Point, samples[0]);
+        }
+
+        [Test]
+        public void JumpPreview_InsufficientSamples_DoesNotInventLanding()
+        {
+            var samples = new Vector3[1];
+            Assert.IsFalse(JumpRules.PredictLanding(FlatWorld(), new Vector3(10f, 0.5f, 10f),
+                Vector3.up * 6f, Vector3.one * 0.5f, 1, samples, out int count, out var hit, out _, out _));
+            Assert.AreEqual(1, count);
+            Assert.AreEqual(BallisticHitKind.None, hit.Kind);
+        }
+
+        [Test]
         public void GlancingWallHit_ReversesOnlyNormalVelocity()
         {
             var world = FlatWorld();

@@ -18,8 +18,21 @@ namespace CheckersBrawl.Battle
         /// <summary>视为静止的速度平方阈值（m²/s²）。</summary>
         const float SleepSpeedSqr = 1e-4f;
 
+        /// <summary>同一步可以先碰墙再落地，路径受阻与最终支撑分别记录。</summary>
+        public readonly struct StepContacts
+        {
+            public readonly BallisticHit FirstBlock;
+            public readonly BallisticHit Support;
+
+            internal StepContacts(BallisticHit firstBlock, BallisticHit support)
+            {
+                FirstBlock = firstBlock;
+                Support = support;
+            }
+        }
+
         /// <summary>每步积分一次重力，按剩余时间处理接触，最终支撑决定是否停稳。</summary>
-        public static void SimulateStep(
+        public static StepContacts SimulateStep(
             BattlePhysicsWorld world,
             ref Vector3 position,
             ref Vector3 velocity,
@@ -36,11 +49,13 @@ namespace CheckersBrawl.Battle
             outOfBounds = false;
 
             if (world == null || dt <= 0f)
-                return;
+                return default;
+            var firstBlock = BallisticHit.None;
+            var support = BallisticHit.None;
 
             // 近静止且下方紧贴支撑面：跳过微小重力抖动，保持贴地静止。
             if (velocity.sqrMagnitude <= SleepSpeedSqr
-                && HasGroundSupport(world, position, halfExtents, selfCrewId))
+                && TrySupport(world, position, halfExtents, selfCrewId, out support))
             {
                 velocity = Vector3.zero;
                 grounded = true;
@@ -74,7 +89,7 @@ namespace CheckersBrawl.Battle
                         hitWater = hit.Kind == BallisticHitKind.Water;
                         outOfBounds = !hitWater;
                         velocity = Vector3.zero;
-                        return;
+                        return new StepContacts(firstBlock, BallisticHit.None);
                     }
 
                     position += hit.Normal * BattlePhysicsWorld.SurfaceSkinOffset;
@@ -92,6 +107,7 @@ namespace CheckersBrawl.Battle
                     }
                     else if (Vector3.Dot(velocity, hit.Normal) < 0f)
                     {
+                        if (firstBlock.Kind == BallisticHitKind.None) firstBlock = hit;
                         if (hit.Normal.y < -0.5f)
                             velocity.y *= -RollRules.LandBounceFactor;
                         else
@@ -101,13 +117,14 @@ namespace CheckersBrawl.Battle
                 }
 
                 grounded = (landed || Mathf.Abs(velocity.y) < RollRules.MinBounceUpSpeed)
-                    && HasGroundSupport(world, position, halfExtents, selfCrewId);
+                    && TrySupport(world, position, halfExtents, selfCrewId, out support);
                 if (grounded && Mathf.Abs(velocity.y) < RollRules.MinBounceUpSpeed)
                     velocity.y = 0f;
             }
 
             CheckBounds(world, position, out hitWater, out outOfBounds);
             if (outOfBounds) velocity = Vector3.zero;
+            return new StepContacts(firstBlock, grounded ? support : BallisticHit.None);
         }
 
         static void ApplyLanding(ref Vector3 velocity, float incomingY, float dt)

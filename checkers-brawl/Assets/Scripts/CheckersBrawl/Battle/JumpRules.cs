@@ -17,6 +17,42 @@ namespace CheckersBrawl.Battle
     /// </summary>
     public static class JumpRules
     {
+        /// <summary>每次写入一个真实物理步末的棋子中心，准星取脚下支撑而非首次撞墙处。</summary>
+        public static bool PredictLanding(BattlePhysicsWorld world, Vector3 origin, Vector3 velocity,
+            Vector3 halfExtents, int crewId, Vector3[] samples, out int count, out BallisticHit landing,
+            out float seconds, out bool blocked)
+        {
+            count = 0;
+            seconds = 0f;
+            blocked = false;
+            landing = BallisticHit.None;
+            if (world == null || samples == null) return false;
+
+            Vector3 position = origin;
+            int limit = Mathf.Min(samples.Length, StandardThrowRules.PreviewMaxSteps);
+            while (count < limit)
+            {
+                var contacts = CrewPhysicsRules.SimulateStep(world, ref position, ref velocity,
+                    halfExtents, LevelGeometry.FrameSeconds, crewId, out bool grounded,
+                    out bool water, out bool outside, jumping: true);
+                samples[count++] = position;
+                seconds = count * LevelGeometry.FrameSeconds;
+                blocked |= contacts.FirstBlock.Kind != BallisticHitKind.None;
+                if (water || outside)
+                {
+                    var kind = water ? BallisticHitKind.Water : BallisticHitKind.OutOfBounds;
+                    landing = new BallisticHit(kind, 1f, position, position, Vector3.up);
+                    return true;
+                }
+                if (!grounded) continue;
+                var support = contacts.Support;
+                Vector3 foot = position - Vector3.up * halfExtents.y;
+                landing = new BallisticHit(support.Kind, 1f, position, foot, support.Normal, support.ObstacleId);
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>最大水平位移（米）。</summary>
         public const float MaxHorizontalDistance = 12f;
 
