@@ -62,6 +62,9 @@ namespace CheckersBrawl.Battle
         /// <summary>确认（回车，边沿）。</summary>
         public bool ConfirmPressed;
 
+        /// <summary>对局内切换落点/角度力度瞄准（Q，边沿）。</summary>
+        public bool AimModeTogglePressed;
+
         /// <summary>暂停（P，边沿；全局键，决议见交互操作契约 §B B13）。</summary>
         public bool PausePressed;
 
@@ -159,6 +162,7 @@ namespace CheckersBrawl.Battle
             frame.PrimaryHeld = Input.GetMouseButton(0);
             frame.PointerScreenPosition = Input.mousePosition;
             frame.ConfirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+            frame.AimModeTogglePressed = Input.GetKeyDown(KeyCode.Q);
             frame.PausePressed = Input.GetKeyDown(KeyCode.P);
             frame.OverviewTogglePressed = Input.GetKeyDown(KeyCode.V);
 

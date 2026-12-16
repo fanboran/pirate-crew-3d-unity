@@ -144,6 +144,12 @@ namespace CheckersBrawl.Battle
             return Exists(_interaction) && _interaction.SelectWeapon((WeaponId)weaponId);
         }
 
+        /// <summary>战斗当前的实际瞄准方式；不等于设置里下一局的默认值。</summary>
+        public static AimMode BattleAimMode => Exists(_interaction) ? _interaction.ActiveAimMode : AimSettings.Mode;
+
+        /// <summary>对局内切换，与 Q 相同，不消耗动作和物件。</summary>
+        public static bool ToggleAimMode() => Exists(_interaction) && _interaction.ToggleAimMode();
+
         /// <summary>进入「抛自己」操作。</summary>
         public static void SelectThrowSelf()
         {

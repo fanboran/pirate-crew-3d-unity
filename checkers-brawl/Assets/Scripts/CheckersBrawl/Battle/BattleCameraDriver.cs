@@ -486,10 +486,10 @@ namespace CheckersBrawl.Battle
 
             SmoothManualCamera(Time.deltaTime);
 
-            // ---- 震屏采样：玩家按住左键期间一律为 0，保证不影响瞄准精度判定 ----
+            // ---- 震屏采样：瞄准全过程止震，不能让确认前后的画面突然落在不同平台 ----
             Vector2 shake2D = Vector2.zero;
             float roll = 0f;
-            if (enableShake && !intent.PrimaryHeld
+            if (enableShake && !intent.PrimaryHeld && state != InteractionState.OperationActive
                 && _shakeElapsed < _shakeDuration && _shakeDuration > 0f)
             {
                 shake2D = CameraFeelRules.ShakeOffset2D(
