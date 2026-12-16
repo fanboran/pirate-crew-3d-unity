@@ -416,6 +416,12 @@ namespace CheckersBrawl.Tests
                             blockedPoint = candidate.Point;
                             if (!tactical.ReadOpenPointer(candidate.Crew, candidate.Point, out cursor, out visible, out reason))
                                 return false;
+                            if (shotFirst && !candidate.Jump && candidate.Weapon == WeaponId.Anchor &&
+                                !tactical.AnchorStillCoversEnemy(battle, candidate.Crew, visible.Point))
+                            {
+                                reason = "锚点仍可点击，但落区已无可见敌棋";
+                                return false; // Use the existing single open-panel repick, not another camera sweep.
+                            }
                             if (candidate.Doll == null) return true;
                             blockedPoint = candidate.Doll.PhysicsCenter;
                             return tactical.ReadOpenPointer(candidate.Crew, blockedPoint, out _, out _, out reason);

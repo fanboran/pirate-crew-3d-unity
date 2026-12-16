@@ -581,6 +581,17 @@ namespace CheckersBrawl.Tests
                     _uiHits, ref _uiPointer, diagnostics: false);
             }
 
+            // The ground can remain selectable after a visible passenger has left it.
+            // Only the current preview is known; never read a platform's schedule.
+            public bool AnchorStillCoversEnemy(BattleController battle, CrewBase unit, Vector3 point)
+            {
+                if (!battle.TryPreviewFieldWeapon(unit, WeaponId.Anchor, point, out var plan)) return false;
+                foreach (var foe in _foes)
+                    if (foe != null && foe.Alive && VisibleEnemy(unit, foe) &&
+                        PlayerPolicy.FieldHits(WeaponId.Anchor, plan, foe)) return true;
+                return false;
+            }
+
             public bool ReadOpenPointer(CrewBase unit, Vector3 point, out Vector2 cursor,
                 out PointAimSurface aim, out string reason) =>
                 TryVisiblePoint(_world, Camera.main, unit, point, out cursor, out aim, out reason,
