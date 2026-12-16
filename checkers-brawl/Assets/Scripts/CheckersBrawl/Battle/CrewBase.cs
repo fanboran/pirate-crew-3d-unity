@@ -102,8 +102,10 @@ namespace CheckersBrawl.Battle
         /// <summary>是否处于接地状态（供表现层判断空中/地面）。</summary>
         public bool IsGrounded => _isGrounded;
 
-        /// <summary>当前刚体世界速度（表现层只读）。</summary>
-        public Vector3 CurrentVelocity => body != null ? body.velocity : Vector3.zero;
+        /// <summary>当前物理步的世界速度。战斗中的运动学刚体仅同步位置。</summary>
+        public Vector3 CurrentVelocity => UseDeterministicPhysics
+            ? _simVelocity
+            : (body != null ? body.velocity : Vector3.zero);
 
         /// <summary>是否处于主动跳跃飞行中。</summary>
         public bool IsJumping => _jumpActive;
@@ -497,10 +499,7 @@ namespace CheckersBrawl.Battle
             SnapRollUpright();
             if (visualAnimator != null)
             {
-                Vector3 launchVel = UseDeterministicPhysics
-                    ? _simVelocity
-                    : (body != null ? body.velocity : _preStepVelocity);
-                visualAnimator.NotifyJumpLaunch(launchVel);
+                visualAnimator.NotifyJumpLaunch(CurrentVelocity);
             }
         }
 
@@ -878,9 +877,7 @@ namespace CheckersBrawl.Battle
             _drownPerforming = true;
             _jumpActive = false;
             _blastKnockbackActive = false;
-            Vector3 velocity = UseDeterministicPhysics
-                ? _simVelocity
-                : (body != null ? body.velocity : Vector3.zero);
+            Vector3 velocity = CurrentVelocity;
             _drownSpinSpeed = RollRules.WaterSpinDegreesPerSecond(velocity.magnitude);
             _drownSpinAxis = RollRules.RollAxis(velocity);
             if (_drownSpinAxis.sqrMagnitude < 0.5f)

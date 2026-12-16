@@ -684,6 +684,8 @@ namespace CheckersBrawl.EditorTools
                 {
                     if (_seqIndex == 0 && _seqLeft <= 0)
                     {
+                        if (JumpCapture)
+                            Time.captureFramerate = Mathf.Max(1, Mathf.RoundToInt(SeqFps));
                         _seqLeft = SeqFrames;
                         _seqNextTime = Time.time + 0.3f;
                     }
@@ -733,7 +735,7 @@ namespace CheckersBrawl.EditorTools
 
             // 基准图的**构图锚**：复现变更前「回合开始 pan 到行动单位」的取景，
             // 让世界区域与历史基准图逐像素可比。只作用于出图，不改游戏相机行为。
-            if (CanonicalMode && !_canonicalFramed)
+            if ((CanonicalMode || JumpCapture) && !_canonicalFramed)
             {
                 if (TryApplyCanonicalBaselineFraming())
                 {
@@ -887,6 +889,7 @@ namespace CheckersBrawl.EditorTools
         // PC3D_CAPTURE_FRAMES        帧数（> 0 开启；静帧只留第一张，抓完转序列帧）
         // PC3D_CAPTURE_FPS           采样率（默认 12；缩放动画默认 20）
         // PC3D_CAPTURE_ZOOM_ANIM     峰值倍数（只在序列模式有效；前半升、后半降，ease-in-out）
+        static bool JumpCapture => SeqFrames > 0 && EnvInt("PC3D_CAPTURE_JUMP", 0) == 1;
         static int SeqFrames => EnvInt("PC3D_CAPTURE_FRAMES", 0);
         static float ZoomAnimPeak => EnvFloat("PC3D_CAPTURE_ZOOM_ANIM", 0f);
         static float SeqFps
@@ -982,6 +985,15 @@ namespace CheckersBrawl.EditorTools
                     Debug.Log("[BattleHudScreenshot] 视频模式：fps=" + SeqFps.ToString("0.##")
                         + "，慢动作=" + SlowMo.ToString("0.##") + "×，帧数=" + SeqFrames
                         + "，输出=" + VideoPath);
+                }
+            }
+            else if (JumpCapture && _seqIndex > 0)
+            {
+                if (_seqIndex == 1)
+                {
+                    var unit = Object.FindFirstObjectByType<BattleController>().CurrentTurnCenterUnit;
+                    unit.ApplyLaunchVelocity(new Vector3(1.5f, 8f, 0f));
+                    unit.MarkThrowSelf();
                 }
             }
             else if (Time.time < _seqNextTime)
@@ -1402,9 +1414,10 @@ namespace CheckersBrawl.EditorTools
                 _videoEncoder.Dispose();
                 _videoEncoder = null;
             }
+            if (VideoMode || JumpCapture)
+                Time.captureFramerate = 0;
             if (VideoMode)
             {
-                Time.captureFramerate = 0;
                 Debug.Log("[BattleHudScreenshot] 视频完成：" + _videoFrame + " 帧 → " + VideoPath);
             }
             if (_seqTex != null)
