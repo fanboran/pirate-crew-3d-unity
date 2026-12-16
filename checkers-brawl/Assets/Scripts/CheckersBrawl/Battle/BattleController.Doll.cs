@@ -39,6 +39,7 @@ namespace CheckersBrawl.Battle
 
             if (!owner.MarkUseWeapon(out var used) || used != WeaponId.VoodooDoll) return false;
             _dollAction = new DollAction(this, owner, target, plan);
+            AnnounceBoardAction(owner, used);
             NotifyActionSelected(owner, BattleActionKind.UseWeapon);
             EventBus.Publish(BattleEvents.ShotReleased, 0f);
             return true;

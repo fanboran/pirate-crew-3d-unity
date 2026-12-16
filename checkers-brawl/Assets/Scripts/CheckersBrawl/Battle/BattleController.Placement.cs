@@ -78,6 +78,7 @@ namespace CheckersBrawl.Battle
             int id = PersistentObjects.Register(new PersistentObjectEntry(0, item, center, half, owner.TeamIndex));
             _placed.Add(id, new PlacedProp(body, owner));
             body.AddComponent<PlacedPropSupport>().Bind(this, id, center, half);
+            if (spendKit) AnnounceBoardAction(owner, item);
             SyncPhysicsObstacles(force: true);
             return true;
         }

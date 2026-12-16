@@ -80,6 +80,7 @@ namespace CheckersBrawl.Battle
                 _fieldAction = null;
                 return false;
             }
+            AnnounceBoardAction(owner, used);
             NotifyActionSelected(owner, BattleActionKind.UseWeapon);
             EventBus.Publish(BattleEvents.ShotReleased, 0f);
             return true;

@@ -34,6 +34,7 @@ namespace CheckersBrawl.Battle
                 return false;
             if (!owner.MarkUseWeapon(out WeaponId id) || id != WeaponId.Seagull) return false;
             _gullAction = new GullAction(this, owner, pass);
+            AnnounceBoardAction(owner, id);
             NotifyActionSelected(owner, BattleActionKind.UseWeapon);
             EventBus.Publish(BattleEvents.ShotReleased, 0f);
             return true;

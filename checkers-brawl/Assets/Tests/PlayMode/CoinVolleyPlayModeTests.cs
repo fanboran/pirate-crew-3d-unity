@@ -33,6 +33,10 @@ namespace CheckersBrawl.Tests
             AimSettings.SetCached(AimMode.Point);
             HeadlessFrustumNoise.Suppress();
             _coinBlasts = _releases = 0;
+            _sent.Clear();
+            _finished.Clear();
+            EventBus.Subscribe(BattleEvents.ThrowBegan, OnSent);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, OnFinished);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnBlast);
             EventBus.Subscribe(BattleEvents.ShotReleased, OnRelease);
         }
@@ -47,13 +51,41 @@ namespace CheckersBrawl.Tests
             PendingLevel.ClearPending();
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnBlast);
             EventBus.Unsubscribe(BattleEvents.ShotReleased, OnRelease);
+            EventBus.Unsubscribe(BattleEvents.ThrowBegan, OnSent);
+            EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnFinished);
         }
 
         void OnBlast(ProjectileDetonatedPayload hit)
         {
             if (hit.Weapon == Coin) _coinBlasts++;
         }
+        readonly System.Collections.Generic.List<ThrowFeedbackPayload> _sent = new(), _finished = new();
+        void OnSent(ThrowFeedbackPayload item) { if (item.Weapon == Coin) _sent.Add(item); }
+        void OnFinished(ThrowFeedbackPayload item) { if (item.Weapon == Coin) _finished.Add(item); }
         void OnRelease(float _) => _releases++;
+
+        void VerifyReceipts(int count, ThrowEndKind terminal)
+        {
+            Assert.That(_sent.Count, Is.EqualTo(count));
+            Assert.That(_finished.Count, Is.EqualTo(count));
+            for (int i = 0; i < count; i++)
+            {
+                var sent = _sent[i];
+                var end = _finished[i];
+                Assert.That(sent.CrewId, Is.EqualTo(_red.CrewId));
+                Assert.That(sent.TeamIndex, Is.Zero);
+                Assert.That(sent.Token, Is.GreaterThan(i == 0 ? 0 : _sent[i - 1].Token));
+                Assert.That(sent.End, Is.EqualTo(ThrowEndKind.InFlight));
+                Assert.That(end.Token, Is.EqualTo(sent.Token));
+                Assert.That(end.End, Is.EqualTo(terminal));
+                if (terminal == ThrowEndKind.Water)
+                {
+                    Assert.Zero(end.Damage);
+                    Assert.Zero(end.PushOnlyCount);
+                    Assert.AreEqual(-1, end.VictimId);
+                }
+            }
+        }
 
         IEnumerator EnterCloudWalk()
         {
@@ -98,6 +130,7 @@ namespace CheckersBrawl.Tests
 
             yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "第八枚落定未结束回合");
             Assert.That(_red.CoinThrowsRemaining, Is.Zero);
+            VerifyReceipts(8, ThrowEndKind.Water);
             Assert.That(_releases, Is.EqualTo(8));
             Assert.That(_coinBlasts, Is.Zero);
         }
@@ -128,6 +161,7 @@ namespace CheckersBrawl.Tests
             BattleApi.EndGo();
             yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "结束回合没有打断金币连掷");
             Assert.That(_red.CoinThrowsRemaining, Is.Zero);
+            VerifyReceipts(1, ThrowEndKind.Burst);
             Assert.That(_red.Inventory.CountUses(Coin), Is.EqualTo(8), "不得退回旧组或误扣下一组");
             Assert.That(_releases, Is.EqualTo(1));
         }

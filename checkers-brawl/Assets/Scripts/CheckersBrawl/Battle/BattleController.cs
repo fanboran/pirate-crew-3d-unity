@@ -1105,6 +1105,17 @@ namespace CheckersBrawl.Battle
 
         int _throwToken;
 
+        // Directed and constructed items have no ordinary thrown body. Attribute the
+        // activation only; their own later pulses or terrain effects do not imply a hit now.
+        void AnnounceBoardAction(CrewBase owner, WeaponId id)
+        {
+            int token = ++_throwToken;
+            EventBus.Publish(BattleEvents.ThrowBegan,
+                new ThrowFeedbackPayload(token, owner.CrewId, owner.TeamIndex, id));
+            EventBus.Publish(BattleEvents.ThrowResolved,
+                new ThrowFeedbackPayload(token, owner.CrewId, owner.TeamIndex, id, ThrowEndKind.Other));
+        }
+
         /// <summary>
         /// 按武器挑弹体外观 Prefab：八枚金币走大号金币，其余（现阶段只有普通炸弹）走标准小炸弹。
         /// 未接线时回落 <c>projectilePrefab</c>，再空则程序化图元兜底。
