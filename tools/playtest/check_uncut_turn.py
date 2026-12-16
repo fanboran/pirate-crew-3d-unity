@@ -1,6 +1,7 @@
 """Check a matched pair of synthetic, uncut L8 captures. No player logs or writes."""
 import argparse
 import csv
+import math
 import re
 from pathlib import Path
 
@@ -20,7 +21,18 @@ def one(rows, label):
     return rows[0]
 
 
-def inspect(folder, remote, errors):
+def report_motion(rows):
+    """Compare same-rate samples only; the trace rounds world coordinates to 1 cm."""
+    cameras = [tuple(float(v) for v in row["camera_xyz"].split(",")) for row in rows]
+    steps = [math.dist(a, b) for a, b in zip(cameras, cameras[1:])]
+    changes = [abs(a - b) for a, b in zip(steps, steps[1:])]
+    if changes:
+        print(f"  camera travel max={max(steps):.2f}m/frame, "
+              f"max change={max(changes):.2f}m/frame; steps changing by >1m: "
+              f"{sum(d > 1 for d in changes)}/{len(changes)} (not a smoothness verdict)")
+
+
+def inspect(folder, remote, errors, require_exit_id=False):
     label = "click" if remote else "natural"
 
     def check(ok, why):
@@ -108,6 +120,13 @@ def inspect(folder, remote, errors):
                   f"missing hit identity or amount for unit={victim}")
         tracked += 1
         airborne = samples(victim, start, stop)
+        report_motion(airborne)
+        if require_exit_id:
+            reason = {"Water": "落水", "OutOfBounds": "出界"}.get(x["cause"])
+            if reason:
+                marker = f"Value=红#{x['seat']} {reason}"
+                check(any(marker in s and f"余血损失 {x['remaining_hp']}" in s
+                          for s in hud(stop, frames)), f"missing identified exit receipt '{marker}'")
         lost = [int(r["frame"]) for r in airborne if r["center_in_frame"] != "True"]
         print(f"{label}: victim={victim} f{start}..{stop}, center clipped={len(lost)}/"
               f"{len(airborne)}, exit point visible={x['point_in_frame']}")
@@ -122,10 +141,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("natural", type=Path)
     parser.add_argument("click", type=Path)
+    parser.add_argument("--require-exit-id", action="store_true",
+                        help="require the post-review numbered exit card on new footage")
     args = parser.parse_args()
     errors = []
-    a, first = inspect(args.natural, False, errors)
-    b, second = inspect(args.click, True, errors)
+    a, first = inspect(args.natural, False, errors, args.require_exit_id)
+    b, second = inspect(args.click, True, errors, args.require_exit_id)
     for key in ("item", "unit", "screen", "actual_aim", "predicted", "origin",
                 "speed", "velocity", "direction"):
         if a[key] != b[key]:

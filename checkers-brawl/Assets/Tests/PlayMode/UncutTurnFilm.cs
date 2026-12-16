@@ -74,9 +74,13 @@ namespace CheckersBrawl.Tests
             try
             {
                 _world.Render();
+                if (!_worldTarget.IsCreated())
+                    throw new InvalidOperationException("主镜头未创建离屏画布，终止取证。");
                 RenderTexture.active = _worldTarget;
                 _worldFrame.ReadPixels(Area, 0, 0, false);
                 _hudCam.Render();
+                if (!_hudTarget.IsCreated())
+                    throw new InvalidOperationException("HUD 未创建离屏画布，终止取证。");
                 RenderTexture.active = _hudTarget;
                 _hudFrame.ReadPixels(Area, 0, 0, false);
 
@@ -90,6 +94,14 @@ namespace CheckersBrawl.Tests
                     dst.a = 255;
                     world[i] = dst;
                 }
+                // 首回合没有黑场转场。设备失效时 ReadPixels 仍可能拿到全灰阵列，
+                // 不要把这种空帧写成实机证据，更不能持续向失去的设备提交。
+                var first = world[0];
+                bool distinct = false;
+                for (int i = 1; i < world.Length; i += 127)
+                    if (!world[i].Equals(first)) { distinct = true; break; }
+                if (!distinct)
+                    throw new InvalidOperationException($"第 {frame} 帧整屏同色，终止取证并检查图形设备。");
                 File.WriteAllBytes(Path.Combine(_run, $"{frame:00000}.png"), _worldFrame.EncodeToPNG());
             }
             finally { RenderTexture.active = previous; }

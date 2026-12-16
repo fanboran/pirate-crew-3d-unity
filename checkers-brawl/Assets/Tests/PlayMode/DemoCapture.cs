@@ -40,7 +40,9 @@ namespace CheckersBrawl.Tests
             Directory.CreateDirectory(EvidenceDir);
             string sequence = Path.Combine(EvidenceDir, name);
             if (count > 1) Directory.CreateDirectory(sequence);
-            int w = count == 1 ? 1920 : 1280, h = w * 9 / 16;
+            // 低显存机器可显式以 720p 取单帧；渲染仍走真实两层，也不在失败时假装降档成功。
+            bool small = Environment.GetEnvironmentVariable("CB_DEMO_SHOT_WIDTH") == "1280";
+            int w = count == 1 && !small ? 1920 : 1280, h = w * 9 / 16;
             var world = SceneManager.GetActiveScene().name == SceneNames.Battle ? Camera.main : null;
             var previousWorld = world != null ? world.targetTexture : null;
             var overlay = new GameObject("EvidenceCamera").AddComponent<Camera>();
