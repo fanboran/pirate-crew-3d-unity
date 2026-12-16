@@ -156,7 +156,7 @@ namespace CheckersBrawl.Battle
         public static float AnchorBottomAt(in FieldWeaponPlan plan, float elapsed)
         {
             float t = Mathf.Clamp01((elapsed - AnchorMarkSeconds) / AnchorFallSeconds);
-            return Mathf.Lerp(plan.Crest, plan.Floor, t * t);
+            return t >= 1f ? plan.Floor : Mathf.Lerp(plan.Crest, plan.Floor, t * t);
         }
 
         public static float WaveFrontAt(in FieldWeaponPlan plan, float elapsed) =>
