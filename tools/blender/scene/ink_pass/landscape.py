@@ -185,9 +185,9 @@ def feed_stream(bm, rows, j):
         for k, start in enumerate(rows):
             x, y, z = start.co
             t = k / (len(rows) - 1) - 0.5
-            extent = {3: 4.36, 4: 2.31, 5: 2.78, 6: 1.7}[j] * (1 - 0.69 * t * t + 0.11 * sin(13 * t + j))
+            extent = {3: 4.36, 4: 2.31}[j] * (1 - 0.69 * t * t + 0.11 * sin(13 * t + j))
             bend = (-0.75 if j == 3 else 0.5) * sin(f * 2.7)
-            cx = {3: -19.55, 4: -21.45, 5: 25.34, 6: 27.07}[j]
+            cx = {3: -19.55, 4: -21.45}[j]
             x = (
                 cx
                 + (x - cx) * (1 - 0.35 * f + 0.19 * sin(4.6 * f))
@@ -235,13 +235,11 @@ def river():
             (-17.6, 21.1, 11.4, 1.8, 1, 3.5),
             (-19.1, 14.7, 8.1, 3.1, 0.4, 4.1),
             (-21.7, 15.2, 8, 1.05, -0.6, 3.5),
-            (25.3, 6.18, 6.49, 1.67, 0.42, 2.7),
-            (27, 5.88, 6.49, 1.05, -0.68, 2.6),
         ]
     ):
         bm = bmesh.new()
         pre = None
-        shore = shores["Sluice" if j < 5 else "Monastery"] if j >= 3 else None
+        shore = shores["Sluice"] if j >= 3 else None
         lip = []
         for i in range(19):
             f = i / 18

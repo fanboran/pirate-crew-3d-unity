@@ -7,6 +7,7 @@ using CheckersBrawl.Core;
 using CheckersBrawl.Data.Levels;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.SceneArt;
+using Unity.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -74,7 +75,7 @@ namespace CheckersBrawl.EditorTools
                     _previous = Time.frameCount;
                     string file = "/frame_" + _strip.ToString("D4");
                     Shot(main, "panorama" + file, 0, 0, 12.1f, 26.8f, 30, 45, 1536, 864);
-                    Shot(main, "mill" + file, 26, 5, 4.9f, 7.5f, 31, 36, 1024, 576);
+                    Shot(main, "mill" + file, 26.2f, 6.4f, 5.0f, 8.25f, 35, 39, 1344, 756);
                     string stamp = FormattableString.Invariant($"{_strip} {Time.timeAsDouble:F6}\n");
                     foreach (var strip in new[] { "panorama", "mill" })
                         File.AppendAllText(Path.Combine(Folder, strip, "frames.txt"), stamp);
@@ -94,7 +95,9 @@ namespace CheckersBrawl.EditorTools
                 Shot(main, "approach", 2, -9, 2.1f, 9.3f, 32, 29);
                 Shot(main, "cascade", -21, 15, 7.9f, 8.5f, 34, 50);
                 Shot(main, "jetty", -14, -14, 1.8f, 8.6f, 32, 55);
-                Shot(main, "wheel", 26, 5, 4.9f, 7.5f, 31, 36);
+                Shot(main, "wheel", 26.2f, 6.4f, 5.0f, 8.25f, 35, 39);
+                Shot(main, "mill-normal", 25, 5, 6.75f, 13.0f, 30, 45, 2560, 1440);
+                Shot(main, "mill-side", 26.7f, 6.3f, 4.9f, 8.45f, 35, 22);
                 Shot(main, "reverse", 0, 3, 5.6f, 25.6f, 40, 225, 3200, 1800);
                 Shot(main, "routes", 0, 0, 3.8f, 26.7f, 79, 45, 3200, 1800);
                 foreach (string shaderName in new[] { "PixelInkWash", "PixelInkEscarpment", "PixelInkPass" })
@@ -103,7 +106,7 @@ namespace CheckersBrawl.EditorTools
                     if (shader == null || ShaderUtil.ShaderHasError(shader))
                         throw new InvalidOperationException("着色器导入异常 " + shaderName);
                 }
-                VerifyWheel();
+                VerifyWheel(Object.FindFirstObjectByType<InkPassWeather>());
                 VerifyCrossings(game);
                 if (Environment.GetEnvironmentVariable("PC3D_INK_ANIMATION") == "1")
                 {
@@ -182,16 +185,72 @@ namespace CheckersBrawl.EditorTools
         }
 
         // 轮叶扫掠包络取整轮的保守外接盒，避免水轮在正视时被岸肩挡住，转动时直接切进两侧崖壁。
-        static void VerifyWheel()
+        static void VerifyWheel(InkPassWeather weather)
         {
+            if (weather == null) throw new InvalidOperationException("未加载塔背泉路。");
             Physics.SyncTransforms();
-            var center = Point(26.9f, 3.4f, 3.13f);
+            var center = weather.waterwheel.position;
             var axis = Point(0, 1, 0) - Point(0, 0, 0);
             var overlaps = Physics.OverlapBox(center, new Vector3(3.2f, 3.2f, .6f),
                 Quaternion.LookRotation(axis), BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore);
             if (overlaps.Length > 0)
                 throw new InvalidOperationException("水碓转动会切进 " + overlaps[0].transform.parent.name);
             Debug.Log("[InkPass] 水碓轮叶扫掠范围与地形无交叠。");
+            (Vector3 source, Vector3 outlet) Stream(string name)
+            {
+                var part = weather.transform.Find(name);
+                if (part == null) throw new InvalidOperationException("泉路缺少 " + name);
+                return RiverEnds(part.GetComponent<MeshFilter>());
+            }
+            void Touch(Vector3 p, Vector3 q, float radius)
+            {
+                if ((p - q).sqrMagnitude > radius * radius)
+                    throw new InvalidOperationException("泉路断开：" + p + " → " + q);
+            }
+            var source = Stream("MillSource");
+            var headwater = Stream("MillHeadwater");
+            var jet = Stream("MillJet");
+            Touch(source.outlet, headwater.source, .095f);
+            Touch(headwater.outlet, jet.source, .06f);
+            Touch(jet.outlet, weather.millImpact.position, .085f);
+            var hit = jet.outlet - center;
+            var radial = Vector3.ProjectOnPlane(hit, axis);
+            var left = Point(-1, 0, 0) - Point(0, 0, 0);
+            if (Mathf.Abs(radial.magnitude - 2.95f) > .06f ||
+                Mathf.Abs(Vector3.Dot(hit, axis)) > .088f || Vector3.Dot(hit, left) < 1.1f || hit.y < 2f)
+                throw new InvalidOperationException("水舌没有落在转轮上游侧的承水斗：" + hit);
+            var tail = Stream("MillTailwater");
+            foreach (string strand in new[] { "MillDripNear", "MillDripFar" })
+            {
+                var spill = Stream(strand);
+                Touch(jet.outlet, spill.source, .57f);
+                Touch(spill.outlet, tail.source, .68f);
+                if (spill.outlet.y >= -.34f || tail.outlet.y >= -.34f)
+                    throw new InvalidOperationException("回水没有回到主河面。");
+            }
+            Debug.Log("[InkPass] 含水面网格复核：岩缝 → 木槽 → 左上轮斗 → 主河，来水和泄水均相接。");
+        }
+
+        // FBX 中间水线为纹理横坐标 0.5，纵坐标沿河道累计；用真正渲染网格而非预设点查首尾。
+        static (Vector3 source, Vector3 outlet) RiverEnds(MeshFilter filter)
+        {
+            using var data = MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
+            var entry = data[0];
+            using var vertices = new NativeArray<Vector3>(entry.vertexCount, Allocator.Temp);
+            using var uv = new NativeArray<Vector2>(entry.vertexCount, Allocator.Temp);
+            entry.GetVertices(vertices);
+            entry.GetUVs(0, uv);
+            float low = float.PositiveInfinity, high = float.NegativeInfinity;
+            int first = -1, last = -1;
+            for (int i = 0; i < uv.Length; i++)
+            {
+                if (Mathf.Abs(uv[i].x - .5f) > .002f) continue;
+                if (uv[i].y < low) (first, low) = (i, uv[i].y);
+                if (uv[i].y > high) (last, high) = (i, uv[i].y);
+            }
+            if (first < 0 || last < 0)
+                throw new InvalidOperationException("水纹网格缺少中线：" + filter.name);
+            return (filter.transform.TransformPoint(vertices[first]), filter.transform.TransformPoint(vertices[last]));
         }
 
         // 逐条路线指定可操作的中段落点，不把距离或空格连通当实战能跳。

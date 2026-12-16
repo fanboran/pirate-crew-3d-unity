@@ -219,29 +219,6 @@ def bridge(bank):
         mesh("WornBoards", bm, BUILD)
 
 
-def wheel():
-    # 暗榫轴与水磨共用同一转心，C# 只转轮体，木槽与支架留在原处。
-    bm = bmesh.new()
-    r = 2.95
-    for side in (-0.44, 0.44):
-        for i in range(28):
-            a = i * tau / 28
-            b = (i + 1) * tau / 28
-            x, z = r * cos(a), r * sin(a)
-            twig(bm, (x, side, z), (r * cos(b), side, r * sin(b)), 0.11, 2)
-            if i % 2 == 0:
-                twig(bm, (0, side, 0), (x, side, z), 0.074, 6)
-                twig(bm, (x, -0.55, z), (x, 0.55, z), 0.19, 5)
-    twig(bm, (0, -0.92, 0), (0, 0.98, 0), 0.27, 7)
-    place("Waterwheel", bm, (26.9, 3.4, 3.13))
-    bm = bmesh.new()
-    for y in (2.67, 4.2):
-        for s in (-1, 1):
-            twig(bm, (26.9, y, 3.13), (26.9 + s * 1.25, y, -0.48), 0.14, 2)
-        box(bm, (26.9, y, 3.13), (0.99, 0.26, 0.23), 6)
-    mesh("MillStrut", bm, BUILD)
-
-
 def willow(x, y, z, d, s):
     """低处的临水柳不作高松的缩略版。树根盘住岸边，长梢随风偏向峡外。"""
     bm = bmesh.new()
@@ -449,6 +426,5 @@ def pavilions():
     gate(14.7, 9.1, 5.5, 0.12)
     gallery(9.4, 19.5, 7, 7.3, -0.12)
     tower()
-    wheel()
     trees()
     reeds()

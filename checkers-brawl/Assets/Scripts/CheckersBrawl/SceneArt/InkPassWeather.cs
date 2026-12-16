@@ -9,17 +9,20 @@ namespace CheckersBrawl.SceneArt
     public sealed class InkPassWeather : MonoBehaviour
     {
         public Transform waterwheel;
+        public Transform millImpact;
         public Transform[] mist;
         public Transform[] seals;
         public Renderer[] details;
         public Transform[] distanceLayer;
         public Renderer[] backCurtain;
         Vector3[] _origins, _seals;
-        Vector3 _wheel;
+        Vector3 _impactScale;
+        float _impactAngle;
+        const float ScoopAngle = 360f / 14;
+        const float WheelSpeed = 15.8f;
         Quaternion _rotation;
         static readonly Vector3 Right = new Vector3(-.70710678f, 0, .70710678f);
         static readonly Vector3 Back = new Vector3(-.70710678f, 0, -.70710678f);
-        static readonly Vector3 Axle = Right * 26.9f + Back * 3.4f + Vector3.up * 3.13f;
         Light _sun;
         Color _oldColor;
         float _oldStrength, _oldIntensity;
@@ -34,8 +37,10 @@ namespace CheckersBrawl.SceneArt
             for (int i = 0; i < mist.Length; i++) _origins[i] = mist[i].localPosition;
             _seals = new Vector3[seals.Length];
             for (int i = 0; i < seals.Length; i++) _seals[i] = seals[i].localPosition;
-            _wheel = waterwheel.localPosition - Axle;
             _rotation = waterwheel.localRotation;
+            _impactScale = millImpact.localScale;
+            var strike = millImpact.localPosition - waterwheel.localPosition;
+            _impactAngle = Mathf.Atan2(strike.y, Vector3.Dot(strike, Right)) * Mathf.Rad2Deg;
             _running = true;
             ApplySun();
         }
@@ -95,9 +100,12 @@ namespace CheckersBrawl.SceneArt
         void Update()
         {
             float t = Time.time;
-            var turn = Quaternion.AngleAxis(15.8f * t, Back);
-            waterwheel.localRotation = turn * _rotation;
-            waterwheel.localPosition = Axle + turn * _wheel;
+            float angle = 10.5f + WheelSpeed * t;
+            waterwheel.localRotation = Quaternion.AngleAxis(angle, Back) * _rotation;
+            // 每只水斗扫过水舌时搅出飞白；开口过后退回到连续的细水。
+            float gap = Mathf.Abs(Mathf.Repeat(angle - _impactAngle + .5f * ScoopAngle, ScoopAngle)
+                - .5f * ScoopAngle);
+            millImpact.localScale = _impactScale * Mathf.Lerp(.69f, 1.39f, 1 - Mathf.SmoothStep(0, 1, gap / 7.4f));
             for (int i = 0; i < mist.Length; i++)
             {
                 float a = (.17f + i % 3 * .047f) * t + i * 1.12f;

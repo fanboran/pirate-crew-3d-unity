@@ -139,6 +139,10 @@ namespace CheckersBrawl.EditorTools
             Lacquer("CloudLight", "F5EFE2");
             Glaze("Field", 0, "589B9B");
             Glaze("Fall", 1, "73A8A5", "FCFBEB");
+            Glaze("SpringRun", 5, "599E9B", "F1EEE1");
+            Glaze("SpringJet", 6, "64ADAA", "FCFBEB");
+            Glaze("SpringTail", 7, "589B9B");
+            Glaze("SpringFoam", 8, "7FAEA8", "FBF9EB");
             Glaze("Wash", 2, "A6B9B6");
             Glaze("Distance", 2, "C6CEC5");
             Glaze("Sun", 3, "D5654D");
@@ -200,6 +204,7 @@ namespace CheckersBrawl.EditorTools
                     }
                     else r.gameObject.AddComponent<OutlineGroup>();
                     if (key == "Waterwheel") weather.waterwheel = r.transform;
+                    if (key == "MillImpact") weather.millImpact = r.transform;
                     if (key == "SunDisk" || key.StartsWith("FarRidge", StringComparison.Ordinal))
                         distance.Add(r.transform);
                     if (key == "Foothills" || key == "Fall_0" || key == "Fall_1" || key == "Fall_2" ||
@@ -208,8 +213,8 @@ namespace CheckersBrawl.EditorTools
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
                 if (shores != Read<LevelDefinition>(LevelPath).Data.terrain.islands.Count ||
-                    weather.waterwheel == null || mist.Count < 3 || seals.Count == 0)
-                    throw new InvalidOperationException("[InkPass] 岸线、轮轴、云层或印石缺件");
+                    weather.waterwheel == null || weather.millImpact == null || mist.Count < 3 || seals.Count == 0)
+                    throw new InvalidOperationException("[InkPass] 岸线、水碓、激水飞白、云层或印石缺件");
                 weather.mist = mist.ToArray();
                 weather.seals = seals.ToArray();
                 weather.details = details.ToArray();

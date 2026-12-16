@@ -13,6 +13,7 @@ def main():
     from layout import SHORES, ASSETS, export_level
     from landscape import bluff, range_behind, river
     from architecture import pavilions, bridge
+    from spring_mill import spring_mill
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     export_level()
@@ -24,6 +25,7 @@ def main():
             bridge(bank)
     range_behind()
     river()
+    spring_mill()
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     print("InkPass meshes", len(parts), "triangles", sum(len(o.data.loop_triangles) for o in parts))
     export_fbx(parts, ASSETS / "Art" / "Models" / "SceneKit" / "InkPass.fbx", bake_space_transform=True)
