@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "note": "场景资产总清单（生成器 SceneAssetManifestBuilder.BuildAll；手工编辑会被覆盖）。格式为提案/待定。",
-  "assetCount": 31,
+  "assetCount": 33,
   "assets": [
     { "path": "SceneKit/Baked/Lowpoly_CloudPaleGold.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
     { "path": "SceneKit/Baked/Lowpoly_CloudWarmWhite.asset", "kind": "mesh", "origin": "programmatic", "source": "早期程序化烘焙的网格资产（被旧试点云场件 CloudField.prefab 引用，不单独摆放）" },
@@ -22,6 +22,8 @@
     { "path": "SceneKit/GemSlabSideB.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/crystal/gem_slab.py（Blender 无头；侧台 6×4 台面）" },
     { "path": "SceneKit/GemSlabSideB.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/GemSlabAssetBaker.cs（由 GemSlabSideB.fbx 烘焙）" },
     { "path": "SceneKit/GoldIngot.fbx", "kind": "fbx", "origin": "handmade", "source": "参照工程 SL0ANE 的 Blockbench 金锭网格（MIT；原件在 tools/blender/scene/crystal/ref/）" },
+    { "path": "SceneKit/InkPass.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/ink_pass/assemble.py" },
+    { "path": "SceneKit/InkPass.prefab", "kind": "prefab", "origin": "generated", "source": "Assets/Editor/SceneKits/InkPassBaker.cs" },
     { "path": "SceneKit/MechAnim.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/mechdemo/build_anim.py（Blender 无头；并重写 MechDemoRig.cs 与姿态快照）" },
     { "path": "SceneKit/MechAnimLevel.prefab", "kind": "prefab", "origin": "generated", "source": "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
     { "path": "SceneKit/MechDemo.fbx", "kind": "fbx", "origin": "handmade", "source": "tools/blender/scene/mechdemo/build_demo.py（Blender 无头）" },

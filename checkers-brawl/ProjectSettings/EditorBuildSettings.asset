@@ -65,4 +65,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartMechAnim.unity
     guid: 14fda805cc8c3214aaed4942f376f13a
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartInkPass.unity
+    guid: 7dda8147ff0eba048bedf4bf0786c939
   m_configObjects: {}

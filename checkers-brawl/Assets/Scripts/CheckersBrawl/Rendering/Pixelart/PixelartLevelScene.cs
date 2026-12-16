@@ -118,6 +118,7 @@ namespace CheckersBrawl.Rendering.Pixelart
         {
             // ---------------- 可玩关卡试点（号 = 关卡号）----------------
             new View(1, "PixelartCloud", Kind.Playable, new Vector3(20f, 4.5f, 15f)),
+            new View(8, "PixelartInkPass", Kind.Playable, new Vector3(40f, 12.1f, 40f)),
 
             // ---------------- 美术试点 / 历史实验（号段 201–299）----------------
             // 机械视觉语言样板场（独立场地，不参与可玩关卡）：机位 = 游戏相机

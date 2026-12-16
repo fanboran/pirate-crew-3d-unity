@@ -55,6 +55,11 @@ namespace CheckersBrawl.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.prefab", Origin = "generated",
                 Source = "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
 
+            new UpstreamEntry { PathInModels = "SceneKit/InkPass.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/ink_pass/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/InkPass.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/InkPassBaker.cs" },
+
             // ---- SceneKit：Blender 手作主件（§19 样板）----
             new UpstreamEntry { PathInModels = "SceneKit/Flagship.fbx", Origin = "handmade",
                 Source = "tools/blender/scene/build_scene_kit.py（Blender 无头）" },
