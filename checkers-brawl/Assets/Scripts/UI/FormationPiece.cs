@@ -27,6 +27,7 @@ namespace CheckersBrawl.UI
             CrewMeshLibrary.HeadSegments, CrewMeshLibrary.HeadRings);
         static readonly Quaternion View = Quaternion.AngleAxis(-26f, Vector3.right) * Quaternion.AngleAxis(24f, Vector3.up);
         static readonly Vector3 Light = new Vector3(-0.55f, 0.68f, -0.48f).normalized;
+        static readonly Vector3[] OutlineOffsets = { Vector3.left, Vector3.up, Vector3.right, Vector3.down };
         static readonly Color32 Mint = new Color32(111, 237, 191, 255);
         static readonly Color32 Amber = new Color32(255, 209, 104, 255);
         int _slot, _count;
@@ -108,8 +109,24 @@ namespace CheckersBrawl.UI
             if (_selected || _hover || _dragging)
                 Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
             float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
+            int start = vh.currentVertCount;
             DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
             DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
+            // 两个部件共用底色轮廓，先提交四向偏移的三角形，再覆盖原色，交界处保持干净。
+            int end = vh.currentVertCount;
+            var vertex = default(UIVertex);
+            foreach (var offset in OutlineOffsets)
+            {
+                int outline = vh.currentVertCount;
+                for (int i = start; i < end; i++)
+                {
+                    vh.PopulateUIVertex(ref vertex, i);
+                    vh.AddVert(vertex.position + offset, ink, Vector2.zero);
+                }
+                DrawTriangles(vh, outline, vh.currentVertCount);
+            }
+            DrawTriangles(vh, start, end);
+
             if (_items == null) return;
             for (int i = 0; i < _items.Count; i++)
             {
@@ -146,6 +163,12 @@ namespace CheckersBrawl.UI
             vh.AddTriangle(i, i + 2, i + 3);
         }
 
+        static void DrawTriangles(VertexHelper vh, int start, int end)
+        {
+            for (int i = start; i < end; i += 3)
+                vh.AddTriangle(i, i + 1, i + 2);
+        }
+
         static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, Color tint)
         {
             for (int i = 0; i < mesh.Triangles.Length; i += 3)
@@ -157,14 +180,12 @@ namespace CheckersBrawl.UI
                 Color32 shade = light > 0.91f ? Color.Lerp(tint, Color.white, 0.54f)
                     : light > 0.59f ? Color.Lerp(tint, Color.white, 0.14f)
                     : light > 0.18f ? tint : Color.Lerp(tint, new Color32(53, 23, 57, 255), light > -0.26f ? 0.35f : 0.62f);
-                int start = vh.currentVertCount;
                 for (int j = 0; j < 3; j++)
                 {
                     Vector3 point = View * (mesh.Vertices[mesh.Triangles[i + j]] + Vector3.up * height);
                     vh.AddVert(new Vector3(Mathf.Round(point.x * 22f), Mathf.Round(point.y * 22f) - 18f + lift),
                         shade, Vector2.zero);
                 }
-                vh.AddTriangle(start, start + 1, start + 2);
             }
         }
     }
