@@ -565,6 +565,11 @@ namespace CheckersBrawl.EditorTools
 
             Vector3 focus = CameraFraming.FocusTargetPoint(unit.transform.position);
             driver.ApplyCaptureFraming(focus, PixelScaleContract.ReferenceVisibleMeters * 0.5f);
+            if (JumpCapture)
+            {
+                _jumpUnit = unit;
+                driver.ApplyCaptureYaw(0f, focus + Vector3.up * 0.3f);
+            }
             Debug.Log("[BattleHudScreenshot] 基准构图锚：行动单位 " + unit.name
                 + " @ (" + focus.x.ToString("F2") + ", " + focus.z.ToString("F2") + ")");
             return true;
@@ -889,6 +894,7 @@ namespace CheckersBrawl.EditorTools
         // PC3D_CAPTURE_FRAMES        帧数（> 0 开启；静帧只留第一张，抓完转序列帧）
         // PC3D_CAPTURE_FPS           采样率（默认 12；缩放动画默认 20）
         // PC3D_CAPTURE_ZOOM_ANIM     峰值倍数（只在序列模式有效；前半升、后半降，ease-in-out）
+        static CrewBase _jumpUnit;
         static bool JumpCapture => SeqFrames > 0 && EnvInt("PC3D_CAPTURE_JUMP", 0) == 1;
         static int SeqFrames => EnvInt("PC3D_CAPTURE_FRAMES", 0);
         static float ZoomAnimPeak => EnvFloat("PC3D_CAPTURE_ZOOM_ANIM", 0f);
@@ -991,9 +997,8 @@ namespace CheckersBrawl.EditorTools
             {
                 if (_seqIndex == 1)
                 {
-                    var unit = Object.FindFirstObjectByType<BattleController>().CurrentTurnCenterUnit;
-                    unit.ApplyLaunchVelocity(new Vector3(1.5f, 8f, 0f));
-                    unit.MarkThrowSelf();
+                    _jumpUnit.ApplyLaunchVelocity(new Vector3(1.5f, 8f, 0f));
+                    _jumpUnit.MarkThrowSelf();
                 }
             }
             else if (Time.time < _seqNextTime)
