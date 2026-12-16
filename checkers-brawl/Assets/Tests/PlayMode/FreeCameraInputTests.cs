@@ -174,7 +174,7 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator TurnStarted_DoesNotMoveGoal()
+        public IEnumerator LaterTurnStarted_DoesNotMoveGoal()
         {
             Vector3 before = _driver.GoalPosition;
             EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(1, 2));
@@ -182,7 +182,7 @@ namespace CheckersBrawl.Tests
             yield return null;
 
             Assert.Less(Vector3.Distance(before, _driver.GoalPosition), 0.001f,
-                "回合开始不再自动 pan：目标焦点必须原地不动");
+                "非首个阵营回合不做自动开场分镜");
         }
 
         // ------------------------------------------------------------------
@@ -241,8 +241,17 @@ namespace CheckersBrawl.Tests
             yield return null;
             Assert.IsFalse(_driver.OverviewActive, "再次切换应退出 OverviewActive");
 
-            // 部分远射程武器（如 Cannon/Anchor）切入操作时自动开启远景，取消操作时自动恢复；
-            // 若玩家此前已手动开启远景，则不因取消操作而关闭。
+            // 已经导航/切换过远景：自动拉远不能覆盖玩家的选择。
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
+            yield return null;
+            Assert.IsFalse(_driver.OverviewActive, "玩家手动接管后远距武器也不能自动拉远");
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, false));
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            yield return null;
+
+            // 显式居中恢复自动；默认远距武器切入/退出仍能自动拉远还原。
             EventBus.Publish(BattleEvents.OperationChanged,
                 new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
             yield return null;
@@ -263,6 +272,34 @@ namespace CheckersBrawl.Tests
             yield return null;
             Assert.IsTrue(_driver.OverviewActive, "玩家手动打开的远景退出操作后应继续保留");
             EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+        }
+
+        [UnityTest]
+        public IEnumerator ActiveShot_ManualDragKeepsViewUntilExplicitCenter()
+        {
+            CrewBase actor = _battle.CurrentTurnCenterUnit;
+            Assert.IsNotNull(actor);
+            var jump = new ActionSelectedPayload(actor.CrewId, actor.TeamIndex, BattleActionKind.ThrowSelf);
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            Assert.AreEqual(CameraFollowState.FollowProjectile, _driver.FollowState);
+
+            yield return InjectFor(new BattleIntentFrame
+            {
+                MiddleDragHeld = true, MiddlePanDelta = new Vector2(21f, -8f)
+            }, 2);
+            Assert.IsTrue(_driver.IsManualCamera);
+            Assert.AreEqual(CameraFollowState.None, _driver.FollowState);
+            Vector3 ownedGoal = _driver.GoalPosition;
+            EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(2, 1));
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(actor.CrewId, true));
+            Assert.AreEqual(ownedGoal, _driver.GoalPosition);
+            Assert.AreEqual(CameraFollowState.None, _driver.FollowState);
+
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            Assert.IsFalse(_driver.IsManualCamera);
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            Assert.AreEqual(CameraFollowState.FollowProjectile, _driver.FollowState);
         }
 
         // ------------------------------------------------------------------
