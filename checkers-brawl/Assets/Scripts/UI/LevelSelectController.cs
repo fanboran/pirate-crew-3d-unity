@@ -4,6 +4,7 @@ using CheckersBrawl.Roguelike;
 using CheckersBrawl.Core;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Battle.Levels;
+using CheckersBrawl.Battle;
 using CheckersBrawl.Data;
 using TMPro;
 using UnityEngine;
@@ -29,6 +30,7 @@ namespace CheckersBrawl.UI
         AttachmentId? _chosenLoot;
         PieceState _replaceTarget;
         RoguelikeRunState _draft;
+        bool _showedHotSeat;
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI titleText;
@@ -169,9 +171,9 @@ namespace CheckersBrawl.UI
 
         void Start()
         {
-            ShowLastSettlement();
+            if (!HotSeatSession.Active) ShowLastSettlement();
             Refresh();
-            if (!RoguelikeUnlockStore.TryFlush(SaveManager.Instance) && statusText != null)
+            if (!HotSeatSession.Active && !RoguelikeUnlockStore.TryFlush(SaveManager.Instance) && statusText != null)
                 statusText.text = "解锁进度尚未保存，请检查存储空间或存档版本。";
         }
 
@@ -319,6 +321,12 @@ namespace CheckersBrawl.UI
                 _chosenLoot = null;
                 _replaceTarget = null;
             }
+            if (_showedHotSeat && !HotSeatSession.Active)
+            {
+                ApplyStaticTexts();
+                if (statusText != null) statusText.text = string.Empty;
+            }
+            _showedHotSeat = HotSeatSession.Active;
             RefreshHeader();
             RebuildLevelList();
         }
@@ -327,6 +335,20 @@ namespace CheckersBrawl.UI
         {
             if (headerText == null || chapterContainer == null)
                 return;
+
+            if (HotSeatSession.Active)
+            {
+                RuntimeUiBuilder.ClearChildren(chapterContainer);
+                _formation.Clear();
+                _selectedSlot = -1;
+                headerText.text = $"红方 {HotSeatSession.RedWins}     蓝方 {HotSeatSession.BlueWins}     平局 {HotSeatSession.Draws}";
+                if (titleText != null) titleText.text = "同机双人";
+                if (listTitleText != null) listTitleText.text = "选择战场";
+                if (chapterNameText != null) chapterNameText.text = "轮到哪方，就操作哪方的棋子";
+                if (fixedArenaHintText != null) fixedArenaHintText.text = "同图再战或换图，都保留本系列比分";
+                SetButtonLabel(backButton, "退出热座");
+                return;
+            }
 
             // 初始编成只作预览，普通选关不会占用闯关会话。
             var run = RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete
@@ -425,10 +447,16 @@ namespace CheckersBrawl.UI
 
             int index = 0;
             StartManifest();
-            AddRunRows(ref index);
-            if (_replaceTarget == null && (!RoguelikeRunApi.HasPlayerRun ||
-                !(RoguelikeRunApi.Run.HasPendingLoot || RoguelikeRunApi.Run.HasPendingRoute || RoguelikeRunApi.Run.WorkshopPending)))
+            if (HotSeatSession.Active)
                 AddFreeBattleRows(ref index);
+            else
+            {
+                AddRunRows(ref index);
+                AddRow(index++, "同机双人    红蓝轮流 · 跨局比分", EnterHotSeat, "HotSeatEntry");
+                if (_replaceTarget == null && (!RoguelikeRunApi.HasPlayerRun ||
+                    !(RoguelikeRunApi.Run.HasPendingLoot || RoguelikeRunApi.Run.HasPendingRoute || RoguelikeRunApi.Run.WorkshopPending)))
+                    AddFreeBattleRows(ref index);
+            }
             _actualRows = index;
             if (_wall != null) ArrangeManifest();
             else if (_layout != null) _layout.SetListRows(index);
@@ -439,7 +467,8 @@ namespace CheckersBrawl.UI
             foreach (var entry in BuildLevelList())
             {
                 int number = entry.LevelNumber;
-                AddRow(index++, "自由对战    " + entry.Label, button => OnLevelClicked(number, button), "FreeBattle" + number);
+                string mode = HotSeatSession.Active ? "同机双人" : "自由对战";
+                AddRow(index++, mode + "    " + entry.Label, button => OnLevelClicked(number, button), "FreeBattle" + number);
             }
         }
 
@@ -719,8 +748,24 @@ namespace CheckersBrawl.UI
         /// 出战关卡：<see cref="PendingLevel.SetPending"/> 成功即切 Battle。
         /// 关卡自带布阵（关卡资产里的 units）→ 不做空编成拦截。
         /// </summary>
+        void EnterHotSeat(Button action)
+        {
+            if (InputBlocked) return;
+            RuntimeUiBuilder.ButtonFeedback(action, true, _motion);
+            HotSeatSession.OpenMapChoice();
+            _replaceTarget = null;
+            Refresh();
+        }
+
         void OnLevelClicked(int levelNumber, Button action)
         {
+            if (HotSeatSession.Active)
+            {
+                bool accepted = HotSeatSession.TryStart(levelNumber);
+                RuntimeUiBuilder.ButtonFeedback(action, accepted, _motion);
+                if (!accepted && statusText != null) statusText.text = "这张战场未能进入，请再选一次";
+                return;
+            }
             RuntimeUiBuilder.ButtonFeedback(action, true, _motion);
             if (PendingLevel.SetPending(levelNumber))
                 EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
@@ -736,6 +781,14 @@ namespace CheckersBrawl.UI
 
         void OnBackClicked()
         {
+            if (HotSeatSession.Active)
+            {
+                if (InputBlocked) return;
+                RuntimeUiBuilder.ButtonFeedback(backButton, true, _motion);
+                HotSeatSession.Exit();
+                Refresh();
+                return;
+            }
             if (_replaceTarget != null)
             {
                 CancelReplacement();

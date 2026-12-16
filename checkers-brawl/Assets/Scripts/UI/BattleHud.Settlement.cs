@@ -38,6 +38,12 @@ namespace CheckersBrawl.UI
             if (settlementPanelRoot == null)
                 return;
 
+            if (HotSeatSession.InMatch && !finished.Team1IsAi)
+            {
+                ShowHotSeatSettlement((MatchOutcome)finished.Outcome);
+                return;
+            }
+
             // 「显示哪几行 / 亮几颗星」是纯规则（SettlementPanelRules，可无头测）；
             // 本方法只负责：读数据源 → 交给规则 → 把行种类渲染成文本 → 摆 UI。
             CampaignSettlement settlement = CampaignApi.LastSettlement ?? default;
@@ -103,6 +109,40 @@ namespace CheckersBrawl.UI
                           && AudioService.PlayMusic(jingle);
             if (!played)
                 AudioService.PlayUi(SfxId.UiPanelOpen);
+        }
+
+        Button _hotSeatExit;
+
+        void ShowHotSeatSettlement(MatchOutcome outcome)
+        {
+            if (settlementTitleText != null)
+                UiTextUtil.SetText(settlementTitleText, UiTextRules.OutcomeTitle(outcome, false));
+            if (settlementLinesText != null)
+                UiTextUtil.SetText(settlementLinesText,
+                    $"系列赛比分\n红方 {HotSeatSession.RedWins}    蓝方 {HotSeatSession.BlueWins}    平局 {HotSeatSession.Draws}");
+            var again = RuntimeUiBuilder.GetButtonLabel(settlementRestartButton);
+            var change = RuntimeUiBuilder.GetButtonLabel(settlementBackButton);
+            if (again != null) again.text = "同图再战";
+            if (change != null) change.text = "换图";
+            if (_hotSeatExit == null && settlementBackButton != null &&
+                settlementBackButton.transform.parent is RectTransform row)
+            {
+                float height = ((RectTransform)settlementBackButton.transform).rect.height;
+                if (height < 8f) height = UiSkin.Px.Button;
+                row.sizeDelta = new Vector2(188f, row.sizeDelta.y);
+                _hotSeatExit = UiKit.ActionButton("HotSeatExit", row, "退出热座", Vector2.zero,
+                    new Vector2(60f, height), change != null ? change.font : null);
+                UiKit.FitToLabel(_hotSeatExit, height);
+                UiKit.FitToLabel(settlementRestartButton, height);
+                UiKit.FitToLabel(settlementBackButton, height);
+                _hotSeatExit.onClick.AddListener(() =>
+                {
+                    HotSeatSession.Exit();
+                    BattleApi.ForceResume();
+                    OnBackClicked();
+                });
+            }
+            OpenModal(settlementPanelRoot, settlementCard);
         }
 
         /// <summary>把一行行种类渲染成文本（文案全部来自 <see cref="UiTextRules"/>，本方法只做映射）。</summary>
