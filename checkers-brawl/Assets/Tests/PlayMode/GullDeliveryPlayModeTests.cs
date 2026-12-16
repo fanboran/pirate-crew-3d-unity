@@ -64,16 +64,19 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(battle.CanReleaseGullCargo);
                 Assert.IsNotNull(GameObject.Find("投递鸥 · 展翼"), "海鸥应使用实际可见模型");
                 Vector3 floor = battle.GullCargoPoint;
+                Assert.IsNull(GameObject.Find("投递鸥 · 果囊"), "未点击不得提前显示果囊");
                 if (release)
                 {
                     Assert.IsTrue(input.HandleExecutingWorldRelease(false));
+                    var parcel = GameObject.Find("投递鸥 · 果囊");
+                    Assert.NotNull(parcel, "有效投递同帧即显示果囊，不依赖下一物理步");
+                    Assert.IsTrue(parcel.GetComponentsInChildren<Renderer>().Any(r => r.enabled),
+                        "必须激活实际果囊模型，而不是只建空节点");
+                    Assert.That(parcel.transform.position.y, Is.GreaterThan(floor.y));
                     Assert.IsFalse(input.HandleExecutingWorldRelease(false), "只能放下一件，重复世界点击无效");
                     Assert.IsFalse(battle.CanReleaseGullCargo);
-                    yield return null;
-                    Assert.NotNull(GameObject.Find("投递鸥 · 果囊"));
+                    Assert.AreSame(parcel, GameObject.Find("投递鸥 · 果囊"));
                 }
-                else
-                    Assert.IsNull(GameObject.Find("投递鸥 · 果囊"), "未点击不得自动落物");
 
                 Assert.That(battle.AllProjectiles.Count, Is.Zero, "不走标准武器通用弹体");
                 while (battle.IsGullDeliveryActive && Time.realtimeSinceStartup < stop) yield return null;

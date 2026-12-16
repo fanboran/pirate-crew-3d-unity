@@ -90,6 +90,8 @@ namespace CheckersBrawl.Battle
                 _spent = true;
                 _parcel = from;
                 Ground = floor;
+                // A valid click is visible immediately, even when this render frame has no physics step.
+                DrawView(passDone: false);
                 return true;
             }
 
@@ -130,10 +132,12 @@ namespace CheckersBrawl.Battle
                 else if (_hit) _afterImpact -= dt;
 
                 bool passDone = _meter > _pass.Length + 1.1f;
-                _view.Animate(_pass, point, _age, !passDone, CanRelease, Ground,
-                    _spent && !_hit, _parcel, _hit && _afterImpact > 0f);
+                DrawView(passDone);
                 return passDone && (!_spent || (_hit && _afterImpact <= 0f));
             }
+
+            void DrawView(bool passDone) => _view.Animate(_pass, _pass.At(_meter), _age, !passDone,
+                CanRelease, Ground, _spent && !_hit, _parcel, _hit && _afterImpact > 0f);
 
             void ApplyPulse()
             {
