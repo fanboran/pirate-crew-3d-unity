@@ -29,7 +29,7 @@ namespace CheckersBrawl.Tests
             HeadlessFrustumNoise.Suppress();
             AimMode mode = AimSettings.Mode;
             var damage = new List<CrewDamagedPayload>();
-            void ObserveDamage(CrewDamagedPayload hit) { if (hit.TeamIndex == 1) damage.Add(hit); }
+            void ObserveDamage(CrewDamagedPayload hit) { if (id == WeaponId.TidalWave || hit.TeamIndex == 1) damage.Add(hit); }
             EventBus.Subscribe(BattleEvents.CrewDamaged, ObserveDamage);
             try
             {
@@ -53,7 +53,8 @@ namespace CheckersBrawl.Tests
                 Assert.That(roster, Is.Not.Empty, "场地道具必须来自正式配装，不能注入");
                 string OpeningTrace() => string.Join("; ", battle.AllCrews.Select(c =>
                     $"{c.TeamIndex}/{c.CrewId}:{c.transform.position:F2}/{c.Inventory.CountUses(id)}"));
-                var direct = roster.Select(c => (unit: c, target: Plan(battle, c, id)))
+                var direct = roster.Select(c => (unit: c, target: id == WeaponId.TidalWave
+                        ? PlayerTidePoint(battle, c) : Plan(battle, c, id)))
                     .FirstOrDefault(x => x.target.HasValue);
                 CrewBase owner = direct.unit;
                 Vector3? aim = direct.target;
@@ -120,8 +121,14 @@ namespace CheckersBrawl.Tests
                 yield return null;
                 Assert.That(input.FieldTargetValid, Is.True);
                 Assert.That(battle.TryPreviewFieldWeapon(owner, id, aim.Value, out var plan), Is.True);
+                var expectedWet = Array.Empty<CrewBase>();
                 if (id == WeaponId.TidalWave)
+                {
                     Assert.That(plan.Length, Is.GreaterThanOrEqualTo(Mathf.Min(battle.PhysicsWorld.WorldWidth, battle.PhysicsWorld.WorldDepth)));
+                    expectedWet = CoveredByTide(battle, plan).ToArray();
+                    Assert.That(expectedWet.Any(c => c.TeamIndex == 0) && expectedWet.Any(c => c.TeamIndex == 1), Is.True,
+                        "正式几何需命中低位的双方，而不是为通过测试移走友军。");
+                }
                 else if (map == 1)
                 {
                     Vector3 flatDelta = plan.Origin - owner.PhysicsCenter; flatDelta.y = 0f;
@@ -156,6 +163,15 @@ namespace CheckersBrawl.Tests
                     yield return null;
                 Assert.That(battle.IsFieldWeaponActive, Is.False, "原生演出没有完成");
                 Assert.That(damage, Is.Not.Empty, "落位合法但没有产生真实伤害事件");
+                if (id == WeaponId.TidalWave)
+                {
+                    var observedIds = damage.Select(hit => hit.CrewId).Distinct().ToArray();
+                    Assert.That(observedIds, Is.EquivalentTo(expectedWet.Select(c => c.CrewId)),
+                        "无人中途移动时，降到低潮带的双方棋子都必须实际扣血，带外棋不能被误伤。");
+                    Assert.That(damage.Any(hit => hit.TeamIndex == 0) && damage.Any(hit => hit.TeamIndex == 1), Is.True);
+                    Assert.That(damage.GroupBy(hit => hit.CrewId).Any(hits => hits.Count() > 1), Is.True,
+                        "持续潮带不该退化成一次通用撞击。");
+                }
                 foreach (var one in damage.GroupBy(hit => hit.CrewId))
                 {
                     if (id == WeaponId.Anchor)
@@ -322,6 +338,26 @@ namespace CheckersBrawl.Tests
                 ? FieldWeaponRules.IntersectsAnchor(plan, foe.PhysicsCenter, foe.WorldHalfExtents)
                 : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, foe.PhysicsCenter, foe.WorldHalfExtents);
         }
+
+        static Vector3? PlayerTidePoint(BattleController battle, CrewBase owner)
+        {
+            var world = battle.PhysicsWorld;
+            // AI rejects bad trades. A human may deliberately flood both teams; choose for
+            // physical coverage, then exercise the same paid selection/confirm as a player.
+            for (int side = 0; side < 4; side++)
+            {
+                Vector3 aim = FieldWeaponRules.WaveEdgeChoice(world, side);
+                if (!battle.TryPreviewFieldWeapon(owner, WeaponId.TidalWave, aim, out var plan)) continue;
+                var covered = CoveredByTide(battle, plan);
+                if (covered.Exists(c => c.TeamIndex == 0) && covered.Exists(c => c.TeamIndex == 1))
+                    return aim;
+            }
+            return null;
+        }
+
+        static List<CrewBase> CoveredByTide(BattleController battle, FieldWeaponPlan plan) =>
+            battle.AllCrews.Where(c => c.Alive &&
+                FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, c.PhysicsCenter, c.WorldHalfExtents)).ToList();
 
         static Vector3? Plan(BattleController battle, CrewBase pawn, WeaponId id) =>
             battle.TryPlanFieldWeapon(pawn, id, out var aim, out _) ? aim : (Vector3?)null;
