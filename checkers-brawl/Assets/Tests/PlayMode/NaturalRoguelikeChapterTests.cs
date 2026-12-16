@@ -242,6 +242,8 @@ namespace CheckersBrawl.Tests
             var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed) : null;
             bool checkedLoadout = false;
             int refocusTurn = -1;
+            int scoutTurn = -1;
+            bool scoutEnabled = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_SCOUT") != "1";
             CameraMouseAdapter cameraMouse = null;
             try
             {
@@ -292,7 +294,37 @@ namespace CheckersBrawl.Tests
                         continue;
                     }
 
-                    if (!(tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd)))
+                    bool canAct = tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd);
+                    var team = battle.CurrentTeam;
+                    int turnNumber = team.TotalTurnsTaken;
+                    if (tactical != null && scoutEnabled && scoutTurn != turnNumber &&
+                        (team.SelectedCharacter == null || TurnRules.CanSwitchSelection(team.SelectedCharacter.CurrentAction)) &&
+                        tactical.VisibleAttackScore <= 0f && (!canAct || cmd.Jump))
+                    {
+                        // A/B from 70232: on the same sixth red turn, R47 found a real dynamite shot
+                        // after viewing the other bank; R55 locked a different actor with an empty
+                        // jump first. Missing view is not evidence that the jump is the only move.
+                        scoutTurn = turnNumber;
+                        float beforeSurvey = tactical.ChosenScore;
+                        var visit = new SurveyView();
+                        yield return ScoutVisibleFarBank(cameraMouse, battle, visit);
+                        bool surveyed = tactical.TryChoose(battle, out Command scanned, survey: true);
+                        float after = tactical.ChosenScore;
+                        if (surveyed && tactical.VisibleAttackScore > 0f && !scanned.Jump && after > beforeSurvey + .01f)
+                        {
+                            cmd = scanned;
+                            canAct = true;
+                            trace.Log($"侦察后实看出手胜过原跳/结束 {beforeSurvey:F1}→{after:F1}：{cmd}");
+                        }
+                        else
+                        {
+                            trace.Log($"侦察未增加有收益的实际出手（原 {beforeSurvey:F1}，侦察 {after:F1}）；复看原视野");
+                            yield return DepartSurvey(cameraMouse, visit);
+                            // Re-pick after normal camera motion. Never fulfil a stale command's pixel.
+                            canAct = tactical.TryChoose(battle, out cmd);
+                        }
+                    }
+                    if (!canAct)
                     {
                         if (tactical != null && refocusTurn != battle.CurrentTeam.TotalTurnsTaken)
                         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -86,6 +87,64 @@ namespace CheckersBrawl.Tests
             {
                 Assert.IsTrue(driver.IsManualCamera, "恢复可点必须来自玩家手动移镜");
                 Assert.That(Vector2.Distance(initial, finalCursor), Is.GreaterThan(2f));
+            }
+        }
+
+        sealed class SurveyView
+        {
+            public bool OpenedOverview;
+            public readonly List<Vector2> Drags = new List<Vector2>(2);
+        }
+
+        static IEnumerator ScoutVisibleFarBank(CameraMouseAdapter mouse, BattleController battle, SurveyView visit)
+        {
+            var driver = Object.FindObjectOfType<BattleCameraDriver>();
+            var hud = Object.FindObjectOfType<BattleHud>();
+            var camera = Camera.main;
+            if (driver == null || hud == null || camera == null) yield break;
+            var overview = SerializedButton(hud, "overviewButton");
+            visit.OpenedOverview = !driver.OverviewActive;
+            if (visit.OpenedOverview)
+            {
+                Click(overview, "侦察：真实战局远景");
+                yield return new WaitForSecondsRealtime(.30f);
+                Assert.IsTrue(driver.OverviewActive, "使用正式远景而不是暗改投影");
+            }
+
+            // The same board envelope is on the player's minimap. Pan towards it
+            // without using any enemy positions, hidden or otherwise, to steer.
+            var world = battle.PhysicsWorld;
+            Vector3 boardCenter = new Vector3(world.WorldWidth * .5f, driver.FocusPoint.y, world.WorldDepth * .5f);
+            for (int step = 0; step < 2; step++)
+            {
+                Rect view = camera.pixelRect;
+                Vector2 center = PixelScaleContract.ViewToZoomed((Vector2)camera.WorldToScreenPoint(boardCenter),
+                    view.center, Mathf.Max(1f, PixelartZoom.Current));
+                Vector2 clearMiddle = view.min + Vector2.Scale(view.size, new Vector2(.50f, .55f));
+                Vector2 pixels = clearMiddle - center;
+                pixels.y /= Mathf.Clamp(Mathf.Abs(camera.transform.forward.y), .30f, 1f);
+                pixels = Vector2.ClampMagnitude(pixels, Mathf.Min(view.width, view.height) * .32f);
+                if (pixels.sqrMagnitude < 15f * 15f) break;
+                visit.Drags.Add(pixels);
+                int received = mouse.Delivered;
+                mouse.MiddleDrag(pixels);
+                yield return new WaitForSecondsRealtime(.20f);
+                Assert.AreEqual(received + 1, mouse.Delivered);
+            }
+        }
+
+        static IEnumerator DepartSurvey(CameraMouseAdapter mouse, SurveyView visit)
+        {
+            for (int i = visit.Drags.Count - 1; i >= 0; i--)
+            {
+                mouse.MiddleDrag(-visit.Drags[i]);
+                yield return new WaitForSecondsRealtime(.20f);
+            }
+            if (visit.OpenedOverview)
+            {
+                var hud = Object.FindObjectOfType<BattleHud>();
+                Click(SerializedButton(hud, "overviewButton"), "侦察结束：恢复真实取景");
+                yield return new WaitForSecondsRealtime(.28f);
             }
         }
 

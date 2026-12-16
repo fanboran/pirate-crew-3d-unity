@@ -38,6 +38,9 @@ namespace CheckersBrawl.Tests
             PointerEventData _uiPointer;
             int _choiceTurn = -1;
             int _cameraAttempts;
+            bool _surveying;
+            public float VisibleAttackScore { get; private set; }
+            public float ChosenScore { get; private set; }
             public bool TakeCameraRecovery() => _cameraAttempts++ < 2;
             public int TriedOperations => _triedOperations.Count;
 
@@ -52,9 +55,11 @@ namespace CheckersBrawl.Tests
                 _guard = guard;
             }
 
-            public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null)
+            public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
             {
                 chosen = default;
+                VisibleAttackScore = ChosenScore = 0f;
+                _surveying = survey;
                 _world = battle.PhysicsWorld;
                 _camera = Camera.main;
                 if (_camera == null || _world?.TerrainCollision == null) return false;
@@ -117,6 +122,7 @@ namespace CheckersBrawl.Tests
                         (!opened.HasValue || opened.Value.Jump))
                         ConsiderJump(battle, unit, exposure, ref best, ref chosen);
                 }
+                ChosenScore = best;
                 return best > 0f;
             }
 
@@ -133,6 +139,7 @@ namespace CheckersBrawl.Tests
 
                 foreach (var foe in _foes)
                 {
+                    if (!KnownForSurvey(unit, foe)) continue;
                     Vector3 fromUnit = Flat(foe.PhysicsCenter - unit.PhysicsCenter).normalized;
                     Vector3 tangent = Vector3.Cross(Vector3.up, fromUnit);
                     // Targets include the enemy silhouette and dry ground on either side, not invisible points in air.
@@ -156,7 +163,7 @@ namespace CheckersBrawl.Tests
                         velocity = StandardThrowRules.LaunchVelocity(controls);
                         if (!FindBlast(origin, velocity, half, gravity, unit.CrewId, onContact, friction, bounce, out var pos))
                             continue;
-                        float score = ScoreBlast(pos, size, damage);
+                        float score = ScoreBlast(unit, pos, size, damage);
                         if (score <= 0f) continue;
                         int stock = unit.Inventory.CountUses(weapon);
                         // A real coin group can follow up with the same shooter, but its first hit must still be useful.
@@ -164,6 +171,7 @@ namespace CheckersBrawl.Tests
                             score *= 1.24f;
                         score -= (stock == int.MaxValue || unit.CoinThrowsRemaining > 0 ? 0f : 3f);
                         score -= ExposureCost(unit, exposure);
+                        VisibleAttackScore = Mathf.Max(VisibleAttackScore, score);
                         if (score <= best + .01f) continue;
                         best = score;
                         command = new Command(unit, aim.Point, weapon,
@@ -198,7 +206,7 @@ namespace CheckersBrawl.Tests
                 return false;
             }
 
-            float ScoreBlast(Vector3 where, float size, float damage)
+            float ScoreBlast(CrewBase shooter, Vector3 where, float size, float damage)
             {
                 var px = LevelGeometry.ArenaToPixel(where);
                 var hits = ExplosionResolver.Resolve(size, damage, px.x, px.y, LevelGeometry.UnitsToPixels(where.y),
@@ -207,6 +215,7 @@ namespace CheckersBrawl.Tests
                 foreach (var hit in hits.Hits)
                 {
                     var unit = _all[hit.Index];
+                    if (unit.TeamIndex != shooter.TeamIndex && !KnownForSurvey(shooter, unit)) continue;
                     bool gone = hit.Damage >= unit.Health;
                     if (!gone && hit.Damage >= 3f)
                     {
@@ -261,6 +270,7 @@ namespace CheckersBrawl.Tests
                 else
                     foreach (var foe in _foes)
                     {
+                        if (!KnownForSurvey(unit, foe)) continue;
                         points.Add(foe.transform.position);
                         foreach (Vector3 dir in Compass.Where((_, index) => index % 2 == 0))
                             points.Add(foe.transform.position + dir * 1.36f);
@@ -273,13 +283,15 @@ namespace CheckersBrawl.Tests
                     float score = -3f - ExposureCost(unit, exposure);
                     foreach (var target in _all)
                     {
-                        if (!PlayerPolicy.FieldHits(weapon, plan, target)) continue;
+                        if ((target.TeamIndex != unit.TeamIndex && !KnownForSurvey(unit, target)) ||
+                            !PlayerPolicy.FieldHits(weapon, plan, target)) continue;
                         float damage = weapon == WeaponId.Anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePreviewDamage;
                         bool gone = damage >= target.Health;
                         if (!gone && weapon == WeaponId.TidalWave)
                             gone = ForecastRemoval(target, plan.Direction * FieldWeaponRules.WavePush + Vector3.up * .65f);
                         score += MaterialValue(target, damage, gone);
                     }
+                    VisibleAttackScore = Mathf.Max(VisibleAttackScore, score);
                     if (score <= best) continue;
                     best = score;
                     command = new Command(unit, aim.Point, weapon, tactic: $"全图场地 {score:F0}");
@@ -303,6 +315,7 @@ namespace CheckersBrawl.Tests
                                 !battle.TryPreviewDoll(unit, target, aim.Point, out var plan) ||
                                 plan.Destination.Kind != BallisticHitKind.Water) continue;
                             float score = MaterialValue(target, 0, true) - 12f - ExposureCost(unit, exposure);
+                            VisibleAttackScore = Mathf.Max(VisibleAttackScore, score);
                             if (score <= best) continue;
                             best = score;
                             command = new Command(unit, aim.Point, WeaponId.VoodooDoll, doll: target,
@@ -389,6 +402,10 @@ namespace CheckersBrawl.Tests
                 floor = new Vector3(p.x, y, p.z);
                 return !wet && !absent;
             }
+
+            bool KnownForSurvey(CrewBase actor, CrewBase target) =>
+                !_surveying || (Pick(actor, target.PhysicsCenter, out var picked) &&
+                    (picked.Point - target.PhysicsCenter).sqrMagnitude < .90f * .90f);
 
             bool Pick(CrewBase unit, Vector3 world, out PointAimSurface aim)
             {
