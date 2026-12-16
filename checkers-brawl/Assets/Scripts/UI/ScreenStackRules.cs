@@ -247,8 +247,8 @@ namespace CheckersBrawl.UI
         public static ScreenStack LevelSelect { get; } = ScreenStack.Define(
             bottomGap: 12, bottomGapCompact: ScreenStackRules.EdgeCompact,
             ScreenStack.Block.Fixed("Title", 300, 15, 12, ScreenStackRules.EdgeCompact),
-            ScreenStack.Block.Fixed("HeaderText", 567, 15, 10, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("ChapterNameText", 400, 15, 6, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Fixed("HeaderText", 334, 50, 16, ScreenStackRules.GapCompact),
+            ScreenStack.Block.Fixed("ChapterNameText", 334, 15, 9, 4),
             ScreenStack.Block.Flex("LevelList", 334, ScreenStackRules.ListMinPanelHeight(6),
                 ScreenStackRules.ListMinPanelHeight(), 8, ScreenStackRules.GapCompact),
             ScreenStack.Block.Fixed("FixedArenaHint", 567, 12, 10, ScreenStackRules.GapCompact),

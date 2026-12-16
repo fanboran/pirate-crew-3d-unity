@@ -212,7 +212,7 @@ namespace CheckersBrawl.Tests
                     if (!door.IsWorkshop) next = door;
                 Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(next));
                 Assert.AreEqual(2, run.CurrentLevel);
-                Assert.IsTrue(run.TrySwapPieces(0, 1));
+                Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 1));
                 _finishedPayload = null;
                 Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);

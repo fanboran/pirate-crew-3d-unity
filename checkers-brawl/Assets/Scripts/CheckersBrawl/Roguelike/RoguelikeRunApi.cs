@@ -49,6 +49,12 @@ namespace CheckersBrawl.Roguelike
             return true;
         }
 
+        public static bool TrySwapFormation(int from, int to)
+        {
+            return HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null
+                && _run.TrySwapPieces(from, to);
+        }
+
         public static bool BattleRequested => _requestedPieces != null;
 
         public static void CancelRequest()

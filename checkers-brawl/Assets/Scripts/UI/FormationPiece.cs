@@ -1,0 +1,144 @@
+using System;
+using CheckersBrawl.UI.Skin;
+using CheckersBrawl.Visual;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CheckersBrawl.UI
+{
+    /// <summary>将战斗单位的两个凸网格正交投影到画布，按面着色。编成页无需额外相机。</summary>
+    public sealed class FormationPiece : MaskableGraphic, IPointerClickHandler, IBeginDragHandler,
+        IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        public const int Step = 48;
+        static readonly MeshData Body = CrewMeshFactory.Frustum(CrewMeshLibrary.BodyTopRadius,
+            CrewMeshLibrary.BodyBottomRadius, CrewMeshLibrary.BodyHeight, CrewMeshLibrary.BodySides);
+        static readonly MeshData Head = CrewMeshFactory.LowPolySphere(CrewMeshLibrary.HeadSphereRadius,
+            CrewMeshLibrary.HeadSegments, CrewMeshLibrary.HeadRings);
+        static readonly Quaternion View = Quaternion.Euler(-22f, 24f, 0f);
+        static readonly Vector3 Light = new Vector3(-0.55f, 0.68f, -0.48f).normalized;
+        static readonly Color32 Mint = new Color32(111, 237, 191, 255);
+        static readonly Color32 Amber = new Color32(255, 209, 104, 255);
+        int _slot, _count, _kits;
+        bool _canSwap, _selected, _hover, _dragging;
+        Vector2 _home, _press;
+        Action<int> _choose;
+        Action<int, int> _swap;
+
+        public static float Offset(int slot, int count) => (slot - (count - 1) * 0.5f) * Step;
+
+        public void Bind(int slot, int count, int kits, bool canSwap, Action<int> choose, Action<int, int> swap)
+        {
+            _slot = slot;
+            _count = count;
+            _kits = kits;
+            _canSwap = canSwap;
+            _choose = choose;
+            _swap = swap;
+            _home = new Vector2(Offset(slot, count), -25f);
+            rectTransform.anchoredPosition = _home;
+            raycastTarget = choose != null;
+            SetVerticesDirty();
+        }
+
+        public void Select(bool selected)
+        {
+            _selected = selected;
+            SetVerticesDirty();
+        }
+
+        public void OnPointerEnter(PointerEventData e) { _hover = true; SetVerticesDirty(); }
+        public void OnPointerExit(PointerEventData e) { _hover = false; SetVerticesDirty(); }
+
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (e.button == PointerEventData.InputButton.Left && e.eligibleForClick)
+                _choose?.Invoke(_slot);
+        }
+
+        bool Local(PointerEventData e, Vector2 screen, out Vector2 point) =>
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform.parent,
+                screen, e.pressEventCamera, out point);
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if (!_canSwap || e.button != PointerEventData.InputButton.Left || !Local(e, e.pressPosition, out _press))
+                return;
+            e.eligibleForClick = false;
+            _dragging = true;
+            rectTransform.SetAsLastSibling();
+            SetVerticesDirty();
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (_dragging && Local(e, e.position, out var p))
+                rectTransform.anchoredPosition = _home + p - _press;
+        }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            rectTransform.anchoredPosition = _home;
+            SetVerticesDirty();
+            if (!Local(e, e.position, out var p) || Mathf.Abs(p.y - _home.y) > 25f) return;
+            int target = Mathf.RoundToInt((p.x - Offset(0, _count)) / Step);
+            if (target >= 0 && target < _count && target != _slot)
+                _swap?.Invoke(_slot, target);
+        }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Color32 ink = new Color32(24, 23, 33, 255);
+            Box(vh, -10, -21, 20, 3, ink);
+            Box(vh, -7, -22, 14, 5, ink);
+            if (_selected || _hover || _dragging)
+                Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
+            float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
+            DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
+            DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
+            for (int i = 0; i < _kits; i++)
+            {
+                float x = 8 + i * 6;
+                Box(vh, x, lift - 3, 5, 1, Mint);
+                Box(vh, x + 2, lift - 5, 1, 5, Mint);
+            }
+        }
+
+        static void Box(VertexHelper vh, float x, float y, float w, float h, Color32 tint)
+        {
+            int i = vh.currentVertCount;
+            vh.AddVert(new Vector3(x, y), tint, Vector2.zero);
+            vh.AddVert(new Vector3(x, y + h), tint, Vector2.zero);
+            vh.AddVert(new Vector3(x + w, y + h), tint, Vector2.zero);
+            vh.AddVert(new Vector3(x + w, y), tint, Vector2.zero);
+            vh.AddTriangle(i, i + 1, i + 2);
+            vh.AddTriangle(i, i + 2, i + 3);
+        }
+
+        static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, Color tint)
+        {
+            for (int i = 0; i < mesh.Triangles.Length; i += 3)
+            {
+                int a = mesh.Triangles[i], b = mesh.Triangles[i + 1], c = mesh.Triangles[i + 2];
+                Vector3 n = View * (mesh.Normals[a] + mesh.Normals[b] + mesh.Normals[c]).normalized;
+                if (n.z >= 0f) continue;
+                float light = Vector3.Dot(n, Light);
+                Color32 shade = light > 0.91f ? Color.Lerp(tint, Color.white, 0.54f)
+                    : light > 0.59f ? Color.Lerp(tint, Color.white, 0.14f)
+                    : light > 0.18f ? tint : Color.Lerp(tint, new Color32(53, 23, 57, 255), light > -0.26f ? 0.35f : 0.62f);
+                int start = vh.currentVertCount;
+                for (int j = 0; j < 3; j++)
+                {
+                    Vector3 point = View * (mesh.Vertices[mesh.Triangles[i + j]] + Vector3.up * height);
+                    vh.AddVert(new Vector3(Mathf.Round(point.x * 22f), Mathf.Round(point.y * 22f) - 18f + lift),
+                        shade, Vector2.zero);
+                }
+                vh.AddTriangle(start, start + 1, start + 2);
+            }
+        }
+    }
+}

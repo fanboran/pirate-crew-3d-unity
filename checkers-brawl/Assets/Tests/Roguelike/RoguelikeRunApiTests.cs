@@ -120,6 +120,24 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void Formation_SwapsOnlyBeforeConfirmationAndCarriesItem()
+        {
+            Assert.IsFalse(RoguelikeRunApi.TrySwapFormation(0, 1));
+            var run = RoguelikeRunApi.StartNewRun(17);
+            int id = run.Pieces[0].Id;
+            Assert.IsTrue(run.TryAttachItem(id, AttachmentId.FirstAidKit));
+            Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 2));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            Assert.IsFalse(RoguelikeRunApi.TrySwapFormation(2, 1));
+            var binding = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.AreEqual(id, binding[2]);
+            Assert.IsFalse(RoguelikeRunApi.TrySwapFormation(2, 1));
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new[] { false, false, true, false }));
+            Assert.IsFalse(RoguelikeRunApi.TrySwapFormation(2, 1));
+            CollectionAssert.AreEqual(new[] { id }, RoguelikeRunApi.LastBattle.FirstAidKitUsedPieceIds);
+        }
+
+        [Test]
         public void Request_LevelMismatchCannotLeakIntoRetry()
         {
             RoguelikeRunApi.StartNewRun();

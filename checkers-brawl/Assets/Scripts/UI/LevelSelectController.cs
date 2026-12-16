@@ -28,6 +28,9 @@ namespace CheckersBrawl.UI
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
         ScreenStackLayout _layout;
+        readonly List<FormationPiece> _formation = new List<FormationPiece>();
+        int _selectedSlot = -1;
+        RoguelikeRunState _draft;
 
         [Header("引用（场景内直连）")]
         [SerializeField] TextMeshProUGUI titleText;
@@ -158,7 +161,10 @@ namespace CheckersBrawl.UI
             if (_modalStack != null && _modalStack.IsOpen)
                 return false;   // 结算弹窗由浮层栈先处理
 
-            OnBackClicked();
+            if (_selectedSlot >= 0)
+                SelectSlot(-1);
+            else
+                OnBackClicked();
             return true;
         }
 
@@ -315,20 +321,81 @@ namespace CheckersBrawl.UI
 
         void RefreshHeader()
         {
-            if (headerText == null)
+            if (headerText == null || chapterContainer == null)
                 return;
 
-            // 地图数独立于同一地图提供的模式和战后操作。
-            headerText.text = string.Format(UiStrings.LevelSelectHeaderFormat,
-                LevelAssetLibrary.Levels.Count);
-
-            if (chapterNameText != null)
-                chapterNameText.text = UiStrings.LevelTabWorldSeas;
+            // 初始编成只作预览，普通选关不会占用闯关会话。
+            var run = RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete
+                ? RoguelikeRunApi.Run : (_draft ??= RoguelikeRunState.CreateNewRun());
+            headerText.text = string.Empty;
+            var strip = (RectTransform)chapterContainer;
+            strip.SetParent(headerText.transform, false);
+            strip.anchorMin = strip.anchorMax = strip.pivot = new Vector2(0.5f, 1f);
+            strip.anchoredPosition = Vector2.zero;
+            strip.sizeDelta = new Vector2(run.PieceCount * FormationPiece.Step, 50f);
+            RuntimeUiBuilder.ClearChildren(strip);
+            _formation.Clear();
+            _selectedSlot = -1;
+            bool ready = !run.HasPendingLoot && !run.HasPendingRoute && !run.WorkshopPending;
+            for (int i = 0; i < run.PieceCount; i++)
+            {
+                var piece = run.Pieces[i];
+                var rect = RuntimeUiBuilder.CreateRect("Piece" + piece.Id, strip);
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+                rect.sizeDelta = new Vector2(36f, 50f);
+                var item = rect.gameObject.AddComponent<FormationPiece>();
+                int kits = 0;
+                foreach (var attachment in piece.Attachments)
+                    if (attachment == AttachmentId.FirstAidKit) kits++;
+                item.Bind(i, run.PieceCount, kits, ready,
+                    ready || run.HasPendingLoot ? (System.Action<int>)ChoosePiece : null, SwapPieces);
+                _formation.Add(item);
+                var number = RuntimeUiBuilder.CreateText("Number", rect, piece.Id.ToString(), UiSkin.Font.Body,
+                    TextAlignmentOptions.Center, UiSkin.TeamRedText, bodyFont);
+                number.raycastTarget = false;
+                number.rectTransform.sizeDelta = new Vector2(14f, 14f);
+                number.rectTransform.anchoredPosition = new Vector2(14f, -13f);
+            }
         }
 
-        /// <summary>
-        /// 选关列表（一张表）：全部关卡资产，按关卡号升序。
-        /// </summary>
+        bool InputBlocked => (_modalStack != null && _modalStack.IsOpen)
+            || (SceneLoader.Instance != null && SceneLoader.Instance.IsLoading);
+
+        void ChoosePiece(int slot)
+        {
+            if (InputBlocked) return;
+            if (RoguelikeRunApi.HasPlayerRun && RoguelikeRunApi.Run.HasPendingLoot)
+            {
+                if (RoguelikeRunApi.TryClaimFirstAid(RoguelikeRunApi.Run.Pieces[slot].Id))
+                    Refresh();
+                else if (statusText != null)
+                    statusText.text = "该棋子已满，请选择其它棋子。";
+                return;
+            }
+            if (_selectedSlot < 0 || _selectedSlot == slot)
+                SelectSlot(_selectedSlot == slot ? -1 : slot);
+            else
+                SwapPieces(_selectedSlot, slot);
+        }
+
+        void SelectSlot(int slot)
+        {
+            _selectedSlot = slot;
+            for (int i = 0; i < _formation.Count; i++)
+                _formation[i].Select(i == slot);
+            if (chapterNameText != null)
+                chapterNameText.text = slot < 0 ? "点选或拖动棋子换位" : "选择另一名棋子交换位置";
+        }
+
+        void SwapPieces(int from, int to)
+        {
+            if (InputBlocked) return;
+            if (!RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.Run.RunComplete)
+                RoguelikeRunApi.StartNewRun(System.Environment.TickCount);
+            if (RoguelikeRunApi.TrySwapFormation(from, to))
+                Refresh();
+        }
+
         void RebuildLevelList()
         {
             if (levelListContainer == null)
@@ -368,8 +435,8 @@ namespace CheckersBrawl.UI
             var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
             bool fresh = run == null || run.RunComplete;
             if (chapterNameText != null)
-                chapterNameText.text = fresh ? "选择模式" : run.HasPendingLoot ? "战利品" :
-                    run.WorkshopPending ? "整备" : run.HasPendingRoute ? "下一站" : "准备出战";
+                chapterNameText.text = fresh ? "点选或拖动棋子换位" : run.HasPendingLoot ? "点选棋子分配急救备件" :
+                    run.WorkshopPending ? "整备" : run.HasPendingRoute ? "下一站" : "点选或拖动棋子换位";
             if (fixedArenaHintText != null)
                 fixedArenaHintText.text = fresh ? UiStrings.LevelStatusFixedArena
                     : $"第 {run.CurrentChapter} 章   第 {run.CurrentLevel} 关      小队 {run.PieceCount} 人      复活额度 {run.ReviveQuota}";
