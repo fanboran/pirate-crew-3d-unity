@@ -25,11 +25,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _CellSize: 12
-    - _ScrollSpeed: 0.91
+    - _CellSize: 10
+    - _ScrollSpeed: 1.35
     m_Colors:
-    - _AccentColor: {r: 0.47058824, g: 0.8039216, b: 0.5764706, a: 1}
-    - _BaseColor: {r: 0.011764706, g: 0.078431375, b: 0.05882353, a: 1}
-    - _EmblemColor: {r: 0.0627451, g: 0.5137255, b: 0.26666668, a: 1}
-    - _GridColor: {r: 0.039215688, g: 0.21176471, b: 0.17254902, a: 1}
+    - _AccentColor: {r: 0.6784314, g: 1, b: 0.8, a: 1}
+    - _BaseColor: {r: 0.011764706, g: 0.078431375, b: 0.039215688, a: 1}
+    - _EmblemColor: {r: 0.078431375, g: 0.72156864, b: 0.3019608, a: 1}
+    - _GridColor: {r: 0.03137255, g: 0.16078432, b: 0.078431375, a: 1}
   m_BuildTextureStacks: []

@@ -15,7 +15,7 @@ namespace CheckersBrawl.SceneArt
         static readonly int Echo = Shader.PropertyToID("_SwitchyardEcho");
         static readonly Vector3 Right = new Vector3(-.707107f, 0, .707107f);
         static readonly Vector3 Back = new Vector3(-.707107f, 0, -.707107f);
-        static readonly Vector3 Dial = Back * 20.30f + Vector3.up * 8.55f;
+        static readonly Vector3 Dial = Back * 26.85f + Vector3.up * 7.51f;
         static readonly Vector3 Axis = Back * -.9205f + Vector3.up * .3907f;
 
         BattleController _battle;
@@ -83,6 +83,13 @@ namespace CheckersBrawl.SceneArt
         {
             if (!_owns || _battle == null) return;
             CrewBase target = _battle.CurrentTurnCenterUnit;
+            for (int i=0; i<_battle.AllCrews.Count; i++)
+            {
+                var crew = _battle.AllCrews[i];
+                if (!crew.Alive || (!crew.Selected && !crew.IsJumping)) continue;
+                target = crew;
+                break;
+            }
             float t = Time.time;
             float offset = .27f * Mathf.Sin(t * .83f);
             if (target != null && target.Alive)

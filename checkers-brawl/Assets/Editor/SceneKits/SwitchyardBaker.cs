@@ -83,12 +83,12 @@ namespace CheckersBrawl.EditorTools
             Material clock = Paint("Clockwork", "PixelSwitchyard");
             clock.SetFloat("_Housing", 1);
             Material rain = Paint("GreenRain", "PixelCyberVoid");
-            rain.SetColor("_BaseColor", PixelartStageKit.Hex("03140F"));
-            rain.SetColor("_GridColor", PixelartStageKit.Hex("0A362C"));
-            rain.SetColor("_EmblemColor", PixelartStageKit.Hex("108344"));
-            rain.SetColor("_AccentColor", PixelartStageKit.Hex("78CD93"));
-            rain.SetFloat("_CellSize", 12f);
-            rain.SetFloat("_ScrollSpeed", .91f);
+            rain.SetColor("_BaseColor", PixelartStageKit.Hex("03140A"));
+            rain.SetColor("_GridColor", PixelartStageKit.Hex("082914"));
+            rain.SetColor("_EmblemColor", PixelartStageKit.Hex("14B84D"));
+            rain.SetColor("_AccentColor", PixelartStageKit.Hex("ADFFCC"));
+            rain.SetFloat("_CellSize", 10f);
+            rain.SetFloat("_ScrollSpeed", 1.35f);
             var src = Read<GameObject>(Model);
             var root = (GameObject)PrefabUtility.InstantiatePrefab(src);
             try
@@ -112,6 +112,27 @@ namespace CheckersBrawl.EditorTools
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
                 signal.offMapDetails = details.ToArray();
+                var relay = root.AddComponent<SwitchyardCrossbar>();
+                relay.ports = new SwitchyardCrossbar.Port[4];
+                string[] ends = { "GateN", "GateS", "GateW", "GateE" };
+                GameObject Piece(string key)
+                {
+                    var t = root.transform.Find(key);
+                    if (t == null) throw new InvalidOperationException("[Switchyard] 缺装配件 " + key);
+                    return t.gameObject;
+                }
+                for (int i=0;i<ends.Length;i++)
+                {
+                    string key = ends[i];
+                    var port = new SwitchyardCrossbar.Port {
+                        phase = i/2,
+                        plate = Piece("Deck_"+key).GetComponent<MeshRenderer>(),
+                        conduit = Piece("Plug_"+key), idle = Piece("Sleep_"+key),
+                        retained = Piece("Lock_"+key)
+                    };
+                    port.Set(port.phase==0,false);
+                    relay.ports[i] = port;
+                }
                 if (signal.hand == null || signal.iris == null ||
                     decks != Read<LevelDefinition>(LevelPath).Data.terrain.islands.Count)
                     throw new InvalidOperationException("[Switchyard] 图纸与模型上的可站面、时钟不一致");
@@ -149,20 +170,20 @@ namespace CheckersBrawl.EditorTools
                     throw new InvalidOperationException("[Switchyard] 出生点不在甲板 " + u.x + "," + u.z);
             }
             // 碰撞只用于烘焙期对账；进入战斗后由 RuntimeSceneArt 正常建立。
-            foreach (var c in board.GetComponentsInChildren<MeshCollider>())
+            foreach (var c in board.GetComponentsInChildren<MeshCollider>(true))
                 Object.DestroyImmediate(c.gameObject);
             var light = PixelartStageKit.CreateSunAndAmbient(preview.transform, true);
             var go = new GameObject("OverviewCamera") { tag = "MainCamera" };
             go.transform.SetParent(preview.transform);
             var cam = go.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 20.25f;
+            cam.orthographicSize = 21.3f;
             cam.nearClipPlane = .3f;
             cam.farClipPlane = 250;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = PixelartStageKit.Hex("03140F");
             var offset = PixelartPilotScene.CameraDirection(30, PixelartLevelScene.AzimuthFor(view));
-            go.transform.position = view.Target + offset * 80;
+            go.transform.position = view.Target + Vector3.up * 2.1f + offset * 80;
             go.transform.rotation = Quaternion.LookRotation(-offset);
             var rig = go.AddComponent<PixelartCameraRig>();
             rig.deriveOrthographicSize = false;

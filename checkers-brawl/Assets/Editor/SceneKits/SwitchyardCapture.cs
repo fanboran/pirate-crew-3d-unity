@@ -4,6 +4,7 @@ using System.IO;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Core;
+using CheckersBrawl.SceneArt;
 using CheckersBrawl.Data.Levels;
 using CheckersBrawl.Rendering.Pixelart;
 using UnityEditor;
@@ -67,16 +68,17 @@ namespace CheckersBrawl.EditorTools
                 var center = new Vector3(level.sizeX/2f,0,level.sizeZ/2f);
                 Debug.Log("[Switchyard] 实战 " + controller.LevelNumber + "，角色数 " + controller.AllCrews.Count);
                 var main = Camera.main;
-                Shot(main, center, "overview", 0, 1, 4.7f, 30, 45, 20.9f, 3840, 2160);
-                Shot(main, center, "routes", 0, 0, 1.4f, 73, 45, 23.8f, 3200, 2160);
-                Shot(main, center, "relay", 0, 12.2f, 6.9f, 30, 45, 7.5f, 1920,1080);
-                Shot(main, center, "exchange", -.9f, 2.1f, 2.55f, 30, 41, 7.5f, 1920,1080);
-                Shot(main, center, "west", -18.6f, 3.1f, 2.4f, 30, 64, 7.5f, 1920,1080);
-                Shot(main, center, "reset", .1f, -10.3f, 1.55f, 30, 37, 7.5f, 1920,1080);
-                Shot(main, center, "reverse", 0, 4.3f, 2.8f, 30, 222, 7.5f, 1920,1080);
+                Shot(main, center, "default-battle", 0, 0, 0, 30, 45, main.orthographicSize, 1920,1080,true);
+                Shot(main, center, "overview", 0, 2, 5.85f, 30, 45, 21.55f, 3840, 2160);
+                Shot(main, center, "routes", 0, 2.1f, 1.4f, 73, 45, 27.3f, 3200, 2160);
+                Shot(main, center, "relay", 0, 20.7f, 4.62f, 30, 45, 7.5f, 1920,1080);
+                Shot(main, center, "exchange", 0, 11.3f, 2.05f, 30, 45, 7.5f, 1920,1080);
+                Shot(main, center, "west", -21.3f, 4.3f, 2.0f, 30, 67, 7.5f, 1920,1080);
+                Shot(main, center, "reset", .1f, -14.3f, 1.55f, 30, 37, 7.5f, 1920,1080);
+                Shot(main, center, "reverse", 0, 17.5f, 2.8f, 30, 222, 7.5f, 1920,1080);
                 if (ShaderUtil.ShaderHasError(Shader.Find("CheckersBrawl/PixelSwitchyard")))
                     throw new InvalidOperationException("D3D 实拍发现材质编译错误");
-                VerifyRoutes(controller);
+                VerifyRoundTrips(controller,main,center);
                 Finish(0);
             }
             catch (Exception e)
@@ -87,7 +89,7 @@ namespace CheckersBrawl.EditorTools
         }
 
         static void Shot(Camera main, Vector3 center, string name, float u, float v, float h,
-            float elevation, float yaw, float size, int width, int height)
+            float elevation, float yaw, float size, int width, int height, bool original = false)
         {
             var root = new GameObject("SwitchyardCapture");
             var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
@@ -110,6 +112,7 @@ namespace CheckersBrawl.EditorTools
                 Vector3 focus = center + new Vector3(-(u+v)*.70710678f,h,(u-v)*.70710678f);
                 root.transform.position = focus + offset*80;
                 root.transform.rotation = Quaternion.LookRotation(-offset);
+                if (original) root.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 root.SetActive(false);
                 var rig = root.AddComponent<PixelartCameraRig>();
                 rig.sun = RenderSettings.sun;
@@ -136,8 +139,58 @@ namespace CheckersBrawl.EditorTools
             }
         }
 
+        // 只在无头出图临时对局里推进回合，分别检验空插孔切换和有棋子时保留跳线。
+        static void VerifyRoundTrips(BattleController controller,Camera main,Vector3 center)
+        {
+            var bus = Object.FindFirstObjectByType<SwitchyardCrossbar>();
+            var turns = Object.FindFirstObjectByType<TurnManager>();
+            if (bus==null || turns==null || bus.Phase!=0)
+                throw new InvalidOperationException("初始相位错误");
+            void Check(int phase, int retained)
+            {
+                int live=0, locked=0;
+                foreach (var p in bus.ports)
+                {
+                    if (p.retained.activeSelf) locked++;
+                    bool visible = p.plate.gameObject.activeInHierarchy;
+                    if (visible) live++;
+                    var c = p.plate.GetComponentInChildren<MeshCollider>(true);
+                    if (c==null || (c.enabled && c.gameObject.activeInHierarchy)!=visible ||
+                        p.conduit.activeSelf!=visible || p.idle.activeSelf==visible)
+                        throw new InvalidOperationException("开关的碰撞与可见状态不一致");
+                }
+                if (bus.Phase!=phase || live!=2+retained || locked!=retained)
+                    throw new InvalidOperationException("交换相位异常: "+bus.Phase+" 接通 "+live+" 保留 "+locked);
+                Debug.Log("[Switchyard] 回合交换 "+phase+"，接通 "+live+"，保留 "+locked);
+            }
+            Check(0,0);
+            bool phaseZeroConnected = VerifyRoutes(controller);
+            turns.RequestEndTurn();
+            Check(0,0);
+            turns.RequestEndTurn();
+            Check(1,0);
+            Shot(main,center,"phase-1",0,2,5.85f,30,45,21.55f,3840,2160);
+            bool phaseOneConnected = VerifyRoutes(controller);
+            var unit = controller.AllCrews[0];
+            Vector3 old = unit.transform.position;
+            var surface=bus.ports[2].plate.bounds;
+            unit.transform.position = new Vector3(surface.center.x,surface.max.y+unit.WorldHalfExtents.y,
+                surface.center.z) - unit.ColliderCenterOffset;
+            Physics.SyncTransforms();
+            turns.RequestEndTurn();
+            turns.RequestEndTurn();
+            Check(0,1);
+            Shot(main,center,"latch",-9.2f,0,1.81f,30,45,7.5f,1920,1080);
+            unit.transform.position=old;
+            Physics.SyncTransforms();
+            for (int i=0;i<4;i++) turns.RequestEndTurn();
+            Check(0,0);
+            if (!phaseZeroConnected || !phaseOneConnected)
+                throw new InvalidOperationException("至少一个交换相位没有通过逐跳连通性验证");
+        }
+
         // 不用“中心距足够”替代物理。用本关 MeshCollider、棋子的真实盒子和实战跳跃预测走双向网络。
-        static void VerifyRoutes(BattleController controller)
+        static bool VerifyRoutes(BattleController controller)
         {
             Physics.SyncTransforms();
             var world = new BattlePhysicsWorld();
@@ -156,7 +209,20 @@ namespace CheckersBrawl.EditorTools
             }
             var samples = new Vector3[256];
             var pairs = new bool[boards.Count, boards.Count];
-            int tries = 0, good = 0;
+            // 第一优先级始终是按中心跳跃。若受外壳遮挡，再取离中心 0.9 米的四个备选落点。
+            // 仍要求从中心起跳、在目标甲板上着地并且落点和预瞄位置一致。
+            bool Reaches(Vector3 a, Vector3 b,int dest)
+            {
+                JumpRules.ClampTarget(a,b,out var clamped);
+                if (clamped || !JumpRules.PredictLanding(world,a,JumpRules.LaunchVelocity(a,b),half,-1,
+                        samples,out _,out var landing,out _,out _)) return false;
+                if (landing.Kind != BallisticHitKind.Floor || (landing.Point-b).sqrMagnitude > .55f*.55f)
+                    return false;
+                return Physics.Raycast(landing.Point, Vector3.down, out var hit, half.y+.12f,
+                    BattleLayers.TerrainMask, QueryTriggerInteraction.Ignore)
+                    && hit.collider.transform.parent.name == names[dest];
+            }
+            int tries = 0, good = 0, direct = 0;
             for (int i=0;i<boards.Count;i++)
             for (int j=0;j<boards.Count;j++)
             {
@@ -166,13 +232,22 @@ namespace CheckersBrawl.EditorTools
                 JumpRules.ClampTarget(a,b,out var clamped);
                 if (clamped) continue;
                 tries++;
-                if (!JumpRules.PredictLanding(world,a,JumpRules.LaunchVelocity(a,b),half,-1,
-                        samples,out _,out var landing,out _,out _)) continue;
-                if ((landing.Point-b).sqrMagnitude > 1.2f*1.2f) continue;
+                if (Reaches(a,b,j)) direct++;
+                else
+                {
+                    var forward = Vector3.ProjectOnPlane(b-a, Vector3.up).normalized*.9f;
+                    var right = Vector3.Cross(forward, Vector3.up);
+                    if (!Reaches(a,b+right,j) && !Reaches(a,b-right,j)
+                        && !Reaches(a,b-forward,j) && !Reaches(a,b+forward,j))
+                    {
+                        Debug.Log("[Switchyard] 跳跃未落稳: " + names[i]+" -> "+names[j]);
+                        continue;
+                    }
+                }
                 pairs[i,j] = true;
                 good++;
             }
-            if (boards.Count == 0) throw new InvalidOperationException("实战无甲板");
+            if (boards.Count != 26) throw new InvalidOperationException("实战甲板数量错误: "+boards.Count);
             int min = boards.Count;
             int fails = 0;
             for (int omit=-1;omit<boards.Count;omit++)
@@ -199,13 +274,15 @@ namespace CheckersBrawl.EditorTools
                 {
                     var missing = new List<string>();
                     for (int i=0;i<boards.Count;i++) if (!seen.Contains(i)) missing.Add(names[i]);
-                    throw new InvalidOperationException("实际往返断路: " + string.Join(",",missing));
+                    Debug.LogError("[Switchyard] 实际往返断路: " + string.Join(",",missing));
+                    return false;
                 }
                 Debug.Log("[Switchyard] 断路枢纽: " + names[omit]);
                 fails++;
             }
-            Debug.Log("[Switchyard] 空场逐跳: " + good + "/" + tries + "，甲板 " + boards.Count +
-                "，最少双向出口 " + min + "，单板失效断路数 " + fails);
+            Debug.Log("[Switchyard] 空场逐跳: " + good + "/" + tries + "，中心直达 " + direct +
+                "，甲板 " + boards.Count + "，最少双向出口 " + min + "，单板失效断路数 " + fails);
+            return fails==0;
         }
 
         static void Finish(int code)

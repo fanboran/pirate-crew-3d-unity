@@ -58,37 +58,38 @@ class Board:
             pts = [(-w,-.15*d),(-.42*w,-d),(.42*w,-d),(w,-.25*d),
                    (w,.19*d),(.44*w,d),(-.58*w,d),(-w,.40*d)]
         else:
-            r = s*.22
+            r = s*.37
             pts = [(-w+r,-d),(w-r,-d),(w,-d+r),(w,d-r),(w-r,d),(-w+r,d),(-w,d-r),(-w,-d+r)]
         return [self.xy(*p) for p in (pts if self.side == 1 else reversed(pts))]
 
 
-# 纵深从交换机顶端的时钟，经两路错位的板卡，降到下面的故障恢复区。
+# 地址环：同队的下一个人隔着一名对方棋子；内侧四个 L 形插口无论如何都不直连。
+# 每一轮闭合一对相反的跳线，另一对能靠留人压住保持接通。
 BOARDS = [
-    Board("Clock",   0, 13.9, 4.25, 10.4, 6.5, 'socket', 0, 'clock'),
-    Board("Switch",  0,  4.1, 2.50,  8.3, 8.3, 'drum',   0, 'hub'),
-    Board("Latch",   0, -4.2,  .50,  4.8, 4.7, 'socket', 0, 'bit'),
-    Board("Reset",   0,-15.9, 1.25,  9.5, 6.3, 'socket', 0, 'reset'),
+    Board('Clock',0,20.6,2.25,7.8,6.3,'socket',0,'clock'),
+    Board('Reset',0,-20.6,1.00,7.8,6.3,'socket',0,'reset'),
 ]
-for direction, label in [(-1, 'W'), (1, 'E')]:
-    for row in (
-        ('Register', 10.1, 12.8, 3.50, 7.0, 6.0,'wing',   -8, 'clock'),
-        ('Cache',    19.7, 10.5, 2.75, 8.4, 7.6,'tab',   -11, 'clock'),
-        ('Power',    26.8,  3.3, 1.50, 6.6, 8.3,'socket',-12, 'power'),
-        ('Input',    17.6,  1.0, 1.75, 7.1, 6.9,'wing',    7, 'io'),
-        ('Bridge',    9.0,  3.5, 2.00, 6.5, 6.8,'tab',     0, 'io'),
-        ('Buffer',   24.8, -5.7,  .75, 7.3, 5.5,'tab',   -27, 'power'),
-        ('Bus',      15.6, -7.7, 1.00, 7.5, 6.4,'socket',-12, 'bus'),
-        ('Pin',       7.5, -5.2,  .50, 5.8, 5.1,'blade',  12, 'bus'),
-        ('Port',     10.2,-14.9, 1.00, 7.1, 4.9,'wing',    8, 'reset'),
-        ('Rescue',   20.1,-13.9,  .25, 4.4, 4.0,'drum',  -23, 'bit'),
-        ('Bit',       4.0, -9.6,  .75, 3.6, 3.3,'blade',  -5, 'bit'),
+for side, label in [(-1,'W'),(1,'E')]:
+    for name,x,z,y,w,d,cut,a,lane in (
+        ('Read',   8.8, 18.9, 2.50,6.8,5.9,'corner',-19,'clock'),
+        ('Cache', 16.5, 14.3, 3.25,6.3,6.0,'socket',-38,'clock'),
+        ('Power', 21.4,  7.9, 2.50,6.1,5.9,'corner',-60,'power'),
+        ('Swap',  23.4,   .0, 1.75,6.0,6.2,'socket',  2,'io'),
+        ('Buffer',21.4, -7.9, 1.00,6.1,5.9,'corner', 53,'power'),
+        ('Bus',   16.5,-14.3,  .50,6.3,6.0,'socket', 38,'bus'),
+        ('Write',  8.8,-18.9,  .75,6.8,5.9,'corner', 19,'reset'),
+        ('Input',  9.2,  9.2, 2.00,4.9,4.9,'socket',  0,'io'),
+        ('Output', 9.2, -9.2, 1.25,4.9,4.9,'socket',  0,'io'),
+        ('Eject', 29.9,  4.6, 1.50,4.8,5.3,'wing', -32,'reset'),
+        ('Retry', 29.9, -4.6,  .75,4.8,5.3,'tab',   31,'bus'),
     ):
-        n, u, v, h, w, d, cut, angle, lane = row
-        BOARDS.append(Board(n+label, direction*u, v, h, w, d, cut, angle, lane, direction))
+        BOARDS.append(Board(name+label,side*x,z,y,w,d,cut,a,lane,side))
+GATES = ('GateN','GateS','GateW','GateE')
+for key,x,z in zip(GATES,[0,0,-9.2,9.2],[9.2,-9.2,0,0]):
+    BOARDS.append(Board(key,x,z,1.625,5.1,5.1,'drum',0,'bit'))
 
 BY_ID = {b.key:b for b in BOARDS}
-START = [('Bridge', -.35, -.45), ('Cache', -.74, -.32), ('Bus', -.55, .15), ('Power', -.62, -.65)]
+START = [('Read',0,0),('Buffer',0,0),('Write',0,0),('Power',0,0)]
 
 
 def inside(p, poly):
@@ -118,16 +119,17 @@ def check():
             if dist(b.xy(), other.xy()) < 11.95:
                 routes[b.key].append(other.key)
                 routes[other.key].append(b.key)
-    # 从中心直达的跳跃网在缺任意一座板时仍有退路（不把临界的 12m 算进去）。
-    for skip in routes:
-        open_list = [next(k for k in routes if k != skip)]
+    # 任一相位都不能把外环割断。永久外环的验证不依赖临界 12 米跳距。
+    permanent = set(routes)-set(GATES)
+    for skip in sorted(permanent):
+        open_list = [next(k for k in sorted(permanent) if k != skip)]
         seen = set()
         while open_list:
             q = open_list.pop()
-            if q != skip and q not in seen:
+            if q in permanent and q != skip and q not in seen:
                 seen.add(q)
                 open_list.extend(routes[q])
-        assert len(seen)==len(routes)-1, (skip, set(routes)-seen)
+        assert len(seen)==len(permanent)-1, (skip, permanent-seen)
     print("SWITCHYARD",len(BOARDS),"boards,",sum(map(len,routes.values()))//2,
           "candidate connections; smallest gap",round(clearance,2))
 
@@ -136,10 +138,10 @@ def export_level():
     check()
     units = []
     for name, u, v in START:
-        for team, tag in enumerate(('W','E')):
+        for team, tag in enumerate(('E','W') if name in ('Power','Write') else ('W','E')):
             b = BY_ID[name+tag]
             x, z = position(*b.xy(u,v))
-            role = ['redCrew','cabinBoy'][team] + ('Captain' if name=='Cache' else '')
+            role = ['redCrew','cabinBoy'][team] + ('Captain' if name=='Read' else '')
             units.append(dict(typeName=role,teamIndex=team,x=x,z=z,luck=5,
                               initialWeapons=[dict(id=0,count=10),dict(id=8,count=1)]))
     islands = [dict(topY=b.h,outline=[a for p in b.outline() for a in position(*p)]) for b in BOARDS]

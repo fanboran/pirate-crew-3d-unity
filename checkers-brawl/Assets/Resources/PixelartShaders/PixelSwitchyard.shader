@@ -68,11 +68,11 @@ Shader "CheckersBrawl/PixelSwitchyard"
 
             // 与 machining.py 同序。盘面保留大块绿黑空白，明度最顶两档只给焊点和信号头。
             static const float3 Inks[26] = {
-                float3(5,15,21), float3(15,39,46), float3(42,87,82), float3(23,74,58),
-                float3(20,56,47), float3(217,255,226), float3(109,189,162), float3(230,169,79),
+                float3(3,13,9), float3(27,49,39), float3(69,118,93), float3(44,83,64),
+                float3(31,69,51), float3(222,255,232), float3(135,243,184), float3(230,169,79),
                 float3(145,77,47), float3(107,104,175), float3(39,156,94), float3(52,248,147),
                 float3(184,241,84), float3(234,255,222), float3(255,200,74), float3(57,222,205),
-                float3(246,107,46), float3(36,235,126), float3(165,244,99), float3(9,37,38),
+                float3(246,107,46), float3(56,255,126), float3(148,255,193), float3(7,45,24),
                 float3(10,27,31), float3(11,41,35), float3(102,252,165), float3(106,180,137),
                 float3(16,70,59), float3(255,250,164)
             };
@@ -88,7 +88,7 @@ Shader "CheckersBrawl/PixelSwitchyard"
                 float t = floor(_Time.y*15.)/15.;
                 if (slot < 10u)
                 {
-                    float light = (dotL > .52) ? 1.0 : ((dotL > .02) ? .82 : .59);
+                    float light = (dotL > .52) ? 1.0 : ((dotL > .02) ? .92 : .74);
                     if (shadow < .55) light *= .56;
                     rgb *= light;
                     if (slot == 6u || slot == 7u)
@@ -96,16 +96,11 @@ Shader "CheckersBrawl/PixelSwitchyard"
                         float edge = step(.82,dotL);
                         rgb = lerp(rgb,Inks[5]/255.,edge*.22);
                     }
-                    if ((slot == 3u || slot == 4u) && n.y>.90)
-                    {
-                        float2 grid = frac(float2(ws.x+ws.z,ws.x-ws.z)*.353553);
-                        if (min(grid.x,grid.y)<.013) rgb *= .82;
-                    }
                 }
                 else if (slot==17u || slot==18u)
                 {
                     float p = frac((i.signalUV.y-t*_SignalSpeed)*.27);
-                    rgb = p < .10 ? Inks[13]/255. : rgb*(p<.33 ? 1.0 : .67);
+                    rgb = p < .10 ? Inks[13]/255. : rgb*(p<.36 ? 1.0 : .85);
                 }
                 else if (slot==19u)
                 {
