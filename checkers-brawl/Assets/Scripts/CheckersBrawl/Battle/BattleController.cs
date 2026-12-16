@@ -496,7 +496,8 @@ namespace CheckersBrawl.Battle
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
-                if (crew != null && crew.Alive && crew.IsMoving())
+                // 竖直跳跃的最高点可能恰好零速，落地前仍需锁住本次行动。
+                if (crew != null && crew.Alive && (!crew.IsGrounded || crew.IsMoving()))
                     return true;
             }
 

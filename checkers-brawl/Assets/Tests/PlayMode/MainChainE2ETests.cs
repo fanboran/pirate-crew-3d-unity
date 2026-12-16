@@ -254,6 +254,54 @@ namespace CheckersBrawl.Tests
             }
         }
 
+        static IEnumerator VerifySpringBoots(BattleController battle, CrewBase actor, CrewBase teammate)
+        {
+            var interaction = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+            Assert.NotNull(interaction);
+            var previousMode = AimSettings.Mode;
+            try
+            {
+                AimSettings.SetCached(AimMode.Point);
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "开局未停稳");
+                Assert.IsTrue(interaction.SelectUnit(actor));
+                for (int jump = 0; jump < 2; jump++)
+                {
+                    Assert.IsTrue(BattleApi.Selection.Unit.CanThrow);
+                    BattleApi.SelectThrowSelf();
+                    Assert.IsTrue(BattleApi.Selection.IsOperationActive);
+                    // 低于脚底的竖直目标触发最小起跳速度，第五个物理步恰好到达最高点。
+                    var target = actor.transform.position + Vector3.down;
+                    interaction.ReviewPointAimWorldTarget = target;
+                    yield return WaitForTrue(() => interaction.AimTarget == target, "跳跃落点未更新");
+                    BattleApi.ConfirmOperation();
+                    Assert.IsTrue(actor.IsJumping);
+                    Assert.AreEqual(JumpRules.MinDownwardJumpUpVelocity, actor.CurrentVelocity.y, 0.001f);
+                    BattleApi.SelectThrowSelf();
+                    Assert.IsFalse(BattleApi.Selection.IsOperationActive);
+                    int steps = Mathf.RoundToInt(actor.CurrentVelocity.y /
+                        (-StandardThrowRules.LaunchGravityY * Time.fixedDeltaTime));
+                    for (int i = 0; i < steps; i++) yield return new WaitForFixedUpdate();
+                    Assert.IsFalse(actor.IsGrounded);
+                    Assert.AreEqual(0f, actor.CurrentVelocity.y, 0.01f);
+                    Assert.IsTrue(battle.IsAnythingActive(), "最高点不能提前结束行动");
+                    yield return WaitForTrue(() => BattleApi.Selection.IsSelectedIdle, "落地后未恢复操作");
+                    Assert.IsTrue(actor.IsGrounded);
+                    Assert.IsFalse(actor.IsJumping);
+                    Assert.AreEqual(actor.CrewId, BattleApi.Selection.Unit.CrewId);
+                    Assert.IsFalse(interaction.SelectUnit(teammate), "起跳后本回合应锁定行动者");
+                }
+                Assert.IsFalse(BattleApi.Selection.Unit.CanThrow);
+                BattleApi.SelectThrowSelf();
+                Assert.IsFalse(BattleApi.Selection.IsOperationActive);
+                Assert.IsTrue(actor.CurrentAction.CanShoot);
+            }
+            finally
+            {
+                if (interaction != null) interaction.ReviewPointAimWorldTarget = null;
+                AimSettings.SetCached(previousMode);
+            }
+        }
+
         [UnityTest]
         public IEnumerator RunBattle_ReturnToSelectionAndCarryFirstAidIntoSecondBattle()
         {
@@ -329,16 +377,7 @@ namespace CheckersBrawl.Tests
                 var equipped = battle.GetTeam(0).Characters[0];
                 Assert.AreEqual(protectedCrew.MaxHealth + 40, equipped.MaxHealth);
                 Assert.AreEqual(equipped.MaxHealth, equipped.Health);
-                Vector3 launch = new Vector3(1f, 5f, 0f);
-                equipped.ApplyLaunchVelocity(launch);
-                equipped.MarkThrowSelf();
-                Assert.AreEqual(launch, equipped.CurrentVelocity);
-                Assert.IsTrue(equipped.CurrentAction.CanThrow);
-                equipped.MarkThrowSelf();
-                Assert.IsFalse(equipped.CurrentAction.CanThrow);
-                yield return new WaitForFixedUpdate();
-                Assert.Less(equipped.CurrentVelocity.y, launch.y);
-                Assert.Greater(equipped.CurrentVelocity.y, 0f);
+                yield return VerifySpringBoots(battle, equipped, protectedCrew);
                 var beforeHit = equipped.CurrentVelocity;
                 var impulse = Vector3.right * 2f;
                 equipped.ApplyImpulseDelta(impulse);
@@ -347,7 +386,6 @@ namespace CheckersBrawl.Tests
                 var beforeNormalHit = unarmored.CurrentVelocity;
                 unarmored.ApplyImpulseDelta(impulse);
                 Assert.AreEqual(beforeNormalHit + impulse, unarmored.CurrentVelocity);
-                equipped.ResetForTurnStart();
                 protectedCrew.SubtractHealth(protectedCrew.Health);
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第二场未结算");
