@@ -66,6 +66,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Pixelart/PixelartMechAnim.unity
     guid: 14fda805cc8c3214aaed4942f376f13a
   - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartSunfall.unity
+    guid: d7a131ab6a6191447b779c291ec79277
+  - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartSwitchyard.unity
     guid: c85e26cc3796c0f40ac1b633d48283bd
   m_configObjects: {}
