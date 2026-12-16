@@ -22,7 +22,7 @@ namespace CheckersBrawl.UI
     /// 【信息架构】
     ///   · 世界图两翼是自适应棋列，血量与残影分段，点击分段定位对应单位。
     ///   · 图下回合及胜负目标；队色标记本回合行动方。
-    ///   · 左下为选中棋子的头像、血量、实际持有物、跳跃/结束图标，操作时换为读数面板。
+    ///   · 左下为选中棋子的血量、实际持有物、跳跃/结束图标，操作时换为读数面板。
     ///   · 右下是居中/缩放与操作提示；窄屏只留可交互按钮。
     ///   · 底部无文字钮：暂停走 P，返回走 Esc → 退出确认（确认后 GoBack 回上一页）；
     ///     暂停面板内的返回钮走同一张确认弹窗（Esc 矩阵由交互控制器解析，经本类公开口开合面板）。
@@ -225,6 +225,7 @@ namespace CheckersBrawl.UI
 
             WireWeaponButtons();
             WireCommandButtons();
+            InstallPauseSettings();
         }
 
         void OnDestroy()
@@ -301,8 +302,9 @@ namespace CheckersBrawl.UI
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();
-            ShowCargoCue(BattleApi.GullCargoInFlight && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen,
-                BattleApi.MayDropGullCargo, BattleApi.GullCargoRemaining);
+            bool parasol = BattleApi.ParasolFanAvailable;
+            ShowCargoCue((parasol || BattleApi.GullCargoInFlight) && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen,
+                parasol ? BattleApi.IsFanningParasol : BattleApi.MayDropGullCargo, BattleApi.GullCargoRemaining, parasol);
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
@@ -313,7 +315,8 @@ namespace CheckersBrawl.UI
         TMPro.TMP_Text _cargoCueText;
         int _lastCargoRemaining = -1;
         bool _lastCargoReady;
-        void ShowCargoCue(bool show, bool ready, int remaining)
+        bool _lastShowCanopy;
+        void ShowCargoCue(bool show, bool ready, int remaining, bool parasol)
         {
             if (_cargoCue == null)
             {
@@ -326,11 +329,13 @@ namespace CheckersBrawl.UI
                 UiKit.Stretch(_cargoCueText.rectTransform);
             }
             if (_cargoCue.gameObject.activeSelf != show) _cargoCue.gameObject.SetActive(show);
-            if (show && (remaining != _lastCargoRemaining || ready != _lastCargoReady))
+            if (show && (remaining != _lastCargoRemaining || ready != _lastCargoReady || parasol != _lastShowCanopy))
             {
                 _lastCargoRemaining = remaining;
                 _lastCargoReady = ready;
-                _cargoCueText.text = remaining == 0 ? "果囊已投完" :
+                _lastShowCanopy = parasol;
+                _cargoCueText.text = parasol ? (ready ? "正在扇风 · 松开停吹" : "按住吹风 · 轻点收伞") :
+                    remaining == 0 ? "果囊已投完" :
                     ready ? $"点场地投下 · 余 {remaining}" : $"等待落点 · 余 {remaining}";
             }
         }
@@ -509,7 +514,8 @@ namespace CheckersBrawl.UI
         /// <summary>解除暂停（按钮 / Esc 矩阵 C2 / P 键经 BattleUiBridge 共用）。</summary>
         public void ClosePause()
         {
-            if (!BattleApi.IsPaused)
+            // Esc 在设置栈优先出栈；P 或外部恢复命令不能穿过一层或两层模态。
+            if (!BattleApi.IsPaused || (_pausedSettings != null && _pausedSettings.HasOverlay))
                 return;
 
             BattleApi.Resume();
@@ -962,6 +968,9 @@ namespace CheckersBrawl.UI
         void RefreshOperationHeader()
         {
             string opTitle = string.IsNullOrEmpty(_operationLabel) ? UiStrings.BattleOperationTitle : _operationLabel;
+            var aim = BattleApi.Aim;
+            if (!aim.IsPlacement && !aim.IsField && BattleApi.SelectedDie == null)
+                opTitle += AimModeRules.IsPoint(BattleApi.BattleAimMode) ? "  Q 切俯仰" : "  Q 切落点";
             if (operationHeaderText != null)
                 UiTextUtil.SetText(operationHeaderText, opTitle);
         }

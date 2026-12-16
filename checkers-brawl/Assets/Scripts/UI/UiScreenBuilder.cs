@@ -253,6 +253,19 @@ namespace CheckersBrawl.UI
             RuntimeUiBuilder.SetAnchored(refs.StatusText.rectTransform,
                 new Vector2(0f, 0f), new Vector2(167f, 12f), new Vector2(12f, 12f + 13f));
 
+            BuildSettingsWindows(canvas, refs);
+            // 退出确认框（默认隐藏；theme window 直切件底板）。
+            ConfirmDialogResult quitConfirm = BuildConfirmDialog(canvas, UiStrings.MainQuitConfirm);
+            refs.QuitConfirmPanel = quitConfirm.Root;
+            refs.QuitConfirmOkButton = quitConfirm.OkButton;
+            refs.QuitConfirmCancelButton = quitConfirm.CancelButton;
+            refs.QuitConfirmCloseButton = quitConfirm.CloseButton;
+
+            return refs;
+        }
+
+        internal static void BuildSettingsWindows(Transform canvas, MainMenuRefs refs)
+        {
             // 设置界面（真接线：音量滑条 ×4 / 画质档 / 窗口模式 / 像素比例 / 分辨率 / 瞄准方式；默认隐藏）。
             SettingsPanelResult settings = BuildSettingsPanel(canvas);
             refs.SettingsPanel = settings.Root;
@@ -275,13 +288,6 @@ namespace CheckersBrawl.UI
             refs.PixelScale4Button = settings.PixelScale4Button;
             refs.SettingsCard = settings.SettingsCard;
 
-            // 退出确认框（默认隐藏；theme window 直切件底板）。
-            ConfirmDialogResult quitConfirm = BuildConfirmDialog(canvas, UiStrings.MainQuitConfirm);
-            refs.QuitConfirmPanel = quitConfirm.Root;
-            refs.QuitConfirmOkButton = quitConfirm.OkButton;
-            refs.QuitConfirmCancelButton = quitConfirm.CancelButton;
-            refs.QuitConfirmCloseButton = quitConfirm.CloseButton;
-
             // 分辨率切换确认（默认隐藏；倒计时条 + ▶/■ 图标钮，不写字）。
             ResolutionConfirmResult resolutionConfirm = BuildResolutionConfirm(canvas);
             refs.ResolutionConfirmPanel = resolutionConfirm.Root;
@@ -303,8 +309,6 @@ namespace CheckersBrawl.UI
             refs.PixelScaleKeepButton = pixelScaleConfirm.KeepButton;
             refs.PixelScaleRevertButton = pixelScaleConfirm.RevertButton;
             refs.PixelScaleCountdownFill = pixelScaleConfirm.CountdownFill;
-
-            return refs;
         }
 
         /// <summary>按按钮数定主菜单窗高（<see cref="ScreenStackRules.MainMenuWindowHeight"/>），

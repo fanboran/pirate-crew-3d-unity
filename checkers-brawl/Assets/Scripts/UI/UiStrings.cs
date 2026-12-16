@@ -384,7 +384,7 @@ namespace CheckersBrawl.UI
         public const string SettingsOptionAimPoint = "落点";
 
         /// <summary>设置项：拖拽三参数式（方向/仰角/力度）。</summary>
-        public const string SettingsOptionAimDrag = "拖拽";
+        public const string SettingsOptionAimDrag = "俯仰角";
 
         /// <summary>设置动作：恢复默认。</summary>
         public const string SettingsRestore = "恢复默认";

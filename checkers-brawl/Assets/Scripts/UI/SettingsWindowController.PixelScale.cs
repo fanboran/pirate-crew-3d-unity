@@ -6,17 +6,17 @@ using UnityEngine.UI;
 
 namespace CheckersBrawl.UI
 {
-    // MainMenuController 的像素比例段：设置页「像素比例」三档选项块的接线，
-    // 以及切 3× / 4× 的三道保护——改前可读性警告、应用后倒计时还原、设置卡比画布高时上顶
+    // 主菜单和战斗共用的像素比例段：设置页「像素比例」三档选项块的接线，
+    // 以及切 3× / 4× 的三道保护——改前可读性警告、应用后倒计时还原、折叠时滚动列表
     // （底部「返回」始终够得着）。
     //
     // 【流程】
     //   · 点 2×：立即生效并落盘；
     //   · 点 3× / 4×：先弹可读性警告（确定 / 取消 / × / Esc），确认才应用并落盘；
     //   · 3× / 4× 应用后弹倒计时卡（与分辨率切换确认同款）：15 秒内不按 ▶ 保留，或按了 ■ / Esc，
-    //     就还原到切换前的档并落盘。高倍档会把设置卡裁出画布，这张卡永远居中可见，
+    //     就还原到切换前的档并落盘。确认卡永远居中可见，
     //     是玩家找回设置的保险。
-    public sealed partial class MainMenuController
+    public partial class SettingsWindowController
     {
         [Header("像素比例（真接线；3×/4× 先警告、应用后倒计时还原）")]
         [SerializeField] Button pixelScale2Button;
@@ -33,8 +33,6 @@ namespace CheckersBrawl.UI
         [SerializeField] Button pixelScaleRevertButton;
         [SerializeField] Image pixelScaleCountdownFill;
 
-        /// <summary>上次写进设置卡的纵向偏移（NaN = 尚未写过）。</summary>
-        float _settingsCardOffsetY = float.NaN;
 
         /// <summary>警告框里等待确认的目标档。</summary>
         int _pixelScalePending;
@@ -242,30 +240,5 @@ namespace CheckersBrawl.UI
             SetChipSelected(pixelScale4Button, scale == 4);
         }
 
-        /// <summary>
-        /// 设置卡按 <see cref="SettingsCardRules"/> 落位：比画布高时（3× / 4× 档，或窗口很小）整体上顶，
-        /// 底部的「恢复默认 / 返回」始终够得着。每帧比对、变了才写；面板关着时照常算，
-        /// 打开的第一帧就已经落位。
-        /// </summary>
-        void LateUpdate()
-        {
-            RectTransform card = settingsCard;
-            RectTransform viewport = settingsPanel != null ? settingsPanel.transform as RectTransform : null;
-            if (card == null || viewport == null)
-                return;
-
-            float viewportHeight = viewport.rect.height;
-            if (viewportHeight <= 1f)
-                return;   // 画布尺寸还没就绪：不动，下一帧再算
-
-            float offsetY = SettingsCardRules.VerticalOffset(card.rect.height, viewportHeight);
-            if (Mathf.Approximately(offsetY, _settingsCardOffsetY))
-                return;
-
-            _settingsCardOffsetY = offsetY;
-            Vector2 position = card.anchoredPosition;
-            position.y = offsetY;
-            card.anchoredPosition = position;
-        }
     }
 }

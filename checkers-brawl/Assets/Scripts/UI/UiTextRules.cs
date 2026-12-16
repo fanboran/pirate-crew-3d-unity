@@ -70,7 +70,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Mine:
                     return "站稳后守住一小片地面，同层棋子经过会被光波推开。";
                 case WeaponId.ParachuteBomb:
-                    return "下降张伞，随风缓落。点击场地能提前收伞。";
+                    return "下降张伞。在伞侧按住左键将它吹向另一边，松开停吹，轻点收伞。";
                 case WeaponId.RumBottle:
                     return "直击扣血，碰到干地铺两道色线。每回合只伤一次，跳过可躲。";
                 case WeaponId.PiecesOfEight:

@@ -49,7 +49,7 @@ namespace CheckersBrawl.UI
                     guide.alignment = TextAlignmentOptions.Center;
                     guide.color = PixelSkin.PaperWhite;
                     guide.lineSpacing = 4;
-                    guide.text = "左键选棋   /   右键旋转\nWASD 移动   /   滚轮缩放";
+                    guide.text = "右键旋转   ·   滚轮缩放\nQ 切瞄准   ·   P 暂停设置";
                 }
             }
 

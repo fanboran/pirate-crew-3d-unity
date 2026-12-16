@@ -53,12 +53,24 @@ namespace CheckersBrawl.Battle
                 || (_state == InteractionState.OperationActive && _opModule != OperationModuleKind.StandardThrow))
                 return false;
             _battleAimOverride = AimModeRules.Toggle(ActiveAimMode);
+            InvalidateAimPreview();
+            return true;
+        }
+
+        internal void UseConfiguredAim()
+        {
+            _battleAimOverride = null;
+            if (_opModule == OperationModuleKind.StandardThrow)
+                InvalidateAimPreview();
+        }
+
+        void InvalidateAimPreview()
+        {
             _pointAnchor = default;
             _hasAim = false;
             _aimClamped = false;
             _aimObstructed = false;
             if (trajectory != null) trajectory.Hide();
-            return true;
         }
 
         InteractionState _state = InteractionState.FreeCamera;

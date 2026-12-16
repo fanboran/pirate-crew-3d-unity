@@ -150,6 +150,11 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>战斗当前的实际瞄准方式；不等于设置里下一局的默认值。</summary>
+        public static void UseConfiguredAim()
+        {
+            if (Exists(_interaction)) _interaction.UseConfiguredAim();
+        }
+
         public static AimMode BattleAimMode => Exists(_interaction) ? _interaction.ActiveAimMode : AimSettings.Mode;
 
         /// <summary>对局内切换，与 Q 相同，不消耗动作和物件。</summary>
