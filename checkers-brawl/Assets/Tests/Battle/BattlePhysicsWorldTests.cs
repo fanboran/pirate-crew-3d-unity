@@ -205,14 +205,17 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(v.y, Is.EqualTo(-.25f).Within(Eps), "碰侧壁不应靠连续反弹抵消重力");
         }
 
-        [TestCase(.5333333f, 0f)]
-        [TestCase(-4f, 4.16f)]
-        public void CrewTopSettlesSubstepChatterButAllowsRealBounces(float before, float expected)
+        [TestCase(.5333333f, .013f, 0f)]
+        [TestCase(-4f, .1f, 4.16f)]
+        [TestCase(-4f, .013f, 3.640048f)]
+        public void CrewTopSettlesSubstepChatterButAllowsRealBounces(float before, float gap, float expected)
         {
             var world = OnFlatGround();
             world.AddObstacle(new PhysicsObstacle(7, new Vector3(3f, .5f, 3f),
                 new Vector3(5f, 2.5f, 5f), isCrew: true));
-            var p = new Vector3(4f, 2.763f, 4f);
+            // 同一入速，离棋顶 10cm 仍按 .8 原样弹起；1.3cm 早接触再照搬原速度则会净增能。
+            // 按实测位移和速度复核一次能量，不只对照速度常数。
+            var p = new Vector3(4f, 2.75f + gap, 4f);
             var v = Vector3.up * before;
             var stats = WeaponCatalog.Get(WeaponId.Banana);
             Assert.IsTrue(DropStep(world, ref p, ref v, Vector3.one * .25f, stats, out var hit));
@@ -220,6 +223,14 @@ namespace CheckersBrawl.Battle.Tests
             Assert.AreEqual(7, hit.ObstacleId);
             Assert.AreEqual(Vector3.up, hit.Normal);
             Assert.That(v.y, Is.EqualTo(expected).Within(Eps));
+            if (expected > 0f)
+            {
+                const float halfStep = .6f; // 30m/s²，25 Hz
+                float entry = (before - halfStep) * (before - halfStep) + 60f * gap;
+                float exit = (v.y - halfStep) * (v.y - halfStep) + 60f * (p.y - 2.75f);
+                Assert.LessOrEqual(exit, .8f * entry + .0001f, "有损撞击不能让下一次落地反而更有能量");
+                Assert.Greater(v.y, 2f * halfStep, "真实弹跳须能继续上升");
+            }
             WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
             Assert.AreEqual(expected == 0f, ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
                 new TriggerContext(true, false, false, vx, vy)));
