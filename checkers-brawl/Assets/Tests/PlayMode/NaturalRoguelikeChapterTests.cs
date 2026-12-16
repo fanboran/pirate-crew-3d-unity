@@ -36,7 +36,7 @@ namespace CheckersBrawl.Tests
         float _previousScale;
         UnityEngine.Random.State _previousRandom;
         int _seed, _bossDoor;
-        bool _crownPolicy, _tacticalPolicy, _requireClear, _fullRun;
+        bool _crownPolicy, _tacticalPolicy, _requireClear, _fullRun, _armorBoots;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -54,6 +54,8 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(string.IsNullOrEmpty(policy) || policy == "baseline" || policy == "crown" || policy == "tactical",
                 PolicyOverride + " 只接受 baseline、crown 或 tactical");
             _tacticalPolicy = policy == "tactical";
+            _armorBoots = _fullRun && _tacticalPolicy &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ARMOR_BOOTS") == "1";
             _crownPolicy = _tacticalPolicy || policy == "crown" || (_fullRun && string.IsNullOrEmpty(policy));
             string bossDoor = Environment.GetEnvironmentVariable(BossDoorOverride);
             Assert.IsTrue(string.IsNullOrEmpty(bossDoor) || bossDoor == "1" || bossDoor == "2",
@@ -248,13 +250,14 @@ namespace CheckersBrawl.Tests
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
             var tactical = _tacticalPolicy
-                ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport)
+                ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots)
                 : null;
             if (shotFirst) trace.Log("战术对照：实攻优先，落地后按同棋当前视图重选");
             if (rearSupport && tactical != null)
                 trace.Log("护冠对照：查看身后的可见宽面，只测试玩家可尝试的判断，不保证接住真实击退");
             bool checkedLoadout = false;
             int refocusTurn = -1;
+            int reportedBootsTurn = -1;
             int scoutTurn = -1;
             bool scoutEnabled = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_SCOUT") != "1";
             CameraMouseAdapter cameraMouse = null;
@@ -310,6 +313,11 @@ namespace CheckersBrawl.Tests
                     bool canAct = tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd);
                     var team = battle.CurrentTeam;
                     int turnNumber = team.TotalTurnsTaken;
+                    if (_armorBoots && reportedBootsTurn != turnNumber && tactical?.GuardFollowupDeclined == true)
+                    {
+                        reportedBootsTurn = turnNumber;
+                        trace.Log("甲靴护冠已落稳，仍可二跳；原视图没有显著更安全的合法落脚，改找同棋出手");
+                    }
                     if (tactical != null && scoutEnabled && scoutTurn != turnNumber &&
                         (team.SelectedCharacter == null || TurnRules.CanSwitchSelection(team.SelectedCharacter.CurrentAction) ||
                          (shotFirst && team.SelectedCharacter.CurrentAction.CanShoot)) &&
@@ -487,10 +495,20 @@ namespace CheckersBrawl.Tests
                     }
                     trace.Log("红选 " + cmd + " 预览=" + aim.Kind + "@" + aim.Point.ToString("F6"));
                     int before = trace.PlayerCommands;
+                    bool secondGuardJump = _armorBoots && cmd.Jump && cmd.GuardOpening && cmd.Crew.Thrown;
+                    if (secondGuardJump)
+                        Assert.IsTrue(cmd.Crew == trace.ProtectedRed && cmd.Crew == input.SelectedCharacter &&
+                            cmd.Crew.CurrentAction.CanThrow && cmd.Crew.IsGrounded, "二跳只由落稳且仍有跳跃权的同一红冠确认");
                     BattleApi.ConfirmOperation();
                     input.ReviewPointAimWorldTarget = null;
                     input.ReviewPointAimScreenPosition = null;
                     Assert.AreEqual(before + 1, trace.PlayerCommands, trace.Report("确认未发出真实行动"));
+                    if (secondGuardJump)
+                    {
+                        Assert.IsFalse(cmd.Crew.CurrentAction.CanThrow, "两跳后不再有第三跳");
+                        Assert.IsTrue(cmd.Crew.CurrentAction.CanShoot, "二跳后仍由同棋保有一次出手");
+                        trace.Log($"甲靴二跳已真实确认：棋子={cmd.Crew.CrewId}，仍可同棋出手");
+                    }
                     tactical?.Accepted();
                     if (cmd.Die.HasValue)
                     {
@@ -534,9 +552,13 @@ namespace CheckersBrawl.Tests
             }
         }
 
-        static IEnumerator ClaimVisibleLoot(RoguelikeRunState run, bool preferDice = false, bool tactical = false)
+        static IEnumerator ClaimVisibleLoot(RoguelikeRunState run, bool preferDice = false, bool tactical = false,
+            bool armorBoots = false)
         {
             yield return null;
+            var guard = run.Pieces.FirstOrDefault();
+            bool pairBoots = armorBoots && guard != null && guard.HasAttachment(AttachmentId.ArmorShell) &&
+                CanEquip(guard, AttachmentId.SpringBoots) && FindRow("LootSpringBoots") != null;
             if (RoguelikeRunApi.HasDiceUpgradeLoot)
             {
                 var choice = run.Weapons
@@ -550,7 +572,7 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(choice.Bag.HasBranch(choice.Branch), "没有给所选骰组装配进化");
                 Debug.Log("[RogueNatural] 选择真实进化 " + choice.Row);
             }
-            else if (FindRow("LootGamblerDice") != null && (!tactical || FindRow("LootArmorShell") == null
+            else if (!pairBoots && FindRow("LootGamblerDice") != null && (!tactical || FindRow("LootArmorShell") == null
                 || !run.Pieces.Any(p => CanEquip(p, AttachmentId.ArmorShell))) &&
                 (run.Weapons.Count == 0 ||
                 (preferDice && !run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.GamblerDice))))
@@ -568,10 +590,10 @@ namespace CheckersBrawl.Tests
                 var available = candidates.Where(a => FindRow("Loot" + a) != null && run.Pieces.Any(p => CanEquip(p, a)))
                     .ToArray();
                 Assert.IsNotEmpty(available, "没有可装配的真实战利品");
-                var pick = available[0];
+                var pick = pairBoots ? AttachmentId.SpringBoots : available[0];
                 int index = pick == AttachmentId.SpringBoots && run.PieceCount > 1 ? 1 : 0;
                 var preferred = run.Pieces[index];
-                var piece = tactical && pick == AttachmentId.ArmorShell
+                var piece = pairBoots ? guard : tactical && pick == AttachmentId.ArmorShell
                     ? run.Pieces.Where(p => CanEquip(p, pick)).OrderBy(p => p.Attachments.Contains(pick)).First()
                     : CanEquip(preferred, pick) ? preferred : run.Pieces.First(p => CanEquip(p, pick));
                 var expected = piece.Attachments.ToList();
@@ -595,7 +617,8 @@ namespace CheckersBrawl.Tests
                 }
                 expected.Add(pick);
                 CollectionAssert.AreEquivalent(expected, piece.Attachments, "奖励没有装配到点选的棋子 " + piece.Id);
-                Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + piece.Id);
+                Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + piece.Id +
+                    (pairBoots ? "（给已有铁甲的排首棋，保留真实二跳）" : ""));
             }
             yield return Wait(() => !run.HasPendingLoot, "真实奖励点击没有兑现，无法进入下一门");
         }

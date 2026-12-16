@@ -104,7 +104,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(nextChapter, run.RouteTargetChapter);
                 Assert.AreEqual(nextFloor, run.RouteTargetLevel);
                 yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
-                    tactical: _tacticalPolicy);
+                    tactical: _tacticalPolicy, armorBoots: _armorBoots);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
                 yield return ChooseVisibleNextDoor(run);
                 Assert.AreEqual(nextChapter, run.CurrentChapter);

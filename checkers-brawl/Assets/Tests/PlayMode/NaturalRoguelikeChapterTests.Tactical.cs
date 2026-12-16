@@ -35,7 +35,7 @@ namespace CheckersBrawl.Tests
             readonly List<ExplosionTarget> _blastTargets = new List<ExplosionTarget>(16);
             readonly HashSet<int> _crowned;
             readonly CrewBase _guard;
-            readonly bool _guardOpening, _shotFirst, _rearSupport;
+            readonly bool _guardOpening, _shotFirst, _rearSupport, _armorBoots;
             BattlePhysicsWorld _world;
             Camera _camera;
             readonly HashSet<(int Crew, WeaponId Weapon, bool Jump)> _triedOperations =
@@ -47,6 +47,7 @@ namespace CheckersBrawl.Tests
             bool _surveying;
             public float VisibleAttackScore { get; private set; }
             public float ChosenScore { get; private set; }
+            public bool GuardFollowupDeclined { get; private set; }
             public bool TakeCameraRecovery() => _cameraAttempts++ < 2;
             public int TriedOperations => _triedOperations.Count;
 
@@ -56,19 +57,21 @@ namespace CheckersBrawl.Tests
                 !_triedOperations.Contains((unit.CrewId, weapon, jump));
 
             public TacticalPlayerPolicy(CrewBase[] crowns, CrewBase guard, bool guardOpening = false,
-                bool shotFirst = false, bool rearSupport = false)
+                bool shotFirst = false, bool rearSupport = false, bool armorBoots = false)
             {
                 _crowned = new HashSet<int>(crowns.Where(c => c != null).Select(c => c.CrewId));
                 _guard = guard;
                 _guardOpening = guardOpening;
                 _shotFirst = shotFirst;
                 _rearSupport = rearSupport;
+                _armorBoots = armorBoots;
             }
 
             public bool TryChoose(BattleController battle, out Command chosen, Command? opened = null, bool survey = false)
             {
                 chosen = default;
                 VisibleAttackScore = ChosenScore = 0f;
+                GuardFollowupDeclined = false;
                 _surveying = survey || _shotFirst;
                 _world = battle.PhysicsWorld;
                 _camera = Camera.main;
@@ -104,6 +107,18 @@ namespace CheckersBrawl.Tests
                     _guard.CoinThrowsRemaining == 0 && CanTry(_guard, default, jump: true) &&
                     (!opened.HasValue || opened.Value.GuardOpening) && TryGuardOpening(out chosen))
                     return true;
+                if (_armorBoots && !survey && locked && acting == _guard && _guard != null && _guard.Alive &&
+                    _guard.IsGrounded && _guard.Thrown && _guard.CurrentAction.CanThrow && _guard.CurrentAction.CanShoot &&
+                    _guard.CoinThrowsRemaining == 0 && CanTry(_guard, default, jump: true) &&
+                    (!opened.HasValue || opened.Value.GuardOpening))
+                {
+                    var items = RoguelikeRunApi.Run.GetAttachmentsAtSlot(RedSlot(_guard));
+                    if (items.Contains(AttachmentId.ArmorShell) && items.Contains(AttachmentId.SpringBoots))
+                    {
+                        if (TryGuardOpening(out chosen, followup: true)) return true;
+                        GuardFollowupDeclined = true;
+                    }
+                }
                 if (opened.HasValue && opened.Value.GuardOpening)
                     return false; // Don't replace a disqualified safety move with a generic jump under the open panel.
 
@@ -447,16 +462,19 @@ namespace CheckersBrawl.Tests
                     CrewPhysicsRules.HasGroundSupport(_world, hit.Point, unit.WorldHalfExtents, unit.CrewId);
             }
 
-            bool TryGuardOpening(out Command chosen)
+            bool TryGuardOpening(out Command chosen, bool followup = false)
             {
                 chosen = default;
-                if (!_guard.Inventory.Contains(WeaponId.Cannonball)) return false;
+                bool hasCannon = _guard.Inventory.Contains(WeaponId.Cannonball);
+                if (!followup && !hasCannon) return false;
                 var seen = _foes.Where(f => VisibleEnemy(_guard, f)).ToArray();
                 if (seen.Length == 0) return false;
                 Vector3 here = _guard.PhysicsCenter, half = _guard.WorldHalfExtents;
                 float before = Exposure(here, half, seen);
                 int originalWidth = SameLevelClearance(here, half);
-                if (before < .33f) return false;
+                if (!followup && before < .33f) return false;
+                // Start from the actual second-action position, never a simulated first jump.
+                var originalRear = followup && _rearSupport ? VisibleRearSupport(here, half, seen) : default;
 
                 var safe = new List<(Vector3 Point, Vector3 Landing, int Width, float Risk, float Rank)>(24);
                 foreach (var direction in Compass)
@@ -468,15 +486,18 @@ namespace CheckersBrawl.Tests
                             !TryVisibleJump(_guard, floor, out var aim, out var hit)) continue;
                         int width = SameLevelClearance(hit.Point, half);
                         float risk = Exposure(hit.Point, half, seen);
-                        if (width < 6 || width < originalWidth || risk > .46f ||
-                            before - risk < (width > originalWidth ? .16f : .24f) ||
-                            seen.Min(f => Flat(f.PhysicsCenter - hit.Point).magnitude) < 5.75f)
+                        if (width < 6 || seen.Min(f => Flat(f.PhysicsCenter - hit.Point).magnitude) < 5.75f)
+                            continue;
+                        if (followup ? risk > Mathf.Min(.36f, before + .025f) :
+                            width < originalWidth || risk > .46f || before - risk < (width > originalWidth ? .16f : .24f))
                             continue;
                         safe.Add((aim.Point, hit.Point, width, risk, (before - risk) * 9f + width - radius * .05f));
                     }
                 // Existing landings only. No new jump search or additional trial throws.
                 var finalists = safe.OrderByDescending(c => c.Rank).Take(_rearSupport ? 4 : 2)
                     .Select(c => (Move: c, Back: _rearSupport ? VisibleRearSupport(c.Landing, half, seen) : default))
+                    .Where(c => !followup || c.Back.Rank > originalRear.Rank ||
+                        (c.Back.Rank == originalRear.Rank && c.Move.Width >= originalWidth && before - c.Move.Risk >= .15f))
                     .OrderByDescending(c => c.Back.Rank).Take(2).ToArray();
                 if (finalists.Length == 0) return false;
 
@@ -486,17 +507,17 @@ namespace CheckersBrawl.Tests
                     string rear = !_rearSupport ? "" : back.Rank == 0 ? "，后侧连续承接未确认" :
                         $"，可见来向后的连续宽面样本 {back.Weak}/{back.Strong}（不是安全保证）";
                     return new Command(_guard, candidate.Point, default, jump: true, guardOpening: true,
-                        tactic: $"首轮护冠：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}" +
+                        tactic: $"{(followup ? "甲靴二跳护冠" : "首轮护冠")}：同层支撑 {originalWidth}/8→{candidate.Width}/8，击退暴露 {before:F2}→{candidate.Risk:F2}" +
                             rear + (shotWindow ? "，有同棋可用炮窗" : "，先护冠，落稳再找角度"));
                 }
 
                 for (int i = 0; i < finalists.Length && finalists[i].Back.Rank == finalists[0].Back.Rank; i++)
                 {
-                    if (!HasVisibleCannonWindow(_guard, finalists[i].Move.Landing, seen)) continue;
+                    if (!hasCannon || !HasVisibleCannonWindow(_guard, finalists[i].Move.Landing, seen)) continue;
                     chosen = PickOpening(i, true);
                     return true;
                 }
-                if (finalists[0].Back.Rank == 0) return false;
+                if (!followup && finalists[0].Back.Rank == 0) return false;
                 chosen = PickOpening(0, false);
                 return true;
             }
