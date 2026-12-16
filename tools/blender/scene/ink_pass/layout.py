@@ -266,14 +266,27 @@ bank(
     [(21.7, -11.5), (23.6, -14), (27, -13.6), (30.6, -10), (31.8, -6), (28.8, -4), (25.5, -6.6), (22, -6.9)],
 )
 
-SPAWNS = ("Abbot", "CliffGate", "Scroll", "Scriptorium", "Mill", "Brush", "Landing", "Steps")
+# 棋子席位与地貌 step 分开；后者仍是造景与跨峡路径的基准，不挪山、桥与水碓。
+# 同序红/蓝是桥头、高脊、中腹宽面、低栈。对侧来向应至少留一侧连续退地，
+# 不是把棋子都塞向不可交战的后场。
+SPAWNS = (
+    ("Abbot", (-22.5, 5.0)),
+    ("CliffGate", (-7.0, 5.0)),
+    ("Scroll", (-11.5, 15.0)),
+    ("Scriptorium", (7.0, 14.5)),
+    ("Peninsula", (2.5, -2.0)),
+    ("Brush", (2.5, 6.0)),
+    ("Turn", (0.0, -15.5)),
+    ("Steps", (14.5, -9.0)),
+)
 
 
 def export_level():
     by_name = {b.name: b for b in SHORES}
     units = []
-    for i, name in enumerate(SPAWNS):
-        x, z = position(*by_name[name].step)
+    for i, (name, seat) in enumerate(SPAWNS):
+        assert inside(seat, by_name[name].ring), (name, seat)
+        x, z = position(*seat)
         role = ("redCrew", "cabinBoy")[i % 2] + ("Captain" if i < 2 else "")
         units.append(
             dict(

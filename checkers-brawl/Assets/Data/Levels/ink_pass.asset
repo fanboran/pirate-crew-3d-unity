@@ -26,8 +26,8 @@ MonoBehaviour:
     units:
     - typeName: redCrewCaptain
       teamIndex: 0
-      x: 54.142
-      z: 18.787
+      x: 52.374
+      z: 20.555
       luck: 5
       initialWeapons:
       - id: 0
@@ -36,8 +36,8 @@ MonoBehaviour:
         count: 1
     - typeName: cabinBoyCaptain
       teamIndex: 1
-      x: 40.707
-      z: 30.808
+      x: 41.414
+      z: 31.515
       luck: 5
       initialWeapons:
       - id: 0
@@ -46,8 +46,8 @@ MonoBehaviour:
         count: 1
     - typeName: redCrew
       teamIndex: 0
-      x: 36.464
-      z: 20.908
+      x: 37.525
+      z: 21.262
       luck: 5
       initialWeapons:
       - id: 0
@@ -56,28 +56,8 @@ MonoBehaviour:
         count: 1
     - typeName: cabinBoy
       teamIndex: 1
-      x: 23.029
-      z: 34.343
-      luck: 5
-      initialWeapons:
-      - id: 0
-        count: 10
-      - id: 8
-        count: 1
-    - typeName: redCrew
-      teamIndex: 0
       x: 24.797
-      z: 55.91
-      luck: 5
-      initialWeapons:
-      - id: 0
-        count: 10
-      - id: 8
-        count: 1
-    - typeName: cabinBoy
-      teamIndex: 1
-      x: 32.222
-      z: 39.293
+      z: 34.697
       luck: 5
       initialWeapons:
       - id: 0
@@ -86,8 +66,8 @@ MonoBehaviour:
         count: 1
     - typeName: redCrew
       teamIndex: 0
-      x: 65.456
-      z: 35.757
+      x: 39.646
+      z: 43.182
       luck: 5
       initialWeapons:
       - id: 0
@@ -96,8 +76,28 @@ MonoBehaviour:
         count: 1
     - typeName: cabinBoy
       teamIndex: 1
-      x: 35.757
-      z: 58.385
+      x: 33.99
+      z: 37.525
+      luck: 5
+      initialWeapons:
+      - id: 0
+        count: 10
+      - id: 8
+        count: 1
+    - typeName: redCrew
+      teamIndex: 0
+      x: 50.96
+      z: 50.96
+      luck: 5
+      initialWeapons:
+      - id: 0
+        count: 10
+      - id: 8
+        count: 1
+    - typeName: cabinBoy
+      teamIndex: 1
+      x: 36.111
+      z: 56.617
       luck: 5
       initialWeapons:
       - id: 0
