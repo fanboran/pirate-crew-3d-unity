@@ -8,7 +8,7 @@ namespace CheckersBrawl.Battle
         // 同一轮选人就能在高空、低岸、搭台和接力之间取舍。小队不足四人时合并空席的职责。
         static readonly WeaponId[][] Sets =
         {
-            new[] { WeaponId.Anchor, WeaponId.Banana, WeaponId.Boulder },
+            new[] { WeaponId.Anchor, WeaponId.Banana, WeaponId.Boulder, WeaponId.Seagull },
             new[] { WeaponId.TidalWave, WeaponId.Dynamite, WeaponId.RumBottle },
             new[] { WeaponId.WoodenCrate, WeaponId.CherryBomb, WeaponId.Mine },
             new[] { WeaponId.GunpowderBarrel, WeaponId.ParachuteBomb, WeaponId.VoodooDoll }

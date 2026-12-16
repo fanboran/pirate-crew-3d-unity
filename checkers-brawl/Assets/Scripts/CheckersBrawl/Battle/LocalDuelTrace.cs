@@ -296,7 +296,25 @@ namespace CheckersBrawl.Battle
             yield return new WaitForSecondsRealtime(1.25f);
             bool passed = _hasResult && _blueActed && _redUsedItem;
             Debug.Log($"[LocalDuel] probe success={passed} result={_hasResult} humanAction={_redUsedItem} cpu={_blueActed}");
-            Application.Quit(passed ? 0 : 42);
+            if (!passed || SceneLoader.Instance == null)
+            {
+                Application.Quit(42);
+                yield break;
+            }
+            // 返回的发起者随战场卸载。使用跨场存续对象等候真实完成，不靠固定延时判成功。
+            SceneLoader.Instance.StartCoroutine(ProbeReturn(SceneLoader.Instance));
+        }
+
+        static IEnumerator ProbeReturn(SceneLoader loader)
+        {
+            EventBus.Publish(SceneEvents.GoBack);
+            float deadline = Time.realtimeSinceStartup + 14f;
+            while (loader.IsLoading && Time.realtimeSinceStartup < deadline) yield return null;
+            yield return null;
+            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            bool ok = scene == SceneNames.MainMenu && loader.StackDepth == 0 && !loader.IsLoading;
+            Debug.Log($"[LocalDuel] back={scene} history={loader.StackDepth} success={ok}");
+            Application.Quit(ok ? 0 : 43);
         }
     }
 }

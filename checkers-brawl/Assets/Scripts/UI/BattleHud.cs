@@ -283,10 +283,27 @@ namespace CheckersBrawl.UI
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();
+            ShowCargoCue(BattleApi.MayDropGullCargo && !BattleApi.IsPaused && !BattleUiBridge.ConfirmDialogOpen);
 
             // 操作读数只在操作中刷新（值变化才写文本）。
             if (BattleApi.Selection.IsOperationActive)
                 RefreshOperationReadout();
+        }
+
+        RectTransform _cargoCue;
+        void ShowCargoCue(bool show)
+        {
+            if (_cargoCue == null)
+            {
+                if (!show || _canvasRect == null) return;
+                _cargoCue = UiKit.CreatePanel("DropCue", _canvasRect, new Vector2(.5f, 0f), new Vector2(.5f, 0f),
+                    new Vector2(0, 7), new Vector2(118, 22));
+                _cargoCue.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+                var text = UiKit.CreateText("DropHint", _cargoCue, "点场地 · 投下果囊", UiSkin.Font.Body,
+                    TMPro.TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
+                UiKit.Stretch(text.rectTransform);
+            }
+            if (_cargoCue.gameObject.activeSelf != show) _cargoCue.gameObject.SetActive(show);
         }
 
         void ApplyCanvasTier()
@@ -968,7 +985,8 @@ namespace CheckersBrawl.UI
             UpdateOperationGauge(aim.IsPlacement ? aim.PiecesLeft / (aim.Weapon == WeaponId.WoodenCrate ? 3f : 2f)
                 : aim.Weapon == WeaponId.VoodooDoll ? (pick ? .5f : 1f) : valid ? 1f : 0f);
             UiTextUtil.SetText(powerReadoutText, aim.IsPlacement ? "余 " + aim.PiecesLeft :
-                pick ? "选敌棋" : aim.Weapon == WeaponId.TidalWave ? "选潮向" : "选落点");
+                pick ? "选敌棋" : aim.Weapon == WeaponId.Seagull ? "选航向" :
+                aim.Weapon == WeaponId.TidalWave ? "选潮向" : "选落点");
             UiTextUtil.SetColor(powerReadoutText, PixelSkin.PaperWhite);
             if (elevationReadoutText != null)
                 UiTextUtil.SetText(elevationReadoutText, aim.HasPlaced ? "Esc 收工" :

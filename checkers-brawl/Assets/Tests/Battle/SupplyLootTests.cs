@@ -37,7 +37,7 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(loot[(int)WeaponId.PiecesOfEight], Is.Positive);
             Assert.That(loot[(int)WeaponId.SweepingFlame], Is.Zero);
             foreach (var id in new[] { WeaponId.Anchor, WeaponId.TidalWave, WeaponId.WoodenCrate, WeaponId.GunpowderBarrel,
-                                        WeaponId.RumBottle, WeaponId.Mine, WeaponId.Boulder, WeaponId.VoodooDoll, WeaponId.CherryBomb, WeaponId.ParachuteBomb })
+                                        WeaponId.RumBottle, WeaponId.Mine, WeaponId.Boulder, WeaponId.VoodooDoll, WeaponId.CherryBomb, WeaponId.ParachuteBomb, WeaponId.Seagull })
                 Assert.Greater(loot[(int)id], 0, id.ToString());
         }
 

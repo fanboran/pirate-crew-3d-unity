@@ -43,7 +43,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.GunpowderBarrel: return "幻彩块";
                 case WeaponId.WoodenCrate: return "战术木箱";
                 case WeaponId.Anchor: return "落锚";
-                case WeaponId.Seagull: return "海鸥";            // 【AI 提案】名
+                case WeaponId.Seagull: return "投递鸥";
                 case WeaponId.TidalWave: return "潮涌";      // 【AI 提案】名
                 case WeaponId.VoodooDoll: return "影偶";
                 case WeaponId.Cannon: return "加农炮";
@@ -82,7 +82,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Anchor:
                     return "在标记处垂直落下。上层平台会护住下面的棋。";
                 case WeaponId.Seagull:
-                    return "点击选高度，海鸥横穿战场，再点点它投弹轰炸。";
+                    return "选航向，飞过目标时点击场地，果囊就会落向鸥的正下方。";
                 case WeaponId.TidalWave:
                     return "低处卷过一道潮涌。站上高处或躲到岸壁后可避开。";
                 case WeaponId.VoodooDoll:

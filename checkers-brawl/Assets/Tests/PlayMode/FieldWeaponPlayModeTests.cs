@@ -89,6 +89,13 @@ namespace CheckersBrawl.Tests
                         "实跳必须与验过的可站落点一致");
                     Assert.That(input.SelectedCharacter, Is.SameAs(owner), "跳后出手必须仍是同一枚棋");
                     Assert.That(owner.CurrentAction.CanShoot, Is.True);
+                    // 接地可能比到账/退出执行状态早一拍，不越过玩家仍在等待的输入闸。
+                    float until = Time.realtimeSinceStartup + 5f;
+                    while ((input.State != InteractionState.SelectedIdle || battle.Supplies?.Busy == true) &&
+                           Time.realtimeSinceStartup < until)
+                        yield return null;
+                    Assert.That(input.State, Is.EqualTo(InteractionState.SelectedIdle), "落地后操作栏没有恢复");
+                    Assert.That(input.SelectedCharacter, Is.SameAs(owner));
                     aim = Plan(battle, owner, id);
                     Debug.Log($"[FieldRoute] {id} L{map} crew={owner.CrewId} " +
                         $"jump={atStart:F2}->{owner.PhysicsCenter:F2} aim={aim} opening={OpeningTrace()}");
