@@ -43,8 +43,11 @@ namespace CheckersBrawl.Rendering.PostLine
         static readonly int StyleSpec = Shader.PropertyToID("_OutlineStyle");
         static readonly int StylePrimary = Shader.PropertyToID("_OutlineStyleA");
         static readonly int StyleSecondary = Shader.PropertyToID("_OutlineStyleB");
+        static readonly int StyleOverlay = Shader.PropertyToID("_OutlineOverlay");
+        static readonly int StyleHatchColor = Shader.PropertyToID("_OutlineHatchColor");
         static readonly int StyleLut = Shader.PropertyToID("_PostLineStyles");
         const int StyleWidth = 256; // index = existing object ID, 255 never allocated
+        const int StyleRows = 5;
         public static bool HasStyles { get; private set; }
 
         /// <summary>「背景」的固定编号（清屏后解出来的值；不占空闲栈）。</summary>
@@ -180,7 +183,7 @@ namespace CheckersBrawl.Rendering.PostLine
 
             HasStyles = false;
             if (s_StylePixels != null)
-                System.Array.Clear(s_StylePixels, 0, StyleWidth);
+                System.Array.Clear(s_StylePixels, 0, s_StylePixels.Length);
             int overflow = 0;
             string overflowSample = "";
 
@@ -258,13 +261,23 @@ namespace CheckersBrawl.Rendering.PostLine
                 if (!noOutline && !isUnderwaterOutlined && primary.HasProperty(StyleSpec))
                 {
                     Vector4 spec = primary.GetVector(StyleSpec);
-                    if (spec.x > 0.5f && spec.y > 0f)
+                    Vector4 overlay = primary.HasProperty(StyleOverlay)?primary.GetVector(StyleOverlay):Vector4.zero;
+                    if ((spec.x > 0.5f && spec.y > 0f) || overlay.x > 0f)
                     {
-                        // A point LUT keeps three large dynamic arrays out of the fullscreen shader.
-                        s_StylePixels ??= new Color[StyleWidth * 3];
+                        // A point LUT for the opt-in stage, in the same per-object ID domain as the base pass.
+                        s_StylePixels ??= new Color[StyleWidth * StyleRows];
+                        var bound = renderer.bounds;
+                        int column = StyleWidth * 3 + id;
+                        // A grouped specimen can have more than one mesh; use the union for relative-height gradients.
+                        Color span = s_StylePixels[column];
+                        float lo = span.g > span.r ? Mathf.Min(span.r,bound.min.y) : bound.min.y;
+                        float hi = span.g > span.r ? Mathf.Max(span.g,bound.max.y) : bound.max.y;
                         s_StylePixels[id] = new Color(spec.x, spec.y, spec.z, spec.w);
                         s_StylePixels[StyleWidth + id] = primary.GetColor(StylePrimary).linear;
                         s_StylePixels[StyleWidth * 2 + id] = primary.GetColor(StyleSecondary).linear;
+                        s_StylePixels[column] = new Color(lo,hi,overlay.x,overlay.y);
+                        s_StylePixels[StyleWidth * 4 + id] = primary.HasProperty(StyleHatchColor)
+                            ? primary.GetColor(StyleHatchColor).linear : Color.clear;
                         HasStyles = true;
                     }
                 }
@@ -299,7 +312,7 @@ namespace CheckersBrawl.Rendering.PostLine
             {
                 if (s_StyleTexture == null)
                 {
-                    s_StyleTexture = new Texture2D(StyleWidth, 3, TextureFormat.RGBAFloat, false, true)
+                    s_StyleTexture = new Texture2D(StyleWidth, StyleRows, TextureFormat.RGBAFloat, false, true)
                     {
                         name = "PostLine Style Lookup",
                         hideFlags = HideFlags.HideAndDontSave,

@@ -13,6 +13,8 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
         _OutlineStyle("Edge state", Vector) = (0,0,0,1)
         _OutlineStyleA("Primary line / inboard strength", Color) = (.94,.95,1,.22)
         _OutlineStyleB("Secondary line / chromatic flag", Color) = (.06,.08,.11,1)
+        _OutlineOverlay("Warning coverage blend and pitch", Vector) = (0,3.25,0,0)
+        _OutlineHatchColor("Warning coverage color / cross strength", Color) = (1,.32,.43,.62)
         [HideInInspector] _SrcBlend("Source blending", Float) = 1
         [HideInInspector] _DstBlend("Destination blending", Float) = 0
         [HideInInspector] _OutlineId("Renderer id", Float) = 0
@@ -41,7 +43,7 @@ Shader "CheckersBrawl/OutlineLabSpecimen"
             float _PostLineStyleTime;
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _TintColor, _RimLightColor, _OutlineStyleA, _OutlineStyleB;
-                float4 _OutlineStyle;
+                float4 _OutlineStyle, _OutlineOverlay, _OutlineHatchColor;
                 float _Finish, _LowChroma, _Stamped, _CreaseMode, _OutlinePriority, _SrcBlend, _DstBlend;
             CBUFFER_END
 

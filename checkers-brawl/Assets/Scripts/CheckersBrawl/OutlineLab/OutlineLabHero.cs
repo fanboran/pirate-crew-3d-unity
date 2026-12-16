@@ -11,7 +11,7 @@ namespace CheckersBrawl.OutlineLab
             Plate(r,"Hero bench",0,-.31f,0,25f,25f,.31f,heroBase);
             Plate(r,"Anthracite edge",0,0,0,8.55f,6.30f,.246f,_shell);
             Plate(r,"Cool stone insert",0,.23f,0,8.12f,6.03f,.154f,_plinth);
-            _hero=SampleAt(r,"Prism Instrument",0,.06f,3.25f,.384f);
+            _hero=SampleAt(r,"Prism Instrument",0,.06f,3.25f,.384f,true);
             _hero.Primary=C(235,244,246);
             _hero.Secondary=C(24,39,64);
             _hero.Inside=.51f;

@@ -6,6 +6,15 @@ namespace CheckersBrawl.OutlineLab
     /// <summary>Neutral fixtures and diagrams only. The shared specimen is a Blender asset.</summary>
     static class OutlineLabMesh
     {
+        public static Mesh ReferenceHex()
+        {
+            return Solid("Regular hexagon reference prism",6,(i,r)=>
+            {
+                float a=(i+.5f)*Mathf.PI/3f;
+                return new Vector2(Mathf.Sin(a),Mathf.Cos(a))*r;
+            },new[]{new Vector2(1f,0f),new Vector2(1f,1.43f)});
+        }
+
         public static Mesh Plate(float width, float depth, float height)
         {
             float w=width*.5f, d=depth*.5f;

@@ -20,14 +20,16 @@ namespace CheckersBrawl.EditorTools
         {
             "atlas.png","a-b-zebra.png","a-b-prism.png","material.png","surface-only.png",
             "states.png","states-low.png","mixed.png","wall.png","states-no-markers.png","atlas-original-pass.png",
-            "prism-instrument.png","prism-instrument-rear.png","prism-instrument-outline.png"
+            "disabled-mixed.png","disabled-wall.png",
+            "prism-instrument.png","prism-instrument-rear.png","prism-instrument-outline.png",
+            "prism-instrument-disabled.png"
         };
         static readonly string[] ClipNames={"rarity-motion","material-motion","states-orbit","prism-instrument-orbit"};
         static bool Armed=>SessionState.GetBool(ArmedKey,false);
         static OutlineLabHost _lab;
         static RenderTexture _target;
         static Texture2D _full,_small;
-        static Color32[] _canvas, _zebra;
+        static Color32[] _canvas, _zebra, _locked;
         static int _shot,_frame,_last=-1,_waitFrames;
         static string _out;
         static bool _clips, _failedWitness, _stillPosed, _clipPosed, _heroOnly;
@@ -75,7 +77,7 @@ namespace CheckersBrawl.EditorTools
                     Directory.CreateDirectory(_out);
                     _clips=Environment.GetEnvironmentVariable("PC3D_OUTLINELAB_CLIPS")!="0";
                     _heroOnly=Environment.GetEnvironmentVariable("PC3D_OUTLINELAB_HERO_ONLY")=="1";
-                    _shot=_heroOnly?11:0;
+                    _shot=_heroOnly?13:0;
                     PixelScaleService.SetScale(PixelScaleContract.PixelScaleDefault);
                     Screen.SetResolution(W,H,false);
                     Time.captureFramerate=Fps;
@@ -109,11 +111,14 @@ namespace CheckersBrawl.EditorTools
                     _stillPosed=false;
                     _shot++;
                     ReadCamera();
-                    bool expected=shot!=10 && shot!=11 && shot!=12;
+                    bool expected=shot!=10 && shot!=13 && shot!=14;
                     if (OutlineIdRegistry.HasStyles != expected)
                         throw new InvalidOperationException("Outline state variant activation mismatch on "+ShotNames[shot]);
                     if (shot==1) _zebra=_full.GetPixels32();
                     if (shot==2) _failedWitness=!VerifyProbeDifference(_zebra,_full.GetPixels32());
+                    if (shot==5) _locked=_full.GetPixels32();
+                    if (shot==9) _failedWitness|=!VerifyDisabledInterior(_locked,_full.GetPixels32());
+                    if (shot==12) _failedWitness|=!VerifyDisabledOcclusion(_full.GetPixels32());
                     File.WriteAllBytes(Path.Combine(_out,ShotNames[shot]),_full.EncodeToPNG());
                     Debug.Log("[OutlineLab] "+ShotNames[shot]);
                     return;
@@ -166,22 +171,22 @@ namespace CheckersBrawl.EditorTools
 
         static void PoseStill(int shot)
         {
-            _lab.Select(shot>=11 ? 3 : shot<3 || shot==10 ? 0 : shot<5 ? 1 : 2);
+            _lab.Select(shot>=13 ? 3 : shot<3 || shot==10 ? 0 : shot<5 ? 1 : 2);
             _lab.SetBypass(shot==10);
             _lab.SetClock(1.5f);
             _lab.SetTestCaption(shot!=1 && shot!=2);
             _lab.SetLightAngle(32f);
             _lab.SetFinishView(shot==4?2:0);
-            _lab.SetProbe(shot==1?2:shot==2?3:0,0);
-            _lab.SetStateSelection(shot==7?4:0);
+            _lab.SetProbe(shot==1?2:shot==2?3:7,0);
+            _lab.SetStateSelection(shot==7?4:shot==11||shot==12?5:0);
             _lab.SetLow(shot==6);
             _lab.SetOverlays(shot!=9);
-            _lab.SetObstruction(shot==8);
-            if (shot==8) _lab.MoveShutter(2.92f);
-            if(shot>=11)
+            _lab.SetObstruction(shot==8||shot==12);
+            if (shot==8 || shot==12) _lab.MoveShutter(shot==12?-2.90f:2.92f);
+            if(shot>=13)
             {
-                _lab.SetHero(shot==13?3:0,0);
-                _lab.SetView(OutlineLabHost.HomeYaw+(shot==12?199f:20f));
+                _lab.SetHero(shot==15?8:shot==16?10:0,0);
+                _lab.SetView(OutlineLabHost.HomeYaw+(shot==14?199f:20f));
             }
         }
 
@@ -201,7 +206,7 @@ namespace CheckersBrawl.EditorTools
             if (clip==0)
             {
                 if(frame==0 || frame==20 || frame==40)
-                    _lab.SetProbe(frame==0?2:frame==20?3:6,0);
+                    _lab.SetProbe(frame==0?7:frame==20?8:9,0);
             }
             else if (clip==1)
             {
@@ -214,13 +219,13 @@ namespace CheckersBrawl.EditorTools
                 if(frame==0 || frame==20 || frame==40)
                     _lab.SetStateSelection(frame==0?1:frame==20?4:5);
                 if(frame==30) _lab.SetLow(true);
-                _lab.MoveShutter(Mathf.Lerp(-7.15f,7.15f,Mathf.SmoothStep(0f,1f,phase)));
+                _lab.MoveShutter(Mathf.Lerp(-6.75f,2.95f,Mathf.SmoothStep(0f,1f,phase)));
                 _lab.SetView(OutlineLabHost.HomeYaw+Mathf.Sin(phase*6.283185f)*19);
             }
             else
             {
-                if(frame==0 || frame==28 || frame==48)
-                    _lab.SetHero(frame==0?0:frame==28?3:2,0);
+                if(frame==0 || frame==26 || frame==47)
+                    _lab.SetHero(frame==0?0:frame==26?8:10,0);
                 _lab.SetLightAngle(32+Mathf.Sin(phase*6.283185f)*26);
                 _lab.SetView(OutlineLabHost.HomeYaw+20+phase*360f);
             }
@@ -243,7 +248,7 @@ namespace CheckersBrawl.EditorTools
         {
             // Switch only the outline of the fixed near-right specimen. Confirm the main surface in the
             // center is untouched while the actual pixels near its outline respond (not just profile values).
-            Vector3 q=_lab.MainCamera.WorldToScreenPoint(new Vector3(9.15f,1.38f,-4.64f));
+            Vector3 q=_lab.MainCamera.WorldToScreenPoint(new Vector3(9.75f,1.29f,-4.73f));
             int cx=Mathf.RoundToInt(q.x),cy=Mathf.RoundToInt(q.y);
             const int half=126;
             int delta=0, outside=0;
@@ -260,6 +265,39 @@ namespace CheckersBrawl.EditorTools
             if(ok) Debug.Log(metric); else Debug.LogError(metric);
             return ok;
         }
+
+        static bool VerifyDisabledInterior(Color32[] enabled,Color32[] hidden)
+        {
+            Vector3 c=_lab.MainCamera.WorldToScreenPoint(new Vector3(-2.90f,1.22f,4.43f));
+            int withRed=0,withoutRed=0;
+            for(int y=-31;y<=31;y++) for(int x=-36;x<=36;x++)
+            {
+                int i=(Mathf.RoundToInt(c.y)+y)*W+Mathf.RoundToInt(c.x)+x;
+                if(RedWarning(enabled[i]))withRed++;
+                if(RedWarning(hidden[i]))withoutRed++;
+            }
+            bool success=withRed>=48 && withoutRed<6;
+            string msg=$"[OutlineLab] locked face: {withRed} red witness pixels; {withoutRed} with coverage off.";
+            if(success) Debug.Log(msg); else Debug.LogError(msg);
+            return success;
+        }
+
+        static bool VerifyDisabledOcclusion(Color32[] pixels)
+        {
+            Vector3 c=_lab.MainCamera.WorldToScreenPoint(new Vector3(-2.90f,1.27f,1.51f));
+            int leaks=0;
+            for(int y=-25;y<=25;y++) for(int x=-45;x<=45;x++)
+            {
+                int i=(Mathf.RoundToInt(c.y)+y)*W+Mathf.RoundToInt(c.x)+x;
+                if(RedWarning(pixels[i]))leaks++;
+            }
+            string msg=$"[OutlineLab] opaque shutter: {leaks} forbidden-color leaks on sampled face.";
+            if(leaks<6) Debug.Log(msg); else Debug.LogError(msg);
+            return leaks<6;
+        }
+
+        static bool RedWarning(Color32 p)
+            =>p.r>126 && p.r-p.g>38 && p.r-p.b>23;
 
         static void Done(int code)
         {

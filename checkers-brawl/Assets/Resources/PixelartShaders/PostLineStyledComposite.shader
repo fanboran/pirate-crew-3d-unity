@@ -40,12 +40,16 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                 int2 anchor=PostLineSelectedTexel(canvas);
                 int id=PostLineObjectId(anchor);
                 float ownStyle=LOAD_TEXTURE2D(_PostLineStyles,int2(id,0)).x;
+                float4 zone=LOAD_TEXTURE2D(_PostLineStyles,int2(id,3));
                 // Most pixels neither carry the original lines nor belong to a styled object.
-                [branch] if (rim.a>0.01 || ownStyle>0.5)
+                [branch] if (rim.a>0.01 || ownStyle>0.5 || zone.z>0.0)
                 {
                     float2 anchorUV=PostLineTexelUv(anchor);
-                    float3 nearView=ViewAt(anchorUV);
-                    float centerZ=nearView.z;
+                    float3 centerView=ViewAt(anchorUV);
+                    float3 nearView=centerView;
+                    float centerZ=centerView.z;
+                    float3 centerWorld=mul(UNITY_MATRIX_I_V,float4(centerView,1)).xyz;
+                    if (zone.z>0.0) color=PostLineApplyLockGrid(color,id,centerWorld,zone);
                     float worldFacing=1.0-mul((float3x3)UNITY_MATRIX_V,SampleSceneNormals(anchorUV)).z;
                     float cut=_ZDeltaCutoff*(1.0+_AngleZScale*saturate(
                         (worldFacing-_AngleZCutoff)/max(1e-5,1.0-_AngleZCutoff)));
@@ -69,12 +73,11 @@ Shader "Hidden/CheckersBrawl/PostLineStyledComposite"
                     if(!PostLineNoOutline(id) && !PostLineIsUnderwater(id) && rim.a>0.01 && outside)
                     {
                         float3 w=mul(UNITY_MATRIX_I_V,float4(nearView,1)).xyz;
-                        PostLineApplyStatus(rim.rgb,rim.a,nearest,w,0.0);
+                        PostLineApplyStatus(rim.rgb,rim.a,nearest,w,0.0,canvas);
                     }
                     else if(!outside && exposed && ownStyle>0.5)
                     {
-                        float3 w=mul(UNITY_MATRIX_I_V,float4(ViewAt(anchorUV),1)).xyz;
-                        PostLineApplyStatus(rim.rgb,rim.a,id,w,1.0);
+                        PostLineApplyStatus(rim.rgb,rim.a,id,centerWorld,1.0,canvas);
                     }
                 }
                 return half4(lerp(color,rim.rgb,rim.a),1);

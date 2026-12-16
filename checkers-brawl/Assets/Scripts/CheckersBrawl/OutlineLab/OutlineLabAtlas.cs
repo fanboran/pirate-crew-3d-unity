@@ -6,9 +6,10 @@ namespace CheckersBrawl.OutlineLab
 {
     public sealed partial class OutlineLabHost
     {
-        static readonly string[] ModeLabels={"ORIGINAL","SOLID","ZEBRA","PRISM","DASH","BREATHE","SCAN"};
+        static readonly string[] ModeLabels={"ORIGINAL","SOLID","ZEBRA","PRISM","DASH","BREATHE","SCAN",
+            "HEIGHT GRAD","FLOW GRAD","DITHER GRAD","LOCKED NET"};
         static readonly string[] FinishLabels={"MATTE","METAL","GLASS","SPECTRAL"};
-        static readonly Color Neutral=C(82,102,124), Chalk=C(223,232,237), Muted=C(142,166,184);
+        static readonly Color Neutral=C(75,77,83), Chalk=C(223,232,237), Muted=C(142,166,184);
         static readonly Color[] Rarities={
             C(200,214,225), C(65,242,132), C(80,172,255),
             C(207,124,255), C(255,199,69), C(255,90,124)
@@ -26,16 +27,24 @@ namespace CheckersBrawl.OutlineLab
             public readonly System.Collections.Generic.List<Part> Parts=new System.Collections.Generic.List<Part>();
             public Color Primary, Secondary;
             public int Mode, Finish;
-            public float Mix=1f, Speed=.64f, Frequency=.67f, Inside=.34f;
+            public float Mix=1f, Speed=.64f, Frequency=.67f, Inside=.63f, Hatch;
         }
 
-        Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f)
+        Sample SampleAt(Transform parent,string name,float x,float z,float scale,float y=.30f,bool instrument=false)
         {
             var sample=new Sample{Primary=Chalk,Secondary=C(21,35,54)};
             _samples.Add(sample);
             var slot=new GameObject(name);
             slot.transform.SetParent(parent,false);
             slot.transform.localPosition=new Vector3(x,y,z);
+            if (!instrument)
+            {
+                Material reference=FinishMaterial(name+" / dark neutral reference",Neutral);
+                sample.Parts.Add(new Part{Material=reference,Role="Custom",Color=Neutral});
+                slot.transform.localScale=Vector3.one*scale;
+                MeshObject(slot.transform,name,Vector3.zero,_hexReference,reference);
+                return sample;
+            }
             slot.AddComponent<OutlineGroup>();
 
             var inst=Instantiate(specimenPrefab,slot.transform,false);
@@ -144,6 +153,8 @@ namespace CheckersBrawl.OutlineLab
                 m.SetColor(StyleA,primary);
                 m.SetColor(StyleB,secondary);
                 m.SetVector(StyleId,_bypass?Vector4.zero:new Vector4(s.Mode,s.Mix,s.Speed,s.Frequency));
+                m.SetVector(OverlayId,new Vector4(!_layers || _bypass?0f:s.Hatch,3.25f,0,0));
+                m.SetColor(HatchColorId,_low?C(232,232,232,.62f):C(251,83,110,.62f));
                 m.SetFloat(FinishId,finish);
                 m.SetFloat(LowId,_low?.91f:0f);
                 bool glass=finish==2;
@@ -161,7 +172,7 @@ namespace CheckersBrawl.OutlineLab
 
         void Deck(Transform root,string k)
         {
-            Plate(root,k,0,-.30f,.10f,24.4f,19.7f,.30f,_shell);
+            Plate(root,k,0,-.30f,.70f,24.4f,20.9f,.30f,_shell);
             var grid=new OutlineLabMesh.Data();
             // Physical comparison grid: edge ticks only, no line under or through a sample.
             for(int i=0;i<=22;++i)
@@ -169,7 +180,7 @@ namespace CheckersBrawl.OutlineLab
                 float x=-11f+i;
                 float l=(i%5==0?.31f:.15f);
                 grid.Strip(new Vector2(x,-9.58f+l),new Vector2(x,-9.58f),.030f);
-                grid.Strip(new Vector2(x,9.73f-l),new Vector2(x,9.73f),.030f);
+                grid.Strip(new Vector2(x,10.93f-l),new Vector2(x,10.93f),.030f);
             }
             for(int i=0;i<10;++i)
             {
@@ -194,34 +205,57 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(0,"I | Rarity and kinetic outline").transform;
             Deck(r,"Pose-locked atlas");
-            Caption(r,"01   RARITY / SAME SPECIMEN",0,.39f,8.97f,4.1f,Chalk);
+            Caption(r,"01   RARITY / DARK HEX PRISM",0,.14f,10.36f,4.1f,Chalk);
             var tiers=new[]{"COMMON","UNCOMMON","RARE","EPIC","LEGEND","RELIC"};
             for(int i=0;i<6;++i)
             {
                 float x=-9.75f+i*3.9f,z=5.30f;
                 Base(r,x,z,3.29f,2.80f);
                 Sample s=SampleAt(r,tiers[i],x,z,1.12f);
-                s.Mode=1;s.Primary=Rarities[i];s.Inside=.52f;Apply(s);
+                s.Mode=1;s.Primary=Rarities[i];s.Inside=.78f;Apply(s);
                 Caption(r,tiers[i],x,.19f,z-1.87f,3.5f,Chalk);
                 // Position, label, and number stay readable when the brightness and hue are compared separately.
                 Pips(r,x,z-2.44f,i+1);
             }
-            Line(r,1.32f);
-            Caption(r,"02   KINETIC / SAME SURFACE",0,.19f,.05f,4.3f,Chalk);
-            var labels=new[]{"ORIGINAL","ZEBRA","PRISM","TWO-TONE","A/B SWITCH"};
-            int[] mode={0,2,3,6,0};
-            for(int i=0;i<5;++i)
+            Line(r,1.95f);
+            Caption(r,"02   EDGE GRADIENTS / SAME SURFACE",0,.14f,1.03f,4.0f,Chalk);
+            var labels=new[]{"ZEBRA","SPECTRAL","HEIGHT GRAD","FLOW GRAD","DITHER GRAD","A/B SWITCH"};
+            int[] mode={2,3,7,8,9,0};
+            for(int i=0;i<labels.Length;++i)
             {
-                float x=-9.15f+i*4.575f,z=-4.64f;
-                Base(r,x,z,3.52f,3.62f);
-                Sample s=SampleAt(r,labels[i],x,z,1.28f);
-                s.Mode=mode[i];s.Speed=i==2?-.56f:.72f;s.Frequency=.76f;s.Inside=.54f;
-                if(i==3){s.Primary=C(99,229,226);s.Secondary=C(142,89,234);}
-                if(i==4)_probe=s;
+                float x=-9.75f+i*3.9f,z=-4.73f;
+                Base(r,x,z,3.29f,3.52f);
+                Sample s=SampleAt(r,labels[i],x,z,1.30f);
+                ConfigureSwatch(s,mode[i]);
+                if(i==labels.Length-1)
+                {
+                    _probe=s;
+                    ConfigureSwatch(s,7);
+                    _probeMode=7;
+                }
                 Apply(s);
                 Caption(r,labels[i],x,.22f,z-2.27f,3.55f,Chalk);
             }
-            _probeLegend=Caption(r,"A/B   ORIGINAL / MATTE",0,.18f,-8.13f,3.5f,Muted);
+            _probeLegend=Caption(r,"A/B   HEIGHT GRAD / MATTE",0,.18f,-8.16f,3.5f,Muted);
+        }
+
+        static void ConfigureSwatch(Sample s,int mode)
+        {
+            s.Mode=mode;
+            s.Hatch=0;
+            s.Speed=mode==3?-.51f:.57f;
+            s.Frequency=.79f;
+            s.Inside=.84f;
+            s.Primary=Chalk;
+            s.Secondary=C(21,35,54);
+            if(mode==7){s.Primary=C(255,229,171);s.Secondary=C(163,104,250);}
+            if(mode==8){s.Primary=C(129,247,249);s.Secondary=C(247,124,217);}
+            if(mode==9){s.Primary=C(255,237,182);s.Secondary=C(107,157,255);}
+            if(mode==10)
+            {
+                s.Mode=4;s.Hatch=.87f;s.Speed=0f;s.Inside=.40f;
+                s.Primary=C(253,201,205);s.Secondary=C(96,39,62);
+            }
         }
 
         void Pips(Transform r,float x,float z,int n)
@@ -239,7 +273,7 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(1,"II | Material and surface variants").transform;
             Deck(r,"Material comparison stage");
-            Caption(r,"03   MATERIAL / LIGHT-DRIVEN EDGES",0,.36f,8.85f,4.3f,Chalk);
+            Caption(r,"03   MATERIAL / LIGHT-DRIVEN EDGES",0,.14f,10.36f,4.3f,Chalk);
             var finish=new[]{"LACQUER","POLISHED BRASS","TINTED HOUSING","SPECTRAL SKIN"};
             for(int i=0;i<4;++i)
             {
@@ -250,8 +284,8 @@ namespace CheckersBrawl.OutlineLab
                 s.Finish=i;Apply(s);
                 Caption(r,finish[i],x,.13f,z-2.55f,3.6f,Chalk);
             }
-            Line(r,.85f);
-            Caption(r,"04   INDEPENDENT / SKIN + CONTOUR",0,.19f,-.03f,4.3f,Chalk);
+            Line(r,1.28f);
+            Caption(r,"04   INDEPENDENT / SKIN + CONTOUR",0,.14f,.45f,4.3f,Chalk);
             var cases=new[]{"EDGE ONLY","SKIN ONLY","EDGE + SKIN"};
             for(int i=0;i<3;++i)
             {

@@ -29,6 +29,8 @@ namespace CheckersBrawl.OutlineLab
         static readonly int StyleId=Shader.PropertyToID("_OutlineStyle");
         static readonly int StyleA=Shader.PropertyToID("_OutlineStyleA");
         static readonly int StyleB=Shader.PropertyToID("_OutlineStyleB");
+        static readonly int OverlayId=Shader.PropertyToID("_OutlineOverlay");
+        static readonly int HatchColorId=Shader.PropertyToID("_OutlineHatchColor");
         static readonly int BaseId=Shader.PropertyToID("_BaseColor");
         static readonly int TintId=Shader.PropertyToID("_TintColor");
         static readonly int FinishId=Shader.PropertyToID("_Finish");
@@ -36,6 +38,7 @@ namespace CheckersBrawl.OutlineLab
         static readonly int RimId=Shader.PropertyToID("_RimLightColor");
 
         Shader _specShader, _markShader;
+        Mesh _hexReference;
         Sample _probe, _stateProbe, _finishProbe, _hero;
         Transform _shutter;
         OutlineLabCaption _probeLegend, _stateLegend, _finishLegend;
@@ -68,6 +71,7 @@ namespace CheckersBrawl.OutlineLab
             if (specimenPrefab==null)
                 throw new System.InvalidOperationException("Outline Lab is missing the authored prism instrument.");
             OutlineIdRegistry.RegisterExtraShader(SampleShaderName);
+            _hexReference=Own(OutlineLabMesh.ReferenceHex());
             _shell=FinishMaterial("Graphite stage", C(48,57,73));
             _plinth=FinishMaterial("Blue slate base", C(70,85,99));
             _ink=MarkMaterial(C(155,175,189,.8f));
@@ -117,8 +121,8 @@ namespace CheckersBrawl.OutlineLab
             {
                 if (_page==2) SetStateSelection((_stateMode+1)%6);
                 else if (_page==1) SetFinishView((_finishView+1)%4);
-                else if (_page==3) SetHero((_heroMode+1)%7,_heroFinish);
-                else SetProbe((_probeMode+1)%7,_probeFinish);
+                else if (_page==3) SetHero((_heroMode+1)%ModeLabels.Length,_heroFinish);
+                else SetProbe((_probeMode+1)%ModeLabels.Length,_probeFinish);
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -127,7 +131,7 @@ namespace CheckersBrawl.OutlineLab
                 SetBypass(false);
                 SetOverlays(true);
                 SetObstruction(false);
-                SetProbe(0,0);
+                SetProbe(7,0);
                 SetStateSelection(0);
                 SetFinishView(0);
                 SetHero(0,0);
@@ -181,10 +185,10 @@ namespace CheckersBrawl.OutlineLab
 
         public void SetProbe(int mode,int finish)
         {
-            _probeMode=Mathf.Clamp(mode,0,6);
+            _probeMode=Mathf.Clamp(mode,0,ModeLabels.Length-1);
             _probeFinish=Mathf.Clamp(finish,0,3);
             if (_probe==null) return;
-            _probe.Mode=_probeMode;
+            ConfigureSwatch(_probe,_probeMode);
             _probe.Finish=_probeFinish;
             Apply(_probe);
             if (_probeLegend!=null)
@@ -206,10 +210,10 @@ namespace CheckersBrawl.OutlineLab
 
         public void SetHero(int mode,int finish)
         {
-            _heroMode=Mathf.Clamp(mode,0,6);
+            _heroMode=Mathf.Clamp(mode,0,ModeLabels.Length-1);
             _heroFinish=Mathf.Clamp(finish,0,3);
             if (_hero==null) return;
-            _hero.Mode=_heroMode;
+            ConfigureSwatch(_hero,_heroMode);
             _hero.Finish=_heroFinish;
             Apply(_hero);
             OutlineIdRegistry.Invalidate();
@@ -239,6 +243,8 @@ namespace CheckersBrawl.OutlineLab
         {
             _layers=value;
             foreach(var go in _overlays) go.SetActive(value);
+            foreach(var sample in _samples) Apply(sample);
+            OutlineIdRegistry.Invalidate();
         }
 
         public void SetObstruction(bool value)

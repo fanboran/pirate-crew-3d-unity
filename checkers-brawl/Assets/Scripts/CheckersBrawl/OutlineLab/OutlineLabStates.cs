@@ -36,13 +36,15 @@ namespace CheckersBrawl.OutlineLab
             s.Speed=0;
             s.Frequency=1.19f;
             s.Mode=0;
+            s.Hatch=0;
             if (primary==ShowcaseState.Ready)
             {
                 s.Mode=5;s.Speed=.64f;s.Mix=.82f;s.Secondary=C(44,116,105);
             }
             else if (primary==ShowcaseState.Locked)
             {
-                s.Mode=4;s.Mix=.85f;s.Frequency=1.41f;s.Secondary=C(39,48,71);
+                s.Mode=4;s.Mix=.88f;s.Frequency=1.30f;s.Secondary=C(98,45,66);
+                s.Primary=C(255,208,216);s.Inside=.41f;s.Hatch=.88f;
             }
             else if (primary==ShowcaseState.Hazard)
             {
@@ -81,9 +83,9 @@ namespace CheckersBrawl.OutlineLab
         {
             Transform r=Section(2,"III | Object states, overlap and occlusion").transform;
             Deck(r,"State rehearsal floor");
-            Caption(r,"05   OBJECT STATE / READ THE SHAPE",0,.31f,8.69f,4.18f,Chalk);
+            Caption(r,"05   OBJECT STATE / READ THE SHAPE",0,.14f,10.36f,4.18f,Chalk);
             var states=new[]{ShowcaseState.Ready,ShowcaseState.Locked,ShowcaseState.Hazard,ShowcaseState.Selected};
-            var names=new[]{"AVAILABLE","LOCKED","HAZARD","SELECTED"};
+            var names=new[]{"AVAILABLE","LOCKED / NO USE","HAZARD","SELECTED"};
             for(int i=0;i<states.Length;++i)
             {
                 float x=-8.72f+i*5.82f,z=4.5f;
@@ -105,8 +107,8 @@ namespace CheckersBrawl.OutlineLab
             MeshObject(_shutter,"High edge witness",new Vector3(0,2.468f,0),Own(rail.Build("Top trim")),_ink);
             _shutter.gameObject.SetActive(false);
 
-            Line(r,.20f);
-            Caption(r,"06   MIXED STATES / TEAM READABILITY",0,.24f,-.69f,4.10f,Chalk);
+            Line(r,.72f);
+            Caption(r,"06   MIXED STATES / TEAM READABILITY",0,.14f,-.14f,4.10f,Chalk);
             Base(r,0,-4.98f,5.8f,3.74f);
             _stateProbe=SampleAt(r,"State switching specimen",0,-4.98f,1.40f);
             var layer=new GameObject("Switchable markers");
