@@ -242,6 +242,7 @@ namespace CheckersBrawl.Tests
             var tactical = _tacticalPolicy ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed) : null;
             bool checkedLoadout = false;
             int refocusTurn = -1;
+            CameraMouseAdapter cameraMouse = null;
             try
             {
                 if (tactical != null && !trace.PassOnly)
@@ -252,6 +253,8 @@ namespace CheckersBrawl.Tests
                     Assert.AreSame(Camera.main, configuredCamera, "探针和玩家必须经过相同镜头射线");
                     Assert.That(Time.fixedDeltaTime, Is.EqualTo(LevelGeometry.FrameSeconds).Within(.0001f),
                         "切图不得改变真实 25Hz 物理步长");
+                    cameraMouse = input.gameObject.AddComponent<CameraMouseAdapter>();
+                    cameraMouse.Bind(input);
                     var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
                     Click(SerializedButton(hud, "overviewButton"), "先用实际远景观察两边落脚与空隙");
                     yield return new WaitForSecondsRealtime(.40f);
@@ -347,23 +350,40 @@ namespace CheckersBrawl.Tests
                         // The player can change the target while aiming, and can cancel without forfeiting a turn.
                         yield return new WaitForSecondsRealtime(UiMotionRules.PanelShowSeconds + .035f);
                         string reason = null;
-                        bool Pick(Command candidate, out Vector2 cursor, out PointAimSurface visible) =>
-                            tactical.ReadOpenPointer(candidate.Crew, candidate.Point, out cursor, out visible, out reason) &&
-                            (candidate.Doll == null || tactical.ReadOpenPointer(candidate.Crew,
-                                candidate.Doll.PhysicsCenter, out _, out _, out reason));
+                        Vector3 blockedPoint = cmd.Point;
+                        bool Pick(Command candidate, out Vector2 cursor, out PointAimSurface visible)
+                        {
+                            blockedPoint = candidate.Point;
+                            if (!tactical.ReadOpenPointer(candidate.Crew, candidate.Point, out cursor, out visible, out reason))
+                                return false;
+                            if (candidate.Doll == null) return true;
+                            blockedPoint = candidate.Doll.PhysicsCenter;
+                            return tactical.ReadOpenPointer(candidate.Crew, blockedPoint, out _, out _, out reason);
+                        }
                         if (!Pick(cmd, out Vector2 cursor, out var visible))
                         {
                             trace.Log("操作窗打开后重选落点 " + cmd + "；" + reason);
-                            if (!tactical.TryChoose(battle, out var alternative, opened: cmd) ||
-                                !Pick(alternative, out cursor, out visible))
+                            // Preserve the useful target when the camera, not gameplay, obstructed it.
+                            bool recovered = false;
+                            if (reason != null && (reason.StartsWith("HUD=", StringComparison.Ordinal) ||
+                                reason.StartsWith("屏外", StringComparison.Ordinal)) && tactical.TakeCameraRecovery())
                             {
-                                tactical.Decline(cmd);
-                                BattleApi.CancelOperation();
-                                trace.Log("本操作当前视图不可点，保留库存；同回合试别的操作");
-                                yield return null;
-                                continue;
+                                yield return ReframeVisiblePoint(cameraMouse, tactical, cmd, blockedPoint, trace);
+                                recovered = Pick(cmd, out cursor, out visible);
                             }
-                            cmd = alternative;
+                            if (!recovered)
+                            {
+                                if (!tactical.TryChoose(battle, out var alternative, opened: cmd) ||
+                                    !Pick(alternative, out cursor, out visible))
+                                {
+                                    tactical.Decline(cmd);
+                                    BattleApi.CancelOperation();
+                                    trace.Log("本操作当前视图不可点，保留库存；同回合试别的操作");
+                                    yield return null;
+                                    continue;
+                                }
+                                cmd = alternative;
+                            }
                         }
                         if (cmd.Doll != null)
                         {
@@ -436,6 +456,7 @@ namespace CheckersBrawl.Tests
                     input.ReviewPointAimScreenPosition = null;
                     input.ReviewDollPickerWorldPoint = null;
                 }
+                if (cameraMouse != null) UnityEngine.Object.Destroy(cameraMouse);
                 Time.timeScale = original;
                 trace.Unsubscribe();
             }

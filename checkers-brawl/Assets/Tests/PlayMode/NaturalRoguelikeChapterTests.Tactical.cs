@@ -37,6 +37,8 @@ namespace CheckersBrawl.Tests
             readonly List<RaycastResult> _uiHits = new List<RaycastResult>(12);
             PointerEventData _uiPointer;
             int _choiceTurn = -1;
+            int _cameraAttempts;
+            public bool TakeCameraRecovery() => _cameraAttempts++ < 2;
             public int TriedOperations => _triedOperations.Count;
 
             public void Decline(Command cmd) => _triedOperations.Add((cmd.Crew.CrewId, cmd.Weapon, cmd.Jump));
@@ -60,6 +62,7 @@ namespace CheckersBrawl.Tests
                 if (_choiceTurn != team.TotalTurnsTaken)
                 {
                     _choiceTurn = team.TotalTurnsTaken;
+                    _cameraAttempts = 0;
                     _triedOperations.Clear();
                 }
                 _redSlots = team.Characters;
