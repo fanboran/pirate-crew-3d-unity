@@ -264,40 +264,61 @@ namespace CheckersBrawl.Tests
             yield return null;
             if (RoguelikeRunApi.HasDiceUpgradeLoot)
             {
-                string name = run.Weapons.Select(w => "LoadedDice" + w.InstanceId)
-                    .Concat(run.Weapons.Select(w => "DoubleRoll" + w.InstanceId))
-                    .FirstOrDefault(n => FindRow(n) != null);
-                Assert.IsNotNull(name, "骰组进化奖励没有真实可点击行");
-                ClickRow(name);
-                Debug.Log("[RogueNatural] 选择真实进化 " + name);
+                var choice = run.Weapons
+                    .Select(w => (Bag: w, Branch: RoguelikeCatalog.LoadedDiceBranch, Row: "LoadedDice" + w.InstanceId))
+                    .Concat(run.Weapons.Select(w =>
+                        (Bag: w, Branch: RoguelikeCatalog.DoubleRollBranch, Row: "DoubleRoll" + w.InstanceId)))
+                    .FirstOrDefault(c => FindRow(c.Row) != null);
+                Assert.IsNotNull(choice.Bag, "骰组进化奖励没有真实可点击行");
+                Assert.IsFalse(choice.Bag.HasBranch(choice.Branch), "已装配的进化不能再次出现");
+                ClickRow(choice.Row);
+                Assert.IsTrue(choice.Bag.HasBranch(choice.Branch), "没有给所选骰组装配进化");
+                Debug.Log("[RogueNatural] 选择真实进化 " + choice.Row);
             }
             else if (FindRow("LootGamblerDice") != null && run.Weapons.Count == 0)
             {
                 ClickRow("LootGamblerDice");
+                Assert.IsTrue(run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.GamblerDice && w.OwnerPieceId == 0),
+                    "没有拿到可供全队使用的骰组");
                 Debug.Log("[RogueNatural] 拿到赌徒骰组");
             }
             else
             {
                 var candidates = new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.FirstAidKit };
-                var pick = candidates.FirstOrDefault(a => FindRow("Loot" + a) != null);
-                Assert.IsNotNull(FindRow("Loot" + pick), "没有能点击的真实战利品");
+                var available = candidates.Where(a => FindRow("Loot" + a) != null && run.Pieces.Any(p => CanEquip(p, a)))
+                    .ToArray();
+                Assert.IsNotEmpty(available, "没有可装配的真实战利品");
+                var pick = available[0];
                 int index = pick == AttachmentId.SpringBoots && run.PieceCount > 1 ? 1 : 0;
-                int unit = run.Pieces[index].Id;
+                var preferred = run.Pieces[index];
+                var piece = CanEquip(preferred, pick) ? preferred : run.Pieces.First(p => CanEquip(p, pick));
+                var expected = piece.Attachments.ToList();
+
                 ClickRow("Loot" + pick);
                 yield return null;
-                ClickRow("Piece" + unit);
+                Assert.IsTrue(run.HasPendingLoot, "单击挂件卡不能在选棋前兑现");
+                ClickRow("Piece" + piece.Id);
                 yield return null;
-                if (run.HasPendingLoot && (FindRow("ReplaceArmorShell") != null || FindRow("ReplaceSpringBoots") != null || FindRow("ReplaceFirstAidKit") != null))
+                if (expected.Count == RoguelikeRules.MaxAttachmentsPerPiece)
                 {
-                    // 满槽时真实替换；不直接写挂件，也不把故意取消当领成功。
-                    string replace = new[] { "ReplaceFirstAidKit", "ReplaceSpringBoots", "ReplaceArmorShell" }
-                        .First(n => FindRow(n) != null);
-                    ClickRow(replace);
+                    // 满槽时必须真的通过选择替换件完成，不能把误触、取消或直接清除战利品当成功。
+                    Assert.IsTrue(run.HasPendingLoot, "满槽未确认丢弃就已经兑现");
+                    CollectionAssert.AreEqual(expected, piece.Attachments, "确认替换前不能改变原有装备");
+                    var replace = expected.Where(a => a != pick && FindRow("Replace" + a) != null).ToArray();
+                    Assert.IsNotEmpty(replace, "没有出现所选棋子的真实替换项");
+                    expected.Remove(replace[0]);
+                    ClickRow("Replace" + replace[0]);
                 }
-                Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + unit);
+                expected.Add(pick);
+                CollectionAssert.AreEquivalent(expected, piece.Attachments, "奖励没有装配到点选的棋子 " + piece.Id);
+                Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + piece.Id);
             }
             yield return Wait(() => !run.HasPendingLoot, "真实奖励点击没有兑现，无法进入下一门");
         }
+
+        static bool CanEquip(PieceState piece, AttachmentId item) =>
+            !(item == AttachmentId.SpringBoots && piece.HasAttachment(item)) &&
+            (piece.Attachments.Count < RoguelikeRules.MaxAttachmentsPerPiece || piece.Attachments.Any(a => a != item));
 
         static IEnumerator ChooseVisibleNextDoor(RoguelikeRunState run)
         {
@@ -368,11 +389,30 @@ namespace CheckersBrawl.Tests
             Assert.NotNull(row, "正式 UI 未找到 " + name);
             var button = row.GetComponent<UnityEngine.UI.Button>();
             if (button != null) { Click(button, name); return; }
-            Assert.NotNull(EventSystem.current);
-            Assert.IsTrue(ExecuteEvents.Execute(row, new PointerEventData(EventSystem.current)
+            var formationPiece = row.GetComponent<FormationPiece>();
+            Assert.IsTrue(formationPiece != null && formationPiece.raycastTarget, "编成棋子不可点击：" + name);
+            var events = EventSystem.current;
+            Assert.NotNull(events, "无 EventSystem");
+            Canvas.ForceUpdateCanvases();
+            var rect = formationPiece.rectTransform;
+            Assert.NotNull(formationPiece.canvas, "编成棋子没有挂载到画布：" + name);
+            var canvas = formationPiece.canvas.rootCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var center = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+            var pointer = new PointerEventData(events)
             {
-                button = PointerEventData.InputButton.Left
-            }, ExecuteEvents.pointerClickHandler), "找不到棋子点击处理器：" + name);
+                button = PointerEventData.InputButton.Left,
+                position = center,
+                pressPosition = center,
+                eligibleForClick = true // 正常左键按下后未拖拽；空 PointerEventData 不具备点击资格。
+            };
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            Assert.IsNotEmpty(hits, "棋子中心没有命中：" + name);
+            Assert.AreSame(row, hits[0].gameObject, "编成棋子被遮挡：" + name);
+            pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+            Assert.IsTrue(ExecuteEvents.Execute(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler),
+                "找不到棋子点击处理器：" + name);
         }
 
         static void Click(UnityEngine.UI.Button button, string label)
