@@ -25,6 +25,7 @@ namespace CheckersBrawl.Battle
 
         static bool _consumed;
         static LocalDuelTrace _current;
+        public static bool MenuProbeBattlePassed { get; private set; }
         readonly Dictionary<int, Travel> _travel = new Dictionary<int, Travel>();
         BattleController _battle;
         StreamWriter _writer;
@@ -318,6 +319,11 @@ namespace CheckersBrawl.Battle
                 yield break;
             }
             // 返回的发起者随战场卸载。使用跨场存续对象等候真实完成，不靠固定延时判成功。
+            if (LocalDuel.IsMenuProbe)
+            {
+                MenuProbeBattlePassed = true;
+                yield break; // 由跨场景的现役菜单探针点结算返回，不直接发布 GoBack。
+            }
             SceneLoader.Instance.StartCoroutine(ProbeReturn(SceneLoader.Instance));
         }
 

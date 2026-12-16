@@ -779,6 +779,8 @@ namespace CheckersBrawl.UI
             EventBus.Publish(SceneEvents.ChangeScene, SceneNames.CrewManagement);
         }
 
+        internal Button MenuProbeBackButton => backButton;
+
         void OnBackClicked()
         {
             if (HotSeatSession.Active)

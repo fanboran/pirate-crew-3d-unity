@@ -79,7 +79,7 @@ namespace CheckersBrawl.Core
         /// </summary>
         static string StartScene()
         {
-            if (CommandLineOptions.Has(ToolFlags.BootBattle))
+            if (!LocalDuel.IsMenuProbe && CommandLineOptions.Has(ToolFlags.BootBattle))
                 return SceneNames.Battle;
 
             return SceneNames.MainMenu;
