@@ -1024,7 +1024,7 @@ namespace CheckersBrawl.UI
                 return;
             }
             if (force && confirmOperationButton != null) confirmOperationButton.interactable = true;
-            bool isPoint = AimModeRules.IsPoint(AimSettings.Mode);
+            bool isPoint = AimModeRules.IsPoint(BattleApi.BattleAimMode);
             if (_lastReadoutPointMode != isPoint)
             {
                 force = true;
