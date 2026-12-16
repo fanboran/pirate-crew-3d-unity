@@ -17,7 +17,7 @@ namespace CheckersBrawl.Tests
     public class PixelartLevelSceneTests
     {
         /// <summary>可玩段的登记号（号 = 关卡号）。</summary>
-        static readonly int[] PlayableLevels = { 1, 5, 6, 7, 8 };
+        static readonly int[] PlayableLevels = { 1, 5, 6, 7, 8, 9 };
 
         // ------------------------------------------------------------------
         // TryGet：号段语义

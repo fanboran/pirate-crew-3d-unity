@@ -84,6 +84,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             SceneNames.PixelartPolarOrrery,
             SceneNames.PixelartSwitchyard,
             SceneNames.PixelartInkPass,
+            SceneNames.PixelartFlywheel,
             SceneNames.PixelartMechDemo,
             SceneNames.PixelartMechAnim,
         };

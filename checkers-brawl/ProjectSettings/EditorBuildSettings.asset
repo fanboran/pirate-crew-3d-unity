@@ -77,4 +77,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Pixelart/PixelartInkPass.unity
     guid: 7dda8147ff0eba048bedf4bf0786c939
+  - enabled: 1
+    path: Assets/Scenes/Pixelart/PixelartFlywheel.unity
+    guid: 18220011dd41f8c4ca68cbaacd53b441
   m_configObjects: {}
