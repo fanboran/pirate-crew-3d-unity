@@ -82,9 +82,9 @@ namespace CheckersBrawl.UI
             group.interactable = false;
 
             _title = UiKit.CreateText("Name", _tip, _actionName ?? UiTextRules.WeaponName(_id), UiSkin.Font.Body,
-                TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: false);
+                TextAlignmentOptions.TopLeft, PixelSkin.Theme.TextSelected, null, wrap: false);
             _hint = UiKit.CreateText("Use", _tip, "", UiSkin.Font.Hint,
-                TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, null, wrap: true);
+                TextAlignmentOptions.TopLeft, PixelSkin.Theme.TextSelected, null, wrap: true);
             _title.raycastTarget = _hint.raycastTarget = false;
             _tip.SetAsLastSibling();
             PlaceCard(force: true);

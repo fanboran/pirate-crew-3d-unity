@@ -9,6 +9,7 @@ using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
+using CheckersBrawl.UI.Skin;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -387,6 +388,10 @@ namespace CheckersBrawl.Tests
             Inside(tip, frame);
             MeshFits(name);
             MeshFits(body);
+            Assert.AreEqual(PixelSkin.Theme.TextSelected, (Color32)name.color, "蓝底道具名使用主题选中文字");
+            Assert.AreEqual(PixelSkin.Theme.TextSelected, (Color32)body.color, "蓝底说明应与名称同样清晰");
+            if (expected.Contains("骰组连同升级消失"))
+                yield return DemoCapture.Observe("adventure-last-die-tip");
             Hit(button);
             ExecuteEvents.ExecuteHierarchy(hit, p, ExecuteEvents.pointerExitHandler);
             Assert.IsFalse(tip.gameObject.activeSelf);

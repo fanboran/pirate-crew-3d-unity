@@ -10,6 +10,7 @@ using CheckersBrawl.Campaign;
 using CheckersBrawl.Core;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
+using CheckersBrawl.UI.Skin;
 using CheckersBrawl.UI.Controls;
 using NUnit.Framework;
 using TMPro;
@@ -335,6 +336,7 @@ namespace CheckersBrawl.Tests
             var panel = Find("FormationSeatPreview", "棋子的岗位浮层未出现");
             var role = panel.GetComponentInChildren<TMP_Text>();
             Assert.IsNotNull(role);
+            Assert.AreEqual(PixelSkin.Theme.TextSelected, (Color32)role.color, "蓝底编成检视应使用主题选中文字");
             var lines = role.text.Split('\n');
             Assert.AreEqual(3, lines.Length);
             Assert.AreEqual($"{id} 号 · 第 {slot + 1} 席", lines[0]);

@@ -53,7 +53,7 @@ namespace CheckersBrawl.UI
                 var group = _formationPreview.gameObject.AddComponent<CanvasGroup>();
                 group.blocksRaycasts = group.interactable = false;
                 _formationPreviewText = UiKit.CreateText("Role", _formationPreview, "", UiSkin.Font.Hint,
-                    TextAlignmentOptions.TopLeft, PixelSkin.PaperWhite, bodyFont);
+                    TextAlignmentOptions.TopLeft, PixelSkin.Theme.TextSelected, bodyFont);
             }
             _examinedPiece = source;
             _formationPreviewText.text = FormationPreviewText(id, slot, count);
