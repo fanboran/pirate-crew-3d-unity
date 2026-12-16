@@ -12,7 +12,7 @@ namespace CheckersBrawl.Battle
         bool _placementTargetValid;
         LineRenderer _placementGuide;
         Material _placementGuideMaterial;
-        readonly MaterialPropertyBlock _placementGuideColors = new();
+        MaterialPropertyBlock _placementGuideColors;
         static readonly int PlacementBaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int PlacementLegacyColor = Shader.PropertyToID("_Color");
 
@@ -101,6 +101,8 @@ namespace CheckersBrawl.Battle
         {
             if (_placementGuide == null)
             {
+                // Unity 的原生资源只能在主线程运行阶段创建，反序列化/组件构造时还不能用。
+                _placementGuideColors ??= new MaterialPropertyBlock();
                 _placementGuideMaterial = PixelartMaterialFactory.Create("PlacementGuide", Color.white);
                 if (_placementGuideMaterial == null) return;
                 var root = new GameObject("PlacementGuide");
