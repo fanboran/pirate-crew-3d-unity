@@ -209,6 +209,10 @@ Shader "CheckersBrawl/PixelAuroraBackdrop"
                 half3 skyCol = lerp(_HorizonColor.rgb, _ZenithColor.rgb, smoothstep(0.15, 0.85, uv.y));
                 skyCol = lerp(skyCol, _MidSkyColor.rgb, qGlow * 0.88);
 
+                // The nebula starts at y=.24. Both the stars and the curtains fade from .18.
+                UNITY_BRANCH
+                if (uv.y <= 0.18) return half4(saturate(skyCol), 1.0);
+
                 // Faint diagonal Milky Way cosmic haze band (dithered cleanly at art-pixel scale)
                 float mwNoise = AuroraFbm(float3(skyDir * 2.2, uv.y * 2.8 + 1.5));
                 float mwBand = saturate(1.0 - abs(uv.y - (0.62 + 0.16 * skyDir.x)) / 0.28);
@@ -224,37 +228,65 @@ Shader "CheckersBrawl/PixelAuroraBackdrop"
                 {
                     float h = (float(i) + 0.15 + bayer * 0.70) / float(SLICES);
 
+                    // Noise is in [0,1]; the three fBm weights sum to .875.
+                    // With the original curl and widths, A can contribute only on
+                    // [.202,.683], B on [.418,.792]. Use wider bounds for precision.
+                    // Keep these conservative if the arc profiles below change.
+                    float ySampleA = uv.y - h * 0.38;
+                    float ySampleB = uv.y - h * 0.34;
+                    bool nearA = ySampleA > 0.19 && ySampleA < 0.70;
+                    bool nearB = ySampleB > 0.40 && ySampleB < 0.81;
+                    UNITY_BRANCH
+                    if (!nearA && !nearB) continue;
+
                     // Field-line perspective rays converge slightly upward toward magnetic zenith
                     float fanScale = 1.0 - h * 0.09;
                     float fanAz = (uv.x * fanScale + 0.5 * (1.0 - fanScale) + yawTurn) * 6.2831853 * 0.55;
                     float2 rayDir = float2(cos(fanAz), sin(fanAz));
 
-                    // Primary sweeping curtain arc
-                    float curlA = ValueNoise3(float3(rayDir * 1.65 + t * 0.05, 1.2)) - 0.5;
-                    float arcA = 0.46
-                               + 0.14 * (AuroraFbm(float3(rayDir * 1.35, t * 0.07)) - 0.5) * 2.0
-                               + 0.058 * sin(az * 2.0 + curlA * 5.2 + t * 0.32);
-                    float ySampleA = uv.y - h * 0.38;
-                    float distA = abs(ySampleA - arcA);
-                    float foldWidthA = 0.032 + 0.028 * saturate(abs(curlA) * 2.2);
-                    float ribbonA = saturate(1.0 - distA / foldWidthA);
-                    ribbonA = ribbonA * ribbonA;
+                    float ribbonA = 0.0, raysA = 0.0;
+                    UNITY_BRANCH
+                    if (nearA)
+                    {
+                        // Primary sweeping curtain arc
+                        float curlA = ValueNoise3(float3(rayDir * 1.65 + t * 0.05, 1.2)) - 0.5;
+                        float arcA = 0.46
+                                   + 0.14 * (AuroraFbm(float3(rayDir * 1.35, t * 0.07)) - 0.5) * 2.0
+                                   + 0.058 * sin(az * 2.0 + curlA * 5.2 + t * 0.32);
 
-                    // Dense vertical shimmering ray-bundle pillars along the magnetic arc
-                    float rayFreqA = AuroraFbm(float3(rayDir * 8.5 + t * 0.09, h * 0.16 + 2.1));
-                    float rayFineA = ValueNoise3(float3(rayDir * 24.0 - t * 0.16, h * 0.12 + 5.7));
-                    float raysA = smoothstep(0.24, 0.80, rayFreqA * 0.72 + rayFineA * 0.34);
+                        float distA = abs(ySampleA - arcA);
+                        float foldWidthA = 0.032 + 0.028 * saturate(abs(curlA) * 2.2);
+                        ribbonA = saturate(1.0 - distA / foldWidthA);
+                        ribbonA = ribbonA * ribbonA;
+                        UNITY_BRANCH
+                        if (ribbonA > 0.0)
+                        {
+                            // Dense vertical shimmering ray-bundle pillars along the magnetic arc
+                            float rayFreqA = AuroraFbm(float3(rayDir * 8.5 + t * 0.09, h * 0.16 + 2.1));
+                            float rayFineA = ValueNoise3(float3(rayDir * 24.0 - t * 0.16, h * 0.12 + 5.7));
+                            raysA = smoothstep(0.24, 0.80, rayFreqA * 0.72 + rayFineA * 0.34);
+                        }
+                    }
 
-                    // Secondary slightly higher undulating companion curtain
-                    float curlB = ValueNoise3(float3(rayDir * 2.05 - t * 0.04, 6.8)) - 0.5;
-                    float arcB = 0.62
-                               + 0.12 * (AuroraFbm(float3(rayDir * 1.75 + 2.3, t * 0.06 + 4.0)) - 0.5) * 2.0
-                               + 0.048 * cos(az * 3.0 - curlB * 4.4 - t * 0.26);
-                    float ySampleB = uv.y - h * 0.34;
-                    float distB = abs(ySampleB - arcB);
-                    float ribbonB = saturate(1.0 - distB / 0.034);
-                    ribbonB = ribbonB * ribbonB;
-                    float raysB = smoothstep(0.28, 0.84, AuroraFbm(float3(rayDir * 11.0 - t * 0.08, h * 0.15 + 8.3)));
+                    float ribbonB = 0.0, raysB = 0.0;
+                    UNITY_BRANCH
+                    if (nearB)
+                    {
+                        // Secondary slightly higher undulating companion curtain
+                        float curlB = ValueNoise3(float3(rayDir * 2.05 - t * 0.04, 6.8)) - 0.5;
+                        float arcB = 0.62
+                                   + 0.12 * (AuroraFbm(float3(rayDir * 1.75 + 2.3, t * 0.06 + 4.0)) - 0.5) * 2.0
+                                   + 0.048 * cos(az * 3.0 - curlB * 4.4 - t * 0.26);
+
+                        float distB = abs(ySampleB - arcB);
+                        ribbonB = saturate(1.0 - distB / 0.034);
+                        ribbonB = ribbonB * ribbonB;
+                        UNITY_BRANCH
+                        if (ribbonB > 0.0)
+                        {
+                            raysB = smoothstep(0.28, 0.84, AuroraFbm(float3(rayDir * 11.0 - t * 0.08, h * 0.15 + 8.3)));
+                        }
+                    }
 
                     float dens = ribbonA * raysA * 1.25 + ribbonB * raysB * 0.85;
 
