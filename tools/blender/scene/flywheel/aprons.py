@@ -78,71 +78,221 @@ class Casting:
         assert abs(total-area(self.parts[0][0]))<.0001,(self.key,total)
 
 
+# 图案以接口而不是扩容后的几何中心定位。扩出去的部分是真货位，不能拉伸旧车道。
+DATUM={'Stock':(-18.4,-18),'Pack':(19.7,4.7),'Elbow':(13.4,-4.6),'Gauge':(9,23),
+       'Operator':(-21.2,-10.2),'Dies':(-11.5,-1.2),'Packer':(1.65,-14),'Receipt':(9.7,-16.5)}
+
+
 def floor(m,p):
     k=p.key
     g=Casting(m,p)
+    dx,dy=DATUM.get(k,(p.x,p.y))
+    dx-=p.x
+    dy-=p.y
+    def poly(path,col,parent=0):
+        q=[(x+dx,y+dy) for x,y in path]
+        return g.add(q if area(q)>0 else q[::-1],col,parent)
+    def slot(x,y,w,h,c=.25,paint=steel,gap=.10,parent=0):
+        return g.slot(x+dx,y+dy,w,h,c,paint,gap,parent)
+    def rect(x,y,w,h,col,parent=0):
+        a,b=w*.5,h*.5
+        return poly([(x-a,y-b),(x+a,y-b),(x+a,y+b),(x-a,y+b)],col,parent)
+    def row(x,y,n,span,width,vertical=False):
+        # 排风口整块嵌进板材，鳍片与黑槽共边。
+        def piece(u,l,w,col,owner):
+            return (rect(x,y+u,w,l,col,owner) if vertical else rect(x+u,y,l,w,col,owner))
+        outer=piece(0,span,width,grey,0)
+        inner=piece(0,span-.13,width-.12,black,outer)
+        for i in range(n):
+            step=(span-.18)/n
+            piece(step*(i-(n-1)/2),.43*step,width-.18,tin,inner)
+    def tread(x,y,w,h,n):
+        pitch=w/n
+        for j in range(n):
+            u=x+(j-(n-1)*.5)*pitch
+            t=slot(u,y,pitch-.052,h,(.31 if j==0 else .09,.09,.31 if j==n-1 else .09,.09),cream,.055)
+            if j==0 or j==n-1:
+                for i in range(3):
+                    q=(.5*pitch-.35-.185*i)*(-1 if j==0 else 1)
+                    rect(u+q,y,.081,h*.44,grey if i==0 else tin,t)
+    def run(path,w,paint,parent=0,offset=0):
+        seq=[Vector(a) for a in path]
+        normals=[]
+        for a,b in zip(seq,seq[1:]):
+            q=b-a
+            normals.append(Vector((-q.y,q.x)).normalized())
+        left,right=[],[]
+        for i,p0 in enumerate(seq):
+            a,b=normals[max(0,i-1)],normals[min(i,len(normals)-1)]
+            n=(a+b).normalized()
+            n=n/n.dot(b)
+            left.append(tuple(p0+n*(offset-w/2)))
+            right.append(tuple(p0+n*(offset+w/2)))
+        return poly(left+right[::-1],paint,parent)
+    def shorten(path,delta):
+        v=[Vector(q) for q in path]
+        v[0]+=delta*(v[1]-v[0]).normalized()
+        v[-1]+=delta*(v[-2]-v[-1]).normalized()
+        return v
+    def gutter(path,coat=orange):
+        q=run(path,.47,grey)
+        e=run(shorten(path,.063),.30,black,q)
+        run(shorten(path,.15),.13,coat,e)
+    def tracks(x,y,length,width,vertical=False,parent=0):
+        def bar(a,b,w,h,col,owner):
+            if vertical:
+                return rect(x+b,y+a,h,w,col,owner)
+            return rect(x+a,y+b,w,h,col,owner)
+        for s in (-1,1):
+            v=width*s*.5
+            channel=bar(0,v,length,.365,grey,parent)
+            rail=bar(0,v,length-.17,.186,steel,channel)
+            bar(0,v+s*.037,length-.26,.055,cream,rail)
+            stop=bar(.5*length+.17,v,.25,.58,black,parent)
+            bar(.5*length+.17,v,.12,.44,yellow,stop)
+    def moor(x,y,r,vertical=False):
+        for s in (-1,1):
+            u,v=(x,y+s*r) if vertical else (x+s*r,y)
+            q=g.ring(u+dx,v+dy,.345,black)
+            rect(u,v,.18,.060,steel,q)
+            for i in (0,1):
+                t=s*(r-.55-.31*i)
+                if vertical: rect(x,y+t,.41,.17,cream)
+                else: rect(x+t,y,.17,.41,cream)
+    def ring(x,y,r,n,coat):
+        a=g.ring(x+dx,y+dy,r,coat)
+        b=poly([(x+(r-.32)*cos(k*tau/40),y+(r-.32)*sin(k*tau/40)) for k in range(40)],grey,a)
+        for j in range(n):
+            angle=tau*j/n
+            u=x+(r-.108)*cos(angle)
+            v=y+(r-.108)*sin(angle)
+            poly([(u+.062*cos(i*tau/8),v+.062*sin(i*tau/8)) for i in range(8)],steel,a-1)
+    def hazard(x,y,length,breadth,vertical=False):
+        def pt(u,v):
+            return (x-v,y+u) if vertical else (x+u,y+v)
+        base=rect(x,y,breadth if vertical else length,length if vertical else breadth,black)
+        n=round(length/.52)
+        for i in range(n):
+            u=length*((i+.5)/n-.5)
+            d=length/n*.227
+            h=breadth*.433
+            poly([pt(u-d*.05,-h),pt(u+d*1.84,-h),pt(u+d*.05,h),pt(u-d*1.84,h)],yellow,base)
+
     if k=='Bed':
-        # 机脚的斜率直接取自飞轮装配角，不沿外轮廓多画一圈。
         from plant import SKEW
         for side in (-1,1):
-            for w,h,c,tint in [(2.39,3.65,.46,grey),(2.13,3.39,.46,red)]:
-                pts=[(x*cos(SKEW)-y*sin(SKEW),x*sin(SKEW)+y*cos(SKEW))
-                     for x,y in outline(6.62*side,0,w,h,c)]
-                slot=g.add(pts,tint,0 if tint==grey else slot)
+            for x,y,w,h in [(6.62*side,0,2.39,3.45),(4.28*side,1.96,3.34,2.22)]:
+                path=outline(x,y,w,h,.41)
+                if abs(x)<5:
+                    x-=side*.37
+                    path=outline(x,y,3.02,h,.41)
+                pts=[(u*cos(SKEW)-v*sin(SKEW),u*sin(SKEW)+v*cos(SKEW)) for u,v in path]
+                poly(pts,grey)
+        slot(.30,-1.50,5.87,2.38,.52,grey)
+        row(3.72,-3.89,19,5.03,.45)
     elif k=='Gallery':
-        # 飞轮沿长廊后方：后肩收拢在机床脚下，前部沿斜坡投影开口，廊心留白。
-        g.slot(-2.61,1.50,7.93,2.10,(.42,.34,1.17,.40),grey)
-        g.slot(3.59,1.50,4.10,2.10,(.45,1.00,.44,.64),grey)
-        g.slot(1.76,-1.52,3.31,2.26,(.63,.63,.23,.23))
+        slot(-4.49,1.10,4.06,3.02,(.68,.21,.24,.78))
+        slot(3.61,1.06,5.03,3.14,(.27,1.10,.28,.83))
+        gutter([(-6.26,-.48),(-5.79,-.95),(-2.59,-.95),(-1.68,-.04),
+                (-1.68,1.52),(-.76,2.44),(.50,2.44)])
+        tread(1.67,-1.97,9.32,1.32,4)
+        row(6.58,.09,11,2.98,.43,True)
     elif k=='Hammer':
-        g.slot(0,.30,10.92,7.75,.89,grey)
+        slot(0,.26,9.64,7.61,.74,grey)
+        row(-.47,-4.18,17,4.92,.50)
+        for s in (-1,1):
+            hazard(s*3.84,-4.17,1.65,.5)
+            gutter([(s*5.61,-.36),(s*5.61,-2.71),(s*4.89,-3.43)])
     elif k=='Operator':
-        g.slot(-3.96,-.02,3.07,3.99,(.40,.91,.29,.54),grey)
-        g.slot(.61,1.13,3.83,2.08,(.21,.21,.83,.83))
+        tread(1.84,-.83,6.59,2.0,3)
+        slot(-4.00,-.21,3.01,3.84,(.47,.74,.41,.26))
+        tracks(-7.21,-.31,2.92,1.72,True)
+        gutter([(-1.73,.23),(-1.73,.66),(-.96,1.43),(3.69,1.43),(4.42,.70)])
+        row(1.15,2.06,16,4.8,.35)
     elif k=='Hoist':
-        g.ring(-.06,.81,2.15,grey)
+        ring(-.06,.81,1.91,10,orange)
+        gutter([(2.3,.67),(2.30,-1.26),(1.42,-2.14),(.04,-2.14)])
+        row(0,-3.11,14,3.81,.53)
     elif k=='Dies':
-        g.slot(-.34,.43,3.15,3.27,(.21,.21,.82,.82))
+        slot(-3.27,.0,2.13,3.89,(.57,.30,.22,.37))
+        tracks(-.02,-.35,3.89,1.77)
+        gutter([(.87,1.77),(2.15,1.77),(3.16,.76),(3.16,-.36)],tin)
     elif k=='Sensor':
-        # 窗墙围住一侧，踏步的宽度、中心跟门洞一致。
-        g.slot(-.49,1.01,4.66,3.10,(.99,.69,.31,.31),grey)
-        g.slot(-.55,-1.69,2.45,1.91,(.21,.21,.59,.59))
+        slot(-.49,1.01,4.66,3.10,(.99,.69,.31,.31),grey)
+        tread(-.33,-1.68,2.26,1.69,2)
+        gutter([(2.28,.81),(2.28,-.81),(1.53,-1.56),(1.12,-1.56)],tin)
+        row(-2.08,-1.36,5,1.16,.42,True)
     elif k=='Kiln':
-        g.slot(-.78,.75,7.78,8.09,(.71,1.38,.79,.69),grey)
+        slot(-.41,.23,7.62,8.69,.84,grey)
+        for x in (-2,1.42):
+            row(x,-4.72,10,2.97,.64)
+        gutter([(4.37,3.04),(4.37,-2.85),(3.26,-3.96),(2.96,-3.96)])
+        hazard(-4.51,.04,5.18,.40,True)
     elif k=='Gauge':
-        g.slot(0,-1.15,3.04,3.61,(.80,.80,.21,.21))
-        g.slot(-3.30,.17,2.99,5.06,(.87,.36,.80,.35),grey)
+        slot(-3.04,1.35,3.55,3.18,(.35,.21,1.11,.33))
+        tread(2.12,.55,5.43,1.62,3)
+        tracks(0,-1.98,2.06,2.25,True)
+        gutter([(-4.33,-.68),(-3.29,-1.72),(-2.14,-1.72)],tin)
+        row(1.23,2.27,18,4.83,.63)
     elif k=='Scanner':
-        g.slot(0,0,5.30,5.69,.98,grey)
+        slot(0,.16,5.29,5.53,.97,grey)
+        row(-.19,-3.04,12,3.20,.43)
     elif k=='Winch':
         for s in (-1,1):
-            g.slot(3.58*s,0,1.93,5.91,.33,grey)
-        g.slot(0,-1.98,2.97,2.81,(.75,.75,.21,.21))
+            slot(3.58*s,.22,1.93,5.70,.33,grey)
+            slot(2.06*s,.26,.84,5.32,.25,steel)
+        tracks(-.04,.03,5.82,2.19,True)
+        moor(0,-3.14,2.71)
     elif k=='Elbow':
-        # 梯形肩从送出带直接折向回传带；上、下端都是接口，不再在通路上堆箱。
-        bend=[(-3.33,-3.33),(-1.30,-3.33),(1.16,-.87),(1.16,1.38),
-              (-1.29,3.83),(-3.04,2.08),(-1.37,.41),(-1.37,.12),(-2.14,-.65),(-3.33,-.65)]
-        q=g.add(bend,grey)
-        g.add([(-3.18,-3.18),(-1.37,-3.18),(1.01,-.80),(1.01,1.31),
-               (-1.29,3.61),(-2.82,2.08),(-1.22,.48),(-1.22,.05),(-2.07,-.80),(-3.18,-.80)],steel,q)
+        bend=[(-3.38,-1.90),(-1.76,-1.90),(-.17,-.31),(-.17,.95),(-2.35,3.13)]
+        i=run(bend,2.61,grey)
+        j=run(shorten(bend,.052),2.41,tin,i)
+        for sign in (-1,1):
+            a=run(shorten(bend,.106),.26,black,j,sign)
+            run(shorten(bend,.16),.102,steel,a,sign)
+        for q in (-2.37,-1.91,-1.45):
+            rect(-2.70,q,.19,.31,cream,j)
+        slot(3.39,1.04,2.28,5.90,(.27,.21,.47,.59))
+        row(.34,-4.53,14,3.92,.59)
     elif k=='Pack':
-        i=g.slot(2.83,.17,4.69,7.13,(.92,.43,.57,.33),blue)
-        g.slot(2.83,.0,4.08,6.05,.44,tin,parent=i)
-        g.slot(-2.16,2.35,4.37,2.85,(.32,.27,.87,.40))
+        i=slot(2.83,.17,4.69,7.13,(.92,.43,.57,.33),blue)
+        slot(2.83,.0,4.08,6.05,.44,tin,parent=i)
+        slot(9.33,-1.26,4.41,4.42,(.61,.55,.88,.48))
+        slot(7.78,2.81,4.15,2.19,(.26,.22,.23,.51))
+        tracks(-1.56,1.53,3.77,2.15,True)
+        tracks(-2.03,-1.75,4.01,1.53)
+        row(-4.92,.19,15,4.23,.63,True)
+        moor(-1.86,-3.59,2.37)
     elif k=='Chiller':
-        g.ring(.99,.49,2.37,grey)
+        ring(.99,.49,2.19,12,orange)
+        gutter([(-1.15,1.83),(-1.86,1.83),(-2.57,1.12),(-2.57,-1.05),(-1.65,-1.97),(-.12,-1.97)])
+        row(.61,-2.54,10,2.69,.49)
     elif k=='Stock':
-        i=g.slot(-2.00,-.91,7.77,5.27,(.47,1.02,.47,.66),red)
-        g.slot(-2.14,-.92,6.84,4.53,.49,tin,parent=i)
-        g.slot(4.00,1.61,3.85,2.36,(.55,.48,.24,1.00))
+        i=slot(-2.00,-.91,7.77,5.27,(.47,1.02,.47,.66),red)
+        slot(-2.14,-.92,6.84,4.53,.49,tin,parent=i)
+        slot(-10.66,-1.52,4.72,5.36,(1,.26,.50,.43))
+        slot(-10.63,2.44,4.11,2.04,.29)
+        slot(3.87,-3.66,3.87,2.26,(.24,.85,.17,.55))
+        tracks(3.88,1.16,3.31,1.89)
+        tracks(-7.05,-.27,6.41,1.15,True)
+        moor(-.21,-4.87,1.82)
     elif k=='Outrigger':
-        g.slot(0,-.85,2.96,3.45,(.76,.76,.23,.23))
+        slot(-.11,1.43,2.40,2.12,(.47,.44,.31,.32))
+        tracks(0,-1.44,2.84,1.70,True)
+        hazard(0,2.83,1.50,.38)
     elif k=='Packer':
-        g.slot(1.47,-.23,3.95,4.44,(.48,.95,1.20,.57),grey)
+        slot(.77,1.41,4.99,2.31,(.28,.46,.14,.87))
+        tracks(.04,-1.36,6.84,1.57)
+        hazard(-2.98,1.01,1.47,.49,True)
+        row(.13,-4.70,15,4.00,.61)
     elif k=='Receipt':
-        g.slot(-1.59,.29,3.30,2.28,(.31,.69,.69,.31))
+        tracks(.0,.53,5.87,1.5)
+        row(2.12,-2.04,7,2.17,.46,True)
+        slot(-2.17,-2.13,2.09,1.94,.26)
     elif k=='Freight':
-        g.slot(.46,-1.14,4.25,4.32,(.55,.44,.94,.42),grey)
+        slot(.50,-1.27,4.11,4.57,(.55,.44,.98,.43),grey)
+        tracks(.14,2.14,2.13,2.57,True)
+        moor(-2.23,-.12,1.85,True)
     else:
         raise AssertionError('未设计工位地面：'+k)
     g.close()

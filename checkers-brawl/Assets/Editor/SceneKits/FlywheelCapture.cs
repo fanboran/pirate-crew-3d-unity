@@ -23,6 +23,7 @@ namespace CheckersBrawl.EditorTools
         static float FrameStep => MechDemoRig.PressPeriod / FrameCount;
         static bool _recording, _checkingTravel;
         static CrewBase _rider;
+        static FlywheelFerryProbe _probe;
         static Vector3 _stop;
         static int _steps;
         const float StepDuration=.04f;
@@ -55,6 +56,7 @@ namespace CheckersBrawl.EditorTools
             _timeout = EditorApplication.timeSinceStartup + 160;
             _frames = _motionCursor = _steps = 0;
             _checkingTravel=false;
+            _probe=null;
             _lastMotionFrame = -1;
             _recording = Environment.GetEnvironmentVariable("PC3D_FLYWHEEL_CLIP")=="1";
             EditorApplication.update -= Tick;
@@ -79,6 +81,17 @@ namespace CheckersBrawl.EditorTools
                 Directory.CreateDirectory(Folder);
                 var center = new Vector3(level.sizeX/2f,0,level.sizeZ/2f);
                 var main = Camera.main;
+                if (_probe!=null)
+                {
+                    if (_lastMotionFrame==Time.frameCount) return;
+                    _lastMotionFrame=Time.frameCount;
+                    if (_probe.Tick(main,center,Folder))
+                    {
+                        Time.captureDeltaTime=0;
+                        Finish(0);
+                    }
+                    return;
+                }
                 if (_checkingTravel)
                 {
                     FixedStepRun(main,center);
@@ -126,6 +139,7 @@ namespace CheckersBrawl.EditorTools
                 Shot(main,center,"assembly",0,-3,3.3f,30,45,7.5f,1920,1080);
                 Shot(main,center,"crane",18f,12,6.7f,30,45,7.5f,1920,1080);
                 Shot(main,center,"delivery",4,-15,3f,30,45,7.5f,1920,1080);
+                Shot(main,center,"junction",13f,-4f,3.68f,30f,45f,6.81f,1920,1080);
                 Shot(main,center,"elbow",10.9f,-2.8f,3.20f,54f,42f,6.13f,1920,1080);
                 Shot(main,center,"throat",-9.8f,2.9f,4.9f,43,55,5.57f,1920,1080);
                 Shot(main,center,"joint",-2.18f,8.8f,4.35f,47,67,5.54f,1920,1080);
@@ -196,11 +210,16 @@ namespace CheckersBrawl.EditorTools
                 throw new InvalidOperationException("逐物理帧进位异常，预期 "+_stop+" 实际 "+_rider.PhysicsCenter+
                     " 接地 "+_rider.IsGrounded+" 受冲击 "+_rider.IsBlastKnockback);
             Debug.Log("[Flywheel] 回合结束逐物理帧进位、终点站稳通过 "+_rider.PhysicsCenter);
+            if (Environment.GetEnvironmentVariable("PC3D_FLYWHEEL_FERRY")=="1")
+            {
+                _probe=new FlywheelFerryProbe();
+                return;
+            }
             Time.captureDeltaTime=0;
             Finish(0);
         }
 
-        static void Shot(Camera main, Vector3 center, string name, float u, float v, float h,
+        internal static void Shot(Camera main, Vector3 center, string name, float u, float v, float h,
             float elevation, float yaw, float size, int width, int height, bool original = false)
         {
             var root = new GameObject("FlywheelCapture");
@@ -233,7 +252,12 @@ namespace CheckersBrawl.EditorTools
                 root.SetActive(true);
                 cam.orthographicSize = size;
                 rig.PushLightGlobals();
+                bool flight=name.StartsWith("ferry",StringComparison.Ordinal) ||
+                            name.StartsWith("motionFerry",StringComparison.Ordinal);
+                var notice=flight ? Object.FindFirstObjectByType<FlywheelFerryNotice>() : null;
+                if (notice!=null) notice.Present(cam,true);
                 cam.Render();
+                if (notice!=null) notice.Present(main);
                 RenderTexture.active = target;
                 texture.ReadPixels(new Rect(0,0,width,height),0,0,false);
                 texture.Apply(false,false);

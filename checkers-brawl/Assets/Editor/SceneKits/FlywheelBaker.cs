@@ -96,7 +96,7 @@ namespace CheckersBrawl.EditorTools
                     r.sharedMaterials=slots;
                     bool deck=key.StartsWith("Deck_",StringComparison.Ordinal);
                     if (deck) seats++;
-                    if (deck || key.StartsWith("Stop_",StringComparison.Ordinal) ||
+                    if (deck || key=="FlyDeck" || key.StartsWith("Stop_",StringComparison.Ordinal) ||
                         (key.StartsWith("Anim_",StringComparison.Ordinal) && key.EndsWith("_Base",StringComparison.Ordinal)))
                         r.gameObject.AddComponent<TerrainSurfaceMarker>();
                 }
@@ -126,6 +126,14 @@ namespace CheckersBrawl.EditorTools
                 };
                 motion.redPod=Scout("ScoutRed");
                 motion.bluePod=Scout("ScoutBlue");
+                var ferry=root.AddComponent<FlywheelFerry>();
+                ferry.deck=Part("FlyDeck");
+                ferry.cabin=Part("FlyCabin");
+                ferry.go=Part("FlyGo");
+                ferry.last=Part("FlyLast");
+                ferry.fans=new[]{Part("FlyFan0"),Part("FlyFan1"),Part("FlyFan2"),Part("FlyFan3")};
+                // 编辑器总览停在首站；离港灯和巡航灯不能同时出现在同一片表面。
+                ferry.last.gameObject.SetActive(false);
                 FlywheelTransfer.Line Line(string key,Vector3 dir) => new FlywheelTransfer.Line {
                     floor=Part("Deck_"+key).GetComponent<MeshRenderer>(),
                     chain=Part("Chain_"+key),lights=Part("Pilot_"+key),treads=Part("Tread_"+key),

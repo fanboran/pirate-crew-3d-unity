@@ -11,6 +11,17 @@ namespace CheckersBrawl.EditorTools
     /// <summary>在实际场景、真实棋子尺寸上核对往返，不以平面中心距当作接通。</summary>
     static class FlywheelAudit
     {
+        static IEnumerable<Vector2> Fractions
+        {
+            get
+            {
+                foreach(float f in new[] {0,.49f,.82f}) yield return new Vector2(f,f);
+                foreach(float f in new[] {.23f,.41f,.63f,.77f,.89f})
+                foreach(float g in new[] {.36f,.69f,.82f})
+                    yield return new Vector2(f,g);
+            }
+        }
+
         public static void Routes(BattleController controller)
         {
             Physics.SyncTransforms();
@@ -33,12 +44,14 @@ namespace CheckersBrawl.EditorTools
                         return false;
                     return hit.collider.transform.parent==marker.transform;
                 }
-                foreach(float a in new[] {0,.49f,.82f})
+                // 扩宽的工位不能只看对角线：一端靠近边缘时，另一轴往往要避开箱角。
+                foreach(var span in Fractions)
                 for(int i=-1;i<=1;i++)
                 for(int j=-1;j<=1;j++)
                 {
-                    if (a==0 ? i!=0 || j!=0 : i==0 && j==0) continue;
-                    Vector3 p=new Vector3(b.center.x+a*b.extents.x*i,b.max.y,b.center.z+a*b.extents.z*j);
+                    if (span.x==0 ? i!=0 || j!=0 : i==0 && j==0) continue;
+                    Vector3 p=new Vector3(b.center.x+span.x*b.extents.x*i,b.max.y,b.center.z+span.y*b.extents.z*j);
+                    if(choices.Contains(p+Vector3.up*(half.y+.005f))) continue;
                     Vector3 corner=new Vector3(half.x+.07f,0,half.z+.07f);
                     if (!Clear(p) || !Clear(p+corner) || !Clear(p-corner)) continue;
                     corner.x = -corner.x;
@@ -83,6 +96,20 @@ namespace CheckersBrawl.EditorTools
                 if (!Cross(keys[i],keys[j])) continue;
                 connected[i,j]=connected[j,i]=true;
                 links++;
+            }
+            // 关键分流口须实跳双向成立，不能仅凭新增边抵消原线路的丢失。
+            foreach(string pair in ("Scanner/Winch Pack/Winch Sensor/Turntable RollOut/Turntable " +
+                "RollIn/Turntable Dies/Turntable Outrigger/Stock Operator/Stock Cable/Stock Receipt/Spool " +
+                "Freight/Spool Elbow/Spool Kiln/Sensor Gallery/Sensor Bed/Sensor Gauge/Scanner Packer/RollOut " +
+                "Outrigger/RollOut Elbow/RollOut Dies/RollOut Pack/RollIn Kiln/RollIn Gauge/RollIn Elbow/RollIn " +
+                "Packer/Receipt Outrigger/Packer Cable/Packer Elbow/Pack Chiller/Pack Cable/Outrigger " +
+                "Hammer/Operator Dies/Operator Bed/Kiln Hammer/Hoist Gallery/Hoist Bed/Hoist Dies/Gallery " +
+                "Bed/Gallery Chiller/Freight Chiller/Elbow").Split(' '))
+            {
+                var ends=pair.Split('/');
+                int a=keys.IndexOf("Deck_"+ends[0]),b=keys.IndexOf("Deck_"+ends[1]);
+                if(a<0 || b<0 || !connected[a,b])
+                    throw new InvalidOperationException("原有双向跳线断开："+pair);
             }
             int minimum=size, cut=0;
             for(int omit=-1;omit<size;omit++)

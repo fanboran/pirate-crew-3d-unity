@@ -124,6 +124,7 @@ def crane():
         dot(m,x,0,8.11,.19,cyan,h=.26)
     box(m,(9.3,2.17,1.46),(0,0,6.5),.4,.2,.18,blue,steel,cream)
     for s in (-1,1):
+        M.hazard_plate_oriented(m,2.08,.48,(s*3.0,-1.09,7.22),(0,-1,0),stripe=.31)
         plate(m,(8.76,.2,.18),(0,s*.68,6.32),.045,grey)
     M.ladder(m,(-4.12,0,.72),h=5.7,w=.7,yaw=pi/2)
     emit(m,'Stop_RailCrane',base.origin)
@@ -155,7 +156,7 @@ def shipping():
     """打好箱的成品轮在低位吊带上等待起运。留下靠岸一侧的空走道。"""
     deck=decks['Freight']
     m=surface()
-    box(m,(3.57,3.59,.25),(0,0,.015),.30,.1,.057,grey,steel,tin)
+    box(m,(3.57,3.59,.25),(0,0,0),.30,.1,.057,grey,steel,tin)
     for s in (-1,1):
         plate(m,(.27,3.1,.2),(s*1.51,0,.22),.048,cream)
         for f in (-1,1):
