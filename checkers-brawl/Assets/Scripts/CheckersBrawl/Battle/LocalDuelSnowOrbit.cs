@@ -237,19 +237,7 @@ namespace CheckersBrawl.Battle
             }
         }
 
-        // Launched only under the opt-in after the regular menu reaches Battle. The input component runs before
-        // the camera rig; this separate component runs after production camera and weather LateUpdates.
-        [DefaultExecutionOrder(10000)]
-        sealed class OffscreenSubmitLoop : MonoBehaviour
-        {
-            internal LocalDuelSnowOrbit Owner;
-            void LateUpdate()
-            {
-                if (Owner != null) Owner.SubmitOffscreen();
-            }
-        }
-
-        void SubmitOffscreen()
+        internal void SubmitOffscreen()
         {
             if (_request == null || _offscreenFailure != null || _lastRequestFrame == Time.frameCount) return;
             if (_main == null || _main.enabled || _main.targetTexture != _offscreenTarget ||
