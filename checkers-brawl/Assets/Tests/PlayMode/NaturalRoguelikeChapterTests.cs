@@ -37,6 +37,7 @@ namespace CheckersBrawl.Tests
             readonly int _map;
             readonly double _start, _fixedStart, _utcStart;
             double _wall, _physics, _scaled, _unscaled, _lastFrameWall, _maxGap, _nextReport;
+            bool _closed;
             int _frames;
 
             public StagePacing(int map)
@@ -62,6 +63,8 @@ namespace CheckersBrawl.Tests
 
             public void AtFrame(BattleController board, BattleInteractionController input, bool final = false)
             {
+                if (_closed) return;
+                _closed = final;
                 double now = Time.realtimeSinceStartupAsDouble;
                 _maxGap = Math.Max(_maxGap, now - _lastFrameWall);
                 _lastFrameWall = now;
@@ -716,6 +719,8 @@ namespace CheckersBrawl.Tests
                     input.ReviewPointAimScreenPosition = null;
                     input.ReviewDollPickerWorldPoint = null;
                 }
+                // Keep the last window even if an input assertion interrupted the battle.
+                if (pacing != null && input != null && battle != null) pacing.AtFrame(battle, input, true);
                 if (paceObserver != null && battle != null) battle.StopCoroutine(paceObserver);
                 if (projectileObserver != null && battle != null) battle.StopCoroutine(projectileObserver);
                 if (cameraMouse != null) UnityEngine.Object.Destroy(cameraMouse);

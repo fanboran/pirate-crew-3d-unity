@@ -31,10 +31,25 @@ namespace CheckersBrawl.Tests
                 _controller = input;
             }
 
-            public void MiddleDrag(Vector2 pixels)
+            public IEnumerator DeliverMiddleDrag(Vector2 pixels)
             {
                 Assert.IsFalse(_drag.HasValue);
+                int frame = Time.frameCount, before = Delivered;
+                double start = Time.realtimeSinceStartupAsDouble;
                 _drag = pixels;
+                // A wall-clock delay alone is not an input frame. Wait for LateUpdate on
+                // the existing controller, once, even if the machine slept during that frame.
+                do { yield return null; }
+                while (Time.frameCount == frame && Delivered == before &&
+                    Time.realtimeSinceStartupAsDouble - start < 1);
+                double elapsed = Time.realtimeSinceStartupAsDouble - start;
+                if (elapsed >= .20 || Delivered != before + 1)
+                    Debug.Log($"[RunDrag] frame={frame}→{Time.frameCount} wall={elapsed:F3} " +
+                        $"delivered={before}→{Delivered} bound={_controller != null} enabled={isActiveAndEnabled}");
+                Assert.AreEqual(before + 1, Delivered, "中键导航输入没有通过正常相机消费帧");
+                // The original pan cadence includes the delivery frame. Do not add .2s to it.
+                if (elapsed < .20)
+                    yield return new WaitForSecondsRealtime((float)(.20 - elapsed));
             }
 
             void LateUpdate()
@@ -74,10 +89,7 @@ namespace CheckersBrawl.Tests
                 delta.y /= Mathf.Clamp(Mathf.Abs(camera.transform.forward.y), .30f, 1f);
                 Vector2 drag = Vector2.ClampMagnitude(delta, Mathf.Min(rect.width, rect.height) * .43f);
                 if (drag.sqrMagnitude < 16f) break;
-                int sentBefore = mouse.Delivered;
-                mouse.MiddleDrag(drag);
-                yield return new WaitForSecondsRealtime(.20f);
-                Assert.AreEqual(sentBefore + 1, mouse.Delivered, "中键导航输入没有通过正常相机消费帧");
+                yield return mouse.DeliverMiddleDrag(drag);
             }
 
             bool clear = tactical.ReadOpenPointer(cmd.Crew, target, out var finalCursor, out var surface, out string afterBlock);
@@ -159,10 +171,7 @@ namespace CheckersBrawl.Tests
                 pixels = Vector2.ClampMagnitude(pixels, Mathf.Min(view.width, view.height) * .32f);
                 if (pixels.sqrMagnitude < 15f * 15f) break;
                 visit.Drags.Add(pixels);
-                int received = mouse.Delivered;
-                mouse.MiddleDrag(pixels);
-                yield return new WaitForSecondsRealtime(.20f);
-                Assert.AreEqual(received + 1, mouse.Delivered);
+                yield return mouse.DeliverMiddleDrag(pixels);
             }
         }
 
@@ -170,8 +179,7 @@ namespace CheckersBrawl.Tests
         {
             for (int i = visit.Drags.Count - 1; i >= 0; i--)
             {
-                mouse.MiddleDrag(-visit.Drags[i]);
-                yield return new WaitForSecondsRealtime(.20f);
+                yield return mouse.DeliverMiddleDrag(-visit.Drags[i]);
             }
             if (visit.OpenedOverview)
             {
