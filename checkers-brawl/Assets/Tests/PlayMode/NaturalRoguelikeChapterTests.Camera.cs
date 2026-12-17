@@ -183,19 +183,21 @@ namespace CheckersBrawl.Tests
 
         // The ordinary Center button just looks back at the nearest red pawn.
         // Spend the same single retry on an unread enemy's real health-bar button instead.
-        static CrewBase FocusUnseenEnemy(BattleHud hud, BattleController battle, TacticalPlayerPolicy tactical)
+        static CrewBase FocusUnseenEnemy(BattleHud hud, BattleController battle, TacticalPlayerPolicy tactical, int firstSlot)
         {
             var bar = typeof(BattleHud).GetField("teamBarBlue", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.GetValue(hud) as BattleHud.TeamBarView;
             var events = EventSystem.current;
             if (bar?.segments == null || events == null) return null;
             var hits = new List<RaycastResult>(12);
-            int slot = 0;
-            foreach (CrewBase foe in battle.GetTeam(1).Characters)
+            var roster = battle.GetTeam(1).Characters;
+            int count = Mathf.Min(roster.Count, bar.segments.Length);
+            for (int i = 0; i < count; ++i)
             {
+                int slot = (firstSlot + i) % count;
+                var foe = roster[slot];
                 if (foe == null) continue;
-                if (slot >= bar.segments.Length) break;
-                var button = bar.segments[slot++]?.button;
+                var button = bar.segments[slot]?.button;
                 if (!foe.Alive || button == null || !button.isActiveAndEnabled || !button.IsInteractable() ||
                     tactical.SeenFromCurrentView(foe)) continue;
                 var graphic = button.targetGraphic;

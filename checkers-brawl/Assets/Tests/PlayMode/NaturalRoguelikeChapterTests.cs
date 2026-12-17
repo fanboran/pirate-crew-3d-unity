@@ -262,6 +262,11 @@ namespace CheckersBrawl.Tests
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
             bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
                 ShellAndBootsAt(0);
+            // 对照组不变；实验组只把原来一次居中重试换成看另一队已公开的单位栏。
+            bool seekByTab = shotFirst && RunChoices &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1";
+            bool tryEnemyBar = bootsFocus || seekByTab;
+            int nextBlueSlot = 0;
             bool readContour = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
             var tactical = _tacticalPolicy
                 ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots, readContour)
@@ -383,11 +388,15 @@ namespace CheckersBrawl.Tests
                             refocusTurn = battle.CurrentTeam.TotalTurnsTaken;
                             var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
                             var beforeFocus = team.SelectedCharacter;
-                            string visibleBefore = bootsFocus ? tactical.ReadableEnemyIds() : null;
-                            bool cameraTrace = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CAMERA_TRACE") == "1";
+                            string visibleBefore = tryEnemyBar ? tactical.ReadableEnemyIds() : null;
+                            bool cameraTrace = tryEnemyBar && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CAMERA_TRACE") == "1";
                             var driverBefore = cameraTrace ? UnityEngine.Object.FindObjectOfType<BattleCameraDriver>() : null;
                             Vector3 goalBefore = driverBefore != null ? driverBefore.GoalPosition : Vector3.zero;
-                            var foe = bootsFocus && hud != null ? FocusUnseenEnemy(hud, battle, tactical) : null;
+                            var foe = tryEnemyBar && hud != null
+                                ? FocusUnseenEnemy(hud, battle, tactical, seekByTab ? nextBlueSlot : 0)
+                                : null;
+                            if (seekByTab && foe != null)
+                                nextBlueSlot = battle.GetTeam(1).IndexOf(foe) + 1;
                             float sinceClick = Time.realtimeSinceStartup;
                             Coroutine earlyFrame = null;
                             if (foe == null)
@@ -416,7 +425,10 @@ namespace CheckersBrawl.Tests
                                     LogBloodbarFrame(trace, foe, sinceClick, "0.35");
                                     trace.Log(tactical.DescribeFocusedEnemy(battle, foe));
                                 }
-                                trace.Log($"血条取景后可见=[{tactical.ReadableEnemyIds()}]；下一帧按真实视口重选");
+                                string afterFocus = tactical.ReadableEnemyIds();
+                                trace.Log($"血条取景后可见=[{afterFocus}]；下一帧按真实视口重选");
+                                if (seekByTab)
+                                    Debug.Log($"[EnemyTab] map={battle.LevelNumber} redTurn={refocusTurn} blue={foe.CrewId} 真实取景 [{visibleBefore}]→[{afterFocus}]");
                             }
                             continue;
                         }
