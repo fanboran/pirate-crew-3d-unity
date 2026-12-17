@@ -140,7 +140,7 @@ namespace CheckersBrawl.Tests
             yield return FindAim(water: true);
             yield return ReleaseCoin(1, water: true);
             Assert.AreEqual(7, _red.CoinThrowsRemaining);
-            Assert.AreEqual(0, _red.Inventory.CoinPackCount);
+            Assert.AreEqual(0, BattleApi.Team(0).UnitAt(0).CoinPacks);
             Assert.IsFalse(_input.SelectUnit(_battle.GetTeam(0).Characters[1]));
             Assert.IsFalse(_input.SelectThrowSelf());
             Assert.IsFalse(BattleApi.SelectWeapon((int)WeaponId.Cannonball));
@@ -179,7 +179,7 @@ namespace CheckersBrawl.Tests
             Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
             yield return FindAim(water: false);
             yield return ReleaseCoin(1, water: false);
-            Assert.AreEqual(1, _red.Inventory.CoinPackCount);
+            Assert.AreEqual(1, BattleApi.Team(0).UnitAt(0).CoinPacks);
             yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "整组金币未等到正常换手");
             VerifyReceipts(8, ThrowEndKind.Burst);
             CheckSingleSequence();
