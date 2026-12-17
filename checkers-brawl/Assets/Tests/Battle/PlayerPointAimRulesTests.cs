@@ -69,6 +69,123 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(Vector3.Distance(hit.Point, start), Is.LessThan(.003f));
         }
 
+
+        [Test]
+        public void ManualHighArcAddsLiftWithoutExtendingLevelRange()
+        {
+            var half = new Vector3(.3f, 1.01605f, .3f);
+            var origin = new Vector3(20f, half.y, 20f);
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FlatPlaneTerrain(0f), -1f, 60f, 60f);
+            for (int angle = 10; angle <= 90; angle++)
+            {
+                Vector3 v = JumpRules.DragLaunchVelocity(90f, angle, 1f, world, origin, half, 0, _arc);
+                Assert.IsTrue(JumpRules.PredictLanding(world, origin, v, half, 0, _arc,
+                    out _, out var hit, out _, out bool blocked));
+                Assert.IsFalse(blocked);
+                Assert.That(hit.Point.x - origin.x, Is.LessThanOrEqualTo(12.001f), $"angle {angle}");
+            }
+            Assert.That(_arc[18].y - origin.y, Is.EqualTo(8.664f).Within(.001f));
+            Assert.That(JumpRules.MaxRise, Is.EqualTo(8.664f).Within(.001f));
+        }
+
+        [TestCase(12f, 3f)]
+        [TestCase(5f, 7f)]
+        public void UpperPlatformAndReturnAreRealManualArcs(float dx, float height)
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(2f, 2f, 6f, 10f, 1f);
+            terrain.AddPlatform(5f + dx - 1.2f, 2f, 5f + dx + 1.2f, 10f, 1f + height);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 30f, 30f);
+            var half = new Vector3(.3f, 1.01605f, .3f);
+            var low = new Vector3(5f, 1f, 5f);
+            var high = low + new Vector3(dx, height, 0f);
+            Verify(low, high);
+            Verify(high, low);
+
+            void Verify(Vector3 floor, Vector3 to)
+            {
+                Vector3 at = floor + Vector3.up * (half.y + .002f);
+                Vector3 v = PointAimRules.SelectJump(world, at, to, half, 0, _arc, out bool clamped);
+                Assert.IsFalse(clamped);
+                var p = JumpRules.ToJumpParams(v);
+                Vector3 manual = JumpRules.DragLaunchVelocity(p.YawDegrees, p.ElevationDegrees, p.Power,
+                    world, at, half, 0, _arc);
+                Assert.That(Vector3.Distance(v, manual), Is.LessThan(.001f));
+                Assert.IsTrue(JumpRules.PredictLanding(world, at, manual, half, 0, _arc,
+                    out _, out var hit, out _, out bool blocked));
+                Assert.IsFalse(blocked);
+                Assert.That(Vector3.Distance(hit.SurfacePoint, to), Is.LessThan(.02f));
+            }
+        }
+
+        [Test]
+        public void SolidRoofStopsClimbAndOutOfReachHeightCannotGrantExtraSpeed()
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(1f, 1f, 10f, 10f, 1f);
+            terrain.AddPlatform(1f, 1f, 10f, 10f, 6f, .5f);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 20f, 20f);
+            var half = new Vector3(.3f, 1.01605f, .3f);
+            var origin = new Vector3(4f, 1f + half.y, 5f);
+            var v = PointAimRules.SelectJump(world, origin, new Vector3(6f, 6f, 5f), half, 0, _arc);
+            Assert.IsTrue(JumpRules.PredictLanding(world, origin, v, half, 0, _arc,
+                out _, out var hit, out _, out bool blocked));
+            Assert.IsTrue(blocked);
+            Assert.That(hit.SurfacePoint.y, Is.EqualTo(1f).Within(.01f));
+            Assert.IsTrue(PointAimRules.MissedJumpLayer(hit.SurfacePoint + Vector3.up * 5f, hit));
+            Assert.IsFalse(PointAimRules.MissedJumpLayer(hit.SurfacePoint, hit));
+            var impossible = PointAimRules.SelectJump(world, origin, new Vector3(5f, 30f, 5f),
+                half, 0, _arc, out bool clamped);
+            Assert.IsTrue(clamped);
+            Assert.That(impossible.magnitude, Is.LessThanOrEqualTo(JumpRules.MaxLaunchSpeed + .001f));
+        }
+
+        [Test]
+        public void DownhillLandingKeepsTheLowerSupportUnderAnOverhang()
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(2f, 2f, 6f, 10f, 6f);
+            terrain.AddPlatform(10f, 2f, 16f, 10f, 1f);
+            terrain.AddPlatform(10f, 2f, 16f, 10f, 10f, .5f);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 20f, 20f);
+            var half = new Vector3(.3f, 1.01605f, .3f);
+            var origin = new Vector3(5f, 6f + half.y, 5f);
+            var target = new Vector3(13f, 1f, 5f);
+            var v = PointAimRules.SelectJump(world, origin, target, half, 0, _arc, out bool clamped);
+            Assert.IsFalse(clamped);
+            Assert.IsTrue(JumpRules.PredictLanding(world, origin, v, half, 0, _arc,
+                out _, out var hit, out _, out bool blocked));
+            Assert.IsFalse(blocked);
+            Assert.That(Vector3.Distance(hit.SurfacePoint, target), Is.LessThan(.02f));
+        }
+
+        // 正式关 _golden 轮廓沿 z 恒定的中心线切片，不等同原生场景 MeshCollider 验证。
+        [TestCase(38f, 27.93f, 38.32f, 4f, 18.99f, 26.27f, 7f, 28.7f, 19.8f)] // 水墨
+        [TestCase(51f, 44.07f, 51.13f, 1.5f, 33.90f, 43.91f, 3f, 44.9f, 34.7f)] // 飞轮
+        [TestCase(14f, 42.77f, 50.19f, 4.06f, 33.10f, 40.72f, 6.85f, 43.6f, 33.9f)] // 熔炉
+        public void RaisedBankCrossSectionClearsTheLip(float z, float left, float right, float low,
+            float start, float end, float high, float fromX, float toX)
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(left, z - 2f, right, z + 2f, low);
+            terrain.AddPlatform(start, z - 2f, end, z + 2f, high);
+            var world = new BattlePhysicsWorld();
+            world.Configure(terrain, -1f, 80f, 80f);
+            var half = new Vector3(.3f, 1.01605f, .3f);
+            var origin = new Vector3(fromX, low + half.y + .002f, z);
+            var target = new Vector3(toX, high, z);
+            var v = PointAimRules.SelectJump(world, origin, target, half, 0, _arc);
+            Assert.IsTrue(JumpRules.PredictLanding(world, origin, v, half, 0, _arc,
+                out _, out var hit, out float time, out bool blocked));
+            Assert.IsFalse(blocked, $"hit={hit.SurfacePoint.x},{hit.SurfacePoint.y} time={time}");
+            Assert.AreEqual(BallisticHitKind.Floor, hit.Kind);
+            Assert.That(Vector3.Distance(hit.SurfacePoint, target), Is.LessThan(.02f));
+        }
+
         [Test]
         public void ShortRaisedShelfChoosesRealClearanceRatherThanHittingTheFrontWall()
         {

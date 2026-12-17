@@ -288,6 +288,7 @@ namespace CheckersBrawl.Battle
                 float intended = new Vector2(target.x - originWorld.x, target.z - originWorld.z).magnitude;
                 float reached = new Vector2(hit.SurfacePoint.x - originWorld.x, hit.SurfacePoint.z - originWorld.z).magnitude;
                 obstructed |= Vector3.Distance(hit.SurfacePoint, target) > 1.75f && reached < intended - 1.25f;
+                if (options.Jump) obstructed |= PointAimRules.MissedJumpLayer(target, hit);
             }
 
             if (!landed || count < 1)

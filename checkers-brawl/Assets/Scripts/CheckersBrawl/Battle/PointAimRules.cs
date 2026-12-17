@@ -58,47 +58,85 @@ namespace CheckersBrawl.Battle
             return (delta - Vector3.up * fall) / seconds;
         }
 
+        // A lower floor directly under the pointer is a miss even if its XZ is exact.
+        public static bool MissedJumpLayer(Vector3 target, BallisticHit hit) =>
+            Mathf.Abs(hit.SurfacePoint.y - target.y) > ClearTargetError;
+
         public static Vector3 SelectJump(BattlePhysicsWorld world, Vector3 origin, Vector3 surface,
-            Vector3 half, int crew, Vector3[] samples)
+            Vector3 half, int crew, Vector3[] samples) =>
+            SelectJump(world, origin, surface, half, crew, samples, out _);
+
+        public static Vector3 SelectJump(BattlePhysicsWorld world, Vector3 origin, Vector3 surface,
+            Vector3 half, int crew, Vector3[] samples, out bool clamped)
         {
+            surface = JumpRules.ClampTarget(origin, surface, out clamped);
             Vector3 target = surface + Vector3.up * half.y;
             Vector3 delta = target - origin;
-            Vector3 normal = JumpRules.LaunchVelocity(origin, target);
             float distance = new Vector2(delta.x, delta.z).magnitude;
-            float normalTime = distance > .001f
-                ? distance / new Vector2(normal.x, normal.z).magnitude : JumpRules.FlightTimeForDistance(distance);
-            Vector3 best = VelocityAtTime(delta, StandardThrowRules.LaunchGravityY, normalTime);
-            // Picking straight down has no XZ flight time to recover. The inverse at
-            // MinFlightTime must respect the same minimum lift as every later candidate.
-            best.y = Mathf.Max(JumpRules.MinDownwardJumpUpVelocity, best.y);
-            float leastError = JumpError(world, origin, best, surface, half, crew, samples);
-            if (leastError <= ClearTargetError || world == null) return best;
-            // Do not create a more powerful jump to bypass a cliff. Prefer reallocating the
-            // existing launch to lift when the intended platform is actually reachable.
-            float limit = Mathf.Max(normal.magnitude, JumpRules.MaxLaunchSpeed * 1.05f);
-            for (int i = 1; i <= 5; i++)
+            float normalTime = JumpRules.FlightTimeForDistance(distance);
+            if (delta.y < 0f && distance > .001f)
             {
-                Vector3 candidate = VelocityAtTime(delta, StandardThrowRules.LaunchGravityY,
-                    normalTime + i * 2 * LevelGeometry.FrameSeconds);
-                if (candidate.sqrMagnitude > limit * limit || candidate.y < JumpRules.MinDownwardJumpUpVelocity)
-                    continue;
-                float error = JumpError(world, origin, candidate, surface, half, crew, samples);
-                if (error >= leastError) continue;
-                best = candidate;
-                leastError = error;
-                if (error <= ClearTargetError) break;
+                // Preserve the existing lift and flight time to the lower catch.
+                Vector3 normal = JumpRules.LaunchVelocity(origin, target);
+                normalTime = distance / new Vector2(normal.x, normal.z).magnitude;
             }
-            return best;
-        }
 
-        static float JumpError(BattlePhysicsWorld world, Vector3 origin, Vector3 velocity, Vector3 target,
-            Vector3 half, int crew, Vector3[] samples)
-        {
-            if (!JumpRules.PredictLanding(world, origin, velocity, half, crew, samples,
-                out _, out var hit, out _, out bool blocked) ||
-                (hit.Kind != BallisticHitKind.Floor && hit.Kind != BallisticHitKind.Obstacle))
-                return float.PositiveInfinity;
-            return Vector3.Distance(hit.SurfacePoint, target) + (blocked ? 1f : 0f);
+            const float gravity = StandardThrowRules.LaunchGravityY;
+            const float speed = JumpRules.MaxLaunchSpeed;
+            const float step = LevelGeometry.FrameSeconds;
+            float leastError = float.PositiveInfinity;
+            Vector3 best = default;
+            // Preserve short hops. If blocked, try longer arcs to the SAME target, through the
+            // last feasible tick. A high shelf can only catch us on the descending sweep.
+            const float effectiveSpeed = speed + .5f * gravity * step;
+            float lastTime = (effectiveSpeed + Mathf.Sqrt(Mathf.Max(0f,
+                effectiveSpeed * effectiveSpeed + 2f * gravity * delta.y))) / -gravity;
+            // On level ground and descents keep the original five retries. For climbs, do
+            // cheap arithmetic first; spend a sweep at the steepest legal arc, not beyond it.
+            int attempts = delta.y > 0f ? Mathf.CeilToInt((lastTime - normalTime) / (2 * step)) : 5;
+            float previousLegal = 0f;
+            for (int i = 0; i <= attempts; i++)
+            {
+                float t = Mathf.Min(lastTime, normalTime + i * 2 * step);
+                Vector3 v = VelocityAtTime(delta, gravity, t);
+                if (v.sqrMagnitude > speed * speed)
+                {
+                    if (previousLegal <= 0f) continue;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float middle = (previousLegal + t) * .5f;
+                        if (VelocityAtTime(delta, gravity, middle).sqrMagnitude <= speed * speed)
+                            previousLegal = middle;
+                        else t = middle;
+                    }
+                    t = previousLegal;
+                    v = VelocityAtTime(delta, gravity, t);
+                    attempts = i;
+                }
+                previousLegal = t;
+                v.y = Mathf.Max(JumpRules.MinDownwardJumpUpVelocity, v.y);
+                if (delta.y > 0f && v.y + gravity * Mathf.Ceil(t / step) * step >= 0f) continue;
+                bool needsCatch = JumpRules.NeedsUpperLanding(v);
+                if (needsCatch && delta.y <= 0f) continue;
+                if (world == null && !needsCatch) return v;
+                bool landed = JumpRules.PredictLanding(world, origin, v, half, crew, samples,
+                    out _, out var hit, out _, out bool blocked);
+                if (needsCatch && (!landed || blocked || !JumpRules.CaughtAbove(origin, hit))) continue;
+                // An unreachable surface must still preview a real, legal launch, even over water.
+                if (best == default) best = v;
+                if (!landed || (hit.Kind != BallisticHitKind.Floor && hit.Kind != BallisticHitKind.Obstacle))
+                    continue;
+                float error = Vector3.Distance(hit.SurfacePoint, surface) + (blocked ? 1f : 0f);
+                if (error <= ClearTargetError) return v;
+                if (error >= leastError) continue;
+                best = v;
+                leastError = error;
+            }
+            if (best != default) return best;
+            clamped = true;
+            float yaw = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Atan2(speed * speed, -gravity * distance) * Mathf.Rad2Deg;
+            return JumpRules.DragLaunchVelocity(yaw, pitch, 1f);
         }
 
         public static Vector3 SelectThrow(BattlePhysicsWorld world, Vector3 origin, PointAimSurface surface,

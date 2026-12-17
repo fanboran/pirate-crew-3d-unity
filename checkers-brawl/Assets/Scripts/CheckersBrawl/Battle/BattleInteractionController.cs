@@ -893,8 +893,7 @@ namespace CheckersBrawl.Battle
             // 跳跃走独立的 12 m 包络（逐环推同一套初速合成，不再吃武器 30 m 的旧口径）。
             Vector3 velocity = _opIsWeapon
                 ? StandardThrowRules.LaunchVelocity(_params)
-                : JumpRules.DragLaunchVelocity(
-                    _params.YawDegrees, _params.ElevationDegrees, _params.Power);
+                : ManualJump(origin);
 
             _aimClamped = false;
             UpdatePreviewAndTelemetry(origin, velocity, desiredTarget: null);
@@ -903,8 +902,17 @@ namespace CheckersBrawl.Battle
                 ExecuteModule((crew, used, roll) => SpawnWeapon(crew, used, origin, velocity, roll), velocity);
         }
 
-        void AdvanceManualAim(int yaw, int elevation, int power, float dt) =>
+        Vector3 ManualJump(Vector3 origin) => JumpRules.DragLaunchVelocity(
+            _params.YawDegrees, _params.ElevationDegrees, _params.Power, battle.PhysicsWorld,
+            origin, _selected.WorldHalfExtents, _selected.CrewId, _pointAimSamples);
+
+        void AdvanceManualAim(int yaw, int elevation, int power, float dt)
+        {
+            float angle = _params.ElevationDegrees + elevation * StandardThrowRules.ElevationRateDegreesPerSecond * dt;
             _params = StandardThrowRules.Advance(_params, yaw, elevation, power, dt, weapon: _opIsWeapon);
+            if (!_opIsWeapon)
+                _params.ElevationDegrees = Mathf.Clamp(angle, StandardThrowRules.ElevationMinDegrees, 90f);
+        }
 
         /// <summary>
         /// 落点选择式：玩家指向一个世界表面；自动运镜不重新拾取目标。
@@ -1048,9 +1056,10 @@ namespace CheckersBrawl.Battle
             }
             else
             {
-                _aimPoint = JumpRules.ClampTarget(origin, surface.Point, out _aimClamped);
-                _aimVelocity = PointAimRules.SelectJump(world, origin, _aimPoint, half, crew, _pointAimSamples);
-                _params = BallisticAimRules.ToThrowParams(_aimVelocity);
+                _aimPoint = JumpRules.ClampTarget(origin, surface.Point, out _);
+                _aimVelocity = PointAimRules.SelectJump(world, origin, surface.Point, half, crew, _pointAimSamples,
+                    out _aimClamped);
+                _params = JumpRules.ToJumpParams(_aimVelocity);
             }
             _hasAim = true;
         }
@@ -1260,8 +1269,7 @@ namespace CheckersBrawl.Battle
                     }
                     else if (!_opIsWeapon)
                     {
-                        velocity = JumpRules.DragLaunchVelocity(
-                            _params.YawDegrees, _params.ElevationDegrees, _params.Power);
+                        velocity = ManualJump(origin);
                     }
                     else
                     {
