@@ -269,6 +269,108 @@ namespace CheckersBrawl.Tests
             yield return SceneFlowTests.WaitForTransitionEnd();
         }
 
+        [UnityTest]
+        public IEnumerator WorkshopPreview_OnlyPromisesActionsActuallyAvailableAndPreservesBothRoutes()
+        {
+            var screen = Object.FindObjectOfType<LevelSelectController>();
+            Assert.IsNotNull(screen);
+            // 只用结算 API 布置战后页面；从查看奖励开始，进入工坊和补给用正式 UGUI 射线。
+            for (int state = 0; state <= 2; state++)
+            {
+                var run = RoguelikeRunApi.StartNewRun(17, PendingLevel.RunMaps());
+                int map = run.CurrentMapNumber;
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(map));
+                var binding = RoguelikeRunApi.BeginBattle(map, run.PieceCount, true, false);
+                Assert.IsNotNull(binding);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]));
+                if (state == 0)
+                {
+                    screen.Refresh();
+                    yield return null;
+                    var shell = Find("LootArmorShell", "铁甲护壳");
+                    yield return InspectOffer(shell);
+                    AssertFits(shell.GetComponentInChildren<TMP_Text>());
+                    StringAssert.Contains("击退最多减半", shell.GetComponentInChildren<TMP_Text>().text);
+                    if (GameObject.Find("Lookout") != null)
+                    {
+                        var brief = NamedText("Brief");
+                        AssertFits(brief);
+                        StringAssert.Contains("击退只减半一次", brief.text);
+                    }
+                }
+
+                Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+                Assert.IsTrue(run.Weapons.Any(w => w.WeaponId == RoguelikeWeaponId.CherryBomb));
+                int id = 0;
+                if (state != 0)
+                    Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out id));
+                if (state == 2)
+                {
+                    Assert.IsTrue(run.TryUnlockBranch(id, RoguelikeCatalog.DoubleRollBranch));
+                    Assert.IsTrue(run.TryUnlockBranch(id, RoguelikeCatalog.LoadedDiceBranch));
+                }
+                var doors = run.RouteDoors.Where(d => !d.IsWorkshop)
+                    .Select(d => (d.MapNumber, d.NodeType, d.RewardType)).ToArray();
+                Assert.AreEqual(2, doors.Length);
+                int beforeQuota = run.ReviveQuota;
+                int beforeAmmo = run.Weapons.Where(w => w.WeaponId == RoguelikeWeaponId.GamblerDice)
+                    .Sum(w => w.AmmoRemaining);
+
+                screen.Refresh();
+                yield return null;
+                var row = Find("VisitWorkshop", "工坊");
+                yield return InspectOffer(row);
+                var caption = row.GetComponentInChildren<TMP_Text>();
+                AssertFits(caption);
+                StringAssert.Contains(state == 0 ? "仅复活额度" : state == 1 ? "补给或骰组进化" : "补额度与骰子", caption.text);
+                if (GameObject.Find("Lookout") != null)
+                {
+                    var brief = NamedText("Brief");
+                    AssertFits(brief);
+                    StringAssert.Contains(state == 0 ? "暂无骰组" : "每套骰子", brief.text);
+                    Assert.AreEqual(state == 1, brief.text.Contains("骰组进化"));
+                }
+                Assert.IsFalse(run.WorkshopPending);
+                Click(row);
+                yield return null;
+                Assert.IsTrue(run.WorkshopPending);
+                Assert.AreEqual(state == 1, GameObject.Find("DoubleRoll" + id) != null);
+                Assert.AreEqual(state == 1, GameObject.Find("LoadedDice" + id) != null);
+                var refill = Find("WorkshopResupply", "补给");
+                yield return InspectOffer(refill);
+                AssertFits(refill.GetComponentInChildren<TMP_Text>());
+                if (state > 0 && GameObject.Find("Lookout") != null)
+                {
+                    var brief = NamedText("Brief");
+                    AssertFits(brief);
+                    StringAssert.Contains("用完的骰组不会恢复", brief.text);
+                }
+                Click(refill);
+                yield return null;
+                Assert.AreEqual(beforeQuota + RoguelikeRules.WorkshopReviveQuotaBonus, run.ReviveQuota);
+                int afterAmmo = run.Weapons.Where(w => w.WeaponId == RoguelikeWeaponId.GamblerDice)
+                    .Sum(w => w.AmmoRemaining);
+                Assert.AreEqual(beforeAmmo + (state == 0 ? 0 : RoguelikeRules.WorkshopTotalAmmoBonus), afterAmmo);
+                Assert.IsFalse(run.WorkshopPending);
+                Assert.IsFalse(run.RouteDoors.Any(d => d.IsWorkshop));
+                CollectionAssert.AreEqual(doors, run.RouteDoors
+                    .Select(d => (d.MapNumber, d.NodeType, d.RewardType)).ToArray());
+            }
+        }
+
+        static IEnumerator InspectOffer(GameObject row)
+        {
+            Canvas.ForceUpdateCanvases();
+            var list = Find("ListScroll", "列表").GetComponent<AseView>();
+            var rect = (RectTransform)row.transform;
+            var viewport = list.Viewport;
+            float delta = viewport.rect.center.y - viewport.InverseTransformPoint(rect.TransformPoint(rect.rect.center)).y;
+            list.SetViewScroll(new Vector2Int(0, Mathf.Max(0, Mathf.RoundToInt(list.ViewScroll.y + delta))));
+            yield return null;
+            Enter(row);
+            yield return null;
+        }
+
         static GameObject BoundControl(Component controller, string field)
         {
             Assert.IsNotNull(controller);

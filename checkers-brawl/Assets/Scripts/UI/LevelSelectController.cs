@@ -510,6 +510,30 @@ namespace CheckersBrawl.UI
             AddChoice(row, text, controlName, label, index);
         }
 
+        static bool OwnsDiceSet(RoguelikeRunState run)
+        {
+            if (run == null) return false;
+            foreach (var item in run.Weapons)
+                if (item.WeaponId == RoguelikeWeaponId.GamblerDice) return true;
+            return false;
+        }
+
+        static string WorkshopPreview(RoguelikeRunState run, bool detail)
+        {
+            bool dice = OwnsDiceSet(run);
+            bool upgrade = dice && run.HasDiceUpgradeTarget;
+            int quota = RoguelikeRules.WorkshopReviveQuotaBonus;
+            int refill = RoguelikeRules.WorkshopTotalAmmoBonus;
+            if (!detail)
+            {
+                if (!dice) return $"每章一次：仅复活额度 +{quota}";
+                return upgrade ? "每章一次：补给或骰组进化" : "每章一次：补额度与骰子";
+            }
+
+            string offer = dice ? $"复活额度 +{quota}，每套骰子 +{refill}。" : $"暂无骰组，只补 {quota} 点复活额度。";
+            return offer + "\n" + (upgrade ? "也可选骰组进化。原路线保留。" : "整备后仍可选原来的两条路线。");
+        }
+
         bool AddDiceUpgradeRows(ref int index, bool workshop)
         {
             var run = RoguelikeRunApi.Run;
@@ -632,7 +656,7 @@ namespace CheckersBrawl.UI
                     var definition = RoguelikeCatalog.GetAttachment(item);
                     string effect = item switch
                     {
-                        AttachmentId.ArmorShell => $"生命 +{definition.MaxHealthBonus}    击退减半",
+                        AttachmentId.ArmorShell => $"生命 +{definition.MaxHealthBonus}    击退最多减半",
                         AttachmentId.SpringBoots => "每回合可跳两次",
                         _ => "阵亡时免扣一次复活额度"
                     };
@@ -670,7 +694,7 @@ namespace CheckersBrawl.UI
                 {
                     if (door.IsWorkshop)
                     {
-                        AddRow(index++, "整备工坊    每章一次，保留两条路线",
+                        AddRow(index++, "整备工坊    " + WorkshopPreview(run, false),
                             button => Choose(button, RoguelikeRunApi.TryChooseDoor(door)), "VisitWorkshop");
                         continue;
                     }

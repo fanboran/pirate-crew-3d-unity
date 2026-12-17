@@ -433,10 +433,14 @@ namespace CheckersBrawl.UI
             _name.text = heading == "已选" && parts.Length > 1 ? parts[1] : heading;
             if (key == "LootGamblerDice")
                 _tip.text = "全队共用一套骰子。选一颗掷出，点数决定结果。";
-            else if (key == "LootArmorShell" || key == "LootSpringBoots" || key == "LootFirstAidKit")
+            else if (key == "LootArmorShell")
+                _tip.text = "每件都加生命，击退只减半一次。\n选好后点左侧棋子装备。";
+            else if (key == "LootSpringBoots" || key == "LootFirstAidKit")
                 _tip.text = parts[parts.Length - 1] + "。选好后，点左边的棋子装备。";
             else if (key == "VisitWorkshop")
-                _tip.text = "本章一次。先补给或改造骰组，再从原来的两条路线中出发。";
+                _tip.text = WorkshopPreview(RoguelikeRunApi.Run, true);
+            else if (key == "WorkshopResupply" && OwnsDiceSet(RoguelikeRunApi.Run))
+                _tip.text = $"每套补 {RoguelikeRules.WorkshopTotalAmmoBonus} 颗，先补最少的种类。\n用完的骰组不会恢复。";
             else
                 _tip.text = parts.Length > 1 ? string.Join("，", parts, 1, parts.Length - 1) : chapterNameText.text;
         }
