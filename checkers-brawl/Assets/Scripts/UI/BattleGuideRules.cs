@@ -37,8 +37,8 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.LineLaunch => "A/D 转向\n空格加力 · Shift 减力\n回车发射 · Esc 取消",
                 BattleGuideStage.PlaceFirst => "左键放置 · 回车确认\n放下第一件才扣一组",
                 BattleGuideStage.PlaceMore => "左键继续放置\nEsc 收手，已放保留",
-                BattleGuideStage.Anchor => "同层范围冲击，也能伤到自己\n左键或回车确认 · Esc 取消",
-                BattleGuideStage.AnchorFriendly => "同层粉色棋也会受伤\n左键或回车确认 · Esc 取消",
+                BattleGuideStage.Anchor => "同层冲击也会伤到自己\n左键/回车确认 Esc取消",
+                BattleGuideStage.AnchorFriendly => "同层粉色棋也会受伤\n左键/回车确认 Esc取消",
                 BattleGuideStage.Field => "左键选位置 · 回车确认\n位置无效不消耗道具",
                 BattleGuideStage.DollPawn => "左键选敌棋\n接着选择要移去的位置",
                 BattleGuideStage.DollFloor => "左键选新落点\n确认才消耗道具",
@@ -115,7 +115,6 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.PairDice => "选第二颗骰子 · Esc 取消配对",
                 BattleGuideStage.ContinueCoins => coins > 0
                     ? $"金币连发 · 待发 {coins} 枚" : "金币连发中",
-                BattleGuideStage.Anchor => "同层冲击，也会伤及自己\n左键或回车确认 · Esc 取消",
                 BattleGuideStage.PointJump => "左键起跳 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
                 BattleGuideStage.PointThrow => "左键投出 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
                 BattleGuideStage.Manual => "A/D转向 W/S仰角 空格+ Shift-\n回车确认 · Q 切落点" + risk,

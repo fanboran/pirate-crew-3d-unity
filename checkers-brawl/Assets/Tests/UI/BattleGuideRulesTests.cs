@@ -64,7 +64,7 @@ namespace CheckersBrawl.UI.Tests
             Assert.That(BattleGuideRules.ShortGuide(BattleGuideStage.Anchor, BattleGuideAimWarning.None, 0, neutral),
                 Does.Contain("同层").And.Contain("自己").And.Contain("回车确认"));
             Assert.That(BattleGuideRules.Text(BattleGuideStage.AnchorFriendly),
-                Does.Contain("同层").And.Contain("粉色棋也会受伤").And.Contain("Esc 取消"));
+                Does.Contain("同层").And.Contain("粉色棋也会受伤").And.Contain("Esc取消"));
         }
 
         [Test]

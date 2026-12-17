@@ -107,6 +107,12 @@ namespace CheckersBrawl.Tests
             yield return Until(() => _guide.text.Contains("同层") && _guide.text.Contains("自己"),
                 "即使圈内暂时没有友军，也应在落舱前知道同层会伤到自己。");
             Assert.That(_guide.text, Does.Contain("回车确认").And.Not.Contain("粉色棋"));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            _guide.ForceMeshUpdate();
+            Assert.AreEqual(2, _guide.textInfo.lineCount, "风险与确认键各占一行，不让末字掉到下一行");
+            Assert.That(_guide.textBounds.size.x, Is.LessThanOrEqualTo(_guide.rectTransform.rect.width + .6f));
+            yield return DemoCapture.Observe("battle-anchor-risk");
             int blueMoves = 0;
             void Action(ActionSelectedPayload p)
             {
