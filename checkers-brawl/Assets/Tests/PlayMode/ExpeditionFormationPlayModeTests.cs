@@ -323,13 +323,22 @@ namespace CheckersBrawl.Tests
                 var caption = row.GetComponentInChildren<TMP_Text>();
                 AssertFits(caption);
                 StringAssert.Contains(state == 0 ? "仅复活额度" : state == 1 ? "补给或骰组进化" : "补额度与骰子", caption.text);
-                if (GameObject.Find("Lookout") != null)
+                // 交互使用实际窗口。另开取证时，在宽画布完成布局后查同一条目的侧栏。
+                yield return DemoCapture.Sequence("workshop-offer-" + state, 1, _ =>
                 {
+                    if (GameObject.Find("Lookout") == null)
+                    {
+                        Assert.IsFalse(!string.IsNullOrEmpty(DemoCapture.EvidenceDir) &&
+                            Environment.GetEnvironmentVariable("CB_DEMO_SHOT_WIDTH") == "1280",
+                            "720p 2× 必须真的展开工坊右栏");
+                        return;
+                    }
                     var brief = NamedText("Brief");
                     AssertFits(brief);
+                    AssertFits(caption);
                     StringAssert.Contains(state == 0 ? "暂无骰组" : "每套骰子", brief.text);
                     Assert.AreEqual(state == 1, brief.text.Contains("骰组进化"));
-                }
+                });
                 Assert.IsFalse(run.WorkshopPending);
                 Click(row);
                 yield return null;
