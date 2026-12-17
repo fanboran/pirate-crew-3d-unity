@@ -1,17 +1,24 @@
 # Windows Demo 构建
 
-从准备构建的工作树根运行（Git Bash）：
+**只在创始人明确要包时交付。** 交付版本取请求时最新稳定 `main`；不要等未验证代码进主线，也不交付 `dev` 的开发中间态。常规迭代走内部验证，试玩和录制不在循环中。见[构建与发布手册](../项目/构建与发布手册.md#1-出包)。
+
+接到请求时记录 `git rev-parse --verify refs/heads/main` 的完整输出为环境变量 `DELIVERY_MAIN`。从指向该提交的干净检出根目录运行（Git Bash）。下列检查防止在研发树误打包；原主工作树若有未提交文件，不清理、不带入。
 
 ```bash
+set -eu
+: "${DELIVERY_MAIN:?请先记录接到请求时的稳定 main 完整提交号}"
+test "$(git rev-parse HEAD)" = "$DELIVERY_MAIN"
+git merge-base --is-ancestor "$DELIVERY_MAIN" refs/heads/main
+test -z "$(git status --porcelain --untracked-files=all)"
 stamp="$(git rev-parse --short HEAD)-$(date +%Y%m%d-%H%M%S)"
 out="external/build/demo/$stamp/win64"
 bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScript.BuildFromCommandLineArgs \
   -buildFlavor release -buildTarget win64 -buildScenes demo -buildScriptingBackend mono -buildNoZip -buildClean \
   -buildOutput "$out" -buildReport "external/build/demo/$stamp/build-report.json" \
-  -buildCommit "$(git rev-parse HEAD)" -buildBranch "$(git rev-parse --abbrev-ref HEAD)"
+  -buildCommit "$DELIVERY_MAIN" -buildBranch main
 ```
 
-交付取干净构建。增量命中有时只给出成功状态，实际打入资源表为空，此时报告为 Rejected；不能以日志里的 Build Successful 或存在 exe 代替。换全新输出目录并使用 -buildClean 重建，只操作自己的隔离工作树。
+交付取干净构建。核实报告中的 `gitCommit` 等于 `DELIVERY_MAIN`、`gitBranch` 为 `main`；若构建前主线已前移，仍按接单时锁定的提交，不切换到未经本次核对的源码。增量命中有时只给出成功状态，实际打入资源表为空，此时报告为 Rejected；不能以日志里的 Build Successful 或存在 exe 代替。换全新输出目录并使用 -buildClean 重建，只操作自己的隔离工作树。
 
 在已导入且依赖包缓存齐全的工作树可离线执行；刚开的工作树缺少锁定的 Git/UPM 包缓存会在 Unity 打开时失败，与打包开关无关。使用已激活的项目 Unity 和 Windows Mono 播放器模块。构建会按发布预设写入 PlayerSettings，适合独立干净工作树。
 
