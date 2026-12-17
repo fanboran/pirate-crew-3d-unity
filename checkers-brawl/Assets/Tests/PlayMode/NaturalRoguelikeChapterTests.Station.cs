@@ -29,6 +29,7 @@ namespace CheckersBrawl.Tests
             yield return Wait(() => BattleApi.Waystation != null, "没有找到可达的双向实台或驿站没有接入");
             var station = BattleApi.Waystation;
             Assert.IsTrue(BattleApi.IsMatchDecided);
+            Assert.IsNull(FindRow("MinimapPanel"), "旧战斗小地图遮住了驿站战备栏");
             Assert.IsTrue(run.HasPendingLoot);
             Assert.IsNull(FindRow("StationConfirm"));
             foreach (int id in roster)

@@ -55,6 +55,8 @@ namespace CheckersBrawl.UI
                 return;
             }
             CloseModal(settlementPanelRoot);
+            // 旧小地图与战斗视口是并列画布子级，不会随武器栏一同隐藏。
+            if (_mapFrame != null) _mapFrame.gameObject.SetActive(false);
             var parent = _fieldViewport != null ? _fieldViewport : _canvasRect;
             foreach (Transform child in parent)
                 if (!transform.IsChildOf(child) && child != settlementPanelRoot.transform
@@ -72,6 +74,7 @@ namespace CheckersBrawl.UI
             readonly RectTransform _root;
             readonly Camera _view;
             readonly RectTransform[] _gates = new RectTransform[2], _pins = new RectTransform[2];
+            readonly RectTransform[] _marks = new RectTransform[2];
             readonly RouteDoor[] _doors = new RouteDoor[2];
             readonly List<Button> _actions = new List<Button>();
             RectTransform _page, _pawn;
@@ -183,7 +186,7 @@ namespace CheckersBrawl.UI
                     if ((inventory.Length + more.Length) * UiSkin.Font.Hint < _size.x - 195) inventory += more;
                 }
                 if (_size.x > 242)
-                    TextBar("StationKit", inventory, 128, 4, _size.x - 192, 20);
+                    CompactBar("StationKit", inventory, 128, 4, _size.x - 192, 20);
 
                 _pawn = TextBar("StationPawn", Pawn.Id + "号", 0, 0, 26, 16);
                 string hint;
@@ -191,7 +194,7 @@ namespace CheckersBrawl.UI
                 else if (_run.WorkshopPending) hint = Workshop();
                 else hint = Explore(gates);
                 Arrange(_size.y - 14);
-                TextBar("StationHint", hint, 3, _size.y - 46, _size.x - 6, 17);
+                CompactBar("StationHint", hint, 3, _size.y - 46, _size.x - 6, 17);
                 Project();
             }
 
@@ -324,8 +327,18 @@ namespace CheckersBrawl.UI
                 var pin = RuntimeUiBuilder.CreateRect("StationFoot" + index, _page);
                 var link = pin.gameObject.AddComponent<Image>();
                 link.raycastTarget = false;
-                link.color = _standing == index ? new Color32(255, 213, 99, 255) : PixelSkin.PaperWhite;
+                link.color = new Color32(24, 30, 45, 232);
+                var ribbon = RuntimeUiBuilder.CreateRect("Guide", pin);
+                UiKit.Stretch(ribbon, 1);
+                var thread = ribbon.gameObject.AddComponent<Image>();
+                thread.raycastTarget = false;
+                thread.color = _standing == index ? new Color32(255, 215, 100, 255) : new Color32(96, 223, 247, 255);
                 _pins[index] = pin;
+                var mark = RuntimeUiBuilder.CreateRect("Landing" + index, _page);
+                var area = mark.gameObject.AddComponent<StationLandingMark>();
+                area.raycastTarget = false;
+                area.Occupied = _standing == index;
+                _marks[index] = mark;
                 var gate = Button("StationGate" + index, "", () =>
                 {
                     if (Exploring && _station.JumpToDoor(index)) Refresh();
@@ -373,7 +386,9 @@ namespace CheckersBrawl.UI
                 if (_view == null || _pawn == null) return;
                 Vector2 here = ProjectPoint(_station.Foot(_station.Selected));
                 _pawn.gameObject.SetActive(!_flying);
-                UiKit.PlaceTopLeft(_pawn, here.x - 13, here.y + 1, new Vector2(26, 16));
+                float clearance = _standing < 0 ? 1 : Mathf.Abs(ProjectPoint(_station.Foot(_station.Selected)
+                    + Vector3.Cross(_view.transform.right, Vector3.up) * BattleWaystation.GateRadius).y - here.y) + 3;
+                UiKit.PlaceTopLeft(_pawn, here.x - 13, here.y + clearance, new Vector2(26, 16));
                 if (!Exploring) return;
                 for (int i = 0; i < 2; i++)
                 {
@@ -381,18 +396,44 @@ namespace CheckersBrawl.UI
                     var rect = _gates[i];
                     var size = rect.sizeDelta;
                     Vector2 point = ProjectPoint(_station.Door(i));
-                    float left = i == 0 ? 4 : _size.x - size.x - 4;
-                    float top = Mathf.Clamp(point.y - size.y - 14, 28, Mathf.Max(28, _size.y - size.y - 48));
+                    // 窗沿各自门区移动；一侧只占半屏，转场移镜和窄屏都不挤到另一扇。
+                    float half = _size.x * .5f;
+                    float gap = Tiny ? 5 : 12;
+                    float left = i == 0 ? Mathf.Clamp(point.x - size.x - gap, 4, half - size.x - 4)
+                        : Mathf.Clamp(point.x + gap, half + 4, _size.x - size.x - 4);
+                    float top = Mathf.Clamp(point.y - size.y - (Compact ? 16 : 32), 28,
+                        Mathf.Max(28, _size.y - size.y - 48));
                     UiKit.PlaceTopLeft(rect, left, top, size);
-                    var start = new Vector2(left + size.x * .5f, top + size.y - 2);
-                    Vector2 line = point - start;
+                    bool visible = point.x > 0 && point.x < _size.x && point.y > 0 && point.y < _size.y;
                     var pin = _pins[i];
+                    var mark = _marks[i];
+                    pin.gameObject.SetActive(visible);
+                    mark.gameObject.SetActive(visible);
+                    if (!visible) continue;
+                    Vector3 edge = _view.transform.right * BattleWaystation.GateRadius;
+                    var radius = new Vector2(Mathf.Abs(ProjectPoint(_station.Door(i) + edge).x - point.x),
+                        Mathf.Abs(ProjectPoint(_station.Door(i) + Vector3.Cross(edge, Vector3.up)).y - point.y));
+                    UiKit.PlaceTopLeft(mark, point.x - radius.x, point.y - radius.y, radius * 2);
+                    var start = new Vector2(left + size.x * (i == 0 ? .65f : .35f), top + size.y - 2);
+                    Vector2 line = point - start;
+                    float length = line.magnitude;
+                    // 标签连到椭圆边，不穿过已落稳的棋子。
+                    var slope = new Vector2(line.x / Mathf.Max(1, radius.x), line.y / Mathf.Max(1, radius.y));
+                    float span = length * (1 - 1 / Mathf.Max(1, slope.magnitude));
+                    if (span < 3) { pin.gameObject.SetActive(false); continue; }
                     pin.anchorMin = pin.anchorMax = Vector2.up;
                     pin.pivot = new Vector2(0, .5f);
-                    pin.sizeDelta = new Vector2(line.magnitude, 2);
+                    pin.sizeDelta = new Vector2(span, 4);
                     pin.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(-line.y, line.x) * Mathf.Rad2Deg);
                     pin.anchoredPosition = new Vector2(start.x, -start.y);
                 }
+            }
+
+            void CompactBar(string name, string label, float x, float y, float w, float h)
+            {
+                float width = Mathf.Min(w, label.Length * UiSkin.Font.Hint + 14);
+                float left = Mathf.Clamp(Mathf.Floor((_size.x - width) / 2), x, x + w - width);
+                TextBar(name, label, left, y, width, h);
             }
 
             RectTransform TextBar(string name, string label, float x, float y, float w, float h)

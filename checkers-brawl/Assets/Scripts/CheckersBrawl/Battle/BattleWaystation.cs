@@ -68,14 +68,15 @@ namespace CheckersBrawl.Battle
             _models = new Transform[count];
         }
 
+        public const float GateRadius = .85f;
         public int Selected { get; private set; }
         public Vector3 Foot(int slot) => _feet[slot];
         public Vector3 Door(int index) => _doors[index];
         public bool Airborne { get; private set; }
         public bool Rescued { get; private set; }
         public int StandingAt => Airborne ? -1 :
-            Vector3.Distance(_feet[Selected], _doors[0]) < .85f ? 0 :
-            Vector3.Distance(_feet[Selected], _doors[1]) < .85f ? 1 : -1;
+            Vector3.Distance(_feet[Selected], _doors[0]) < GateRadius ? 0 :
+            Vector3.Distance(_feet[Selected], _doors[1]) < GateRadius ? 1 : -1;
 
         internal Vector3 Focus => _camp + Vector3.up * 1.35f
             + Vector3.MoveTowards(Vector3.zero, _feet[Selected] - _camp, 1.5f) * .35f;
