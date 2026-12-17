@@ -209,7 +209,13 @@ namespace CheckersBrawl.Tests
         IEnumerator PlayFromRealButton(BattleTrace trace)
         {
             yield return Wait(() => FindRow("EnterRunBattle") != null, trace.Report("没有可点击的冒险出战"));
-            ClickRow("EnterRunBattle");
+            bool prepared = UsePreparation && RoguelikeRunApi.Run.CurrentStageIndex == 1;
+            if (prepared)
+            {
+                yield return PrepareOneBattle(RoguelikeRunApi.Run);
+                yield return TradeClick("EnterRunBattle");
+            }
+            else ClickRow("EnterRunBattle");
             yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
             yield return SceneFlowTests.WaitForTransitionEnd();
             var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
@@ -223,6 +229,7 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(battle.GetTeam(0).AiControlled, "红队必须仍是玩家控制，不能走 AI 发射执行入口");
             Assert.IsTrue(battle.GetTeam(1).AiControlled);
 
+            if (prepared) VerifyOneBattlePreparation(RoguelikeRunApi.Run);
             trace.Battle = battle;
             trace.InitialBlueCrowns = battle.CrownsLeft;
             bool huntCrown = _crownPolicy && battle.Objective.EnemyCrowns > 0;
@@ -254,7 +261,7 @@ namespace CheckersBrawl.Tests
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
             bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
-                RoguelikeRunApi.Run.GetAttachmentsAtSlot(0).Contains(AttachmentId.SpringBoots);
+                ShellAndBootsAt(0);
             bool readContour = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
             var tactical = _tacticalPolicy
                 ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots, readContour)
@@ -428,7 +435,7 @@ namespace CheckersBrawl.Tests
                         VerifyNativeDiceTray(trace, cmd.Crew);
                         checkedLoadout = true;
                     }
-                    if (RunChoices) cmd = UseCarriedDice(cmd, trace);
+                    if (RunChoices && !prepared) cmd = UseCarriedDice(cmd, trace);
                     if (_fullRun && tactical == null && !cmd.Jump && !cmd.Die.HasValue && trace.DiceShots == 0 &&
                         cmd.Weapon == WeaponId.Cannonball && BattleApi.DiceCount(DieKind.D8) > 0)
                         cmd = new Command(cmd.Crew, cmd.Point, cmd.Weapon, die: DieKind.D8, tactic: "实际掷骰");
@@ -585,6 +592,11 @@ namespace CheckersBrawl.Tests
                         Assert.AreEqual(usesBefore - 1, cmd.Crew.Inventory.CountUses(cmd.Weapon),
                             trace.Report("有限武器未从行动棋子库存扣除"));
                     yield return null;
+                }
+                if (prepared)
+                {
+                    Assert.IsNull(RoguelikeRunApi.Run.Preparation, "实际结算没有移除一次性战备");
+                    Debug.Log("[RunChoices] 单战靴已在真实结算撤下，已记录回合结果=" + trace.Outcome);
                 }
                 Debug.Log(trace.Report("实战结算"));
                 if (!trace.PassOnly)

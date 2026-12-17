@@ -113,8 +113,7 @@ namespace CheckersBrawl.Tests
                     _guard.CoinThrowsRemaining == 0 && CanTry(_guard, default, jump: true) &&
                     (!opened.HasValue || opened.Value.GuardOpening))
                 {
-                    var items = RoguelikeRunApi.Run.GetAttachmentsAtSlot(RedSlot(_guard));
-                    if (items.Contains(AttachmentId.ArmorShell) && items.Contains(AttachmentId.SpringBoots))
+                    if (ShellAndBootsAt(RedSlot(_guard)))
                     {
                         if (TryGuardOpening(out chosen, followup: true)) return true;
                         GuardFollowupDeclined = true;
