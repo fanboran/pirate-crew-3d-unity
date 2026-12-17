@@ -133,7 +133,8 @@ namespace CheckersBrawl.Battle
         // ------------------------------------------------------------------
 
         public static Sprite DieIcon(DieKind kind, int frame = 0) =>
-            Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7) : null;
+            Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7)
+                ?? CheckersBrawl.Visual.DieArtwork.StaticTypeIcon(kind) : null;
 
         public static IReadOnlyList<WeaponInstanceState> DiceSets =>
             Exists(_interaction) && _interaction.SelectedCharacter is CrewBase crew && crew.CoinThrowsRemaining == 0

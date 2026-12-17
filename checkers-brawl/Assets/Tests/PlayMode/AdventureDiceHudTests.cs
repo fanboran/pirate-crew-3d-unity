@@ -106,6 +106,18 @@ namespace CheckersBrawl.Tests
             Assert.That(Short(DieKind.D4, 1, 1, false, true), Does.Contain("永动免扣").And.Not.Contain("升级消失"));
         }
 
+        [TestCase(WeaponId.Cannonball, "UI/wpn_cannonball")]
+        [TestCase(WeaponId.PiecesOfEight, "UI/wpn_piecesofeight")]
+        public void SharedWeaponInventoryAndPickupUseNativeImportedIcon(WeaponId id, string resource)
+        {
+            Sprite imported = Resources.Load<Sprite>(resource);
+            Assert.IsNotNull(imported);
+            Assert.AreSame(imported, PawnPortraitAnimator.GetOrCreateWeaponIconSprite(id));
+            Assert.AreEqual(new Vector2(20, 20), imported.rect.size);
+            Assert.AreEqual(FilterMode.Point, imported.texture.filterMode);
+            Assert.AreEqual(1, imported.texture.mipmapCount);
+        }
+
         [UnityTest]
         public IEnumerator AdventureDiceHud_RealNarrowTabsPairCancelAndFinalGroup()
         {
@@ -216,12 +228,10 @@ namespace CheckersBrawl.Tests
                     StringAssert.Contains($"\n×{both.DiceCount(kind)}", face.text);
                     Inside(face.rectTransform, (RectTransform)cell.transform);
                     MeshFits(face);
-                    if (kind is DieKind.D6 or DieKind.D20)
-                    {
-                        var icon = cell.transform.Find("DieIcon").GetComponent<Image>();
-                        NativeSprite(icon, 20, canvas, field);
-                        SeparateColumn(icon, face);
-                    }
+                    var icon = Find<Image>(cell.transform, "DieIcon");
+                    NativeSprite(icon, 20, canvas, field);
+                    Assert.AreSame(BattleApi.DieIcon(kind), icon.sprite);
+                    SeparateColumn(icon, face);
                     yield return Hover(cell, canvas, field,
                         kind == DieKind.Percentile ? "D% · 百分骰" : $"{kind} · 赌徒骰组",
                         kind == DieKind.Percentile ? "含自己与队友" : "伤害上限", "灌铅", "确认扣2颗");
@@ -270,6 +280,12 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(receipt.gameObject.activeInHierarchy);
                 Assert.That(receipt.rect.height, Is.GreaterThan(43f), "短画布的两颗结果应换成两行");
                 CheckReceipt(receipt, field, "本次扣 2 颗");
+                var firstFace = receipt.Find("Die").GetComponent<Image>();
+                NativeSprite(firstFace, 20, canvas, field);
+                Assert.AreSame(BattleApi.DieIcon(DieKind.D4, frame: 7), firstFace.sprite, "D4 使用静态骰种原图，不伪造旋转帧");
+                var firstText = receipt.Find("Result").GetComponent<TMP_Text>();
+                StringAssert.StartsWith("D4", firstText.text);
+                SeparateColumn(firstFace, firstText);
                 var secondFace = receipt.Find("SecondDie").GetComponent<Image>();
                 NativeSprite(secondFace, 20, canvas, field);
                 SeparateColumn(secondFace, receipt.Find("SecondResult").GetComponent<TMP_Text>());

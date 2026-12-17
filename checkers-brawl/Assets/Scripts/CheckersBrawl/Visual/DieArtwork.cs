@@ -16,7 +16,28 @@ namespace CheckersBrawl.Visual
         Mesh _mesh;
         Material[] _materials;
 
+        // Static type icons are HUD assets, not extra 3D dice or rolling frames.
+        static readonly Dictionary<DieKind, Sprite> StaticIcons = new Dictionary<DieKind, Sprite>();
+
         public static bool Supports(DieKind kind) => kind == DieKind.D6 || kind == DieKind.D20;
+
+        internal static Sprite StaticTypeIcon(DieKind kind)
+        {
+            if (StaticIcons.TryGetValue(kind, out var loaded) && loaded != null) return loaded;
+            string resource = kind switch
+            {
+                DieKind.D4 => "UI/die_d4",
+                DieKind.D8 => "UI/die_d8",
+                DieKind.D10 => "UI/die_d10",
+                DieKind.D12 => "UI/die_d12",
+                DieKind.Percentile => "UI/die_percentile",
+                _ => null,
+            };
+            if (resource == null) return null;
+            var icon = Resources.Load<Sprite>(resource);
+            if (icon != null) StaticIcons[kind] = icon;
+            return icon;
+        }
 
         public DieArtwork(DieKind kind)
         {
