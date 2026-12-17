@@ -81,9 +81,11 @@ namespace CheckersBrawl.Tests
             foreach (var pawn in battle.AllCrews)
                 if (pawn != shooter && pawn != victim) pawn.SubtractHealth(pawn.Health);
             // 只留保底球。双方用同一预制体，在同一层，按同一方向投，排除地图左右不对称。
-            for (int i = 0; i < 8 && shooter.Inventory.EquipFirst(WeaponId.PiecesOfEight); i++)
-                shooter.Inventory.ConsumeEquipped();
-            Assert.IsFalse(shooter.Inventory.EquipFirst(WeaponId.PiecesOfEight));
+            // 不能只扣空金币：一号位还有坠星舱、投递鸥等真实可选候选。
+            var bag = new WeaponInventory(new[] { new WeaponStack(WeaponId.Cannonball, 10) });
+            typeof(CrewBase).GetField("_inventory", Private).SetValue(shooter, bag);
+            Assert.IsTrue(shooter.Inventory.Contains(WeaponId.Cannonball));
+            Assert.IsFalse(shooter.Inventory.Contains(WeaponId.Anchor));
             if (armor)
             {
                 var shell = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell);
