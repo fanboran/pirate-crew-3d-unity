@@ -307,6 +307,58 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(Vector3.Distance(chosen, expected), Is.LessThan(.002f));
         }
 
+        [TestCase(false, false, .39f, .39f)]
+        [TestCase(true, false, .39f, .23f)]
+        [TestCase(false, true, .23f, .23f)]
+        public void MicroscopicDeckSelectionNoiseCannotSwitchArcsButActualGapAndWallStillCan(
+            bool microGap, bool wall, float firstFlight, float secondFlight)
+        {
+            // Exact R176/R178 world inputs. The managed fixture deliberately flips the queried
+            // box witness across the acceptance boundary; it does not claim to replay PhysX.
+            var origin = new Vector3(49.5518723f, 6.252f, 23.9781723f);
+            var firstPoint = new Vector3(44.89675f, 5f, 28.7511368f);
+            var secondPoint = new Vector3(44.89676f, 5f, 28.7511578f);
+            var half = Vector3.one * .5f;
+            Vector3 stable = new Vector3(44.897f, 5f, 28.751f);
+            int Deck(Vector3 point)
+            {
+                if (microGap && point.z < 28.749f && Mathf.Abs(point.x - stable.x) < .015f) return 0;
+                // One missing exterior corner: existing full-footprint proof must stay strict.
+                if (point.x > stable.x + .45f && point.z < stable.z - .45f) return 0;
+                return 17;
+            }
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FloorWitness((fast, hit) =>
+            {
+                Vector3 bottom = hit.Point - Vector3.up * half.y;
+                if (wall && !fast)
+                    return new BallisticHit(BallisticHitKind.Wall, hit.TimeFraction, hit.Point, bottom,
+                        Vector3.right, terrainColliderId: 31);
+                bool inner = fast || bottom.z < 28.751147f;
+                Vector3 offset = inner ? Vector3.right * .23f : new Vector3(.5f, 0f, -.5f);
+                return new BallisticHit(BallisticHitKind.Floor, hit.TimeFraction, hit.Point, bottom + offset,
+                    Vector3.up, terrainColliderId: 17);
+            }, Deck, alternativeStep: .81f), -.4f, 80f, 80f);
+
+            Vector3 Solve(Vector3 raw)
+            {
+                Vector3 velocity = PointAimRules.SelectThrow(world, origin, new PointAimSurface(raw, Vector3.up),
+                    half, 0, Max, G, _arc, out Vector3 aimed, out bool clamped);
+                Assert.AreEqual(raw, aimed, "稳定反解不量化玩家实际指点");
+                Assert.IsFalse(clamped);
+                return velocity;
+            }
+
+            Vector3 a = Solve(firstPoint), b = Solve(secondPoint);
+            Vector3 expectedA = PointAimRules.VelocityAtTime(
+                (microGap || wall ? firstPoint : stable) + Vector3.up * half.y - origin, G, firstFlight);
+            Vector3 expectedB = PointAimRules.VelocityAtTime(
+                (microGap || wall ? secondPoint : stable) + Vector3.up * half.y - origin, G, secondFlight);
+            Assert.Less(Vector3.Distance(a, expectedA), .002f);
+            Assert.Less(Vector3.Distance(b, expectedB), .002f);
+            if (!microGap && !wall) Assert.AreEqual(a, b, "同一水平面两次点击不再因 μm 误差翻弧");
+        }
+
         // Opening seats and interior points from the L7/L6 board outlines. The fixture
         // isolates the final flat deck and records the launch after manual parameter conversion.
         [TestCase(24.858f, 2.5f, 12.413f, 53.893f, 1f, 24.144f)]

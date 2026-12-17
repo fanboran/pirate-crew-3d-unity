@@ -41,6 +41,7 @@ namespace CheckersBrawl.Battle
     {
         const float ClearTargetError = .40f;
         const float FirstContactTieDistance = .001f;
+        const float StableDeckGrid = .001f;
         // Impact can happen between two 25 Hz steps. Sub-step candidate times allow
         // clicking actual edge-of-range landings (including a manually released 45°).
         const int AimSamplesPerStep = 4;
@@ -195,6 +196,30 @@ namespace CheckersBrawl.Battle
             float leastError = ThrowError(world, origin, best, surfacePoint, half, crew, gravity, n, samples,
                 allowFloorProof, out BallisticHit bestHit);
 
+            // 水墨同点两次输入只差约 23 微米，却报两只盒扫角，0.39s 翻成 0.23s。
+            // 两发先证实同台面着地，才稳定反解的内部输入；原始指点、承托与手动投法不改。
+            if (allowFloorProof && FlatUp(n) && ArrivesOnDeck(bestHit, surfacePoint, half) &&
+                TryStableDeckPoint(world.TerrainCollision, surfacePoint, bestHit.TerrainColliderId, out var stable))
+            {
+                Vector3 stableDelta = stable + offset - origin;
+                if (GetThrowTimes(stableDelta, speed, gravity, out int p, out int f, out int l) &&
+                    p == primary && f == first && l == last)
+                {
+                    Vector3 steady = VelocityAtTime(stableDelta, gravity, p * AimTimeStep);
+                    float steadyError = ThrowError(world, origin, steady, stable, half, crew, gravity, n, samples,
+                        allowFloorProof, out BallisticHit steadyHit);
+                    if (steadyHit.TerrainColliderId == bestHit.TerrainColliderId &&
+                        ArrivesOnDeck(steadyHit, stable, half))
+                    {
+                        delta = stableDelta;
+                        surfacePoint = stable;
+                        best = steady;
+                        bestHit = steadyHit;
+                        leastError = steadyError;
+                    }
+                }
+            }
+
             // Search the same target with the remaining flight times. Deliberate fast/low
             // paths can thread a ceiling; longer paths can clear a near cliff without moving the aim.
             for (int i = 1; leastError > ClearTargetError && i <= 8; i++)
@@ -311,6 +336,36 @@ namespace CheckersBrawl.Battle
             return ProvesFlatFooting(world.TerrainCollision, target, bottom, half, hit) ? centreError : error;
         }
 
+        static bool ArrivesOnDeck(BallisticHit hit, Vector3 point, Vector3 half) =>
+            hit.Kind == BallisticHitKind.Floor && hit.TerrainColliderId != 0 && FlatUp(hit.Normal) &&
+            Mathf.Abs(hit.SurfacePoint.y - point.y) <= FirstContactTieDistance &&
+            (hit.Point - Vector3.up * half.y - point).sqrMagnitude <= 4f * StableDeckGrid * StableDeckGrid;
+
+        static bool TryStableDeckPoint(Terrain.ITerrainCollision terrain, Vector3 point, int colliderId, out Vector3 stable)
+        {
+            const float guard = 3f * StableDeckGrid;
+            stable = new Vector3(Mathf.Round(point.x / StableDeckGrid) * StableDeckGrid, point.y,
+                Mathf.Round(point.z / StableDeckGrid) * StableDeckGrid);
+            if (terrain == null || (stable - point).sqrMagnitude <= 1e-12f ||
+                DeckColliderAt(terrain, point) != colliderId || DeckColliderAt(terrain, stable) != colliderId)
+                return false;
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                    if (DeckColliderAt(terrain, stable + new Vector3(x * guard, 0f, z * guard)) != colliderId)
+                        return false;
+            return true;
+        }
+
+        static int DeckColliderAt(Terrain.ITerrainCollision terrain, Vector3 point)
+        {
+            const float lift = .025f;
+            if (!terrain.Raycast(point + Vector3.up * lift, Vector3.down, 2f * lift, out BallisticHit hit)
+                || hit.Kind != BallisticHitKind.Floor || !FlatUp(hit.Normal)
+                || Mathf.Abs(hit.SurfacePoint.y - point.y) > FirstContactTieDistance)
+                return 0;
+            return hit.TerrainColliderId;
+        }
+
         static bool FlatUp(Vector3 normal) => (normal - Vector3.up).sqrMagnitude <= 1e-6f;
 
         /// <summary>同一平面上盒扫可报告任一角点。只在台面确实托住底面时用底心画准星，保留原始碰撞证据。</summary>
@@ -363,16 +418,8 @@ namespace CheckersBrawl.Battle
                     if (!IsDeck(bottom + new Vector3(x * half.x, 0f, z * half.z))) return false;
             return true;
 
-            int ColliderAt(Vector3 point)
-            {
-                const float lift = .025f;
-                point.y = target.y;
-                if (!terrain.Raycast(point + Vector3.up * lift, Vector3.down, 2f * lift, out BallisticHit supportingHit)
-                    || supportingHit.Kind != BallisticHitKind.Floor || !FlatUp(supportingHit.Normal)
-                    || Mathf.Abs(supportingHit.SurfacePoint.y - target.y) > FirstContactTieDistance)
-                    return 0;
-                return supportingHit.TerrainColliderId;
-            }
+            int ColliderAt(Vector3 point) =>
+                DeckColliderAt(terrain, new Vector3(point.x, target.y, point.z));
         }
     }
 }
