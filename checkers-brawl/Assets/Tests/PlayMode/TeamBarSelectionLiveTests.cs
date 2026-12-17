@@ -5,6 +5,7 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -44,6 +45,73 @@ namespace CheckersBrawl.Tests
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerDownHandler);
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        // 第三章极夜的同一初始蓝席，单独核取景，不注入残局或把误点当成玩家没有炮线。
+        [UnityTest]
+        public IEnumerator PolarTeamBarPresentsRealBlueSeatsWithoutChangingTheActingPawn()
+        {
+            PendingLevel.ClearPending();
+            Assert.That(PendingLevel.SetPending(6));
+            yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+            var battle = Object.FindObjectOfType<BattleController>();
+            var hud = Object.FindObjectOfType<BattleHud>();
+            var driver = Object.FindObjectOfType<BattleCameraDriver>();
+            var input = Object.FindObjectOfType<BattleInteractionController>();
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (!BattleApi.CurrentTeam.IsBound || battle.IsAnythingActive())
+            {
+                Assert.Less(Time.realtimeSinceStartup, deadline);
+                yield return null;
+            }
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var own = battle.GetTeam(0).Characters[3];
+            Click(hud, 0, 3);
+            Assert.AreSame(own, input.SelectedCharacter);
+            var cam = Camera.main;
+            var pointer = new PointerEventData(EventSystem.current);
+            var hits = new List<RaycastResult>();
+            foreach (int slot in new[] { 1, 3, 0, 2 })
+            {
+                var foe = battle.GetTeam(1).Characters[slot];
+                Assert.IsTrue(foe.Alive);
+                Click(hud, 1, slot);
+                float click = Time.realtimeSinceStartup;
+                foreach (float at in new[] { .35f, 1.0f })
+                {
+                    while (Time.realtimeSinceStartup - click < at) yield return null;
+                    Assert.AreSame(own, input.SelectedCharacter, "对手只可观看，不替换己方棋");
+                    var body = foe.PhysicsCenter;
+                    var point = cam.WorldToScreenPoint(body);
+                    var center = PixelScaleContract.ViewToZoomed((Vector2)point, cam.pixelRect.center,
+                        Mathf.Max(1, PixelartZoom.Current));
+                    pointer.position = center;
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    string blocked = "-";
+                    foreach (var h in hits)
+                        if (h.module is UnityEngine.UI.GraphicRaycaster)
+                        {
+                            blocked = $"{h.gameObject.transform.parent?.name}/{h.gameObject.name}";
+                            break;
+                        }
+                    Ray ray = cam.ScreenPointToRay(point);
+                    bool hit = battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500, out var surface,
+                        out _, out bool wet, own.CrewId);
+                    float distance = hit ? Vector3.Distance(body, surface) : float.PositiveInfinity;
+                    string detail = $"[PolarBar] blue={foe.CrewId} t={Time.realtimeSinceStartup - click:F2} " +
+                        $"world={body:F2} focus={driver.FocusPoint:F2} goal={driver.GoalPosition:F2} " +
+                        $"pixel={center:F1} clip={point.z:F1} UI={blocked} first={surface:F2} water={wet} " +
+                        $"distance={distance:F3} nearCenter={distance < .9f}";
+                    Debug.Log(detail);
+                    if (at >= 1.0f)
+                    {
+                        Assert.That(cam.pixelRect.Contains(center), detail);
+                        Assert.That(point.z, Is.InRange(cam.nearClipPlane, cam.farClipPlane), detail);
+                        Assert.AreEqual("-", blocked, detail);
+                    }
+                }
+            }
         }
 
         [UnityTest]
