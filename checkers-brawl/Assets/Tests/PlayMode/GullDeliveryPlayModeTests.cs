@@ -47,8 +47,12 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Seagull));
                 var point = ChoosePath(battle, actor);
                 Assert.IsTrue(battle.TryPreviewGull(actor, point, out var mapRoute));
-                Assert.That(mapRoute.Length, Is.GreaterThanOrEqualTo(Mathf.Min(
-                    battle.PhysicsWorld.WorldWidth, battle.PhysicsWorld.WorldDepth)));
+                Assert.That(mapRoute.Start.x, Is.EqualTo(actor.transform.position.x).Within(.001f));
+                Assert.That(mapRoute.Start.z, Is.EqualTo(actor.transform.position.z).Within(.001f));
+                Vector3 edge = mapRoute.At(mapRoute.Length);
+                var world = battle.PhysicsWorld;
+                Assert.That(Mathf.Min(edge.x, edge.z, world.WorldWidth - edge.x, world.WorldDepth - edge.z),
+                    Is.EqualTo(0f).Within(.001f));
                 input.ReviewPointAimWorldTarget = point;
                 yield return null;
                 Assert.IsTrue(input.FieldTargetValid);
@@ -56,6 +60,8 @@ namespace CheckersBrawl.Tests
                 input.ReviewPointAimWorldTarget = null;
                 Assert.AreEqual(before - 1, actor.Inventory.CountUses(WeaponId.Seagull));
                 Assert.IsTrue(battle.IsGullDeliveryActive && battle.IsAnythingActive());
+                Assert.IsTrue(battle.TryGetGullPosition(out var start));
+                Assert.That(Vector3.Distance(mapRoute.Start, start), Is.LessThan(.01f));
                 Assert.IsFalse(input.HandleExecutingWorldRelease(false), "第一下不得同帧错误释放货物");
 
                 float stop = Time.realtimeSinceStartup + 16f;
@@ -67,6 +73,10 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(battle.CanReleaseGullCargo);
                 Assert.IsNotNull(GameObject.Find("投递鸥 · 展翼"), "海鸥应使用实际可见模型");
                 Vector3 floor = battle.GullCargoPoint;
+                Assert.IsTrue(battle.TryGetGullPosition(out var bird));
+                Assert.That(Vector3.Distance(GameObject.Find("投递鸥 · 展翼").transform.position, bird), Is.LessThan(.001f));
+                Assert.That(floor.x, Is.EqualTo(bird.x).Within(.01f));
+                Assert.That(floor.z, Is.EqualTo(bird.z).Within(.01f));
                 Assert.IsNull(GameObject.Find("投递鸥 · 果囊"), "未点击不得提前显示果囊");
                 if (release)
                 {
@@ -94,6 +104,7 @@ namespace CheckersBrawl.Tests
 
                 Assert.That(battle.AllProjectiles.Count, Is.Zero, "不走标准武器通用弹体");
                 while (battle.IsGullDeliveryActive && Time.realtimeSinceStartup < stop) yield return null;
+                Assert.IsFalse(battle.TryGetGullPosition(out _));
                 Assert.IsFalse(battle.IsGullDeliveryActive, "释放/不释放都不该锁死对局");
                 Assert.AreEqual(before - 1, actor.Inventory.CountUses(WeaponId.Seagull));
                 Debug.Log($"[CourierGull] L{map} route={point:F2} release={release} dropGround={floor:F2}");
@@ -104,16 +115,21 @@ namespace CheckersBrawl.Tests
         static Vector3 ChoosePath(BattleController battle, CrewBase actor)
         {
             var world = battle.PhysicsWorld;
-            for (int i = 1; i <= 17; i++)
+            for (int i = 0; i < 48; i++)
             {
-                var p = new Vector3(.05f, 0f, world.WorldDepth * i / 18f);
+                float angle = i * Mathf.PI / 24f;
+                var p = actor.transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 if (!battle.TryPreviewGull(actor, p, out var route)) continue;
-                float run = 0f;
-                for (float meters = 1.5f; meters < route.Length - 1.6f; meters += .55f)
+                float first = -1f;
+                for (float meters = .1f; meters < route.Length; meters += .25f)
                 {
-                    if (!GullDeliveryRules.IsReleasePosition(route, meters, world, out _, out _)) run = 0f;
-                    else run += .55f;
-                    if (run > 6.5f) return p;
+                    if (!GullDeliveryRules.IsReleasePosition(route, meters, world, out _, out _))
+                    {
+                        first = -1f;
+                        continue;
+                    }
+                    if (first < 0f) first = meters;
+                    if (meters - first > GullDeliveryRules.TravelSpeed(route) * .85f) return p;
                 }
             }
             Assert.Fail("没有合法测试航线；检查该地图开局的地形与设计");

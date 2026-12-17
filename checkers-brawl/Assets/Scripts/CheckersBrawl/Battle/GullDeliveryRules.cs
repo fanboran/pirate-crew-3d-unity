@@ -19,7 +19,7 @@ namespace CheckersBrawl.Battle
         public const float StartCue = .27f;
         public const float DropPause = .25f;
         public const float ParcelRadius = .24f;
-        public const float PulseRadius = 1.85f;
+        public const float PulseRadius = 3.35f;
         public const int Damage = 16;
 
         public static bool TryBuild(BattlePhysicsWorld world, Vector3 owner, Vector3 click, out GullPass pass)
@@ -27,22 +27,17 @@ namespace CheckersBrawl.Battle
             pass = default;
             if (world?.TerrainCollision == null || !Finite(owner) || !Finite(click) || click.x < 0f ||
                 click.z < 0f || click.x > world.WorldWidth || click.z > world.WorldDepth) return false;
-            // The pointed-at stripe extends all the way across the board. Which edge is
-            // nearest supplies direction, independently of which pawn paid for the pass.
-            if (world.WorldWidth < 2f || world.WorldDepth < 2f) return false;
-            float nx = click.x / world.WorldWidth - .5f;
-            float nz = click.z / world.WorldDepth - .5f;
-            bool acrossX = Mathf.Abs(nx) >= Mathf.Abs(nz);
-            Vector3 heading = acrossX ? Vector3.right * (nx <= 0f ? 1f : -1f)
-                : Vector3.forward * (nz <= 0f ? 1f : -1f);
-            const float margin = 1.1f;
-            float span = acrossX ? world.WorldWidth : world.WorldDepth;
-            Vector3 center = acrossX
-                ? new Vector3(world.WorldWidth * .5f, world.WaterWorldY, click.z)
-                : new Vector3(click.x, world.WaterWorldY, world.WorldDepth * .5f);
-            Vector3 start = center - heading * (span * .5f + margin);
-            float length = span + 2f * margin;
-            float altitude = world.WaterWorldY + 3.8f;
+            if (world.WorldWidth < 2f || world.WorldDepth < 2f || owner.x < 0f ||
+                owner.z < 0f || owner.x > world.WorldWidth || owner.z > world.WorldDepth) return false;
+            // 选点只定义水平航向。只取正向第一条边，不反转，不把起点挪到地图外。
+            Vector3 delta = new Vector3(click.x - owner.x, 0f, click.z - owner.z);
+            if (delta.sqrMagnitude < .01f) return false;
+            Vector3 heading = delta.normalized;
+            float length = Mathf.Min(ToEdge(owner.x, heading.x, world.WorldWidth),
+                                     ToEdge(owner.z, heading.z, world.WorldDepth));
+            if (length < .5f) return false;
+            Vector3 start = owner;
+            float altitude = Mathf.Max(world.WaterWorldY + 3.8f, owner.y + 3.25f);
             Vector3 side = Vector3.Cross(Vector3.up, heading);
             int samples = Mathf.Clamp(Mathf.CeilToInt(length / 1.5f), 10, 96);
             for (int i = 0; i <= samples; i++)
@@ -72,6 +67,9 @@ namespace CheckersBrawl.Battle
             return false;
         }
 
+        static float ToEdge(float at, float direction, float size) =>
+            direction == 0f ? float.PositiveInfinity : ((direction > 0f ? size : 0f) - at) / direction;
+
         public static float TravelSpeed(in GullPass pass) => Mathf.Clamp(pass.Length / 7.2f, 7.5f, 22f);
 
         public static bool IsReleasePosition(in GullPass pass, float meter, BattlePhysicsWorld world,
@@ -79,7 +77,7 @@ namespace CheckersBrawl.Battle
         {
             from = pass.At(meter) - Vector3.up * .32f;
             floor = default;
-            return meter > 1.15f && meter < pass.Length - 1.15f && TryGround(world, from, out floor);
+            return meter >= 0f && meter < pass.Length && TryGround(world, from, out floor);
         }
 
         public static bool TryGround(BattlePhysicsWorld world, Vector3 from, out Vector3 ground)
@@ -89,7 +87,7 @@ namespace CheckersBrawl.Battle
             // The parcel first hits the roof it encounters BELOW release, never a higher surface.
             Vector3 to = new Vector3(from.x, world.WaterWorldY, from.z);
             if (!world.TerrainCollision.BoxCast(from, to, Vector3.one * ParcelRadius, out var hit) ||
-                hit.Normal.y < .4f || hit.Point.y - ParcelRadius <= world.WaterWorldY) return false;
+                hit.Normal.y <= .4f || hit.Point.y - ParcelRadius <= world.WaterWorldY) return false;
             ground = new Vector3(hit.Point.x, hit.Point.y - ParcelRadius, hit.Point.z);
             return true;
         }

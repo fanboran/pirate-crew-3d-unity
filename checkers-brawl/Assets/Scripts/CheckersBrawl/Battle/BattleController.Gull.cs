@@ -70,23 +70,13 @@ namespace CheckersBrawl.Battle
                 var foe = _allCrews[i];
                 if (foe == null || !foe.Alive || foe.TeamIndex == owner.TeamIndex) continue;
                 Vector3 p = foe.PhysicsCenter;
-                for (int route = 0; route < 4; route++)
-                {
-                    Vector3 point = route switch
-                    {
-                        0 => new Vector3(.01f, p.y, p.z),
-                        1 => new Vector3(world.WorldWidth - .01f, p.y, p.z),
-                        2 => new Vector3(p.x, p.y, .01f),
-                        _ => new Vector3(p.x, p.y, world.WorldDepth - .01f),
-                    };
-                    if (!GullDeliveryRules.TryBuild(world, owner.transform.position, point, out var pass)) continue;
-                    float meter = Vector3.Dot(p - pass.Start, pass.Direction);
-                    if (!GullDeliveryRules.IsReleasePosition(pass, meter, world, out _, out Vector3 floor)) continue;
-                    float value = GullPulseScore(world, owner, floor);
-                    if (value <= score) continue;
-                    score = value;
-                    aim = point;
-                }
+                if (!TryPreviewGull(owner, p, out var pass)) continue;
+                float meter = Vector3.Dot(p - pass.Start, pass.Direction);
+                if (!GullDeliveryRules.IsReleasePosition(pass, meter, world, out _, out Vector3 floor)) continue;
+                float value = GullPulseScore(world, owner, floor);
+                if (value <= score) continue;
+                score = value;
+                aim = p;
             }
             return score > 0f;
         }
@@ -150,7 +140,7 @@ namespace CheckersBrawl.Battle
             internal int Remaining => GullDeliveryRules.CargoPerTrip - _parcels.Count;
             internal int Released => _parcels.Count;
             internal int Landed { get; private set; }
-            internal bool CanRelease => Remaining > 0 && _grounded && _age + .001f >= _nextRelease
+            internal bool CanRelease => _owner != null && _owner.Alive && Remaining > 0 && _grounded && _age + .001f >= _nextRelease
                 && Time.frameCount > _startFrame && Time.frameCount != _lastReleaseFrame;
 
             internal GullAction(BattleController battle, CrewBase owner, GullPass pass)
@@ -160,7 +150,8 @@ namespace CheckersBrawl.Battle
                 _pass = pass;
                 _startFrame = Time.frameCount;
                 _view = GullCourierView.Create(battle.transform);
-                _view.DrawPreview(pass);
+                _view.Animate(pass, pass.Start, 0f, true, false, default, Remaining);
+                _view.DrawPreview(pass, owner.transform.position);
             }
 
             internal bool TryRelease(CrewBase owner)
@@ -186,7 +177,7 @@ namespace CheckersBrawl.Battle
                 Vector3 floor = default;
                 _grounded = Remaining > 0 && GullDeliveryRules.IsReleasePosition(_pass, _meter, world, out _, out floor);
                 Ground = _grounded ? floor : Vector3.zero;
-                bool passDone = _meter >= _pass.Length + .25f;
+                bool passDone = _meter >= _pass.Length;
                 if (_owner != null && _battle.CurrentTeam?.AiControlled == true && CanRelease &&
                     _battle.GullPulseScore(world, _owner, Ground) > 0f)
                     TryRelease(_owner);
@@ -235,6 +226,16 @@ namespace CheckersBrawl.Battle
             void DrawView(bool passDone)
             {
                 _view.Animate(_pass, _pass.At(_meter), _age, !passDone, CanRelease, Ground, Remaining);
+                if (CanRelease)
+                {
+                    foreach (var unit in _battle.AllCrews)
+                    {
+                        if (unit == null || !unit.Alive) continue;
+                        Vector3 foot = unit.PhysicsCenter - Vector3.up * unit.WorldHalfExtents.y;
+                        if (GullDeliveryRules.CanPulse(_battle.PhysicsWorld, Ground, foot))
+                            _view.MarkExposed(foot, unit.TeamIndex == _owner.TeamIndex);
+                    }
+                }
                 for (int i = 0; i < _parcels.Count; i++)
                 {
                     var parcel = _parcels[i];

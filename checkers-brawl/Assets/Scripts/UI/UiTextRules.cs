@@ -82,7 +82,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Anchor:
                     return "点全图干地让弃轨星舱坠落。触地时范围内的敌我棋子都会受伤。";
                 case WeaponId.Seagull:
-                    return "选一道跨全图航线。飞过干地时点场地，可分次放下四枚果囊。";
+                    return "从棋子朝所指方向飞到场边。飞过干地时点场地投下果囊，共四枚，敌我都会受伤。";
                 case WeaponId.TidalWave:
                     return "选一侧，让潮涌横过全图。会连续冲刷两队低处棋子；高处安全。";
                 case WeaponId.VoodooDoll:

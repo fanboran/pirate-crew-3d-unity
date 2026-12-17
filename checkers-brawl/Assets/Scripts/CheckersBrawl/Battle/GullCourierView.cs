@@ -88,23 +88,31 @@ namespace CheckersBrawl.Battle
             return go.transform;
         }
 
-        internal void DrawPreview(in GullPass pass)
+        internal void DrawPreview(in GullPass pass, Vector3 owner)
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             Begin();
             Vector3 side = Vector3.Cross(Vector3.up, pass.Direction);
+            Vector3 edge = side * GullDeliveryRules.PulseRadius;
+            Line(owner, pass.Start, .055f, Warm);
+            Ring(pass.Start, .37f, Warm);
             for (float dist = 0f; dist < pass.Length; dist += Mathf.Max(.83f, pass.Length / 45f))
             {
                 var a = pass.At(dist);
                 var b = pass.At(dist + Mathf.Max(.46f, pass.Length / 92f));
-                Line(a, b, .032f, Fade(Feather, .61f));
-                Line(a + side * .37f, b + side * .37f, .022f, Fade(Mint, .48f));
-                Line(a - side * .37f, b - side * .37f, .022f, Fade(Mint, .48f));
+                Line(a, b, .073f, Feather);
+                Line(a + edge, b + edge, .058f, Mint);
+                Line(a - edge, b - edge, .058f, Mint);
+            }
+            // 近处也画方向箭头，避免长航线的终点跑到画面外。
+            for (float d = Mathf.Min(2.5f, pass.Length); d <= pass.Length; d += 6f)
+            {
+                Vector3 tip = pass.At(d);
+                Vector3 tail = pass.At(d - 1.15f);
+                Line(tail - side * .57f, tip, .086f, Warm);
+                Line(tail + side * .57f, tip, .086f, Warm);
             }
             Ring(pass.At(pass.Length), .62f, Warm);
-            Vector3 tip = pass.At(pass.Length - 1.25f);
-            Line(tip - pass.Direction * 1.35f - side * .57f, tip, .062f, Warm);
-            Line(tip - pass.Direction * 1.35f + side * .57f, tip, .062f, Warm);
             Put();
         }
 
@@ -124,6 +132,7 @@ namespace CheckersBrawl.Battle
             if (ready)
             {
                 Vector3 p = ground + Vector3.up * .045f;
+                Ring(p, GullDeliveryRules.PulseRadius, Mint);
                 Ring(p, .52f + .08f * Mathf.Sin(time * 9f), Mint);
                 Vector3 post = position - Vector3.up * .25f;
                 for (int i = 0; i < 9; i += 2)
@@ -140,6 +149,9 @@ namespace CheckersBrawl.Battle
                 }
             }
         }
+
+        internal void MarkExposed(Vector3 foot, bool ally) =>
+            Ring(foot + Vector3.up * .07f, .64f, ally ? Warm : Feather);
 
         internal void ShowParcel(int index, Vector3 cargo, float age, bool falling, Vector3 ground, bool pulse)
         {
@@ -167,11 +179,12 @@ namespace CheckersBrawl.Battle
         void Ring(Vector3 p, float radius, Color32 color)
         {
             Vector3 a = p + Vector3.right * radius;
-            for (int i = 1; i <= 12; i++)
+            int segments = radius > 1f ? 40 : 12;
+            for (int i = 1; i <= segments; i++)
             {
-                float t = i * Mathf.PI / 6f;
+                float t = i * 2f * Mathf.PI / segments;
                 Vector3 b = p + new Vector3(Mathf.Cos(t), 0f, Mathf.Sin(t)) * radius;
-                Line(a, b, .033f, color);
+                Line(a, b, radius > 1f ? .075f : .033f, color);
                 a = b;
             }
         }

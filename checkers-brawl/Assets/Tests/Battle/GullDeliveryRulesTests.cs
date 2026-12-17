@@ -21,17 +21,32 @@ namespace CheckersBrawl.Tests.Battle
         }
 
         [Test]
-        public void ClickSelectsWholeBoardStripeWithRealClearanceOverCliff()
+        public void FlightStartsOverOwnerAndFollowsHeadingToBoundaryAboveCliff()
         {
-            Vector3 owner = new Vector3(4f, .5f, 10f), click = new Vector3(.01f, .5f, 10f);
+            Vector3 owner = new Vector3(4f, .5f, 10f), click = new Vector3(9f, .5f, 10f);
             Assert.That(GullDeliveryRules.TryBuild(Flat(), owner, click, out var open), Is.True);
             Assert.That(GullDeliveryRules.TryBuild(Flat(cliff: true), owner, click, out var raised), Is.True);
             Assert.That(open.Length, Is.EqualTo(raised.Length));
             Assert.That(raised.At(15f).y, Is.GreaterThan(7.5f));
             Assert.That(open.At(2f).y, Is.EqualTo(open.At(9f).y).Within(.001));
             Assert.That(Vector3.Dot(open.Direction, Vector3.right), Is.EqualTo(1f).Within(.001));
-            Assert.That(open.Start.x, Is.LessThan(0f));
-            Assert.That(open.At(open.Length).x, Is.GreaterThan(32f));
+            Assert.That(open.Start.x, Is.EqualTo(owner.x));
+            Assert.That(open.Start.z, Is.EqualTo(owner.z));
+            Assert.That(open.At(open.Length).x, Is.EqualTo(32f).Within(.001));
+        }
+
+        [TestCase(3f, 4f, 13f, 22f)]
+        [TestCase(-3f, 4f, 0f, 15.333333f)]
+        [TestCase(0f, -3f, 4f, 0f)]
+        [TestCase(6f, 0f, 32f, 10f)]
+        public void ObliqueAndAxisHeadingsStopAtFirstForwardEdge(float dx, float dz, float x, float z)
+        {
+            Vector3 owner = new Vector3(4f, .5f, 10f);
+            Vector3 click = owner + new Vector3(dx, 12f, dz);
+            Assert.That(GullDeliveryRules.TryBuild(Flat(), owner, click, out var pass), Is.True);
+            var end = pass.At(pass.Length);
+            Assert.That(end.x, Is.EqualTo(x).Within(.001));
+            Assert.That(end.z, Is.EqualTo(z).Within(.001));
         }
 
         [Test]
@@ -41,8 +56,9 @@ namespace CheckersBrawl.Tests.Battle
             Vector3 owner = new Vector3(4f, .5f, 10f);
             Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right, out _), Is.True);
             Assert.That(GullDeliveryRules.TryBuild(world, owner, owner + Vector3.right * 23f, out var pass), Is.True);
-            Assert.That(pass.Direction, Is.EqualTo(Vector3.left));
-            Assert.That(GullDeliveryRules.IsReleasePosition(pass, .01f, world, out _, out _), Is.False);
+            Assert.That(pass.Direction, Is.EqualTo(Vector3.right));
+            Assert.That(GullDeliveryRules.TryBuild(world, owner, owner, out _), Is.False);
+            Assert.That(GullDeliveryRules.IsReleasePosition(pass, -.01f, world, out _, out _), Is.False);
             Assert.That(GullDeliveryRules.IsReleasePosition(pass, 10f, world, out _, out Vector3 floor), Is.True);
             Assert.That(floor.y, Is.EqualTo(.5f).Within(.01f));
             Assert.That(GullDeliveryRules.TryBuild(world, owner, new Vector3(-2f, .5f, 10f), out _), Is.False);
@@ -67,7 +83,11 @@ namespace CheckersBrawl.Tests.Battle
             Assert.That(GullDeliveryRules.CanPulse(Flat(), impact, other), Is.True);
             Assert.That(GullDeliveryRules.CanPulse(Flat(lowWall: true), impact, other), Is.False);
             Assert.That(GullDeliveryRules.CanPulse(Flat(), impact, other + Vector3.up), Is.False);
-            Assert.That(GullDeliveryRules.CanPulse(Flat(), impact, other + Vector3.right * 3f), Is.False);
+            Assert.That(GullDeliveryRules.PulseRadius, Is.GreaterThan(3f));
+            Assert.That(GullDeliveryRules.CanPulse(Flat(), impact, impact + Vector3.right *
+                (GullDeliveryRules.PulseRadius - .01f)), Is.True);
+            Assert.That(GullDeliveryRules.CanPulse(Flat(), impact, impact + Vector3.right *
+                (GullDeliveryRules.PulseRadius + .01f)), Is.False);
         }
     }
 }

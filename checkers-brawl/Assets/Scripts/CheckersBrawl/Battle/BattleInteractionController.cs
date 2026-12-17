@@ -752,7 +752,7 @@ namespace CheckersBrawl.Battle
                 return;
             }
             if (_gullCursor == null) _gullCursor = GullCourierView.Create(transform);
-            _gullCursor.DrawPreview(route);
+            _gullCursor.DrawPreview(route, _selected.transform.position);
         }
 
         void HandleDollTarget()
