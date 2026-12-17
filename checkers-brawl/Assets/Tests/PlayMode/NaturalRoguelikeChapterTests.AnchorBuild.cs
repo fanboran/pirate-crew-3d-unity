@@ -6,8 +6,10 @@ using CheckersBrawl.Combat;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.UI;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace CheckersBrawl.Tests
 {
@@ -62,18 +64,20 @@ namespace CheckersBrawl.Tests
             ClickRow("VisitWorkshop");
             yield return Wait(() => run.WorkshopPending && FindRow("Piece" + pieceId) != null,
                 "合法第二章工坊没有进入真实整备页");
-            ClickRow("Piece" + pieceId);
-            yield return Wait(() => FindRow("WorkshopPersonalAnchor") != null, "选中的非制式舱席没有装锚选项");
-            var workshopRow = FindRow("WorkshopPersonalAnchor");
-            Assert.IsTrue(workshopRow.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t =>
-                t.text.Contains(pieceId + "号") && t.text.Contains("坠星舱")), "界面未点名受装的棋与战内武器");
+            yield return ClickLaidOutAnchorPawn(pieceId);
+            yield return Wait(() =>
+            {
+                var row = FindRow("WorkshopPersonalAnchor");
+                return row != null && row.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t =>
+                    t.text.Contains(pieceId + "号") && t.text.Contains("坠星舱"));
+            }, $"正式工坊没有为{pieceId}号更新坠星舱选项");
             yield return DemoCapture.Observe("natural-anchor-01-workshop");
-            ClickRow("WorkshopPersonalAnchor");
+            yield return TradeClick("WorkshopPersonalAnchor");
             if (owner.Full)
             {
                 yield return Wait(() => FindRow("ReplaceArmorShell") != null, "满位安装没有真实替换选择");
                 Assert.IsTrue(run.WorkshopPending, "没有确认换下之前不能提前消费工坊");
-                ClickRow("ReplaceArmorShell");
+                yield return TradeClick("ReplaceArmorShell");
             }
             yield return Wait(() => !run.WorkshopPending && run.HasPendingRoute, "装锚没有走真实结算");
             Assert.AreEqual(location, (run.CurrentChapter, run.CurrentLevel, run.CurrentMapNumber));
@@ -91,6 +95,42 @@ namespace CheckersBrawl.Tests
             Debug.Log($"[AnchorBuild] INSTALLED 前置真扣={_firstPaidRevive}，下一战={run.RouteTargetChapter}-{run.RouteTargetLevel}，"
                 + $"{pieceId}号第{owner.Slot + 1}席实例{grant.InstanceId}，战前库存={grant.AmmoRemaining}，"
                 + $"放弃工坊补给，复活仍{quota}，骰组及两门不变；换下甲={owner.Full}");
+        }
+
+        static IEnumerator ClickLaidOutAnchorPawn(int pieceId)
+        {
+            string name = "Piece" + pieceId;
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            Vector2 center = default;
+            Rect bounds = default;
+            string top = "无";
+            string scene = "无";
+            // 逻辑上的 WorkshopPending 不等于本帧重建的画布已注册射线。
+            // 等下一帧重排，只接受正式编成实际命中，不向遮挡或尚未注册的对象直派。
+            yield return null;
+            bool HitsPawn()
+            {
+                Canvas.ForceUpdateCanvases();
+                var pawn = FindRow(name)?.GetComponent<FormationPiece>();
+                if (pawn == null || pawn.canvas == null || !pawn.raycastTarget || EventSystem.current == null)
+                    return false;
+                var canvas = pawn.canvas.rootCanvas;
+                var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                bounds = pawn.rectTransform.rect;
+                scene = pawn.gameObject.scene.name;
+                center = RectTransformUtility.WorldToScreenPoint(camera, pawn.rectTransform.TransformPoint(bounds.center));
+                hits.Clear();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = center }, hits);
+                top = hits.Count == 0 ? "无" : hits[0].gameObject.name;
+                return scene == SceneNames.LevelSelect && hits.Count > 0 && hits[0].gameObject == pawn.gameObject;
+            }
+
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (!HitsPawn() && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(HitsPawn(),
+                $"工坊棋子没有真实命中：{scene}/{name}，中心{center}，尺寸{bounds.size}，首命中{top}");
+            Debug.Log($"[AnchorBuild] WORKSHOP_HIT {scene}/{name} {center} 字图尺寸={bounds.size} 首命中={top}");
+            ClickRow(name); // 原路径再次核对实际命中并交付正式的左键事件。
         }
 
         static string[] CarriedDiceProof(RoguelikeRunState run) => run.Weapons
