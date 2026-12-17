@@ -30,6 +30,52 @@ namespace CheckersBrawl.Tests
         const float MaxBattleRealSeconds = 55f;
         const int MaxTeamTurns = 42;
 
+        // 只在显式连打观察时采样。Unity 加速循环的自然时钟、固定物理钟和机器
+        // 墙钟各自有不同含义：不能把主机挂起、极慢帧当成棋子卡死，也不因此续时。
+        sealed class StagePacing
+        {
+            readonly int _map;
+            readonly double _start, _fixedStart, _utcStart;
+            double _wall, _physics, _unscaled, _lastFrameWall, _maxGap, _nextReport;
+            int _frames;
+
+            public StagePacing(int map)
+            {
+                _map = map;
+                _start = _wall = _lastFrameWall = Time.realtimeSinceStartupAsDouble;
+                _fixedStart = _physics = Time.fixedTimeAsDouble;
+                _unscaled = Time.unscaledTimeAsDouble;
+                _utcStart = DateTime.UtcNow.Ticks * 1e-7;
+                _frames = Time.frameCount;
+                _nextReport = 12;
+            }
+
+            public void AtFrame(BattleController board, BattleInteractionController input, bool final = false)
+            {
+                double now = Time.realtimeSinceStartupAsDouble;
+                _maxGap = Math.Max(_maxGap, now - _lastFrameWall);
+                _lastFrameWall = now;
+                double span = now - _wall;
+                if (!final && span < 1.0) return;
+                double sim = Time.fixedTimeAsDouble, elapsed = now - _start;
+                if (final || _maxGap > .60 || (sim - _physics) < span * .45 || elapsed >= _nextReport)
+                {
+                    Debug.Log($"[RunPacing] map={_map} wall={elapsed:F3} utc={DateTime.UtcNow.Ticks * 1e-7 - _utcStart:F3} " +
+                        $"sim={sim - _fixedStart:F3} frames={Time.frameCount - _frames} maxGap={_maxGap:F3} " +
+                        $"sample={span:F3}/{Time.unscaledTimeAsDouble - _unscaled:F3}/{sim - _physics:F3} " +
+                        $"dt={Time.deltaTime:F6} realDt={Time.unscaledDeltaTime:F6} scale={Time.timeScale:F3} " +
+                        $"limit={Time.maximumDeltaTime:F3} capture={Time.captureFramerate} focus={Application.isFocused} " +
+                        $"team={board.CurrentTeam?.TeamIndex} state={input.State} moving={board.IsAnythingActive()} end={final}");
+                    _nextReport = elapsed + 12;
+                }
+                _wall = now;
+                _physics = sim;
+                _unscaled = Time.unscaledTimeAsDouble;
+                _frames = Time.frameCount;
+                _maxGap = 0;
+            }
+        }
+
         string _previousSaveRoot;
         bool _isolated;
         AimMode _previousAim;
@@ -252,6 +298,8 @@ namespace CheckersBrawl.Tests
             // 仅观察普通长残局结束后的真实解锁/下一局。保留原 110s 判据，超时必须单独报红。
             bool observeToEnd = RunChoices && !_requireClear &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_OBSERVE_OVERTIME") == "1";
+            var pacing = _fullRun && Environment.GetEnvironmentVariable("PC3D_NATURAL_PACING") == "1"
+                ? new StagePacing(trace.Map) : null;
             bool flaggedSlow = false;
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
             // A/B: leave CROWN_OPENING unset for the tactical control; set it to 1 for
@@ -300,6 +348,7 @@ namespace CheckersBrawl.Tests
                 }
                 while (trace.Outcome == null)
                 {
+                    pacing?.AtFrame(battle, input);
                     if (observeToEnd && !flaggedSlow && Time.fixedTime - localStart > MaxBattleSeconds)
                     {
                         flaggedSlow = true;
@@ -309,6 +358,7 @@ namespace CheckersBrawl.Tests
                         Time.realtimeSinceStartup - realStart > MaxBattleRealSeconds * (observeToEnd ? 2 : 1) ||
                         battle.GetTeam(0).TotalTurnsTaken + battle.GetTeam(1).TotalTurnsTaken > MaxTeamTurns)
                     {
+                        pacing?.AtFrame(battle, input, true);
                         // Capture the precise live blocker, without altering motion or forcing a turn.
                         trace.Log("截止棋子 " + string.Join(" | ", battle.AllCrews.Where(c => c != null && c.Alive)
                             .Select(c => $"{c.CrewId}@{c.transform.position:F5} v={c.CurrentVelocity:F5} grounded={c.IsGrounded}")));
@@ -610,6 +660,7 @@ namespace CheckersBrawl.Tests
                     Assert.IsNull(RoguelikeRunApi.Run.Preparation, "实际结算没有移除一次性战备");
                     Debug.Log("[RunChoices] 单战靴已在真实结算撤下，已记录回合结果=" + trace.Outcome);
                 }
+                pacing?.AtFrame(battle, input, true);
                 Debug.Log(trace.Report("实战结算"));
                 if (!trace.PassOnly)
                     Assert.Greater(trace.PlayerShots, 0, trace.Report("红队没有用玩家入口实际攻击"));
