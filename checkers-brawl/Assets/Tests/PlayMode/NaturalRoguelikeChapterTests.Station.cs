@@ -21,6 +21,8 @@ namespace CheckersBrawl.Tests
             var prior = run.RouteDoors.Where(d => !d.IsWorkshop).Select(DoorSignature).ToArray();
             var roster = run.Pieces.Select(p => p.Id).ToArray();
             int quota = run.ReviveQuota;
+            yield return Wait(() => FindRow("VisitStation") != null, "胜局未出现驿站按钮");
+            yield return DemoCapture.Observe("station-01-receipt");
             yield return ClickStation("VisitStation");
             yield return Wait(() => BattleApi.Waystation != null, "没有找到可达的双向实台或驿站没有接入");
             var station = BattleApi.Waystation;
@@ -29,12 +31,15 @@ namespace CheckersBrawl.Tests
             Assert.IsNull(FindRow("StationConfirm"));
             foreach (int id in roster)
                 Assert.NotNull(FindRow("StationPiece" + id), "战后名册缺少棋子" + id);
+            yield return DemoCapture.Observe("station-02-rewards");
             yield return ClickStation("StationLootArmorShell");
             Assert.IsFalse(run.HasPendingLoot);
             Assert.IsTrue(run.Pieces[0].HasAttachment(AttachmentId.ArmorShell));
             Assert.IsNull(FindRow("StationConfirm"));
+            yield return DemoCapture.Observe("station-03-armored");
             yield return ClickStation("StationWorkshop");
             Assert.IsTrue(run.WorkshopPending);
+            yield return DemoCapture.Observe("station-04-workshop");
             yield return ClickStation("StationWorkshopDice");
             Assert.IsFalse(run.WorkshopPending);
             Assert.IsNull(FindRow("StationWorkshop"));
@@ -59,7 +64,9 @@ namespace CheckersBrawl.Tests
             }
             Debug.Log($"[Waystation] 真胜入站，名册={string.Join(",", roster)} 复活={quota}，首棋领甲，工坊七骰，"
                 + $"门={images[0].name}@{station.Door(0)} / {images[1].name}@{station.Door(1)}");
+            yield return DemoCapture.Observe("station-05-two-gates");
             yield return ApproachGate(station, first);
+            yield return DemoCapture.Observe("station-06-before-choice");
             if (run.PieceCount > 1)
             {
                 yield return ClickStation("StationSwitch");
@@ -70,6 +77,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(first, station.StandingAt);
             }
             yield return ApproachGate(station, choice);
+            yield return DemoCapture.Observe("station-07-confirm");
             CollectionAssert.AreEqual(roster, run.Pieces.Select(p => p.Id));
             Assert.AreEqual(quota, run.ReviveQuota);
             Assert.IsTrue(run.HasPendingRoute);
@@ -80,6 +88,7 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(doors[choice].NodeType, run.CurrentNode);
             Assert.IsFalse(run.HasPendingRoute);
             yield return Wait(() => FindRow("EnterRunBattle") != null, "驿站确认没有回到原整备");
+            yield return DemoCapture.Observe("station-08-ready");
             Debug.Log($"[Waystation] 已确认第{choice + 1}门，整备地图={run.CurrentMapNumber}，复活={run.ReviveQuota}");
         }
 
