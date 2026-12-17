@@ -228,6 +228,10 @@ namespace CheckersBrawl.UI
                     return $"给{Pawn.Id}号装{Short(replace)}   换下哪件？";
                 }
                 int health = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell).MaxHealthBonus;
+                bool armored = Pawn.HasAttachment(AttachmentId.ArmorShell);
+                string armor = Compact
+                    ? armored ? $"甲再+{health}·击退不叠" : $"甲血+{health}·击退半"
+                    : armored ? $"装甲：最大生命再+{health}，击退减半不叠" : $"装甲：最大生命+{health}，击退减半";
                 var effects = new List<string>(4);
                 bool replaceItem = Pawn.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece;
                 foreach (var item in RoguelikeRunApi.LootPool)
@@ -237,7 +241,7 @@ namespace CheckersBrawl.UI
                     effects.Add(item switch
                     {
                         AttachmentId.FirstAidKit => Compact ? "急救免扣一次" : "急救：第一次复活免扣",
-                        AttachmentId.ArmorShell => Compact ? $"甲血+{health}·击退半" : $"装甲：最大生命+{health}，击退减半",
+                        AttachmentId.ArmorShell => armor,
                         _ => Compact ? "靴二跳" : "跳靴：每回合可跳两次"
                     });
                     Action("StationLoot" + item, Short(item), () =>
@@ -254,7 +258,7 @@ namespace CheckersBrawl.UI
                 string take = replaceItem ? "满格需换下" : "点即领取";
                 string recipient = $"限领一件 · 挂件给{Pawn.Id}号 · {take}";
                 // 奖励未提交前就看得到具体效果；窄画幅拆两行，不缩字号或裁字。
-                int perRow = Compact ? 2 : 3;
+                int perRow = Compact || _size.x < 410 ? 2 : 3;
                 bool twoRows = effects.Count > perRow;
                 CompactBar("StationLootTerms", recipient, 3, _size.y - (twoRows ? 82 : 64), _size.x - 6, 17,
                     Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
