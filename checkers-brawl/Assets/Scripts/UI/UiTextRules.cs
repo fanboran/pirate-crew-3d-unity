@@ -80,7 +80,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.WoodenCrate:
                     return "一次最多搭三只木箱，挡住来路，也能跳到箱顶。";
                 case WeaponId.Anchor:
-                    return "点全图干地让弃轨星舱坠落。触地时范围内的敌我棋子都会受伤。";
+                    return "点干地让星舱坠落。触地冲击覆盖外圈内同层的敌我棋子，包括自己。";
                 case WeaponId.Seagull:
                     return "从棋子朝所指方向飞到场边。飞过干地时点场地投下果囊，共四枚，敌我都会受伤。";
                 case WeaponId.TidalWave:

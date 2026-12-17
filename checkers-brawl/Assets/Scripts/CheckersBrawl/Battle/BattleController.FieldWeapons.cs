@@ -28,15 +28,22 @@ namespace CheckersBrawl.Battle
                 (id != WeaponId.Anchor && id != WeaponId.TidalWave) || crew.Inventory?.Contains(id) != true) return false;
 
             var world = PhysicsWorld;
-            int targets = id == WeaponId.Anchor ? _allCrews.Count : 4;
+            // 候选包括敌棋中心和远离自己的偏心落点。大圈能把敌人留在边缘而避开己方。
+            int targets = id == WeaponId.Anchor ? _allCrews.Count * 2 : 4;
             for (int i = 0; i < targets; i++)
             {
                 Vector3 target;
                 if (id == WeaponId.Anchor)
                 {
-                    CrewBase enemy = _allCrews[i];
+                    CrewBase enemy = _allCrews[i / 2];
                     if (enemy == null || !enemy.Alive || enemy.TeamIndex == crew.TeamIndex) continue;
                     target = enemy.transform.position;
+                    if ((i & 1) != 0)
+                    {
+                        Vector3 away = target - crew.transform.position;
+                        away.y = 0f;
+                        target += away.normalized * (FieldWeaponRules.AnchorRadius * .55f);
+                    }
                 }
                 else target = FieldWeaponRules.WaveEdgeChoice(world, i);
                 if (!FieldWeaponRules.TryBuild(world, id, crew.transform.position, target, out var plan)) continue;

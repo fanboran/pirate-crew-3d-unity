@@ -68,9 +68,14 @@ namespace CheckersBrawl.Tests
             Assert.That(battle.TryUseFieldWeapon(shooter, WeaponId.Anchor, new Vector3(-5f, Top, z)), Is.False);
             Assert.That(shooter.Inventory.CountUses(WeaponId.Anchor), Is.EqualTo(initial));
             Assert.That(shooter.CurrentAction.CanShoot, Is.True);
-            Assert.That(battle.TryPlanFieldWeapon(shooter, WeaponId.Anchor, out _, out float plausible),
+            Assert.That(battle.TryPlanFieldWeapon(shooter, WeaponId.Anchor, out Vector3 target, out float plausible),
                 Is.True, "本夹具必须真的有法术窗口");
             Assert.That(plausible, Is.GreaterThan(FieldWeaponRules.AnchorDamage));
+            Assert.IsTrue(battle.TryPreviewFieldWeapon(shooter, WeaponId.Anchor, target, out var impact));
+            Assert.IsFalse(FieldWeaponRules.IntersectsAnchor(impact, shooter.PhysicsCenter, shooter.WorldHalfExtents),
+                "直接瞄敌人会砸到自己，AI 应选偏心落点。");
+            foreach (var foe in new[] { a, b })
+                Assert.IsTrue(FieldWeaponRules.IntersectsAnchor(impact, foe.PhysicsCenter, foe.WorldHalfExtents));
 
             int releases = 0;
             void Released(float _) => releases++;

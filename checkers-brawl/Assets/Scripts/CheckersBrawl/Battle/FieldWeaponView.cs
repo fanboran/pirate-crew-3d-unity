@@ -84,18 +84,27 @@ namespace CheckersBrawl.Battle
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             float across = Mathf.Max(bounds.size.x, bounds.size.z);
             if (across > .01f)
-                model.transform.localScale *= plan.HalfWidth * 2.00f / across;
+                model.transform.localScale *= FieldWeaponRules.AnchorHullRadius * 2f / across;
             bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             _anchorBottomOffset = bounds.min.y;
         }
 
-        internal void Preview(in FieldWeaponPlan plan)
+        internal void Preview(in FieldWeaponPlan plan, IReadOnlyList<CrewBase> crews, int ownTeam)
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             BeginMesh();
             if (plan.Weapon == WeaponId.Anchor)
-                AnchorMarker(plan, .65f, false);
+            {
+                AnchorMarker(plan, 1f, -1f);
+                foreach (var unit in crews)
+                {
+                    if (unit == null || !unit.Alive || !FieldWeaponRules.IntersectsAnchor(plan,
+                        unit.PhysicsCenter, unit.WorldHalfExtents)) continue;
+                    Vector3 foot = unit.PhysicsCenter - Vector3.up * (unit.WorldHalfExtents.y - .08f);
+                    MarkDiamond(foot, .76f, unit.TeamIndex == ownTeam ? DollDanger : AnchorAmber);
+                }
+            }
             else
                 WaveMarker(plan, .80f);
             PutMesh();
@@ -108,14 +117,14 @@ namespace CheckersBrawl.Battle
             if (plan.Weapon == WeaponId.Anchor)
             {
                 float bottom = FieldWeaponRules.AnchorBottomAt(plan, age);
+                float impactAge = age - (FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds);
                 if (_anchor != null)
                 {
                     _anchor.position = new Vector3(plan.Origin.x, bottom - _anchorBottomOffset, plan.Origin.z);
-                    float impactAge = age - (FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds);
                     if (impactAge > .43f)
                         _anchor.gameObject.SetActive(false);
                 }
-                AnchorMarker(plan, 1f, bottom - plan.Floor < .06f);
+                AnchorMarker(plan, 1f, impactAge);
             }
             else if (age < FieldWeaponRules.WaveTraceSeconds)
                 WaveMarker(plan, 1f);
@@ -124,10 +133,10 @@ namespace CheckersBrawl.Battle
             PutMesh();
         }
 
-        void AnchorMarker(in FieldWeaponPlan plan, float opacity, bool struck)
+        void AnchorMarker(in FieldWeaponPlan plan, float opacity, float impactAge)
         {
             Vector3 center = plan.Origin + Vector3.up * .048f;
-            const int sides = 16;
+            const int sides = 64;
             float radius = plan.HalfWidth;
             Color32 color = Fade(AnchorAmber, opacity);
             for (int i = 0; i < sides; i++)
@@ -136,11 +145,17 @@ namespace CheckersBrawl.Battle
                 float b = (i + 1) * Mathf.PI * 2f / sides;
                 Vector3 d0 = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Vector3 d1 = new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b));
-                Quad(center + d0 * radius, center + d1 * radius, center + d1 * (radius - .07f),
-                    center + d0 * (radius - .07f), color, color);
-                if (struck && (i & 1) == 0)
-                    Tri(center + d0 * (radius - .18f), center + d1 * radius,
-                        center + d0 * (radius + .45f), color, Fade(color, .08f), Fade(color, .01f));
+                Quad(center + d0 * radius, center + d1 * radius, center + d1 * (radius - .14f),
+                    center + d0 * (radius - .14f), color, color);
+                float hull = FieldWeaponRules.AnchorHullRadius;
+                if ((i & 1) == 0)
+                    Stroke(center + d0 * hull, center + d1 * hull, .055f, color);
+                if (impactAge < 0f) continue;
+                // 触地一刻整圈同时亮起，随后由内向外消退。
+                float t = Mathf.Clamp01(impactAge / FieldWeaponRules.AnchorRecoverSeconds);
+                float inner = Mathf.Lerp(hull, radius, t);
+                Quad(center + d0 * radius, center + d1 * radius, center + d1 * inner, center + d0 * inner,
+                    Fade(color, .64f * (1f - t)), Fade(color, .05f));
             }
             Stroke(center + Vector3.left * .28f, center + Vector3.right * .28f, .045f, color);
             Stroke(center + Vector3.forward * .28f, center + Vector3.back * .28f, .045f, color);

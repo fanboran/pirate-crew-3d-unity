@@ -41,7 +41,9 @@ namespace CheckersBrawl.Battle
 
     public static class FieldWeaponRules
     {
-        public const float AnchorRadius = 2.72f;
+        // 舱体与触地冲击是两圈。按棋盘米数固定，不随镜头缩放改变玩法。
+        public const float AnchorHullRadius = 2.72f;
+        public const float AnchorRadius = 8.5f;
         public const float AnchorDropHeight = 9.6f;
         public const float AnchorMarkSeconds = .34f;
         public const float AnchorFallSeconds = .72f;
@@ -124,8 +126,8 @@ namespace CheckersBrawl.Battle
             if (plan.Weapon != WeaponId.Anchor || center.y < plan.Floor - .06f ||
                 center.y > plan.Floor + AnchorImpactHeight + .14f)
                 return false;
-            float dx = Mathf.Max(0f, Mathf.Abs(center.x - plan.Origin.x) - half.x * .4f);
-            float dz = Mathf.Max(0f, Mathf.Abs(center.z - plan.Origin.z) - half.z * .4f);
+            float dx = center.x - plan.Origin.x;
+            float dz = center.z - plan.Origin.z;
             return dx * dx + dz * dz <= plan.HalfWidth * plan.HalfWidth;
         }
 

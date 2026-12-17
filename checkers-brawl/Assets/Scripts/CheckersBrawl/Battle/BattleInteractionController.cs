@@ -640,7 +640,7 @@ namespace CheckersBrawl.Battle
                 ? FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds
                 : FieldWeaponRules.WaveTraceSeconds + plan.Length / FieldWeaponRules.WaveSpeed(plan);
             if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
-            _fieldCursor.Preview(plan);
+            _fieldCursor.Preview(plan, battle.AllCrews, _selected.TeamIndex);
         }
 
         void ConfirmFieldTarget()

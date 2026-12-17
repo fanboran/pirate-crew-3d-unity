@@ -29,8 +29,11 @@ namespace CheckersBrawl.Tests.Battle
                 new Vector3(12f, 7f, 13f), out var p), Is.True);
             Assert.That(p.Floor, Is.EqualTo(1.2f).Within(.001f));
             Vector3 close = new Vector3(12.2f, 2f, 13.1f);
-            Vector3 other = new Vector3(14.42f, 2f, 13.02f);
-            Vector3 far = new Vector3(15.1f, 2f, 13f);
+            Vector3 other = new Vector3(20.49f, 2f, 13.02f);
+            Vector3 far = new Vector3(20.51f, 2f, 13f);
+            Assert.That(p.HalfWidth * 2f, Is.EqualTo(17f).Within(.001f));
+            Assert.That(FieldWeaponRules.AnchorHullRadius, Is.LessThan(p.HalfWidth));
+            Assert.That(FieldWeaponRules.IntersectsAnchor(p, close + new Vector3(6f, 0f, 6f), Pawn), Is.False);
             Assert.That(FieldWeaponRules.IntersectsAnchor(p, close + Vector3.up * 3.3f, Pawn), Is.False);
             Assert.That(FieldWeaponRules.IntersectsAnchor(p, close, Pawn), Is.True);
             Assert.That(FieldWeaponRules.IntersectsAnchor(p, other, Pawn), Is.True);
