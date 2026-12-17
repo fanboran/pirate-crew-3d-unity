@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI.Controls;
 using CheckersBrawl.UI.Skin;
 using TMPro;
@@ -35,6 +36,9 @@ namespace CheckersBrawl.UI
             foreach (var weapon in BattleOpeningKit.ForSeat(slot, widthInSeats))
                 weapons.Add(UiTextRules.WeaponName(weapon));
             string contents = weapons.Count == 0 ? "本席只用战场常备道具" : string.Join("、", weapons);
+            if (RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete &&
+                RoguelikeRunApi.Run.TryGetPiece(id, out var pawn) && pawn.HasAttachment(AttachmentId.PersonalAnchor))
+                contents += $"\n贴身重锚：每战额外{RoguelikeRunApi.PersonalAnchorCharges}发，换席不移交。";
             return $"{id} 号 · 第 {slot + 1} 席\n{contents}\n换席换道具，挂件跟棋子。";
         }
 

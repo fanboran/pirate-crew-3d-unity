@@ -32,6 +32,13 @@ namespace CheckersBrawl.Battle
                         yield return id;
         }
 
+        internal static void ApplyPersonalAnchor(WeaponInventory bag, int uses)
+        {
+            // 装备提供有限的额外库存；制式席位原有的那一发照旧，实际消耗沿用战斗背包。
+            for (int i = 0; i < uses; ++i)
+                bag.AddFiniteSupply(WeaponId.Anchor);
+        }
+
         public static void ApplyTo(WeaponInventory bag, int slot, int count)
         {
             if (bag == null) return;

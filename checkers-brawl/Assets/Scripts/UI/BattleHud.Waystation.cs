@@ -289,12 +289,40 @@ namespace CheckersBrawl.UI
 
             string Workshop()
             {
+                if (_replace == AttachmentId.PersonalAnchor)
+                {
+                    foreach (var old in new HashSet<AttachmentId>(Pawn.Attachments))
+                        Action("StationReplace" + old, (Tiny ? "" : "换下") + Short(old), () =>
+                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id, old), $"{Pawn.Id}号已装重锚"));
+                    Action("StationCancel", "取消", () => { _replace = null; Refresh(); });
+                    return $"给{Pawn.Id}号装重锚·换下哪件";
+                }
+
                 var text = Upgrades(true);
                 if (text == null)
                     Action("StationWorkshopDice", "组装七骰", () => Apply(
                         RoguelikeRunApi.TryWorkshopDice(), "全队共享七骰"));
                 Action("StationSupply", Tiny && text != null ? "补给" : $"复活+{RoguelikeRules.WorkshopReviveQuotaBonus}", () =>
                     Apply(RoguelikeRunApi.TryWorkshopResupply(), "已补给"));
+                if (RoguelikeRunApi.CanWorkshopAnchor(Pawn.Id))
+                {
+                    int shots = RoguelikeRunApi.PersonalAnchorCharges;
+                    var button = Action("StationWorkshopAnchor", Tiny ? "锚" : $"给{Pawn.Id}号装重锚", () =>
+                    {
+                        if (Pawn.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece)
+                        {
+                            _replace = AttachmentId.PersonalAnchor;
+                            Refresh();
+                        }
+                        else
+                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id), $"{Pawn.Id}号每战+{shots}锚");
+                    });
+                    if (Tiny) ((RectTransform)button.transform).sizeDelta = new Vector2(22, 24);
+                    string anchor = Compact ? $"{Pawn.Id}号每战+{shots}锚·占工坊"
+                        : $"{Pawn.Id}号每战多{shots}发定点落锚 · 占挂件位和本次工坊";
+                    CompactBar("StationWorkshopAnchorTerms", anchor, 3, _size.y - 64, _size.x - 6, 17,
+                        Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
+                }
                 return text ?? $"工坊·全队七骰或复活+{RoguelikeRules.WorkshopReviveQuotaBonus}";
             }
 
@@ -535,12 +563,13 @@ namespace CheckersBrawl.UI
                 return button;
             }
 
-            void Action(string name, string text, Action click)
+            Button Action(string name, string text, Action click)
             {
                 var b = Button(name, text, click);
                 UiKit.FitToLabel(b, 24);
                 b.interactable = !_flying || BattleApi.IsPaused;
                 _actions.Add(b);
+                return b;
             }
 
             void Arrange(float y)

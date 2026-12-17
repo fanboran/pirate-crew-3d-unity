@@ -371,6 +371,21 @@ namespace CheckersBrawl.Roguelike
                 bag.TryResupply(1);
         }
 
+        public static int PersonalAnchorCharges =>
+            RoguelikeCatalog.GetAttachment(AttachmentId.PersonalAnchor).AttachedWeaponAmmoCount;
+
+        /// <summary>按已绑定的入战棋号发放既有重锚；每场现时弹药由战斗库存持有。</summary>
+        public static int PersonalAnchorGrant(IReadOnlyList<int> binding, int slot) =>
+            IsBoundSlot(binding, slot) && _run.TryGetPiece(binding[slot], out var piece)
+            && piece.HasAttachment(AttachmentId.PersonalAnchor) ? PersonalAnchorCharges : 0;
+
+        public static bool CanWorkshopAnchor(int pieceId) =>
+            CanChoose && !_run.HasPendingLoot && _run.WorkshopPending && Unlocks.IsUnlocked(AttachmentId.PersonalAnchor)
+            && _run.TryGetPiece(pieceId, out var piece) && !piece.HasAttachment(AttachmentId.PersonalAnchor);
+
+        public static bool TryWorkshopAnchor(int pieceId, AttachmentId? replace = null) =>
+            CanWorkshopAnchor(pieceId) && _run.InstallWorkshopAnchor(pieceId, replace);
+
         public static bool TryWorkshopDice()
         {
             return CanChoose && !_run.HasPendingLoot && _run.WorkshopPending

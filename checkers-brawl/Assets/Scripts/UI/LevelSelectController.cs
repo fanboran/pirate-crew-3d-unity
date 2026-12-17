@@ -30,6 +30,7 @@ namespace CheckersBrawl.UI
         readonly List<FormationPiece> _formation = new List<FormationPiece>();
         int _selectedSlot = -1;
         AttachmentId? _chosenLoot;
+        int _workshopAnchorTargetId;
         PieceState _replaceTarget;
         RoguelikeRunState _draft;
         bool _showedHotSeat;
@@ -385,10 +386,11 @@ namespace CheckersBrawl.UI
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
                 rect.sizeDelta = new Vector2(36f, 50f);
                 var item = rect.gameObject.AddComponent<FormationPiece>();
+                bool chooseItem = _replaceTarget == null && (run.HasPendingLoot || run.WorkshopPending);
                 item.Bind(i, run.PieceCount, piece.Attachments, ready,
-                    ready || (run.HasPendingLoot && _replaceTarget == null) ? (System.Action<int>)ChoosePiece : null, SwapPieces);
+                    ready || chooseItem ? (System.Action<int>)ChoosePiece : null, SwapPieces);
                 if (ready) EnableFormationInspection(item, piece.Id, i, run.PieceCount);
-                item.Select(piece == _replaceTarget);
+                item.Select(piece == _replaceTarget || (run.WorkshopPending && piece.Id == _workshopAnchorTargetId));
                 _formation.Add(item);
                 var number = RuntimeUiBuilder.CreateText("Number", rect, piece.Id.ToString(), UiSkin.Font.Body,
                     TextAlignmentOptions.Center, UiSkin.TeamRedText, bodyFont);
@@ -423,6 +425,16 @@ namespace CheckersBrawl.UI
                 }
                 else if (chapterNameText != null)
                     chapterNameText.text = "没有可替换的物件，请换一名棋子";
+                return;
+            }
+            if (RoguelikeRunApi.HasPlayerRun && RoguelikeRunApi.Run.WorkshopPending)
+            {
+                // 工坊选择受装棋子不交换席位，也不取消尚未确认的替换。
+                if (_replaceTarget == null)
+                {
+                    _workshopAnchorTargetId = RoguelikeRunApi.Run.Pieces[slot].Id;
+                    Refresh();
+                }
                 return;
             }
             if (_selectedSlot < 0 || _selectedSlot == slot)
@@ -525,13 +537,19 @@ namespace CheckersBrawl.UI
             bool upgrade = dice && run.HasDiceUpgradeTarget;
             int quota = RoguelikeRules.WorkshopReviveQuotaBonus;
             int refill = RoguelikeRules.WorkshopTotalAmmoBonus;
+            bool anchor = false;
+            if (run != null && RoguelikeRunApi.Unlocks.IsUnlocked(AttachmentId.PersonalAnchor))
+                foreach (var pawn in run.Pieces)
+                    if (!pawn.HasAttachment(AttachmentId.PersonalAnchor)) { anchor = true; break; }
             if (!detail)
             {
+                if (anchor) return "补给、骰组或装锚";
                 if (!dice) return "每章一次：补给或组装骰组";
                 return upgrade ? "每章一次：补给或骰组进化" : "每章一次：补额度与骰子";
             }
 
             string offer = dice ? $"复活额度 +{quota}，每套骰子 +{refill}。" : $"暂无骰组。补 {quota} 点复活，或组装七骰。";
+            if (anchor) return offer + "\n也可给一枚棋装重锚，占本章这次工坊。原门保留。";
             return offer + "\n" + (upgrade ? "也可选骰组进化。原路线保留。" : "整备后仍可选原来的两条路线。");
         }
 
@@ -584,7 +602,9 @@ namespace CheckersBrawl.UI
                 AddRow(index++, $"丢弃{definition.DisplayName}    {loss}", button =>
                 {
                     if (InputBlocked || _replaceTarget != piece || _chosenLoot != reward) return;
-                    Choose(button, RoguelikeRunApi.TryClaimAttachment(piece.Id, reward, old));
+                    Choose(button, reward == AttachmentId.PersonalAnchor && RoguelikeRunApi.Run.WorkshopPending
+                        ? RoguelikeRunApi.TryWorkshopAnchor(piece.Id, old)
+                        : RoguelikeRunApi.TryClaimAttachment(piece.Id, reward, old));
                 }, "Replace" + old);
             }
             AddRow(index++, "取消替换", _ => CancelReplacement(), "CancelReplacement");
@@ -694,6 +714,7 @@ namespace CheckersBrawl.UI
                 string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
                 AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
                     button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()), "WorkshopResupply");
+                AddWorkshopAnchorRow(ref index, run);
                 return;
             }
 
@@ -775,6 +796,33 @@ namespace CheckersBrawl.UI
                 AddOpeningRow(ref index, RunOpening.Dice, "共享七骰", fresh);
         }
 
+        void AddWorkshopAnchorRow(ref int index, RoguelikeRunState run)
+        {
+            bool canInstall = false;
+            foreach (var candidate in run.Pieces)
+                if (RoguelikeRunApi.CanWorkshopAnchor(candidate.Id)) { canInstall = true; break; }
+            if (!canInstall) return;
+
+            var piece = run.TryGetPiece(_workshopAnchorTargetId, out var selected) ? selected : run.Pieces[0];
+            if (chapterNameText != null)
+                chapterNameText.text = "点棋选人 · 工坊只选一项";
+            if (!RoguelikeRunApi.CanWorkshopAnchor(piece.Id)) return;
+            int charges = RoguelikeRunApi.PersonalAnchorCharges;
+            bool full = piece.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece;
+            string label = _micro ? $"{piece.Id}号重锚+{charges}发" : $"给{piece.Id}号装重锚    每战+{charges}发";
+            AddRow(index++, label, button =>
+            {
+                if (InputBlocked || !RoguelikeRunApi.CanWorkshopAnchor(piece.Id)) return;
+                if (full)
+                {
+                    _replaceTarget = piece;
+                    _chosenLoot = AttachmentId.PersonalAnchor;
+                    Refresh();
+                }
+                else Choose(button, RoguelikeRunApi.TryWorkshopAnchor(piece.Id));
+            }, "WorkshopPersonalAnchor");
+        }
+
         void AddPreparationRows(ref int index, RoguelikeRunState run)
         {
             var order = run.Preparation;
@@ -838,7 +886,11 @@ namespace CheckersBrawl.UI
         {
             RuntimeUiBuilder.ButtonFeedback(button, success, _motion);
             if (success)
+            {
+                if (!RoguelikeRunApi.HasPlayerRun || !RoguelikeRunApi.Run.WorkshopPending)
+                    _workshopAnchorTargetId = 0;
                 Refresh();
+            }
         }
 
         /// <summary>

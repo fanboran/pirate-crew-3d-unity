@@ -313,6 +313,10 @@ namespace CheckersBrawl.Battle
             }
 
             foreach (var team in _teams) BattleOpeningKit.Apply(team);
+            if (IsPlayerRunBattle)
+                for (int i = 0; i < _runTeam.Count; ++i)
+                    BattleOpeningKit.ApplyPersonalAnchor(_runTeam[i].Inventory,
+                        RoguelikeRunApi.PersonalAnchorGrant(_runBinding, i));
             int lootSeed;
             if (IsPlayerRunBattle)
             {

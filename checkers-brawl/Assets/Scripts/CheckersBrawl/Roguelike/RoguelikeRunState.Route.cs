@@ -320,6 +320,17 @@ namespace CheckersBrawl.Roguelike
             return result;
         }
 
+        /// <summary>安装占一次工坊服务和一个挂件位。未成功安装时保留本次工坊及原发门。</summary>
+        internal bool InstallWorkshopAnchor(int pieceId, AttachmentId? replace)
+        {
+            if (!WorkshopPending || !TryGetPiece(pieceId, out var piece)
+                || piece.HasAttachment(AttachmentId.PersonalAnchor)
+                || !TryAttachItem(pieceId, AttachmentId.PersonalAnchor, replace))
+                return false;
+            FinishWorkshopVisit();
+            return true;
+        }
+
         void FinishWorkshopVisit()
         {
             WorkshopPending = false;

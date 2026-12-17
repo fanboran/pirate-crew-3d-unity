@@ -477,6 +477,8 @@ namespace CheckersBrawl.UI
                 _tip.text = parts[parts.Length - 1] + "。选好后，点左边的棋子装备。";
             else if (key == "VisitWorkshop")
                 _tip.text = WorkshopPreview(RoguelikeRunApi.Run, true);
+            else if (key == "WorkshopPersonalAnchor")
+                _tip.text = "为当前棋子加装定点落锚。占挂件位和本次工坊；满格须先选换下哪件。";
             else if (key == "WorkshopResupply" && OwnsDiceSet(RoguelikeRunApi.Run))
                 _tip.text = $"每套补 {RoguelikeRules.WorkshopTotalAmmoBonus} 颗，先补最少的种类。\n用完的骰组不会恢复。";
             else
