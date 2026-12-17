@@ -35,7 +35,7 @@ namespace CheckersBrawl.Tests
         sealed class StagePacing
         {
             readonly int _map;
-            readonly double _start, _fixedStart, _utcStart;
+            readonly double _start, _fixedStart, _utcStart, _reportInterval;
             double _wall, _physics, _scaled, _unscaled, _lastFrameWall, _maxGap, _nextReport;
             bool _closed;
             int _frames;
@@ -49,7 +49,8 @@ namespace CheckersBrawl.Tests
                 _unscaled = Time.unscaledTimeAsDouble;
                 _utcStart = DateTime.UtcNow.Ticks * 1e-7;
                 _frames = Time.frameCount;
-                _nextReport = 12;
+                _reportInterval = RoguelikeRunApi.Run?.CurrentChapter == 3 ? 2.0 : 12.0;
+                _nextReport = _reportInterval;
             }
 
             public IEnumerator EveryFrame(BattleController board, BattleInteractionController input)
@@ -79,8 +80,9 @@ namespace CheckersBrawl.Tests
                         $"dt={Time.deltaTime:F6} realDt={Time.unscaledDeltaTime:F6} scale={Time.timeScale:F3} " +
                         $"scaledAdvance={Time.timeAsDouble - _scaled:F3} paused={BattlePause.IsPaused} " +
                         $"limit={Time.maximumDeltaTime:F3} capture={Time.captureFramerate} focus={Application.isFocused} " +
+                        $"frame={Time.frameCount} fixed={sim:F3} utcAt={DateTime.UtcNow:HH:mm:ss.fff} " +
                         $"team={board.CurrentTeam?.TeamIndex} state={input.State} moving={board.IsAnythingActive()} end={final}");
-                    _nextReport = elapsed + 12;
+                    _nextReport = elapsed + _reportInterval;
                 }
                 _wall = now;
                 _physics = sim;
