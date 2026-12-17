@@ -431,10 +431,23 @@ namespace CheckersBrawl.UI
                             var next = option.Following;
                             if (next.Left > 0 && LevelAssetLibrary.TryGetLevel(next.Left, out var left)
                                 && LevelAssetLibrary.TryGetLevel(next.Right, out var right))
-                                _tip.text += $"\n胜后可选：{left.displayName} / {right.displayName}";
+                            {
+                                string choices = $"{left.displayName} / {right.displayName}";
+                                _tip.text += "\n胜后可选：" + choices;
+                                if (!_wide)
+                                {
+                                    var goal = RunObjective.For(option.NodeType, run.RouteTargetChapter);
+                                    string aim = goal.EnemyCrowns > 0
+                                        ? goal.EnemyCrowns == 2 ? "夺双冠" : "夺冠"
+                                        : goal.GuardFirst ? "护冠清场" : "清场";
+                                    statusText.text = $"{aim}后选 {choices}";
+                                }
+                            }
                         }
                 return;
             }
+            if (!_wide && key == "VisitWorkshop")
+                statusText.text = "整备后原路线保留";
             _mode.text = listTitleText.text;
             _name.text = heading == "已选" && parts.Length > 1 ? parts[1] : heading;
             if (key == "OpeningBoots")

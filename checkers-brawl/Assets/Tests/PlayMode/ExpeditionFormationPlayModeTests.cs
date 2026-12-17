@@ -223,6 +223,12 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(CheckersBrawl.Data.Levels.LevelAssetLibrary.TryGetLevel(route.Following.Right, out var right));
                 StringAssert.Contains($"胜后可选：{left.displayName} / {right.displayName}", forecast.text);
             }
+            else
+            {
+                var forecast = NamedText("StatusText");
+                StringAssert.Contains("护冠清场后选", forecast.text);
+                AssertFits(forecast);
+            }
             yield return DemoCapture.Observe("46-formation-route-condition");
             Click(row);
             yield return null;
