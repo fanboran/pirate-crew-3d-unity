@@ -36,7 +36,7 @@ namespace CheckersBrawl.Tests
         {
             readonly int _map;
             readonly double _start, _fixedStart, _utcStart;
-            double _wall, _physics, _unscaled, _lastFrameWall, _maxGap, _nextReport;
+            double _wall, _physics, _scaled, _unscaled, _lastFrameWall, _maxGap, _nextReport;
             int _frames;
 
             public StagePacing(int map)
@@ -44,10 +44,20 @@ namespace CheckersBrawl.Tests
                 _map = map;
                 _start = _wall = _lastFrameWall = Time.realtimeSinceStartupAsDouble;
                 _fixedStart = _physics = Time.fixedTimeAsDouble;
+                _scaled = Time.timeAsDouble;
                 _unscaled = Time.unscaledTimeAsDouble;
                 _utcStart = DateTime.UtcNow.Ticks * 1e-7;
                 _frames = Time.frameCount;
                 _nextReport = 12;
+            }
+
+            public IEnumerator EveryFrame(BattleController board, BattleInteractionController input)
+            {
+                while (board != null && input != null)
+                {
+                    yield return null;
+                    if (board != null && input != null) AtFrame(board, input);
+                }
             }
 
             public void AtFrame(BattleController board, BattleInteractionController input, bool final = false)
@@ -64,12 +74,14 @@ namespace CheckersBrawl.Tests
                         $"sim={sim - _fixedStart:F3} frames={Time.frameCount - _frames} maxGap={_maxGap:F3} " +
                         $"sample={span:F3}/{Time.unscaledTimeAsDouble - _unscaled:F3}/{sim - _physics:F3} " +
                         $"dt={Time.deltaTime:F6} realDt={Time.unscaledDeltaTime:F6} scale={Time.timeScale:F3} " +
+                        $"scaledAdvance={Time.timeAsDouble - _scaled:F3} paused={BattlePause.IsPaused} " +
                         $"limit={Time.maximumDeltaTime:F3} capture={Time.captureFramerate} focus={Application.isFocused} " +
                         $"team={board.CurrentTeam?.TeamIndex} state={input.State} moving={board.IsAnythingActive()} end={final}");
                     _nextReport = elapsed + 12;
                 }
                 _wall = now;
                 _physics = sim;
+                _scaled = Time.timeAsDouble;
                 _unscaled = Time.unscaledTimeAsDouble;
                 _frames = Time.frameCount;
                 _maxGap = 0;
@@ -330,6 +342,7 @@ namespace CheckersBrawl.Tests
             int scoutTurn = -1;
             bool scoutEnabled = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_SCOUT") != "1";
             CameraMouseAdapter cameraMouse = null;
+            Coroutine paceObserver = pacing == null ? null : battle.StartCoroutine(pacing.EveryFrame(battle, input));
             Coroutine projectileObserver = _fullRun && !trace.PassOnly
                 ? battle.StartCoroutine(ObserveStalledProjectile(battle, input, trace)) : null;
             try
@@ -350,7 +363,6 @@ namespace CheckersBrawl.Tests
                 }
                 while (trace.Outcome == null)
                 {
-                    pacing?.AtFrame(battle, input);
                     if (observeToEnd && !flaggedSlow && Time.fixedTime - localStart > MaxBattleSeconds)
                     {
                         flaggedSlow = true;
@@ -704,6 +716,7 @@ namespace CheckersBrawl.Tests
                     input.ReviewPointAimScreenPosition = null;
                     input.ReviewDollPickerWorldPoint = null;
                 }
+                if (paceObserver != null && battle != null) battle.StopCoroutine(paceObserver);
                 if (projectileObserver != null && battle != null) battle.StopCoroutine(projectileObserver);
                 if (cameraMouse != null) UnityEngine.Object.Destroy(cameraMouse);
                 Time.timeScale = original;
