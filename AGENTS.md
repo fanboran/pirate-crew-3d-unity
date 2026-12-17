@@ -34,6 +34,9 @@
 
 ### Git规范
 
+- **分支职责**：`main` 只承接经验证、能稳定工作的版本；`dev` 用于持续开发和集成，允许暂时不可玩。任务分支从 `dev` 切出，完成后先回 `dev`；验证完成的候选才晋入 `main`。稳定线单独修正的内容也要同步回 `dev`。
+- **Windows 交付**：仅在创始人明确要求出包时，取当时最新稳定 `main` 的确切提交做干净构建，见[构建与发布手册 §1](docs/项目/构建与发布手册.md#1-出包)。不从 `dev` 或任务分支交付，不为抢新强行合入未验证改动。内部测试与复审不以打包、请创始人试玩或录制为前提。
+
 - Git 提交格式：`类型(模块): 描述`，示例：`feat(checkers_brawl): 实现舰船接舷战状态机`。
 - 查 GitHub 上的代码/仓库/README 用 WebFetch 或 `git clone --depth 1`；**不要用匿名 `curl` 硬打 `api.github.com`**（匿名限额 60 次/时，触发限流后连正常诊断都会被污染）。
 
@@ -71,7 +74,7 @@
 
 ### Worktree 公约（并行分支工作台）
 
-- 独立任务一律开 worktree 干：`git worktree add temp/<目录名> -b <分支名>`。worktree 统一放仓库根 `temp/` 下（已被根 .gitignore 的 `[Tt]emp/` 规则整体忽略，不会污染主仓 git status）。
+- 独立任务一律开 worktree 干：`git worktree add -b <分支名> temp/<目录名> dev`。worktree 统一放仓库根 `temp/` 下（已被根 .gitignore 的 `[Tt]emp/` 规则整体忽略，不会污染主仓 git status）。
 - 一个任务 = 一个 worktree = 一个分支；多 subagent 并行时天然文件域隔离，比口头约定文件域更可靠。
 - 任务收官（已合并/已废弃）后 `git worktree remove temp/<目录名>` 清理，别让 temp/ 堆尸体。
 - worktree 是完整检出：Unity 首次打开会各自重新导入 Library（分钟级）；Library 锁按目录隔离，不同 worktree 可各跑一个 Unity，但同一 worktree 内仍一次只能一个 Unity 进程。
