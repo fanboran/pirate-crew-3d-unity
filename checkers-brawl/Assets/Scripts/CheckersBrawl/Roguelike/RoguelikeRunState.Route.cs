@@ -192,12 +192,13 @@ namespace CheckersBrawl.Roguelike
         }
 
         /// <summary>
-        /// 执行整备工坊四选一。
+        /// 执行一次整备工坊服务。
         ///
         ///   · OpenWeldedFrame：撬开指定焊死框（request.FrameInstanceId）；
         ///   · FreeBuildBranch：免费解锁指定武器分支（request.WeaponInstanceId + request.BranchId）；
         ///   · ReviveAndResupply：复活额度 +3，全部总数限量武器 +2 发；
         ///   · ReinforceSquad：小队 +1 棋子（达到上限 6 时失败）。
+        ///   · NewDiceSet：缺少骰组时，组装全新的共享骰组。
         ///
         /// 若当前处于由工坊门进入的待选状态，成功后自动清标记并为同一目标关重发战斗路线门。
         /// 【提案/待定】选项②沿用「任意分支免费解锁且无前置分支要求」，与武器构筑树解锁 API 一致。
@@ -236,6 +237,15 @@ namespace CheckersBrawl.Roguelike
                         break;
                     }
 
+                    result = new WorkshopResult(true, option, string.Empty, 0, 0, ReviveQuota);
+                    break;
+                }
+
+                case WorkshopOption.NewDiceSet:
+                {
+                    if (!WorkshopPending || _weapons.Exists(w => w.WeaponId == RoguelikeWeaponId.GamblerDice)
+                        || !TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _))
+                        return new WorkshopResult(false, option, "只能在工坊中给没有骰组的小队组装", 0, 0, ReviveQuota);
                     result = new WorkshopResult(true, option, string.Empty, 0, 0, ReviveQuota);
                     break;
                 }

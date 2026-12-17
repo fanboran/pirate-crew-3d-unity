@@ -266,6 +266,7 @@ namespace CheckersBrawl.Roguelike
                 (branch != RoguelikeCatalog.DoubleRollBranch && branch != RoguelikeCatalog.LoadedDiceBranch) ||
                 !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice ||
                 !_run.TryUnlockBranch(id, branch)) return false;
+            EnsurePairUsable(bag, branch);
             _run.ClearPendingLoot();
             return true;
         }
@@ -273,7 +274,7 @@ namespace CheckersBrawl.Roguelike
         /// <summary>只可领取池中已解锁的物件，挂载失败时保留本次选择。</summary>
         public static bool TryClaimAttachment(int pieceId, AttachmentId item, AttachmentId? replace = null)
         {
-            if (!CanChoose || !_run.HasPendingLoot || HasDiceUpgradeLoot || !Unlocks.IsUnlocked(item))
+            if (!CanChoose || !_run.HasPendingLoot || HasDiceUpgradeLoot || CanForgeDice || !Unlocks.IsUnlocked(item))
                 return false;
             bool offered = false;
             foreach (var candidate in LootPool)
@@ -287,9 +288,27 @@ namespace CheckersBrawl.Roguelike
         public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot && !HasDiceUpgradeLoot
             && (Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice) || _run.CurrentReward == RewardType.BuildTreeUpgrade);
 
+        // 已经用尽或升满：骰组路线仍然兑现所选进化；普通门仍按解锁池发基础组。
+        public static bool CanForgeDice => CanClaimDiceSet && _run.CurrentReward == RewardType.BuildTreeUpgrade;
+
+        public static bool TryForgeDice(string branch)
+        {
+            if (!CanForgeDice ||
+                (branch != RoguelikeCatalog.DoubleRollBranch && branch != RoguelikeCatalog.LoadedDiceBranch)
+                || !_run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id)) return false;
+            if (!_run.TryUnlockBranch(id, branch))
+            {
+                _run.TryRemoveWeapon(id);
+                return false;
+            }
+            _run.ClearPendingLoot();
+            return true;
+        }
+
         /// <summary>整套归全队，与本次挂件奖励互斥。</summary>
         public static bool TryClaimDiceSet()
         {
+            if (CanForgeDice) return TryForgeDice(RoguelikeCatalog.DoubleRollBranch);
             if (!CanClaimDiceSet || !_run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _))
                 return false;
             _run.ClearPendingLoot();
@@ -323,8 +342,22 @@ namespace CheckersBrawl.Roguelike
             if (!CanChoose || _run.HasPendingLoot || !_run.WorkshopPending
                 || !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice)
                 return false;
-            return _run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
-                WorkshopRequest.UnlockBranch(id, branch)).Success;
+            if (!_run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
+                WorkshopRequest.UnlockBranch(id, branch)).Success) return false;
+            EnsurePairUsable(bag, branch);
+            return true;
+        }
+
+        static void EnsurePairUsable(WeaponInstanceState bag, string branch)
+        {
+            if (branch == RoguelikeCatalog.DoubleRollBranch && bag.AmmoRemaining == 1)
+                bag.TryResupply(1);
+        }
+
+        public static bool TryWorkshopDice()
+        {
+            return CanChoose && !_run.HasPendingLoot && _run.WorkshopPending
+                && _run.ApplyWorkshopOption(WorkshopOption.NewDiceSet).Success;
         }
 
         public static bool TryWorkshopResupply()

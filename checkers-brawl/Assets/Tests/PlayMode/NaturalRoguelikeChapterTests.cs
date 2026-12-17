@@ -597,7 +597,17 @@ namespace CheckersBrawl.Tests
             var guard = run.Pieces.FirstOrDefault();
             bool pairBoots = armorBoots && guard != null && guard.HasAttachment(AttachmentId.ArmorShell) &&
                 CanEquip(guard, AttachmentId.SpringBoots) && FindRow("LootSpringBoots") != null;
-            if (RoguelikeRunApi.HasDiceUpgradeLoot)
+            if (RoguelikeRunApi.CanForgeDice)
+            {
+                int previous = run.WeaponCount;
+                ClickRow("ForgeLoaded");
+                Assert.AreEqual(previous + 1, run.WeaponCount);
+                var forged = run.Weapons.Last();
+                Assert.IsTrue(forged.HasBranch(RoguelikeCatalog.LoadedDiceBranch));
+                Assert.AreEqual(7, forged.AmmoRemaining);
+                Debug.Log("[RogueNatural] 骰组路线领到新灌铅七骰");
+            }
+            else if (RoguelikeRunApi.HasDiceUpgradeLoot)
             {
                 var choice = run.Weapons
                     .Select(w => (Bag: w, Branch: RoguelikeCatalog.LoadedDiceBranch, Row: "LoadedDice" + w.InstanceId))
@@ -692,7 +702,8 @@ namespace CheckersBrawl.Tests
                     Assert.IsNull(FindRow("VisitWorkshop"), "同章不能无限整备");
                     Assert.AreEqual(quota + (pair == null ? RoguelikeRules.WorkshopReviveQuotaBonus : 0), run.ReviveQuota);
                     foreach (var entry in ammo)
-                        Assert.AreEqual(entry.Amount + (pair == null ? RoguelikeRules.WorkshopTotalAmmoBonus : 0),
+                        Assert.AreEqual(entry.Amount + (pair == null ? RoguelikeRules.WorkshopTotalAmmoBonus :
+                                pair == entry.Weapon && entry.Amount == 1 ? 1 : 0),
                             entry.Weapon.AmmoRemaining);
                     if (pair != null) Assert.IsTrue(pair.HasBranch(RoguelikeCatalog.DoubleRollBranch));
                 }

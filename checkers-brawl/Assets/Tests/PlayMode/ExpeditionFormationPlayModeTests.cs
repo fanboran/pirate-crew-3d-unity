@@ -135,6 +135,57 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator OpeningOptions_FitAndFollowTheRecipientAfterARealSwap()
+        {
+            // 此处只布置永久解锁，验证真实选关控件；解锁取得与再次入场由自然局验证。
+            Assert.IsTrue(RoguelikeRunApi.TryRecordMilestone(RoguelikeMilestone.ClearFirstLevel, out _));
+            Assert.IsTrue(RoguelikeRunApi.TryRecordMilestone(RoguelikeMilestone.FirstReviveSpent, out _));
+            var controller = Object.FindObjectOfType<LevelSelectController>();
+            foreach (int scale in new[] { 2, 4 })
+            {
+                RoguelikeRunApi.AbandonRun();
+                Assert.IsTrue(PixelScaleService.SetScale(scale));
+                controller.Refresh();
+                yield return null;
+                yield return null;
+                var boots = Find("OpeningBoots", "双跳方案");
+                yield return InspectOffer(boots);
+                AssertFits(boots.GetComponentInChildren<TMP_Text>());
+                Click(boots);
+                yield return null;
+                var run = RoguelikeRunApi.Run;
+                Assert.AreEqual(8, run.ReviveQuota);
+                Assert.AreEqual(1, run.BootsOwner);
+                Click(Piece(1));
+                yield return null;
+                Click(Piece(2));
+                yield return null;
+                Assert.AreEqual(1, run.Pieces[1].Id);
+                Assert.IsTrue(run.Pieces[1].HasAttachment(AttachmentId.SpringBoots));
+                var entry = Find("EnterRunBattle", "首战");
+                yield return InspectOffer(entry);
+                var label = entry.GetComponentInChildren<TMP_Text>();
+                AssertFits(label);
+                StringAssert.Contains("1号双跳", label.text);
+                StringAssert.Contains("复活8", label.text);
+                var dice = Find("OpeningDice", "共享方案");
+                yield return InspectOffer(dice);
+                AssertFits(dice.GetComponentInChildren<TMP_Text>());
+                Click(dice);
+                yield return null;
+                Assert.IsEmpty(run.Pieces[1].Attachments);
+                Assert.AreEqual(7, run.ReviveQuota);
+                Assert.AreEqual(7, run.Weapons.Last().AmmoRemaining);
+                var reset = Find("OpeningStandard", "恢复标准");
+                yield return InspectOffer(reset);
+                Click(reset);
+                yield return null;
+                Assert.AreEqual(1, run.WeaponCount);
+                Assert.AreEqual(10, run.ReviveQuota);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RouteAndEliteFormation_ConditionAndCrownStayLegibleDuringSwap()
         {
             // 用正式结算 API 布置选路线页，省去本用例无需验证的战斗；后续只用画布控件换路线和席位。
@@ -155,10 +206,10 @@ namespace CheckersBrawl.Tests
             var route = run.RouteDoors.Single(d => d.NodeType == NodeType.Elite);
             var row = Find("Route" + route.MapNumber, "精英路线");
             var labels = row.GetComponentsInChildren<TMP_Text>();
-            Assert.IsTrue(labels.Any(t => t.text.Contains("骰组路线")), "不能把路线写成无条件进化");
+            Assert.IsTrue(labels.Any(t => t.text.Contains("骰组路线")), "战斗门要显示骰组路线");
             foreach (var label in labels.Where(l => l.text.Contains("骰组路线"))) AssertFits(label);
             var hint = NamedText("ChapterNameText");
-            StringAssert.Contains("有可升骰组才进化，否则选战利品", hint.text);
+            StringAssert.Contains("升旧骰组，无可升则领新进化组", hint.text);
             AssertFits(hint);
             AssertFits(NamedText("FixedArenaHint"));
             Assert.IsNull(GameObject.Find("FormationSeatPreview"));
@@ -322,7 +373,7 @@ namespace CheckersBrawl.Tests
                 yield return InspectOffer(row);
                 var caption = row.GetComponentInChildren<TMP_Text>();
                 AssertFits(caption);
-                StringAssert.Contains(state == 0 ? "仅复活额度" : state == 1 ? "补给或骰组进化" : "补额度与骰子", caption.text);
+                StringAssert.Contains(state == 0 ? "补给或组装骰组" : state == 1 ? "补给或骰组进化" : "补额度与骰子", caption.text);
                 // 交互使用实际窗口。另开取证时，在宽画布完成布局后查同一条目的侧栏。
                 yield return DemoCapture.Sequence("workshop-offer-" + state, 1, _ =>
                 {
@@ -345,6 +396,7 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(run.WorkshopPending);
                 Assert.AreEqual(state == 1, GameObject.Find("DoubleRoll" + id) != null);
                 Assert.AreEqual(state == 1, GameObject.Find("LoadedDice" + id) != null);
+                Assert.AreEqual(state == 0, GameObject.Find("WorkshopNewDice") != null);
                 var refill = Find("WorkshopResupply", "补给");
                 yield return InspectOffer(refill);
                 AssertFits(refill.GetComponentInChildren<TMP_Text>());

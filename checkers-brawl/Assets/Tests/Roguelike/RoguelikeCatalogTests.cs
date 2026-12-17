@@ -227,9 +227,9 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
-        public void WorkshopOptions_CoverAllFourChoices()
+        public void WorkshopOptions_CoverAllChoices()
         {
-            Assert.That(RoguelikeCatalog.WorkshopOptions.Count, Is.EqualTo(4));
+            Assert.That(RoguelikeCatalog.WorkshopOptions.Count, Is.EqualTo(5));
 
             var options = new HashSet<WorkshopOption>();
             for (int i = 0; i < RoguelikeCatalog.WorkshopOptions.Count; i++)
@@ -245,6 +245,7 @@ namespace CheckersBrawl.Roguelike.Tests
                 WorkshopOption.FreeBuildBranch,
                 WorkshopOption.ReviveAndResupply,
                 WorkshopOption.ReinforceSquad,
+                WorkshopOption.NewDiceSet,
             }));
         }
 

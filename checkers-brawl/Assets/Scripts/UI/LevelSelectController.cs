@@ -25,7 +25,7 @@ namespace CheckersBrawl.UI
         /// <summary>列表行高（画布格）；行缝由 UiScrollList 的行容器给。弹性块下限按它折算行数。</summary>
         const float RowHeight = ScreenStackRules.ListRowHeight;
         const string FormationHint = "换席就换岗位道具";
-        const string DiceRouteHint = "有可升骰组才进化，否则选战利品";
+        const string DiceRouteHint = "升旧骰组，无可升则领新进化组";
         ScreenStackLayout _layout;
         readonly List<FormationPiece> _formation = new List<FormationPiece>();
         int _selectedSlot = -1;
@@ -526,11 +526,11 @@ namespace CheckersBrawl.UI
             int refill = RoguelikeRules.WorkshopTotalAmmoBonus;
             if (!detail)
             {
-                if (!dice) return $"每章一次：仅复活额度 +{quota}";
+                if (!dice) return "每章一次：补给或组装骰组";
                 return upgrade ? "每章一次：补给或骰组进化" : "每章一次：补额度与骰子";
             }
 
-            string offer = dice ? $"复活额度 +{quota}，每套骰子 +{refill}。" : $"暂无骰组，只补 {quota} 点复活额度。";
+            string offer = dice ? $"复活额度 +{quota}，每套骰子 +{refill}。" : $"暂无骰组。补 {quota} 点复活，或组装七骰。";
             return offer + "\n" + (upgrade ? "也可选骰组进化。原路线保留。" : "整备后仍可选原来的两条路线。");
         }
 
@@ -545,7 +545,7 @@ namespace CheckersBrawl.UI
                 int id = bag.InstanceId;
                 string set = $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}";
                 if (!bag.HasBranch(RoguelikeCatalog.DoubleRollBranch))
-                    AddRow(index++, $"{set}    双骰连掷    一次选两颗",
+                    AddRow(index++, $"{set}    双骰连掷    {(bag.AmmoRemaining == 1 ? "补足两颗" : "一次选两颗")}",
                         button => Choose(button, workshop ? RoguelikeRunApi.TryWorkshopDoubleRoll(id)
                         : RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.DoubleRollBranch)), "DoubleRoll" + id);
                 if (!bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))
@@ -636,6 +636,17 @@ namespace CheckersBrawl.UI
 
             if (!fresh && run.HasPendingLoot)
             {
+                if (RoguelikeRunApi.CanForgeDice)
+                {
+                    if (listTitleText != null) listTitleText.text = "领取进化骰组";
+                    if (chapterNameText != null) chapterNameText.text = "无可升骰组，直接领一套新七骰";
+                    AddRow(index++, "新骰组    双骰连掷    一次选两颗", button =>
+                        Choose(button, RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.DoubleRollBranch)), "ForgeDouble");
+                    AddRow(index++, "新骰组    灌铅底面    保底1点，高点落锚", button =>
+                        Choose(button, RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.LoadedDiceBranch)), "ForgeLoaded");
+                    AddRow(index++, "放弃进化", button => Choose(button, RoguelikeRunApi.TrySkipLoot()));
+                    return;
+                }
                 if (RoguelikeRunApi.HasDiceUpgradeLoot)
                 {
                     if (listTitleText != null) listTitleText.text = "骰组进化";
@@ -676,6 +687,9 @@ namespace CheckersBrawl.UI
             {
                 if (listTitleText != null) listTitleText.text = "整备工坊";
                 bool hasDice = AddDiceUpgradeRows(ref index, true);
+                if (!hasDice)
+                    AddRow(index++, "组装骰组    共享七骰，不补复活", button =>
+                        Choose(button, RoguelikeRunApi.TryWorkshopDice()), "WorkshopNewDice");
                 string refill = hasDice ? $"    每套骰子 +{RoguelikeRules.WorkshopTotalAmmoBonus}" : "";
                 AddRow(index++, $"整备补给    复活额度 +{RoguelikeRules.WorkshopReviveQuotaBonus}{refill}",
                     button => Choose(button, RoguelikeRunApi.TryWorkshopResupply()), "WorkshopResupply");
@@ -734,7 +748,7 @@ namespace CheckersBrawl.UI
                     _ => "标准"
                 };
                 detail += $" · 复活{(fresh ? RoguelikeRules.InitialReviveQuota : run.ReviveQuota)}";
-                if (chapterNameText != null) chapterNameText.text = "下方可换出发方案，确认后开战";
+                if (chapterNameText != null) chapterNameText.text = "可换出发方案，点首行出战";
             }
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {

@@ -670,6 +670,8 @@ namespace CheckersBrawl.Roguelike
                     WorkshopOption.ReviveAndResupply, "复活与补给",
                     "复活额度 +3，并补充全部总数限量武器 +2 发。"),
                 new WorkshopOptionDefinition(
+                    WorkshopOption.NewDiceSet, "组装骰组", "没有骰组时，组装一套全队共用的骰子。"),
+                new WorkshopOptionDefinition(
                     WorkshopOption.ReinforceSquad, "小队增援",
                     "小队增援 +1 名棋子（上限 6）。"),
             };

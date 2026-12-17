@@ -74,6 +74,71 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.AreEqual(profile, RoguelikeRunApi.SaveUnlocks());
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(5)]
+        public void WorkshopOrEliteUsesActualRemainingDiceAndKeepsTheDoor(int left)
+        {
+            var run = RoguelikeRunApi.StartNewRun(17, new[] { 1, 5, 6, 7, 8, 9, 11 });
+            void Win()
+            {
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(run.CurrentMapNumber));
+                var token = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, run.PieceCount, true, false);
+                Assert.IsTrue(RoguelikeRunApi.FinishBattle(token, true, new bool[run.PieceCount]));
+            }
+            Win();
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopDice());
+            Assert.IsTrue(RoguelikeRunApi.TryClaimAttachment(run.Pieces[0].Id, AttachmentId.ArmorShell));
+            int next = run.RouteDoors[1].MapNumber;
+            int quota = run.ReviveQuota;
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[2]));
+            Assert.IsTrue(RoguelikeRunApi.TryWorkshopDice());
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopResupply());
+            Assert.IsFalse(RoguelikeRunApi.TryWorkshopDice());
+            Assert.AreEqual(quota, run.ReviveQuota);
+            Assert.AreEqual(next, run.RouteDoors[1].MapNumber);
+            Assert.AreEqual(2, run.RouteDoors.Count);
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[1]));
+            Assert.AreEqual(RewardType.BuildTreeUpgrade, run.CurrentReward);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(next));
+            var token = RoguelikeRunApi.BeginBattle(next, run.PieceCount, true, false);
+            int id = run.Weapons[1].InstanceId;
+            Assert.AreEqual(7, run.Weapons[1].AmmoRemaining);
+            for (int i = 7; i > left; i--)
+                Assert.IsTrue(run.TryFireWeapon(id, 0));
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(token, true, new bool[run.PieceCount]));
+            Assert.IsFalse(RoguelikeRunApi.TryForgeDice("unknown"));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimAttachment(1, AttachmentId.SpringBoots));
+            if (left == 0)
+            {
+                Assert.IsFalse(run.TryGetWeapon(id, out _));
+                Assert.IsTrue(RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.DoubleRollBranch));
+                Assert.AreNotEqual(id, run.Weapons[1].InstanceId);
+            }
+            else
+            {
+                Assert.IsFalse(RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.DoubleRollBranch));
+                Assert.IsTrue(RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.DoubleRollBranch));
+                Assert.AreEqual(id, run.Weapons[1].InstanceId);
+            }
+            Assert.IsFalse(RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.LoadedDiceBranch));
+            Assert.IsFalse(RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.DoubleRollBranch));
+            var chosen = run.Weapons[1];
+            int ammo = left == 0 ? 7 : System.Math.Max(2, left);
+            Assert.AreEqual(ammo, chosen.AmmoRemaining);
+            Assert.IsTrue(chosen.CanPair);
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[0]));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(run.CurrentMapNumber));
+            var third = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, run.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(third, 1, DieKind.Percentile, out var one));
+            Assert.IsTrue(one.NeedsPartner);
+            DieKind other = left <= 1 ? DieKind.D4 : DieKind.D8;
+            Assert.IsTrue(RoguelikeRunApi.TryPairDie(third, one, other, out var pair));
+            Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(third, pair, out _));
+            Assert.AreEqual(ammo - 2, chosen.AmmoRemaining);
+            Assert.AreEqual(ammo > 2, run.TryGetWeapon(chosen.InstanceId, out _));
+        }
+
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(false, true)]

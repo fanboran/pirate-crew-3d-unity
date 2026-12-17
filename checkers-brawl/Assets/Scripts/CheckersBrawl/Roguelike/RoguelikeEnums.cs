@@ -281,6 +281,9 @@ namespace CheckersBrawl.Roguelike
 
         /// <summary>④ 小队增援 +1 棋子（上限 6）。</summary>
         ReinforceSquad = 3,
+
+        /// <summary>没有骰组时，放弃本章补给，换取一套共享骰子。</summary>
+        NewDiceSet = 4,
     }
 
     /// <summary>
