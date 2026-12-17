@@ -21,6 +21,7 @@ namespace CheckersBrawl.UI.Tests
         static string Text(BattleActionFeedback feedback, BattleGuideStage stage, int coins = 0)
             => feedback.Text(stage, BattleGuideAimWarning.None, coins);
 
+        [TestCase(CrewExitKind.Fall, 83, "红#7 坠落 · 余血 83")]
         [TestCase(CrewExitKind.Water, 83, "红#7 落水 · 余血 83")]
         [TestCase(CrewExitKind.OutOfBounds, 1, "红#7 出界 · 余血 1")]
         [TestCase(CrewExitKind.Health, 0, "红#7 生命耗尽")]
@@ -96,10 +97,11 @@ namespace CheckersBrawl.UI.Tests
             Assert.That(text, Does.Contain("只推开 1 枚棋子").And.Not.Contain("未伤到").And.Not.Contain("HP"));
         }
 
+        [TestCase(ThrowEndKind.Fall, "道具坠落")]
         [TestCase(ThrowEndKind.Water, "道具落水")]
         [TestCase(ThrowEndKind.Outside, "道具飞出场地")]
         [TestCase(ThrowEndKind.Other, "已出手")]
-        public void UnknownAndTwoFormsOfPhysicalExpiryAreNotMisses(ThrowEndKind end, string expected)
+        public void UnknownAndPhysicalExpiryAreNotMisses(ThrowEndKind end, string expected)
         {
             var feedback = Battle();
             feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Banana));

@@ -152,7 +152,7 @@ namespace CheckersBrawl.UI
             if (cue == null) return;
             cue.Terminal = true;
             var kind = _guideFeedback.ExitTitle(exit.CrewId, exit.TeamIndex, exit.Cause);
-            string detail = (exit.Cause == CrewExitKind.Water || exit.Cause == CrewExitKind.OutOfBounds) &&
+            string detail = exit.IsEnvironmental &&
                 exit.RemainingHealth > 0 ? $"余血损失 {exit.RemainingHealth}" : "";
             var color = exit.Cause == CrewExitKind.Water ? new Color32(166, 230, 255, 255)
                 : new Color32(255, 213, 127, 255);

@@ -488,6 +488,7 @@ namespace CheckersBrawl.Battle
 
         void EmitWaterSplash(Vector3 pos, int dropletCount, float baseSpeed)
         {
+            if (_physicsWorld?.HasExitWater != true) return;
             for (int i = 0; i < dropletCount; i++)
             {
                 float yaw = Random.Range(0f, Mathf.PI * 2f);

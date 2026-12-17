@@ -430,6 +430,8 @@ namespace CheckersBrawl.Battle
         void Vanish(ThrowEndKind reason = ThrowEndKind.Other)
         {
             _detonated = true;
+            if (reason == ThrowEndKind.Water && (_battle == null || !_battle.HasExitWater))
+                reason = ThrowEndKind.Fall;
             FinishFeedback(reason);
             Destroy(gameObject);
         }

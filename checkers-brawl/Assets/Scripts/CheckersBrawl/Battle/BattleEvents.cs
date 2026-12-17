@@ -251,7 +251,7 @@ namespace CheckersBrawl.Battle
         }
     }
 
-    public enum CrewExitKind { None, Health, Water, OutOfBounds }
+    public enum CrewExitKind { None, Health, Water, OutOfBounds, Fall }
 
     /// <summary>crew_died 载荷。原因及余血是演出快照，不额外变更生命或记作攻击伤害。</summary>
     public readonly struct CrewDiedPayload
@@ -266,6 +266,8 @@ namespace CheckersBrawl.Battle
         public readonly string CrewType;
 
         public readonly CrewExitKind Cause;
+        public bool IsEnvironmental => Cause == CrewExitKind.Water || Cause == CrewExitKind.Fall ||
+            Cause == CrewExitKind.OutOfBounds;
         public readonly int RemainingHealth;
         public readonly Vector3 Position;
 
@@ -322,7 +324,7 @@ namespace CheckersBrawl.Battle
         }
     }
 
-    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other }
+    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other, Fall }
 
     /// <summary>一次真实投掷。Other 表示没有通用结论，不能显示“未命中”。</summary>
     public readonly struct ThrowFeedbackPayload

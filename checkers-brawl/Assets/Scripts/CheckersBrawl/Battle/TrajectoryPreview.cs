@@ -179,6 +179,7 @@ namespace CheckersBrawl.Battle
         internal Vector3 ImpactMarkerPoint => _lastImpact;
         bool _hasImpact;
         BallisticHit _lastHit;
+        bool _exitWater;
         float _lastBlastRadius;
         bool _lastClamped;
         bool _lastBlocked;
@@ -332,6 +333,7 @@ namespace CheckersBrawl.Battle
             _lastImpact = impact;
             _hasImpact = true;
             _lastHit = hit;
+            _exitWater = options.PhysicsWorld?.HasExitWater == true;
             _lastBlastRadius = Mathf.Max(0f, options.BlastRadiusMeters);
             _lastClamped = options.Clamped;
             _lastBlocked = obstructed;
@@ -814,7 +816,7 @@ namespace CheckersBrawl.Battle
             if (_lastBlocked)
                 return kCoreBlockedOrange;
             if (_lastHit.Kind == BallisticHitKind.Water)
-                return kCoreWaterCyan;
+                return _exitWater ? kCoreWaterCyan : kCoreClampedRed;
             if (_lastRingColorOverride.HasValue)
                 return _lastRingColorOverride.Value;
             return t < 0.65f ? kCoreGold : kCoreGoldTip;
@@ -1169,7 +1171,7 @@ namespace CheckersBrawl.Battle
             else if (_lastBlocked)
                 reticleTint = TintBlockedOrange;
             else if (_lastHit.Kind == BallisticHitKind.Water)
-                reticleTint = TintWaterCyan;
+                reticleTint = _exitWater ? TintWaterCyan : TintClampedRed;
 
             if (_bracketMaterial != null && _bracketMaterial.HasProperty(MaterialProps.BaseColor))
                 _bracketMaterial.SetColor(MaterialProps.BaseColor, reticleTint);

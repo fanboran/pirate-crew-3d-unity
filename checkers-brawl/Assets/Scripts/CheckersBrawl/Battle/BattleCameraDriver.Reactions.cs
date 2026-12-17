@@ -86,7 +86,8 @@ namespace CheckersBrawl.Battle
                 return false;
 
             Vector3 point = payload.Cause == CrewExitKind.None ? crew.PhysicsCenter : payload.Position;
-            if (payload.Cause == CrewExitKind.Water || (payload.Cause == CrewExitKind.None && crew.Drowned))
+            if (payload.Cause == CrewExitKind.Water || payload.Cause == CrewExitKind.Fall ||
+                (payload.Cause == CrewExitKind.None && crew.Drowned && !crew.WentOutOfBounds))
                 point.y = Mathf.Max(point.y, battle.WaterWorldY) + .43f;
             else
                 point.y += .42f;

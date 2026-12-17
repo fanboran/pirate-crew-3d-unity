@@ -268,11 +268,11 @@ namespace CheckersBrawl.Audio
         /// </summary>
         void UpdateDangerWarning()
         {
-            bool waterDanger = BattleApi.Selection.IsOperationActive && BattleApi.Aim.ImpactIsWater;
-            if (AudioEventMapper.ShouldTriggerDangerWarning(_dangerWarningLatched, waterDanger))
+            bool exitDanger = BattleApi.Selection.IsOperationActive && (BattleApi.Aim.ImpactIsWater || BattleApi.Aim.ImpactIsFall);
+            if (AudioEventMapper.ShouldTriggerDangerWarning(_dangerWarningLatched, exitDanger))
                 PlaySfx2D(SfxId.DangerWarning);
 
-            _dangerWarningLatched = waterDanger;
+            _dangerWarningLatched = exitDanger;
         }
 
         void BuildSources()

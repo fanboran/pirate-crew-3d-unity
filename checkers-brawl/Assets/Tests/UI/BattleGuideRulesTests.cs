@@ -31,6 +31,17 @@ namespace CheckersBrawl.UI.Tests
             Assert.That(BattleGuideRules.EndTurnDescription, Does.Contain("放弃剩余").And.Contain("落定"));
         }
 
+        [TestCase(BattleGuideStage.PointJump, BattleGuideAimWarning.JumpFall)]
+        [TestCase(BattleGuideStage.PointThrow, BattleGuideAimWarning.Fall)]
+        [TestCase(BattleGuideStage.Manual, BattleGuideAimWarning.Fall)]
+        public void DryExitIsNeverCalledWater(BattleGuideStage stage, BattleGuideAimWarning warning)
+        {
+            string text = BattleGuideRules.Text(stage, warning);
+            Assert.That(text, Does.Contain("坠落").And.Not.Contain("落水"));
+            Assert.That(BattleGuideRules.ShortGuide(stage, warning, 0, text),
+                Does.Contain("坠落").And.Not.Contain("落水"));
+        }
+
         [Test]
         public void NarrowViewportKeepsAnActualGuideAndMovesItAboveTheCommandColumn()
         {

@@ -249,6 +249,7 @@ namespace CheckersBrawl.Tests
                     string cause = lost.Cause switch
                     {
                         CrewExitKind.Water => "落水",
+                        CrewExitKind.Fall => "坠落",
                         CrewExitKind.OutOfBounds => "出界",
                         CrewExitKind.Health => "生命耗尽",
                         _ => throw new InvalidOperationException("未识别的实际护冠出局事件")

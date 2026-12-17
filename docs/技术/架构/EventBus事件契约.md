@@ -131,7 +131,8 @@ EventBus 拒绝投递、记入 `EventBus.ContractViolations` 并告警——机�
 | `BattleEvents.ActionSelected` | `ActionSelectedPayload` | `BattleInteractionController` / `BattleController` | HUD（操作面收起）/ 相机（`BattleCameraDriver` 跟随） |
 | `BattleEvents.CrewDamaged` | `CrewDamagedPayload` | `CrewBase` | HUD（血条与本次实际扣血 `HealthRemoved`）/ 相机（震屏）/ `AudioService`（受击音）；`Damage` 保留攻击结算量，不用来显示过量攻击。 |
 | `BattleEvents.CrewPushed` | `CrewPushedPayload` | `CrewBase` | HUD（明确仅推移的结果，不记作伤害；有伤攻击不另放纯推移提示）。 |
-| `BattleEvents.CrewDied` | `CrewDiedPayload` | `CrewBase` | HUD（`Cause`、`RemainingHealth` 与 `Position` 为出局时快照，不新增伤害）/ 相机 / `AudioService` / `CampaignApi`（累计阵亡数供星级评价）。**胜负检查不走本事件**（`BattleController` 只订阅 `BattleEvents.TurnEnded`） |
+| `BattleEvents.ThrowResolved` | `ThrowFeedbackPayload` | 弹体结算 | 结果栏与战斗记录读取 `End`。与棋子出局共用场地判定：装配时在淘汰线查覆盖战场的水面材质，只有真实水面才报 Water，无水报 Fall，出界单列。 |
+| `BattleEvents.CrewDied` | `CrewDiedPayload` | `CrewBase` | HUD（`Cause` 区分耗血、落水、坠落和出界；`RemainingHealth` 与 `Position` 为出局时快照，不新增伤害）/ 相机 / `AudioService` / `CampaignApi`（累计阵亡数供星级评价）。**胜负检查不走本事件**（`BattleController` 只订阅 `BattleEvents.TurnEnded`） |
 | `BattleEvents.MatchFinished` | `MatchFinishedPayload` | `BattleController` | HUD / 相机 / `AudioService` / `CampaignApi`（结算） |
 | `BattleEvents.ProjectileDetonated` | `ProjectileDetonatedPayload` | `WeaponProjectile` | 表现层（相机震屏、音频、环境层 `AmbientDirector`） |
 | `BattleEvents.ShotReleased` | `float` 初速（m/s，米制口径；旧载荷为拖拽像素距离，随弹弓退役） | `BattleInteractionController` | 音频层（发射音，音高按初速映射） |

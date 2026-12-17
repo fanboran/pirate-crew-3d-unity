@@ -151,6 +151,8 @@ namespace CheckersBrawl.UI
                 if (aim.IsLineLaunch) return BattleGuideStage.LineLaunch;
 
                 if (aim.TargetClamped) warning = BattleGuideAimWarning.OutOfRange;
+                else if (aim.ImpactIsFall)
+                    warning = aim.IsWeapon ? BattleGuideAimWarning.Fall : BattleGuideAimWarning.JumpFall;
                 else if (aim.ImpactIsWater)
                     warning = aim.IsWeapon ? BattleGuideAimWarning.Water : BattleGuideAimWarning.JumpWater;
                 else if (aim.PathObstructed) warning = BattleGuideAimWarning.Blocked;

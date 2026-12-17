@@ -444,7 +444,8 @@ namespace CheckersBrawl.Battle
             if (!Drowned) SnapRollUpright();
             if (visualAnimator != null) visualAnimator.NotifyDeath(Drowned);
 
-            var cause = WentOutOfBounds ? CrewExitKind.OutOfBounds : Drowned ? CrewExitKind.Water
+            var cause = WentOutOfBounds ? CrewExitKind.OutOfBounds : EnteredWater ? CrewExitKind.Water
+                : Drowned ? CrewExitKind.Fall
                 : _health == 0 ? CrewExitKind.Health : CrewExitKind.None;
             var exit = new CrewDiedPayload(_crewId, teamIndex, crewType, cause, _health, transform.position);
             Died?.Invoke(this);
@@ -981,10 +982,11 @@ namespace CheckersBrawl.Battle
         // 表现层通知（仅视觉，不改玩法状态）
         // ------------------------------------------------------------------
 
-        /// <summary>是否因落水而死（表现层据此播"下沉"而不是"倒地"）。</summary>
+        /// <summary>是否从下方或边界离场（表现层据此播下坠而非倒地）。</summary>
         public bool Drowned { get; private set; }
         public bool WentOutOfBounds { get; private set; }
-        internal int ArenaId => _battle != null ? _battle.LevelNumber : 0;
+        /// <summary>Drowned 是旧的坠出棋盘标志；只有场内且存在水面才表现为落水。</summary>
+        public bool EnteredWater => Drowned && !WentOutOfBounds && _battle != null && _battle.HasExitWater;
         internal float ExitPlane => _battle != null ? _battle.WaterWorldY : transform.position.y;
 
         /// <summary>视觉落地前用对局的障碍判定预留倾倒空间，避免把头放进墙里或悬在崖外。</summary>

@@ -80,6 +80,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
         public static bool IsBound => Exists(_battle);
+        internal static bool HasExitWater => IsBound && _battle.HasExitWater;
         public static bool SetupFailed => IsBound && _battle.SpawnFailed;
         public static bool SupplyReceiptInProgress => IsBound && _battle.Supplies?.Busy == true;
         public static int GullCargoRemaining => IsBound ? _battle.GullCargoRemaining : 0;
@@ -502,7 +503,9 @@ namespace CheckersBrawl.Battle
         public bool PathObstructed => BattleApi.Exists(Source) && Source.AimPathObstructed;
 
         /// <summary>预计落点是水面。</summary>
-        public bool ImpactIsWater => BattleApi.Exists(Source) && Source.AimImpactHit.Kind == BallisticHitKind.Water;
+        public bool ImpactIsWater => HitsExitPlane && BattleApi.HasExitWater;
+        public bool ImpactIsFall => HitsExitPlane && !BattleApi.HasExitWater;
+        bool HitsExitPlane => BattleApi.Exists(Source) && Source.AimImpactHit.Kind == BallisticHitKind.Water;
 
         /// <summary>当前角度 / 力度参数（角度·力度模式的读数来源）。</summary>
         public ThrowParams Params => BattleApi.Exists(Source) ? Source.CurrentParams : default;

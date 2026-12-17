@@ -12,7 +12,7 @@ namespace CheckersBrawl.UI
         Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty, BananaClick, Tide
     }
 
-    public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked }
+    public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked, Fall, JumpFall }
 
     public static class BattleGuideRules
     {
@@ -61,6 +61,8 @@ namespace CheckersBrawl.UI
             {
                 BattleGuideAimWarning.OutOfRange => text + "\n已到射程边界",
                 BattleGuideAimWarning.Blocked => text + "\n轨迹会先撞到障碍",
+                BattleGuideAimWarning.Fall => text + "\n预计坠落",
+                BattleGuideAimWarning.JumpFall => text + "\n坠落会出局",
                 BattleGuideAimWarning.Water => text + "\n预计落水",
                 BattleGuideAimWarning.JumpWater => text + "\n落水会出局",
                 _ => text
@@ -79,6 +81,8 @@ namespace CheckersBrawl.UI
             {
                 BattleGuideAimWarning.OutOfRange => " · 射程边界",
                 BattleGuideAimWarning.Blocked => " · 先撞障碍",
+                BattleGuideAimWarning.Fall => " · 预计坠落",
+                BattleGuideAimWarning.JumpFall => " · 坠落出局",
                 BattleGuideAimWarning.Water => " · 预计落水",
                 BattleGuideAimWarning.JumpWater => " · 落水出局",
                 _ => ""

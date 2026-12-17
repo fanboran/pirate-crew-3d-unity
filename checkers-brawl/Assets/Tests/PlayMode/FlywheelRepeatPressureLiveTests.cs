@@ -241,7 +241,7 @@ namespace CheckersBrawl.Tests
                         var hurtVictims = now.Damage.Where(h => h.TeamIndex == 0 && h.HealthRemoved > 0)
                             .Select(h => h.CrewId).ToArray();
                         bool ringOut = now.Exits.Any(x => x.TeamIndex == 0 && hurtVictims.Contains(x.CrewId) &&
-                            (x.Cause == CrewExitKind.Water || x.Cause == CrewExitKind.OutOfBounds));
+                            x.IsEnvironmental);
                         Assert.That(settled.Damage > 0 && enemyDamage > 0 &&
                             (enemyDamage >= proof.Damage + 5 || ringOut), Is.True,
                             $"真投已落定但收益不足：直扣={settled.Damage}；对手实扣={enemyDamage}；旧擦伤={proof.Damage}；推出={ringOut}");

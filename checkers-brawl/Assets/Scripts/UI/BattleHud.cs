@@ -1175,12 +1175,14 @@ namespace CheckersBrawl.UI
                 }
             }
 
-            // 命中状态图标：0=可命中，1=超距红叉，2=途阻黄障，3=落水水滴
+            // 命中状态图标：0=可命中，1=超距或坠落红叉，2=途阻黄障，3=落水水滴
             int statusCode = 0;
             if (isPoint && aim.TargetClamped)
                 statusCode = 1;
             else if (aim.PathObstructed)
                 statusCode = 2;
+            else if (aim.ImpactIsFall)
+                statusCode = 1;
             else if (aim.ImpactIsWater)
                 statusCode = 3;
 

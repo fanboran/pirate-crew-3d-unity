@@ -225,6 +225,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>水面世界 Y（Unity 约定，y 向上）。</summary>
         public float WaterWorldY => _waterWorldY;
+        public bool HasExitWater => _physicsWorld.HasExitWater;
 
         /// <summary>爆炸/单位射线层掩码。</summary>
         public LayerMask CrewLayerMask => crewLayerMask;
@@ -273,7 +274,8 @@ namespace CheckersBrawl.Battle
                 Physics.SyncTransforms();
                 _physicsWorld.Configure(
                     new SceneTerrainCollision(BattleLayers.TerrainMask),
-                    _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
+                    _waterWorldY, _plan.WorldWidth, _plan.WorldDepth,
+                    TerrainSurfaceRules.HasExitWater(sceneArt, _waterWorldY, _plan.WorldWidth, _plan.WorldDepth));
                 if (!SpawnTeams(out string problem))
                 {
                     FailSetup(problem);

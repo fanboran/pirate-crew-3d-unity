@@ -291,7 +291,7 @@ namespace CheckersBrawl.Visual
             {
                 var surface = transform.position;
                 if (!crew.WentOutOfBounds) surface.y = crew.ExitPlane;
-                PawnImpactFx.AtExit(surface, crew.TeamIndex, crew.ArenaId, crew.WentOutOfBounds);
+                PawnImpactFx.AtExit(surface, crew.TeamIndex, crew.EnteredWater);
                 return;
             }
 

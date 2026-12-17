@@ -1224,7 +1224,7 @@ namespace CheckersBrawl.Tests
             void OnDeath(CrewDiedPayload p)
             {
                 CrewBase crew = Battle.AllCrews.FirstOrDefault(x => x != null && x.CrewId == p.CrewId);
-                string cause = crew == null ? "未知" : crew.WentOutOfBounds ? "场外" : crew.Drowned ? "落水" : "HP";
+                string cause = crew == null ? "未知" : crew.WentOutOfBounds ? "场外" : crew.EnteredWater ? "落水" : crew.Drowned ? "坠落" : "HP";
                 if (crew != null && (crew.WentOutOfBounds || crew.Drowned))
                 {
                     if (p.TeamIndex == 0) _redRingOuts++;

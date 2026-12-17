@@ -98,14 +98,17 @@ namespace CheckersBrawl.Battle
 
         public ITerrainCollision TerrainCollision => _terrain;
         public float WaterWorldY => _waterWorldY;
+        /// <summary>淘汰平面是否有真实水面。只用于反馈，不改变碰撞或出局判定。</summary>
+        public bool HasExitWater { get; private set; }
         public float WorldWidth => _worldWidth;
         public float WorldDepth => _worldDepth;
         public IReadOnlyList<PhysicsObstacle> Obstacles => _obstacles;
 
         /// <summary>装配地形碰撞与水位/世界边界；terrain 可空（退化为 y = GroundTopY 的平坦地面）。</summary>
         public void Configure(
-            ITerrainCollision terrain, float waterWorldY, float worldWidth, float worldDepth)
+            ITerrainCollision terrain, float waterWorldY, float worldWidth, float worldDepth, bool hasExitWater = false)
         {
+            HasExitWater = hasExitWater;
             _terrain = terrain;
             _waterWorldY = waterWorldY;
             _worldWidth = worldWidth;

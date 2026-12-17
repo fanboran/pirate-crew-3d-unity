@@ -54,6 +54,36 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator BattleExitSurfacesUseActualWaterAndOnlyWaterGetsASplash()
+        {
+            // 七套资产的美术真值用于回归，不参与运行时路由。所有关的物理线都是相同高度。
+            foreach (int map in new[] { 1, 5, 6, 7, 8, 9, 11 })
+            {
+                yield return LoadMap(map);
+                bool water = map == 1 || map == 8 || map == 9;
+                Assert.AreEqual(water, _battle.HasExitWater, $"L{map} 装配件的真实水面");
+                var actor = _battle.GetTeam(0).FirstAlive();
+                var before = actor.Health;
+                CrewDiedPayload? seen = null;
+                void Exit(CrewDiedPayload e) { if (e.CrewId == actor.CrewId) seen = e; }
+                EventBus.Subscribe(BattleEvents.CrewDied, Exit);
+                try
+                {
+                    Vector3 point = actor.transform.position;
+                    point.y = _battle.WaterWorldY - .18f;
+                    actor.transform.position = point;
+                    Assert.IsTrue(actor.CheckWaterDeath(_battle.WaterWorldY));
+                    Assert.IsTrue(seen.HasValue, $"L{map} 漏报出局");
+                    Assert.AreEqual(water ? CrewExitKind.Water : CrewExitKind.Fall, seen.Value.Cause, $"L{map}");
+                    Assert.AreEqual(before, seen.Value.RemainingHealth);
+                    Assert.IsNotNull(GameObject.Find(water ? "棋子触点_Splash" : "棋子触点_Void"), $"L{map}");
+                    Assert.IsNull(GameObject.Find(water ? "棋子触点_Void" : "棋子触点_Splash"), $"L{map}");
+                }
+                finally { EventBus.Unsubscribe(BattleEvents.CrewDied, Exit); }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GullBodyStaysAtCenterAcrossFlightAndPause()
         {
             yield return LoadMap(1);

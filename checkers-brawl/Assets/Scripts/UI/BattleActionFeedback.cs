@@ -129,11 +129,11 @@ namespace CheckersBrawl.UI
             {
                 if (exit.Cause == CrewExitKind.Health)
                     GuardLoss = _seats[_guardCrew].ShortLabel + " 生命耗尽";
-                else if (exit.Cause == CrewExitKind.Water || exit.Cause == CrewExitKind.OutOfBounds)
+                else if (exit.IsEnvironmental)
                     GuardLoss = ExitTitle(exit.CrewId, exit.TeamIndex, exit.Cause) +
                         (exit.RemainingHealth > 0 ? $" · 余血 {exit.RemainingHealth}" : "");
             }
-            if (exit.Cause != CrewExitKind.Water && exit.Cause != CrewExitKind.OutOfBounds) return;
+            if (!exit.IsEnvironmental) return;
             _exit = exit;
             Revision++;
         }
@@ -196,7 +196,8 @@ namespace CheckersBrawl.UI
 
         static bool HasConfirmedResult(ThrowFeedbackPayload result) =>
             result.Damage > 0 || result.PushOnlyCount > 0
-            || result.End == ThrowEndKind.Burst || result.End == ThrowEndKind.Water || result.End == ThrowEndKind.Outside;
+            || result.End == ThrowEndKind.Burst || result.End == ThrowEndKind.Water ||
+               result.End == ThrowEndKind.Fall || result.End == ThrowEndKind.Outside;
 
         string Heading(ThrowFeedbackPayload action)
         {
@@ -219,26 +220,34 @@ namespace CheckersBrawl.UI
             {
                 ThrowEndKind.Burst => "引爆，未伤到棋子",
                 ThrowEndKind.Water => "道具落水",
+                ThrowEndKind.Fall => "道具坠落",
                 ThrowEndKind.Outside => "道具飞出场地",
                 _ => "已出手" // 不知道通用物件的效果时，不宣布“没命中”。
             };
         }
 
-        // 水边提示可在换手后短暂留屏。只读本场开局已冻结的编号，不能由当前回合、剩余排序或交错 ID 推断。
+        // 出局提示可在换手后短暂留屏。只读本场开局已冻结的编号，不能由当前回合、剩余排序或交错 ID 推断。
         public string ExitTitle(int crewId, int team, CrewExitKind cause)
         {
-            if (cause != CrewExitKind.Water && cause != CrewExitKind.OutOfBounds) return "出局";
-            bool water = cause == CrewExitKind.Water;
+            string action = cause switch
+            {
+                CrewExitKind.Water => "落水",
+                CrewExitKind.Fall => "坠落",
+                CrewExitKind.OutOfBounds => "出界",
+                _ => null
+            };
+            if (action == null) return "出局";
             if (!_seats.TryGetValue(crewId, out Seat seat) || seat.Team != team)
-                return water ? "落水出局" : "界外出局";
-            return seat.ShortLabel + (water ? " 落水" : " 出界");
+                return cause == CrewExitKind.OutOfBounds ? "界外出局" : action + "出局";
+            return seat.ShortLabel + " " + action;
         }
 
         string ExitText()
         {
             if (!_exit.HasValue) return null;
             CrewDiedPayload exit = _exit.Value;
-            string what = exit.Cause == CrewExitKind.Water ? " 落水出局" : " 出界";
+            string what = exit.Cause == CrewExitKind.Water ? " 落水出局" :
+                exit.Cause == CrewExitKind.Fall ? " 坠落出局" : " 出界";
             return Label(exit.CrewId, exit.TeamIndex) + what;
         }
 

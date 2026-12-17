@@ -34,20 +34,10 @@ namespace CheckersBrawl.Visual
         public static void Break(Vector3 point, int team) =>
             Build(point, team, Kind.Shatter, .57f, 1.16f);
 
-        public static void AtExit(Vector3 point, int team, int arena, bool over)
+        public static void AtExit(Vector3 point, int team, bool water)
         {
-            // 有液面的场地拍开水花或熔星；断路、坠云、出界处则留下断开的队色像素。
-            bool splash = !over && (arena == 5 || arena == 8);
-            var accent = arena switch
-            {
-                5 => new Color32(255, 105, 28, 255),
-                6 => new Color32(167, 232, 253, 255),
-                7 => new Color32(94, 255, 159, 255),
-                8 => new Color32(87, 193, 228, 255),
-                11 => new Color32(255, 201, 85, 255),
-                _ => Paper
-            };
-            Build(point + Vector3.up * .14f, team, splash ? Kind.Splash : Kind.Void, .83f, 1.52f, accent);
+            Build(point + Vector3.up * .14f, team, water ? Kind.Splash : Kind.Void, .83f, 1.52f,
+                water ? new Color32(87, 193, 228, 255) : Paper);
         }
 
         static Vector3 Feet(Vector3 root) => root + Vector3.up * (.10f - CrewMeshLibrary.RootOriginAboveFeet);

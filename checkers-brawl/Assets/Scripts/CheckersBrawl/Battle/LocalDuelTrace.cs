@@ -227,7 +227,8 @@ namespace CheckersBrawl.Battle
         void Out(CrewDiedPayload p)
         {
             var unit = ById(p.CrewId);
-            string cause = unit == null ? "unknown" : unit.WentOutOfBounds ? "boundary" : unit.Drowned ? "water" : "health";
+            string cause = unit == null ? "unknown" : unit.WentOutOfBounds ? "boundary" :
+                unit.EnteredWater ? "water" : unit.Drowned ? "fall" : "health";
             string movement = "";
             if (unit != null && _travel.TryGetValue(p.CrewId, out var leg))
                 movement = " " + Landing(leg.Moving ? leg.From : leg.Last, Feet(unit), leg.Highest);
