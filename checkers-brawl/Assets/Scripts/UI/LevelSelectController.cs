@@ -332,7 +332,10 @@ namespace CheckersBrawl.UI
         public void Refresh()
         {
             HideFormationPreview();
-            if (!RoguelikeRunApi.HasPlayerRun || !RoguelikeRunApi.Run.HasPendingLoot)
+            var hasRun = RoguelikeRunApi.HasPlayerRun;
+            bool workshopReplacement = hasRun && RoguelikeRunApi.Run.WorkshopPending &&
+                _replaceTarget != null && _chosenLoot == AttachmentId.PersonalAnchor;
+            if (!hasRun || (!RoguelikeRunApi.Run.HasPendingLoot && !workshopReplacement))
             {
                 _chosenLoot = null;
                 _replaceTarget = null;
