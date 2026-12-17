@@ -145,7 +145,7 @@ namespace CheckersBrawl.Tests
                     "进入真实出战前上一个节点必须收口");
                 var trace = new BattleTrace(_seed, run, false);
                 if (RunChoices) EventBus.Subscribe(BattleEvents.OperationChanged, ObserveChoiceRoll);
-                try { yield return PlayFromRealButton(trace); }
+                try { yield return PlayWithNaturalAnchorEvidence(run, trace); }
                 finally
                 {
                     if (RunChoices) EventBus.Unsubscribe(BattleEvents.OperationChanged, ObserveChoiceRoll);
@@ -209,6 +209,7 @@ namespace CheckersBrawl.Tests
                         tactical: _tacticalPolicy, armorBoots: _armorBoots);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
                 if (RunChoices && stage == 0) yield return VisitFirstWorkshop(run);
+                if (NaturalAnchorBuild) yield return TryNaturalAnchorWorkshop(run);
                 yield return ChooseVisibleNextDoor(run);
                 Assert.AreEqual(nextChapter, run.CurrentChapter);
                 Assert.AreEqual(nextFloor, run.CurrentLevel);
