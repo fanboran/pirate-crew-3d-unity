@@ -985,6 +985,7 @@ namespace CheckersBrawl.Battle
                     Bounce = bounce,
                     MaxBounces = 0,
                     IgnoreObstacleId = ignoreId,
+                    Boulder = _opIsWeapon && _opWeapon == WeaponId.Boulder,
                     BlastRadiusMeters = CurrentBlastRadiusMeters,
                     Clamped = _aimClamped,
                     Jump = !_opIsWeapon,

@@ -133,6 +133,7 @@ namespace CheckersBrawl.Battle
             public bool Clamped;
             public bool BlockedByObstacle;
             public bool Jump;
+            public bool Boulder;
             public int ParasolLevel;
             public Vector3? DesiredTarget;
             public bool DrawOriginLeadIn;
@@ -171,6 +172,8 @@ namespace CheckersBrawl.Battle
         Rendering.Pixelart.PixelartCameraRig _pixelRig;
         readonly Vector3[] _samples = new Vector3[StandardThrowRules.PreviewMaxSteps];
         int _sampleCount;
+        readonly BoulderRoll.Forecast _roll = new BoulderRoll.Forecast();
+        bool _sigBoulder;
         bool _visible;
         Vector3 _lastImpact;
         internal Vector3 ImpactMarkerPoint => _lastImpact;
@@ -345,6 +348,7 @@ namespace CheckersBrawl.Battle
                 || _sigCamRot != cam.transform.rotation
                 || !Mathf.Approximately(_sigUnit, unitNow)
                 || !Mathf.Approximately(_sigBlastRadius, _lastBlastRadius)
+                || _sigBoulder != options.Boulder
                 || _sigDrawLeadIn != _lastDrawLeadIn
                 || _sigClamped != _lastClamped
                 || _sigBlocked != _lastBlocked
@@ -354,6 +358,11 @@ namespace CheckersBrawl.Battle
             if (dirty)
             {
                 CacheCamera(cam);
+                _sigBoulder = options.Boulder;
+                _roll.Clear();
+                if (options.Boulder && hit.Kind == BallisticHitKind.Floor)
+                    _roll.Predict(options.PhysicsWorld, count > 1 ? _samples[count - 2] : originWorld,
+                        velocity, options.HalfExtents, options.GravityY, options.IgnoreObstacleId, count - 1);
                 RebuildArc(originWorld, count);
                 RebuildOrigin(originWorld);
                 RebuildBlastRing(impact, _lastBlastRadius, terrain);
@@ -407,6 +416,7 @@ namespace CheckersBrawl.Battle
         {
             _visible = false;
             _sampleCount = 0;
+            _roll.Clear();
             _hasSignature = false;
             _hasImpact = false;
 
@@ -684,7 +694,42 @@ namespace CheckersBrawl.Battle
                 RasterizeBeadSegment(_samples[i], _samples[i + 1], ta, tb, ref arcAccum, ref nextBeadAt);
             }
 
+            if (_roll.Count > 0) RasterizeRoll();
             BuildArcMesh();
+        }
+
+        // 白色箭羽与飞行珠串共用像素格和深度。棋子受推后局面会变，预告收在接触前。
+        void RasterizeRoll()
+        {
+            Vector3 down = Vector3.up * (ProjectileProfile.BoulderHalfSize - .12f);
+            PixelPoint prev = ToPixel(_lastImpact + Vector3.up * .12f);
+            float next = 7f;
+            for (int i = 0; i < _roll.Count; i++)
+            {
+                PixelPoint p = ToPixel(_roll[i] - down);
+                Vector2 delta = new Vector2(p.X - prev.X, p.Y - prev.Y);
+                float length = delta.magnitude;
+                if (length <= .01f) continue;
+                Vector2 dir = delta / length;
+                Vector2 normal = new Vector2(-dir.y, dir.x);
+                for (; next <= length; next += 9f)
+                {
+                    Vector2 tip = new Vector2(prev.X, prev.Y) + dir * next;
+                    float z = Mathf.Lerp(prev.Z, p.Z, next / length);
+                    for (int d = -2; d <= 2; d++)
+                    {
+                        Vector2 point = tip - dir * Mathf.Abs(d) + normal * d;
+                        int x = Mathf.RoundToInt(point.x), y = Mathf.RoundToInt(point.y);
+                        AddCell(x, y, z, kPulse, PriorityTick);
+                        AddCell(x - 1, y, z, kHalo, PriorityHalo);
+                        AddCell(x + 1, y, z, kHalo, PriorityHalo);
+                        AddCell(x, y - 1, z, kHalo, PriorityHalo);
+                        AddCell(x, y + 1, z, kHalo, PriorityHalo);
+                    }
+                }
+                next -= length;
+                prev = p;
+            }
         }
 
         void RasterizeBeadSegment(Vector3 a, Vector3 b, float ta, float tb, ref float arcAccum, ref float nextBeadAt)

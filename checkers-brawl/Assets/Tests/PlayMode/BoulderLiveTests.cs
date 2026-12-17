@@ -39,6 +39,47 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroundPreviewUsesWhiteChevronsOnlyForTheRollingStone()
+        {
+            var world = _battle.PhysicsWorld;
+            var center = new Vector3(world.WorldWidth * .5f, Top, world.WorldDepth * .5f);
+            _deck = new GameObject("Boulder preview lane") { layer = BattleLayers.Terrain };
+            _deck.transform.position = center - Vector3.up * .5f;
+            _deck.AddComponent<BoxCollider>().size = new Vector3(20f, 1f, 5f);
+            Physics.SyncTransforms();
+            yield return Tick;
+            var view = Object.FindObjectOfType<TrajectoryPreview>();
+            Assert.NotNull(view);
+            var options = new TrajectoryPreview.PreviewOptions
+            {
+                PhysicsWorld = world,
+                HalfExtents = Vector3.one * ProjectileProfile.BoulderHalfSize,
+                GravityY = StandardThrowRules.LaunchGravityY,
+                StopOnContact = true,
+                IgnoreObstacleId = _battle.GetTeam(0).FirstAlive().CrewId,
+                Boulder = true,
+            };
+            Vector3 origin = center + Vector3.left * 6f + Vector3.up;
+            Vector3 velocity = Vector3.right * 12f;
+            var first = view.Show(origin, velocity, options);
+            Assert.That(first.Kind, Is.EqualTo(BallisticHitKind.Floor));
+            var mesh = view.transform.Find("TrajectoryArc").GetComponent<MeshFilter>().sharedMesh;
+            Assert.IsTrue(HasRollInk(mesh), "落地后应有滚向箭头，不能只剩首触准星");
+            options.Boulder = false;
+            var ordinary = view.Show(origin, velocity, options);
+            Assert.That(Vector3.Distance(ordinary.Point, first.Point), Is.LessThan(.001f));
+            Assert.IsFalse(HasRollInk(mesh), "相同首触的普通投掷不应残留巨石箭头");
+            view.Hide();
+        }
+
+        static bool HasRollInk(Mesh mesh)
+        {
+            foreach (var c in mesh.colors32)
+                if (c.r == 255 && c.g == 255 && c.b == 255) return true;
+            return false;
+        }
+
+        [UnityTest]
         public IEnumerator FactoryThrowRollsOnTerrainShovesOnlyTouchedPawnAndNeverDetonates()
         {
             BattlePhysicsWorld world = _battle.PhysicsWorld;

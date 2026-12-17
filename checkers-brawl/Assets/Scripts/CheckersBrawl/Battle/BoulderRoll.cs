@@ -21,6 +21,49 @@ namespace CheckersBrawl.Battle
 
         public BoulderRoll(int ownerId) => _ownerId = ownerId;
 
+        /// <summary>
+        /// 在准星首触前一帧接续真实滚动；仅读当前盘面，首枚被推动的棋子后不再预测。
+        /// 可复用，但绝不改写发射中的巨石、棋子或世界。
+        /// </summary>
+        public sealed class Forecast
+        {
+            BoulderRoll _rock;
+            readonly Vector3[] _centers = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            public int Count { get; private set; }
+            public Vector3 this[int index] => _centers[index];
+            public bool StruckPawn => Count > 0 && _rock._struck.Count > 0;
+
+            public void Predict(BattlePhysicsWorld world, Vector3 beforeContact, Vector3 launchVelocity,
+                Vector3 half, float gravityY, int ownerId, int freeSteps)
+            {
+                Count = 0;
+                if (world == null || freeSteps < 0 || freeSteps >= _centers.Length) return;
+                if (_rock == null || _rock._ownerId != ownerId) _rock = new BoulderRoll(ownerId);
+                _rock._struck.Clear();
+                _rock._age = 0f;
+                _rock._quietFloorSteps = 0;
+                _rock._landed = false;
+                const float dt = LevelGeometry.FrameSeconds;
+                // 与逐帧积分保持相同的浮点顺序，不重复扫描整段空中碰撞。
+                Vector3 velocity = launchVelocity;
+                for (int i = 0; i < freeSteps; i++)
+                {
+                    velocity.y += gravityY * dt;
+                    _rock._age += dt;
+                }
+                Vector3 p = beforeContact;
+                while (_rock._age < MaxSeconds && Count < _centers.Length)
+                {
+                    Outcome result = _rock.Step(world, ref p, ref velocity, half, gravityY, dt);
+                    if (!_rock._landed || result == Outcome.Lost) break;
+                    _centers[Count++] = p;
+                    if (StruckPawn || result != Outcome.Moving) break;
+                }
+            }
+
+            public void Clear() => Count = 0;
+        }
+
         public Outcome Step(BattlePhysicsWorld world, ref Vector3 position, ref Vector3 velocity,
             Vector3 halfExtents, float gravityY, float dt, Action<int, Vector3, float> strike = null)
         {

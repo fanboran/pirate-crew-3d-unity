@@ -43,6 +43,48 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(velocity, Is.EqualTo(Vector3.zero));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WhiteArrowForecastReplaysLandingAndStopsAtTheFirstMovedPawn(bool placePawn)
+        {
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FlatPlaneTerrain(2f), -4f, 60f, 20f);
+            var forecast = new BoulderRoll.Forecast();
+            var start = new Vector3(4f, 3f, 8f);
+            var launch = new Vector3(12f, 3.5f, 0f);
+            var air = new Vector3[150];
+            Assert.IsTrue(ThrowTrajectory.Simulate(world, start, launch, Half, Gravity, true, 0f, 0f, 0, 1,
+                air, out int count, out var first, out _));
+            Assert.That(first.Kind, Is.EqualTo(BallisticHitKind.Floor));
+            Assert.That(count, Is.GreaterThan(1));
+            Vector3 before = air[count - 2];
+            forecast.Predict(world, before, launch, Half, Gravity, 1, count - 1);
+            int unobstructed = forecast.Count;
+            Assert.That(unobstructed, Is.GreaterThan(4));
+            if (placePawn)
+                world.AddObstacle(new PhysicsObstacle(9, new Vector3(11f, 2f, 7.7f),
+                    new Vector3(11.6f, 3.3f, 8.3f), true));
+            forecast.Predict(world, before, launch, Half, Gravity, 1, count - 1);
+            Assert.That(forecast.StruckPawn, Is.EqualTo(placePawn));
+            if (placePawn) Assert.That(forecast.Count, Is.LessThan(unobstructed));
+
+            var rock = new BoulderRoll(1);
+            int touched = -1, frames = 0;
+            var result = BoulderRoll.Outcome.Moving;
+            for (int i = 0; i < 150 && touched == -1 && result == BoulderRoll.Outcome.Moving; i++)
+            {
+                result = rock.Step(world, ref start, ref launch, Half, Gravity, Dt, (id, _, __) => touched = id);
+                if (i < count - 1) continue;
+                Assert.That(frames, Is.LessThan(forecast.Count));
+                Assert.That(Vector3.Distance(start, forecast[frames++]), Is.LessThan(.0001f));
+            }
+            Assert.That(touched, Is.EqualTo(placePawn ? 9 : -1));
+            Assert.That(frames, Is.EqualTo(forecast.Count));
+            forecast.Clear();
+            Assert.IsFalse(forecast.StruckPawn);
+            Assert.That(forecast.Count, Is.Zero);
+        }
+
         [Test]
         public void ContactsNearestPawnOnce_AheadNotBeside_AndNeverCrossesOccupiedBody()
         {

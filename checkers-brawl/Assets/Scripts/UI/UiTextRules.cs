@@ -64,7 +64,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Dynamite:
                     return "落地滚动，停稳时释放一圈冲击。";
                 case WeaponId.Boulder:
-                    return "沿地形滚动，越快推得越远；停住或落水后消失。";
+                    return "白箭头预告落地后的滚向，遇棋截断。巨石只推撞到的棋子，越快推得越远。";
                 case WeaponId.Banana:
                     return "落地能弹跳；飞行中再点一下释放，停稳自动触发。";
                 case WeaponId.Mine:
