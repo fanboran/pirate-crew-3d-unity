@@ -442,6 +442,8 @@ namespace CheckersBrawl.Battle
             RestoreTimeScale();
         }
 
+        internal BattleWaystation Station { get; set; }
+
         void LateUpdate()
         {
             float unscaledDt = Time.unscaledDeltaTime;
@@ -451,7 +453,7 @@ namespace CheckersBrawl.Battle
 
             BattleIntentFrame intent = interaction != null ? interaction.LastIntent : default;
             InteractionState state = interaction != null ? interaction.State : InteractionState.FreeCamera;
-            bool cameraInputAllowed = !BattlePause.IsPaused && !_captureFocusLocked && !_captureOrthoLocked;
+            bool cameraInputAllowed = Station == null && !BattlePause.IsPaused && !_captureFocusLocked && !_captureOrthoLocked;
             if (cameraInputAllowed)
             {
                 bool allowOrbit = InteractionRules.CameraAcceptsOrbit(state) || intent.OrbitDragHeld;
@@ -502,7 +504,7 @@ namespace CheckersBrawl.Battle
                 }
             }
 
-            Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
+            Vector3 wanted = Station != null ? Station.Focus : _captureFocusLocked ? _captureFocus : ResolveShotFocus();
             bool humanReadingBeat = !BattlePause.IsPaused &&
                 (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0);
             float followRate = _followingGull ? 2.8f : humanReadingBeat ? 2.08f :
@@ -558,7 +560,7 @@ namespace CheckersBrawl.Battle
                 _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize,
                     CameraFeelRules.ApproachAlpha(orthoSmoothingPerSecond, Time.deltaTime));
 
-            float targetOverview = _captureOrthoLocked
+            float targetOverview = Station != null ? 1f : _captureOrthoLocked
                 ? _captureOrthoScale
                 : _overviewMode ? ComputeOverviewScale()
                 : _ownership.IsManual ? _manualOrtho : _openingOrtho;

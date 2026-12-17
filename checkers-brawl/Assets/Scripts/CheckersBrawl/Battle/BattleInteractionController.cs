@@ -420,6 +420,16 @@ namespace CheckersBrawl.Battle
                 return;
 
             _intent = _input.Sample();
+            if (battle.Station != null)
+            {
+                if (!BattlePause.IsPaused && _intent.PrimaryPressed && !IsPointerOverUi())
+                {
+                    var point = PixelScaleContract.ZoomToView(_intent.PointerScreenPosition,
+                        battleCamera.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));
+                    battle.Station.JumpAt(battleCamera.ScreenPointToRay(point));
+                }
+                return;
+            }
 
             // P = 全局暂停键（唯一的开暂停入口；对局结束的守卫在 HUD 的 OpenPause 内）。
             // 退出确认弹窗开着时忽略 P：弹窗叠在暂停面板之上，此刻解除暂停会让确认框悬在

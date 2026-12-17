@@ -89,6 +89,9 @@ namespace CheckersBrawl.Battle
         public static bool MayDropGullCargo => IsBound && _battle.CanReleaseGullCargo
             && _battle.CurrentTeam?.AiControlled == false;
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;
+        public static BattleWaystation EnterWaystation() => IsPlayerRunBattle && IsMatchDecided
+            ? _battle.VisitStation() : null;
+        public static BattleWaystation Waystation => IsBound ? _battle.Station : null;
         public static bool PlayerConcededRun => IsPlayerRunBattle && _battle.PlayerConcededRun;
         public static bool TryConcedePlayerRun() => IsPlayerRunBattle && _battle.TryConcedePlayerRun();
         public static RunObjective Objective => IsPlayerRunBattle ? _battle.Objective : default;
