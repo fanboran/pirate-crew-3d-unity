@@ -93,6 +93,7 @@ namespace CheckersBrawl.Roguelike
             if (next == RunOpening.Dice && !TryAddWeapon(RoguelikeWeaponId.GamblerDice, out set)) return false;
             if (Opening == RunOpening.Boots) TryRemoveAttachment(BootsOwner, AttachmentId.SpringBoots);
             if (Opening == RunOpening.Dice) TryRemoveWeapon(_openingSet);
+            CancelPreparation();
             _openingSet = set;
             BootsOwner = boots;
             Opening = next;
@@ -316,6 +317,14 @@ namespace CheckersBrawl.Roguelike
                 mines += definition.ExplosionLeavesMines;
                 if (definition.FreeReviveOnce)
                     freeRevives++;
+            }
+
+            if (Preparation != null && Preparation.Paid && Preparation.PieceId == piece.Id)
+            {
+                var effect = RoguelikeCatalog.GetAttachment(Preparation.Item);
+                maxHealthBonus += effect.MaxHealthBonus;
+                reducesKnockback |= effect.ReducesKnockback;
+                extraJumps += effect.ExtraJumps;
             }
 
             bonuses = new AttachmentBonuses(
@@ -886,6 +895,7 @@ namespace CheckersBrawl.Roguelike
         /// </summary>
         public BattleResolution ResolveVictory(IReadOnlyList<int> fallenPieceIds)
         {
+            Preparation = null;
             var fallenSet = new HashSet<int>();
             if (fallenPieceIds != null)
             {
@@ -967,6 +977,7 @@ namespace CheckersBrawl.Roguelike
         /// <summary>战败结算：标记整局失败并结束，清空待选路线门与待选战利品。</summary>
         public BattleResolution ResolveDefeat()
         {
+            Preparation = null;
             RunFailed = true;
             RunComplete = true;
             HasPendingLoot = false;

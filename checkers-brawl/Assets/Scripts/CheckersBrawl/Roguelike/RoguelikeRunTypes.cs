@@ -240,6 +240,15 @@ namespace CheckersBrawl.Roguelike
             return false;
         }
 
+        // 这不是一次投掷。成对验证再扣，不触发掷点、连掷或免费开火。
+        internal bool TryTradeSmallDice()
+        {
+            if (DiceCount(DieKind.D4) == 0 || DiceCount(DieKind.D6) == 0) return false;
+            _dice[(int)DieKind.D4]--;
+            _dice[(int)DieKind.D6]--;
+            return true;
+        }
+
         internal bool TryResupply(int amount)
         {
             if (AmmoKind != AmmoKind.Total || amount <= 0 || amount > int.MaxValue - AmmoRemaining)

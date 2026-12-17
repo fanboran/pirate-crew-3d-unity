@@ -434,6 +434,7 @@ namespace CheckersBrawl.UI
         void SelectSlot(int slot)
         {
             _selectedSlot = slot;
+            if (RoguelikeRunApi.TradeBag != null) RebuildLevelList();
             for (int i = 0; i < _formation.Count; i++)
                 _formation[i].Select(i == slot);
             if (chapterNameText != null)
@@ -760,6 +761,7 @@ namespace CheckersBrawl.UI
                 if (!started && statusText != null)
                     statusText.text = "无法进入关卡，请重试。";
             }, "EnterRunBattle");
+            if (!fresh) AddPreparationRows(ref index, run);
             if (!kits) return;
             var current = fresh ? RunOpening.Standard : run.Opening;
             int first = fresh ? (_draft ??= RoguelikeRunState.CreateNewRun()).Pieces[0].Id : run.Pieces[0].Id;
@@ -769,6 +771,35 @@ namespace CheckersBrawl.UI
                 AddOpeningRow(ref index, RunOpening.Boots, $"{first}号双跳", fresh);
             if (current != RunOpening.Dice)
                 AddOpeningRow(ref index, RunOpening.Dice, "共享七骰", fresh);
+        }
+
+        void AddPreparationRows(ref int index, RoguelikeRunState run)
+        {
+            var order = run.Preparation;
+            if (order != null)
+            {
+                string item = order.Item == AttachmentId.ArmorShell ? "护甲" : "双跳";
+                string label = $"{order.PieceId}号本战{item}";
+                if (order.Paid)
+                {
+                    if (chapterNameText != null) chapterNameText.text = $"{label} · 已付骰组{order.Bag.DiceSetNumber} D4+D6";
+                }
+                else
+                    AddRow(index++, $"撤回{label}   保留D4+D6", button =>
+                        Choose(button, RoguelikeRunApi.TryCancelPreparation(order)), "CancelTrade");
+                return;
+            }
+            var bag = RoguelikeRunApi.TradeBag;
+            if (bag == null) return;
+            int id = run.Pieces[_selectedSlot >= 0 ? _selectedSlot : 0].Id;
+            string cost = $"组{bag.DiceSetNumber} D4+D6";
+            if (!run.TryGetPiece(id, out var pawn)) return;
+            if (!pawn.HasAttachment(AttachmentId.ArmorShell))
+                AddRow(index++, $"{cost} 换{id}号本战护甲",
+                    button => Choose(button, RoguelikeRunApi.TryPrepare(bag, id, AttachmentId.ArmorShell)), "TradeArmor");
+            if (!pawn.HasAttachment(AttachmentId.SpringBoots))
+                AddRow(index++, $"{cost} 换{id}号本战双跳",
+                    button => Choose(button, RoguelikeRunApi.TryPrepare(bag, id, AttachmentId.SpringBoots)), "TradeBoots");
         }
 
         void AddOpeningRow(ref int index, RunOpening opening, string label, bool fresh)

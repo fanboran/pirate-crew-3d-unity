@@ -74,6 +74,60 @@ namespace CheckersBrawl.Roguelike.Tests
             Assert.AreEqual(profile, RoguelikeRunApi.SaveUnlocks());
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PreparationIsOneBattleDoesNotReplaceGearAndCannotBypassLastDice(bool armor)
+        {
+            var run = RoguelikeRunApi.StartNewRun(17, new[] { 1, 5, 6, 7 });
+            Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id));
+            Assert.IsTrue(run.TryGetWeapon(id, out var bag));
+            for (int kind = (int)DieKind.D8; kind <= (int)DieKind.Percentile; kind++)
+                Assert.IsTrue(run.TryPlayDie(id, 0, (DieKind)kind, out _));
+            var item = armor ? AttachmentId.ArmorShell : AttachmentId.SpringBoots;
+            int owner = run.Pieces[0].Id;
+            Assert.AreSame(bag, RoguelikeRunApi.TradeBag);
+            Assert.IsTrue(run.TryAttachItem(run.Pieces[1].Id, item));
+            Assert.IsFalse(RoguelikeRunApi.TryPrepare(bag, run.Pieces[1].Id, item));
+            Assert.IsTrue(RoguelikeRunApi.TryPrepare(bag, owner, item));
+            Assert.IsTrue(RoguelikeRunApi.TryCancelPreparation(run.Preparation));
+            Assert.IsTrue(RoguelikeRunApi.TryPrepare(bag, owner, item));
+            Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 2));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            Assert.IsFalse(RoguelikeRunApi.TryCancelPreparation(run.Preparation));
+            Assert.IsNull(RoguelikeRunApi.BeginBattle(5, 4, true, false));
+            Assert.AreEqual(2, bag.AmmoRemaining);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var binding = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.NotNull(binding);
+            Assert.IsEmpty(run.Pieces[2].Attachments);
+            Assert.IsTrue(run.TryGetAttachmentBonusesAtSlot(2, out var effect));
+            Assert.AreEqual(armor, effect.ReducesKnockback);
+            Assert.AreEqual(armor ? 0 : 1, effect.ExtraJumps);
+            Assert.AreEqual(0, bag.AmmoRemaining);
+            Assert.IsFalse(run.TryGetWeapon(id, out _));
+            Assert.IsFalse(run.HasDiceUpgradeTarget);
+            RoguelikeRunApi.AbortBattle(binding);
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            binding = RoguelikeRunApi.BeginBattle(1, 4, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[4]));
+            Assert.IsNull(run.Preparation);
+            Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[1]));
+            int map = run.CurrentMapNumber;
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(map));
+            var next = RoguelikeRunApi.BeginBattle(map, 4, true, false);
+            Assert.IsTrue(run.TryGetAttachmentBonusesAtSlot(2, out var clear));
+            Assert.IsFalse(clear.ReducesKnockback);
+            Assert.AreEqual(0, clear.ExtraJumps);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(next, true, new bool[4]));
+            Assert.IsTrue(RoguelikeRunApi.CanForgeDice);
+            Assert.IsTrue(RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.LoadedDiceBranch));
+            Assert.IsTrue(run.TryPlayDie(run.Weapons[1].InstanceId, 0, DieKind.D4, out _));
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[0]));
+            Assert.IsNull(RoguelikeRunApi.TradeBag);
+            Assert.IsFalse(RoguelikeRunApi.TryPrepare(run.Weapons[1], owner, item));
+        }
+
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(5)]

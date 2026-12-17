@@ -450,7 +450,15 @@ namespace CheckersBrawl.UI
                 statusText.text = "整备后原路线保留";
             _mode.text = listTitleText.text;
             _name.text = heading == "已选" && parts.Length > 1 ? parts[1] : heading;
-            if (key == "OpeningBoots")
+            if (key == "TradeArmor" || key == "TradeBoots")
+            {
+                _name.text = key == "TradeArmor" ? "临战护甲" : "临战双跳";
+                _tip.text = (key == "TradeArmor" ? "生命 +40，击退减半。" : "每回合可跳两次。") +
+                    "点棋子换人。\n入战扣骰，战后失效，不占挂件位。";
+            }
+            else if (key == "CancelTrade")
+                _tip.text = "本战装备跟着棋子换席。开战前可撤回。";
+            else if (key == "OpeningBoots")
                 _tip.text = "首胜解锁。排首棋子每回合能跳两次。\n换位时靴子跟着棋子走。";
             else if (key == "OpeningDice")
                 _tip.text = "首次消耗复活额度解锁。全队共享七颗。\n跨战保留，用完消失。";

@@ -60,16 +60,25 @@ namespace CheckersBrawl.Roguelike
             _ => false
         };
 
-        public static bool CanChangeOpening => HasPlayerRun && CanEnterBattle && !BattleRequested
-            && _activePieceIds == null && !_run.OpeningLocked && _run.CurrentStageIndex == 0 && LastBattle == null;
+        public static bool CanChangeOpening => Preparing && !_run.OpeningLocked && _run.CurrentStageIndex == 0 && LastBattle == null;
 
         public static bool TryChangeOpening(RunOpening opening) =>
             CanChangeOpening && OpeningAvailable(opening) && _run.ChangeOpening(opening);
 
+        static bool Preparing => HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null;
+
+        public static WeaponInstanceState TradeBag => Preparing && _run.Preparation == null
+            ? _run.PreparationBag() : null;
+
+        public static bool TryPrepare(WeaponInstanceState bag, int pieceId, AttachmentId item) =>
+            Preparing && _run.Reserve(bag, pieceId, item);
+
+        public static bool TryCancelPreparation(BattlePreparation order) =>
+            Preparing && ReferenceEquals(_run.Preparation, order) && _run.CancelPreparation();
+
         public static bool TrySwapFormation(int from, int to)
         {
-            return HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null
-                && _run.TrySwapPieces(from, to);
+            return Preparing && _run.TrySwapPieces(from, to);
         }
 
         public static bool BattleRequested => _requestedPieces != null;
@@ -107,6 +116,7 @@ namespace CheckersBrawl.Roguelike
                         return null;
             }
 
+            if (!_run.PayForBattle()) return null;
             LastBattle = null;
             _run.OpeningLocked = true;
             _activePieceIds = pieces;
