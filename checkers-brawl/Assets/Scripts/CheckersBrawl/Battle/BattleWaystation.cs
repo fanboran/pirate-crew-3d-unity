@@ -81,6 +81,25 @@ namespace CheckersBrawl.Battle
         internal Vector3 Focus => _camp + Vector3.up * 1.35f
             + Vector3.MoveTowards(Vector3.zero, _feet[Selected] - _camp, 1.5f) * .35f;
 
+        /// <summary>二维相机平面上的拟合。保持可行的原构图，不用把场地标记钉上屏幕边缘。</summary>
+        public static Vector2 FitView(Vector2 first, Vector2 second, Vector2 baseSpan, out float minimumScale)
+        {
+            var low = Vector2.Min(first, second) - new Vector2(GateRadius + .4f, 1.55f);
+            var high = Vector2.Max(first, second) + new Vector2(GateRadius + .4f, 2.15f);
+            float width = Mathf.Max(.01f, baseSpan.x);
+            float height = Mathf.Max(.01f, baseSpan.y);
+            minimumScale = Mathf.Max(1f, Mathf.Max((high.x - low.x) / width, (high.y - low.y) / height));
+            var half = new Vector2(width, height) * (minimumScale * .5f);
+            float Nearest(float min, float max, float extent)
+            {
+                // 恰好适配时两个边界可能只差浮点舍入。
+                float left = max - extent;
+                float right = min + extent;
+                return left > right ? (left + right) * .5f : Mathf.Clamp(0f, left, right);
+            }
+            return new Vector2(Nearest(low.x, high.x, half.x), Nearest(low.y, high.y, half.y));
+        }
+
         bool FindClearing(Vector3 right)
         {
             // 先找视野中央的两侧落脚点；中央是空洞时，按同心圈找可达实面。

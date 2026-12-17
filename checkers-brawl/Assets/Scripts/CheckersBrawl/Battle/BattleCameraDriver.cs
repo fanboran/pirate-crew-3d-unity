@@ -552,15 +552,23 @@ namespace CheckersBrawl.Battle
 
             // 朝向 = 看向焦点（环绕重瞄 = 画面绕焦点转动）。
             Quaternion rotation = CameraFraming.ComputeRotationLooking(
-                (_cleanPosition - basePosition).normalized, roll);
+                (_cleanPosition - basePosition).normalized, Station != null ? 0f : roll);
 
+            float stationMinimum = 1f;
+            if (Station != null)
+            {
+                // 原生艺术画布改变时标尺必须随之改；640×480 不能沿用实拍 720p 的 1×。
+                var offset = FitWaystationView(rotation, out stationMinimum);
+                basePosition += offset;
+                shake2D = Vector2.zero;
+            }
             Vector3 position = basePosition + CameraFraming.PlaneOffsetToWorld(shake2D, rotation);
 
             if (!Mathf.Approximately(_orthoSize, _targetOrthoSize))
                 _orthoSize = Mathf.Lerp(_orthoSize, _targetOrthoSize,
                     CameraFeelRules.ApproachAlpha(orthoSmoothingPerSecond, Time.deltaTime));
 
-            float targetOverview = Station != null ? 1f : _captureOrthoLocked
+            float targetOverview = Station != null ? stationMinimum : _captureOrthoLocked
                 ? _captureOrthoScale
                 : _overviewMode ? ComputeOverviewScale()
                 : _ownership.IsManual ? _manualOrtho : _openingOrtho;
@@ -571,6 +579,7 @@ namespace CheckersBrawl.Battle
                 if (Mathf.Abs(_overviewMultiplier - targetOverview) < 0.005f)
                     _overviewMultiplier = targetOverview;
             }
+            if (Station != null) _overviewMultiplier = Mathf.Max(stationMinimum, _overviewMultiplier);
             if (pixelRig != null)
                 pixelRig.SetOrthoScaleMultiplier(_overviewMultiplier);
 
@@ -581,6 +590,27 @@ namespace CheckersBrawl.Battle
             var frame = ComposeFrame(position, rotation, orthoSize);
             LastFrame = frame;
             ApplyFrame(frame);
+        }
+
+        Vector3 FitWaystationView(Quaternion rotation, out float minimumScale)
+        {
+            Vector3 right = rotation * Vector3.right;
+            Vector3 up = rotation * Vector3.up;
+            Vector2 InView(Vector3 point)
+            {
+                Vector3 d = point - _cleanPosition;
+                return new Vector2(Vector3.Dot(d, right), Vector3.Dot(d, up));
+            }
+            // 包含脚下真落区、棋身、头顶余量及底部案板：镜头换焦时也不让真落台滑出画。
+            Vector2 a = InView(Station.Door(0));
+            Vector2 b = InView(Station.Door(1));
+            float unzoomed = pixelRig != null && pixelRig.VisibleMeters > 0f
+                ? pixelRig.VisibleMeters : PixelScaleContract.ReferenceVisibleMeters;
+            float zoom = Mathf.Max(1f, PixelartZoom.Current);
+            float aspect = mainCamera != null ? mainCamera.aspect : 16f / 9f;
+            var baseSpan = new Vector2(unzoomed * aspect, unzoomed) / zoom;
+            Vector2 correction = BattleWaystation.FitView(a, b, baseSpan, out minimumScale);
+            return right * correction.x + up * correction.y;
         }
 
         /// <summary>

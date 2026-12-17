@@ -119,8 +119,19 @@ namespace CheckersBrawl.Tests
 
         static void AssertStationMark(int gate, bool standing)
         {
+            var world = BattleApi.Waystation.Door(gate);
+            var camera = Camera.main;
+            Vector3 target = camera.WorldToViewportPoint(world);
+            var crop = PixelScaleContract.ViewToZoomed((Vector2)target, Vector2.one * .5f, Mathf.Max(1, PixelartZoom.Current));
             var mark = FindRow("Landing" + gate);
-            Assert.NotNull(mark, "应有实际门区像素标记 " + gate);
+            string view = $"门{gate} {world} → 裁剪视口{crop} z={target.z:F2} 画幅{camera.pixelRect} 半高{camera.orthographicSize:F2}";
+            Assert.NotNull(mark, "应有实际门区像素标记 " + view);
+            Assert.IsTrue(target.z > 0f && crop.x > 0f && crop.x < 1f && crop.y > 0f && crop.y < 1f, view);
+            var canvas = (RectTransform)FindRow("Waystation").transform;
+            var rect = (RectTransform)mark.transform;
+            var actual = (Vector2)canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+            var expected = canvas.rect.min + Vector2.Scale(canvas.rect.size, crop);
+            Assert.Less(Vector2.Distance(expected, actual), 6f, "标记未跟真实投影 " + view);
             var images = mark.GetComponentsInChildren<Image>().Where(i => i.enabled && i.color.a > .98f).ToArray();
             Color32 tint = standing ? new Color32(255, 215, 100, 255) : new Color32(96, 223, 247, 255);
             Assert.AreEqual(standing ? 4 : 8, images.Count(i => ((Color32)i.color).Equals(tint)), "门区颜色/边缘数量");

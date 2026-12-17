@@ -403,7 +403,8 @@ namespace CheckersBrawl.UI
                     float top = Mathf.Clamp(point.y - size.y - (Compact ? 16 : 32), 28,
                         Mathf.Max(28, _size.y - size.y - 48));
                     UiKit.PlaceTopLeft(rect, left, top, size);
-                    bool visible = point.x > 0 && point.x < _size.x && point.y > 0 && point.y < _size.y;
+                    bool visible = _view.WorldToViewportPoint(_station.Door(i)).z > 0f &&
+                        point.x > 0 && point.x < _size.x && point.y > 0 && point.y < _size.y;
                     var pin = _pins[i];
                     var mark = _marks[i];
                     pin.gameObject.SetActive(visible);

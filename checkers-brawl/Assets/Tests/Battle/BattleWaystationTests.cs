@@ -64,6 +64,27 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void NarrowNativeCamera_KeepsBothAnchorsInViewBeforeFinishingTheMove()
+        {
+            // 640×480 原生 2×：240 艺术像素对应 6.67m，原来的 1× 足以吞掉一边。
+            var first = new Vector2(-21, -4);
+            var second = new Vector2(-12, -3.5f);
+            var baseSpan = new Vector2(8.89f, 6.67f);
+            var correction = BattleWaystation.FitView(first, second, baseSpan, out float scale);
+            var half = baseSpan * (.5f * scale);
+            Assert.Greater(scale, 1.2f);
+            Assert.Less(correction.x, -10f, "校正还没到驿站的战斗焦点");
+            foreach (var p in new[] { first, second })
+            {
+                Assert.Less(Mathf.Abs(p.x - correction.x) + BattleWaystation.GateRadius, half.x);
+                Assert.Less(Mathf.Abs(p.y - correction.y) + BattleWaystation.GateRadius, half.y);
+            }
+            Assert.AreEqual(Vector2.zero, BattleWaystation.FitView(new Vector2(-4.5f, -1), new Vector2(4.5f, -1),
+                new Vector2(18, 10), out scale));
+            Assert.AreEqual(1f, scale, "不用放大正常宽画幅");
+        }
+
+        [Test]
         public void NoSupport_LeavesSettlementAlone()
         {
             Assert.IsFalse(BattleWaystation.TryPlan(Ground(true), Half, 4, Vector3.right, out var station));
