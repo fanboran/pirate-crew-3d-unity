@@ -190,16 +190,58 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(Vector3.Distance(chosen, expected), Is.LessThan(.002f));
         }
 
+        // Opening seats and interior points from the L7/L6 board outlines. The fixture
+        // isolates the final flat deck and records the launch after manual parameter conversion.
+        [TestCase(24.858f, 2.5f, 12.413f, 53.893f, 1f, 24.144f)]
+        [TestCase(34.9f, 7.5f, 42.7f, 65.9105f, 6f, 47.0582f)]
+        public void CoveredDeckAtRangeLimitUsesTheActualReleasedFootprint(
+            float x, float y, float z, float tx, float ty, float tz)
+        {
+            var origin = StandardThrowRules.ThrowOrigin(new Vector3(x, y, z));
+            var point = new Vector3(tx, ty, tz);
+            var half = Vector3.one * .5f;
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FloorWitness((_, h) => new BallisticHit(h.Kind, h.TimeFraction,
+                h.Point, h.SurfacePoint + Vector3.forward * .42f, h.Normal, terrainColliderId: 17),
+                _ => 17, height: ty), -.4f, 80f, 80f);
+            Vector3 aim = PointAimRules.SelectThrow(world, origin, new PointAimSurface(point, Vector3.up),
+                half, 0, Max, G, _arc, out var target, out bool clamped);
+            Assert.IsTrue(StandardThrowRules.TryReadWeaponParams(aim, out var selected));
+            Vector3 release = StandardThrowRules.LaunchVelocity(selected);
+            Assert.That(release.magnitude, Is.LessThanOrEqualTo(Max + .0001f));
+            Assert.IsTrue(ThrowTrajectory.Simulate(world, origin, release, half, G, true, 0f, 0f, 0, 0,
+                _arc, out _, out var hit, out _));
+            Vector3 bottom = hit.Point - Vector3.up * half.y;
+            Assert.That(Vector3.Distance(bottom, point), Is.InRange(.15f, .25f));
+            Assert.IsFalse(clamped, "出手参数回算后实际已压在选中平面内，不应再标超程。");
+            Assert.AreEqual(point, target);
+
+            var further = point + Vector3.right;
+            PointAimRules.SelectThrow(world, origin, new PointAimSurface(further, Vector3.up),
+                half, 0, Max, G, _arc, out _, out bool beyond);
+            Assert.IsTrue(beyond);
+
+            // An unsupported gap between the centre and pointer invalidates that proof.
+            float gap = (bottom.x + point.x) * .5f;
+            world.Configure(new FloorWitness((_, h) => new BallisticHit(h.Kind, h.TimeFraction,
+                h.Point, h.SurfacePoint, h.Normal, terrainColliderId: 17),
+                at => Mathf.Abs(at.x - gap) < .025f ? 0 : 17, height: ty), -.4f, 80f, 80f);
+            PointAimRules.SelectThrow(world, origin, new PointAimSurface(point, Vector3.up),
+                half, 0, Max, G, _arc, out _, out bool unsupported);
+            Assert.IsTrue(unsupported);
+        }
+
         sealed class FloorWitness : ITerrainCollision
         {
-            readonly FlatPlaneTerrain _floor = new(5f);
+            readonly FlatPlaneTerrain _floor;
             readonly System.Func<bool, BallisticHit, BallisticHit> _reportContact;
             readonly System.Func<Vector3, int> _terrainUnder;
             readonly float _alternativeStep;
 
             public FloorWitness(System.Func<bool, BallisticHit, BallisticHit> reportContact,
-                System.Func<Vector3, int> terrainUnder = null, float alternativeStep = .257f)
+                System.Func<Vector3, int> terrainUnder = null, float alternativeStep = .257f, float height = 5f)
             {
+                _floor = new FlatPlaneTerrain(height);
                 _reportContact = reportContact;
                 _terrainUnder = terrainUnder;
                 _alternativeStep = alternativeStep;

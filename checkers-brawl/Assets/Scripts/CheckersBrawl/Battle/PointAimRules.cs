@@ -156,16 +156,28 @@ namespace CheckersBrawl.Battle
             bool allowFloorProof = !clamped && !surface.Water;
             float leastError = ThrowError(world, origin, best, surfacePoint, half, crew, gravity, n, samples,
                 allowFloorProof, out BallisticHit bestHit);
-            if (leastError <= ClearTargetError) return best;
 
             // Search the same target with the remaining flight times. Deliberate fast/low
             // paths can thread a ceiling; longer paths can clear a near cliff without moving the aim.
-            for (int i = 1; i <= 8; i++)
+            for (int i = 1; leastError > ClearTargetError && i <= 8; i++)
             {
                 int higher = Mathf.Min(last, primary + i * AlternativeTicks);
                 int lower = Mathf.Max(first, primary - i * AlternativeTicks);
                 if (TryAlternative(higher) || TryAlternative(lower) || (higher == last && lower == first))
                     break;
+            }
+            // A centre just short of the pointer can still land directly on it. Only clear
+            // the warning on a proved first contact after the exact player parameter round trip.
+            // The legal speed, angle, and landing centre are unchanged.
+            if (clamped && !surface.Water && FlatUp(n)
+                && Vector3.Distance(surfacePoint, surface.Point) <= ClearTargetError
+                && StandardThrowRules.TryReadWeaponParams(best, out var selected)
+                && ThrowTrajectory.Simulate(world, origin, StandardThrowRules.LaunchVelocity(selected),
+                    half, gravity, true, 0f, 0f, 0, crew, samples, out _, out var contact, out _)
+                && CoversDeckPoint(world.TerrainCollision, contact, half, surface.Point))
+            {
+                target = surface.Point;
+                clamped = false;
             }
             return best;
 
@@ -263,6 +275,17 @@ namespace CheckersBrawl.Battle
 
         static bool FlatUp(Vector3 normal) => (normal - Vector3.up).sqrMagnitude <= 1e-6f;
 
+        static bool CoversDeckPoint(Terrain.ITerrainCollision terrain, BallisticHit hit, Vector3 half, Vector3 target)
+        {
+            if (hit.Kind != BallisticHitKind.Floor || hit.TerrainColliderId == 0 || !FlatUp(hit.Normal))
+                return false;
+            Vector3 bottom = hit.Point - Vector3.up * half.y;
+            Vector3 delta = target - bottom;
+            return Mathf.Abs(delta.y) <= FirstContactTieDistance && delta.sqrMagnitude <= ClearTargetError * ClearTargetError
+                && Mathf.Abs(delta.x) <= half.x && Mathf.Abs(delta.z) <= half.z
+                && ProvesFlatFooting(terrain, target, bottom, half, hit);
+        }
+
         static bool ProvesFlatFooting(Terrain.ITerrainCollision terrain, Vector3 target, Vector3 bottom,
             Vector3 half, BallisticHit hit)
         {
@@ -282,8 +305,10 @@ namespace CheckersBrawl.Battle
                 return id == support || id == hit.TerrainColliderId;
             }
 
+            bool checkTarget = (bottom - target).sqrMagnitude > FirstContactTieDistance * FirstContactTieDistance;
             for (int i = 1; i <= 3; i++)
-                if (!IsDeck(Vector3.Lerp(bottom, witness, i * .25f))) return false;
+                if (!IsDeck(Vector3.Lerp(bottom, witness, i * .25f))
+                    || (checkTarget && !IsDeck(Vector3.Lerp(bottom, target, i * .25f)))) return false;
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
                     if (!IsDeck(bottom + new Vector3(x * half.x, 0f, z * half.z))) return false;
