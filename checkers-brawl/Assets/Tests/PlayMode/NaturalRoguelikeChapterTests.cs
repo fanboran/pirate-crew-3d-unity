@@ -314,6 +314,8 @@ namespace CheckersBrawl.Tests
             bool seekByTab = shotFirst && RunChoices &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1";
             bool tryEnemyBar = bootsFocus || seekByTab;
+            bool refindByBar = seekByTab &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REFIND_BAR") == "1";
             int nextBlueSlot = 0;
             bool readContour = tryEnemyBar && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
             var tactical = _tacticalPolicy
@@ -491,6 +493,7 @@ namespace CheckersBrawl.Tests
                         continue;
                     }
 
+                    CrewBase remembered = refindByBar ? tactical?.RememberRivalAt(cmd) : null;
                     Assert.IsTrue(input.SelectedCharacter == cmd.Crew || input.SelectUnit(cmd.Crew), "玩家输入选棋被拒绝");
                     if (_fullRun && !checkedLoadout)
                     {
@@ -563,8 +566,36 @@ namespace CheckersBrawl.Tests
                             if (reason != null && (reason.StartsWith("HUD=", StringComparison.Ordinal) ||
                                 reason.StartsWith("屏外", StringComparison.Ordinal)) && tactical.TakeCameraRecovery())
                             {
-                                yield return ReframeVisiblePoint(cameraMouse, tactical, cmd, blockedPoint, trace);
-                                recovered = Pick(cmd, out cursor, out visible);
+                                // Same recovery budget. When a formerly visible rival was pushed off
+                                // screen by the operation camera, first use the normal HUD button.
+                                // The click never substitutes for testing the real surface again.
+                                bool inspect = remembered != null && remembered.Alive &&
+                                    reason.StartsWith("屏外", StringComparison.Ordinal);
+                                if (inspect)
+                                {
+                                    var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                                    int commands = trace.PlayerCommands;
+                                    var rival = hud == null ? null :
+                                        FocusUnseenEnemy(hud, battle, tactical, 0, remembered);
+                                    if (rival != null)
+                                    {
+                                        yield return new WaitForSecondsRealtime(.35f);
+                                        Assert.AreSame(cmd.Crew, input.SelectedCharacter, "瞄准中点敌格不能切换操作者");
+                                        Assert.IsTrue(input.IsOperationActive, "观察不能替玩家出手或撤单");
+                                        Assert.AreEqual(commands, trace.PlayerCommands, "观察不能消耗动作");
+                                        recovered = Pick(cmd, out cursor, out visible);
+                                        string observed = recovered ? "已重获真实指针" : reason;
+                                        string note = $"[AimTab] map={trace.Map} red={cmd.Crew.CrewId} " +
+                                            $"blue={rival.CrewId} point={cmd.Point:F6} {observed}";
+                                        trace.Log(note);
+                                        Debug.Log(note);
+                                    }
+                                }
+                                if (!recovered)
+                                {
+                                    yield return ReframeVisiblePoint(cameraMouse, tactical, cmd, blockedPoint, trace);
+                                    recovered = Pick(cmd, out cursor, out visible);
+                                }
                             }
                             if (!recovered)
                             {

@@ -683,6 +683,27 @@ namespace CheckersBrawl.Tests
                 return $"可行动红棋={results.Count} [" + string.Join(" | ", results) + "]";
             }
 
+            // Record only a pawn actually readable from the chosen actor's browsing view.
+            // Ground targets can be deliberately offset from a body, but do not infer an
+            // enemy from an empty patch or a different floor behind the same screen pixel.
+            public CrewBase RememberRivalAt(Command command)
+            {
+                if (command.Jump || command.Doll != null || FieldWeaponRules.Handles(command.Weapon) ||
+                    command.Crew.CoinThrowsRemaining != 0) return null;
+                CrewBase remembered = null;
+                float nearest = 3.16f * 3.16f; // includes the last intentional lateral offset (3.10 m)
+                foreach (CrewBase enemy in _foes)
+                {
+                    if (!enemy.Alive || !TryReadEnemy(command.Crew, enemy, out var observed)) continue;
+                    Vector3 d = observed - command.Point;
+                    float planarSq = Flat(d).sqrMagnitude;
+                    if (Mathf.Abs(d.y) > 2.1f || planarSq > nearest) continue;
+                    nearest = planarSq;
+                    remembered = enemy;
+                }
+                return remembered;
+            }
+
             public bool SeenFromCurrentView(CrewBase enemy) =>
                 _allies.Any(actor => actor.IsGrounded && (actor.CurrentAction.CanShoot || actor.CurrentAction.CanThrow)
                     && VisibleEnemy(actor, enemy));
