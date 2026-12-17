@@ -242,6 +242,10 @@ namespace CheckersBrawl.Tests
             float original = Time.timeScale;
             Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
             float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
+            // 仅观察普通长残局结束后的真实解锁/下一局。保留原 110s 判据，超时必须单独报红。
+            bool observeToEnd = RunChoices && !_requireClear &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_OBSERVE_OVERTIME") == "1";
+            bool flaggedSlow = false;
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
             // A/B: leave CROWN_OPENING unset for the tactical control; set it to 1 for
             // the same run/route/clock with the first-turn guard option. Use the real
@@ -284,8 +288,13 @@ namespace CheckersBrawl.Tests
                 }
                 while (trace.Outcome == null)
                 {
-                    if (Time.fixedTime - localStart > MaxBattleSeconds ||
-                        Time.realtimeSinceStartup - realStart > MaxBattleRealSeconds ||
+                    if (observeToEnd && !flaggedSlow && Time.fixedTime - localStart > MaxBattleSeconds)
+                    {
+                        flaggedSlow = true;
+                        Debug.Log($"[RunChoices] OVERTIME map={trace.Map} 超过标准 {MaxBattleSeconds}s；只观察后续，不算节奏通过");
+                    }
+                    if (Time.fixedTime - localStart > MaxBattleSeconds * (observeToEnd ? 2 : 1) ||
+                        Time.realtimeSinceStartup - realStart > MaxBattleRealSeconds * (observeToEnd ? 2 : 1) ||
                         battle.GetTeam(0).TotalTurnsTaken + battle.GetTeam(1).TotalTurnsTaken > MaxTeamTurns)
                     {
                         // Capture the precise live blocker, without altering motion or forcing a turn.

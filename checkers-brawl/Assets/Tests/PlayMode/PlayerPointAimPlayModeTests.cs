@@ -228,10 +228,27 @@ namespace CheckersBrawl.Tests
             var low = new Vector3(28.7f, 4f, 38f);
             var high = new Vector3(19.8f, 7f, 38f);
             Assert.IsTrue(terrain.SampleTopY(low.x, low.z, 12f, out var brush));
-            Assert.IsTrue(terrain.SampleTopY(high.x, high.z, 12f, out var library));
             Assert.That(brush, Is.EqualTo(low.y).Within(.12f));
-            Assert.That(library, Is.EqualTo(high.y).Within(.12f));
-            high.y = library;
+            // 轮廓给出的是平台，不是其上陈设。R141 原剖面点正盖着 y=7.410 的凸起。
+            // 只在原高岸相邻区域找落脚面，不按跳弧、是否能跳或者测试结果反选坐标。
+            bool OnLanding(float x, float z) => terrain.SampleTopY(x, z, 12f, out var y) && Mathf.Abs(y - 7f) < .02f;
+            bool found = false;
+            for (int radius = 0; radius <= 8 && !found; radius++)
+                for (int i = 0; i < 16; i++)
+                {
+                    var sample = high + Quaternion.Euler(0, 22.5f * i, 0) * Vector3.right * (.22f * radius);
+                    if (Vector3.Distance(sample, low) < 8f || !OnLanding(sample.x, sample.z)) continue;
+                    bool stable = true;
+                    for (int corner = 0; corner < 4; corner++)
+                        stable &= OnLanding(sample.x + (corner % 2 == 0 ? -.33f : .33f),
+                            sample.z + (corner < 2 ? -.33f : .33f));
+                    if (!stable) continue;
+                    high = sample;
+                    found = true;
+                    break;
+                }
+            Assert.IsTrue(found, "书院邻域没有完整足底支撑的 +3m 平台");
+            Debug.Log($"[InkReturn] authored high shelf={InkV(high)}");
 
             // 只布置脱离高台后的空中起点。落下、弹起、站稳均由原生棋子完成；
             // 不改阵营、行动点、速度、碰撞层或上台目标，不用世界坐标直塞预览。
