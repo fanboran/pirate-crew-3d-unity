@@ -267,7 +267,7 @@ namespace CheckersBrawl.Tests
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1";
             bool tryEnemyBar = bootsFocus || seekByTab;
             int nextBlueSlot = 0;
-            bool readContour = bootsFocus && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
+            bool readContour = tryEnemyBar && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
             var tactical = _tacticalPolicy
                 ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots, readContour)
                 : null;
