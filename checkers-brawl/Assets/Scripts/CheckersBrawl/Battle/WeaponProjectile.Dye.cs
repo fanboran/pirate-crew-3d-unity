@@ -10,8 +10,7 @@ namespace CheckersBrawl.Battle
 
         void InitializeDyeBottle()
         {
-            Vector3 flat = new Vector3(_velocity.x, 0f, _velocity.z);
-            _dyeSplitAxis = flat.sqrMagnitude > .01f ? Vector3.Cross(Vector3.up, flat).normalized : Vector3.right;
+            _dyeSplitAxis = BoardFieldRules.DyeSplitAxis(_velocity);
             _boardItemView = BoardFieldItemView.Attach(transform, "DyeFlask", _halfExtents);
         }
 
@@ -19,30 +18,23 @@ namespace CheckersBrawl.Battle
         {
             if (++_fieldFlightTicks > 250) { VanishFromMiss(BallisticHitKind.None, _position); return true; }
             if (!hitNow) return true;
-            Vanish();
-
-            CrewBase direct = null;
-            if (hit.Kind == BallisticHitKind.Obstacle && hit.ObstacleId >= 0 && _battle != null)
-                foreach (var pawn in _battle.AllCrews)
-                    if (pawn != null && pawn.Alive && pawn.CrewId == hit.ObstacleId) { direct = pawn; break; }
+            bool supported = BoardFieldRules.TryDyeContact(_battle, hit, out var direct, out var surface);
+            int struck = direct != null ? direct.CrewId : -1;
+            Vector3? paintPoint = null;
+            if (supported && BoardDyeTrail.TrySpawn(_battle, surface, _dyeSplitAxis, struck, out var floor))
+                paintPoint = floor;
 
             int damage = 0;
-            Vector3? paintPoint = null;
             if (direct != null)
             {
-                // Start on the directly-hit pawn's actual shelf, not on the elevated projectile contact.
-                Vector3 feet = direct.PhysicsCenter - Vector3.up * direct.WorldHalfExtents.y;
-                if (BoardDyeTrail.TrySpawn(_battle, feet, _dyeSplitAxis, direct.CrewId, out var floor))
-                    paintPoint = floor;
                 int before = direct.Health;
                 direct.SubtractHealth(BoardFieldRules.DyeContactDamage);
                 damage = before - direct.Health;
+                CountDirectContact(struck, damage, false);
             }
-            else if (hit.Kind == BallisticHitKind.Floor &&
-                BoardDyeTrail.TrySpawn(_battle, hit.SurfacePoint, _dyeSplitAxis, -1, out var floor))
-                paintPoint = floor;
-
-            PublishDyeImpact(hit.Kind, hit.SurfacePoint, direct != null ? direct.CrewId : -1, damage, paintPoint);
+            // 必须先确认真实落色和直伤，再结束本次 token；持续染料日后的伤害不追记到瓶上。
+            Vanish(paintPoint.HasValue ? ThrowEndKind.Paint : ThrowEndKind.NoPaint);
+            PublishDyeImpact(hit.Kind, hit.SurfacePoint, struck, damage, paintPoint);
             return true;
         }
 

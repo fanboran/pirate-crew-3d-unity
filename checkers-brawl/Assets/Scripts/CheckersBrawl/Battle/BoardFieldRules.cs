@@ -12,6 +12,36 @@ namespace CheckersBrawl.Battle
         public const int DyeStepsPerArm = 24;
         const float DyeFloorStep = .22f;
 
+        public static Vector3 DyeSplitAxis(Vector3 launch)
+        {
+            Vector3 flat = new Vector3(launch.x, 0f, launch.z);
+            return flat.sqrMagnitude < .01f ? Vector3.right : Vector3.Cross(Vector3.up, flat).normalized;
+        }
+
+        // 预览和结算都由真实首触决定；打中角色时从其脚下开始，而非空中的盒碰撞点。
+        internal static bool TryDyeContact(BattleController battle, in BallisticHit hit,
+            out CrewBase direct, out Vector3 floor)
+        {
+            direct = null;
+            floor = default;
+            if (battle == null) return false;
+            Vector3 point = hit.SurfacePoint;
+            if (hit.Kind == BallisticHitKind.Obstacle && hit.ObstacleId >= 0)
+            {
+                var pawns = battle.AllCrews;
+                for (int i = 0; i < pawns.Count; i++)
+                {
+                    var pawn = pawns[i];
+                    if (pawn == null || !pawn.Alive || pawn.CrewId != hit.ObstacleId) continue;
+                    direct = pawn;
+                    point = pawn.PhysicsCenter - Vector3.up * pawn.WorldHalfExtents.y;
+                    break;
+                }
+            }
+            return (direct != null || hit.Kind == BallisticHitKind.Floor)
+                && TryFloorNear(battle.PhysicsWorld, point, .24f, out floor);
+        }
+
         public static bool SameShelfNearby(Vector3 feet, Vector3 at, float radius)
         {
             Vector3 d = feet - at;

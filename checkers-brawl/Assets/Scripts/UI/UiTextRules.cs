@@ -72,7 +72,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.ParachuteBomb:
                     return "下降张伞。在伞侧按住左键将它吹向另一边，松开停吹，轻点收伞。";
                 case WeaponId.RumBottle:
-                    return "直击扣血，碰到干地铺两道色线。每回合只伤一次，跳过可躲。";
+                    return "直击或踩线扣7血。落地横铺两道色线，敌我每回合各最多受一次伤，跳过可躲。";
                 case WeaponId.PiecesOfEight:
                     return "瞄准一次，按同一方向自动连发最多八枚。碰地炸开，落水消失。";
                 case WeaponId.GunpowderBarrel:

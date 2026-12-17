@@ -204,7 +204,11 @@ namespace CheckersBrawl.Tests
             if (obstacleId != int.MinValue) Assert.AreEqual(obstacleId, impact.ObstacleId);
             if (floor is Vector3 dry)
                 Assert.That(Vector3.Distance(impact.SurfacePoint, dry), Is.LessThan(.30f));
+            var trajectory = Object.FindObjectOfType<TrajectoryPreview>();
+            Assert.NotNull(trajectory);
+            Assert.Greater(trajectory.DyePreviewSamples, 2, "实图首触有干地时，确认前应已画出横向染色路径");
             BattleApi.ConfirmOperation();
+            Assert.Zero(trajectory.DyePreviewSamples, "确认后不能把预测和实物双画");
             Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.RumBottle));
             Assert.IsTrue(_battle.AllProjectiles.Any(p => p != null && p.WeaponId == WeaponId.RumBottle));
             _input.ReviewPointAimWorldTarget = null;

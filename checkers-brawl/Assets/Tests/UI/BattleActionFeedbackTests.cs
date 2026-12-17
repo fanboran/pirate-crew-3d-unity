@@ -201,6 +201,22 @@ namespace CheckersBrawl.UI.Tests
 
 
         [Test]
+        public void DyeShowsTheDifferenceBetweenAnImpactAndAnUntriggeredStain()
+        {
+            var feedback = Battle();
+            var id = WeaponId.RumBottle;
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, id));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, id, ThrowEndKind.Paint));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("踩中 -7 HP").And.Not.Contain("直击"));
+            feedback.BeginThrow(new ThrowFeedbackPayload(2, 0, 0, id));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(2, 0, 0, id, ThrowEndKind.Paint, 4));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("直击 -4 HP").And.Contain("已铺色线"));
+            feedback.BeginThrow(new ThrowFeedbackPayload(3, 0, 0, id));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(3, 0, 0, id, ThrowEndKind.NoPaint));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("未能铺色").And.Not.Contain("HP"));
+        }
+
+        [Test]
         public void OneConfirmationDrivesTheWholeVolleyAndOnlyUniqueRealReceiptsCount()
         {
             var feedback = Battle();

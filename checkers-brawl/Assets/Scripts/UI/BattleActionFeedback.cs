@@ -197,7 +197,8 @@ namespace CheckersBrawl.UI
         static bool HasConfirmedResult(ThrowFeedbackPayload result) =>
             result.Damage > 0 || result.PushOnlyCount > 0
             || result.End == ThrowEndKind.Burst || result.End == ThrowEndKind.Water ||
-               result.End == ThrowEndKind.Fall || result.End == ThrowEndKind.Outside;
+               result.End == ThrowEndKind.Fall || result.End == ThrowEndKind.Outside
+            || result.End == ThrowEndKind.Paint || result.End == ThrowEndKind.NoPaint;
 
         string Heading(ThrowFeedbackPayload action)
         {
@@ -206,6 +207,13 @@ namespace CheckersBrawl.UI
 
         string EffectText(ThrowFeedbackPayload result)
         {
+            if (result.Weapon == WeaponId.RumBottle &&
+                (result.End == ThrowEndKind.Paint || result.End == ThrowEndKind.NoPaint))
+            {
+                string direct = result.Damage > 0 ? $"直击 -{result.Damage} HP · " : "";
+                if (result.End == ThrowEndKind.NoPaint) return direct + "未能铺色";
+                return direct.Length > 0 ? direct + "已铺色线" : $"色线已铺 · 踩中 -{BoardFieldRules.DyeContactDamage} HP";
+            }
             if (result.Damage > 0)
             {
                 if (_seats.TryGetValue(result.VictimId, out Seat seat))

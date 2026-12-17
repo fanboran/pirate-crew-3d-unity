@@ -134,6 +134,7 @@ namespace CheckersBrawl.Battle
             public bool BlockedByObstacle;
             public bool Jump;
             public bool Boulder;
+            public BattleController DyeBoard;
             public int ParasolLevel;
             public Vector3? DesiredTarget;
             public bool DrawOriginLeadIn;
@@ -173,7 +174,10 @@ namespace CheckersBrawl.Battle
         readonly Vector3[] _samples = new Vector3[StandardThrowRules.PreviewMaxSteps];
         int _sampleCount;
         readonly BoulderRoll.Forecast _roll = new BoulderRoll.Forecast();
-        bool _sigBoulder;
+        bool _sigBoulder, _sigDye;
+        readonly List<Vector3> _dyeViolet = new(BoardFieldRules.DyeStepsPerArm + 1);
+        readonly List<Vector3> _dyeCyan = new(BoardFieldRules.DyeStepsPerArm + 1);
+        public int DyePreviewSamples => _dyeViolet.Count + _dyeCyan.Count;
         bool _visible;
         Vector3 _lastImpact;
         internal Vector3 ImpactMarkerPoint => _lastImpact;
@@ -350,7 +354,7 @@ namespace CheckersBrawl.Battle
                 || _sigCamRot != cam.transform.rotation
                 || !Mathf.Approximately(_sigUnit, unitNow)
                 || !Mathf.Approximately(_sigBlastRadius, _lastBlastRadius)
-                || _sigBoulder != options.Boulder
+                || _sigBoulder != options.Boulder || _sigDye != (options.DyeBoard != null)
                 || _sigDrawLeadIn != _lastDrawLeadIn
                 || _sigClamped != _lastClamped
                 || _sigBlocked != _lastBlocked
@@ -361,6 +365,15 @@ namespace CheckersBrawl.Battle
             {
                 CacheCamera(cam);
                 _sigBoulder = options.Boulder;
+                _sigDye = options.DyeBoard != null;
+                _dyeViolet.Clear();
+                _dyeCyan.Clear();
+                if (_sigDye && BoardFieldRules.TryDyeContact(options.DyeBoard, hit, out _, out var foot))
+                {
+                    var axis = BoardFieldRules.DyeSplitAxis(velocity);
+                    BoardFieldRules.TraceDyeArm(options.PhysicsWorld, foot, axis, _dyeViolet);
+                    BoardFieldRules.TraceDyeArm(options.PhysicsWorld, foot, -axis, _dyeCyan);
+                }
                 _roll.Clear();
                 if (options.Boulder && hit.Kind == BallisticHitKind.Floor)
                     _roll.Predict(options.PhysicsWorld, count > 1 ? _samples[count - 2] : originWorld,
@@ -419,6 +432,8 @@ namespace CheckersBrawl.Battle
             _visible = false;
             _sampleCount = 0;
             _roll.Clear();
+            _dyeViolet.Clear();
+            _dyeCyan.Clear();
             _hasSignature = false;
             _hasImpact = false;
 
@@ -697,7 +712,29 @@ namespace CheckersBrawl.Battle
             }
 
             if (_roll.Count > 0) RasterizeRoll();
+            if (_dyeViolet.Count > 0) DrawDyeRoute(_dyeViolet, new Color32(214, 140, 255, 255));
+            if (_dyeCyan.Count > 0) DrawDyeRoute(_dyeCyan, new Color32(75, 246, 244, 255));
             BuildArcMesh();
+        }
+
+        // 与落地染料同向、同一地表截断；两色短划标出占地，不能把污迹画成普通爆圈。
+        void DrawDyeRoute(List<Vector3> samples, Color32 ink)
+        {
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var point = ToPixel(samples[i] + Vector3.up * .09f);
+                int x = Mathf.RoundToInt(point.X), y = Mathf.RoundToInt(point.Y);
+                int span = i == samples.Count - 1 ? 1 : 0;
+                for (int d = -span; d <= span; d++)
+                {
+                    AddCell(x + d, y, point.Z, ink, PriorityTick);
+                    AddCell(x, y + d, point.Z, ink, PriorityTick);
+                }
+                AddCell(x - span - 1, y, point.Z, kHalo, PriorityHalo);
+                AddCell(x + span + 1, y, point.Z, kHalo, PriorityHalo);
+                AddCell(x, y - span - 1, point.Z, kHalo, PriorityHalo);
+                AddCell(x, y + span + 1, point.Z, kHalo, PriorityHalo);
+            }
         }
 
         // 白色箭羽与飞行珠串共用像素格和深度。棋子受推后局面会变，预告收在接触前。
