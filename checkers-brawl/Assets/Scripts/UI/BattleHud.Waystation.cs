@@ -158,7 +158,8 @@ namespace CheckersBrawl.UI
                     if (door.IsWorkshop) _workshop = door;
                     else if (gates < 2) _doors[gates++] = door;
                 }
-                float switchWidth = Tiny ? 51 : 116;
+                // 160 宽时前三枚字框按 54 + 36 + 58 排，中间各留至少 2 格。
+                float switchWidth = Tiny ? 54 : 116;
                 float recallX = switchWidth + 5;
                 float recallWidth = Tiny ? 36 : 44;
                 var next = Button("StationSwitch", Tiny ? $"当前{Pawn.Id}·换" : $"当前{Pawn.Id}号 · 换棋", () =>
@@ -166,7 +167,7 @@ namespace CheckersBrawl.UI
                     if (!_station.Select((_station.Selected + 1) % _run.PieceCount)) return;
                     _replace = null;
                     Refresh();
-                });
+                }, Tiny ? UiSkin.Font.Tiny : 0);
                 next.interactable = !_flying && _run.PieceCount > 1;
                 UiKit.PlaceTopLeft((RectTransform)next.transform, 3, 2, new Vector2(switchWidth, 24));
                 var home = Button("StationRecall", "回位", () =>
@@ -200,7 +201,8 @@ namespace CheckersBrawl.UI
                 else hint = Explore(gates);
                 Arrange(_size.y - 14);
                 if (!(Tiny && Exploring && _actions.Count > 0))
-                    CompactBar("StationHint", hint, 3, _size.y - (Tiny && Exploring ? 20 : 46), _size.x - 6, 17);
+                    CompactBar("StationHint", hint, 3, _size.y - (Tiny && Exploring ? 20 : 46), _size.x - 6, 17,
+                        Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
                 Project();
             }
 
@@ -222,7 +224,7 @@ namespace CheckersBrawl.UI
                     foreach (var old in new HashSet<AttachmentId>(Pawn.Attachments))
                     {
                         if (old == replace) continue;
-                        Action("StationReplace" + old, "换下" + Short(old), () => Equip(replace, old));
+                        Action("StationReplace" + old, (Tiny ? "" : "换下") + Short(old), () => Equip(replace, old));
                     }
                     Action("StationCancel", "取消", () => { _replace = null; Refresh(); });
                     return $"给{Pawn.Id}号装{Short(replace)}   换下哪件？";
@@ -265,14 +267,22 @@ namespace CheckersBrawl.UI
                 if (twoRows)
                 {
                     CompactBar("StationLootEffects", string.Join("  ", effects.GetRange(0, perRow)),
-                        3, _size.y - 64, _size.x - 6, 17);
+                        3, _size.y - 64, _size.x - 6, 17, Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
                     effects.RemoveRange(0, perRow);
                 }
                 return string.Join("  ", effects);
             }
 
-            static string Short(AttachmentId id) => id == AttachmentId.SpringBoots ? "跳靴"
-                : id == AttachmentId.ArmorShell ? "装甲" : "急救";
+            static string Short(AttachmentId id) => id switch
+            {
+                AttachmentId.SpringBoots => "跳靴",
+                AttachmentId.ArmorShell => "装甲",
+                AttachmentId.FirstAidKit => "急救",
+                AttachmentId.SniperScope => "目镜",
+                AttachmentId.BlastFuse => "引信",
+                AttachmentId.PersonalAnchor => "重锚",
+                _ => RoguelikeCatalog.GetAttachment(id).DisplayName,
+            };
 
             void Equip(AttachmentId item, AttachmentId? replace) =>
                 Apply(RoguelikeRunApi.TryClaimAttachment(Pawn.Id, item, replace), $"{Pawn.Id}号已装{Short(item)}");
@@ -396,7 +406,8 @@ namespace CheckersBrawl.UI
                 });
                 gate.interactable = !_flying;
                 bool follows = door.Following.Left > 0;
-                float width = Tiny ? Mathf.Min(74, Mathf.Floor((_size.x - 32) / 2)) : Compact ? 107 : 137;
+                // 窄档 68 格外宽：七个全宽汉字仍有 64 格字盒，两牌及中缝各自落位。
+                float width = Tiny ? Mathf.Min(74, Mathf.Floor((_size.x - 24) / 2)) : Compact ? 107 : 137;
                 float artHeight = Tiny ? 10 : Compact ? 21 : 43;
                 float rowHeight = Tiny ? 12 : Compact ? 14 : 16;
                 float nameY = artHeight + 4;
@@ -513,10 +524,11 @@ namespace CheckersBrawl.UI
                 return panel;
             }
 
-            Button Button(string name, string text, Action click)
+            Button Button(string name, string text, Action click, int fontSize = 0)
             {
                 var button = SketchButton.Create(_page, name, Vector2.one * .5f, Vector2.one * .5f,
-                    Vector2.zero, new Vector2(80, 24), null, text, Tiny ? UiSkin.Font.Hint : UiSkin.Font.Body);
+                    Vector2.zero, new Vector2(80, 24), null, text,
+                    fontSize > 0 ? fontSize : Tiny ? UiSkin.Font.Hint : UiSkin.Font.Body);
                 TrimButtonPadding(button);
                 var owner = _page;
                 button.onClick.AddListener(() => { if (!_leaving && _page == owner) click(); });
