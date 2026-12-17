@@ -509,6 +509,64 @@ namespace CheckersBrawl.Roguelike.Tests
         }
 
         [Test]
+        public void DistinctForecastBecomesActualDoorsAcrossWorkshopsAndChapters()
+        {
+            int[] maps = { 1, 5, 6, 7, 8, 9, 11 };
+            for (int seed = 0; seed < 96; seed++)
+            {
+                var run = RoguelikeRunApi.StartNewRun(seed, maps);
+                (int Left, int Right) promised = default;
+                for (int stage = 0; stage < RoguelikeRules.TotalBattleLevels; stage++)
+                {
+                    int map = run.CurrentMapNumber;
+                    Assert.IsTrue(RoguelikeRunApi.RequestBattle(map));
+                    var binding = RoguelikeRunApi.BeginBattle(map, run.PieceCount, true, false);
+                    Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]));
+                    if (run.RunComplete)
+                    {
+                        Assert.AreEqual((0, 0), promised);
+                        Assert.AreEqual(RoguelikeRules.TotalBattleLevels - 1, stage);
+                        break;
+                    }
+                    Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+                    var a = run.RouteDoors[0];
+                    var b = run.RouteDoors[1];
+                    if (stage > 0) Assert.AreEqual(promised, (a.MapNumber, b.MapNumber));
+                    Assert.AreNotEqual(map, a.MapNumber);
+                    Assert.AreNotEqual(map, b.MapNumber);
+                    if (stage == RoguelikeRules.TotalBattleLevels - 2)
+                    {
+                        Assert.AreEqual((0, 0), a.Following);
+                        Assert.AreEqual((0, 0), b.Following);
+                    }
+                    else
+                    {
+                        Assert.AreNotEqual(a.Following, b.Following);
+                        Assert.AreNotEqual(a.Following, (b.Following.Right, b.Following.Left));
+                        foreach (var door in new[] { a, b })
+                        {
+                            Assert.Contains(door.Following.Left, maps);
+                            Assert.Contains(door.Following.Right, maps);
+                            Assert.AreNotEqual(door.MapNumber, door.Following.Left);
+                            Assert.AreNotEqual(door.MapNumber, door.Following.Right);
+                            Assert.AreNotEqual(door.Following.Left, door.Following.Right);
+                        }
+                    }
+                    if (run.RouteDoors.Count == 3)
+                    {
+                        Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(run.RouteDoors[2]));
+                        Assert.IsTrue(RoguelikeRunApi.TryWorkshopResupply());
+                        Assert.AreEqual(a.Following, run.RouteDoors[0].Following);
+                        Assert.AreEqual(b.Following, run.RouteDoors[1].Following);
+                    }
+                    var chosen = run.RouteDoors[(seed >> (stage % 6)) & 1];
+                    promised = chosen.Following;
+                    Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(chosen));
+                }
+            }
+        }
+
+        [Test]
         public void EliteLoot_OffersASetWithoutRequiringACasualtyOrGrantingTheUnlock()
         {
             var run = RoguelikeRunApi.StartNewRun(7, new[] { 1, 5, 7 });

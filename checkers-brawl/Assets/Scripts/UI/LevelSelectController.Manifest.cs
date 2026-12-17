@@ -426,7 +426,13 @@ namespace CheckersBrawl.UI
                 if (route && run != null)
                     foreach (var option in run.RouteDoors)
                         if (!option.IsWorkshop && option.MapNumber == map)
+                        {
                             _tip.text = GoalText(RunObjective.For(option.NodeType, run.RouteTargetChapter));
+                            var next = option.Following;
+                            if (next.Left > 0 && LevelAssetLibrary.TryGetLevel(next.Left, out var left)
+                                && LevelAssetLibrary.TryGetLevel(next.Right, out var right))
+                                _tip.text += $"\n胜后可选：{left.displayName} / {right.displayName}";
+                        }
                 return;
             }
             _mode.text = listTitleText.text;

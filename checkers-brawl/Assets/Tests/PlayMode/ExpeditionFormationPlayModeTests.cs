@@ -214,6 +214,15 @@ namespace CheckersBrawl.Tests
             AssertFits(NamedText("FixedArenaHint"));
             Assert.IsNull(GameObject.Find("FormationSeatPreview"));
             StringAssert.Contains("已过 1-1", NamedText("FixedArenaHint").text);
+            yield return InspectOffer(row);
+            if (GameObject.Find("Lookout") != null)
+            {
+                var forecast = NamedText("Brief");
+                AssertFits(forecast);
+                Assert.IsTrue(CheckersBrawl.Data.Levels.LevelAssetLibrary.TryGetLevel(route.Following.Left, out var left));
+                Assert.IsTrue(CheckersBrawl.Data.Levels.LevelAssetLibrary.TryGetLevel(route.Following.Right, out var right));
+                StringAssert.Contains($"胜后可选：{left.displayName} / {right.displayName}", forecast.text);
+            }
             yield return DemoCapture.Observe("46-formation-route-condition");
             Click(row);
             yield return null;

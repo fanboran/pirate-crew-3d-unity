@@ -28,6 +28,9 @@ namespace CheckersBrawl.Roguelike
         /// <summary>正式关卡号。工坊与未绑定关卡表的纯规则推演为 0。</summary>
         public int MapNumber { get; }
 
+        /// <summary>打赢这扇门后可选的两张图，依次对应左门和右门；终战、工坊及未绑定地图时均为零。</summary>
+        public (int Left, int Right) Following { get; internal set; }
+
         /// <summary>奖励类型。</summary>
         public RewardType RewardType { get; }
 
@@ -107,6 +110,13 @@ namespace CheckersBrawl.Roguelike
             if (!IsValidStage(targetChapter, targetLevel))
                 throw new ArgumentOutOfRangeException(nameof(targetChapter), targetChapter + "/" + targetLevel, "目标关卡越界");
 
+            var maps = PickMaps(seed, mapRotation, unvisitedCount);
+            return MakeDoors(targetChapter, targetLevel, allowWorkshop, maps);
+        }
+
+        internal static (int Left, int Right) PickMaps(
+            int seed, IReadOnlyList<int> mapRotation, int unvisitedCount)
+        {
             int first = 0, second = 0;
             if (mapRotation != null && mapRotation.Count != 0)
             {
@@ -119,13 +129,19 @@ namespace CheckersBrawl.Roguelike
                 second = mapRotation[b];
             }
 
+            return (first, second);
+        }
+
+        internal static List<RouteDoor> MakeDoors(int targetChapter, int targetLevel, bool allowWorkshop,
+            (int Left, int Right) maps)
+        {
             bool boss = IsBossLevel(targetLevel);
             var doors = new List<RouteDoor>(RoguelikeRules.MaxRouteDoors)
             {
                 new RouteDoor(boss ? NodeType.Boss : NodeType.Normal,
-                    first, RewardType.BreakFrameOrAttachment, targetChapter, targetLevel),
+                    maps.Left, RewardType.BreakFrameOrAttachment, targetChapter, targetLevel),
                 new RouteDoor(boss ? NodeType.Boss : NodeType.Elite,
-                    second, RewardType.BuildTreeUpgrade, targetChapter, targetLevel)
+                    maps.Right, RewardType.BuildTreeUpgrade, targetChapter, targetLevel)
             };
             if (!boss && allowWorkshop)
                 doors.Add(new RouteDoor(NodeType.Workshop, 0, RewardType.ReinforceOrSpare, targetChapter, targetLevel));
