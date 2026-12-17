@@ -52,3 +52,29 @@ py -3.12 -X utf8 tools/playtest/check_uncut_turn.py --require-exit-id 'C:/路径
 此检查专用于 L8 红跳、投香蕉、蓝方回应、再选红棋。逐字段核两边的真实释放和预判，不只比较四舍五入后的坐标。蓝方预告的棋须在出手前连续 6 帧及出手帧中心入画。至少一条须有同一蓝方投掷回执明确归属的红棋从受击到淘汰，沿途逐帧中心及出局点都不能离屏；没观察到时记为未验证，不把没有击退的样本当通过。检查不代表模型没被其他东西遮住、字一定看得清或发布版帧率达标，仍要看原片。
 
 新片用 `--require-exit-id` 同时核对退场牌的棋号、落水/出界原因和余血；旧片缺编号时只能去掉这项复核历史。相邻镜头步长变化（米）与受击棋中心最大位移（屏幕像素，含真实飞行）要分开读。只有同为 1280×720、24 帧，且受击者、起落点和运动相同，才适合比较两个版本的镜头。自然轨与点按轨仍逐字段严格对比首发，不能用看起来差不多的两次独立投掷替代。
+
+
+## Windows 正式 Demo 七图冒烟取证
+
+用同一份实际出包根下的 **Release** 报告和 **Win64** 游戏。出包前记下时间和本次构建提交，出包成功后在 Windows PowerShell 运行一条命令：
+
+~~~powershell
+# 出包前。必须是打包请求实际指定的完整提交，不要从旧包报告倒推。
+$builtAfterUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss'Z'")
+$expectedCommit = '<本次出包请求使用的 40 位 SHA>'
+
+# 出包后，指向本次实际输出根。
+$build = 'F:\绝对路径\本次构建根'
+py -3.12 -X utf8 -B tools/playtest/release_seven_map.py run --report "$build\build-report.json" --exe "$build\win64\CheckersBrawl.exe" --expect-commit $expectedCommit --built-after $builtAfterUtc
+~~~
+
+- 默认立即返回新目录里的 **summary.md** 和后台 PID，七图严格串行。汇总固定七行，随每图更新；同目录有 JSON、报告副本、各图原始 Player 日志、已核身份的对局 TSV 副本和 supervisor 日志。未收尾、后台被打断或少一张图，都不是整批通过。CI 可加 **--foreground** 等待结果，只有七图流程与目标图形条件均通过才返回 0。默认后台模式的 0 仅表示调度成功。
+- **--dry-run** 只校验并打印命令，不启动、不写新目录。无报告、QA/非 Demo、版本来源未知、路径或提交不一致、报告/关键文件不在本次时间窗口，均在启动前拒绝；运行中报告或 Player 关键文件替换则停止。构建报告不是签名，不能替代对产物来源的确认。
+- 游戏窗口隐藏，使用 D3D11/WARP、1280×720、正式菜单探针。日志须依次证明四次指针点击和返回场景深度；TSV 须证明红方确实耗用 Cannonball 并出手、蓝方回应及自然结算。红方只投一次，之后让回合：败局可通过**流程**验收，不支持难度判断。渲染器以实际 Player 日志为准，带了 WARP 参数但日志回报物理显卡时明确标注条件不符。
+- 不搜索对局、不碰玩家存档、不改游戏、包或配置。每图使用全新的探针键，只读该图独立日志明确指向的对应随机 QA 目录中的 **battle.tsv**；拒绝普通对局、不同键和重定向路径。游戏自己在该隔离 QA 目录下写探针专用数据。日志超时、中断、缺字段、缺点击或非零退出各有记录，不猜未发生的操作。
+
+旧 QA 只读对照只接收指定 TEMP 探针日志与原启动时的唯一 check 键，不启动 Player；只有独立保存的退出码和墙钟时长才另加 **--exit-code** / **--wall-seconds**：
+
+~~~powershell
+py -3.12 -X utf8 -B tools/playtest/release_seven_map.py inspect --report "$build\build-report.json" --exe "$build\win64\CheckersBrawl.exe" --expect-commit $expectedCommit --level 7 --key '<原启动的 check- 键>' --log "$env:TEMP\pc3d-demo-check98-l7.log"
+~~~
