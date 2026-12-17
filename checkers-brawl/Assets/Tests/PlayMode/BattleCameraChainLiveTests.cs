@@ -43,8 +43,57 @@ namespace CheckersBrawl.Tests
         public void Cleanup()
         {
             if (_fixture != null) Object.Destroy(_fixture);
+            if (_input != null) _input.ReviewPointAimScreenPosition = null;
             BattleApi.ForceResume();
             PendingLevel.ClearPending();
+        }
+
+        [UnityTest]
+        public IEnumerator FixedPointerKeepsWorldContactWhileTheAimCameraMoves()
+        {
+            yield return LoadMap(1);
+            CrewBase actor = _battle.GetTeam(0).FirstAlive();
+            Assert.IsTrue(_input.SelectUnit(actor));
+            EventBus.Publish(BattleEvents.CameraFocusRequested, actor.transform);
+            yield return new WaitForSecondsRealtime(.65f);
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            Assert.IsTrue(_driver.IsManualCamera);
+
+            var rect = Camera.main.pixelRect;
+            _input.ReviewPointAimScreenPosition = rect.center + Vector2.right * (rect.width * .18f);
+            Assert.IsTrue(_input.SelectThrowSelf());
+            if (!AimModeRules.IsPoint(_input.ActiveAimMode)) Assert.IsTrue(BattleApi.ToggleAimMode());
+            Assert.IsFalse(_driver.IsManualCamera);
+            Vector3 before = _driver.FocusPoint;
+            yield return null;
+            yield return null;
+            Assert.AreNotEqual(BallisticHitKind.None, _input.AimImpactHit.Kind);
+            Vector3 target = _input.AimTarget;
+            var contact = _input.AimImpactHit;
+            Vector3 end = contact.SurfacePoint != Vector3.zero ? contact.SurfacePoint : contact.Point;
+            Vector3 delta = end - actor.PhysicsCenter;
+            Assert.Greater(delta.magnitude, .5f);
+            float start = Time.realtimeSinceStartup;
+            do
+            {
+                yield return null;
+                Assert.Less(Vector3.Distance(_input.AimTarget, target), .005f);
+                Assert.Less(Vector3.Distance(_input.AimImpactHit.Point, contact.Point), .035f);
+            } while (Time.realtimeSinceStartup - start < .65f);
+            Vector3 lean = _driver.GoalPosition - actor.PhysicsCenter;
+            Assert.Greater(Vector3.Dot(lean.normalized, delta.normalized), .999f);
+            Assert.That(lean.magnitude / delta.magnitude, Is.InRange(.01f, .401f));
+            Assert.Greater(Vector3.Distance(before, _driver.FocusPoint), .1f);
+            Assert.IsTrue(FullyReadable(actor));
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            Assert.IsTrue(_driver.IsManualCamera);
+            Vector3 held = _driver.GoalPosition;
+            _input.ReviewPointAimScreenPosition = rect.center;
+            yield return null;
+            yield return null;
+            Assert.Less(Vector3.Distance(held, _driver.GoalPosition), .01f);
+            _input.CancelOperation();
         }
 
         [UnityTest]
@@ -72,6 +121,8 @@ namespace CheckersBrawl.Tests
             try
             {
                 Assert.IsTrue(_input.SelectUnit(_battle.GetTeam(0).FirstAlive()));
+                EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+                Assert.IsTrue(_driver.IsManualCamera, "先自由看过地图，敌方接手时也要重新建立行动者");
                 BattleApi.EndGo();
                 float deadline = Time.realtimeSinceStartup + 7f;
                 while (actionCrew < 0 && Time.realtimeSinceStartup < deadline)

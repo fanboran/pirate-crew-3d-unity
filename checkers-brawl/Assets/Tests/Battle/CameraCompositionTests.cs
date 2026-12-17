@@ -16,6 +16,29 @@ namespace CheckersBrawl.Battle.Tests
             CameraComposition.IsSafe(point, pose, Vector3.right, Vector3.up, visible);
 
         [TestCase(29f, 16f)]
+        [TestCase(13f, 20f)]
+        [TestCase(7.25f, 4f)]
+        public void Aim_LeansTowardContactAndLeavesTheActorInFrame(float width, float height)
+        {
+            Vector2 visible = new Vector2(width, height);
+            Vector3 actor = new Vector3(9f, 2f, 5f);
+            Vector3 Focus(Vector3 end) =>
+                CameraComposition.AimFocus(actor, end, Vector3.right, Vector3.up, visible);
+            Assert.AreEqual(actor, Focus(actor));
+            Vector3 near = actor + new Vector3(width * .35f, -height * .22f, 2f);
+            Assert.Less(Vector3.Distance(Focus(near), Vector3.Lerp(actor, near, .4f)), .001f);
+            Assert.IsTrue(IsSafe(near, Focus(near), visible));
+            foreach (float sign in new[] { -1f, 1f })
+            {
+                Vector3 far = actor + new Vector3(sign * width * 4f, sign * height * 3f, -20f);
+                Vector3 focus = Focus(far);
+                Assert.IsTrue(IsSafe(actor, focus, visible));
+                Assert.Greater(Vector3.Dot((focus - actor).normalized, (far - actor).normalized), .999f);
+                Assert.Less((focus - actor).magnitude, .4f * (far - actor).magnitude);
+            }
+        }
+
+        [TestCase(29f, 16f)]
         [TestCase(16f, 24f)]
         [TestCase(7.25f, 4f)]
         public void HighTarget_IsBroughtBelowHudAcrossWidthsAndZooms(float width, float height)

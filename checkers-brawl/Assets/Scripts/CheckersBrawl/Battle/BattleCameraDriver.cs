@@ -20,10 +20,10 @@ namespace CheckersBrawl.Battle
     ///
     /// 【模式表（相机行为契约 #1）】由 <see cref="BattleInteractionController.State"/> 拉模型分派：
     ///   FreeCamera → **FreeOrbit**（拖拽绕当前焦点转方位；W/S/A/D 或方向键沿 yaw 平移；
-    ///     滚轮连续缩放；自动摄影引导双方首回合，手动移动/变焦后由玩家持有，显式居中可恢复）；
+    ///     滚轮连续缩放；自动摄影引导双方首回合，手动移动/变焦后由玩家持有，居中、敌回合或新投掷可恢复）；
     ///   SelectedIdle → **Orbit**（拖拽转方位 + 键盘平移 + 滚轮缩放，与自由镜头同手感；
     ///     不锁定选中单位；自动摄影只在它落进遮挡区或画外时校正）；
-    ///   OperationActive → **OpLock**（焦点锁定选中单位附近、取景档冻结；右键拖拽可转
+    ///   OperationActive → **OpLock**（投掷从出手棋向预计接触点让出空间；右键拖拽可转
     ///     方位——瞄准时观察地形与落点）；
     ///   Executing → **Follow**（自动跟拍棋子与弹体、连击与离场；主动拖动或滚轮随时接管）。
     ///
@@ -183,7 +183,7 @@ namespace CheckersBrawl.Battle
 
         bool CanDirectShot => !_ownership.IsManual && !_captureFocusLocked && !_captureOrthoLocked && !BattlePause.IsPaused;
 
-        /// <summary>玩家是否接管镜头；同场战斗内不会被后续自动分镜抢走。</summary>
+        /// <summary>玩家是否接管镜头；同段操作的后续自动分镜不抢回。</summary>
         public bool IsManualCamera => _ownership.IsManual;
 
         /// <summary>本帧实际落到主相机上的取景（守卫测试用它逐帧比对相机实况）。</summary>
@@ -479,6 +479,7 @@ namespace CheckersBrawl.Battle
                 AdvanceReaction(Time.deltaTime);
                 AdvanceHumanHandoff();
                 RefreshOpeningViewport();
+                AdvanceActionFocus();
             }
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
@@ -488,7 +489,8 @@ namespace CheckersBrawl.Battle
                 _followState == CameraFollowState.FollowProjectile ? 2.2f :
                 (_impact.IsActive(_filmTime) ? 1.65f : 1f);
             float focusAlpha = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * followRate,
-                humanReadingBeat ? unscaledDt : Time.deltaTime);
+                humanReadingBeat ? unscaledDt : state == InteractionState.OperationActive
+                    ? Mathf.Min(.07f, Time.deltaTime) : Time.deltaTime);
             if (!_cleanInitialized)
             {
                 _cleanPosition = wanted;
@@ -682,7 +684,8 @@ namespace CheckersBrawl.Battle
 
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
             if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
-                _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _playerHandoff.IsActive)
+                _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _playerHandoff.IsActive ||
+                (interaction != null && interaction.IsOperationActive))
                 _goalPosition = _cleanPosition;
             // 场面若已自然略宽，首次导航从当前光学倍率接手，滚轮另走自己的裁切倍数。
             _manualOrtho = !_overviewMode ? _overviewMultiplier : _openingOrtho;
@@ -709,6 +712,32 @@ namespace CheckersBrawl.Battle
             _humanHandoff = null;
             _playerHandoff = default;
             ClearReaction();
+        }
+
+        // 只消费交互端已经算好的世界坐标。PointAimAnchor 在静止指针下不重拾；
+        // 手动角度模式也读同一条预测线，绝不拿旧鼠标目标或从移动后的屏幕反推。
+        void AdvanceActionFocus()
+        {
+            if (!CanDirectShot || battle == null || battle.IsMatchOver) return;
+            if (PreparedCrewId >= 0)
+            {
+                _goalPosition = ComposeShot(_preparedActor.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
+                return;
+            }
+
+            if (interaction == null || !interaction.IsOperationActive ||
+                interaction.CurrentModule != OperationModuleKind.StandardThrow ||
+                interaction.AimFlightSeconds <= 0f || battle.CurrentTeam?.AiControlled != false)
+                return;
+            CrewBase actor = interaction.SelectedCharacter;
+            if (actor == null || !actor.Alive) return;
+            var hit = interaction.AimImpactHit;
+            if (hit.Kind == BallisticHitKind.None && !AimModeRules.IsPoint(interaction.ActiveAimMode)) return;
+            Vector3 contact = hit.Kind == BallisticHitKind.None ? interaction.AimTarget :
+                hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            Quaternion basis = ShotBasis();
+            _goalPosition = CameraComposition.AimFocus(actor.PhysicsCenter, contact,
+                basis * Vector3.right, basis * Vector3.up, EffectiveVisibleSize());
         }
 
         Vector3 ResolveShotFocus()
@@ -933,8 +962,10 @@ namespace CheckersBrawl.Battle
             bool active = IsFollowTargetActive();
             float elapsed = _followStateElapsed +
                 CameraFeelRules.FollowSecondsThisStep(_followState, unscaledDt, scaledDt);
-            CameraFollowState next = CameraFeelRules.Advance(_followState, trigger, active,
-                elapsed, Timings);
+            // 上限保护普通弹体，不让长跳途中被切回出手位置。
+            bool jumping = flight && active && _followCrew != null && _followCrew.IsJumping;
+            CameraFollowState next = jumping ? _followState :
+                CameraFeelRules.Advance(_followState, trigger, active, elapsed, Timings);
 
             if (flight && _followTarget != null)
             {
@@ -1039,6 +1070,8 @@ namespace CheckersBrawl.Battle
         {
             if (payload.Active)
             {
+                if (payload.Module == OperationModuleKind.StandardThrow)
+                    _ownership.ResumeDirection();
                 CancelPlayerHandoff(); // 已经开始瞄准，不把玩家指针下的地形接着推走。
                 if (CanDirectShot && InteractionRules.ShouldAutoOverview(payload.IsWeapon, payload.WeaponId) && !_overviewMode)
                     SetOverviewMode(true, autoApplied: true);
@@ -1099,6 +1132,15 @@ namespace CheckersBrawl.Battle
 
         void OnTurnStarted(TurnStartedPayload payload)
         {
+            // 上一回合看地图不能让整局失去敌方摄影。等真实行动者出炉再构图，
+            // 不先拉到队首再换人；这段行动内，玩家再次拖拽照常可以接管。
+            if (battle != null && battle.CurrentTeam?.AiControlled == true &&
+                battle.CurrentTeam.Number == payload.TeamNumber)
+            {
+                _ownership.ResumeDirection();
+                if (_overviewMode) SetOverviewMode(false, autoApplied: false);
+                return;
+            }
             if (payload.TotalTurnsTaken != 1) QueueHumanHandoff();
             if (!CanDirectShot || payload.TotalTurnsTaken != 1 || battle == null)
                 return;

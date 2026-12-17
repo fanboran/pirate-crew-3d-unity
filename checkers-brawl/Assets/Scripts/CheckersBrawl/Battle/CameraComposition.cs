@@ -91,6 +91,17 @@ namespace CheckersBrawl.Battle
             return null;
         }
 
+        /// <summary>瞄准时向首个预计接触点让出四成距离；超远目标按可见幅面收住，保留出手棋。
+        /// 两轴共用一个比例，故焦点始终在二者连线上，斜向远投不会因单轴越界改变方向。</summary>
+        public static Vector3 AimFocus(Vector3 actor, Vector3 contact, Vector3 right, Vector3 up, Vector2 visible)
+        {
+            Vector3 delta = contact - actor;
+            float x = Mathf.Abs(Vector3.Dot(delta, right)) / Mathf.Max(.01f, visible.x);
+            float y = Mathf.Abs(Vector3.Dot(delta, up)) / Mathf.Max(.01f, visible.y);
+            float span = Mathf.Max(x / .26f, y / .16f);
+            return actor + delta / Mathf.Max(2.5f, span);
+        }
+
         /// <summary>优先安放主角；只有两点能在安全区同框，才向次要点让出空间。不拉远镜头。</summary>
         public static Vector3 Frame(Vector3 primary, Vector3? secondary, Vector3 right, Vector3 up,
             Vector2 visible, Vector2 anchor)
@@ -211,7 +222,7 @@ namespace CheckersBrawl.Battle
                 Mathf.Abs(intent.ZoomDelta) > .01f;
         }
 
-        /// <summary>自动镜头结束后，最后的移动/变焦属于玩家；只有显式居中或新战斗释放。</summary>
+        /// <summary>自动镜头结束后，最后的移动/变焦属于玩家；显式居中或新行动边界释放。</summary>
         public struct Ownership
         {
             public bool IsManual { get; private set; }

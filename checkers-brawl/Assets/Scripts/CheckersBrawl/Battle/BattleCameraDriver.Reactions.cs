@@ -13,12 +13,13 @@ namespace CheckersBrawl.Battle
         float _reactionWeight, _reactionBegin, _reactionTime, _reactionQuiet, _reactionEnd;
         bool _reactionExit;
         CrewBase _preparedActor;
-        float _preparationEnd;
         BattleTeam _humanHandoff;
         CameraFeelRules.PlayerHandoffMove _playerHandoff;
 
         /// <summary>摄影中的已知行动者与受击者，只用于诊断现有实况。</summary>
-        public int PreparedCrewId => _preparedActor != null && _preparedActor.Alive && _filmTime < _preparationEnd
+        public int PreparedCrewId => _preparedActor != null && _preparedActor.Alive &&
+            battle != null && !battle.IsMatchOver && battle.CurrentTeam?.AiControlled == true &&
+            battle.CurrentTeam.SelectedCharacter == _preparedActor
             ? _preparedActor.CrewId : -1;
         public int ReactionCrewId => _reactionCrew != null ? _reactionCrew.CrewId : -1;
 
@@ -29,13 +30,10 @@ namespace CheckersBrawl.Battle
             CrewBase actor = FindCrew(crewId);
             if (actor == null || !actor.Alive || battle.CurrentTeam.SelectedCharacter != actor) return;
             _preparedActor = actor;
-            _preparationEnd = _filmTime + .74f;
+            CancelPlayerHandoff();
             ClearOpeningFrame();
             CancelFollow();
             if (_impact.Priority < CameraComposition.Impact.Exit) _impact = default;
-            if (!IsSafeOnScreen(actor.PhysicsCenter + Vector3.up * .5f, _cleanPosition) ||
-                !IsSafeOnScreen(actor.PhysicsCenter, _goalPosition))
-                _goalPosition = ComposeShot(actor.PhysicsCenter, null, CameraComposition.EstablishingAnchor);
         }
 
         void OnCrewPushed(CrewPushedPayload pushed)
