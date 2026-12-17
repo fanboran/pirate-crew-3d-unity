@@ -492,6 +492,7 @@ namespace CheckersBrawl.Battle
         public int PiecesLeft => IsPlacement ? Source.PlacementRemaining : 0;
         public bool HasPlaced => IsPlacement && Source.HasCommittedPlacement;
         public WeaponId Weapon => BattleApi.Exists(Source) ? Source.CurrentWeaponId : default;
+        public int AnchorFriendlies => BattleApi.Exists(Source) ? Source.AnchorFriendlies : 0;
 
         /// <summary>瞄准点水平距离（米）。</summary>
         public float HorizontalDistance => BattleApi.Exists(Source) ? Source.AimHorizontalDistance : 0f;

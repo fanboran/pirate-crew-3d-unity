@@ -263,6 +263,10 @@ namespace CheckersBrawl.Battle
         /// <summary>当前场地瞄点可确认；射程外、无支撑或被崖挡时不扣库存。</summary>
         public bool FieldTargetValid { get; private set; }
 
+        int _fieldFriendlyHits;
+        public int AnchorFriendlies => IsOperationActive && FieldTargetValid && _opWeapon == WeaponId.Anchor
+            ? _fieldFriendlyHits : 0;
+
         /// <summary>放置模组当前参数（仅 <see cref="OperationModuleKind.Place"/> 激活时有效）。</summary>
         public PlaceParams CurrentPlaceParams => _placeParams;
 
@@ -704,7 +708,7 @@ namespace CheckersBrawl.Battle
                 ? FieldWeaponRules.AnchorMarkSeconds + FieldWeaponRules.AnchorFallSeconds
                 : FieldWeaponRules.WaveTraceSeconds + plan.Length / FieldWeaponRules.WaveSpeed(plan);
             if (_fieldCursor == null) _fieldCursor = FieldWeaponView.Create(transform);
-            _fieldCursor.Preview(plan, battle.AllCrews, _selected.TeamIndex);
+            _fieldFriendlyHits = _fieldCursor.Preview(plan, battle.AllCrews, _selected.TeamIndex);
         }
 
         void ConfirmFieldTarget()

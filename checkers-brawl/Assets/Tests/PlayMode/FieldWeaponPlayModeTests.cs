@@ -252,7 +252,17 @@ namespace CheckersBrawl.Tests
                 input.ReviewPointAimWorldTarget = aim;
                 yield return null;
                 Assert.IsTrue(input.FieldTargetValid);
+                Assert.IsTrue(battle.TryPreviewFieldWeapon(owner, WeaponId.Anchor, aim, out var zone));
+                int expectedFriends = battle.GetTeam(0).Characters.Count(c => c.Alive &&
+                    FieldWeaponRules.IntersectsAnchor(zone, c.PhysicsCenter, c.WorldHalfExtents));
+                Assert.GreaterOrEqual(expectedFriends, 2, "提示包括队友和施放者");
+                Assert.AreEqual(expectedFriends, BattleApi.Aim.AnchorFriendlies);
+                yield return null;
+                Assert.IsTrue(UnityEngine.Object.FindObjectsOfType<TMPro.TMP_Text>()
+                    .Any(t => t.isActiveAndEnabled && t.text.Contains("粉色棋也会受伤")));
+                Assert.AreEqual(before, owner.Inventory.CountUses(WeaponId.Anchor));
                 BattleApi.ConfirmOperation();
+                Assert.AreEqual(0, BattleApi.Aim.AnchorFriendlies);
                 input.ReviewPointAimWorldTarget = null;
                 Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.Anchor));
                 yield return new WaitForSeconds(.5f);

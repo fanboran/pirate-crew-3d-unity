@@ -90,13 +90,15 @@ namespace CheckersBrawl.Battle
             _anchorBottomOffset = bounds.min.y;
         }
 
-        internal void Preview(in FieldWeaponPlan plan, IReadOnlyList<CrewBase> crews, int ownTeam)
+        // 返还与画面同源的友伤枚数，HUD 不另算一套范围。
+        internal int Preview(in FieldWeaponPlan plan, IReadOnlyList<CrewBase> crews, int ownTeam)
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             BeginMesh();
             bool anchor = plan.Weapon == WeaponId.Anchor;
             if (anchor) AnchorMarker(plan, 1f, -1f);
             else WaveMarker(plan, .8f);
+            int friendlies = 0;
             foreach (var unit in crews)
             {
                 if (unit == null || !unit.Alive) continue;
@@ -105,10 +107,13 @@ namespace CheckersBrawl.Battle
                     : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, unit.PhysicsCenter, unit.WorldHalfExtents);
                 if (!exposed) continue;
                 Vector3 foot = unit.PhysicsCenter - Vector3.up * (unit.WorldHalfExtents.y - .08f);
-                Color32 color = unit.TeamIndex == ownTeam ? DollDanger : anchor ? AnchorAmber : WaveIvory;
+                bool friendly = unit.TeamIndex == ownTeam;
+                if (friendly) friendlies++;
+                Color32 color = friendly ? DollDanger : anchor ? AnchorAmber : WaveIvory;
                 MarkDiamond(foot, .76f, color);
             }
             PutMesh();
+            return friendlies;
         }
 
         internal void ShowAction(in FieldWeaponPlan plan, float age)

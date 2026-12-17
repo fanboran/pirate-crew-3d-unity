@@ -1039,7 +1039,8 @@ namespace CheckersBrawl.UI
                 + (pick ? 4 : 0) + (valid ? 2 : 0) + (aim.HasPlaced ? 1 : 0);
             bool tide = aim.Weapon == WeaponId.TidalWave;
             int rise = tide && valid ? Mathf.RoundToInt(aim.HeightDelta * 10f) : 0;
-            if (tide) state += (rise << 14);
+            int friendlies = aim.AnchorFriendlies;
+            state += (tide ? rise : friendlies) << 14;
             if (!force && _lastReadoutStatus == state) return;
             _lastReadoutStatus = state;
             if (operationPrimaryIcon != null)
@@ -1049,13 +1050,14 @@ namespace CheckersBrawl.UI
             if (operationSecondaryIcon != null)
                 operationSecondaryIcon.sprite = aim.HasPlaced ? opStatusOkSprite : opDistanceSprite;
             if (operationStatusIcon != null)
-                operationStatusIcon.sprite = pick ? opDistanceSprite : valid ? opStatusOkSprite : opStatusBlockedSprite;
+                operationStatusIcon.sprite = pick ? opDistanceSprite :
+                    valid && friendlies == 0 ? opStatusOkSprite : opStatusBlockedSprite;
             if (confirmOperationButton != null) confirmOperationButton.interactable = valid;
             UpdateOperationGauge(aim.IsPlacement ? aim.PiecesLeft / (aim.Weapon == WeaponId.WoodenCrate ? 3f : 2f)
                 : aim.Weapon == WeaponId.VoodooDoll ? (pick ? .5f : 1f) : valid ? 1f : 0f);
             UiTextUtil.SetText(powerReadoutText, aim.IsPlacement ? "余 " + aim.PiecesLeft :
                 pick ? "选敌棋" : aim.Weapon == WeaponId.Seagull ? "选航向" :
-                tide ? "潮高" : "选落点");
+                tide ? "潮高" : friendlies > 0 ? "友伤×" + friendlies : "选落点");
             UiTextUtil.SetColor(powerReadoutText, PixelSkin.PaperWhite);
             if (elevationReadoutText != null)
                 UiTextUtil.SetText(elevationReadoutText, aim.HasPlaced ? "Esc 收工" :
