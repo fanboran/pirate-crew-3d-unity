@@ -336,7 +336,6 @@ namespace CheckersBrawl.UI
                 _pins[index] = pin;
                 var mark = RuntimeUiBuilder.CreateRect("Landing" + index, _page);
                 var area = mark.gameObject.AddComponent<StationLandingMark>();
-                area.raycastTarget = false;
                 area.Occupied = _standing == index;
                 _marks[index] = mark;
                 var gate = Button("StationGate" + index, "", () =>

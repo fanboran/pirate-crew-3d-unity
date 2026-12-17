@@ -60,6 +60,8 @@ namespace CheckersBrawl.Tests
                 images.Add(image.texture);
             }
             Assert.AreNotSame(images[0], images[1]);
+            AssertStationMark(0, false);
+            AssertStationMark(1, false);
             int choice = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ELITE") == "1" ? 1 : 0;
             int first = 1 - choice;
             if (run.PieceCount > 1)
@@ -110,7 +112,19 @@ namespace CheckersBrawl.Tests
                 $"门{gate}脚下={station.Foot(station.Selected)} 目标={station.Door(gate)}");
             Assert.IsFalse(station.Rescued);
             Assert.NotNull(FindRow("StationConfirm"));
+            AssertStationMark(gate, true);
+            AssertStationMark(1 - gate, false);
             Debug.Log($"[Waystation] 第{station.Selected + 1}席落稳第{gate + 1}门 {station.Foot(station.Selected)}");
+        }
+
+        static void AssertStationMark(int gate, bool standing)
+        {
+            var mark = FindRow("Landing" + gate);
+            Assert.NotNull(mark, "应有实际门区像素标记 " + gate);
+            var images = mark.GetComponentsInChildren<Image>().Where(i => i.enabled && i.color.a > .98f).ToArray();
+            Color32 tint = standing ? new Color32(255, 215, 100, 255) : new Color32(96, 223, 247, 255);
+            Assert.AreEqual(standing ? 4 : 8, images.Count(i => ((Color32)i.color).Equals(tint)), "门区颜色/边缘数量");
+            Assert.IsFalse(images.Any(i => i.raycastTarget), "门区标记不能遮住真实地面拾取");
         }
 
         static bool ProbeStation => Environment.GetEnvironmentVariable("PC3D_STATION_LAYOUT") == "1";
