@@ -8,6 +8,7 @@ using CheckersBrawl.Data.Levels;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI.Skin;
+using CheckersBrawl.UI.Stick.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,9 +27,21 @@ namespace CheckersBrawl.UI
             float h = Mathf.Max(UiSkin.Px.Button, ((RectTransform)settlementBackButton.transform).rect.height);
             _visitStation = UiKit.ActionButton("VisitStation", row, "前往驿站", Vector2.zero,
                 new Vector2(80, h), RuntimeUiBuilder.GetButtonLabel(settlementBackButton)?.font);
+            TrimButtonPadding(_visitStation);
+            TrimButtonPadding(settlementBackButton);
             _visitStation.transform.SetAsFirstSibling();
             UiKit.FitToLabel(_visitStation, h);
             _visitStation.onClick.AddListener(EnterStation);
+        }
+
+        static void TrimButtonPadding(Button button)
+        {
+            // UiKit.FitToLabel 只为两侧共留 8 格，不能套用宽菜单默认的每侧 14 格。
+            foreach (var label in button.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                label.rectTransform.offsetMin = new Vector2(4, 3);
+                label.rectTransform.offsetMax = new Vector2(-4, -1);
+            }
         }
 
         void EnterStation()
@@ -44,9 +57,10 @@ namespace CheckersBrawl.UI
             CloseModal(settlementPanelRoot);
             var parent = _fieldViewport != null ? _fieldViewport : _canvasRect;
             foreach (Transform child in parent)
-                if (!transform.IsChildOf(child) && child != settlementPanelRoot.transform)
+                if (!transform.IsChildOf(child) && child != settlementPanelRoot.transform
+                    && (_pausedSettings == null || !_pausedSettings.transform.IsChildOf(child)))
                     child.gameObject.SetActive(false);
-            _stationHud = new StationHud(station, parent, OnBackClicked);
+            _stationHud = new StationHud(station, parent, this);
             EscapeRouter.Register(_stationHud);
         }
 
@@ -54,7 +68,7 @@ namespace CheckersBrawl.UI
         {
             readonly BattleWaystation _station;
             readonly RoguelikeRunState _run = RoguelikeRunApi.Run;
-            readonly Action _back;
+            readonly BattleHud _hud;
             readonly RectTransform _root;
             readonly Camera _view;
             readonly RectTransform[] _gates = new RectTransform[2], _pins = new RectTransform[2];
@@ -68,10 +82,10 @@ namespace CheckersBrawl.UI
             int _standing, _bagIndex;
             string _result = "";
 
-            public StationHud(BattleWaystation station, Transform parent, Action back)
+            public StationHud(BattleWaystation station, Transform parent, BattleHud hud)
             {
                 _station = station;
-                _back = back;
+                _hud = hud;
                 _root = RuntimeUiBuilder.CreateRect("Waystation", parent);
                 RuntimeUiBuilder.Stretch(_root);
                 _view = Camera.main;
@@ -81,7 +95,7 @@ namespace CheckersBrawl.UI
             public int EscapePriority => 110;
             public bool HandleEscape()
             {
-                if (!_leaving)
+                if (!_leaving && (_hud._pausedSettings == null || !_hud._pausedSettings.HasOverlay))
                 {
                     if (BattleApi.IsPaused) BattleApi.Resume();
                     else BattleApi.Pause();
@@ -92,6 +106,7 @@ namespace CheckersBrawl.UI
 
             PieceState Pawn => _run.Pieces[_station.Selected];
             bool Exploring => !_run.HasPendingLoot && !_run.WorkshopPending;
+            bool Tiny => _size.x < 240 || _size.y < 150;
             bool Compact => _size.x < 340 || _size.y < 190;
 
             public void Tick()
@@ -108,7 +123,7 @@ namespace CheckersBrawl.UI
                 if (_leaving) return;
                 _leaving = true;
                 BattleApi.ForceResume();
-                _back();
+                _hud.OnBackClicked();
             }
 
             void Refresh()
@@ -127,8 +142,9 @@ namespace CheckersBrawl.UI
                 if (BattleApi.IsPaused)
                 {
                     UiKit.CreateDimOverlay("Rest", _page);
-                    Action("StationResume", "继续试跳", () => HandleEscape());
-                    Action("StationBack", "返回选关", Leave);
+                    Action("StationResume", Tiny ? "继续" : "继续试跳", () => HandleEscape());
+                    Action("StationSettings", "设置", _hud.ShowPausedSettings);
+                    Action("StationBack", Tiny ? "选关" : "返回选关", Leave);
                     Arrange(_size.y / 2);
                     return;
                 }
@@ -139,26 +155,33 @@ namespace CheckersBrawl.UI
                     if (door.IsWorkshop) _workshop = door;
                     else if (gates < 2) _doors[gates++] = door;
                 }
-                var next = Button("StationSwitch", $"换棋 {Pawn.Id}号", () =>
+                var next = Button("StationSwitch", Tiny ? $"换{Pawn.Id}号" : $"换棋 {Pawn.Id}号", () =>
                 {
                     if (!_station.Select((_station.Selected + 1) % _run.PieceCount)) return;
                     _replace = null;
                     Refresh();
                 });
                 next.interactable = !_flying && _run.PieceCount > 1;
-                UiKit.PlaceTopLeft((RectTransform)next.transform, 3, 2, new Vector2(76, 24));
+                UiKit.PlaceTopLeft((RectTransform)next.transform, 3, 2, new Vector2(Tiny ? 51 : 76, 24));
                 var home = Button("StationRecall", "回位", () =>
                 {
                     _station.Recall();
                     Refresh();
                 });
                 home.interactable = !_flying;
-                UiKit.PlaceTopLeft((RectTransform)home.transform, 81, 2, new Vector2(44, 24));
+                UiKit.PlaceTopLeft((RectTransform)home.transform, Tiny ? 56 : 81, 2, new Vector2(Tiny ? 36 : 44, 24));
                 var exit = Button("StationBack", "回选关", Leave);
                 UiKit.PlaceTopLeft((RectTransform)exit.transform, _size.x - 61, 2, new Vector2(58, 24));
+                int ammo = 0;
+                foreach (var bag in _run.Weapons)
+                    if (bag.WeaponId == RoguelikeWeaponId.GamblerDice) ammo += bag.AmmoRemaining;
                 string inventory = $"复活{_run.ReviveQuota}";
+                if (ammo > 0 && _size.x >= 284) inventory += $"  骰{ammo}";
                 foreach (var item in Pawn.Attachments)
-                    inventory += "  " + RoguelikeCatalog.GetAttachment(item).DisplayName;
+                {
+                    string more = " " + Short(item);
+                    if ((inventory.Length + more.Length) * UiSkin.Font.Hint < _size.x - 195) inventory += more;
+                }
                 if (_size.x > 242)
                     TextBar("StationKit", inventory, 128, 4, _size.x - 192, 20);
 
@@ -180,7 +203,7 @@ namespace CheckersBrawl.UI
                         RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.DoubleRollBranch), "已铸双骰组"));
                     Action("StationForgeLoaded", "新组·灌铅", () => Apply(
                         RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.LoadedDiceBranch), "已铸灌铅组"));
-                    return "精英奖励   双骰连掷或灌铅保底";
+                    return "新骰组·双骰连掷或灌铅保底";
                 }
                 if (RoguelikeRunApi.HasDiceUpgradeLoot)
                     return Upgrades(false);
@@ -207,7 +230,7 @@ namespace CheckersBrawl.UI
                 }
                 if (RoguelikeRunApi.CanClaimDiceSet)
                     Action("StationLootDice", "七骰", () => Apply(RoguelikeRunApi.TryClaimDiceSet(), "全队共享七骰"));
-                return $"给{Pawn.Id}号领奖   急救免复活费  甲防推  靴可二跳";
+                return Tiny ? $"给{Pawn.Id}号领奖·甲防推 靴二跳" : $"给{Pawn.Id}号领奖   急救免扣  甲防推  靴二跳";
             }
 
             static string Short(AttachmentId id) => id == AttachmentId.SpringBoots ? "跳靴"
@@ -222,9 +245,9 @@ namespace CheckersBrawl.UI
                 if (text == null)
                     Action("StationWorkshopDice", "组装七骰", () => Apply(
                         RoguelikeRunApi.TryWorkshopDice(), "全队共享七骰"));
-                Action("StationSupply", $"复活+{RoguelikeRules.WorkshopReviveQuotaBonus}", () =>
+                Action("StationSupply", Tiny && text != null ? "补给" : $"复活+{RoguelikeRules.WorkshopReviveQuotaBonus}", () =>
                     Apply(RoguelikeRunApi.TryWorkshopResupply(), "已补给"));
-                return text ?? "工坊   共享七骰或补充复活额度";
+                return text ?? $"工坊·全队七骰或复活+{RoguelikeRules.WorkshopReviveQuotaBonus}";
             }
 
             string Upgrades(bool workshop)
@@ -238,7 +261,8 @@ namespace CheckersBrawl.UI
                     if (!set.HasBranch(RoguelikeCatalog.DoubleRollBranch)
                         || !set.HasBranch(RoguelikeCatalog.LoadedDiceBranch)) bags.Add(set);
                 }
-                if (bags.Count == 0) return hasBag ? $"已进化满   补给另加每组{RoguelikeRules.WorkshopTotalAmmoBonus}骰" : null;
+                string supply = $"复活+{RoguelikeRules.WorkshopReviveQuotaBonus} 每组+{RoguelikeRules.WorkshopTotalAmmoBonus}骰";
+                if (bags.Count == 0) return hasBag ? "补给·" + supply : null;
                 var bag = bags[_bagIndex % bags.Count];
                 int id = bag.InstanceId;
                 if (bags.Count > 1) Action("StationSwitchBag", "换组", () => { ++_bagIndex; Refresh(); });
@@ -248,8 +272,9 @@ namespace CheckersBrawl.UI
                 if (!bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch))
                     Action("StationLoaded", "灌铅", () => Apply(workshop ? RoguelikeRunApi.TryWorkshopLoadedDice(id)
                         : RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.LoadedDiceBranch), "已灌铅保底"));
+                if (Tiny) return $"组{bag.DiceSetNumber} " + (workshop ? supply : $"余{bag.AmmoRemaining}·连掷或保底");
                 return $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}   " + (workshop
-                    ? $"升级或补给·每组+{RoguelikeRules.WorkshopTotalAmmoBonus}骰" : "双骰连掷或灌铅保底");
+                    ? "补给·" + supply : "双骰连掷或灌铅保底");
             }
 
             void Apply(bool accepted, string result)
@@ -274,14 +299,21 @@ namespace CheckersBrawl.UI
                     {
                         if (_station.StandingAt == index && Exploring && RoguelikeRunApi.TryChooseDoor(door)) Leave();
                     });
-                    string reward = door.NodeType == NodeType.Elite ? "护住排首·胜取骰组进化"
-                        : door.NodeType == NodeType.Boss ? "首领战" : "清场·胜取战利品";
+                    var objective = RunObjective.For(door.NodeType, door.TargetChapter);
+                    string goal = objective.EnemyCrowns > 0 ? $"夺{objective.EnemyCrowns}冠" : "清场";
+                    if (objective.GuardFirst) goal = objective.EnemyCrowns > 0 ? "护首" + goal : "护首清场";
+                    bool final = door.TargetChapter == RoguelikeRules.ChapterCount &&
+                        door.TargetLevel == RoguelikeRules.BossLevelWithinChapter;
+                    string reward = goal + "·" + (final ? "最终战" :
+                        door.RewardType != RewardType.BuildTreeUpgrade ? "胜取战利品" :
+                        !_run.HasDiceUpgradeTarget ? "胜领新进化骰组" :
+                        Tiny ? "升旧组或铸新组" : "胜后升旧骰组，无可升则铸新组");
                     return door.Following.Left > 0 && !Compact
                         ? reward + $"   后继 {MapName(door.Following.Left)} / {MapName(door.Following.Right)}" : reward;
                 }
                 if (_flying) return "落稳再决定";
                 if (_station.Rescued) return "已接回原位   不耗复活";
-                return _result + "   点地试跳，点景窗跳往门前";
+                return Tiny ? _result + "·点景窗试跳" : _result + "   点地试跳，点景窗跳往门前";
             }
 
             static string MapName(int map) => LevelAssetLibrary.TryGetLevel(map, out var asset)
@@ -299,8 +331,8 @@ namespace CheckersBrawl.UI
                     if (Exploring && _station.JumpToDoor(index)) Refresh();
                 });
                 gate.interactable = !_flying;
-                float width = Compact ? 81 : 106;
-                float height = Compact ? 44 : 65;
+                float width = Tiny ? Mathf.Min(74, Mathf.Floor((_size.x - 32) / 2)) : Compact ? 85 : 106;
+                float height = Tiny ? 39 : Compact ? 44 : 65;
                 var rect = (RectTransform)gate.transform;
                 rect.sizeDelta = new Vector2(width, height);
                 _gates[index] = rect;
@@ -317,7 +349,14 @@ namespace CheckersBrawl.UI
                         : new Rect(0, (1 - ratio) / 2, 1, ratio);
                 }
                 string type = door.NodeType == NodeType.Elite ? "精英" : door.NodeType == NodeType.Boss ? "首领" : "普通";
-                var label = UiKit.CreateText("GateName", rect, type + " " + MapName(door.MapNumber), UiSkin.Font.Hint,
+                if (Tiny)
+                {
+                    var badge = TextBar("GateType", type, 0, 0, 24, 14);
+                    badge.SetParent(rect, false);
+                    UiKit.PlaceTopLeft(badge, 1, 1, new Vector2(24, 14));
+                }
+                string caption = (Tiny ? "" : type + " ") + MapName(door.MapNumber);
+                var label = UiKit.CreateText("GateName", rect, caption, UiSkin.Font.Hint,
                     TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
                 UiKit.PlaceTopLeft(label.rectTransform, 1, height - 18, new Vector2(width - 2, 16));
             }
@@ -368,7 +407,9 @@ namespace CheckersBrawl.UI
 
             Button Button(string name, string text, Action click)
             {
-                var button = UiKit.ActionButton(name, _page, text, Vector2.zero, new Vector2(80, 24), null);
+                var button = SketchButton.Create(_page, name, Vector2.one * .5f, Vector2.one * .5f,
+                    Vector2.zero, new Vector2(80, 24), null, text, Tiny ? UiSkin.Font.Hint : UiSkin.Font.Body);
+                TrimButtonPadding(button);
                 var owner = _page;
                 button.onClick.AddListener(() => { if (!_leaving && _page == owner) click(); });
                 return button;
