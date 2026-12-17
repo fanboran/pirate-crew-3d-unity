@@ -16,6 +16,13 @@ namespace CheckersBrawl.Battle
         public int GullCargoReleased => _gullAction?.Released ?? 0;
         public int GullCargoLanded => _gullAction?.Landed ?? 0;
 
+        /// <summary>放飞提示到离场前的实际鸟身坐标；只剩果囊时不再跟随。</summary>
+        public bool TryGetGullPosition(out Vector3 position)
+        {
+            position = default;
+            return _gullAction != null && _gullAction.TryGetPosition(out position);
+        }
+
         public bool TryPreviewGull(CrewBase unit, Vector3 point, out GullPass pass)
         {
             pass = default;
@@ -131,6 +138,12 @@ namespace CheckersBrawl.Battle
                 internal Vector3 Position, Floor;
                 internal float Age, Velocity, Hold;
                 internal bool Done, Landed;
+            }
+
+            internal bool TryGetPosition(out Vector3 position)
+            {
+                position = _pass.At(_meter);
+                return !_loggedDeparture;
             }
 
             internal Vector3 Ground { get; private set; }
