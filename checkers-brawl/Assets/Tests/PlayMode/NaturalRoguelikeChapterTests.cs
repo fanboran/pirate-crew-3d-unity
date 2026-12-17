@@ -419,6 +419,7 @@ namespace CheckersBrawl.Tests
                         VerifyNativeDiceTray(trace, cmd.Crew);
                         checkedLoadout = true;
                     }
+                    if (RunChoices) cmd = UseCarriedDice(cmd, trace);
                     if (_fullRun && tactical == null && !cmd.Jump && !cmd.Die.HasValue && trace.DiceShots == 0 &&
                         cmd.Weapon == WeaponId.Cannonball && BattleApi.DiceCount(DieKind.D8) > 0)
                         cmd = new Command(cmd.Crew, cmd.Point, cmd.Weapon, die: DieKind.D8, tactic: "实际掷骰");
@@ -498,7 +499,9 @@ namespace CheckersBrawl.Tests
                                     yield return null;
                                     continue;
                                 }
-                                cmd = alternative;
+                                cmd = cmd.Die.HasValue
+                                    ? new Command(cmd.Crew, alternative.Point, cmd.Weapon, die: cmd.Die, tactic: "跨战改瞄")
+                                    : alternative;
                             }
                         }
                         if (cmd.Doll != null)
@@ -556,6 +559,9 @@ namespace CheckersBrawl.Tests
                         if (partner.HasValue && partner != cmd.Die)
                             Assert.AreEqual(partnerCountBefore - 1, dice.DiceCount(partner.Value));
                         trace.Log($"实掷 {cmd.Die}+{partner} 余量 {diceAmmoBefore}→{dice.AmmoRemaining}");
+                        if (RunChoices)
+                            Debug.Log($"[RunChoices] 实掷骰组{dice.DiceSetNumber} {cmd.Die}+{partner} " +
+                                $"余量={diceAmmoBefore}→{dice.AmmoRemaining} 灌铅={dice.HasBranch(RoguelikeCatalog.LoadedDiceBranch)}");
                         trace.DiceShots++;
                     }
                     if (coin)

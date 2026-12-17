@@ -146,6 +146,9 @@ namespace CheckersBrawl.Tests
                 var trace = new BattleTrace(_seed, run, false);
                 yield return PlayFromRealButton(trace);
                 totalDiceShots += trace.DiceShots;
+                if (RunChoices)
+                    Debug.Log($"[RunChoices] {chapter}-{floor} 地图={trace.Map} 路线={run.CurrentNode} " +
+                        $"结果={trace.Outcome} 实掷={trace.DiceShots} 剩余复活={run.ReviveQuota}");
 
                 if (trace.Outcome != MatchOutcome.Team0Win)
                 {
@@ -155,7 +158,8 @@ namespace CheckersBrawl.Tests
                     Assert.IsTrue(run.RunFailed, trace.Report("真实败局必须标记冒险失败"));
                     AssertTerminalWithoutOldOffers(run);
                     yield return ReturnThroughResult();
-                    yield return VerifyCleanRestart(run);
+                    if (RunChoices && stage > 0) yield return RestartFromUnlockedKit(run);
+                    else yield return VerifyCleanRestart(run);
                     string loss = trace.Report($"FULL_RUN_NOT_CLEARED 自然败退于 {chapter}-{floor}；原因={cause}；"
                         + $"此前胜场={string.Join(",", wins)}；真实掷骰={totalDiceShots} 次；已验证重开");
                     if (_requireClear) Assert.Fail(loss);
@@ -173,7 +177,8 @@ namespace CheckersBrawl.Tests
                     Assert.IsFalse(run.RunFailed, trace.Report("最终首领胜利却标记为失败"));
                     Assert.IsTrue(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.CompleteRun),
                         "正式通关没有触发真实通关里程碑");
-                    yield return VerifyCleanRestart(run);
+                    if (RunChoices && stage > 0) yield return RestartFromUnlockedKit(run);
+                    else yield return VerifyCleanRestart(run);
                     Debug.Log("[RogueNatural] FULL_RUN_CLEARED 真实全胜并重新开局；胜场="
                         + string.Join(",", wins) + "；真实掷骰次数=" + totalDiceShots);
                     yield break;
@@ -187,6 +192,7 @@ namespace CheckersBrawl.Tests
                 yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
                     tactical: _tacticalPolicy, armorBoots: _armorBoots);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
+                if (RunChoices && stage == 0) yield return VisitFirstWorkshop(run);
                 yield return ChooseVisibleNextDoor(run);
                 Assert.AreEqual(nextChapter, run.CurrentChapter);
                 Assert.AreEqual(nextFloor, run.CurrentLevel);
