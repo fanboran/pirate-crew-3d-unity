@@ -344,10 +344,23 @@ namespace CheckersBrawl.Tests
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.IsNotEmpty(hits);
-            var target = ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hits[0].gameObject);
-            Assert.AreSame(button.gameObject, target, "真实槽位应吃到该鼠标射线");
+            var hit = hits[0].gameObject;
+            Assert.AreSame(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit),
+                "真实槽位应拥有这个鼠标命中，允许先打到内部 Seat");
+            Assert.AreSame(button.gameObject, ExecuteEvents.GetEventHandler<IPointerDownHandler>(hit),
+                "真实按下应送往短签宿主以便马上收起");
             pointer.pointerCurrentRaycast = hits[0];
-            Assert.IsTrue(ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerEnterHandler));
+            // PointerInputModule sends enter from the hit child up its parent chain. Looking
+            // up only the first handler stopped at Seat and never reached the actual bar.
+            for (Transform current = hit.transform; current != null; current = current.parent)
+            {
+                bool handled = ExecuteEvents.Execute(current.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                if (current == button.transform)
+                {
+                    Assert.IsTrue(handled);
+                    break;
+                }
+            }
             return pointer;
         }
 
