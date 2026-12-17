@@ -166,6 +166,11 @@ namespace CheckersBrawl.UI
                 || !crew.Alive || BattleApi.IsPaused || BattleApi.IsMatchDecided || BattleUiBridge.ConfirmDialogOpen)
                 return;
 
+            if (teamIndex != BattleApi.CurrentTeam.TeamIndex)
+            {
+                EventBus.Publish(BattleEvents.RivalInspectRequested, crew.CrewId);
+                return;
+            }
             BattleApi.SelectFromTeamBar(crew);
             EventBus.Publish(BattleEvents.CameraFocusRequested, crew.Focus);
         }

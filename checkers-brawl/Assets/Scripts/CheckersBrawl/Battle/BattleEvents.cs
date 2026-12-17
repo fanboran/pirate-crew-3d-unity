@@ -67,6 +67,9 @@ namespace CheckersBrawl.Battle
         /// <summary>请求战斗相机聚焦某目标（载荷 <see cref="Transform"/>；显式动作：点血条角色方块）。</summary>
         public static readonly Event<Transform> CameraFocusRequested = new();
 
+        /// <summary>主动点敌方顶栏：聚焦真实敌棋；普通居中遇到遮挡也不会进入此通道。</summary>
+        public static readonly Event<int> RivalInspectRequested = new();
+
         /// <summary>请求战斗相机平滑居中到「选中单位 &gt; 当前回合行动单位」（无载荷；HUD「居中」按钮）。</summary>
         public static readonly Event CameraCenterRequested = new();
 

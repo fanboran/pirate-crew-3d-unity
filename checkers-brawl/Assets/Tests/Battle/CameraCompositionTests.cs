@@ -15,6 +15,18 @@ namespace CheckersBrawl.Battle.Tests
         static bool IsSafe(Vector3 point, Vector3 pose, Vector2 visible) =>
             CameraComposition.IsSafe(point, pose, Vector3.right, Vector3.up, visible);
 
+        [Test]
+        public void InspectKeepsASightlineOrSweepsTheSmallestClearAngle()
+        {
+            const float yaw = 357f;
+            Assert.AreEqual(yaw, CameraComposition.NearestInspectionYaw(yaw, _ => true));
+            Assert.AreEqual(yaw, CameraComposition.NearestInspectionYaw(yaw, _ => false));
+            Assert.AreEqual(yaw - 12f, CameraComposition.NearestInspectionYaw(yaw,
+                a => a - yaw >= 20f || yaw - a >= 11f));
+            Assert.AreEqual(yaw + 16f, CameraComposition.NearestInspectionYaw(yaw,
+                a => a - yaw >= 15f || yaw - a >= 19f));
+        }
+
         [TestCase(29f, 16f)]
         [TestCase(13f, 20f)]
         [TestCase(7.25f, 4f)]

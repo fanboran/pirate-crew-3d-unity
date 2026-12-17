@@ -126,6 +126,7 @@ namespace CheckersBrawl.Battle
         // ---- 位姿（目标 + 现实；"位姿全目标化"不变量的载体）----
         float _yaw;
         float _targetYaw;
+        bool _inspectionTurn;
         float _pitch;
         float _targetPitch;
         // 取景恒定一档（禁多镜头距离裁决）：运行时目标档不被任何输入改写，
@@ -403,6 +404,7 @@ namespace CheckersBrawl.Battle
             _sceneUnloading = false;
             EventBus.Subscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Subscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
+            EventBus.Subscribe(BattleEvents.RivalInspectRequested, OnRivalInspectRequested);
             EventBus.Subscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
             EventBus.Subscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
             EventBus.Subscribe(BattleEvents.OperationChanged, OnOperationChanged);
@@ -423,6 +425,7 @@ namespace CheckersBrawl.Battle
             // 【退订，不是再订阅】订阅/退订必须成对（把 Subscribe 抄进 OnDisable 会让订阅表翻倍）。
             EventBus.Unsubscribe(BattleEvents.TurnEnded, OnTurnEnded);
             EventBus.Unsubscribe(BattleEvents.CameraFocusRequested, OnCameraFocusRequested);
+            EventBus.Unsubscribe(BattleEvents.RivalInspectRequested, OnRivalInspectRequested);
             EventBus.Unsubscribe(BattleEvents.CameraCenterRequested, OnCameraCenterRequested);
             EventBus.Unsubscribe(BattleEvents.CameraOverviewToggleRequested, OnCameraOverviewToggleRequested);
             EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
@@ -719,6 +722,7 @@ namespace CheckersBrawl.Battle
         void SmoothManualCamera(float deltaTime)
         {
             float t = CameraFeelRules.ApproachAlpha(orbitSmoothingPerSecond, deltaTime);
+            if (_inspectionTurn && Mathf.Abs(_targetYaw - _yaw) < .1f) _inspectionTurn = false;
             if (!Mathf.Approximately(_yaw, _targetYaw))
                 _yaw = Mathf.Lerp(_yaw, _targetYaw, t);
             if (!Mathf.Approximately(_pitch, _targetPitch))
@@ -731,6 +735,7 @@ namespace CheckersBrawl.Battle
 
         void TakeManualControl()
         {
+            CancelInspectionTurn();
             if (!_ownership.TakeManual())
                 return;
 
@@ -1122,6 +1127,7 @@ namespace CheckersBrawl.Battle
         {
             if (payload.Active)
             {
+                CancelInspectionTurn(); // 开始瞄准后不延续上一段主动看敌棋的转向。
                 if (payload.Module == OperationModuleKind.StandardThrow)
                     _ownership.ResumeDirection();
                 CancelPlayerHandoff(); // 已经开始瞄准，不把玩家指针下的地形接着推走。
@@ -1330,6 +1336,51 @@ namespace CheckersBrawl.Battle
             FocusOn(target);
         }
 
+        void OnRivalInspectRequested(int crewId)
+        {
+            if (battle == null || battle.IsMatchOver || BattlePause.IsPaused ||
+                _captureFocusLocked || _captureOrthoLocked || Station != null ||
+                (interaction != null && !InteractionRules.CameraCenterAllowed(interaction.State)))
+                return;
+            CrewBase pawn = FindCrew(crewId);
+            BattleTeam team = battle.CurrentTeam;
+            if (pawn == null || !pawn.Alive || team == null || team.TeamIndex == pawn.TeamIndex) return;
+            FocusOn(pawn.transform);
+            var world = battle.PhysicsWorld;
+            if (mainCamera == null || !mainCamera.orthographic || world?.TerrainCollision == null) return;
+            // 两次真实点击可能相邻。已有手动转向若仍能看清则保留，否则只从当前画面找最近角。
+            Vector3 focus = _goalPosition;
+            if (CanReadInspectedPawn(pawn, world, focus, _targetYaw, fullBody: false)) return;
+            float yaw = CameraComposition.NearestInspectionYaw(_yaw,
+                angle => CanReadInspectedPawn(pawn, world, focus, angle, fullBody: true));
+            _targetYaw = yaw;
+            _inspectionTurn = Mathf.Abs(yaw - _yaw) >= .1f;
+        }
+
+        bool CanReadInspectedPawn(CrewBase pawn, BattlePhysicsWorld world, Vector3 focus, float yaw, bool fullBody)
+        {
+            Vector3 center = pawn.PhysicsCenter;
+            float height = pawn.WorldHalfExtents.y;
+            Vector3 towardCamera = CameraFraming.ComputeFocusOffset(yaw, CameraFraming.BasePitchDegrees, 1f);
+            float depth = _runtimeProjectionDepth - mainCamera.nearClipPlane;
+            bool Clear(Vector3 point)
+            {
+                float distance = depth - Vector3.Dot(point - focus, towardCamera);
+                return distance > .10f && !world.Raycast(point + towardCamera * distance, -towardCamera,
+                    distance - .10f, out _, out _, out _, pawn.CrewId);
+            }
+            // 蓝 5 曾只露头，蓝 7 被屋顶全遮。不能只验一条中心射线或检测 HUD 矩形。
+            return Clear(center) && Clear(center + Vector3.up * (height * .70f)) &&
+                (!fullBody || Clear(center - Vector3.up * (height * .50f)));
+        }
+
+        void CancelInspectionTurn()
+        {
+            if (!_inspectionTurn) return;
+            _inspectionTurn = false;
+            _targetYaw = _yaw;
+        }
+
         void OnCameraCenterRequested()
         {
             // 「居中」按钮：选中单位 > 当前回合行动单位；只在自由 / 选中态生效。
@@ -1355,6 +1406,7 @@ namespace CheckersBrawl.Battle
         {
             if (target == null)
                 return;
+            CancelInspectionTurn();
             _ownership.ResumeDirection();
             ClearOpeningFrame();
             ResetShot();

@@ -91,6 +91,19 @@ namespace CheckersBrawl.Battle
             return null;
         }
 
+        /// <summary>仅显式看敌棋：当前角度能读就不转。近处没有干净角度时，宁可保留原朝向。</summary>
+        public static float NearestInspectionYaw(float yaw, System.Predicate<float> readable)
+        {
+            if (readable(yaw)) return yaw;
+            // 一次点击有限采样，按绝对角差逐档扩展；普通帧不做射线。
+            for (int turn = 4; turn <= 120; turn += 4)
+            {
+                if (readable(yaw + turn)) return yaw + turn;
+                if (readable(yaw - turn)) return yaw - turn;
+            }
+            return yaw;
+        }
+
         /// <summary>瞄准时向首个预计接触点让出四成距离；超远目标按可见幅面收住，保留出手棋。
         /// 两轴共用一个比例，故焦点始终在二者连线上，斜向远投不会因单轴越界改变方向。</summary>
         public static Vector3 AimFocus(Vector3 actor, Vector3 contact, Vector3 right, Vector3 up, Vector2 visible)
