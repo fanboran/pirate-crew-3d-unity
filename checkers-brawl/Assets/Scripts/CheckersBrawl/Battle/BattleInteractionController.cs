@@ -422,11 +422,22 @@ namespace CheckersBrawl.Battle
             _intent = _input.Sample();
             if (battle.Station != null)
             {
-                if (_intent.PausePressed) BattleUiBridge.RequestOpenPause();
-                else if (!BattlePause.IsPaused && _intent.PrimaryPressed && !IsPointerOverUi())
+                BattleIntentFrame stationIntent = ReviewExecutingPointer ?? _intent;
+                if (stationIntent.PausePressed) BattleUiBridge.RequestOpenPause();
+                else if (!BattlePause.IsPaused && stationIntent.PrimaryPressed)
                 {
-                    var point = PixelScaleContract.ZoomToView(_intent.PointerScreenPosition,
-                        battleCamera.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));
+                    // 直接按本次点击像素做 UGUI 命中，避免同帧移入景窗仍把上一帧的空白当跳点。
+                    Vector2 pointer = stationIntent.PointerScreenPosition;
+                    if (EventSystem.current != null)
+                    {
+                        var hits = new List<RaycastResult>();
+                        EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current)
+                            { position = pointer }, hits);
+                        foreach (var hit in hits)
+                            if (hit.gameObject.GetComponentInParent<Canvas>() != null) return;
+                    }
+                    var point = PixelScaleContract.ZoomToView(pointer, battleCamera.pixelRect.center,
+                        Mathf.Max(1f, PixelartZoom.Current));
                     battle.Station.JumpAt(battleCamera.ScreenPointToRay(point));
                 }
                 return;
@@ -764,7 +775,7 @@ namespace CheckersBrawl.Battle
         ParasolFanGesture _parasolGesture;
         WeaponProjectile _inputParasol;
 
-        /// <summary>PlayMode 替换执行态的指针设备，不跳过同一个战斗操作和真实伞轨迹。</summary>
+        /// <summary>PlayMode 替换执行态或关间驿站的指针设备，不跳过同一个战斗操作和真实伞轨迹。</summary>
         public BattleIntentFrame? ReviewExecutingPointer { get; set; }
 
         void HandleExecutingPointer(in BattleIntentFrame pointer, bool overUi)

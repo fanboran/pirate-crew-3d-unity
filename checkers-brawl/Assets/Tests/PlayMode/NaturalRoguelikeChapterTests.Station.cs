@@ -6,6 +6,8 @@ using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Roguelike;
+using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -32,6 +34,7 @@ namespace CheckersBrawl.Tests
             foreach (int id in roster)
                 Assert.NotNull(FindRow("StationPiece" + id), "战后名册缺少棋子" + id);
             yield return DemoCapture.Observe("station-02-rewards");
+            yield return CheckTinyStation("领奖");
             yield return ClickStation("StationLootArmorShell");
             Assert.IsFalse(run.HasPendingLoot);
             Assert.IsTrue(run.Pieces[0].HasAttachment(AttachmentId.ArmorShell));
@@ -40,6 +43,7 @@ namespace CheckersBrawl.Tests
             yield return ClickStation("StationWorkshop");
             Assert.IsTrue(run.WorkshopPending);
             yield return DemoCapture.Observe("station-04-workshop");
+            yield return CheckTinyStation("工坊");
             yield return ClickStation("StationWorkshopDice");
             Assert.IsFalse(run.WorkshopPending);
             Assert.IsNull(FindRow("StationWorkshop"));
@@ -65,6 +69,8 @@ namespace CheckersBrawl.Tests
             Debug.Log($"[Waystation] 真胜入站，名册={string.Join(",", roster)} 复活={quota}，首棋领甲，工坊七骰，"
                 + $"门={images[0].name}@{station.Door(0)} / {images[1].name}@{station.Door(1)}");
             yield return DemoCapture.Observe("station-05-two-gates");
+            yield return CheckTinyStation("双门");
+            if (ProbeStation) yield return StationInputCheck(station);
             yield return ApproachGate(station, first);
             yield return DemoCapture.Observe("station-06-before-choice");
             if (run.PieceCount > 1)
@@ -81,6 +87,7 @@ namespace CheckersBrawl.Tests
             CollectionAssert.AreEqual(roster, run.Pieces.Select(p => p.Id));
             Assert.AreEqual(quota, run.ReviveQuota);
             Assert.IsTrue(run.HasPendingRoute);
+            yield return CheckTinyStation("确认");
             yield return ClickStation("StationConfirm");
             yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
             yield return SceneFlowTests.WaitForTransitionEnd();
@@ -103,6 +110,110 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(station.Rescued);
             Assert.NotNull(FindRow("StationConfirm"));
             Debug.Log($"[Waystation] 第{station.Selected + 1}席落稳第{gate + 1}门 {station.Foot(station.Selected)}");
+        }
+
+        static bool ProbeStation => Environment.GetEnvironmentVariable("PC3D_STATION_LAYOUT") == "1";
+
+        // 附加边界验收与全程分开标记：只收放 HUD 逻辑视口，不写设置，不注入对局或改物理。
+        static IEnumerator CheckTinyStation(string state)
+        {
+            if (!ProbeStation) yield break;
+            var root = (RectTransform)FindRow("Waystation").transform;
+            var a = root.anchorMin;
+            var b = root.anchorMax;
+            var size = root.sizeDelta;
+            var pos = root.anchoredPosition;
+            try
+            {
+                root.anchorMin = root.anchorMax = Vector2.one * .5f;
+                root.sizeDelta = new Vector2(160, 120);
+                root.anchoredPosition = Vector2.zero;
+                yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var seen = new List<(string Name, Rect Box)>();
+                var corners = new Vector3[4];
+                foreach (var button in root.GetComponentsInChildren<Button>())
+                {
+                    var rect = (RectTransform)button.transform;
+                    rect.GetWorldCorners(corners);
+                    var low = root.InverseTransformPoint(corners[0]);
+                    var high = root.InverseTransformPoint(corners[2]);
+                    var box = Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+                    string context = $"160×120 {state} {button.name} {box}";
+                    Assert.IsTrue(box.xMin >= -80.5f && box.xMax <= 80.5f && box.yMin >= -60.5f && box.yMax <= 60.5f,
+                        "控件越界 " + context);
+                    foreach (var other in seen)
+                        Assert.IsFalse(box.Overlaps(other.Box), context + " 与 " + other.Name + " 重叠");
+                    seen.Add((button.name, box));
+                }
+                Assert.Greater(seen.Count, 2, "控件不完整 " + state);
+                foreach (var text in root.GetComponentsInChildren<TMPro.TextMeshProUGUI>())
+                {
+                    if (string.IsNullOrEmpty(text.text)) continue;
+                    var needed = text.GetPreferredValues(text.text, 4096, 4096);
+                    var rect = text.rectTransform.rect;
+                    Assert.IsTrue(needed.x <= rect.width + 1 && needed.y <= rect.height + 1,
+                        $"160×120 {state} 字形超格 {text.text} {needed} / {rect.size}");
+                }
+                Debug.Log($"[WaystationCheck] 160×120 {state} {seen.Count} 控件不重叠，字形可容纳");
+            }
+            finally
+            {
+                root.anchorMin = a;
+                root.anchorMax = b;
+                root.sizeDelta = size;
+                root.anchoredPosition = pos;
+            }
+            yield return null;
+            yield return null;
+        }
+
+        static IEnumerator StationInputCheck(BattleWaystation station)
+        {
+            var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+            var old = station.Foot(station.Selected);
+            var camera = Camera.main;
+            // 从中央的实际地面取一个非门点；用屏幕像素走缩放、遮挡和正式地面拾取。
+            yield return new WaitForSecondsRealtime(.45f);
+            var mid = (station.Door(0) + station.Door(1)) / 2;
+            var pixel = PixelScaleContract.ViewToZoomed((Vector2)camera.WorldToScreenPoint(mid),
+                camera.pixelRect.center, Mathf.Max(1, PixelartZoom.Current));
+            try
+            {
+                input.ReviewExecutingPointer = new BattleIntentFrame { PointerScreenPosition = pixel, PrimaryPressed = true };
+                yield return null;
+                input.ReviewExecutingPointer = null;
+                Assert.IsTrue(station.Airborne, "中心可站面点击未起跳 " + pixel);
+                yield return Wait(() => !station.Airborne, "站内点地未落稳");
+                Assert.IsFalse(station.Rescued);
+                Vector3 at = station.Foot(station.Selected);
+                Assert.Greater(Vector3.Distance(at, old), .6f);
+                Assert.AreEqual(-1, station.StandingAt);
+                input.ReviewExecutingPointer = new BattleIntentFrame { PausePressed = true };
+                yield return null;
+                input.ReviewExecutingPointer = null;
+                Assert.IsTrue(BattleApi.IsPaused);
+                yield return CheckTinyStation("暂停");
+                yield return ClickStation("StationSettings");
+                yield return new WaitForSecondsRealtime(.38f);
+                var stack = FindRow("BattleSettingsOverlay").GetComponent<UiModalStack>();
+                Assert.IsTrue(stack.IsOpen && BattleApi.IsPaused);
+                input.ReviewExecutingPointer = new BattleIntentFrame { PausePressed = true };
+                yield return null;
+                input.ReviewExecutingPointer = null;
+                Assert.IsTrue(stack.IsOpen && BattleApi.IsPaused, "P 不应穿过设置");
+                yield return DemoCapture.Observe("station-05b-settings");
+                Assert.IsTrue(stack.HandleEscape());
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.IsTrue(BattleApi.IsPaused && !stack.IsOpen);
+                yield return ClickStation("StationResume");
+                Assert.IsFalse(BattleApi.IsPaused);
+                Assert.AreEqual(at, station.Foot(station.Selected));
+                Assert.IsNull(FindRow("StationConfirm"));
+                Debug.Log($"[WaystationCheck] 点地 {pixel}: {old}→{at}，P 暂停/设置/返回位置不变");
+            }
+            finally { if (input != null) input.ReviewExecutingPointer = null; }
         }
 
         static IEnumerator ClickStation(string name)
