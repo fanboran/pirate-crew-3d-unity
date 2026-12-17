@@ -285,6 +285,7 @@ namespace CheckersBrawl.Battle
 
             // 有安全直接炮时，不为几分更好的纯伤害拖长回合。紧邻水缘且可能被向外推出的棋子才主动比较撤位。
             float bestFallback = float.NegativeInfinity;
+            bool fallbackIsRescue = false;
             BattleAiPlan fallback = default;
             for (int i = 0; i < _situations.Count; i++)
             {
@@ -334,6 +335,7 @@ namespace CheckersBrawl.Battle
                         (necessaryRetreat || !ReturnsToDetourOrigin(actor.CrewId, landing)))
                     {
                         bestFallback = priority;
+                        fallbackIsRescue = necessaryRetreat;
                         fallback = new BattleAiPlan(BattleAiActionKind.Jump, actor.CrewId, default, velocity, landing);
                     }
                 }
@@ -383,9 +385,14 @@ namespace CheckersBrawl.Battle
             bool supplied = TryChooseSupply(actors, enemies, world, lockedCrewId, reachableSupply,
                 hasDirect || movedWithShot ? bestValue : bestFallback, out var supply);
             BattleAiPlan detour = default;
-            bool detourFound = mayNeedDetour && !movedWithShot && !supplied &&
+            // 高跳会让掩体顶面变成「靠近但仍无炮」的合法保底位。不能仅因这一步
+            // 抹掉同一回合能侧移后真开炮的机会。已有炮、救命撤位和抢箱均不改；
+            // 只用剩下的投掷/物理配额看掩体侧边，不为普通推进重开多跳寻路。
+            bool compareCover = !hasDirect && !movedWithShot && !supplied && !fallbackIsRescue &&
+                (mayNeedDetour || actors.Count == 1);
+            bool detourFound = compareCover &&
                 (TryFindCoverStep(actors, enemies, world, ref remaining, ref remainingSteps, out detour) ||
-                TryFindDetour(actors, enemies, world, ref remaining, ref remainingSteps, out detour));
+                (mayNeedDetour && TryFindDetour(actors, enemies, world, ref remaining, ref remainingSteps, out detour)));
             LastSpeculativeTrajectoryCount = SpeculativeTrajectoryLimit - remaining;
             LastSpeculativePhysicsSteps = SpeculativeStepLimit - remainingSteps;
 
