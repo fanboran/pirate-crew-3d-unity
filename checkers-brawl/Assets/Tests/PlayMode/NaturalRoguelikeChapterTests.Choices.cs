@@ -1,7 +1,8 @@
 using System;
 using System.Collections;
 using System.Linq;
-using System.Reflection;
+using System.Collections.Generic;
+using UnityEngine.EventSystems;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
@@ -43,6 +44,105 @@ namespace CheckersBrawl.Tests
                 if (BattleApi.DiceCount(die) > 0)
                     return new Command(cmd.Crew, cmd.Point, WeaponId.Cannonball, die: die, tactic: "跨战实掷");
             return cmd;
+        }
+
+        static IEnumerator VerifyOpeningActions(BattleController battle, BattleInteractionController input,
+            CrewBase pawn, bool dice)
+        {
+            var world = battle.PhysicsWorld;
+            var hits = new List<RaycastResult>();
+            PointerEventData pointer = null;
+            Vector3[] arc = new Vector3[StandardThrowRules.PreviewMaxSteps];
+            int actions = 0;
+            void Count(ActionSelectedPayload action)
+            {
+                if (action.CrewId == pawn.CrewId && action.Kind ==
+                    (dice ? BattleActionKind.UseWeapon : BattleActionKind.ThrowSelf)) actions++;
+            }
+
+            EventBus.Subscribe(BattleEvents.ActionSelected, Count);
+            try
+            {
+                int turn = battle.CurrentTeam.TotalTurnsTaken;
+                for (int index = 0; index < (dice ? 1 : 2); index++)
+                {
+                    Assert.AreSame(pawn, input.SelectedCharacter);
+                    Assert.AreEqual(turn, battle.CurrentTeam.TotalTurnsTaken);
+                    if (dice) Assert.IsTrue(BattleApi.SelectDie(DieKind.D8));
+                    else Assert.IsTrue(input.SelectThrowSelf());
+                    yield return new WaitForSecondsRealtime(.45f);
+                    Assert.IsTrue(input.IsOperationActive);
+                    Vector3 start = pawn.PhysicsCenter;
+                    Vector3 foot = start - Vector3.up * pawn.WorldHalfExtents.y;
+                    bool found = false;
+                    for (int ring = 0; ring < 7 && !found; ring++)
+                    for (int ray = 0; ray < 24 && !found; ray++)
+                    {
+                        float reach = dice ? 8 - ring : 1.5f + ring * .5f;
+                        Vector3 spot = foot + Quaternion.Euler(0, ray * 15f, 0) * Vector3.forward * reach;
+                        if (!world.TerrainCollision.SampleTopY(spot.x, spot.z, foot.y + 1.5f, out spot.y) ||
+                            !TryVisiblePoint(world, Camera.main, pawn, spot, out var cursor, out var aim,
+                                out _, hits, ref pointer, false) || aim.Water || aim.Normal.y < .7f)
+                            continue;
+                        if (!dice)
+                        {
+                            var v = PointAimRules.SelectJump(world, start, aim.Point, pawn.WorldHalfExtents, pawn.CrewId, arc);
+                            if (!JumpRules.PredictLanding(world, start, v, pawn.WorldHalfExtents, pawn.CrewId, arc,
+                                out _, out var hit, out _, out bool blocked) || blocked ||
+                                hit.Kind != BallisticHitKind.Floor || Vector3.Distance(hit.SurfacePoint, aim.Point) > .4f)
+                                continue;
+                        }
+                        input.ReviewPointAimScreenPosition = cursor;
+                        yield return null;
+                        var actual = input.AimImpactHit;
+                        found = dice ? actual.Kind == BallisticHitKind.Floor || actual.Kind == BallisticHitKind.Obstacle
+                            : actual.Kind == BallisticHitKind.Floor && Vector3.Distance(actual.SurfacePoint, aim.Point) < .55f;
+                    }
+                    Assert.IsTrue(found, "重开后没有找到真实镜头可点击的落点");
+                    BattleApi.ConfirmOperation();
+                    input.ReviewPointAimScreenPosition = null;
+                    Assert.AreEqual(index + 1, actions);
+                    if (dice)
+                    {
+                        Assert.AreEqual(6, BattleApi.DiceSets[0].AmmoRemaining);
+                        Debug.Log("[RunChoices] 新局实掷 D8 7→6");
+                        yield break;
+                    }
+                    yield return Wait(() => input.State == InteractionState.SelectedIdle && pawn.IsGrounded,
+                        "重开试跳没有回到同棋待操作状态");
+                    float displacement = Vector3.Distance(start, pawn.PhysicsCenter);
+                    Assert.Greater(displacement, .7f);
+                    Assert.AreSame(pawn, input.SelectedCharacter);
+                    Assert.IsTrue(pawn.CurrentAction.CanShoot);
+                    Assert.AreEqual(index == 0, pawn.CurrentAction.CanThrow);
+                    Debug.Log($"[RunChoices] 同回合第{index + 1}跳已着地 id={pawn.CrewId} 位移={displacement:F2} 仍可出手");
+                }
+                Assert.IsFalse(input.SelectThrowSelf(), "双跳不得有第三次");
+            }
+            finally
+            {
+                input.ReviewPointAimScreenPosition = null;
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, Count);
+            }
+        }
+
+        static IEnumerator ClaimPairAndCheckNextBattle(RoguelikeRunState run)
+        {
+            var bag = run.Weapons.Single(w => w.WeaponId == RoguelikeWeaponId.GamblerDice);
+            int left = bag.AmmoRemaining;
+            ClickRow("DoubleRoll" + bag.InstanceId);
+            yield return Wait(() => !run.HasPendingLoot, "精英战利品没有兑现双骰连掷");
+            Assert.IsTrue(bag.CanPair);
+            Assert.AreEqual(Math.Max(2, left), bag.AmmoRemaining);
+            Debug.Log($"[RunChoices] 1-2 真胜精英，骰组{bag.DiceSetNumber}已进化双骰，余量={bag.AmmoRemaining}");
+        }
+
+        static void ObserveChoiceRoll(OperationChangedPayload action)
+        {
+            if (!action.Roll.HasValue) return;
+            var roll = action.Roll.Value;
+            Debug.Log($"[RunChoices] 实战掷出 实例{roll.Cost.WeaponInstanceId} 余{roll.Cost.AmmoRemainingAfter} " +
+                $"{roll.First.Kind}={roll.First.Value} {roll.Second?.Kind}={roll.Second?.Value}");
         }
 
         static IEnumerator RestartFromUnlockedKit(RoguelikeRunState old)
@@ -87,8 +187,6 @@ namespace CheckersBrawl.Tests
             var pawn = battle.GetTeam(0).Characters[0];
             var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
             Assert.IsTrue(input.SelectedCharacter == pawn || input.SelectUnit(pawn));
-            Assert.AreEqual(!dice, (bool)typeof(CrewBase).GetField("_extraJump",
-                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pawn));
             Assert.AreEqual(dice ? 1 : 0, BattleApi.DiceSets.Count);
             if (dice)
             {
@@ -97,6 +195,7 @@ namespace CheckersBrawl.Tests
                 Assert.IsFalse(bag.HasBranch(RoguelikeCatalog.LoadedDiceBranch) ||
                     bag.HasBranch(RoguelikeCatalog.DoubleRollBranch));
             }
+            yield return VerifyOpeningActions(battle, input, pawn, dice);
             Debug.Log($"[RunChoices] 隔离盘解锁已核，旧局结束于{old.CurrentChapter}-{old.CurrentLevel}，" +
                 $"新1-1实战方案={fresh.Opening} 复活={fresh.ReviveQuota} 骰组={BattleApi.DiceSets.Count}");
         }

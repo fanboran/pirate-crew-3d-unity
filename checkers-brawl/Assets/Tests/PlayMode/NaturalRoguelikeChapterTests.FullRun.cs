@@ -144,7 +144,12 @@ namespace CheckersBrawl.Tests
                 Assert.IsFalse(run.RunFailed || run.RunComplete || run.HasPendingLoot || run.HasPendingRoute || run.WorkshopPending,
                     "进入真实出战前上一个节点必须收口");
                 var trace = new BattleTrace(_seed, run, false);
-                yield return PlayFromRealButton(trace);
+                if (RunChoices) EventBus.Subscribe(BattleEvents.OperationChanged, ObserveChoiceRoll);
+                try { yield return PlayFromRealButton(trace); }
+                finally
+                {
+                    if (RunChoices) EventBus.Unsubscribe(BattleEvents.OperationChanged, ObserveChoiceRoll);
+                }
                 totalDiceShots += trace.DiceShots;
                 if (RunChoices)
                     Debug.Log($"[RunChoices] {chapter}-{floor} 地图={trace.Map} 路线={run.CurrentNode} " +
@@ -189,8 +194,11 @@ namespace CheckersBrawl.Tests
                 int nextFloor = floor == RoguelikeRules.LevelsPerChapter ? 1 : floor + 1;
                 Assert.AreEqual(nextChapter, run.RouteTargetChapter);
                 Assert.AreEqual(nextFloor, run.RouteTargetLevel);
-                yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
-                    tactical: _tacticalPolicy, armorBoots: _armorBoots);
+                if (RunChoices && stage == 1 && run.CurrentNode == NodeType.Elite && RoguelikeRunApi.HasDiceUpgradeLoot)
+                    yield return ClaimPairAndCheckNextBattle(run);
+                else
+                    yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
+                        tactical: _tacticalPolicy, armorBoots: _armorBoots);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
                 if (RunChoices && stage == 0) yield return VisitFirstWorkshop(run);
                 yield return ChooseVisibleNextDoor(run);
