@@ -38,7 +38,7 @@ namespace CheckersBrawl.UI
             string contents = weapons.Count == 0 ? "本席只用战场常备道具" : string.Join("、", weapons);
             if (RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete &&
                 RoguelikeRunApi.Run.TryGetPiece(id, out var pawn) && pawn.HasAttachment(AttachmentId.PersonalAnchor))
-                contents += $"\n贴身重锚：每战额外{RoguelikeRunApi.PersonalAnchorCharges}发，换席不移交。";
+                contents += "\n贴身重锚：" + UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges) + "，换席不移交。";
             return $"{id} 号 · 第 {slot + 1} 席\n{contents}\n换席换道具，挂件跟棋子。";
         }
 

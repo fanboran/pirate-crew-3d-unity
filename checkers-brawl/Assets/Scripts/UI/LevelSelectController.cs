@@ -543,13 +543,14 @@ namespace CheckersBrawl.UI
                     if (!pawn.HasAttachment(AttachmentId.PersonalAnchor)) { anchor = true; break; }
             if (!detail)
             {
-                if (anchor) return "补给、骰组或装锚";
+                if (anchor) return "补给/骰组/" + UiTextRules.WeaponName(WeaponId.Anchor);
                 if (!dice) return "每章一次：补给或组装骰组";
                 return upgrade ? "每章一次：补给或骰组进化" : "每章一次：补额度与骰子";
             }
 
             string offer = dice ? $"复活额度 +{quota}，每套骰子 +{refill}。" : $"暂无骰组。补 {quota} 点复活，或组装七骰。";
-            if (anchor) return offer + "\n也可给一枚棋装重锚，占本章这次工坊。原门保留。";
+            if (anchor) return offer + "\n贴身重锚给一枚棋" +
+                UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges) + "，也占本次工坊。";
             return offer + "\n" + (upgrade ? "也可选骰组进化。原路线保留。" : "整备后仍可选原来的两条路线。");
         }
 
@@ -584,7 +585,9 @@ namespace CheckersBrawl.UI
         void AddReplacementRows(ref int index, PieceState piece, AttachmentId reward)
         {
             if (chapterNameText != null)
-                chapterNameText.text = $"棋子 {piece.Id} 已满    装备{RoguelikeCatalog.GetAttachment(reward).DisplayName}";
+                chapterNameText.text = reward == AttachmentId.PersonalAnchor && RoguelikeRunApi.Run.WorkshopPending
+                    ? $"{piece.Id}号{UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges)}·选换下"
+                    : $"棋子 {piece.Id} 已满    装备{RoguelikeCatalog.GetAttachment(reward).DisplayName}";
             if (listTitleText != null) listTitleText.text = "选择要丢弃的一件物品";
             var shown = new HashSet<AttachmentId>();
             foreach (var old in piece.Attachments)
@@ -602,9 +605,10 @@ namespace CheckersBrawl.UI
                 AddRow(index++, $"丢弃{definition.DisplayName}    {loss}", button =>
                 {
                     if (InputBlocked || _replaceTarget != piece || _chosenLoot != reward) return;
-                    Choose(button, reward == AttachmentId.PersonalAnchor && RoguelikeRunApi.Run.WorkshopPending
-                        ? RoguelikeRunApi.TryWorkshopAnchor(piece.Id, old)
-                        : RoguelikeRunApi.TryClaimAttachment(piece.Id, reward, old));
+                    if (reward == AttachmentId.PersonalAnchor && RoguelikeRunApi.Run.WorkshopPending)
+                        ChooseWorkshopAnchor(button, piece.Id, old);
+                    else
+                        Choose(button, RoguelikeRunApi.TryClaimAttachment(piece.Id, reward, old));
                 }, "Replace" + old);
             }
             AddRow(index++, "取消替换", _ => CancelReplacement(), "CancelReplacement");
@@ -809,7 +813,8 @@ namespace CheckersBrawl.UI
             if (!RoguelikeRunApi.CanWorkshopAnchor(piece.Id)) return;
             int charges = RoguelikeRunApi.PersonalAnchorCharges;
             bool full = piece.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece;
-            string label = _micro ? $"{piece.Id}号重锚+{charges}发" : $"给{piece.Id}号装重锚    每战+{charges}发";
+            string ammo = UiTextRules.PersonalAnchorAmmo(charges);
+            string label = _micro ? $"{piece.Id}号{ammo}" : $"给{piece.Id}号装重锚    {ammo}";
             AddRow(index++, label, button =>
             {
                 if (InputBlocked || !RoguelikeRunApi.CanWorkshopAnchor(piece.Id)) return;
@@ -819,8 +824,16 @@ namespace CheckersBrawl.UI
                     _chosenLoot = AttachmentId.PersonalAnchor;
                     Refresh();
                 }
-                else Choose(button, RoguelikeRunApi.TryWorkshopAnchor(piece.Id));
+                else ChooseWorkshopAnchor(button, piece.Id);
             }, "WorkshopPersonalAnchor");
+        }
+
+        void ChooseWorkshopAnchor(Button button, int pieceId, AttachmentId? replace = null)
+        {
+            bool installed = RoguelikeRunApi.TryWorkshopAnchor(pieceId, replace);
+            Choose(button, installed);
+            if (installed && statusText != null)
+                statusText.text = $"{pieceId}号{UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges)}";
         }
 
         void AddPreparationRows(ref int index, RoguelikeRunState run)

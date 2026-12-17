@@ -289,12 +289,16 @@ namespace CheckersBrawl.UI
 
             string Workshop()
             {
+                string ammo = UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges);
+                string issued = $"{Pawn.Id}号{ammo}";
                 if (_replace == AttachmentId.PersonalAnchor)
                 {
                     foreach (var old in new HashSet<AttachmentId>(Pawn.Attachments))
                         Action("StationReplace" + old, (Tiny ? "" : "换下") + Short(old), () =>
-                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id, old), $"{Pawn.Id}号已装重锚"));
+                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id, old), issued));
                     Action("StationCancel", "取消", () => { _replace = null; Refresh(); });
+                    CompactBar("StationWorkshopAnchorTerms", $"贴身重锚·{ammo}", 3, _size.y - 64,
+                        _size.x - 6, 17, Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
                     return $"给{Pawn.Id}号装重锚·换下哪件";
                 }
 
@@ -306,7 +310,6 @@ namespace CheckersBrawl.UI
                     Apply(RoguelikeRunApi.TryWorkshopResupply(), "已补给"));
                 if (RoguelikeRunApi.CanWorkshopAnchor(Pawn.Id))
                 {
-                    int shots = RoguelikeRunApi.PersonalAnchorCharges;
                     var button = Action("StationWorkshopAnchor", Tiny ? "锚" : $"给{Pawn.Id}号装重锚", () =>
                     {
                         if (Pawn.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece)
@@ -315,11 +318,10 @@ namespace CheckersBrawl.UI
                             Refresh();
                         }
                         else
-                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id), $"{Pawn.Id}号每战+{shots}锚");
+                            Apply(RoguelikeRunApi.TryWorkshopAnchor(Pawn.Id), issued);
                     });
                     if (Tiny) ((RectTransform)button.transform).sizeDelta = new Vector2(22, 24);
-                    string anchor = Compact ? $"{Pawn.Id}号每战+{shots}锚·占工坊"
-                        : $"{Pawn.Id}号每战多{shots}发定点落锚 · 占挂件位和本次工坊";
+                    string anchor = Compact ? $"{issued}·占工坊" : $"{issued} · 占挂件位和本次工坊";
                     CompactBar("StationWorkshopAnchorTerms", anchor, 3, _size.y - 64, _size.x - 6, 17,
                         Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
                 }
@@ -379,7 +381,8 @@ namespace CheckersBrawl.UI
                 }
                 if (_flying) return "落稳再决定";
                 if (_station.Rescued) return "已接回原位   不耗复活";
-                return Tiny ? "点门跳，落稳才确认" : _result + "   点地试跳 · 点景窗跳往门前 · 落稳才确认";
+                return Tiny ? (string.IsNullOrEmpty(_result) ? "点门跳，落稳才确认" : _result)
+                    : _result + "   点地试跳 · 点景窗跳往门前 · 落稳才确认";
             }
 
             string GateGoal(RouteDoor door)

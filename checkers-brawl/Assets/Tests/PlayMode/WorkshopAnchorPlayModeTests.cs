@@ -70,7 +70,10 @@ namespace CheckersBrawl.Tests
                 Click(formation[1].gameObject);
                 yield return null;
                 var workshop = Row("WorkshopPersonalAnchor");
-                Assert.IsTrue(workshop.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t => t.text.Contains(id + "号")));
+                Assert.IsTrue(workshop.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t =>
+                    t.text.Contains(id + "号") && t.text.Contains(
+                        UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges))));
+                Assert.AreEqual("坠星舱", UiTextRules.WeaponName(WeaponId.Anchor));
                 yield return DemoCapture.Observe("build-01-anchor-workshop");
                 Click(workshop);
                 yield return null;

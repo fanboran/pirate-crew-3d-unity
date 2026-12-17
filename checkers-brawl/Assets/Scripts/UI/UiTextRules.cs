@@ -21,6 +21,8 @@ namespace CheckersBrawl.UI
     /// </summary>
     public static class UiTextRules
     {
+        public static string PersonalAnchorAmmo(int shots) => $"每战+{shots}发{WeaponName(WeaponId.Anchor)}";
+
         public static string EarnedOpeningReceipt(RunOpeningUnlocks openings, bool unsaved)
         {
             const RunOpeningUnlocks shown = RunOpeningUnlocks.Boots | RunOpeningUnlocks.Dice;
