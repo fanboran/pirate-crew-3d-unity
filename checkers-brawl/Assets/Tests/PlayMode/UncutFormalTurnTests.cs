@@ -12,6 +12,7 @@ using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
+using CheckersBrawl.Visual;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -64,7 +65,12 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest, Timeout(600000)]
-        public IEnumerator L08_InkPass_UncutRedJumpThrowBlueAndRed()
+        public IEnumerator L08_InkPass_UncutRedJumpThrowBlueAndRed() => Capture(Level, false);
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator L06_Polar_UncutAimCancelReenterAndLand() => Capture(6, true);
+
+        static IEnumerator Capture(int level, bool pawnCue)
         {
             if (!Enabled) Assert.Ignore($"单独有图形批处理，显式设置 {Enable}=1 才录制。");
             Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
@@ -73,10 +79,10 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(HotSeatSession.Active || RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested);
             string target = Environment.GetEnvironmentVariable(Output);
             if (string.IsNullOrWhiteSpace(target)) target = Path.Combine(Path.GetTempPath(), "pc3d-uncut-turn");
-            bool remote = Environment.GetEnvironmentVariable(Remote) == "1";
+            bool remote = !pawnCue && Environment.GetEnvironmentVariable(Remote) == "1";
             string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
             string run = Path.Combine(Path.GetFullPath(target),
-                $"L08-uncut-{(remote ? "remote-" : "")}{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
+                $"L{level:00}-uncut-{(pawnCue ? "pawn-cue-" : remote ? "remote-" : "")}{DateTime.UtcNow:yyyyMMdd-HHmmss}-{suffix}");
             Directory.CreateDirectory(run);
             Debug.Log("[UncutTurn] output=" + run);
 
@@ -97,7 +103,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(_scratchSave, SaveManager.Instance.SaveRootPath);
                 AimSettings.SetCached(AimMode.Point);
                 Assert.IsTrue(PixelScaleService.SetScale(2));
-                Assert.IsTrue(PendingLevel.SetPending(Level));
+                Assert.IsTrue(PendingLevel.SetPending(level));
                 EventBus.Publish(SceneEvents.ChangeScene, SceneNames.Battle);
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
                 yield return SceneFlowTests.WaitForTransitionEnd();
@@ -110,7 +116,7 @@ namespace CheckersBrawl.Tests
                 Assert.NotNull(hud);
                 Assert.NotNull(director);
                 Assert.NotNull(input);
-                Assert.That(battle.LevelNumber, Is.EqualTo(Level));
+                Assert.That(battle.LevelNumber, Is.EqualTo(level));
                 Assert.IsFalse(director.OverviewActive || BattleApi.IsPaused || battle.IsMatchOver);
                 var red = battle.GetTeam(0);
                 var blue = battle.GetTeam(1);
@@ -142,13 +148,18 @@ namespace CheckersBrawl.Tests
                         !battle.IsAnythingActive()) break;
                 }
                 Assert.IsTrue(battle.AllCrews.All(c => c.Alive && c.IsGrounded) && battle.CurrentTeam == red);
+                if (pawnCue) Assert.IsTrue(input.State == InteractionState.FreeCamera && !battle.IsAnythingActive(),
+                    "起手片第一帧必须是可输入的干净开局。");
                 Assert.That(world.pixelWidth, Is.EqualTo(UncutTurnFilm.Width));
                 Assert.That(world.pixelHeight, Is.EqualTo(UncutTurnFilm.Height));
                 Assert.That(canvas.pixelRect.width, Is.EqualTo(UncutTurnFilm.Width).Within(.1f));
                 Assert.That(canvas.pixelRect.height, Is.EqualTo(UncutTurnFilm.Height).Within(.1f));
                 Assert.That(canvas.scaleFactor, Is.EqualTo(2f).Within(.01f));
 
-                yield return Record(run, film, world, director, battle, input, hud, canvas, uiInput, pointer, remote);
+                if (pawnCue)
+                    yield return RecordPawnCue(run, film, world, director, battle, input, hud, canvas, uiInput, pointer);
+                else
+                    yield return Record(run, film, world, director, battle, input, hud, canvas, uiInput, pointer, remote);
             }
             finally
             {
@@ -164,6 +175,156 @@ namespace CheckersBrawl.Tests
                 AimSettings.SetCached(oldAim);
                 ArtReviewCaptureOverride.LevelNumber = oldReview;
                 PendingLevel.ClearPending();
+            }
+        }
+
+        enum PawnBeat { Opening, Selected, TuneFirst, HoldFirst, Canceled, TuneSecond, HoldSecond, Flight, Tail }
+
+        static IEnumerator RecordPawnCue(string run, UncutTurnFilm film, Camera world, BattleCameraDriver director,
+            BattleController battle, BattleInteractionController input, BattleHud hud, Canvas canvas,
+            StandaloneInputModule ui, UncutUguiInput pointer)
+        {
+            var red = battle.GetTeam(0);
+            int firstEngineFrame = Time.frameCount;
+            int frame, since = 0, jumpActions = 0, shotActions = 0;
+            var phase = PawnBeat.Opening;
+            bool completed = false, leftGround = false;
+            CrewBase pawn = null;
+            CrewVisualRig rig = null;
+            CrewVisualAnimator animation = null;
+            Vector3 target = default, initial = default;
+            Vector2 pixel = default;
+            using var evidence = new UncutTurnEvidence(run, world, battle, canvas);
+            using var log = new StreamWriter(Path.Combine(run, "timeline.tsv")) { AutoFlush = true };
+            using var pose = new StreamWriter(Path.Combine(run, "pawn-pose.tsv")) { AutoFlush = true };
+            log.WriteLine("frame\tvideo_seconds\tevent\tdetail");
+            pose.WriteLine("frame\tvideo_seconds\tbeat\tstate\tgrounded\troot_world\ttorso_scale\tbody_local_euler");
+            void Mark(string evt, string detail)
+            {
+                int now = Time.frameCount - firstEngineFrame;
+                log.WriteLine(FormattableString.Invariant($"{now:00000}\t{now / (double)Fps:F3}\t{evt}\t{detail}"));
+            }
+            void Step(PawnBeat next, string detail)
+            {
+                phase = next;
+                since = Time.frameCount - firstEngineFrame;
+                Mark(next.ToString(), detail);
+            }
+            void Action(ActionSelectedPayload p)
+            {
+                if (p.TeamIndex == 0 && p.Kind == BattleActionKind.ThrowSelf) jumpActions++;
+                Mark("action", $"{p.Kind} {evidence.Describe(p.TeamIndex, p.CrewId)}");
+            }
+            void Shot(ThrowFeedbackPayload p)
+            {
+                shotActions++;
+                Mark("actual_throw_began", $"team={p.TeamIndex} pawn={p.CrewId} weapon={p.Weapon}");
+            }
+            var clock = new CaptureClock(director, firstEngineFrame, Mark);
+            EventBus.Subscribe(BattleEvents.ActionSelected, Action);
+            EventBus.Subscribe(BattleEvents.ThrowBegan, Shot);
+            try
+            {
+                Mark("first_frame", $"level={battle.LevelNumber} red_player blue_cpu {UncutTurnFilm.Width}x{UncutTurnFilm.Height} fps={Fps} pixel={canvas.scaleFactor} board_camera={world.name}");
+                for (frame = 0; frame < 210; frame++)
+                {
+                    clock.Sample(frame);
+                    Assert.That(Time.timeScale, Is.EqualTo(1f), "起跳对照全段必须保持 1×。");
+                    Assert.IsTrue(battle.CurrentTeam == red && !battle.IsMatchOver);
+                    int age = frame - since;
+                    switch (phase)
+                    {
+                        case PawnBeat.Opening when age >= 14:
+                            // 先检查可见、确能鼠标点中和确有沿镜头可点的落脚，不对正式关卡移棋或锁相机。
+                            foreach (var candidate in red.Characters)
+                            {
+                                if (candidate == null || !candidate.Alive || !candidate.IsGrounded ||
+                                    !Project(world, candidate.transform.position, out var at) || HitsUi(at) ||
+                                    !ReferenceEquals(PickAt.Invoke(input, new object[] { at }), candidate) ||
+                                    !FindScreenAim(world, input, battle, candidate, null, out _, out _)) continue;
+                                PlayPointer(pointer, ui, input, SelectAt, at);
+                                if (input.SelectedCharacter != candidate) continue;
+                                pawn = candidate;
+                                break;
+                            }
+                            Assert.NotNull(pawn, "正式冰台视角必须有可真正选择并起跳的红棋。");
+                            rig = pawn.GetComponentInChildren<CrewVisualRig>(true);
+                            animation = pawn.GetComponent<CrewVisualAnimator>();
+                            Assert.NotNull(rig);
+                            Assert.NotNull(rig.TorsoPivot);
+                            Assert.NotNull(rig.Body);
+                            Assert.NotNull(animation);
+                            initial = pawn.transform.position;
+                            Step(PawnBeat.Selected, $"pawn={pawn.CrewId} root={Precise(initial)}");
+                            break;
+                        case PawnBeat.Selected when age >= 12:
+                            ClickHud(hud, canvas, "ThrowSelfButton");
+                            Assert.IsTrue(input.IsOperationActive && !input.OperationIsWeapon);
+                            Step(PawnBeat.TuneFirst, "实点跳跃控件");
+                            break;
+                        case PawnBeat.TuneFirst when age >= 5:
+                        case PawnBeat.TuneSecond when age >= 5:
+                            Assert.IsTrue(FindScreenAim(world, input, battle, pawn, null, out pixel, out target));
+                            input.ReviewPointAimScreenPosition = pixel;
+                            Step(phase == PawnBeat.TuneFirst ? PawnBeat.HoldFirst : PawnBeat.HoldSecond,
+                                $"screen={Pixel(pixel)} floor={Precise(target)}");
+                            break;
+                        case PawnBeat.HoldFirst when age >= 22:
+                            Assert.That(Vector3.Distance(initial, pawn.transform.position), Is.LessThan(.06f));
+                            Assert.IsTrue(pawn.IsGrounded);
+                            ConfirmPreview(input, target, true);
+                            ClickHud(hud, canvas, "CancelOperationButton");
+                            input.ReviewPointAimScreenPosition = null;
+                            Assert.IsFalse(input.IsOperationActive);
+                            Assert.AreEqual(0, jumpActions);
+                            Step(PawnBeat.Canceled, "实点取消，保留跳跃，棋体不移动");
+                            break;
+                        case PawnBeat.Canceled when age >= 16:
+                            Assert.That(Vector3.Distance(initial, pawn.transform.position), Is.LessThan(.06f));
+                            ClickHud(hud, canvas, "ThrowSelfButton");
+                            Assert.IsTrue(input.IsOperationActive && !input.OperationIsWeapon);
+                            Step(PawnBeat.TuneSecond, "同棋再次进入瞄准");
+                            break;
+                        case PawnBeat.HoldSecond when age >= 22:
+                            ConfirmPreview(input, target, true);
+                            PlayPointer(pointer, ui, input, PointAt, pixel);
+                            Assert.AreEqual(1, jumpActions);
+                            Assert.IsFalse(pawn.IsGrounded, "实际世界点击帧即启动物理跳跃。");
+                            Step(PawnBeat.Flight, $"launch={Precise(initial)} target={Precise(target)}");
+                            input.ReviewPointAimScreenPosition = null;
+                            break;
+                        case PawnBeat.Flight:
+                            leftGround |= !pawn.IsGrounded;
+                            if (leftGround && pawn.IsGrounded && input.State == InteractionState.SelectedIdle)
+                            {
+                                Assert.That(Vector3.Distance(initial, pawn.transform.position), Is.GreaterThan(1.4f));
+                                Assert.IsTrue(pawn.Alive && pawn.CurrentAction.CanShoot);
+                                Step(PawnBeat.Tail, $"landed={Precise(pawn.transform.position)} prediction={Precise(target)}");
+                            }
+                            else Assert.That(age, Is.LessThan(75), "未自然落稳。");
+                            break;
+                        case PawnBeat.Tail when age >= 22:
+                            completed = true;
+                            break;
+                    }
+
+                    film.Save(frame);
+                    evidence.Frame(frame, Fps);
+                    if (pawn != null)
+                        pose.WriteLine(FormattableString.Invariant($"{frame:00000}\t{frame/(double)Fps:F3}\t{phase}\t{animation.CurrentState}\t{pawn.IsGrounded}\t{Precise(pawn.transform.position)}\t{Precise(rig.TorsoPivot.localScale)}\t{Precise(rig.Body.localEulerAngles)}"));
+                    if (completed) break;
+                    yield return null;
+                }
+                Assert.IsTrue(completed, $"未完成动作闭环；最后状态 {phase}。");
+                Assert.AreEqual(1, jumpActions);
+                Assert.AreEqual(0, shotActions, "这段只有跳跃；L8 原样片另有真实 ThrowBegan 对照。");
+                clock.Finish(frame);
+                Mark("complete", $"frames={frame + 1} no_cuts_no_audio");
+            }
+            finally
+            {
+                EventBus.Unsubscribe(BattleEvents.ActionSelected, Action);
+                EventBus.Unsubscribe(BattleEvents.ThrowBegan, Shot);
             }
         }
 
