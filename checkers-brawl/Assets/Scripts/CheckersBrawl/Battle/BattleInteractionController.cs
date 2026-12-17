@@ -307,6 +307,9 @@ namespace CheckersBrawl.Battle
         /// <summary>PlayMode 替换鼠标坐标但走真实相机、射线与生产交互。</summary>
         public Vector2? ReviewPointAimScreenPosition { get; set; }
 
+        /// <summary>原生无头验收可替代本地鼠标采样，但仍由生产 UI 射线和标准投掷模组消费。</summary>
+        public BattleIntentFrame? ReviewStandardAimInput { get; set; }
+
         /// <summary>当前操作在落点显示的作用范围半径（米；爆炸半径或跳跃落足圈）。</summary>
         public float CurrentBlastRadiusMeters
         {
@@ -419,7 +422,8 @@ namespace CheckersBrawl.Battle
             if (battle == null || battleCamera == null)
                 return;
 
-            _intent = _input.Sample();
+            _intent = _state == InteractionState.OperationActive && _opModule == OperationModuleKind.StandardThrow
+                && ReviewStandardAimInput.HasValue ? ReviewStandardAimInput.Value : _input.Sample();
             if (battle.Station != null)
             {
                 BattleIntentFrame stationIntent = ReviewExecutingPointer ?? _intent;
@@ -1005,12 +1009,34 @@ namespace CheckersBrawl.Battle
         void HandlePointAimOperation()
         {
             Vector3 origin = OperationLaunchOrigin(_selected);
-            bool overUi = !ReviewPointAimScreenPosition.HasValue && IsPointerOverUi();
+            bool overUi = !ReviewPointAimScreenPosition.HasValue && IsAimPointerOverUi();
             RefreshPointAim(origin, overUi);
             UpdatePreviewAndTelemetry(origin, _aimVelocity, _aimPoint);
 
             if (_intent.ConfirmPressed || (_intent.PrimaryPressed && !overUi))
                 ReleasePointAim(origin);
+        }
+
+        readonly List<RaycastResult> _aimUiHits = new List<RaycastResult>(8);
+        PointerEventData _aimUiPointer;
+        EventSystem _aimUiSystem;
+
+        bool IsAimPointerOverUi()
+        {
+            // Mouse-down 投掷可能先于 UGUI 更新缓存。用同一帧同一指针的当前命中，
+            // 不能把从场上飞快点到敌栏的第一下误当成旧世界落点出手。
+            EventSystem system = EventSystem.current;
+            if (system == null) return false;
+            if (_aimUiSystem != system)
+            {
+                _aimUiSystem = system;
+                _aimUiPointer = new PointerEventData(system);
+            }
+            _aimUiPointer.position = _intent.PointerScreenPosition;
+            system.RaycastAll(_aimUiPointer, _aimUiHits);
+            foreach (var hit in _aimUiHits)
+                if (hit.module is UnityEngine.UI.GraphicRaycaster) return true;
+            return false;
         }
 
         void RefreshPointAim(Vector3 origin, bool overUi)

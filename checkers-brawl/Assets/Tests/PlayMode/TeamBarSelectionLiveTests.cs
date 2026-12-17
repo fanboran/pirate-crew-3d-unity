@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Linq;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
@@ -12,6 +13,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace CheckersBrawl.Tests
 {
@@ -24,27 +26,193 @@ namespace CheckersBrawl.Tests
             PendingLevel.ClearPending();
         }
 
-        static void Click(BattleHud hud, int team, int slot)
+        const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        static Button Segment(BattleHud hud, int team, int slot)
         {
-            var field = typeof(BattleHud).GetField(team == 0 ? "teamBarRed" : "teamBarBlue",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            var bar = (BattleHud.TeamBarView)field.GetValue(hud);
-            var button = bar.segments[slot].button;
+            var field = typeof(BattleHud).GetField(team == 0 ? "teamBarRed" : "teamBarBlue", InstanceFields);
+            return ((BattleHud.TeamBarView)field.GetValue(hud)).segments[slot].button;
+        }
+
+        static void Click(BattleHud hud, int team, int slot) => ClickButton(Segment(hud, team, slot));
+
+        static PointerEventData PointerFor(Button button)
+        {
             var rect = (RectTransform)button.transform;
             var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
             var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            var events = EventSystem.current;
-            var pointer = new PointerEventData(events) { button = PointerEventData.InputButton.Left,
+            return new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left,
                 position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)),
                 eligibleForClick = true };
+        }
+
+        static void ClickButton(Button button)
+        {
+            var pointer = PointerFor(button);
             var hits = new List<RaycastResult>();
-            events.RaycastAll(pointer, hits);
+            EventSystem.current.RaycastAll(pointer, hits);
             Assert.IsNotEmpty(hits);
             var target = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
-            Assert.AreSame(button.gameObject, target, $"席 {team}/{slot} 命中 {hits[0].gameObject.name}");
+            Assert.AreSame(button.gameObject, target, $"按钮 {button.name} 命中 {hits[0].gameObject.name}");
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerDownHandler);
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        [UnityTest]
+        public IEnumerator AimThenRivalBarKeepsRealEnemyInViewAndOnlyWorldClickReleasesWeapon()
+        {
+            HeadlessFrustumNoise.Suppress();
+            PendingLevel.ClearPending();
+            Assert.IsTrue(PendingLevel.SetPending(9));
+            var savedAim = AimSettings.Mode;
+            AimSettings.SetCached(AimMode.Point);
+            BattleInteractionController input = null;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+                var battle = Object.FindObjectOfType<BattleController>();
+                var hud = Object.FindObjectOfType<BattleHud>();
+                var driver = Object.FindObjectOfType<BattleCameraDriver>();
+                var cam = Camera.main;
+                input = Object.FindObjectOfType<BattleInteractionController>();
+                yield return WaitFor(() => BattleApi.CurrentTeam.IsBound && !battle.IsAnythingActive(),
+                    "飞轮普通对战必须等正式出生和行动权");
+                Canvas.ForceUpdateCanvases();
+                var actor = battle.GetTeam(0).Characters[1];
+                Click(hud, 0, 1);
+                Assert.AreSame(actor, input.SelectedCharacter);
+                yield return WaitFor(() => Vector3.Distance(driver.FocusPoint,
+                    CameraFraming.FocusTargetPoint(actor.transform.position)) < .3f, "自己的席位应先居中");
+                const WeaponId weapon = WeaponId.Dynamite;
+                int stock = actor.Inventory.CountUses(weapon);
+                Assert.That(stock, Is.InRange(1, int.MaxValue - 1));
+                var rack = (GameObject)typeof(BattleHud).GetField("weaponPanelRoot", InstanceFields).GetValue(hud);
+                yield return WaitFor(() => rack.GetComponentsInChildren<Button>(false)
+                    .Any(b => b.name == "WeaponCell_" + weapon && b.interactable), "等待原版武器栏收起切换动画");
+                var weaponButton = rack.GetComponentsInChildren<Button>(false)
+                    .Single(b => b.name == "WeaponCell_" + weapon);
+                var sample = new BattleIntentFrame { PointerScreenPosition = OpenBoardPixel(cam) };
+                ClickButton(weaponButton);
+                input.ReviewStandardAimInput = sample;
+                yield return WaitFor(() => input.AimFlightSeconds > 0f, "用摄像机真实射线建立标准弹道");
+                Vector3 locked = input.AimTarget;
+
+                var blue = battle.GetTeam(1);
+                int slot = Enumerable.Range(0, blue.Characters.Count)
+                    .OrderByDescending(i => Vector3.Distance(blue.Characters[i].PhysicsCenter, actor.PhysicsCenter)).First();
+                var foe = blue.Characters[slot];
+                Assert.Greater(Vector3.Distance(foe.PhysicsCenter, actor.PhysicsCenter), 18f);
+                var foeButton = Segment(hud, 1, slot);
+                var centerButton = (Button)typeof(BattleHud).GetField("centerButton", InstanceFields).GetValue(hud);
+                var focus = CameraFraming.FocusTargetPoint(foe.transform.position);
+                var redTeam = battle.CurrentTeam;
+                bool initialManual = driver.IsManualCamera;
+                bool initialOverview = driver.OverviewActive;
+                int shots = 0;
+                void Launched(ActionSelectedPayload action)
+                {
+                    if (action.CrewId == actor.CrewId && action.Kind == BattleActionKind.UseWeapon) shots++;
+                }
+                EventBus.Subscribe(BattleEvents.ActionSelected, Launched);
+                try
+                {
+                    // 模拟指针从场地同帧跳到顶栏的按下。不给 UGUI 上一帧 hover 缓存，
+                    // 同时保留真实按钮的射线+释放点击入口。
+                    sample.PointerScreenPosition = PointerFor(foeButton).position;
+                    sample.PrimaryPressed = true;
+                    input.ReviewStandardAimInput = sample;
+                    yield return null;
+                    sample.PrimaryPressed = false;
+                    input.ReviewStandardAimInput = sample;
+                    Assert.AreEqual(0, shots, "点敌栏的按下不能穿透到上一帧的预览落点");
+                    Assert.IsTrue(input.IsOperationActive);
+                    ClickButton(foeButton);
+
+                    yield return WaitFor(() => Vector3.Distance(driver.FocusPoint, focus) < .35f,
+                        "瞄准不能在下一帧拉回自己的旧落点");
+                    float steady = Time.realtimeSinceStartup + .35f;
+                    while (Time.realtimeSinceStartup < steady)
+                    {
+                        Assert.Less(Vector3.Distance(focus, driver.GoalPosition), .03f);
+                        Assert.Less(Vector3.Distance(locked, input.AimTarget), .005f);
+                        yield return null;
+                    }
+                    var point = cam.WorldToScreenPoint(foe.PhysicsCenter);
+                    Vector2 screen = PixelScaleContract.ViewToZoomed((Vector2)point, cam.pixelRect.center,
+                        Mathf.Max(1, PixelartZoom.Current));
+                    Assert.IsTrue(cam.pixelRect.Contains(screen));
+                    Assert.IsFalse(UiAt(screen), "敌棋中心不应被相机取景放到屏幕 UI 后");
+                    var ray = cam.ScreenPointToRay(point);
+                    Assert.IsTrue(battle.PhysicsWorld.Raycast(ray.origin, ray.direction, 500f, out var hit,
+                        out _, out _, actor.CrewId));
+                    Assert.Less(Vector3.Distance(hit, foe.PhysicsCenter), .95f, "实际场景射线能读到这枚远敌棋");
+                    Assert.AreSame(actor, input.SelectedCharacter);
+                    Assert.AreSame(redTeam, battle.CurrentTeam);
+                    Assert.AreEqual(weapon, input.CurrentWeaponId);
+                    Assert.AreEqual(stock, actor.Inventory.CountUses(weapon));
+                    Assert.AreEqual(initialManual, driver.IsManualCamera);
+                    Assert.AreEqual(initialOverview, driver.OverviewActive);
+                    Assert.AreEqual(0, shots);
+
+                    ClickButton(centerButton);
+                    var ownFocus = CameraFraming.FocusTargetPoint(actor.transform.position);
+                    yield return WaitFor(() => Vector3.Distance(driver.FocusPoint, ownFocus) < .35f,
+                        "居中按钮随时可从远端回到原行动棋");
+                    Assert.Less(Vector3.Distance(ownFocus, driver.GoalPosition), .03f);
+                    ClickButton(foeButton);
+                    yield return WaitFor(() => Vector3.Distance(driver.FocusPoint, focus) < .35f,
+                        "居中后仍可重复主动看敌方");
+                    sample.MiddleDragHeld = true;
+                    sample.MiddlePanDelta = new Vector2(28f, -10f);
+                    input.ReviewStandardAimInput = sample;
+                    yield return WaitFor(() => driver.IsManualCamera, "中键应立即抢回镜头");
+                    Assert.Greater(Vector3.Distance(driver.GoalPosition, focus), .08f);
+                    sample.MiddleDragHeld = false;
+                    sample.MiddlePanDelta = Vector2.zero;
+                    sample.PointerScreenPosition = OpenBoardPixel(cam);
+                    input.ReviewStandardAimInput = sample;
+                    yield return null;
+                    Assert.IsTrue(input.IsOperationActive);
+                    Assert.AreEqual(0, shots);
+                    sample.PrimaryPressed = true;
+                    input.ReviewStandardAimInput = sample;
+                    yield return WaitFor(() => shots == 1, "只有玩家回到场地的真实左键才确认投掷");
+                    Assert.AreEqual(InteractionState.Executing, input.State);
+                    Assert.AreEqual(stock - 1, actor.Inventory.CountUses(weapon));
+                }
+                finally { EventBus.Unsubscribe(BattleEvents.ActionSelected, Launched); }
+            }
+            finally
+            {
+                if (input != null) input.ReviewStandardAimInput = null;
+                AimSettings.SetCached(savedAim);
+            }
+        }
+
+        static bool UiAt(Vector2 pixel)
+        {
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = pixel }, hits);
+            return hits.Any(h => h.module is GraphicRaycaster);
+        }
+
+        static Vector2 OpenBoardPixel(Camera camera)
+        {
+            foreach (var uv in new[] { new Vector2(.54f, .50f), new Vector2(.50f, .55f), new Vector2(.46f, .47f) })
+            {
+                var pixel = (Vector2)camera.ViewportToScreenPoint(uv);
+                if (!UiAt(pixel)) return pixel;
+            }
+            Assert.Fail("真视口中间应有不被 UI 遮住的战场输入区");
+            return default;
+        }
+
+        static IEnumerator WaitFor(System.Func<bool> ready, string message)
+        {
+            float until = Time.realtimeSinceStartup + 8f;
+            while (!ready() && Time.realtimeSinceStartup < until) yield return null;
+            Assert.IsTrue(ready(), message);
         }
 
         // 第三章极夜的同一初始蓝席，单独核取景，不注入残局或把误点当成玩家没有炮线。

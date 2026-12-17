@@ -127,6 +127,8 @@ namespace CheckersBrawl.Battle
         float _yaw;
         float _targetYaw;
         bool _inspectionTurn;
+        // 同一次瞄准里，主动查看/居中优先于从出手棋到预计落点的自动偏移。
+        bool _explicitAimView;
         float _pitch;
         float _targetPitch;
         // 取景恒定一档（禁多镜头距离裁决）：运行时目标档不被任何输入改写，
@@ -737,7 +739,11 @@ namespace CheckersBrawl.Battle
         {
             CancelInspectionTurn();
             if (!_ownership.TakeManual())
+            {
+                if (_explicitAimView) _goalPosition = _cleanPosition;
+                _explicitAimView = false;
                 return;
+            }
 
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
             if (_followingGull || _followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
@@ -762,6 +768,7 @@ namespace CheckersBrawl.Battle
 
         void ResetShot()
         {
+            _explicitAimView = false;
             _followingGull = false;
             CancelFollow();
             _impact = default;
@@ -783,7 +790,7 @@ namespace CheckersBrawl.Battle
                 return;
             }
 
-            if (interaction == null || !interaction.IsOperationActive ||
+            if (_explicitAimView || interaction == null || !interaction.IsOperationActive ||
                 interaction.CurrentModule != OperationModuleKind.StandardThrow ||
                 interaction.AimFlightSeconds <= 0f || battle.CurrentTeam?.AiControlled != false)
                 return;
@@ -1125,6 +1132,7 @@ namespace CheckersBrawl.Battle
 
         void OnOperationChanged(OperationChangedPayload payload)
         {
+            _explicitAimView = false;
             if (payload.Active)
             {
                 CancelInspectionTurn(); // 开始瞄准后不延续上一段主动看敌棋的转向。
@@ -1345,7 +1353,7 @@ namespace CheckersBrawl.Battle
             CrewBase pawn = FindCrew(crewId);
             BattleTeam team = battle.CurrentTeam;
             if (pawn == null || !pawn.Alive || team == null || team.TeamIndex == pawn.TeamIndex) return;
-            FocusOn(pawn.transform);
+            FocusOn(pawn.transform, preserveAimOwnership: true);
             var world = battle.PhysicsWorld;
             if (mainCamera == null || !mainCamera.orthographic || world?.TerrainCollision == null) return;
             // 两次真实点击可能相邻。已有手动转向若仍能看清则保留，否则只从当前画面找最近角。
@@ -1402,14 +1410,19 @@ namespace CheckersBrawl.Battle
         }
 
         /// <summary>平滑把焦点挪向目标（目标值，不直写位姿；推近表现与血条聚焦同源）。</summary>
-        void FocusOn(Transform target)
+        void FocusOn(Transform target, bool preserveAimOwnership = false)
         {
             if (target == null)
                 return;
+            bool aiming = interaction != null && interaction.IsOperationActive &&
+                interaction.CurrentModule == OperationModuleKind.StandardThrow;
             CancelInspectionTurn();
-            _ownership.ResumeDirection();
+            if (!aiming || !preserveAimOwnership) _ownership.ResumeDirection();
+            float priorOpeningOrtho = _openingOrtho;
             ClearOpeningFrame();
+            if (aiming) _openingOrtho = priorOpeningOrtho;
             ResetShot();
+            _explicitAimView = aiming;
             _goalPosition = CameraFraming.FocusTargetPoint(target.position);
             StartPushIn();
         }
