@@ -174,6 +174,8 @@ namespace CheckersBrawl.Battle
         Vector3 _followLastPosition;
         Vector3 _flightVelocity;
         float _followStateElapsed;
+        bool _followingGull;
+        Vector3 _previousGull;
 
         // ---- 摄影所有权与连续事件的一段构图 ----
         CameraComposition.Ownership _ownership;
@@ -472,6 +474,7 @@ namespace CheckersBrawl.Battle
                     ApplyZoomInput(intent);
             }
 
+            Vector3 trackingDelta = Vector3.zero;
             if (!BattlePause.IsPaused)
             {
                 _filmTime += unscaledDt;
@@ -480,12 +483,26 @@ namespace CheckersBrawl.Battle
                 AdvanceHumanHandoff();
                 RefreshOpeningViewport();
                 AdvanceActionFocus();
+                if (_followingGull && CanDirectShot)
+                {
+                    if (battle != null && battle.TryGetGullPosition(out var body))
+                    {
+                        // 在鸟身的移动坐标系里缓动：只衰减入镜误差，不积累匀速横飞的拖尾。
+                        trackingDelta = body - _previousGull;
+                        _goalPosition = _previousGull = body;
+                    }
+                    else
+                    {
+                        _followingGull = false;
+                        if (_autoOverviewApplied) SetOverviewMode(false, autoApplied: false);
+                    }
+                }
             }
 
             Vector3 wanted = _captureFocusLocked ? _captureFocus : ResolveShotFocus();
             bool humanReadingBeat = !BattlePause.IsPaused &&
                 (_reactionPhase != ReactionPhase.None || PreparedCrewId >= 0);
-            float followRate = humanReadingBeat ? 2.08f :
+            float followRate = _followingGull ? 2.8f : humanReadingBeat ? 2.08f :
                 _followState == CameraFollowState.FollowProjectile ? 2.2f :
                 (_impact.IsActive(_filmTime) ? 1.65f : 1f);
             float focusAlpha = CameraFeelRules.ApproachAlpha(focusLerpPerSecond * followRate,
@@ -504,7 +521,7 @@ namespace CheckersBrawl.Battle
             else
             {
                 if (!BattlePause.IsPaused) _playerHandoff = default;
-                _cleanPosition = Vector3.Lerp(_cleanPosition, wanted, focusAlpha);
+                _cleanPosition = Vector3.Lerp(_cleanPosition + trackingDelta, wanted, focusAlpha);
             }
 
             SmoothManualCamera(Time.deltaTime);
@@ -512,7 +529,7 @@ namespace CheckersBrawl.Battle
             // ---- 震屏采样：瞄准全过程止震，不能让确认前后的画面突然落在不同平台 ----
             Vector2 shake2D = Vector2.zero;
             float roll = 0f;
-            if (enableShake && !intent.PrimaryHeld && state != InteractionState.OperationActive
+            if (enableShake && !_followingGull && !intent.PrimaryHeld && state != InteractionState.OperationActive
                 && _shakeElapsed < _shakeDuration && _shakeDuration > 0f)
             {
                 shake2D = CameraFeelRules.ShakeOffset2D(
@@ -683,7 +700,7 @@ namespace CheckersBrawl.Battle
                 return;
 
             // 拖动从玩家现在看见的构图开始，不跳回分镜开始前的旧焦点。
-            if (_followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
+            if (_followingGull || _followState != CameraFollowState.None || _impact.IsActive(_filmTime) ||
                 _reactionPhase != ReactionPhase.None || PreparedCrewId >= 0 || _playerHandoff.IsActive ||
                 (interaction != null && interaction.IsOperationActive))
                 _goalPosition = _cleanPosition;
@@ -705,6 +722,7 @@ namespace CheckersBrawl.Battle
 
         void ResetShot()
         {
+            _followingGull = false;
             CancelFollow();
             _impact = default;
             _impactCrew = null;
@@ -742,7 +760,7 @@ namespace CheckersBrawl.Battle
 
         Vector3 ResolveShotFocus()
         {
-            if (_ownership.IsManual || _captureOrthoLocked)
+            if (_ownership.IsManual || _captureOrthoLocked || _followingGull)
                 return _goalPosition;
 
             if (IsReactionExitActive) return _reactionFocus;
@@ -1123,6 +1141,7 @@ namespace CheckersBrawl.Battle
 
         void OnTurnEnded(int teamNumber)
         {
+            _followingGull = false;
             // 离场可跨回合播完；待行动的旧预告不带入对方回合。
             _preparedActor = null;
             CancelPlayerHandoff();
@@ -1311,7 +1330,18 @@ namespace CheckersBrawl.Battle
 
         void OnActionSelected(ActionSelectedPayload action)
         {
-            if (battle == null || !CanDirectShot)
+            if (battle == null || BattlePause.IsPaused || _captureFocusLocked || _captureOrthoLocked) return;
+            // 放飞是新的可操作阶段，果囊命中不应切走仍在横飞的鸟；主动拖动可随时接管。
+            if (action.Kind == BattleActionKind.UseWeapon && battle.TryGetGullPosition(out var body))
+            {
+                _ownership.ResumeDirection();
+                ClearOpeningFrame();
+                ResetShot();
+                _followingGull = true;
+                _goalPosition = _previousGull = body;
+                return;
+            }
+            if (!CanDirectShot)
                 return;
 
             _preparedActor = null;
@@ -1402,6 +1432,7 @@ namespace CheckersBrawl.Battle
         void OnMatchFinished(MatchFinishedPayload payload)
         {
             _pushInActive = false;
+            _followingGull = false;
             // 这个通知可能比最后的 CrewDied 还先到；不在这里抢走最后一击镜头。
             if (!_impact.IsActive(_filmTime))
                 CancelFollow();

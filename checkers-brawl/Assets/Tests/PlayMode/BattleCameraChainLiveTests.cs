@@ -3,6 +3,7 @@ using System.Linq;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
+using CheckersBrawl.Data;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -43,9 +44,53 @@ namespace CheckersBrawl.Tests
         public void Cleanup()
         {
             if (_fixture != null) Object.Destroy(_fixture);
-            if (_input != null) _input.ReviewPointAimScreenPosition = null;
+            if (_input != null)
+            {
+                _input.ReviewPointAimScreenPosition = null;
+                _input.ReviewPointAimWorldTarget = null;
+            }
             BattleApi.ForceResume();
             PendingLevel.ClearPending();
+        }
+
+        [UnityTest]
+        public IEnumerator GullBodyStaysAtCenterAcrossFlightAndPause()
+        {
+            yield return LoadMap(1);
+            var actor = _battle.GetTeam(0).Characters.First(c => c.Alive && c.Inventory.Contains(WeaponId.Seagull));
+            Assert.IsTrue(_input.SelectUnit(actor));
+            Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Seagull));
+            _input.ReviewPointAimWorldTarget = new Vector3(.01f, 0f, actor.transform.position.z);
+            yield return null;
+            Assert.IsTrue(_input.FieldTargetValid);
+            EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+            Assert.IsTrue(_driver.IsManualCamera);
+            BattleApi.ConfirmOperation();
+            _input.ReviewPointAimWorldTarget = null;
+            Assert.IsFalse(_driver.IsManualCamera);
+            Assert.IsTrue(_battle.TryGetGullPosition(out var start));
+            yield return new WaitForSeconds(.75f);
+            BattleApi.Pause();
+            Vector3 frozen = _driver.FocusPoint;
+            yield return null;
+            yield return null;
+            Assert.Less(Vector3.Distance(_driver.FocusPoint, frozen), .001f);
+            BattleApi.Resume();
+
+            int samples = 0;
+            float travel = 0f, deadline = Time.realtimeSinceStartup + 15f;
+            while (_battle.TryGetGullPosition(out var current) && Time.realtimeSinceStartup < deadline)
+            {
+                // 协程在 LateUpdate 之前读：下一次恢复时比对上一次物理位置和已呈现的画面。
+                yield return null;
+                if (!_battle.TryGetGullPosition(out _)) break;
+                travel = Vector3.Distance(start, current);
+                Assert.Less(Vector3.Distance(_driver.FocusPoint, current), .1f, "不能跟随地面投影或上一枚果囊");
+                samples++;
+            }
+            Assert.Greater(samples, 3);
+            Assert.Greater(travel, _battle.PhysicsWorld.WorldWidth * .7f);
+            Assert.IsFalse(_battle.TryGetGullPosition(out _), "离场后空中镜头应释放");
         }
 
         [UnityTest]
