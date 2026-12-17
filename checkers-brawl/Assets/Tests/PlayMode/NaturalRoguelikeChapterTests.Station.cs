@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
@@ -26,6 +27,8 @@ namespace CheckersBrawl.Tests
             var roster = run.Pieces.Select(p => p.Id).ToArray();
             int quota = run.ReviveQuota;
             yield return Wait(() => FindRow("VisitStation") != null, "胜局未出现驿站按钮");
+            VerifyFirstWinOpeningReceipt();
+            if (ProbeStation) yield return VerifyTinyOpeningReceipt();
             yield return DemoCapture.Observe("station-01-receipt");
             yield return ClickStation("VisitStation");
             yield return Wait(() => BattleApi.Waystation != null, "没有找到可达的双向实台或驿站没有接入");
@@ -115,6 +118,67 @@ namespace CheckersBrawl.Tests
             yield return Wait(() => FindRow("EnterRunBattle") != null, "驿站确认没有回到原整备");
             yield return DemoCapture.Observe("station-08-ready");
             Debug.Log($"[Waystation] 已确认第{choice + 1}门，整备地图={run.CurrentMapNumber}，复活={run.ReviveQuota}");
+        }
+
+        static void VerifyFirstWinOpeningReceipt()
+        {
+            var last = RoguelikeRunApi.LastBattle;
+            Assert.NotNull(last);
+            var expected = RunOpeningUnlocks.Boots;
+            if (last.ReviveQuotaSpent > 0) expected |= RunOpeningUnlocks.Dice;
+            Assert.AreEqual(expected, last.EarnedOpenings);
+            Assert.IsTrue(RoguelikeRunApi.OpeningAvailable(RunOpening.Boots));
+            Assert.AreEqual(last.ReviveQuotaSpent > 0, RoguelikeRunApi.OpeningAvailable(RunOpening.Dice));
+            var save = SaveManager.Instance.TryLoadSlotQuiet(RoguelikeUnlockStore.Slot);
+            Assert.IsFalse(RoguelikeRunApi.HasUnsavedUnlocks);
+            Assert.NotNull(save);
+            Assert.AreEqual(RoguelikeRunApi.SaveUnlocks(), save.GetData(RoguelikeUnlockStore.Key));
+            var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+            var receipt = (TextMeshProUGUI)typeof(BattleHud).GetField("settlementLinesText",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+            StringAssert.Contains("解锁新开局 双跳", receipt.text);
+            Assert.AreEqual(last.ReviveQuotaSpent > 0, receipt.text.Contains("七骰"));
+            Debug.Log($"[Waystation] 首胜结算实显{expected}，真实消耗额度={last.ReviveQuotaSpent}，隔离存档已核");
+        }
+
+        static IEnumerator VerifyTinyOpeningReceipt()
+        {
+            var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var field = (RectTransform)typeof(BattleHud).GetField("_fieldViewport", instance).GetValue(hud);
+            var card = (RectTransform)typeof(BattleHud).GetField("settlementCard", instance).GetValue(hud);
+            var text = (TextMeshProUGUI)typeof(BattleHud).GetField("settlementLinesText", instance).GetValue(hud);
+            var fit = typeof(BattleHud).GetMethod("FitSettlement", instance);
+            Assert.NotNull(field);
+            Assert.NotNull(card);
+            var a = field.anchorMin;
+            var b = field.anchorMax;
+            var size = field.sizeDelta;
+            var pos = field.anchoredPosition;
+            try
+            {
+                field.anchorMin = field.anchorMax = Vector2.one * .5f;
+                field.sizeDelta = new Vector2(160, 120);
+                field.anchoredPosition = Vector2.zero;
+                yield return null;
+                fit.Invoke(hud, null);
+                Canvas.ForceUpdateCanvases();
+                Assert.That(card.rect.height, Is.LessThanOrEqualTo(120.5f), $"160×120 结算卡溢出 {card.rect}");
+                var expected = text.GetPreferredValues(text.text, 4096, 4096);
+                Assert.LessOrEqual(expected.x, text.rectTransform.rect.width + 1,
+                    $"160×120 结算单字行溢出 {expected} / {text.rectTransform.rect.size}: " + text.text);
+                StringAssert.Contains("解锁新开局", text.text);
+                Debug.Log($"[Waystation] 160×120 真实结算容纳新选项，尺寸={card.rect.size}");
+            }
+            finally
+            {
+                field.anchorMin = a;
+                field.anchorMax = b;
+                field.sizeDelta = size;
+                field.anchoredPosition = pos;
+                fit.Invoke(hud, null);
+            }
+            yield return null;
         }
 
         static string StationChoiceText(string name, string label)

@@ -148,6 +148,9 @@ namespace CheckersBrawl.Tests
         static IEnumerator RestartFromUnlockedKit(RoguelikeRunState old)
         {
             // 不写入里程碑。核对真实隔离盘上已落档的开放条件，再点新局的备选方案。
+            if (old.RunFailed)
+                Assert.AreEqual(RunOpeningUnlocks.None, RoguelikeRunApi.LastBattle.EarnedOpenings,
+                    "失败没有新增方案，不得沿用前次胜局的收据");
             Assert.IsTrue(RoguelikeRunApi.Unlocks.HasMilestone(RoguelikeMilestone.ClearFirstLevel));
             Assert.IsFalse(RoguelikeRunApi.HasUnsavedUnlocks, "解锁没有实存，不能把内存视作持久化");
             var data = SaveManager.Instance.TryLoadSlotQuiet(RoguelikeUnlockStore.Slot);
@@ -162,6 +165,7 @@ namespace CheckersBrawl.Tests
             yield return null;
             var fresh = RoguelikeRunApi.Run;
             Assert.AreNotSame(old, fresh);
+            Assert.IsNull(RoguelikeRunApi.LastBattle, "换局后没有旧结算收据");
             Assert.AreEqual(0, fresh.CurrentStageIndex);
             Assert.AreEqual(RoguelikeRules.InitialPieceCount, fresh.PieceCount);
             Assert.AreEqual(8, fresh.ReviveQuota);

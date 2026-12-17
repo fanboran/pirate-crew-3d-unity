@@ -443,8 +443,12 @@ namespace CheckersBrawl.Roguelike
         public int NeighborReloadedAmmo { get; }
     }
 
+    /// <summary>这场结算后才从不可选变成可选的新局方案，不代表其已成功存盘。</summary>
+    [System.Flags]
+    public enum RunOpeningUnlocks { None = 0, Boots = 1, Dice = 2 }
+
     /// <summary>
-    /// 一场战斗胜利后的结算结果：复活/永久减员、急救备件消耗、连带销毁的专属武器。
+    /// 一场战斗的结算结果：复活/永久减员、消耗/销毁，以及本场新开的出发方案。
     /// </summary>
     public sealed class BattleResolution
     {
@@ -468,6 +472,9 @@ namespace CheckersBrawl.Roguelike
 
         /// <summary>因棋子永久减员而连带销毁的专属武器实例 id。</summary>
         public IReadOnlyList<int> DestroyedWeaponInstanceIds => _destroyedWeapons;
+
+        /// <summary>只记录本次真正新增的开局，不包含已拥有方案、掉落池或预览局。</summary>
+        public RunOpeningUnlocks EarnedOpenings { get; internal set; }
 
         /// <summary>本场复活消耗的复活额度点数。</summary>
         public int ReviveQuotaSpent { get; internal set; }

@@ -347,7 +347,7 @@ namespace CheckersBrawl.UI
                     {
                         if (_station.StandingAt == index && Exploring && RoguelikeRunApi.TryChooseDoor(door)) Leave();
                     });
-                    return MapName(door.MapNumber) + " · 先整备，尚未开战";
+                    return (Compact ? "" : MapName(door.MapNumber) + " · ") + "确认锁定路线 · 先整备，尚未开战";
                 }
                 if (_flying) return "落稳再决定";
                 if (_station.Rescued) return "已接回原位   不耗复活";

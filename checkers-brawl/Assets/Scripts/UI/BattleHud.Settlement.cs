@@ -110,7 +110,10 @@ namespace CheckersBrawl.UI
                         roster.Add($"永久减员 {string.Join("/", result.PermanentDeathPieceIds)} 号");
                     if (roster.Count > 0) lines.Add(string.Join("   ", roster));
                 }
-                if (RoguelikeRunApi.HasUnsavedUnlocks)
+                string openings = UiTextRules.EarnedOpeningReceipt(result.EarnedOpenings, RoguelikeRunApi.HasUnsavedUnlocks);
+                if (openings.Length != 0)
+                    lines.Add(openings); // 限这一张结算单；未落盘只说待存，不承诺持久化。
+                else if (RoguelikeRunApi.HasUnsavedUnlocks)
                     lines.Add("解锁未保存，回选关重试。");
                 var label = settlementBackButton != null ? RuntimeUiBuilder.GetButtonLabel(settlementBackButton) : null;
                 if (label != null) label.text = BattleApi.PlayerConcededRun
@@ -145,7 +148,9 @@ namespace CheckersBrawl.UI
             if (settlementCard == null || !settlementCard.gameObject.activeInHierarchy) return;
             var viewport = FieldSize;
             bool compact = viewport.x < 214f || viewport.y < 150f;
-            int size = compact ? UiSkin.Font.Hint : UiSkin.Font.Body;
+            bool discoveryInShortReceipt = viewport.y < 134f && BattleApi.IsPlayerRunBattle &&
+                RoguelikeRunApi.LastBattle != null && RoguelikeRunApi.LastBattle.EarnedOpenings != RunOpeningUnlocks.None;
+            int size = discoveryInShortReceipt ? UiSkin.Font.Tiny : compact ? UiSkin.Font.Hint : UiSkin.Font.Body;
             var lines = settlementLinesText as TextMeshProUGUI;
             if (lines == null) return;
             lines.font = UiKit.ResolvePixelFont(size, lines.font);

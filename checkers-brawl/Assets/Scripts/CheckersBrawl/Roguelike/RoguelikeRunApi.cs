@@ -60,6 +60,10 @@ namespace CheckersBrawl.Roguelike
             _ => false
         };
 
+        static RunOpeningUnlocks AvailableSpecialOpenings() =>
+            (OpeningAvailable(RunOpening.Boots) ? RunOpeningUnlocks.Boots : RunOpeningUnlocks.None) |
+            (OpeningAvailable(RunOpening.Dice) ? RunOpeningUnlocks.Dice : RunOpeningUnlocks.None);
+
         public static bool CanChangeOpening => Preparing && !_run.OpeningLocked && _run.CurrentStageIndex == 0 && LastBattle == null;
 
         public static bool TryChangeOpening(RunOpening opening) =>
@@ -244,6 +248,8 @@ namespace CheckersBrawl.Roguelike
             if (_preview)
                 return true;
 
+            // 用实际开局可用性作差，兼容老档已拥有物品但尚无对应里程碑。
+            var before = AvailableSpecialOpenings();
             if (_run.CurrentStageIndex == 0)
                 TryRecordMilestone(RoguelikeMilestone.ClearFirstLevel, out _);
             if (LastBattle.ReviveQuotaSpent > 0)
@@ -252,6 +258,7 @@ namespace CheckersBrawl.Roguelike
                 TryRecordMilestone(RoguelikeMilestone.DefeatChapterBoss, out _);
             if (_run.RunComplete)
                 TryRecordMilestone(RoguelikeMilestone.CompleteRun, out _);
+            LastBattle.EarnedOpenings = AvailableSpecialOpenings() & ~before;
             return true;
         }
 

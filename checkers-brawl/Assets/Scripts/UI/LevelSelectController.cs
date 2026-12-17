@@ -749,7 +749,9 @@ namespace CheckersBrawl.UI
                     _ => "标准"
                 };
                 detail += $" · 复活{(fresh ? RoguelikeRules.InitialReviveQuota : run.ReviveQuota)}";
-                if (chapterNameText != null) chapterNameText.text = "可换出发方案，点首行出战";
+                if (chapterNameText != null)
+                    chapterNameText.text = RoguelikeRunApi.HasUnsavedUnlocks
+                        ? "解锁待存 · 本次可选" : "先选出发方案，再确认出战";
             }
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {

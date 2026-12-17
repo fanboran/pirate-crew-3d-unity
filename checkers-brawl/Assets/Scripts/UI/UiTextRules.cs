@@ -4,6 +4,7 @@ using System.Text;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 
 namespace CheckersBrawl.UI
 {
@@ -20,6 +21,20 @@ namespace CheckersBrawl.UI
     /// </summary>
     public static class UiTextRules
     {
+        public static string EarnedOpeningReceipt(RunOpeningUnlocks openings, bool unsaved)
+        {
+            const RunOpeningUnlocks shown = RunOpeningUnlocks.Boots | RunOpeningUnlocks.Dice;
+            string choices = (openings & shown) switch
+            {
+                shown => "双跳/七骰",
+                RunOpeningUnlocks.Boots => "双跳",
+                RunOpeningUnlocks.Dice => "七骰",
+                _ => ""
+            };
+            if (choices.Length == 0) return "";
+            return unsaved ? $"新局可选 {choices}·待存" : $"解锁新开局 {choices}";
+        }
+
         // ------------------------------------------------------------------
         // 武器中文名 / 说明（规范 §4.6 全 17 行）
         // ------------------------------------------------------------------
