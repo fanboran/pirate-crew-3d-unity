@@ -37,6 +37,16 @@ namespace CheckersBrawl.SceneArt
             battleOpening = opening;
         }
 
+        void Awake()
+        {
+            // 无图形设备时 URP 仍可进入一次渲染提交，Unity 2022 的雪粒子公告板会在
+            // 无设备的 DrawSharedGeometryJobs 崩溃。只停无画面的雪，不停棋盘、天气或镜头。
+            if (snow == null || !Application.isBatchMode ||
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            if (snow.TryGetComponent<ParticleSystemRenderer>(out var flakes)) flakes.enabled = false;
+            snow.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
         void Start()
         {
             // 默认战斗场景的预置相机中心属于 40×30 的首关；高处居中的

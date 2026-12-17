@@ -31,6 +31,16 @@ namespace CheckersBrawl.Tests
                 var battle = Object.FindObjectOfType<BattleController>();
                 Assert.IsNotNull(battle);
                 Assert.AreEqual(level, battle.LevelNumber);
+                if (level == 6)
+                {
+                    var weather = Object.FindObjectOfType<CheckersBrawl.SceneArt.PolarOrreryMotion>();
+                    Assert.NotNull(weather);
+                    var flakes = weather.GetComponentInChildren<ParticleSystemRenderer>(true);
+                    Assert.NotNull(flakes, "不能为了无图形批测删掉正式雪景");
+                    bool shouldDraw = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+                    Assert.AreEqual(shouldDraw, flakes.enabled, "只在无图形设备时停雪粒子的绘制");
+                    Debug.Log($"[PolarWeather] device={SystemInfo.graphicsDeviceType} snowDraw={flakes.enabled}");
+                }
                 Assert.IsNull(BattleApi.EnterWaystation(), "非冒险自由战不能进入驿站");
                 var source = battle.PhysicsWorld;
                 var ground = new BattlePhysicsWorld();
