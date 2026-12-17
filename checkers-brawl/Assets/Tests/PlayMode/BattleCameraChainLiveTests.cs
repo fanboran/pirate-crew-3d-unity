@@ -60,7 +60,11 @@ namespace CheckersBrawl.Tests
             var actor = _battle.GetTeam(0).Characters.First(c => c.Alive && c.Inventory.Contains(WeaponId.Seagull));
             Assert.IsTrue(_input.SelectUnit(actor));
             Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Seagull));
-            _input.ReviewPointAimWorldTarget = new Vector3(.01f, 0f, actor.transform.position.z);
+            // 从真实席位沿对角线指向远角。确认在「首边离场」规则下也有足够长的可测航程。
+            var routePoint = new Vector3(.05f, 0f, .05f);
+            Assert.IsTrue(_battle.TryPreviewGull(actor, routePoint, out var flight));
+            Assert.Greater(flight.Length, _battle.PhysicsWorld.WorldWidth * .75f);
+            _input.ReviewPointAimWorldTarget = routePoint;
             yield return null;
             Assert.IsTrue(_input.FieldTargetValid);
             EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
