@@ -754,8 +754,7 @@ namespace CheckersBrawl.Battle
             if (actor == null || !actor.Alive) return;
             var hit = interaction.AimImpactHit;
             if (hit.Kind == BallisticHitKind.None && !AimModeRules.IsPoint(interaction.ActiveAimMode)) return;
-            Vector3 contact = hit.Kind == BallisticHitKind.None ? interaction.AimTarget :
-                hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            Vector3 contact = interaction.AimContact;
             Quaternion basis = ShotBasis();
             _goalPosition = CameraComposition.AimFocus(actor.PhysicsCenter, contact,
                 basis * Vector3.right, basis * Vector3.up, EffectiveVisibleSize());

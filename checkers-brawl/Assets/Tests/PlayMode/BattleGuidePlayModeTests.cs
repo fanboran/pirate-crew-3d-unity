@@ -6,6 +6,7 @@ using CheckersBrawl.ArtReview;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
+using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.UI;
 using NUnit.Framework;
@@ -52,7 +53,7 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator CloudWalkOpeningCanLeaveTheAnchorClusterAndStillUseAnItem()
+        public IEnumerator CloudWalkOpeningCanSpreadOutHitBlueAndGetTheTurnBack()
         {
             yield return Open();
             var actor = _battle.GetTeam(0).FirstAlive();
@@ -93,6 +94,34 @@ namespace CheckersBrawl.Tests
                 Is.LessThan(.75f));
             Assert.AreEqual(actor.CrewId, BattleApi.Selection.Unit.CrewId);
             Assert.IsTrue(BattleApi.Selection.Unit.CanUseItem, "找好站位仍明确拥有出手机会");
+
+            // 正常玩家用一次落舱反制，真实 CPU 拿到下一手；不调用任何强制胜负或伤害接口。
+            var blue = _battle.GetTeam(1);
+            var target = blue.FirstAlive();
+            int before = target.Health;
+            blue.AiControlled = true;
+            Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Anchor));
+            _input.ReviewPointAimWorldTarget = target.transform.position;
+            yield return Until(() => _input.FieldTargetValid, "跳后没有可用的正常出手");
+            Assert.AreEqual(0, BattleApi.Aim.AnchorFriendlies, "先分散再出手，不以自伤换用例过关");
+            int blueMoves = 0;
+            void Action(ActionSelectedPayload p)
+            {
+                if (p.TeamIndex == 1 && p.Kind != BattleActionKind.EndGo) blueMoves++;
+            }
+            EventBus.Subscribe(BattleEvents.ActionSelected, Action);
+            try
+            {
+                BattleApi.ConfirmOperation();
+                _input.ReviewPointAimWorldTarget = null;
+                yield return Until(() => target.Health < before, "真实落舱应命中对方");
+                yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "自然交给电脑方");
+                yield return Until(() => _battle.CurrentTeam.TeamIndex == 0 && !_battle.IsAnythingActive(),
+                    "电脑正常行动并落定后，应归还红方", 14f);
+                Assert.Greater(blueMoves, 0, "验证一次真实 CPU 跳或道具链，不能跳过敌方");
+                Assert.IsNull(_battle.CurrentTeam.SelectedCharacter, "还手后仍由玩家选棋");
+            }
+            finally { EventBus.Unsubscribe(BattleEvents.ActionSelected, Action); }
         }
 
         [UnityTest]
@@ -247,9 +276,9 @@ namespace CheckersBrawl.Tests
             Assert.IsFalse(hits.Any(h => h.gameObject.transform == item || h.gameObject.transform.IsChildOf(item)));
         }
 
-        static IEnumerator Until(Func<bool> ok, string failure)
+        static IEnumerator Until(Func<bool> ok, string failure, float seconds = 10f)
         {
-            float deadline = Time.realtimeSinceStartup + 10f;
+            float deadline = Time.realtimeSinceStartup + seconds;
             while (!ok() && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.IsTrue(ok(), failure);
         }

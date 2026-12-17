@@ -285,6 +285,10 @@ namespace CheckersBrawl.Battle
         /// <summary>预测轨迹末次碰撞结果（HUD 与调试读数用）。</summary>
         public BallisticHit AimImpactHit => _aimHit;
 
+        /// <summary>摄影与 HUD 读同一个实际画出的落圈位置，不拿障碍外侧的碰撞中心代替。</summary>
+        internal Vector3 AimContact => _aimHit.Kind != BallisticHitKind.None && trajectory != null
+            ? trajectory.ImpactMarkerPoint : _aimPoint;
+
         /// <summary>当前预测落点相对出手的水平距离（米）。</summary>
         public float AimHorizontalDistance => _aimHorizontalDistance;
 
