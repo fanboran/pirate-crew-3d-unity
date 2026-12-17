@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -23,7 +24,14 @@ namespace CheckersBrawl.Tests
     public sealed class WorkshopAnchorPlayModeTests
     {
         [UnityTest]
-        public IEnumerator WorkshopCommitsCarrier_RedUsesARealAnchor_SecondBattleRefillsOnlyThatPawn()
+        public IEnumerator WorkshopCommitsCarrier_RedUsesARealAnchor_SecondBattleRefillsOnlyThatPawn() =>
+            Exercise(fullSlots: false);
+
+        [UnityTest]
+        public IEnumerator WorkshopFullCarrier_CancelKeepsOldGear_ConfirmRemovesArmorInNextBattle() =>
+            Exercise(fullSlots: true);
+
+        static IEnumerator Exercise(bool fullSlots)
         {
             if (!Application.isBatchMode || !Environment.GetCommandLineArgs().Any(
                     a => string.Equals(a, "-runTests", StringComparison.OrdinalIgnoreCase)))
@@ -56,27 +64,61 @@ namespace CheckersBrawl.Tests
                 losses[1] = true;
                 Assert.IsTrue(RoguelikeRunApi.FinishBattle(binding, true, losses));
                 Assert.IsTrue(RoguelikeRunApi.TrySkipLoot());
+                var recipient = run.Pieces[1];
+                if (fullSlots)
+                {
+                    // 在真正扣额之后才布置满槽：不让急救替代那次用于打开工坊的实扣。
+                    foreach (var item in new[] { AttachmentId.ArmorShell, AttachmentId.SpringBoots, AttachmentId.FirstAidKit })
+                        Assert.IsTrue(run.TryAttachItem(recipient.Id, item));
+                    Assert.AreEqual(RoguelikeRules.MaxAttachmentsPerPiece, recipient.Attachments.Count);
+                    Assert.IsTrue(run.TryGetAttachmentBonusesAtSlot(1, out var prior));
+                    Assert.AreEqual(RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell).MaxHealthBonus, prior.MaxHealthBonus);
+                    Assert.IsTrue(prior.ReducesKnockback);
+                    Assert.Greater(prior.ExtraJumps, 0);
+                }
+                var previousGear = recipient.Attachments.ToArray();
                 var expected = run.RouteDoors.Where(d => !d.IsWorkshop).Select(d => d.MapNumber).ToArray();
                 Object.FindObjectOfType<LevelSelectController>().Refresh();
                 yield return null;
-                Click(Row("VisitWorkshop"));
-                yield return null;
+                yield return ClickVisibleWorkshopControl("VisitWorkshop");
                 Assert.IsTrue(run.WorkshopPending);
                 int quota = run.ReviveQuota;
-                int id = run.Pieces[1].Id;
-                var formation = Object.FindObjectsOfType<FormationPiece>()
-                    .OrderBy(p => p.transform.GetSiblingIndex()).ToArray();
-                Assert.AreEqual(run.PieceCount, formation.Length);
-                Click(formation[1].gameObject);
-                yield return null;
+                int id = recipient.Id;
+                yield return ClickVisibleWorkshopControl("Piece" + id);
                 var workshop = Row("WorkshopPersonalAnchor");
                 Assert.IsTrue(workshop.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t =>
                     t.text.Contains(id + "号") && t.text.Contains(
                         UiTextRules.PersonalAnchorAmmo(RoguelikeRunApi.PersonalAnchorCharges))));
                 Assert.AreEqual("坠星舱", UiTextRules.WeaponName(WeaponId.Anchor));
-                yield return DemoCapture.Observe("build-01-anchor-workshop");
-                Click(workshop);
-                yield return null;
+                if (!fullSlots) yield return DemoCapture.Observe("build-01-anchor-workshop");
+                yield return ClickVisibleWorkshopControl("WorkshopPersonalAnchor");
+                if (fullSlots)
+                {
+                    void KeepsWorkshopAndGear()
+                    {
+                        Assert.IsTrue(run.WorkshopPending, "没有明确确认换下旧物，不可消耗本次工坊");
+                        Assert.AreEqual(quota, run.ReviveQuota);
+                        CollectionAssert.AreEqual(previousGear, recipient.Attachments);
+                        Assert.IsFalse(run.Weapons.Any(w => w.OwnerPieceId == id && w.WeaponId == RoguelikeWeaponId.HeavyAnchor));
+                    }
+
+                    KeepsWorkshopAndGear();
+                    foreach (var old in previousGear)
+                        Assert.NotNull(GameObject.Find("Replace" + old), "满槽应该先列出可换下的真实物件");
+                    yield return ClickVisibleWorkshopControl("CancelReplacement");
+                    KeepsWorkshopAndGear();
+                    Assert.IsNull(GameObject.Find("ReplaceArmorShell"), "回退后不能保留旧替换列表");
+                    var retry = Row("WorkshopPersonalAnchor");
+                    Assert.IsTrue(retry.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t => t.text.Contains(id + "号")),
+                        "回退后应仍是同一位受装棋");
+                    yield return ClickVisibleWorkshopControl("WorkshopPersonalAnchor");
+                    KeepsWorkshopAndGear();
+                    yield return DemoCapture.Observe("build-full-01-replace");
+                    yield return ClickVisibleWorkshopControl("ReplaceArmorShell");
+                    CollectionAssert.AreEquivalent(new[] {
+                        AttachmentId.SpringBoots, AttachmentId.FirstAidKit, AttachmentId.PersonalAnchor
+                    }, recipient.Attachments, "只换下确认的旧甲，不许再动别的挂件");
+                }
                 Assert.AreEqual(quota, run.ReviveQuota);
                 Assert.IsFalse(run.WorkshopPending);
                 Assert.IsTrue(run.Pieces[1].HasAttachment(AttachmentId.PersonalAnchor));
@@ -101,6 +143,18 @@ namespace CheckersBrawl.Tests
                 Assert.IsFalse(BattleOpeningKit.ForSeat(slot, run.PieceCount).Contains(WeaponId.Anchor));
                 Assert.AreEqual(RoguelikeRunApi.PersonalAnchorCharges, owner.Inventory.CountUses(WeaponId.Anchor));
                 Assert.AreEqual(0, battle.GetTeam(0).Characters[1].Inventory.CountUses(WeaponId.Anchor));
+                if (fullSlots)
+                {
+                    Assert.AreEqual(CrewCatalog.MaxHealth, owner.MaxHealth, "真入战不能留下被换下旧甲的最大生命");
+                    Assert.AreEqual(CrewCatalog.MaxHealth, owner.Health);
+                    Assert.IsFalse(owner.ReducesKnockback, "真入战应恢复正常击退");
+                    Assert.IsTrue(owner.HasExtraJump, "保留跳靴应在真入战时仍可额外跳一次");
+                    Assert.IsTrue(run.Pieces[slot].HasAttachment(AttachmentId.FirstAidKit));
+                    Debug.Log($"[WorkshopAnchor] FULL_SLOT_REPLACED {id}号到席{slot + 1}，旧甲生命与击退减免均消失；"
+                        + $"保留跳靴/急救，真入战坠星舱={owner.Inventory.CountUses(WeaponId.Anchor)}");
+                    yield return DemoCapture.Observe("build-full-02-battle");
+                    yield break;
+                }
                 Assert.IsTrue(input.SelectedCharacter == owner || input.SelectUnit(owner));
                 Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Anchor));
                 CrewBase victim = null;
@@ -172,6 +226,58 @@ namespace CheckersBrawl.Tests
                 PendingLevel.ClearPending();
                 if (saves != null) saves.SaveRootPath = originalRoot;
             }
+        }
+
+        static IEnumerator ClickVisibleWorkshopControl(string name)
+        {
+            // 先让刚重建的选关画布稳定一帧；列表行可能在首屏之外，使用正式滚动容器露出它。
+            yield return null;
+            var hits = new List<RaycastResult>();
+            float end = Time.realtimeSinceStartup + 4;
+            GameObject scrolled = null;
+            Vector2 point = default;
+            string front = "无";
+            while (Time.realtimeSinceStartup < end)
+            {
+                Canvas.ForceUpdateCanvases();
+                var row = GameObject.Find(name);
+                if (row != null && row.scene.name == SceneNames.LevelSelect && EventSystem.current != null)
+                {
+                    var rect = (RectTransform)row.transform;
+                    var button = row.GetComponent<Button>();
+                    var list = button != null ? row.GetComponentInParent<AseView>() : null;
+                    if (list != null && scrolled != row)
+                    {
+                        scrolled = row;
+                        var screen = list.Viewport;
+                        float delta = screen.rect.center.y - screen.InverseTransformPoint(rect.TransformPoint(rect.rect.center)).y;
+                        list.SetViewScroll(new Vector2Int(0, Mathf.Max(0, Mathf.RoundToInt(list.ViewScroll.y + delta))));
+                        yield return null;
+                        continue;
+                    }
+
+                    var canvas = row.GetComponentInParent<Canvas>().rootCanvas;
+                    var view = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+                    point = RectTransformUtility.WorldToScreenPoint(view, rect.TransformPoint(rect.rect.center));
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        button = PointerEventData.InputButton.Left, position = point, pressPosition = point, eligibleForClick = true
+                    };
+                    hits.Clear();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    front = hits.Count > 0 ? hits[0].gameObject.name : "无";
+                    if ((button == null || button.IsInteractable()) && hits.Count > 0 &&
+                        ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == row)
+                    {
+                        pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+                        Assert.IsTrue(ExecuteEvents.Execute(row, pointer, ExecuteEvents.pointerClickHandler), name);
+                        yield return null;
+                        yield break;
+                    }
+                }
+                yield return null;
+            }
+            Assert.Fail($"工坊控件未获可见首命中：{name}，中心{point}，最前{front}");
         }
 
         static GameObject BoundButton(Component controller, string field)
