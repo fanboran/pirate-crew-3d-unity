@@ -159,15 +159,15 @@ namespace CheckersBrawl.UI
 
         static int SegmentKey(int teamIndex, int slot) => teamIndex * 100 + slot;
 
-        /// <summary>点血条分段只移动相机，保持当前选择。</summary>
+        /// <summary>己方可选席直接进入行动，敌方或行动后锁定的其他席仍只供查看。</summary>
         void OnSegmentClicked(int teamIndex, int slot)
         {
             if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
-                || !crew.IsValid)
+                || !crew.Alive || BattleApi.IsPaused || BattleApi.IsMatchDecided || BattleUiBridge.ConfirmDialogOpen)
                 return;
 
+            BattleApi.SelectFromTeamBar(crew);
             EventBus.Publish(BattleEvents.CameraFocusRequested, crew.Focus);
-
         }
 
         /// <summary>全量刷两队（回合切换时）。</summary>

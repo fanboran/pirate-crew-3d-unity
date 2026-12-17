@@ -150,6 +150,17 @@ namespace CheckersBrawl.Battle
 
         public static DieChoice SelectedDie => Exists(_interaction) ? _interaction.SelectedDie : null;
 
+        /// <summary>顶部席位等价于点击自己可行动的棋子；输入、付款与行动后锁定仍归交互控制器。</summary>
+        public static bool SelectFromTeamBar(BattleUnitView unit)
+        {
+            BattleTeamView team = CurrentTeam;
+            if (!IsBound || !Exists(_interaction) || !team.IsBound || team.AiControlled || team.IsTurnComplete
+                || IsPaused || IsMatchDecided || BattleUiBridge.ConfirmDialogOpen
+                || !unit.Alive || unit.TeamIndex != team.TeamIndex || team.IndexOf(unit) < 0)
+                return false;
+            return _interaction.SelectUnit(unit.Source);
+        }
+
         public static bool SelectWeapon(int weaponId)
         {
             return Exists(_interaction) && _interaction.SelectWeapon((WeaponId)weaponId);
