@@ -168,6 +168,16 @@ namespace CheckersBrawl.Tests
                 $"probes={planner.LastRepositionProbes}/{planner.LastDetourLandingProbes} " +
                 $"shots={planner.LastSpeculativeTrajectoryCount}/{planner.LastSpeculativePhysicsSteps}");
 
+            if (found && opening.Kind == BattleAiActionKind.Jump)
+            {
+                var point = opening.LandingCenter;
+                var arrived = new BattleAiActor(blue.CrewId, point + (actor.Pivot - actor.Center), point,
+                    actor.HalfExtents, actor.Inventory, false, true);
+                bool canShoot = new BattleAiTurnPlanner().TryPlan(new[] { arrived }, enemies, battle.PhysicsWorld,
+                    blue.CrewId, false, default, null, out var follow);
+                Debug.Log($"[Flywheel standoff {label}] forecast={canShoot}/{follow.Kind}/{follow.Weapon}");
+            }
+
             int hops = 0, shots = 0, endDamage = -1;
             Vector3 firedFrom = default;
             int ownToken = -1;
@@ -189,6 +199,8 @@ namespace CheckersBrawl.Tests
                 turn.RequestEndTurn();
                 Assert.That(turn.CurrentTeam, Is.SameAs(blueTeam));
                 for (int i = 0; i < 180 && endDamage < 0 && turn.CurrentTeam == blueTeam; i++) yield return Tick;
+                Debug.Log($"[Flywheel standoff {label}] actual={blue.PhysicsCenter:F4} alive={blue.Alive} grounded={blue.IsGrounded}" +
+                    $" selected={blueTeam.SelectedCharacter?.CrewId} ownTurn={turn.CurrentTeam == blueTeam} shots={shots}");
                 Assert.That(hops, Is.EqualTo(1), "不是跳回原点来掩盖过手");
                 Assert.That(shots, Is.GreaterThanOrEqualTo(1), "落地后应真从正式行动入口出手");
                 Assert.That(Vector3.Distance(firedFrom, refinery), Is.GreaterThan(1.5f));
