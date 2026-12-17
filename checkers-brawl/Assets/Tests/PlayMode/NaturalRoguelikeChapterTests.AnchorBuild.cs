@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Combat;
@@ -16,6 +17,7 @@ namespace CheckersBrawl.Tests
     public sealed partial class NaturalRoguelikeChapterTests
     {
         const string NaturalAnchorFlag = "PC3D_NATURAL_ANCHOR_BUILD";
+        const string AnchorLegacyLootFlag = "PC3D_NATURAL_ANCHOR_LEGACY_LOOT";
         const string PreviousChoicesFlag = "PC3D_NATURAL_RUN_CHOICES";
         bool NaturalAnchorBuild => _fullRun && Environment.GetEnvironmentVariable(NaturalAnchorFlag) == "1";
 
@@ -24,6 +26,51 @@ namespace CheckersBrawl.Tests
         int _anchorInstanceId;
         int _anchorAdmissions;
         string _firstPaidRevive;
+        AnchorSpend? _anchorSpend;
+
+        static AttachmentId NaturalLootReplacement(IEnumerable<AttachmentId> choices, bool tactical) =>
+            tactical ? choices.OrderBy(item => item == AttachmentId.ArmorShell ? 2 :
+                item == AttachmentId.FirstAidKit ? 1 : 0).First() : choices.First();
+
+        static (PieceState Holder, PieceState Alternative, AttachmentId? Replace, string Policy)
+            PlanNaturalAnchorArmor(RoguelikeRunState run, PieceState legacyTarget, AttachmentId pick,
+                bool tactical, bool enabled)
+        {
+            if (!enabled || pick != AttachmentId.ArmorShell) return default;
+            var holders = run.Pieces.Where(p => p.HasAttachment(AttachmentId.PersonalAnchor)).ToArray();
+            if (holders.Length != 1) return default;
+            var holder = holders[0];
+            if (Environment.GetEnvironmentVariable(AnchorLegacyLootFlag) == "1")
+                return (holder, null, null, "旧对照");
+            if (legacyTarget != holder || holder.Attachments.Count < RoguelikeRules.MaxAttachmentsPerPiece ||
+                NaturalLootReplacement(holder.Attachments.Where(a => a != pick), tactical) != AttachmentId.PersonalAnchor)
+                return (holder, null, null, "原选不拆锚");
+
+            // 仅在原领取会拆掉唯一重锚时做取舍。别人的空槽先于更换；
+            // 已有一件甲仍能叠生命，但满槽不能拿甲换同名甲，也不为此牺牲别人的独有挂件。
+            var alternate = run.Pieces.Where(p => p != holder && CanEquip(p, pick))
+                .Select(p => (Piece: p, Free: p.Attachments.Count < RoguelikeRules.MaxAttachmentsPerPiece,
+                    ArmorCount: p.Attachments.Count(a => a == pick),
+                    Redundant: p.Attachments.Where(a => a != pick && a != AttachmentId.PersonalAnchor)
+                        .GroupBy(a => a).Where(group => group.Count() > 1)
+                        .Select(group => (AttachmentId?)group.Key).FirstOrDefault()))
+                .Where(p => p.Free || p.Redundant.HasValue)
+                .OrderByDescending(p => p.Free).ThenBy(p => p.ArmorCount).FirstOrDefault();
+            return alternate.Piece == null
+                ? (holder, null, null, "无合理另领，按旧合法替换")
+                : (holder, alternate.Piece, alternate.Free ? null : alternate.Redundant, "另领保留锚");
+        }
+
+        static void ReportNaturalAnchorLoot(RoguelikeRunState run, PieceState holder, PieceState receiver,
+            int freeBefore, AttachmentId? discarded, string policy)
+        {
+            int cap = RoguelikeRules.MaxAttachmentsPerPiece;
+            bool kept = holder.HasAttachment(AttachmentId.PersonalAnchor);
+            Debug.Log($"[AnchorBuild] LOOT {run.CurrentChapter}-{run.CurrentLevel} 铁甲给{receiver.Id}号，"
+                + $"换下={discarded?.ToString() ?? "无"}，受领者余槽={freeBefore}→{cap - receiver.Attachments.Count}；"
+                + $"原锚主{holder.Id}号，锚仍在={kept}，锚主余槽={cap - holder.Attachments.Count}；{policy}");
+            if (policy == "另领保留锚") Assert.IsTrue(kept, "给别的棋领铁甲不能拆掉原锚主的重锚");
+        }
 
         IEnumerator TryNaturalAnchorWorkshop(RoguelikeRunState run)
         {
@@ -149,9 +196,12 @@ namespace CheckersBrawl.Tests
                 _anchorObservedRun = run;
                 _anchorOwnerId = _anchorInstanceId = _anchorAdmissions = 0;
                 _firstPaidRevive = null;
+                _anchorSpend = null;
             }
 
             string stage = $"{run.CurrentChapter}-{run.CurrentLevel}";
+            AnchorSpend? previousSpend = _anchorSpend;
+            _anchorSpend = null; // 只证明紧接的下一战，不能拿更早的空仓或用量充数。
             bool hasGrant = _anchorOwnerId != 0 && run.TryGetPiece(_anchorOwnerId, out var pawn) &&
                 pawn.HasAttachment(AttachmentId.PersonalAnchor);
             if (!hasGrant)
@@ -161,6 +211,9 @@ namespace CheckersBrawl.Tests
                     Assert.IsFalse(run.Weapons.Any(w => w.InstanceId == _anchorInstanceId),
                         "真实减员或换下重锚后不能留下孤立专属武器");
                     Debug.Log($"[AnchorBuild] {stage} {_anchorOwnerId}号已失去装备或永久减员，后续无复弹可验");
+                    if (previousSpend.HasValue)
+                        Debug.Log($"[AnchorBuild] NO_REFILL {previousSpend.Value.Stage}→{stage} "
+                            + $"{_anchorOwnerId}号上战实付{previousSpend.Value}，但不再持有实例{_anchorInstanceId}");
                 }
                 yield return PlayFromRealButton(trace);
                 RememberAnchorOutcome(run, trace, stage);
@@ -176,7 +229,7 @@ namespace CheckersBrawl.Tests
             // 暂停证明骰组存在时「把首发炮改为掷骰」的旧验收捷径。当前回合由原 Tactical
             // 自行在可见合法解中取舍，包括原生炮、原生骰、锚与跳跃；不写命令、目标或结果。
             string oldChoicesFlag = Environment.GetEnvironmentVariable(PreviousChoicesFlag);
-            var observer = new AnchorBattleObservation(run, trace, _anchorOwnerId, _anchorInstanceId, stage);
+            var observer = new AnchorBattleObservation(run, trace, _anchorOwnerId, _anchorInstanceId, stage, previousSpend);
             EventBus.Subscribe(BattleEvents.BattleStarted, observer.Enter);
             EventBus.Subscribe(BattleEvents.OperationChanged, observer.AimOrFire);
             try
@@ -192,7 +245,7 @@ namespace CheckersBrawl.Tests
             }
             Assert.NotNull(observer.Owner, "正常战斗没有完成武器库存核验");
             _anchorAdmissions++;
-            observer.Report(_anchorAdmissions);
+            _anchorSpend = observer.Report(_anchorAdmissions);
             RememberAnchorOutcome(run, trace, stage);
         }
 
@@ -210,23 +263,41 @@ namespace CheckersBrawl.Tests
                     + (_anchorOwnerId == 0 ? "尚未合法安装" : "安装并不等于胜利"));
         }
 
+        readonly struct AnchorSpend
+        {
+            public readonly string Stage;
+            readonly int _start, _end, _paid;
+            public AnchorSpend(string stage, int start, int end, int paid)
+            {
+                Stage = stage;
+                _start = start;
+                _end = end;
+                _paid = paid;
+            }
+
+            public override string ToString() => $"{_paid}发，入场至结算{_start}→{_end}";
+        }
+
         sealed class AnchorBattleObservation
         {
             readonly RoguelikeRunState _run;
             readonly BattleTrace _trace;
             readonly int _pieceId, _instance;
             readonly string _stage;
+            readonly AnchorSpend? _previousSpend;
             int _startAmmo, _aimAmmo = -1, _shots;
 
             public CrewBase Owner { get; private set; }
 
-            public AnchorBattleObservation(RoguelikeRunState run, BattleTrace trace, int pieceId, int instance, string stage)
+            public AnchorBattleObservation(RoguelikeRunState run, BattleTrace trace, int pieceId, int instance,
+                string stage, AnchorSpend? previousSpend)
             {
                 _run = run;
                 _trace = trace;
                 _pieceId = pieceId;
                 _instance = instance;
                 _stage = stage;
+                _previousSpend = previousSpend;
             }
 
             public void Enter(BattleStartedPayload payload)
@@ -247,6 +318,9 @@ namespace CheckersBrawl.Tests
                 Owner = owner;
                 Debug.Log($"[AnchorBuild] ENTRANCE {_stage} 地图{payload.LevelNumber}，"
                     + $"{_pieceId}号席{seat + 1} 实例{_instance}，坠星舱{_startAmmo}发=席位{baseAmmo}+挂件{RoguelikeRunApi.PersonalAnchorCharges}");
+                if (_previousSpend.HasValue)
+                    Debug.Log($"[AnchorBuild] SPENT_AND_REFILLED {_previousSpend.Value.Stage}→{_stage} {_pieceId}号实例{_instance}，"
+                        + $"上战实付{_previousSpend.Value}；本战原生入场补回挂件{_startAmmo - baseAmmo}发，库存{_startAmmo}");
             }
 
             public void AimOrFire(OperationChangedPayload operation)
@@ -268,11 +342,13 @@ namespace CheckersBrawl.Tests
                 }
             }
 
-            public void Report(int admissions)
+            public AnchorSpend? Report(int admissions)
             {
+                int endAmmo = Owner.Inventory.CountUses(WeaponId.Anchor);
                 Debug.Log($"[AnchorBuild] ROUND {_stage} 入场#{admissions}，原生结果={_trace.Outcome}，"
-                    + $"己方实扣锚{_shots}发，库存{_startAmmo}→{Owner.Inventory.CountUses(WeaponId.Anchor)}，"
+                    + $"己方实扣锚{_shots}发，库存{_startAmmo}→{endAmmo}，"
                     + "实掷骰=" + _trace.DiceShots + (_shots == 0 ? "；未自然选择该武器，不补做出手" : ""));
+                return _shots > 0 ? new AnchorSpend(_stage, _startAmmo, endAmmo, _shots) : (AnchorSpend?)null;
             }
         }
     }

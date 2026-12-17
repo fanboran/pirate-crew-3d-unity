@@ -730,7 +730,7 @@ namespace CheckersBrawl.Tests
         }
 
         static IEnumerator ClaimVisibleLoot(RoguelikeRunState run, bool preferDice = false, bool tactical = false,
-            bool armorBoots = false)
+            bool armorBoots = false, bool anchorBuild = false)
         {
             yield return null;
             var guard = run.Pieces.FirstOrDefault();
@@ -783,7 +783,11 @@ namespace CheckersBrawl.Tests
                 var piece = pairBoots ? guard : tactical && pick == AttachmentId.ArmorShell
                     ? run.Pieces.Where(p => CanEquip(p, pick)).OrderBy(p => p.Attachments.Contains(pick)).First()
                     : CanEquip(preferred, pick) ? preferred : run.Pieces.First(p => CanEquip(p, pick));
+                var armorDecision = PlanNaturalAnchorArmor(run, piece, pick, tactical, anchorBuild);
+                piece = armorDecision.Alternative ?? piece;
                 var expected = piece.Attachments.ToList();
+                int freeBefore = RoguelikeRules.MaxAttachmentsPerPiece - expected.Count;
+                AttachmentId? discarded = null;
 
                 ClickRow("Loot" + pick);
                 yield return null;
@@ -797,15 +801,18 @@ namespace CheckersBrawl.Tests
                     CollectionAssert.AreEqual(expected, piece.Attachments, "确认替换前不能改变原有装备");
                     var replace = expected.Where(a => a != pick && FindRow("Replace" + a) != null).ToArray();
                     Assert.IsNotEmpty(replace, "没有出现所选棋子的真实替换项");
-                    var old = tactical ? replace.OrderBy(item => item == AttachmentId.ArmorShell ? 2 :
-                        item == AttachmentId.FirstAidKit ? 1 : 0).First() : replace[0];
+                    var old = armorDecision.Replace ?? NaturalLootReplacement(replace, tactical);
+                    CollectionAssert.Contains(replace, old, "预选换下的物件必须出现在实际确认里");
                     expected.Remove(old);
                     ClickRow("Replace" + old);
+                    discarded = old;
                 }
                 expected.Add(pick);
                 CollectionAssert.AreEquivalent(expected, piece.Attachments, "奖励没有装配到点选的棋子 " + piece.Id);
                 Debug.Log("[RogueNatural] 领取 " + pick + " → 稳定棋子 ID=" + piece.Id +
                     (pairBoots ? "（给已有铁甲的排首棋，保留真实二跳）" : ""));
+                if (armorDecision.Holder != null)
+                    ReportNaturalAnchorLoot(run, armorDecision.Holder, piece, freeBefore, discarded, armorDecision.Policy);
             }
             yield return Wait(() => !run.HasPendingLoot, "真实奖励点击没有兑现，无法进入下一门");
         }

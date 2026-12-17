@@ -206,7 +206,7 @@ namespace CheckersBrawl.Tests
                     yield return ClaimPairAndCheckNextBattle(run);
                 else
                     yield return ClaimVisibleLoot(run, preferDice: chapter > 1 || floor == RoguelikeRules.BossLevelWithinChapter,
-                        tactical: _tacticalPolicy, armorBoots: _armorBoots);
+                        tactical: _tacticalPolicy, armorBoots: _armorBoots, anchorBuild: NaturalAnchorBuild);
                 Assert.IsTrue(run.HasPendingRoute, "领取战利品不能替玩家选门");
                 if (RunChoices && stage == 0) yield return VisitFirstWorkshop(run);
                 if (NaturalAnchorBuild) yield return TryNaturalAnchorWorkshop(run);
