@@ -9,6 +9,9 @@ namespace CheckersBrawl.Battle
     {
         FieldWeaponAction _fieldAction;
 
+        // 摄影只读已经确认的演出范围，不取当前光标，也不重新预测。
+        internal FieldWeaponPlan? ActiveFieldPlan => _fieldAction?.Plan;
+
         /// <summary>Only active effects, not an aiming reticle, hold the turn and delayed settlement.</summary>
         public bool IsFieldWeaponActive => _fieldAction != null || _dollAction != null || IsGullDeliveryActive;
 
@@ -127,6 +130,7 @@ namespace CheckersBrawl.Battle
             readonly BattleController _battle;
             readonly CrewBase _owner;
             readonly FieldWeaponPlan _plan;
+            internal FieldWeaponPlan Plan => _plan;
             readonly HashSet<int> _hit = new HashSet<int>();
             readonly Dictionary<int, float> _nextWavePulse = new Dictionary<int, float>();
             readonly FieldWeaponView _view;

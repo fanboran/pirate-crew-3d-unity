@@ -483,6 +483,9 @@ namespace CheckersBrawl.Battle
                 AdvanceHumanHandoff();
                 RefreshOpeningViewport();
                 AdvanceActionFocus();
+                if (_autoOverviewApplied && !_followingGull && battle != null && !battle.IsFieldWeaponActive &&
+                    (interaction == null || !interaction.IsOperationActive))
+                    SetOverviewMode(false, autoApplied: false);
                 if (_followingGull && CanDirectShot)
                 {
                     if (battle != null && battle.TryGetGullPosition(out var body))
@@ -1099,7 +1102,7 @@ namespace CheckersBrawl.Battle
             else if (_autoOverviewApplied)
             {
                 // The airborne action still accepts world clicks after aim is confirmed.
-                if (payload.WeaponId == WeaponId.Seagull && battle != null && battle.IsGullDeliveryActive) return;
+                if (battle != null && (battle.IsGullDeliveryActive || battle.ActiveFieldPlan.HasValue)) return;
                 SetOverviewMode(false, autoApplied: false);
             }
         }
@@ -1357,6 +1360,11 @@ namespace CheckersBrawl.Battle
             {
                 case BattleActionKind.UseWeapon:
                 {
+                    if (battle.ActiveFieldPlan is FieldWeaponPlan field)
+                    {
+                        FrameFieldAction(field);
+                        break;
+                    }
                     WeaponProjectile projectile = FindNewestInFlightProjectile();
                     if (projectile != null)
                         BeginFollowProjectile(projectile);
@@ -1371,6 +1379,38 @@ namespace CheckersBrawl.Battle
                     break;
                 }
             }
+        }
+
+        // 场地演出没有飞行弹体。出手后一次建立作用区，随后实况受击/离场可以自然接手。
+        void FrameFieldAction(in FieldWeaponPlan field)
+        {
+            if (!_overviewMode) SetOverviewMode(true, autoApplied: true);
+            if (field.Weapon == WeaponId.Anchor)
+            {
+                // 地面冲击圈为主，竖向稍留空让下落的舱体入画。
+                _goalPosition = field.Origin + Vector3.up * ((field.Crest - field.Floor) * .25f);
+                return;
+            }
+
+            var basis = ShotBasis();
+            Vector3 right = basis * Vector3.right, up = basis * Vector3.up;
+            var group = new CameraComposition.OpeningBounds();
+            Vector3 first = field.Origin + field.Direction * (.5f * field.Length);
+            float nearest = float.PositiveInfinity;
+            foreach (CrewBase piece in battle.AllCrews)
+            {
+                if (piece == null || !piece.Alive || !FieldWeaponRules.IntersectsWave(field, 0f, field.Length,
+                    piece.PhysicsCenter, piece.WorldHalfExtents)) continue;
+                group.AddPawn(piece.PhysicsCenter, piece.WorldHalfExtents, right, up);
+                float along = Vector3.Dot(piece.PhysicsCenter - field.Origin, field.Direction);
+                if (along >= nearest) continue;
+                first = piece.PhysicsCenter;
+                nearest = along;
+            }
+            // 潮涌只拍实际高度内的棋群；整组过散时守住最先卷到的棋，不在两岸间追逐。
+            Vector2 visible = EffectiveVisibleSize() * (ComputeOverviewScale() / Mathf.Max(.01f, _overviewMultiplier));
+            _goalPosition = CameraComposition.TryOpeningFrame(first, group, right, up, visible, visible.y,
+                out Vector3 groupFocus, out _) ? groupFocus : first;
         }
 
         void OnProjectileDetonated(ProjectileDetonatedPayload detonated)
