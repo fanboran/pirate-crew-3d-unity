@@ -104,6 +104,9 @@ namespace CheckersBrawl.Tests
             _input.ReviewPointAimWorldTarget = target.transform.position;
             yield return Until(() => _input.FieldTargetValid, "跳后没有可用的正常出手");
             Assert.AreEqual(0, BattleApi.Aim.AnchorFriendlies, "先分散再出手，不以自伤换用例过关");
+            yield return Until(() => _guide.text.Contains("同层") && _guide.text.Contains("自己"),
+                "即使圈内暂时没有友军，也应在落舱前知道同层会伤到自己。");
+            Assert.That(_guide.text, Does.Contain("回车确认").And.Not.Contain("粉色棋"));
             int blueMoves = 0;
             void Action(ActionSelectedPayload p)
             {
