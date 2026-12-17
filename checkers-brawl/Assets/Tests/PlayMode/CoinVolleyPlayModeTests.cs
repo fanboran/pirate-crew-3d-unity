@@ -34,8 +34,12 @@ namespace CheckersBrawl.Tests
             HeadlessFrustumNoise.Suppress();
             _coinBlasts = _releases = 0;
             _sent.Clear();
+            _releaseTimes.Clear();
+            _peakCoins = 0;
+            _coinActions = 0;
             _finished.Clear();
             EventBus.Subscribe(BattleEvents.ThrowBegan, OnSent);
+            EventBus.Subscribe(BattleEvents.ActionSelected, OnAction);
             EventBus.Subscribe(BattleEvents.ThrowResolved, OnFinished);
             EventBus.Subscribe(BattleEvents.ProjectileDetonated, OnBlast);
             EventBus.Subscribe(BattleEvents.ShotReleased, OnRelease);
@@ -52,6 +56,7 @@ namespace CheckersBrawl.Tests
             EventBus.Unsubscribe(BattleEvents.ProjectileDetonated, OnBlast);
             EventBus.Unsubscribe(BattleEvents.ShotReleased, OnRelease);
             EventBus.Unsubscribe(BattleEvents.ThrowBegan, OnSent);
+            EventBus.Unsubscribe(BattleEvents.ActionSelected, OnAction);
             EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnFinished);
         }
 
@@ -60,7 +65,30 @@ namespace CheckersBrawl.Tests
             if (hit.Weapon == Coin) _coinBlasts++;
         }
         readonly System.Collections.Generic.List<ThrowFeedbackPayload> _sent = new(), _finished = new();
-        void OnSent(ThrowFeedbackPayload item) { if (item.Weapon == Coin) _sent.Add(item); }
+        readonly System.Collections.Generic.List<float> _releaseTimes = new();
+        int _peakCoins, _coinActions;
+
+        void OnAction(ActionSelectedPayload item)
+        {
+            if (item.Kind == BattleActionKind.UseWeapon) _coinActions++;
+        }
+
+        void OnSent(ThrowFeedbackPayload item)
+        {
+            if (item.Weapon != Coin) return;
+            _sent.Add(item);
+            _releaseTimes.Add(Time.fixedTime);
+            _peakCoins = Mathf.Max(_peakCoins, _sent.Count - _finished.Count);
+        }
+
+        void CheckSingleSequence()
+        {
+            Assert.AreEqual(1, _coinActions, "一次确认就是一次行动");
+            Assert.AreEqual(8, _sent.Count);
+            Assert.Greater(_peakCoins, 1, "长射线须允许多枚金币同时在飞，不能等前枚消失");
+            for (int i = 1; i < _releaseTimes.Count; i++)
+                Assert.AreEqual(.16f, _releaseTimes[i] - _releaseTimes[i - 1], .0001f);
+        }
         void OnFinished(ThrowFeedbackPayload item) { if (item.Weapon == Coin) _finished.Add(item); }
         void OnRelease(float _) => _releases++;
 
@@ -71,7 +99,7 @@ namespace CheckersBrawl.Tests
             for (int i = 0; i < count; i++)
             {
                 var sent = _sent[i];
-                var end = _finished[i];
+                var end = _finished.Single(v => v.Token == sent.Token);
                 Assert.That(sent.CrewId, Is.EqualTo(_red.CrewId));
                 Assert.That(sent.TeamIndex, Is.Zero);
                 Assert.That(sent.Token, Is.GreaterThan(i == 0 ? 0 : _sent[i - 1].Token));
@@ -107,36 +135,37 @@ namespace CheckersBrawl.Tests
         {
             yield return EnterCloudWalk();
             int round = _battle.CurrentTeam.TotalTurnsTaken;
-            for (int i = 1; i <= 8; i++)
+            Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
+            Assert.That(BattleApi.Selection.Unit.CoinAimCount, Is.EqualTo(8));
+            yield return FindAim(water: true);
+            yield return ReleaseCoin(1, water: true);
+            Assert.AreEqual(7, _red.CoinThrowsRemaining);
+            Assert.AreEqual(0, _red.Inventory.CoinPackCount);
+            Assert.IsFalse(_input.SelectUnit(_battle.GetTeam(0).Characters[1]));
+            Assert.IsFalse(_input.SelectThrowSelf());
+            Assert.IsFalse(BattleApi.SelectWeapon((int)WeaponId.Cannonball));
+            Assert.IsFalse(_input.EndGo());
+            BattleApi.Pause();
+            try
             {
-                Assert.That(_battle.CurrentTeam.TeamIndex, Is.Zero);
-                Assert.That(_battle.CurrentTeam.TotalTurnsTaken, Is.EqualTo(round));
-                Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
-                Assert.That(BattleApi.Selection.Unit.CoinAimCount, Is.EqualTo(9 - i));
-                if (i == 1) yield return FindAim(water: true);
-                yield return ReleaseCoin(i, water: true);
-                if (i < 8)
-                {
-                    yield return Until(() => BattleApi.Selection.IsSelectedIdle, "落水遗失后没有交还金币操作");
-                    Assert.That(BattleApi.Selection.Unit.CrewId, Is.EqualTo(_red.CrewId));
-                    Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(8 - i));
-                    Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.Zero, "开封后显示余枚而非未开封库存");
-                    yield return WeaponRackLiveTests.CheckLiveCoinRack(_red);
-                    Assert.That(_input.SelectUnit(_battle.GetTeam(0).Characters[1]), Is.False);
-                    Assert.That(_input.SelectThrowSelf(), Is.False);
-                    Assert.That(BattleApi.SelectWeapon((int)WeaponId.Cannonball), Is.False);
-                }
+                yield return null;
+                yield return null;
+                Assert.AreEqual(1, _releases, "暂停不能吞掉或提前发出余枚");
             }
-
+            finally { BattleApi.Resume(); }
+            yield return Until(() => _sent.Count >= 8, "同一确认没有自动发出整组");
+            Assert.AreEqual(0, _battle.CurrentTeam.TeamIndex);
+            Assert.AreEqual(round, _battle.CurrentTeam.TotalTurnsTaken);
             yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "第八枚落定未结束回合");
-            Assert.That(_red.CoinThrowsRemaining, Is.Zero);
+            Assert.AreEqual(0, _red.CoinThrowsRemaining);
             VerifyReceipts(8, ThrowEndKind.Water);
-            Assert.That(_releases, Is.EqualTo(8));
-            Assert.That(_coinBlasts, Is.Zero);
+            CheckSingleSequence();
+            Assert.AreEqual(8, _releases);
+            Assert.AreEqual(0, _coinBlasts);
         }
 
         [UnityTest]
-        public IEnumerator CloudWalk_EndGoDropsOpenRemainderButKeepsUnopenedSupply()
+        public IEnumerator CloudWalk_AutomaticBurstKeepsUnopenedSupply()
         {
             yield return EnterCloudWalk();
             var supply = new SupplyReceipt();
@@ -150,24 +179,17 @@ namespace CheckersBrawl.Tests
             Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
             yield return FindAim(water: false);
             yield return ReleaseCoin(1, water: false);
-            yield return Until(() => BattleApi.Selection.IsSelectedIdle, "投完第一枚未回浏览");
-            Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(7));
-            Assert.That(BattleApi.Selection.Unit.CoinPacks, Is.EqualTo(1));
-            yield return WeaponRackLiveTests.CheckLiveCoinRack(_red);
-
-            Assert.That(BattleApi.SelectWeapon((int)Coin), Is.True);
-            BattleApi.CancelOperation();
-            Assert.That(BattleApi.Selection.Unit.CoinThrowsRemaining, Is.EqualTo(7), "取消瞄准不扣余枚");
-            BattleApi.EndGo();
-            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "结束回合没有打断金币连掷");
-            Assert.That(_red.CoinThrowsRemaining, Is.Zero);
-            VerifyReceipts(1, ThrowEndKind.Burst);
-            Assert.That(_red.Inventory.CountUses(Coin), Is.EqualTo(8), "不得退回旧组或误扣下一组");
-            Assert.That(_releases, Is.EqualTo(1));
+            Assert.AreEqual(1, _red.Inventory.CoinPackCount);
+            yield return Until(() => _battle.CurrentTeam.TeamIndex == 1, "整组金币未等到正常换手");
+            VerifyReceipts(8, ThrowEndKind.Burst);
+            CheckSingleSequence();
+            Assert.AreEqual(8, _coinBlasts);
+            Assert.AreEqual(8, _red.Inventory.CountUses(Coin), "不得退回旧组或误扣下一组");
+            Assert.AreEqual(8, _releases);
         }
 
         [UnityTest]
-        public IEnumerator BlueReplansCoinsAfterOneRealJumpAndCannotOpenSecondPack()
+        public IEnumerator BlueUsesSameBurstAfterOneRealJumpAndCannotOpenSecondPack()
         {
             yield return EnterCloudWalk();
             BattleApi.EndGo();
@@ -215,7 +237,8 @@ namespace CheckersBrawl.Tests
             Assert.That(bag.CountUses(Coin), Is.EqualTo(8), "第一枚只扣一整份");
             yield return Until(() => _battle.CurrentTeam.TeamIndex == 0 || _battle.IsMatchOver,
                 "AI 没有在有界连续投掷后交还回合", 24f);
-            Assert.That(_releases - shotsBeforeCoins, Is.InRange(2, 8));
+            Assert.AreEqual(8, _releases - shotsBeforeCoins);
+            CheckSingleSequence();
             Assert.That(_coinBlasts, Is.GreaterThanOrEqualTo(2));
             Assert.That(bag.CountUses(Coin), Is.EqualTo(8), "同回合不可打开第二份");
         }
@@ -264,8 +287,7 @@ namespace CheckersBrawl.Tests
             Assert.That(_releases, Is.EqualTo(expectedReleases));
             var coin = Object.FindObjectsOfType<WeaponProjectile>().SingleOrDefault(p => p.WeaponId == Coin);
             Assert.That(coin, Is.Not.Null, "必须发出一个真正的金币弹体");
-            yield return Until(() => coin == null, "金币没有在实战物理里消失");
-            Assert.That(_coinBlasts, Is.EqualTo(water ? 0 : 1), "落水不爆，碰干地应爆一次");
+            Assert.AreEqual(1, _sent.Count, "首帧只出第一枚，不应生成重叠的八枚");
         }
 
         static IEnumerator Until(Func<bool> done, string reason, float seconds = 8f)

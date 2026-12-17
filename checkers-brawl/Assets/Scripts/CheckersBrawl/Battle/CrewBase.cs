@@ -556,8 +556,13 @@ namespace CheckersBrawl.Battle
             bool first = _coins.Remaining == 0;
             if (!_alive || !_coins.TryRelease(_inventory, _action.CanShoot))
                 return false;
-            CommitThrowAction();
-            if (first) LocalDuelTrace.Paid(this, WeaponId.PiecesOfEight);
+            if (first)
+            {
+                CommitThrowAction();
+                LocalDuelTrace.Paid(this, WeaponId.PiecesOfEight);
+            }
+            else if (visualAnimator != null)
+                visualAnimator.NotifyThrow();
             return true;
         }
 

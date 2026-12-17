@@ -447,6 +447,7 @@ namespace CheckersBrawl.Battle
 
         void OnTurnEnded(int teamNumber)
         {
+            FinishCoinBurst();
             // 载荷是队伍编号，本方法只做“回合结束”的收尾（清掉到期的弹体），不用队伍号。
             for (int i = _projectiles.Count - 1; i >= 0; i--)
             {
@@ -465,6 +466,7 @@ namespace CheckersBrawl.Battle
         void FixedUpdate()
         {
             if (!_spawned || _matchFinished || BattlePause.IsPaused) return;
+            StepCoinVolley();
             StepFieldWeapon(Time.fixedDeltaTime);
             StepCherrySplits(Time.fixedDeltaTime);
             Supplies?.Tick(Time.fixedDeltaTime);
@@ -706,7 +708,7 @@ namespace CheckersBrawl.Battle
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
-            if (_pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive) return true;
+            if (_coinOwner != null || _pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -1250,6 +1252,7 @@ namespace CheckersBrawl.Battle
         void CommitMatchResult(MatchOutcome outcome)
         {
             _matchFinished = true;
+            FinishCoinBurst();
             if (PlayerConcededRun)
             {
                 ClearFieldWeapon();

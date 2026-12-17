@@ -320,19 +320,6 @@ namespace CheckersBrawl.Tests
             CheckInside(ammo.rectTransform, (RectTransform)slot.transform, "余量位置不能溢出道具格：" + id);
         }
 
-        internal static IEnumerator CheckLiveCoinRack(CrewBase pawn)
-        {
-            var hud = Object.FindObjectOfType<BattleHud>();
-            Assert.That(hud, Is.Not.Null);
-            var canvas = hud.GetComponentInParent<Canvas>();
-            Assert.That(canvas, Is.Not.Null);
-            var panel = canvas.GetComponentsInChildren<RectTransform>(true).Single(t => t.name == "WeaponPanel");
-            yield return Until(() => Ready(panel), "连续金币库存栏没有重新出现");
-            CollectionAssert.AreEqual(new[] { WeaponId.PiecesOfEight }, VisibleCells(panel),
-                "同组连掷期间只能显示金币");
-            CheckStock(panel, canvas, pawn, WeaponId.PiecesOfEight);
-        }
-
         static string LabelText(Transform root, string name)
         {
             var label = root.Find(name).GetComponent<MaskableGraphic>();

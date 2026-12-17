@@ -705,7 +705,7 @@ namespace CheckersBrawl.UI
                         ? $"双骰连掷  {DieLabel(die.Kind)} + {DieLabel(second)}"
                         : $"赌徒骰组  {DieLabel(die.Kind)}  ×{BattleApi.DiceCount(die.Kind)}";
                 else if (payload.IsWeapon && payload.WeaponId == WeaponId.PiecesOfEight)
-                    _operationLabel += $" · 余 {BattleApi.Selection.Unit.CoinAimCount} 枚";
+                    _operationLabel += $" · 连发 {BattleApi.Selection.Unit.CoinAimCount} 枚";
                 RefreshWeaponPanel(hide: true);
                 ShowOperationPanel();
                 _lastReadoutYaw = int.MinValue;   // 强制下一次读数刷新

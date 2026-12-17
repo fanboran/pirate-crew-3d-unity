@@ -61,8 +61,6 @@ namespace CheckersBrawl.Battle
         const int PrepareSteps = 10;
         BattleAiPlan? _preparing;
         int _prepareRemaining;
-        readonly List<Vector3> _coinTargets = new List<Vector3>(8);
-        readonly List<Vector3> _coinAllies = new List<Vector3>(8);
 
         /// <summary>当前行动队伍。</summary>
         public BattleTeam CurrentTeam => _currentTeam;
@@ -210,10 +208,6 @@ namespace CheckersBrawl.Battle
 
         bool TryExecuteAiAction()
         {
-            CrewBase acting = _currentTeam.SelectedCharacter;
-            if (acting != null && acting.CoinThrowsRemaining > 0)
-                return TryContinueAiCoins(acting);
-
             _aiActors.Clear();
             _aiEnemies.Clear();
             var members = _currentTeam.Characters;
@@ -330,32 +324,6 @@ namespace CheckersBrawl.Battle
 
             battle.NotifyActionSelected(crew, action);
             EventBus.Publish(BattleEvents.ShotReleased, plan.Velocity.magnitude);
-            return true;
-        }
-
-        bool TryContinueAiCoins(CrewBase owner)
-        {
-            if (!owner.IsGrounded) return false;
-
-            _coinTargets.Clear();
-            _coinAllies.Clear();
-            foreach (CrewBase unit in battle.AllCrews)
-            {
-                if (unit == null || !unit.Alive || unit == owner) continue;
-                (unit.TeamIndex == owner.TeamIndex ? _coinAllies : _coinTargets).Add(unit.transform.position);
-            }
-
-            // 等上一枚落定后才重算现场，不继承一发永远有效的坐标。没有安全真解就直接收手。
-            Vector3 position = owner.transform.position;
-            int trajectories = 24, steps = 1400;
-            if (!BattleAiRules.TryPlanThrow(position, owner.CrewId, _coinTargets, _coinAllies, battle.PhysicsWorld,
-                    WeaponCatalog.Get(WeaponId.PiecesOfEight), null, ref trajectories, ref steps,
-                    out var velocity, out _, out _, out _) ||
-                !battle.TryThrowCoin(owner, StandardThrowRules.ThrowOrigin(position), velocity))
-                return false;
-
-            battle.NotifyActionSelected(owner, BattleActionKind.UseWeapon);
-            EventBus.Publish(BattleEvents.ShotReleased, velocity.magnitude);
             return true;
         }
 

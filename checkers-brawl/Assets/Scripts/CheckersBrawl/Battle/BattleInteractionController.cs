@@ -478,14 +478,13 @@ namespace CheckersBrawl.Battle
             if (WaitingForReceipt) return false;
             if (_state != InteractionState.SelectedIdle || _selected == null || !_selected.Alive)
                 return false;
-            bool coinContinuation = _selected.CoinThrowsRemaining > 0;
-            if (coinContinuation ? weapon != WeaponId.PiecesOfEight : !_selected.CurrentAction.CanShoot)
+            if (!_selected.CurrentAction.CanShoot)
                 return false;
 
             if (weapon == WeaponId.PiecesOfEight && module != OperationModuleKind.StandardThrow) return false;
             if (PlaceModuleRules.Supports(weapon) != (module == OperationModuleKind.Place)) return false;
 
-            if (!coinContinuation && !_selected.Inventory.EquipFirst(weapon))
+            if (!_selected.Inventory.EquipFirst(weapon))
                 return false;
 
             ClearDie();
@@ -1338,7 +1337,7 @@ namespace CheckersBrawl.Battle
                 && battle.CurrentTeam != null
                 && !battle.CurrentTeam.AiControlled
                 && battle.CurrentTeam.SelectedCharacter == _selected
-                && (_selected.CurrentAction.CanAct || _selected.CoinThrowsRemaining > 0);
+                && _selected.CurrentAction.CanAct;
 
             if (canContinue)
             {
@@ -1360,7 +1359,7 @@ namespace CheckersBrawl.Battle
         /// <summary>HUD 入口：结束回合（end go）——直接清选中回自由镜头，回合推进交给回合机。</summary>
         public bool EndGo()
         {
-            if (WaitingForReceipt) return false;
+            if (WaitingForReceipt || _state == InteractionState.Executing) return false;
             if (_selected == null)
                 return false;
 

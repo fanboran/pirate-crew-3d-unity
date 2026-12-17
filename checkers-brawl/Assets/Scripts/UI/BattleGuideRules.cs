@@ -30,7 +30,7 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.JumpOnly => "本回合还能跳跃\n也可以结束回合",
                 BattleGuideStage.EndOnly => "本回合没有剩余动作\n点击结束回合",
                 BattleGuideStage.PairDice => "选择第二颗骰子\nEsc 取消配对",
-                BattleGuideStage.ContinueCoins => "同一棋子继续投金币\n结束回合可收手",
+                BattleGuideStage.ContinueCoins => "金币连发中\n无需再次点击",
                 BattleGuideStage.PointJump => "左键起跳 · 回车确认\nQ 切手动 · Esc 取消",
                 BattleGuideStage.PointThrow => "左键投出 · 回车确认\nQ 切手动 · Esc 取消",
                 BattleGuideStage.Manual => "A/D 转向 · W/S 仰角\n空格加力 · Shift 减力\n回车确认 · Q 切落点",
@@ -92,7 +92,7 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.EndOnly => "请点击结束回合",
                 BattleGuideStage.PairDice => "选第二颗骰子 · Esc 取消配对",
                 BattleGuideStage.ContinueCoins => coins > 0
-                    ? $"还可投 {coins} 枚金币 · 结束可收手" : "同一棋子投金币 · 结束可收手",
+                    ? $"金币连发 · 待发 {coins} 枚" : "金币连发中",
                 BattleGuideStage.PointJump => "左键起跳 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
                 BattleGuideStage.PointThrow => "左键投出 · 回车确认" + risk + "\nQ 切手动 · Esc 取消",
                 BattleGuideStage.Manual => "A/D转向 W/S仰角 空格+ Shift-\n回车确认 · Q 切落点" + risk,

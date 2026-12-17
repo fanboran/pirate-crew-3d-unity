@@ -199,15 +199,22 @@ namespace CheckersBrawl.UI.Tests
 
 
         [Test]
-        public void CoinsReportRealRemainingThrowsAndDoNotPromiseInputBeforeThePreviousOneSettles()
+        public void OneConfirmationDrivesTheWholeVolleyAndOnlyUniqueRealReceiptsCount()
         {
             var feedback = Battle();
-            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.PiecesOfEight));
-            Assert.That(Text(feedback, BattleGuideStage.SettlingAction, 5),
-                Does.Contain("等落定 · 还剩 5 枚").And.Not.Contain("还可投"));
-            Assert.That(Text(feedback, BattleGuideStage.ContinueCoins, 4),
-                Does.Contain("红方 #7").And.Contain("还可投 4 枚金币"));
-            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Not.Contain("还剩"));
+            var id = WeaponId.PiecesOfEight;
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, id));
+            Assert.That(Text(feedback, BattleGuideStage.SettlingAction, 7),
+                Does.Contain("金币连发 · 待发 7 枚").And.Not.Contain("还可投"));
+            feedback.BeginThrow(new ThrowFeedbackPayload(2, 0, 0, id));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(2, 0, 0, id, ThrowEndKind.Water));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(99, 0, 0, id, ThrowEndKind.Burst, 80));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("飞行中"));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, id, ThrowEndKind.Burst, 6));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, id, ThrowEndKind.Burst, 6));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("2 枚合计 -6 HP"));
+            feedback.StartTurn(1, true, .5f);
+            Assert.That(feedback.Text(BattleGuideStage.BlueAi, default, 0, .5f), Does.Contain("2 枚合计 -6 HP"));
         }
     }
 }

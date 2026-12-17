@@ -10,6 +10,8 @@ namespace CheckersBrawl.UI
         readonly Dictionary<int, Seat> _seats = new();
         int _team = -1;
         int _latestToken;
+        readonly HashSet<int> _coinsFlying = new();
+        int _coinsSent, _coinsDamage;
         int _preparingId = -1;
         bool _turnIsAi;
         float _resultAt, _handoffUntil;
@@ -62,7 +64,8 @@ namespace CheckersBrawl.UI
                 && now < _resultAt + ResultReadSeconds && HasConfirmedResult(_resolved.Value))
             {
                 var result = _resolved.Value;
-                _handoff = Heading(result) + "\n" + EffectText(result);
+                _handoff = Heading(result) + "\n" + (result.Weapon == WeaponId.PiecesOfEight
+                    ? CoinResult() : EffectText(result));
                 _handoffUntil = _resultAt + ResultReadSeconds;
             }
 
@@ -70,6 +73,8 @@ namespace CheckersBrawl.UI
             _turnIsAi = ai;
             _preparingId = -1;
             _throw = _resolved = null;
+            _coinsFlying.Clear();
+            _coinsSent = _coinsDamage = 0;
             _exit = null;
             Revision++;
         }
@@ -90,6 +95,11 @@ namespace CheckersBrawl.UI
                 return;
             _latestToken = action.Token;
             _handoff = null;
+            if (action.Weapon == WeaponId.PiecesOfEight)
+            {
+                _coinsFlying.Add(action.Token);
+                _coinsSent++;
+            }
             _throw = action;
             _resolved = null;
             Revision++;
@@ -97,10 +107,16 @@ namespace CheckersBrawl.UI
 
         public void ResolveThrow(ThrowFeedbackPayload result, float now = 0f)
         {
-            if (!_throw.HasValue || _resolved.HasValue || result.Token != _throw.Value.Token
-                || result.Weapon != _throw.Value.Weapon || result.CrewId != _throw.Value.CrewId
+            if (!_throw.HasValue || result.Weapon != _throw.Value.Weapon || result.CrewId != _throw.Value.CrewId
                 || result.TeamIndex != _throw.Value.TeamIndex || result.End == ThrowEndKind.InFlight)
                 return;
+            if (result.Weapon == WeaponId.PiecesOfEight)
+            {
+                // 并行飞行时回执可以乱序，且最末一枚不代表整组。只累计确实登记过的实扣。
+                if (!_coinsFlying.Remove(result.Token)) return;
+                _coinsDamage += result.Damage;
+            }
+            else if (_resolved.HasValue || result.Token != _throw.Value.Token) return;
 
             _resolved = result;
             _resultAt = now;
@@ -132,7 +148,7 @@ namespace CheckersBrawl.UI
             string guide = BattleGuideRules.Text(stage, warning);
             if (stage == BattleGuideStage.ContinueCoins)
             {
-                if (remainingCoins > 0) guide = $"还可投 {remainingCoins} 枚金币\n结束回合可收手";
+                if (remainingCoins > 0) guide = $"金币连发 · 待发 {remainingCoins} 枚";
                 return _throw?.Weapon == WeaponId.PiecesOfEight ? Heading(_throw.Value) + "\n" + guide : guide;
             }
 
@@ -161,17 +177,19 @@ namespace CheckersBrawl.UI
 
             string heading = Heading(_throw.Value);
             string result = _resolved.HasValue ? EffectText(_resolved.Value) : null;
-            if (_throw.Value.Weapon == WeaponId.PiecesOfEight && remainingCoins > 0)
+            if (_throw.Value.Weapon == WeaponId.PiecesOfEight)
             {
-                // 投掷尚未落定，剩余枚数不是“现在可投”的承诺。
-                string coins = $"等落定 · 还剩 {remainingCoins} 枚";
-                string lastBeat = exit ?? result;
-                return lastBeat == null ? heading + "\n" + coins : heading + "\n" + coins + "\n" + lastBeat;
+                string coins = remainingCoins > 0 ? $"金币连发 · 待发 {remainingCoins} 枚"
+                    : _coinsFlying.Count > 0 ? $"已发 {_coinsSent} 枚 · 飞行中" : CoinResult();
+                return heading + "\n" + coins + (exit == null ? "" : "\n" + exit);
             }
 
             string feedback = heading + "\n" + (result ?? "正在结算");
             return exit == null ? feedback : feedback + "\n" + exit;
         }
+
+        string CoinResult() => _coinsDamage > 0
+            ? $"{_coinsSent} 枚合计 -{_coinsDamage} HP" : $"{_coinsSent} 枚 · 无直接伤害";
 
         static bool IsAiGuide(BattleGuideStage stage) =>
             stage == BattleGuideStage.RedAi || stage == BattleGuideStage.BlueAi;
