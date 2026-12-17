@@ -766,9 +766,9 @@ namespace CheckersBrawl.UI
             if (current != RunOpening.Standard)
                 AddOpeningRow(ref index, RunOpening.Standard, "标准出发", fresh);
             if (current != RunOpening.Boots)
-                AddOpeningRow(ref index, RunOpening.Boots, $"弹簧靴    {first}号双跳", fresh);
+                AddOpeningRow(ref index, RunOpening.Boots, $"{first}号双跳", fresh);
             if (current != RunOpening.Dice)
-                AddOpeningRow(ref index, RunOpening.Dice, "赌徒骰组    共享七骰", fresh);
+                AddOpeningRow(ref index, RunOpening.Dice, "共享七骰", fresh);
         }
 
         void AddOpeningRow(ref int index, RunOpening opening, string label, bool fresh)
