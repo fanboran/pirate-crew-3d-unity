@@ -40,7 +40,7 @@ bash tools/headless/run.sh build CheckersBrawl.EditorTools.BuildSystem.BuildScri
 
 ## Windows 冒险流程（只用于内部验收）
 
-普通包不包含测试类。验证暂停、认输和新开局要另起一份专用 EXE，不能给普通包拼接参数冒充。沿用本页首段构建命令，改三项：
+普通包不包含测试类。验证暂停、认输和新开局要另起一份专用 EXE，不能给普通包拼接参数冒充。这是内部的隔离验证，不是创始人请求的普通包。仅复用首段的构建参数格式；不要套用交付专用的 `DELIVERY_MAIN` 或伪标 `-buildBranch main`，按测试检出的真实完整 SHA 和分支写报告，另改三项：
 
 * 入口为 `CheckersBrawl.EditorTools.BuildSystem.BuildScript.BuildWindows64AdventureQaFromCommandLineArgs`。
 * 输出为 `temp/internal-qa/<新批次>/win64`，报告为 `temp/internal-qa/<同批次>/build-report.json`。整个批次目录必须尚不存在；保持 Release / Demo / Win64 Mono、全清构建、不压缩。只给本次 BuildPlayer 注入 `PC3D_WIN_ADVENTURE_QA`，不写全局 scripting defines。

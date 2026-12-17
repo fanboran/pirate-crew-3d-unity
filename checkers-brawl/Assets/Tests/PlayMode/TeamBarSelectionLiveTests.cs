@@ -109,6 +109,7 @@ namespace CheckersBrawl.Tests
                         Assert.That(cam.pixelRect.Contains(center), detail);
                         Assert.That(point.z, Is.InRange(cam.nearClipPlane, cam.farClipPlane), detail);
                         Assert.AreEqual("-", blocked, detail);
+                        Assert.That(distance, Is.LessThan(.9f), "镜头不能只居中却把主体藏在屋檐后。" + detail);
                         yield return DemoCapture.Observe($"polar-bar-{foe.CrewId}");
                     }
                 }
