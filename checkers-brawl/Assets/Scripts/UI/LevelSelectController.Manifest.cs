@@ -386,18 +386,23 @@ namespace CheckersBrawl.UI
             if (index == 0 || chosen) choice.Inspect();
         }
 
-        void Inspect(int map, string key, string text, bool begin, bool free, bool route)
+        internal static Texture2D DestinationArt(int map)
         {
-            if (_name == null) return;
             string art = map switch
             {
                 1 => "CloudWalk", 5 => "Volcano", 6 => "Snowfield", 7 => "Switchyard",
                 8 => "InkPass", 9 => "EngineHall", 11 => "SandRift", _ => null
             };
+            return art != null ? Resources.Load<Texture2D>("MainMenu/" + art) : null;
+        }
+
+        void Inspect(int map, string key, string text, bool begin, bool free, bool route)
+        {
+            if (_name == null) return;
             if (_previewMap != map || _vista.texture == null)
             {
                 _previewMap = map;
-                _vista.texture = art != null ? Resources.Load<Texture2D>("MainMenu/" + art) : null;
+                _vista.texture = DestinationArt(map);
                 _vista.enabled = _vista.texture != null;
                 CropVista();
             }

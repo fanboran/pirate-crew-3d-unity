@@ -283,6 +283,7 @@ namespace CheckersBrawl.UI
             EventBus.Unsubscribe(BattleEvents.OperationChanged, OnOperationChanged);
             EventBus.Unsubscribe(BattleEvents.CameraOverviewChanged, OnCameraOverviewChanged);
             UnsubscribeGuideFeedback();
+            if (_stationHud != null) EscapeRouter.Unregister(_stationHud);
         }
 
         void OnSetupFailed(string reason)
@@ -301,6 +302,7 @@ namespace CheckersBrawl.UI
         void Update()
         {
             if (BattleApi.SetupFailed) return;
+            if (_stationHud != null) { _stationHud.Tick(); return; }
             ApplyCanvasTier();
             UpdateRoll();
             UpdateSupply();
@@ -488,6 +490,7 @@ namespace CheckersBrawl.UI
         /// <summary>进入暂停：timeScale=0 + 战斗暂停状态位（逐帧计数同时冻结）。</summary>
         void OpenPause()
         {
+            if (_stationHud != null) { _stationHud.HandleEscape(); return; }
             if (BattleApi.IsPaused || BattleApi.IsMatchDecided)
                 return;
 

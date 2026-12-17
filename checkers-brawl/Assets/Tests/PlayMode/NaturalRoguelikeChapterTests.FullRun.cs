@@ -175,7 +175,8 @@ namespace CheckersBrawl.Tests
                 VerifyNativeVictory(trace, run);
                 wins.Add($"{chapter}-{floor}#{trace.Map}");
                 bool final = stage == RoguelikeRules.TotalBattleLevels - 1;
-                yield return ReturnThroughResult();
+                bool visit = RunChoices && stage == 0 && Environment.GetEnvironmentVariable("PC3D_NATURAL_STATION") == "1";
+                if (!visit) yield return ReturnThroughResult();
                 if (final)
                 {
                     AssertTerminalWithoutOldOffers(run);
@@ -194,6 +195,13 @@ namespace CheckersBrawl.Tests
                 int nextFloor = floor == RoguelikeRules.LevelsPerChapter ? 1 : floor + 1;
                 Assert.AreEqual(nextChapter, run.RouteTargetChapter);
                 Assert.AreEqual(nextFloor, run.RouteTargetLevel);
+                if (visit)
+                {
+                    yield return VisitStationFromVictory(run);
+                    Assert.AreEqual(nextChapter, run.CurrentChapter);
+                    Assert.AreEqual(nextFloor, run.CurrentLevel);
+                    continue;
+                }
                 if (RunChoices && stage == 1 && run.CurrentNode == NodeType.Elite && RoguelikeRunApi.HasDiceUpgradeLoot)
                     yield return ClaimPairAndCheckNextBattle(run);
                 else

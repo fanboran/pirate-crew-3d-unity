@@ -422,7 +422,8 @@ namespace CheckersBrawl.Battle
             _intent = _input.Sample();
             if (battle.Station != null)
             {
-                if (!BattlePause.IsPaused && _intent.PrimaryPressed && !IsPointerOverUi())
+                if (_intent.PausePressed) BattleUiBridge.RequestOpenPause();
+                else if (!BattlePause.IsPaused && _intent.PrimaryPressed && !IsPointerOverUi())
                 {
                     var point = PixelScaleContract.ZoomToView(_intent.PointerScreenPosition,
                         battleCamera.pixelRect.center, Mathf.Max(1f, PixelartZoom.Current));

@@ -115,6 +115,8 @@ namespace CheckersBrawl.UI
                 var label = settlementBackButton != null ? RuntimeUiBuilder.GetButtonLabel(settlementBackButton) : null;
                 if (label != null) label.text = BattleApi.PlayerConcededRun
                     ? UiStrings.RunConcedeReturn : run.RunComplete ? "返回选关" : "领取奖励";
+                if (!run.RunComplete && run.HasPendingLoot && run.HasPendingRoute)
+                    OfferStation();
             }
 
             if (settlementLinesText != null)
