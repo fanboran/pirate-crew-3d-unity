@@ -240,8 +240,11 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(RoguelikeRunApi.TryPrepare(bag, piece, AttachmentId.ArmorShell));
                 Assert.AreEqual(dice, bag.AmmoRemaining, "只预约时不消耗");
                 int level = run.CurrentMapNumber;
-                Assert.IsTrue(RoguelikeRunApi.RequestBattle(level));
+                // 先设待战图（自由战 API 会清旧预约），再发本次冒险绑定凭据。
                 Assert.IsTrue(PendingLevel.SetPending(level));
+                Assert.IsTrue(PendingLevel.TryGetPending(out int pending) && pending == level);
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(level));
+                Assert.IsTrue(RoguelikeRunApi.BattleRequested, "载入前必须保留真实冒险凭据");
                 yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
                 var battle = Object.FindObjectOfType<BattleController>();
                 var hud = Object.FindObjectOfType<BattleHud>();
