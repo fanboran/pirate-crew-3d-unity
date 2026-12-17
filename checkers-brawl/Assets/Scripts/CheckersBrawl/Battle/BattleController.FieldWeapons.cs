@@ -29,7 +29,7 @@ namespace CheckersBrawl.Battle
 
             var world = PhysicsWorld;
             // 候选包括敌棋中心和远离自己的偏心落点。大圈能把敌人留在边缘而避开己方。
-            int targets = id == WeaponId.Anchor ? _allCrews.Count * 2 : 4;
+            int targets = _allCrews.Count * (id == WeaponId.Anchor ? 2 : 4);
             for (int i = 0; i < targets; i++)
             {
                 Vector3 target;
@@ -45,7 +45,14 @@ namespace CheckersBrawl.Battle
                         target += away.normalized * (FieldWeaponRules.AnchorRadius * .55f);
                     }
                 }
-                else target = FieldWeaponRules.WaveEdgeChoice(world, i);
+                else
+                {
+                    // 对每个敌方脚面试四个来向；高于目标只会额外淹到其他队员。
+                    CrewBase enemy = _allCrews[i / 4];
+                    if (enemy == null || !enemy.Alive || enemy.TeamIndex == crew.TeamIndex) continue;
+                    target = FieldWeaponRules.WaveEdgeChoice(world, i % 4);
+                    target.y = enemy.PhysicsCenter.y - enemy.WorldHalfExtents.y + FieldWeaponRules.WaveFootClearance;
+                }
                 if (!FieldWeaponRules.TryBuild(world, id, crew.transform.position, target, out var plan)) continue;
                 float candidate = 0f;
                 for (int j = 0; j < _allCrews.Count; j++)

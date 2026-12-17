@@ -199,6 +199,7 @@ namespace CheckersBrawl.Battle
 
         FieldWeaponView _fieldCursor;
         Vector3 _fieldPointer;
+        float _waveTrim;
         GullCourierView _gullCursor;
         CrewBase _dollTarget;
         /// <summary>第一阶段已锁敌棋；第二阶段仍需合法目的地并单独确认。</summary>
@@ -273,7 +274,8 @@ namespace CheckersBrawl.Battle
         public bool ConsumesWasdForOperation =>
             _state == InteractionState.OperationActive
             && ((_opModule == OperationModuleKind.StandardThrow && !AimModeRules.IsPoint(ActiveAimMode))
-                || _opModule == OperationModuleKind.LineLaunch);
+                || _opModule == OperationModuleKind.LineLaunch
+                || (_opIsWeapon && _opWeapon == WeaponId.TidalWave));
 
         void Awake()
         {
@@ -489,6 +491,7 @@ namespace CheckersBrawl.Battle
             ClearDie();
             _opIsWeapon = true;
             _opWeapon = weapon;
+            _waveTrim = 0f;
             _opModule = FieldWeaponRules.Handles(weapon) ? OperationModuleKind.FieldTarget : module;
             BeginOperation();
             return true;
@@ -604,7 +607,14 @@ namespace CheckersBrawl.Battle
             else if (!overUi)
             {
                 if (TryResolveAimTarget(_intent.PointerScreenPosition, out Vector3 point))
+                {
+                    if (_opWeapon == WeaponId.TidalWave)
+                    {
+                        point.y = FieldWeaponRules.WavePointerHeight(battle.PhysicsWorld, point.y,
+                            _intent.ThrowElevationInput, Time.deltaTime, ref _waveTrim);
+                    }
                     RefreshFieldTarget(point);
+                }
                 else
                     ForgetFieldTarget();
             }

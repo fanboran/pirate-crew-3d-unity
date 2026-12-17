@@ -145,6 +145,7 @@ namespace CheckersBrawl.UI
                 {
                     if (aim.Weapon == WeaponId.VoodooDoll)
                         return aim.WaitingForPawn ? BattleGuideStage.DollPawn : BattleGuideStage.DollFloor;
+                    if (aim.Weapon == WeaponId.TidalWave) return BattleGuideStage.Tide;
                     return aim.Weapon == WeaponId.Seagull ? BattleGuideStage.GullRoute : BattleGuideStage.Field;
                 }
                 if (aim.IsLineLaunch) return BattleGuideStage.LineLaunch;

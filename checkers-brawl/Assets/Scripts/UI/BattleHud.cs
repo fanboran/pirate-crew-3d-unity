@@ -1037,6 +1037,9 @@ namespace CheckersBrawl.UI
             bool valid = aim.TargetValid;
             int state = 100 + (int)aim.Weapon * 64 + aim.PiecesLeft * 8
                 + (pick ? 4 : 0) + (valid ? 2 : 0) + (aim.HasPlaced ? 1 : 0);
+            bool tide = aim.Weapon == WeaponId.TidalWave;
+            int rise = tide && valid ? Mathf.RoundToInt(aim.HeightDelta * 10f) : 0;
+            if (tide) state += (rise << 14);
             if (!force && _lastReadoutStatus == state) return;
             _lastReadoutStatus = state;
             if (operationPrimaryIcon != null)
@@ -1052,10 +1055,11 @@ namespace CheckersBrawl.UI
                 : aim.Weapon == WeaponId.VoodooDoll ? (pick ? .5f : 1f) : valid ? 1f : 0f);
             UiTextUtil.SetText(powerReadoutText, aim.IsPlacement ? "余 " + aim.PiecesLeft :
                 pick ? "选敌棋" : aim.Weapon == WeaponId.Seagull ? "选航向" :
-                aim.Weapon == WeaponId.TidalWave ? "选潮向" : "选落点");
+                tide ? "潮高" : "选落点");
             UiTextUtil.SetColor(powerReadoutText, PixelSkin.PaperWhite);
             if (elevationReadoutText != null)
                 UiTextUtil.SetText(elevationReadoutText, aim.HasPlaced ? "Esc 收工" :
+                    tide && valid ? (rise * .1f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "m" :
                     pick ? "点选" : valid ? (aim.IsPlacement ? "可放置" : "可确认") : "无效");
         }
 

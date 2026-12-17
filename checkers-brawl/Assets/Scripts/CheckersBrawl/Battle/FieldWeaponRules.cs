@@ -51,6 +51,10 @@ namespace CheckersBrawl.Battle
         public const float AnchorDamage = 60f;
         public const float AnchorImpactHeight = 2.10f;
 
+        // 水面是相对海拔零点。上限覆盖正式战场最高可站台面，保留脚底浮动余量。
+        public const float WaveMinRise = .2f;
+        public const float WaveMaxRise = 11f;
+        public const float WaveFootClearance = .15f;
         public const float WaveTraceSeconds = .43f;
         public const float WaveLingerSeconds = .24f;
         public const float WavePulseSeconds = .14f;
@@ -101,7 +105,7 @@ namespace CheckersBrawl.Battle
             const float outside = .35f;
             Vector3 start = new Vector3(world.WorldWidth * .5f, waterY, world.WorldDepth * .5f)
                 - direction * (span * .5f + outside);
-            float crest = waterY + Mathf.Clamp(Mathf.Min(world.WorldWidth, world.WorldDepth) * .09f, 3.2f, 6.75f);
+            float crest = ClampWaveCrest(world, pointer.y);
             float length = span + outside * 2f;
             var laneStops = new float[WaveLanes];
             for (int lane = 0; lane < WaveLanes; lane++) laneStops[lane] = length;
@@ -109,16 +113,33 @@ namespace CheckersBrawl.Battle
             return true;
         }
 
+        public static float ClampWaveCrest(BattlePhysicsWorld world, float y) =>
+            Mathf.Clamp(y, world.WaterWorldY + WaveMinRise, world.WaterWorldY + WaveMaxRise);
+
+        public static float WavePointerHeight(BattlePhysicsWorld world, float pointY, int vertical,
+            float seconds, ref float trim)
+        {
+            float surface = ClampWaveCrest(world, pointY + WaveFootClearance);
+            float crest = ClampWaveCrest(world, surface + trim + vertical * 2.5f * seconds);
+            // 到顶或到底后，反向微调立即生效。
+            trim = crest - surface;
+            return crest;
+        }
+
         public static float WaveSpeed(in FieldWeaponPlan plan) => Mathf.Max(8f, plan.Length / 5.1f);
         public static float WaveTail(in FieldWeaponPlan plan) => WaveSpeed(plan) * WaveWindowSeconds;
 
-        public static Vector3 WaveEdgeChoice(BattlePhysicsWorld world, int side) => side switch
+        public static Vector3 WaveEdgeChoice(BattlePhysicsWorld world, int side)
         {
-            0 => new Vector3(.05f, world.WaterWorldY, world.WorldDepth * .5f),
-            1 => new Vector3(world.WorldWidth - .05f, world.WaterWorldY, world.WorldDepth * .5f),
-            2 => new Vector3(world.WorldWidth * .5f, world.WaterWorldY, .05f),
-            _ => new Vector3(world.WorldWidth * .5f, world.WaterWorldY, world.WorldDepth - .05f)
-        };
+            float y = world.WaterWorldY + Mathf.Clamp(Mathf.Min(world.WorldWidth, world.WorldDepth) * .09f, 3.2f, 6.75f);
+            return side switch
+            {
+                0 => new Vector3(.05f, y, world.WorldDepth * .5f),
+                1 => new Vector3(world.WorldWidth - .05f, y, world.WorldDepth * .5f),
+                2 => new Vector3(world.WorldWidth * .5f, y, .05f),
+                _ => new Vector3(world.WorldWidth * .5f, y, world.WorldDepth - .05f)
+            };
+        }
 
         /// <summary>On touchdown, affect everyone in the same low volume, including caster and allies.</summary>
         public static bool IntersectsAnchor(in FieldWeaponPlan plan, Vector3 center, Vector3 half)

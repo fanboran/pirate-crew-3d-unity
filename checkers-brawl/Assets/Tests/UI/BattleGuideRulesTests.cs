@@ -8,6 +8,7 @@ namespace CheckersBrawl.UI.Tests
         [Test]
         public void ManualNamesItsRealControlsWithoutTeachingThoseInputsForOtherActions()
         {
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.Tide), Does.Contain("台面").And.Contain("W/S").And.Contain("放潮"));
             string full = BattleGuideRules.Text(BattleGuideStage.Manual);
             Assert.That(full, Does.Contain("A/D").And.Contain("W/S").And.Contain("空格")
                 .And.Contain("Shift").And.Contain("回车").And.Contain("Q 切落点"));

@@ -94,19 +94,20 @@ namespace CheckersBrawl.Battle
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             BeginMesh();
-            if (plan.Weapon == WeaponId.Anchor)
+            bool anchor = plan.Weapon == WeaponId.Anchor;
+            if (anchor) AnchorMarker(plan, 1f, -1f);
+            else WaveMarker(plan, .8f);
+            foreach (var unit in crews)
             {
-                AnchorMarker(plan, 1f, -1f);
-                foreach (var unit in crews)
-                {
-                    if (unit == null || !unit.Alive || !FieldWeaponRules.IntersectsAnchor(plan,
-                        unit.PhysicsCenter, unit.WorldHalfExtents)) continue;
-                    Vector3 foot = unit.PhysicsCenter - Vector3.up * (unit.WorldHalfExtents.y - .08f);
-                    MarkDiamond(foot, .76f, unit.TeamIndex == ownTeam ? DollDanger : AnchorAmber);
-                }
+                if (unit == null || !unit.Alive) continue;
+                bool exposed = anchor
+                    ? FieldWeaponRules.IntersectsAnchor(plan, unit.PhysicsCenter, unit.WorldHalfExtents)
+                    : FieldWeaponRules.IntersectsWave(plan, 0f, plan.Length, unit.PhysicsCenter, unit.WorldHalfExtents);
+                if (!exposed) continue;
+                Vector3 foot = unit.PhysicsCenter - Vector3.up * (unit.WorldHalfExtents.y - .08f);
+                Color32 color = unit.TeamIndex == ownTeam ? DollDanger : anchor ? AnchorAmber : WaveIvory;
+                MarkDiamond(foot, .76f, color);
             }
-            else
-                WaveMarker(plan, .80f);
             PutMesh();
         }
 
@@ -163,7 +164,7 @@ namespace CheckersBrawl.Battle
 
         void WaveMarker(in FieldWeaponPlan p, float alpha)
         {
-            Vector3 y = Vector3.up * (p.Crest - p.Floor + .025f);
+            Vector3 y = Vector3.up * (p.Crest - p.Floor);
             Vector3 start = p.Origin + y;
             Color32 light = Fade(WaveIvory, alpha * .71f);
             Color32 dark = Fade(WaveGlass, alpha * .40f);
@@ -184,6 +185,14 @@ namespace CheckersBrawl.Battle
                 for (float step = 0f; step < stop; step += Mathf.Max(1.04f, stop / 23f))
                     Stroke(side + p.Direction * step,
                         side + p.Direction * Mathf.Min(stop, step + .52f), .045f, light);
+            }
+
+            // 水平标尺穿过可见区，不能只有画外地图边缘能读出高度。
+            float gap = Mathf.Max(3f, p.Length / 18f);
+            for (float d = gap * .5f; d < p.Length; d += gap)
+            {
+                Vector3 c = start + p.Direction * d;
+                Stroke(c - p.Side * p.HalfWidth, c + p.Side * p.HalfWidth, .045f, Fade(light, .78f));
             }
 
             // Three chevrons convey travel direction over the actual low-volume plane.
@@ -215,10 +224,9 @@ namespace CheckersBrawl.Battle
                 Vector3 b = p.Origin + p.Side * p.LaneSide(lane)
                     + p.Direction * Mathf.Min(front, stopB);
                 float h = p.Crest - p.Floor;
-                float ra = .88f + Mathf.Sin(lane * 2.08f + age * 13f) * .105f;
-                float rb = .88f + Mathf.Sin((lane + 1) * 2.08f + age * 13f) * .105f;
-                Vector3 at = a + Vector3.up * h * ra + p.Direction * .31f;
-                Vector3 bt = b + Vector3.up * h * rb + p.Direction * .31f;
+                // 浪冠始终在判定的水位线上；仅浪花起伏。
+                Vector3 at = a + Vector3.up * h;
+                Vector3 bt = b + Vector3.up * h;
                 Vector3 aMid = a + Vector3.up * h * .47f;
                 Vector3 bMid = b + Vector3.up * h * .47f;
                 Quad(a, b, bMid, aMid, WaveDeep, WaveGlass);
@@ -228,7 +236,7 @@ namespace CheckersBrawl.Battle
                 if (lane % 2 == 1)
                 {
                     Vector3 dr = p.Direction * (.24f + .08f * (lane % 3));
-                    Vector3 splash = (at + bt) * .5f + Vector3.up * (.21f + .07f * (lane % 3));
+                    Vector3 splash = (at + bt) * .5f + Vector3.up * (.21f + .1f * Mathf.Sin(lane * 2.08f + age * 13f));
                     Tri(splash, splash + dr, splash + p.Side * .11f + Vector3.up * .12f,
                         WaveIvory, Fade(WaveIvory, .11f), WaveIvory);
                 }

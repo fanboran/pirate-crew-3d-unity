@@ -117,6 +117,16 @@ namespace CheckersBrawl.Tests
                 Assert.That(battle.IsFieldWeaponActive, Is.False);
                 Assert.That(input.IsOperationActive, Is.True, "无效瞄点不该浪费回合");
 
+                if (id == WeaponId.TidalWave)
+                {
+                    Assert.IsTrue(input.ConsumesWasdForOperation, "调高低时不能同时推镜头。");
+                    Vector3 shallow = aim.Value;
+                    shallow.y = battle.PhysicsWorld.WaterWorldY + FieldWeaponRules.WaveMinRise;
+                    input.ReviewPointAimWorldTarget = shallow;
+                    yield return null;
+                    Assert.That(input.AimHeightDelta, Is.EqualTo(FieldWeaponRules.WaveMinRise).Within(.001f));
+                    Assert.That(owner.Inventory.CountUses(id), Is.EqualTo(uses));
+                }
                 input.ReviewPointAimWorldTarget = aim.Value;
                 yield return null;
                 Assert.That(input.FieldTargetValid, Is.True);
@@ -125,6 +135,12 @@ namespace CheckersBrawl.Tests
                 if (id == WeaponId.TidalWave)
                 {
                     Assert.That(plan.Length, Is.GreaterThanOrEqualTo(Mathf.Min(battle.PhysicsWorld.WorldWidth, battle.PhysicsWorld.WorldDepth)));
+                    Assert.That(input.AimHeightDelta, Is.EqualTo(plan.Crest - plan.Floor).Within(.001f));
+                    var preview = UnityEngine.Object.FindObjectOfType<FieldWeaponView>();
+                    Assert.NotNull(preview);
+                    var mesh = preview.GetComponent<MeshFilter>().sharedMesh;
+                    int atCrest = mesh.vertices.Count(p => Mathf.Abs(preview.transform.TransformPoint(p).y - plan.Crest) < .001f);
+                    Assert.That(atCrest, Is.GreaterThan(100), "可见潮线必须落在实际判定海拔。");
                     expectedWet = CoveredByTide(battle, plan).ToArray();
                     Assert.That(expectedWet.Any(c => c.TeamIndex == 0) && expectedWet.Any(c => c.TeamIndex == 1), Is.True,
                         "正式几何需命中低位的双方，而不是为通过测试移走友军。");

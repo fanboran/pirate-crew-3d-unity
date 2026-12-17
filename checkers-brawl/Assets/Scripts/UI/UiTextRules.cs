@@ -84,7 +84,7 @@ namespace CheckersBrawl.UI
                 case WeaponId.Seagull:
                     return "从棋子朝所指方向飞到场边。飞过干地时点场地投下果囊，共四枚，敌我都会受伤。";
                 case WeaponId.TidalWave:
-                    return "选一侧，让潮涌横过全图。会连续冲刷两队低处棋子；高处安全。";
+                    return "指向台面选潮高，W/S 微调。潮水从所选一侧横扫全图，连续冲刷水位线以下的敌我棋子。";
                 case WeaponId.VoodooDoll:
                     return "先点选看得见的敌棋，再选让它跳往的地点。";
                 case WeaponId.Cannon:

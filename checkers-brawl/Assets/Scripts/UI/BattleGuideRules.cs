@@ -9,7 +9,7 @@ namespace CheckersBrawl.UI
         Hidden, PickRed, PickBlue, RedAi, BlueAi, PickAction, RepeatJump, ActionAfterJump, JumpOnly, EndOnly,
         PairDice, ContinueCoins, PointJump, PointThrow, Manual, LineLaunch, PlaceFirst, PlaceMore,
         Field, DollPawn, DollFloor, GullRoute, SettlingJump, SettlingAction, PassingTurn, Supply,
-        Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty, BananaClick
+        Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty, BananaClick, Tide
     }
 
     public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked }
@@ -40,6 +40,7 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.Field => "左键选位置 · 回车确认\n位置无效不消耗道具",
                 BattleGuideStage.DollPawn => "左键选敌棋\n接着选择要移去的位置",
                 BattleGuideStage.DollFloor => "左键选新落点\n确认才消耗道具",
+                BattleGuideStage.Tide => "指向台面选潮高 · W/S 微调\n靠哪侧就从哪侧来\n左键或回车放潮",
                 BattleGuideStage.GullRoute => "左键选飞行方向\n起飞后再点场地投放",
                 BattleGuideStage.SettlingJump => "等棋子落地\n落地后仍可用道具",
                 BattleGuideStage.SettlingAction => "正在结算\n落定后仍由这枚棋行动",
