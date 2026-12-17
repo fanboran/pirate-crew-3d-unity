@@ -118,7 +118,7 @@ namespace CheckersBrawl.Battle
                     float c = Mathf.Cos(a), s = Mathf.Sin(a);
                     Vector3 target = actor.Center +
                         new Vector3(forward.x * c - forward.z * s, 0f, forward.x * s + forward.z * c) * sample.Distance;
-                    if (!TryTerrainHeight(world, target.x, target.z, actor.Center.y + 2.8f, out float y)) continue;
+                    if (!TryJumpSurface(world, target.x, target.z, actor.Center.y, out float y)) continue;
                     target.y = y + actor.HalfExtents.y;
                     LastDetourLandingProbes++;
                     if (!TrySafeLanding(world, actor, target, out var velocity, out var landing, out float flight) ||
@@ -245,7 +245,7 @@ namespace CheckersBrawl.Battle
                 for (int r = 0; r < DetourRings.Length && LastDetourLandingProbes < nodeEnd; r++)
                 {
                     Vector3 sample = parent.Center + heading * (JumpRules.MaxHorizontalDistance * DetourRings[r]);
-                    if (!TryTerrainHeight(world, sample.x, sample.z, parent.Center.y + 2.8f, out float y)) continue;
+                    if (!TryJumpSurface(world, sample.x, sample.z, parent.Center.y, out float y)) continue;
                     sample.y = y + actor.HalfExtents.y;
                     if (AlreadyVisited(sample) || (depth == 1 && ReturnsToDetourOrigin(actor.CrewId, sample))) continue;
                     LastDetourLandingProbes++;

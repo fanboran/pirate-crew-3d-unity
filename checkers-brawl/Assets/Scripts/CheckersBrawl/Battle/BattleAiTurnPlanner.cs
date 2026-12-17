@@ -78,7 +78,8 @@ namespace CheckersBrawl.Battle
     public sealed partial class BattleAiTurnPlanner
     {
         static readonly float[] Spokes = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
-        static readonly float[] Rings = { .20f, .43f, .67f, .92f };
+        // 离散反解不再提前约一帧落地；第二环按原实际落点 4.8 m 保留侧台的整脚余量。
+        static readonly float[] Rings = { .20f, .40f, .67f, .92f };
         const int JumpSamplesPerActor = 8;
         const int FollowUpsPerActor = 2;
         const int FollowUpsPerTurn = 7;
@@ -93,7 +94,7 @@ namespace CheckersBrawl.Battle
         const float ExpectedLossAtEdge = 27f;
         const float RescuingTeammateValue = 10f;
         const float MoveAdvantage = 1.25f;
-        const float MaxRepositionFlight = 1.18f;
+        const float MaxRepositionFlight = 2f * JumpRules.MaxLaunchSpeed / -StandardThrowRules.LaunchGravityY;
 
         readonly List<Vector3> _otherAllies = new List<Vector3>(8);
         readonly List<Vector3> _visibleEnemyPivots = new List<Vector3>(8);
@@ -531,7 +532,7 @@ namespace CheckersBrawl.Battle
                 for (int j = 0; j < Rings.Length; j++)
                 {
                     Vector3 sample = actor.Center + dir * (JumpRules.MaxHorizontalDistance * Rings[j]);
-                    if (!TryTerrainHeight(world, sample.x, sample.z, actor.Center.y + 2.8f, out float height)) continue;
+                    if (!TryJumpSurface(world, sample.x, sample.z, actor.Center.y, out float height)) continue;
                     sample.y = height + actor.HalfExtents.y;
                     float range = TargetRange(sample, enemies, out _);
                     if (range < 1.4f) continue;
@@ -566,12 +567,13 @@ namespace CheckersBrawl.Battle
         {
             center = default;
             flight = 0f;
-            velocity = JumpRules.LaunchVelocity(actor.Center, target);
-            float speedLimit = JumpRules.MaxLaunchSpeed * 1.05f;
-            if (velocity.sqrMagnitude > speedLimit * speedLimit ||
+            velocity = PointAimRules.SelectJump(world, actor.Center, target - Vector3.up * actor.HalfExtents.y,
+                actor.HalfExtents, actor.CrewId, _jumpSamples, out bool clamped);
+            if (clamped ||
                 !JumpRules.PredictLanding(world, actor.Center, velocity, actor.HalfExtents, actor.CrewId,
                     _jumpSamples, out _, out var hit, out flight, out bool blocked)
                 || blocked || hit.Kind != BallisticHitKind.Floor || flight > MaxRepositionFlight
+                || Mathf.Abs(hit.Point.y - target.y) > MaxSupportHeightDifference
                 || BattleAiTacticalTerrain.HorizontalDistanceSquared(hit.Point, target) > MaxLandingError * MaxLandingError)
                 return false;
 
@@ -586,6 +588,11 @@ namespace CheckersBrawl.Battle
             center = hit.Point;
             return true;
         }
+
+        // 叠层先保留原有廊下/下台承接，不用上方屋檐覆盖；空列再向高层找。
+        static bool TryJumpSurface(BattlePhysicsWorld world, float x, float z, float centerY, out float height) =>
+            TryTerrainHeight(world, x, z, centerY + 2.8f, out height) ||
+            TryTerrainHeight(world, x, z, centerY + JumpRules.MaxRise, out height);
 
         static bool TryTerrainHeight(BattlePhysicsWorld world, float x, float z, float fromY, out float height)
         {

@@ -241,10 +241,9 @@ namespace CheckersBrawl.Battle
                 return false;
 
             // Exactly the target/velocity pair used by BattleInteractionController in point-aim mode.
-            Vector3 target = floor + Vector3.up * actor.HalfExtents.y;
-            Vector3 velocity = JumpRules.LaunchVelocity(actor.Center, target);
-            float speedLimit = JumpRules.MaxLaunchSpeed * 1.05f;
-            if (velocity.sqrMagnitude > speedLimit * speedLimit) return false;
+            Vector3 velocity = PointAimRules.SelectJump(world, actor.Center, floor, actor.HalfExtents,
+                actor.CrewId, samples, out bool clamped);
+            if (clamped) return false;
 
             left--;
             if (!JumpRules.PredictLanding(world, actor.Center, velocity, actor.HalfExtents, actor.CrewId,

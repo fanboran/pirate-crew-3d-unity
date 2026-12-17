@@ -288,7 +288,8 @@ namespace CheckersBrawl.Tests.Battle
         {
             Assert.That(jump.CrewId, Is.EqualTo(actor.CrewId));
             Assert.That(jump.Seconds, Is.GreaterThan(0f));
-            var actualInput = JumpRules.LaunchVelocity(actor.Center, floor + Vector3.up * actor.HalfExtents.y);
+            var actualInput = PointAimRules.SelectJump(world, actor.Center, floor, actor.HalfExtents,
+                actor.CrewId, new Vector3[48]);
             Assert.That(jump.Velocity, Is.EqualTo(actualInput));
             Assert.That(JumpRules.PredictLanding(world, actor.Center, jump.Velocity, actor.HalfExtents,
                 actor.CrewId, new Vector3[48], out _, out var hit, out _, out bool blocked), Is.True);

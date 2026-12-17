@@ -51,6 +51,24 @@ namespace CheckersBrawl.Tests.Battle
         }
 
         [Test]
+        public void CanClimbToAHigherFiringPlatformUsingThePlayersJump()
+        {
+            var terrain = new StaticBoxTerrain();
+            terrain.AddPlatform(2f, 12f, 7f, 28f, 0f);
+            terrain.AddPlatform(8.8f, 12f, 16f, 28f, 5f, 6f);
+            var ai = new BattleAiTurnPlanner();
+            var actor = Actor(3, 6f);
+            var world = World(terrain);
+            Assert.IsTrue(ai.TryPlan(new[] { actor }, new[] { new Vector3(37f, 5f, 20f) },
+                world, null, true, out var move));
+            Assert.AreEqual(BattleAiActionKind.Jump, move.Kind);
+            Assert.That(move.LandingCenter.y, Is.EqualTo(5f + Half.y).Within(.01f));
+            var v = PointAimRules.SelectJump(world, actor.Center, move.LandingCenter - Vector3.up * Half.y,
+                Half, actor.CrewId, new Vector3[48]);
+            Assert.That(Vector3.Distance(move.Velocity, v), Is.LessThan(.01f));
+        }
+
+        [Test]
         public void CrossesGapToASupportedFiringPositionThenShootsWithSameActor()
         {
             var ai = new BattleAiTurnPlanner();
