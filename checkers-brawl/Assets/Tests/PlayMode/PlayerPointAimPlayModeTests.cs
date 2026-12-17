@@ -218,6 +218,70 @@ namespace CheckersBrawl.Tests
             Assert.That(released.y, Is.EqualTo(new Vector2(released.x, released.z).magnitude).Within(.001f));
         }
 
+
+        [UnityTest]
+        public IEnumerator InkSurvivesTheDropOntoBrushAndScreenJumpsBackToScriptorium()
+        {
+            yield return LoadPointAimBattle(8);
+            var actor = _battle.CurrentTeam.Characters.First(c => c != null && c.Alive && c.IsGrounded);
+            var terrain = _battle.PhysicsWorld.TerrainCollision;
+            var low = new Vector3(28.7f, 4f, 38f);
+            var high = new Vector3(19.8f, 7f, 38f);
+            Assert.IsTrue(terrain.SampleTopY(low.x, low.z, 12f, out var brush));
+            Assert.IsTrue(terrain.SampleTopY(high.x, high.z, 12f, out var library));
+            Assert.That(brush, Is.EqualTo(low.y).Within(.12f));
+            Assert.That(library, Is.EqualTo(high.y).Within(.12f));
+            high.y = library;
+
+            // 只布置脱离高台后的空中起点。落下、弹起、站稳均由原生棋子完成；
+            // 不改阵营、行动点、速度、碰撞层或上台目标，不用世界坐标直塞预览。
+            var half = actor.WorldHalfExtents;
+            Vector3 root = new Vector3(low.x, high.y + half.y, low.z) - actor.ColliderCenterOffset;
+            actor.transform.position = root;
+            if (actor.Body != null) actor.Body.position = root;
+            Physics.SyncTransforms();
+            _battle.SyncPhysicsObstacles(true);
+            bool falling = false;
+            for (int i = 0; i < 120 && actor.Alive; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                falling |= !actor.IsGrounded && actor.CurrentVelocity.y < -1f;
+                if (falling && actor.IsGrounded && actor.CurrentVelocity.sqrMagnitude < .001f) break;
+            }
+            Assert.IsTrue(falling && actor.Alive && actor.IsGrounded && actor.CurrentAction.CanThrow);
+            var foot = actor.PhysicsCenter - Vector3.up * half.y;
+            Assert.That(Vector3.Distance(foot, low), Is.LessThan(.15f), "失足后先由 Brush 承接");
+            Assert.That(actor.CurrentVelocity.sqrMagnitude, Is.LessThan(.001f));
+            _battle.SyncPhysicsObstacles(true);
+
+            yield return FindScreenSpot(actor, high);
+            Assert.IsTrue(_input.SelectUnit(actor));
+            BattleApi.SelectThrowSelf();
+            yield return null;
+            yield return null;
+            Assert.That(Vector3.Distance(_input.AimTarget, high), Is.LessThan(.17f));
+            Assert.IsFalse(_input.AimTargetClamped || _input.AimPathObstructed);
+            var preview = _input.AimImpactHit;
+            Assert.AreEqual(BallisticHitKind.Floor, preview.Kind);
+            Assert.That(Vector3.Distance(preview.SurfacePoint, high), Is.LessThan(.25f));
+
+            BattleApi.ConfirmOperation();
+            Assert.AreEqual(InteractionState.Executing, _input.State);
+            bool lifted = false;
+            for (int i = 0; i < 90 && actor.Alive; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                lifted |= !actor.IsGrounded && actor.CurrentVelocity.y > 0f;
+                if (lifted && actor.IsGrounded && _input.State == InteractionState.SelectedIdle) break;
+            }
+            Assert.IsTrue(lifted && actor.Alive && actor.IsGrounded && actor.CurrentAction.CanShoot);
+            Assert.AreEqual(InteractionState.SelectedIdle, _input.State);
+            var landed = actor.PhysicsCenter - Vector3.up * actor.WorldHalfExtents.y;
+            Assert.That(landed.y - foot.y, Is.EqualTo(3f).Within(.15f));
+            Assert.That(Vector3.Distance(landed, preview.SurfacePoint), Is.LessThan(.24f));
+            Debug.Log($"[InkReturn] low={InkV(foot)} target={InkV(high)} preview={InkV(preview.SurfacePoint)} landed={InkV(landed)}");
+        }
+
         const string InkCandidateOptIn = "PC3D_L8_AIM_CANDIDATES";
         static readonly Vector3 InkAimNatural = new(43.88871f, 5f, 29.0402946f);
         static readonly Vector3 InkAimClick = new(43.8887138f, 5f, 29.0402832f);
