@@ -121,6 +121,16 @@ namespace CheckersBrawl.Battle
                 _aiRepeat[shot.TeamIndex].Resolved(shot);
         }
 
+        // 视觉读取已成立的准备窗；不新增暂停、备选行动或 CPU 状态。
+        internal bool TryReadPawnPreparation(CrewBase actor, out BattleAiPlan plan)
+        {
+            plan = default;
+            if (actor == null || _currentTeam?.AiControlled != true || _currentTeam.SelectedCharacter != actor ||
+                !_preparing.HasValue || _preparing.Value.CrewId != actor.CrewId) return false;
+            plan = _preparing.Value;
+            return plan.Kind == BattleAiActionKind.Jump || plan.Kind == BattleAiActionKind.Shoot;
+        }
+
         void ReadAiBoard()
         {
             _aiBoard.Clear();

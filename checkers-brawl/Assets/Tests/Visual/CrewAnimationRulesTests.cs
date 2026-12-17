@@ -11,6 +11,35 @@ namespace CheckersBrawl.Visual.Tests
     [TestFixture]
     public class CrewAnimationRulesTests
     {
+        [Test]
+        public void AnticipationHoldsSteadyAndReentersWithoutDroppingOrStacking()
+        {
+            float weight = 0f;
+            for (int i = 0; i < 20; i++) weight = CrewAnimationRules.AdvancePreparation(weight, true, .02f);
+            Assert.That(weight, Is.EqualTo(1f));
+            Assert.That(CrewAnimationRules.AdvancePreparation(weight, true, 1f), Is.EqualTo(1f));
+            Assert.That(CrewAnimationRules.AdvancePreparation(weight, false, 0f), Is.EqualTo(1f));
+            weight = CrewAnimationRules.AdvancePreparation(weight, false, .06f);
+            Assert.That(weight, Is.InRange(0.01f, .99f));
+            Assert.That(CrewAnimationRules.AdvancePreparation(weight, true, .08f), Is.GreaterThan(weight));
+            Assert.That(CrewAnimationRules.AdvancePreparation(weight, false, .14f), Is.Zero);
+        }
+
+        [Test]
+        public void JumpAndThrowReadDifferentlyButBothEndInTheExactNeutralPose()
+        {
+            CrewAnimationRules.SamplePreparation(false, 1f, 1f, out float jumpTilt, out float jumpScale, out float jumpHead);
+            CrewAnimationRules.SamplePreparation(true, 1f, 1f, out float shotTilt, out float shotScale, out float shotHead);
+            Assert.That(jumpTilt, Is.GreaterThan(10f));
+            Assert.That(shotTilt, Is.LessThan(-10f));
+            Assert.That(jumpScale, Is.LessThan(shotScale));
+            Assert.That(jumpHead, Is.LessThan(shotHead));
+            CrewAnimationRules.SamplePreparation(true, 0f, 1f, out float tilt, out float scaleY, out float headY);
+            Assert.That(tilt, Is.Zero);
+            Assert.That(scaleY, Is.EqualTo(1f));
+            Assert.That(headY, Is.Zero);
+        }
+
         const float Epsilon = 1e-4f;
 
         [Test]

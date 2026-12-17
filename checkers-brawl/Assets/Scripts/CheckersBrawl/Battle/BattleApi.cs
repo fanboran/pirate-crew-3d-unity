@@ -125,6 +125,33 @@ namespace CheckersBrawl.Battle
         /// <summary>当前瞄准读数（操作中逐帧刷新）。</summary>
         public static BattleAimView Aim => new BattleAimView(_interaction);
 
+        /// <summary>只读当前角色的正式瞄准或电脑已排定的起手，不影响行动提交。</summary>
+        internal static bool TryReadPawnPreparation(CrewBase actor, out bool throwing, out float yaw, out float effort)
+        {
+            throwing = false;
+            yaw = effort = 0f;
+            if (!Exists(actor) || !Exists(_battle) || _battle.IsMatchOver) return false;
+
+            if (Exists(_turnManager) && _turnManager.CurrentTeam?.AiControlled == true)
+            {
+                if (!_turnManager.TryReadPawnPreparation(actor, out var plan)) return false;
+                throwing = plan.Kind == BattleAiActionKind.Shoot;
+                var v = plan.Velocity;
+                yaw = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+                effort = Mathf.Clamp01(v.magnitude / (throwing ? StandardThrowRules.MaxLaunchSpeed : JumpRules.MaxLaunchSpeed));
+                return true;
+            }
+
+            if (!Exists(_interaction) || !_interaction.IsOperationActive ||
+                _interaction.SelectedCharacter != actor || _interaction.CurrentModule != OperationModuleKind.StandardThrow)
+                return false;
+            throwing = _interaction.OperationIsWeapon;
+            var aim = _interaction.CurrentParams;
+            yaw = aim.YawDegrees;
+            effort = Mathf.Clamp01(aim.Power);
+            return true;
+        }
+
         public static BattleFootingAdvice FootingAdvice(bool forLanding) => Exists(_interaction)
             ? _interaction.FootingAdvice(forLanding) : BattleFootingAdvice.None;
 

@@ -57,6 +57,9 @@ namespace CheckersBrawl.Visual
         bool _shedChips;
         Quaternion _fallYaw;
         float _time;
+        float _preparation, _preparationYaw, _preparationEffort;
+        bool _preparingThrow;
+
 
         // 跳跃与被炸倒弹起状态机
         MotionMode _motionMode = MotionMode.None;
@@ -143,9 +146,15 @@ namespace CheckersBrawl.Visual
         {
             if (_dead)
                 return;
+            // 通知来自实际出手，蓄势属于出手前的瞄准或 CPU 既有准备窗。
+            if (_preparation > 0f)
+                _facingYawDegrees = _preparationYaw;
+            ClearPreparation();
             _throwActive = true;
             _throwElapsed = 0f;
-            _throwPhase = CrewVisualState.ThrowCharge;
+            _throwPhase = CrewVisualState.ThrowRelease;
+            _squashScaleY = 1.075f;
+            _squashScaleVel = .35f;
         }
 
         /// <summary>受击表现（后仰 + 白闪；若正处于被炸飞/弹起状态，保留白闪而不打断动作流）。</summary>
@@ -153,6 +162,7 @@ namespace CheckersBrawl.Visual
         {
             if (_dead)
                 return;
+            ClearPreparation();
             _hitActive = true;
             _hitElapsed = 0f;
         }
@@ -164,6 +174,7 @@ namespace CheckersBrawl.Visual
                 return;
 
             if (crew != null) PawnImpactFx.PushOff(transform.position, crew.TeamIndex);
+            ClearPreparation();
             _motionMode = MotionMode.JumpAir;
             _motionElapsed = 0f;
             _throwActive = false;
@@ -212,6 +223,7 @@ namespace CheckersBrawl.Visual
             if (_dead)
                 return;
 
+            ClearPreparation();
             _motionMode = MotionMode.KnockbackAir;
             _motionElapsed = 0f;
             _throwActive = false;
@@ -254,6 +266,7 @@ namespace CheckersBrawl.Visual
         /// <summary>复位跳跃/被炸倒运动状态（战斗重建与回合切换保护）。</summary>
         public void ResetMotionState()
         {
+            ClearPreparation();
             _motionMode = MotionMode.None;
             _motionElapsed = 0f;
             _currentPitchDegrees = 0f;
@@ -279,6 +292,7 @@ namespace CheckersBrawl.Visual
         public void NotifyDeath(bool drowned)
         {
             if (_dead) return;
+            ClearPreparation();
             _dead = true;
             _drown = drowned;
             _deadElapsed = 0f;
@@ -336,6 +350,7 @@ namespace CheckersBrawl.Visual
 
             AdvanceOverlays(dt);
             AdvanceMotion(dt);
+            AdvancePreparation(dt);
 
             CrewVisualState state = ResolveState();
             _baseState = state;
@@ -355,13 +370,10 @@ namespace CheckersBrawl.Visual
             if (_throwActive)
             {
                 _throwElapsed += dt;
-                float charge = CrewAnimationRules.ThrowChargeSeconds;
-                float release = charge + CrewAnimationRules.ThrowReleaseSeconds;
-                float total = CrewAnimationRules.ThrowTotalSeconds;
+                float release = CrewAnimationRules.ThrowReleaseSeconds;
+                float total = CrewAnimationRules.ThrowTotalSeconds - CrewAnimationRules.ThrowChargeSeconds;
 
-                if (_throwElapsed < charge)
-                    _throwPhase = CrewVisualState.ThrowCharge;
-                else if (_throwElapsed < release)
+                if (_throwElapsed < release)
                     _throwPhase = CrewVisualState.ThrowRelease;
                 else if (_throwElapsed < total)
                     _throwPhase = CrewVisualState.ThrowRecover;
@@ -493,12 +505,8 @@ namespace CheckersBrawl.Visual
                 default:
                 {
                     _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, 0f, 1f - Mathf.Exp(-18f * dt));
-                    if (_throwActive)
-                    {
-                        targetScaleY = _throwPhase == CrewVisualState.ThrowCharge ? 0.93f
-                            : _throwPhase == CrewVisualState.ThrowRelease ? 1.07f
-                            : 1f;
-                    }
+                    if (_throwActive && _throwPhase == CrewVisualState.ThrowRelease)
+                        targetScaleY = 1.07f;
                     break;
                 }
             }
@@ -565,6 +573,7 @@ namespace CheckersBrawl.Visual
             {
                 case CrewVisualState.Idle:
                     ApplyIdle(professionIndex);
+                    if (_preparation > 0f) ApplyPreparation();
                     break;
                 case CrewVisualState.Move:
                     ApplyMove();
@@ -658,6 +667,48 @@ namespace CheckersBrawl.Visual
                 p.y += _headLagY + extraHeadOffsetY;
                 rig.HeadPivot.localPosition = p;
             }
+        }
+
+        void ClearPreparation()
+        {
+            _preparation = 0f;
+            _preparationEffort = 0f;
+        }
+
+        void AdvancePreparation(float dt)
+        {
+            if (crew == null || _dead || _hitActive || _throwActive ||
+                _motionMode != MotionMode.None || !crew.Alive || !crew.IsGrounded || crew.IsMoving())
+            {
+                ClearPreparation();
+                return;
+            }
+
+            bool active = BattleApi.TryReadPawnPreparation(crew, out bool throwing, out float yaw, out float effort);
+            if (active)
+            {
+                if (_preparation > 0f && _preparingThrow != throwing)
+                    ClearPreparation();
+                _preparationYaw = _preparation > 0f ? Mathf.MoveTowardsAngle(_preparationYaw, yaw, 480f * dt) : yaw;
+                _preparationEffort = _preparation > 0f ? Mathf.MoveTowards(_preparationEffort, effort, 5f * dt) : effort;
+                _preparingThrow = throwing;
+            }
+            _preparation = CrewAnimationRules.AdvancePreparation(_preparation, active, dt);
+        }
+
+        void ApplyPreparation()
+        {
+            CrewAnimationRules.SamplePreparation(_preparingThrow, _preparation, _preparationEffort,
+                out float tilt, out float scaleY, out float headY);
+            if (rig.Body != null)
+            {
+                // 通过世界方向得出倾斜轴，再回到 Visual 局部。倾斜接地保护仍由 ApplyPose 处理。
+                Quaternion heading = Quaternion.Euler(0f, _preparationYaw, 0f);
+                Quaternion lean = heading * Quaternion.Euler(tilt, 0f, 0f) * Quaternion.Inverse(heading);
+                Quaternion parent = rig.Body.parent.rotation;
+                rig.Body.localRotation = Quaternion.Inverse(parent) * lean * parent;
+            }
+            ApplySquashAndHeadSpring(scaleY, headY);
         }
 
         void ApplyJumpAir()
@@ -824,12 +875,10 @@ namespace CheckersBrawl.Visual
 
         float PhaseElapsed(CrewVisualState phase)
         {
-            float charge = CrewAnimationRules.ThrowChargeSeconds;
             switch (phase)
             {
-                case CrewVisualState.ThrowCharge: return _throwElapsed;
-                case CrewVisualState.ThrowRelease: return _throwElapsed - charge;
-                case CrewVisualState.ThrowRecover: return _throwElapsed - charge - CrewAnimationRules.ThrowReleaseSeconds;
+                case CrewVisualState.ThrowRelease: return _throwElapsed;
+                case CrewVisualState.ThrowRecover: return _throwElapsed - CrewAnimationRules.ThrowReleaseSeconds;
                 default: return 0f;
             }
         }

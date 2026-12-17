@@ -9,6 +9,7 @@ using CheckersBrawl.Battle.Terrain;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Visual;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -45,6 +46,43 @@ namespace CheckersBrawl.Tests
             ArtReviewCaptureOverride.LevelNumber = _previousReview;
             PendingLevel.ClearPending();
             BattleApi.ForceResume();
+        }
+
+        [UnityTest]
+        public IEnumerator PawnAnticipationHoldsCancelsAndStartsTheRealJumpWithoutMovingTheRoot()
+        {
+            yield return LoadPolarBattle();
+            Assert.IsTrue(FindRaisedRoute(true, out var pawn, out var floor));
+            yield return FindScreenSpot(pawn, floor);
+            Assert.IsTrue(_input.SelectUnit(pawn));
+            var rig = pawn.GetComponentInChildren<CrewVisualRig>(true);
+            var visual = pawn.GetComponent<CrewVisualAnimator>();
+            Assert.NotNull(rig);
+            Assert.NotNull(rig.TorsoPivot);
+            Assert.NotNull(visual);
+            float upright = rig.TorsoPivot.localScale.y;
+            Vector3 root = pawn.transform.position;
+            Assert.IsTrue(_input.SelectThrowSelf());
+            yield return new WaitForSeconds(.24f);
+            Assert.That(rig.TorsoPivot.localScale.y, Is.LessThan(upright * .91f));
+            float compressed = rig.TorsoPivot.localScale.y;
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(rig.TorsoPivot.localScale.y, Is.EqualTo(compressed).Within(.015f));
+            Assert.That(Vector3.Distance(root, pawn.transform.position), Is.LessThan(.025f));
+            Assert.IsTrue(pawn.IsGrounded);
+
+            BattleApi.CancelOperation();
+            yield return new WaitForSeconds(.17f);
+            Assert.That(rig.TorsoPivot.localScale.y, Is.GreaterThan(upright * .96f));
+            Assert.That(Vector3.Distance(root, pawn.transform.position), Is.LessThan(.025f));
+
+            Assert.IsTrue(_input.SelectThrowSelf());
+            yield return new WaitForSeconds(.24f);
+            Assert.That(rig.TorsoPivot.localScale.y, Is.LessThan(upright * .91f));
+            BattleApi.ConfirmOperation();
+            Assert.That(visual.CurrentState, Is.EqualTo(CrewVisualState.JumpAir),
+                "视觉蓄势不能延迟真实起飞；确认帧立即离地。");
+            Assert.IsFalse(pawn.IsGrounded);
         }
 
         [UnityTest]
