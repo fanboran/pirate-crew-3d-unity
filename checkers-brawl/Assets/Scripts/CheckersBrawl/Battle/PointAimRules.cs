@@ -275,6 +275,17 @@ namespace CheckersBrawl.Battle
 
         static bool FlatUp(Vector3 normal) => (normal - Vector3.up).sqrMagnitude <= 1e-6f;
 
+        /// <summary>同一平面上盒扫可报告任一角点。只在台面确实托住底面时用底心画准星，保留原始碰撞证据。</summary>
+        public static Vector3 PreviewSurface(Terrain.ITerrainCollision terrain, BallisticHit hit, Vector3 half)
+        {
+            if (hit.Kind == BallisticHitKind.Floor && hit.TerrainColliderId != 0 && FlatUp(hit.Normal))
+            {
+                Vector3 bottom = hit.Point - Vector3.up * half.y;
+                if (ProvesFlatFooting(terrain, bottom, bottom, half, hit)) return bottom;
+            }
+            return hit.SurfacePoint;
+        }
+
         static bool CoversDeckPoint(Terrain.ITerrainCollision terrain, BallisticHit hit, Vector3 half, Vector3 target)
         {
             if (hit.Kind != BallisticHitKind.Floor || hit.TerrainColliderId == 0 || !FlatUp(hit.Normal))

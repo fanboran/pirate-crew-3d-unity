@@ -981,7 +981,7 @@ namespace CheckersBrawl.Battle
                 _aimHit = hit;
 
                 Vector3 impactRef = hit.Kind != BallisticHitKind.None
-                    ? (hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point)
+                    ? trajectory.ImpactMarkerPoint
                     : _aimPoint;
                 Vector3 basePivot = _selected != null ? _selected.transform.position : origin;
                 _aimHorizontalDistance = new Vector2(impactRef.x - basePivot.x, impactRef.z - basePivot.z).magnitude;

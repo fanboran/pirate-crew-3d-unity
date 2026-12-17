@@ -231,6 +231,24 @@ namespace CheckersBrawl.Battle.Tests
             Assert.IsTrue(unsupported);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SwitchyardFlatMarkerIgnoresAlternatingContactCornersOnlyWithSupport(bool lostSupport)
+        {
+            Vector3 bottom = new Vector3(25.4945f, 1.625f, 25.4945f); // L7 转接台
+            var terrain = new FloorWitness((_, h) => h,
+                p => lostSupport && p.x < bottom.x - .45f ? 0 : 17, height: bottom.y);
+            Vector3 half = Vector3.one * .5f;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Vector3 corner = bottom + Vector3.forward * (i * .43f);
+                var hit = new BallisticHit(BallisticHitKind.Floor, .25f, bottom + Vector3.up * half.y,
+                    corner, Vector3.up, terrainColliderId: 17);
+                Assert.AreEqual(lostSupport ? corner : bottom, PointAimRules.PreviewSurface(terrain, hit, half));
+                Assert.AreEqual(corner, hit.SurfacePoint);
+            }
+        }
+
         sealed class FloorWitness : ITerrainCollision
         {
             readonly FlatPlaneTerrain _floor;

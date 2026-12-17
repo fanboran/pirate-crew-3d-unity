@@ -23,7 +23,7 @@ namespace CheckersBrawl.Battle
     ///   · **光带**：1 px 亮青核心 + 1 px 半透明青色晕边，沿弧线逐像素光栅化（阶梯状）；
     ///   · **刻度**：每 10 art px 一条 1×3 px 深青横档，读成扫描测距轨；
     ///   · **脉冲**：3 颗 3×3 px 菱形像素光点沿弧线逐像素移动；
-    ///   · **落点准星**：17×17 px 块状像素准星（四角括号 + 两帧交替的虚线菱形环 + 中心十字）；
+    ///   · **落点准星**：深墨底衬的像素十字，准星和范围圈在场景特效之后绘制；
     ///   · **起手**：角色根部（transform.position）放 5×5 px 空心圆环锚点（外一圈 1 px 晕边），
     ///     并用 1 px 虚线引线连到实际出手点（手部）——视觉从脚下起弧，物理弹道仍严格从手部起算。
     ///   起手圆环/引线是 UI 语义的覆盖标记（`_ZTest = 8`，纯覆盖），保证不被角色本体盖住；
@@ -173,6 +173,7 @@ namespace CheckersBrawl.Battle
         int _sampleCount;
         bool _visible;
         Vector3 _lastImpact;
+        internal Vector3 ImpactMarkerPoint => _lastImpact;
         bool _hasImpact;
         BallisticHit _lastHit;
         float _lastBlastRadius;
@@ -318,7 +319,9 @@ namespace CheckersBrawl.Battle
                     _samples[i] -= offset;
                 _samples[count - 1] = hit.SurfacePoint;
             }
-            Vector3 impact = options.Jump || hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            ITerrainCollision terrain = options.PhysicsWorld?.TerrainCollision;
+            Vector3 impact = options.Jump ? hit.SurfacePoint :
+                PointAimRules.PreviewSurface(terrain, hit, options.HalfExtents);
             bool changedLanding = _sampleCount != count || _lastImpact != impact;
             _sampleCount = count;
             _visible = true;
@@ -331,7 +334,6 @@ namespace CheckersBrawl.Battle
             _lastDrawLeadIn = options.DrawOriginLeadIn;
             _lastRingColorOverride = options.RingColorOverride;
 
-            ITerrainCollision terrain = options.PhysicsWorld != null ? options.PhysicsWorld.TerrainCollision : null;
             float unitNow = ScreenArtPixelWorldSize();
 
             bool dirty = !_hasSignature || changedLanding
@@ -1100,7 +1102,9 @@ namespace CheckersBrawl.Battle
             _blastRingFilter = blastGo.AddComponent<MeshFilter>();
             _blastRingFilter.sharedMesh = _blastRingMesh;
             var blastRenderer = blastGo.AddComponent<MeshRenderer>();
-            _blastRingMaterial = EffectMaterial(baseMaterial, "TrajectoryBlastRing", depthTest: true);
+            // 范围圈是与准星配套的操作提示。台面上凸的装饰不能抹掉它；飞行弧本身仍吃深度。
+            _blastRingMaterial = EffectMaterial(baseMaterial, "TrajectoryBlastRing", depthTest: false);
+            _blastRingMaterial.renderQueue = (int)RenderQueue.Overlay - 2;
             blastRenderer.sharedMaterial = _blastRingMaterial;
             blastRenderer.shadowCastingMode = ShadowCastingMode.Off;
             blastRenderer.receiveShadows = false;
@@ -1158,6 +1162,8 @@ namespace CheckersBrawl.Battle
 
             _ringMaterial = EffectMaterial(baseMaterial, "TrajectoryReticleRing", depthTest: false);
             _bracketMaterial = EffectMaterial(baseMaterial, "TrajectoryReticleBrackets", depthTest: false);
+            _ringMaterial.renderQueue = (int)RenderQueue.Overlay - 1;
+            _bracketMaterial.renderQueue = (int)RenderQueue.Overlay;
             int radius = Mathf.Max(4, reticleRadiusPixels);
 
             _ringMeshA = CreateReticleHaloMesh(radius);

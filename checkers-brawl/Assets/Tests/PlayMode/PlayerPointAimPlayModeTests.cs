@@ -98,6 +98,53 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwitchyardScreenAimKeepsDeckCircleAndReticleTogetherWhileCameraMoves()
+        {
+            yield return LoadPointAimBattle(7);
+            var seat = new Vector3(24.858f, 2.5f, 12.413f);
+            var actor = _battle.CurrentTeam.Characters.First(c => c != null && c.Alive
+                && Vector3.Distance(c.transform.position, seat) < 1.5f);
+            var deck = new Vector3(53.893f, 1f, 24.144f);
+            Assert.IsTrue(_battle.PhysicsWorld.TerrainCollision.SampleTopY(deck.x, deck.z, deck.y + .5f, out deck.y));
+            Assert.IsTrue(_input.SelectUnit(actor));
+            yield return FindScreenSpot(actor, deck);
+            Assert.IsTrue(BattleApi.SelectWeapon((int)WeaponId.Cannonball));
+            yield return null;
+            yield return null;
+
+            var visual = Object.FindObjectOfType<TrajectoryPreview>();
+            var ring = visual.transform.Find("TrajectoryBlastRing").GetComponent<MeshFilter>();
+            var reticle = visual.transform.Find("TrajectoryReticle");
+            var material = ring.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual((float)UnityEngine.Rendering.CompareFunction.Always, material.GetFloat("_ZTest"));
+            Assert.Greater(reticle.Find("Crosshair").GetComponent<MeshRenderer>().sharedMaterial.renderQueue,
+                material.renderQueue);
+            var locked = _input.AimTarget;
+            Assert.That(Vector3.Distance(locked, deck), Is.LessThan(.12f));
+            Assert.IsFalse(_input.AimTargetClamped);
+            var profile = ProjectileProfile.FromStats(WeaponCatalog.Get(WeaponId.Cannonball));
+            var first = _input.AimImpactHit;
+            Assert.AreEqual(BallisticHitKind.Floor, first.Kind);
+            Vector3 bottom = first.Point - Vector3.up * profile.HalfHeight;
+            Assert.That(Vector3.Distance(bottom, locked), Is.LessThan(.4f));
+            float yaw = _driver.FocusYawDegrees;
+            bool rayMoved = false;
+            for (int i = 0; i < 8; i++)
+            {
+                _driver.ApplyCaptureYaw(yaw + i * .2f, deck + Vector3.right * (i * .1f));
+                yield return null;
+                rayMoved |= !TryScreenPick(_input.ReviewPointAimScreenPosition.Value, actor, out var picked)
+                    || Vector3.Distance(picked, locked) > .3f;
+                Assert.That(Vector3.Distance(_input.AimTarget, locked), Is.LessThan(.005f));
+                Assert.IsTrue(reticle.gameObject.activeInHierarchy && ring.gameObject.activeInHierarchy);
+                Assert.Greater(ring.sharedMesh.vertexCount, 0);
+                Assert.That(Vector3.Distance(reticle.position, bottom + Vector3.up * TrajectoryPreview.ImpactMarkerLift),
+                    Is.LessThan(.12f), "准星应贴着真实首触底心，而非沿扫盒角点游走。");
+            }
+            Assert.IsTrue(rayMoved);
+        }
+
+        [UnityTest]
         public IEnumerator PolarNearRaisedShelfCanBeHitByARealPlayerShot()
         {
             yield return LoadPolarBattle();
