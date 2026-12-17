@@ -198,7 +198,8 @@ namespace CheckersBrawl.UI
             result.Damage > 0 || result.PushOnlyCount > 0
             || result.End == ThrowEndKind.Burst || result.End == ThrowEndKind.Water ||
                result.End == ThrowEndKind.Fall || result.End == ThrowEndKind.Outside
-            || result.End == ThrowEndKind.Paint || result.End == ThrowEndKind.NoPaint;
+            || result.End == ThrowEndKind.Paint || result.End == ThrowEndKind.NoPaint
+            || result.End == ThrowEndKind.FieldComplete;
 
         string Heading(ThrowFeedbackPayload action)
         {
@@ -227,6 +228,7 @@ namespace CheckersBrawl.UI
             return result.End switch
             {
                 ThrowEndKind.Burst => "引爆，未伤到棋子",
+                ThrowEndKind.FieldComplete => "效果结束，未伤到棋子",
                 ThrowEndKind.Water => "道具落水",
                 ThrowEndKind.Fall => "道具坠落",
                 ThrowEndKind.Outside => "道具飞出场地",

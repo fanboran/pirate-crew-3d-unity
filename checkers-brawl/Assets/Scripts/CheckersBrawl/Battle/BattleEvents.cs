@@ -324,7 +324,7 @@ namespace CheckersBrawl.Battle
         }
     }
 
-    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other, Fall, Paint, NoPaint }
+    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other, Fall, Paint, NoPaint, FieldComplete }
 
     /// <summary>一次真实投掷。Other 表示没有通用结论，不能显示“未命中”。</summary>
     public readonly struct ThrowFeedbackPayload

@@ -1109,15 +1109,43 @@ namespace CheckersBrawl.Battle
 
         int _throwToken;
 
-        // Directed and constructed items have no ordinary thrown body. Attribute the
-        // activation only; their own later pulses or terrain effects do not imply a hit now.
-        void AnnounceBoardAction(CrewBase owner, WeaponId id)
+        // 放置物没有可归因的即时命中；持续演出另在最后一次实际接触之后结账。
+        void AnnounceBoardAction(CrewBase owner, WeaponId id) =>
+            new BoardActionReceipt(this, owner, id).Resolve(ThrowEndKind.Other);
+
+        sealed class BoardActionReceipt
         {
-            int token = ++_throwToken;
-            EventBus.Publish(BattleEvents.ThrowBegan,
-                new ThrowFeedbackPayload(token, owner.CrewId, owner.TeamIndex, id));
-            EventBus.Publish(BattleEvents.ThrowResolved,
-                new ThrowFeedbackPayload(token, owner.CrewId, owner.TeamIndex, id, ThrowEndKind.Other));
+            readonly ThrowFeedbackPayload _begin;
+            int _damage, _victim = -1;
+            bool _multipleVictims;
+            HashSet<int> _pushes;
+
+            internal BoardActionReceipt(BattleController battle, CrewBase owner, WeaponId weapon)
+            {
+                _begin = new ThrowFeedbackPayload(++battle._throwToken, owner.CrewId, owner.TeamIndex, weapon);
+                EventBus.Publish(BattleEvents.ThrowBegan, _begin);
+            }
+
+            internal void Contact(CrewBase pawn, int before, Vector3 previousVelocity)
+            {
+                int removed = before - pawn.Health;
+                if (removed > 0)
+                {
+                    if (_victim >= 0 && pawn.CrewId != _victim) _multipleVictims = true;
+                    _victim = pawn.CrewId;
+                    _damage += removed;
+                }
+                else if ((pawn.CurrentVelocity - previousVelocity).sqrMagnitude >= .04f)
+                {
+                    _pushes ??= new HashSet<int>();
+                    _pushes.Add(pawn.CrewId);
+                }
+            }
+
+            internal void Resolve(ThrowEndKind end = ThrowEndKind.FieldComplete) =>
+                EventBus.Publish(BattleEvents.ThrowResolved, new ThrowFeedbackPayload(
+                    _begin.Token, _begin.CrewId, _begin.TeamIndex, _begin.Weapon, end,
+                    _damage, _pushes?.Count ?? 0, _multipleVictims ? -1 : _victim));
         }
 
         /// <summary>

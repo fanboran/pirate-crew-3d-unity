@@ -97,7 +97,7 @@ namespace CheckersBrawl.Battle
                 _fieldAction = null;
                 return false;
             }
-            AnnounceBoardAction(owner, used);
+            _fieldAction.BeginReceipt();
             NotifyActionSelected(owner, BattleActionKind.UseWeapon);
             EventBus.Publish(BattleEvents.ShotReleased, 0f);
             return true;
@@ -112,6 +112,7 @@ namespace CheckersBrawl.Battle
                 _dollAction = null;
             }
             if (_fieldAction == null || !_fieldAction.Step(seconds)) return;
+            _fieldAction.CompleteReceipt();
             _fieldAction.Dispose();
             _fieldAction = null;
         }
@@ -134,6 +135,10 @@ namespace CheckersBrawl.Battle
             readonly HashSet<int> _hit = new HashSet<int>();
             readonly Dictionary<int, float> _nextWavePulse = new Dictionary<int, float>();
             readonly FieldWeaponView _view;
+            BoardActionReceipt _receipt;
+
+            internal void BeginReceipt() => _receipt = new BoardActionReceipt(_battle, _owner, _plan.Weapon);
+            internal void CompleteReceipt() => _receipt?.Resolve();
             float _age;
 
             internal FieldWeaponAction(BattleController battle, CrewBase owner, FieldWeaponPlan plan)
@@ -182,6 +187,8 @@ namespace CheckersBrawl.Battle
                         : FieldWeaponRules.IntersectsWave(_plan, a, b, unit.PhysicsCenter, unit.WorldHalfExtents);
                     if (!hit) continue;
                     bool first = _hit.Add(unit.CrewId);
+                    int before = unit.Health;
+                    Vector3 priorVelocity = unit.CurrentVelocity;
                     if (!anchor)
                     {
                         _nextWavePulse[unit.CrewId] = _age + FieldWeaponRules.WavePulseSeconds;
@@ -189,6 +196,7 @@ namespace CheckersBrawl.Battle
                             unit.ApplyImpulseDelta(_plan.Direction * FieldWeaponRules.WavePush + Vector3.up * .65f);
                     }
                     unit.SubtractHealth(anchor ? FieldWeaponRules.AnchorDamage : FieldWeaponRules.WavePulseDamage);
+                    _receipt?.Contact(unit, before, priorVelocity);
                     _owner?.AddEvilness(1f);
                 }
             }

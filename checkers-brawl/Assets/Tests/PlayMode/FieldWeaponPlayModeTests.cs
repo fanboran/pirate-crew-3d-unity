@@ -243,7 +243,13 @@ namespace CheckersBrawl.Tests
             int before = owner.Inventory.CountUses(WeaponId.Anchor);
             var observations = new List<CrewDamagedPayload>();
             void Hit(CrewDamagedPayload item) => observations.Add(item);
+            var receipts = new List<ThrowFeedbackPayload>();
+            void Effect(ThrowFeedbackPayload p)
+            {
+                if (p.CrewId == owner.CrewId && p.Weapon == WeaponId.Anchor) receipts.Add(p);
+            }
             EventBus.Subscribe(BattleEvents.CrewDamaged, Hit);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, Effect);
             try
             {
                 Assert.IsTrue(input.SelectUnit(owner));
@@ -267,6 +273,7 @@ namespace CheckersBrawl.Tests
                 Assert.AreEqual(before - 1, owner.Inventory.CountUses(WeaponId.Anchor));
                 yield return new WaitForSeconds(.5f);
                 Assert.That(observations, Is.Empty, "卫星还没触地，不该沿下降路径提前伤人。");
+                Assert.That(receipts, Is.Empty, "已确认不代表已经结算，更不应报空结果");
                 float deadline = Time.realtimeSinceStartup + 7f;
                 while (battle.IsFieldWeaponActive && Time.realtimeSinceStartup < deadline) yield return null;
                 foreach (var pawn in new[] { owner, ally, enemy })
@@ -275,10 +282,15 @@ namespace CheckersBrawl.Tests
                     Assert.AreEqual(1, hits.Length, "同一组触地必须包含己方、敌方和操作者，每枚只结一次。");
                     Assert.That(hits[0].Damage, Is.EqualTo(FieldWeaponRules.AnchorDamage));
                 }
+                var receipt = receipts.Single();
+                Assert.AreEqual(ThrowEndKind.FieldComplete, receipt.End);
+                Assert.AreEqual(observations.Sum(d => d.HealthRemoved), receipt.Damage);
+                Assert.AreEqual(-1, receipt.VictimId, "多人伤害不能全归到最后一枚棋");
             }
             finally
             {
                 EventBus.Unsubscribe(BattleEvents.CrewDamaged, Hit);
+                EventBus.Unsubscribe(BattleEvents.ThrowResolved, Effect);
                 if (input != null) input.ReviewPointAimWorldTarget = null;
                 PendingLevel.ClearPending();
             }

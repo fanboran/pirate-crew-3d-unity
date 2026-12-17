@@ -41,7 +41,7 @@ namespace CheckersBrawl.Battle
                 return false;
             if (!owner.MarkUseWeapon(out WeaponId id) || id != WeaponId.Seagull) return false;
             _gullAction = new GullAction(this, owner, pass);
-            AnnounceBoardAction(owner, id);
+            _gullAction.BeginReceipt();
             NotifyActionSelected(owner, BattleActionKind.UseWeapon);
             EventBus.Publish(BattleEvents.ShotReleased, 0f);
             return true;
@@ -101,6 +101,7 @@ namespace CheckersBrawl.Battle
         void StepGullAction(float dt)
         {
             if (_gullAction == null || !_gullAction.Step(dt)) return;
+            _gullAction.CompleteReceipt();
             _gullAction.Dispose();
             _gullAction = null;
         }
@@ -122,6 +123,10 @@ namespace CheckersBrawl.Battle
             float _age, _meter, _nextRelease;
             int _lastReleaseFrame = -1;
             bool _grounded, _loggedDeparture;
+            BoardActionReceipt _receipt;
+
+            internal void BeginReceipt() => _receipt = new BoardActionReceipt(_battle, _owner, WeaponId.Seagull);
+            internal void CompleteReceipt() => _receipt?.Resolve();
 
             sealed class Parcel
             {
@@ -253,8 +258,11 @@ namespace CheckersBrawl.Battle
                     Vector3 foot = unit.PhysicsCenter - Vector3.up * unit.WorldHalfExtents.y;
                     if (!GullDeliveryRules.CanPulse(world, floor, foot)) continue;
                     Vector3 push = _pass.Direction * 5.75f + Vector3.up * .6f;
+                    int before = unit.Health;
+                    Vector3 priorVelocity = unit.CurrentVelocity;
                     unit.ApplyImpulseDelta(push);
                     unit.SubtractHealth(GullDeliveryRules.Damage);
+                    _receipt?.Contact(unit, before, priorVelocity);
                     if (_owner != null) _owner.AddEvilness(.65f);
                 }
             }

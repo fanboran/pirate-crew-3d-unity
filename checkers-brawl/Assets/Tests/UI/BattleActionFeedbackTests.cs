@@ -201,6 +201,20 @@ namespace CheckersBrawl.UI.Tests
 
 
         [Test]
+        public void FieldReceiptsDistinguishTheWaitingBeatAndRealMultipleHits()
+        {
+            var feedback = Battle();
+            feedback.BeginThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Anchor));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("正在结算"));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(1, 0, 0, WeaponId.Anchor, ThrowEndKind.FieldComplete, 96));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn), Does.Contain("棋子合计 -96 HP"));
+            feedback.BeginThrow(new ThrowFeedbackPayload(2, 0, 0, WeaponId.TidalWave));
+            feedback.ResolveThrow(new ThrowFeedbackPayload(2, 0, 0, WeaponId.TidalWave, ThrowEndKind.FieldComplete));
+            Assert.That(Text(feedback, BattleGuideStage.PassingTurn),
+                Does.Contain("效果结束，未伤到棋子").And.Not.Contain("引爆"));
+        }
+
+        [Test]
         public void DyeShowsTheDifferenceBetweenAnImpactAndAnUntriggeredStain()
         {
             var feedback = Battle();
