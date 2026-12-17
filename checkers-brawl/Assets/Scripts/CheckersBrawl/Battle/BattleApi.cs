@@ -122,6 +122,9 @@ namespace CheckersBrawl.Battle
         /// <summary>当前瞄准读数（操作中逐帧刷新）。</summary>
         public static BattleAimView Aim => new BattleAimView(_interaction);
 
+        public static BattleFootingAdvice FootingAdvice(bool forLanding) => Exists(_interaction)
+            ? _interaction.FootingAdvice(forLanding) : BattleFootingAdvice.None;
+
         // ------------------------------------------------------------------
         // 操作钮命令（HUD 的武器格 / 跳跃 / 结束回合 / 发射 / 取消）
         // ------------------------------------------------------------------

@@ -12,7 +12,7 @@ namespace CheckersBrawl.UI
         Parasol, ParasolBlowing, GullReady, GullWaiting, GullEmpty, BananaClick, Tide
     }
 
-    public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked, Fall, JumpFall }
+    public enum BattleGuideAimWarning { None, Water, JumpWater, OutOfRange, Blocked, Fall, JumpFall, ExposedEdge, SharedImpact }
 
     public static class BattleGuideRules
     {
@@ -54,6 +54,12 @@ namespace CheckersBrawl.UI
                 BattleGuideStage.BananaClick => "左键引爆",
                 _ => string.Empty
             };
+            if (stage == BattleGuideStage.PickAction || stage == BattleGuideStage.RepeatJump ||
+                stage == BattleGuideStage.JumpOnly)
+            {
+                if (warning == BattleGuideAimWarning.ExposedEdge) return text + "\n这里容易被推下，先跳向台内";
+                if (warning == BattleGuideAimWarning.SharedImpact) return text + "\n队友挤在同层，先跳开";
+            }
             if (stage != BattleGuideStage.PointJump && stage != BattleGuideStage.PointThrow
                 && stage != BattleGuideStage.Manual)
                 return text;
@@ -63,6 +69,8 @@ namespace CheckersBrawl.UI
                 BattleGuideAimWarning.Blocked => text + "\n轨迹会先撞到障碍",
                 BattleGuideAimWarning.Fall => text + "\n预计坠落",
                 BattleGuideAimWarning.JumpFall => text + "\n坠落会出局",
+                BattleGuideAimWarning.ExposedEdge => text + "\n落脚靠边，可往台内跳",
+                BattleGuideAimWarning.SharedImpact => text + "\n落脚仍和队友成团",
                 BattleGuideAimWarning.Water => text + "\n预计落水",
                 BattleGuideAimWarning.JumpWater => text + "\n落水会出局",
                 _ => text
@@ -83,16 +91,24 @@ namespace CheckersBrawl.UI
                 BattleGuideAimWarning.Blocked => " · 先撞障碍",
                 BattleGuideAimWarning.Fall => " · 预计坠落",
                 BattleGuideAimWarning.JumpFall => " · 坠落出局",
+                BattleGuideAimWarning.ExposedEdge => " · 靠边",
+                BattleGuideAimWarning.SharedImpact => " · 成团",
                 BattleGuideAimWarning.Water => " · 预计落水",
                 BattleGuideAimWarning.JumpWater => " · 落水出局",
                 _ => ""
             };
             return stage switch
             {
-                BattleGuideStage.PickAction => "先跳再用道具，或直接用",
-                BattleGuideStage.RepeatJump => "同一棋子可再跳或用道具",
+                BattleGuideStage.PickAction => warning == BattleGuideAimWarning.ExposedEdge
+                    ? "先跳再用道具 · 往台内" : warning == BattleGuideAimWarning.SharedImpact
+                    ? "先跳再用道具 · 别扎堆" : "先跳再用道具，或直接用",
+                BattleGuideStage.RepeatJump => warning == BattleGuideAimWarning.ExposedEdge
+                    ? "同棋可再跳 · 往台内" : warning == BattleGuideAimWarning.SharedImpact
+                    ? "同棋可再跳 · 别扎堆" : "同一棋子可再跳或用道具",
                 BattleGuideStage.ActionAfterJump => "同一棋子还能用道具",
-                BattleGuideStage.JumpOnly => "可跳跃，或结束回合",
+                BattleGuideStage.JumpOnly => warning == BattleGuideAimWarning.ExposedEdge
+                    ? "可往台内跳，或结束" : warning == BattleGuideAimWarning.SharedImpact
+                    ? "可跳开队友，或结束" : "可跳跃，或结束回合",
                 BattleGuideStage.EndOnly => "请点击结束回合",
                 BattleGuideStage.PairDice => "选第二颗骰子 · Esc 取消配对",
                 BattleGuideStage.ContinueCoins => coins > 0

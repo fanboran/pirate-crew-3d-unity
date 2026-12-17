@@ -125,6 +125,14 @@ namespace CheckersBrawl.UI
             _legend.anchoredPosition = new Vector2(-8f, bottom);
         }
 
+        static BattleGuideAimWarning FootingWarning(bool forLanding) =>
+            BattleApi.FootingAdvice(forLanding) switch
+            {
+                BattleFootingAdvice.ExposedEdge => BattleGuideAimWarning.ExposedEdge,
+                BattleFootingAdvice.SharedImpact => BattleGuideAimWarning.SharedImpact,
+                _ => BattleGuideAimWarning.None
+            };
+
         static BattleGuideStage GuideStage(out BattleGuideAimWarning warning)
         {
             warning = BattleGuideAimWarning.None;
@@ -156,6 +164,7 @@ namespace CheckersBrawl.UI
                 else if (aim.ImpactIsWater)
                     warning = aim.IsWeapon ? BattleGuideAimWarning.Water : BattleGuideAimWarning.JumpWater;
                 else if (aim.PathObstructed) warning = BattleGuideAimWarning.Blocked;
+                else if (!aim.IsWeapon) warning = FootingWarning(forLanding: true);
                 if (BattleApi.BattleAimMode == AimMode.Drag) return BattleGuideStage.Manual;
                 return aim.IsWeapon ? BattleGuideStage.PointThrow : BattleGuideStage.PointJump;
             }
@@ -176,6 +185,7 @@ namespace CheckersBrawl.UI
             {
                 if (BattleApi.SelectedDie?.NeedsPartner == true) return BattleGuideStage.PairDice;
                 if (actor.CoinThrowsRemaining > 0) return BattleGuideStage.ContinueCoins;
+                if (actor.CanThrow) warning = FootingWarning(forLanding: false);
                 if (actor.CanThrow && actor.CanUseItem)
                     return actor.CanChangeSelection ? BattleGuideStage.PickAction : BattleGuideStage.RepeatJump;
                 if (actor.CanUseItem) return BattleGuideStage.ActionAfterJump;

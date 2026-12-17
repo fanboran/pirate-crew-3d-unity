@@ -31,6 +31,20 @@ namespace CheckersBrawl.UI.Tests
             Assert.That(BattleGuideRules.EndTurnDescription, Does.Contain("放弃剩余").And.Contain("落定"));
         }
 
+        [TestCase(BattleGuideAimWarning.ExposedEdge, "台内", "靠边")]
+        [TestCase(BattleGuideAimWarning.SharedImpact, "队友", "成团")]
+        public void FootingAdviceChangesWithChoiceWithoutTakingOverConfirmation(
+            BattleGuideAimWarning warning, string setup, string aim)
+        {
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.PickAction, warning), Does.Contain(setup));
+            string text = BattleGuideRules.Text(BattleGuideStage.PointJump, warning);
+            Assert.That(BattleGuideRules.ShortGuide(BattleGuideStage.PointJump, warning, 0, text),
+                Does.Contain(aim).And.Contain("回车确认").And.Not.Contain("落水"));
+            // UI 只为跳跃或转场前的棋位询问地形建议；投掷的提示不必包含这种状态。
+            Assert.That(BattleGuideRules.Text(BattleGuideStage.PointThrow),
+                Does.Not.Contain(setup).And.Not.Contain(aim));
+        }
+
         [TestCase(BattleGuideStage.PointJump, BattleGuideAimWarning.JumpFall)]
         [TestCase(BattleGuideStage.PointThrow, BattleGuideAimWarning.Fall)]
         [TestCase(BattleGuideStage.Manual, BattleGuideAimWarning.Fall)]

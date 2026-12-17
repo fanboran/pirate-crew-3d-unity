@@ -182,6 +182,61 @@ namespace CheckersBrawl.Battle
         /// <summary>选中单位的 Transform（相机环绕目标；无则 null）。</summary>
         public Transform SelectedTarget => _selected != null ? _selected.transform : null;
 
+        readonly List<Vector3> _footingEnemies = new List<Vector3>(8);
+        int _footingFrame = -16;
+        CrewBase _footingActor;
+        Vector3 _footingCenter;
+        BattleFootingAdvice _footingAdvice;
+
+        internal BattleFootingAdvice FootingAdvice(bool forLanding)
+        {
+            CrewBase actor = _selected;
+            if (actor == null || !actor.Alive || battle == null || battle.IsMatchOver)
+                return BattleFootingAdvice.None;
+            if (forLanding
+                ? !IsOperationActive || _opIsWeapon || _opModule != OperationModuleKind.StandardThrow ||
+                  (_aimHit.Kind != BallisticHitKind.Floor && _aimHit.Kind != BallisticHitKind.Obstacle) ||
+                  _aimHit.Normal.y < .55f
+                : _state != InteractionState.SelectedIdle || !actor.IsGrounded || !actor.CurrentAction.CanThrow)
+                return BattleFootingAdvice.None;
+
+            Vector3 center = forLanding ? _aimHit.Point : actor.PhysicsCenter;
+            // Camera motion doesn't alter this position. Refresh nearby pieces at a bounded cadence while hovering.
+            if (_footingActor == actor && (_footingCenter - center).sqrMagnitude < .0225f &&
+                Time.frameCount - _footingFrame < 4)
+                return _footingAdvice;
+            _footingFrame = Time.frameCount;
+            _footingActor = actor;
+            _footingCenter = center;
+            _footingAdvice = AssessFooting(actor, center);
+            return _footingAdvice;
+        }
+
+        BattleFootingAdvice AssessFooting(CrewBase actor, Vector3 center)
+        {
+            BattlePhysicsWorld world = battle.PhysicsWorld;
+            _footingEnemies.Clear();
+            CrewBase anchorCarrier = null;
+            foreach (CrewBase pawn in battle.AllCrews)
+            {
+                if (pawn == null || !pawn.Alive || pawn.TeamIndex == actor.TeamIndex) continue;
+                _footingEnemies.Add(pawn.transform.position);
+                if (pawn.Inventory?.Contains(WeaponId.Anchor) == true) anchorCarrier = pawn;
+            }
+            // 普通首局封闭台面也可能因四枚挤作一团而一手掉大半血；只提示确实存在的同层落圈。
+            if (anchorCarrier != null && battle.TryPreviewFieldWeapon(anchorCarrier, WeaponId.Anchor, center, out var zone)
+                && FieldWeaponRules.IntersectsAnchor(zone, center, actor.WorldHalfExtents))
+            {
+                int allies = 0;
+                foreach (CrewBase pawn in battle.AllCrews)
+                    if (pawn != null && pawn != actor && pawn.Alive && pawn.TeamIndex == actor.TeamIndex &&
+                        FieldWeaponRules.IntersectsAnchor(zone, pawn.PhysicsCenter, pawn.WorldHalfExtents) && ++allies >= 2)
+                        return BattleFootingAdvice.SharedImpact;
+            }
+            return BattleAiTacticalTerrain.At(world, center, actor.WorldHalfExtents, _footingEnemies).Value >=
+                BattleAiTacticalTerrain.NoticeableExposure ? BattleFootingAdvice.ExposedEdge : BattleFootingAdvice.None;
+        }
+
         /// <summary>操作模组是否激活（挂机保护口径：契约不变量 5）。</summary>
         public bool IsOperationActive => _state == InteractionState.OperationActive;
 

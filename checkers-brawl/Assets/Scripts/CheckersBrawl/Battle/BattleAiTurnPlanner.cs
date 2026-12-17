@@ -90,7 +90,7 @@ namespace CheckersBrawl.Battle
         const float MinProgress = 1.9f;
         const float MaxLandingError = .95f;
         const float MaxSupportHeightDifference = .27f;
-        const float DangerThreshold = .28f;
+        const float DangerThreshold = BattleAiTacticalTerrain.NoticeableExposure;
         const float ExpectedLossAtEdge = 27f;
         const float RescuingTeammateValue = 10f;
         const float MoveAdvantage = 1.25f;

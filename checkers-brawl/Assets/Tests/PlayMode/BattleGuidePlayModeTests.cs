@@ -52,6 +52,50 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator CloudWalkOpeningCanLeaveTheAnchorClusterAndStillUseAnItem()
+        {
+            yield return Open();
+            var actor = _battle.GetTeam(0).FirstAlive();
+            Assert.IsTrue(_input.SelectUnit(actor));
+            yield return Until(() => _guide.text.Contains("队友挤在同层") || _guide.text.Contains("别扎堆"),
+                "真实开局同层站位会被一个坠星舱覆盖，应当在出招前提醒");
+            Assert.AreEqual(BattleFootingAdvice.SharedImpact, BattleApi.FootingAdvice(forLanding: false));
+            FindButton("ThrowSelfButton").onClick.Invoke();
+
+            // 从正式出生点跨沟到主台，或退到另一侧上层。两个方向都读实际台面，不移棋、不注入速度。
+            Vector3 departure = actor.PhysicsCenter;
+            var world = _battle.PhysicsWorld;
+            Vector3 destination = default;
+            foreach (var xz in new[] { new Vector2(20, 15), new Vector2(18.8f, 15.9f),
+                new Vector2(20.2f, 15.2f), new Vector2(33.2f, 25.2f), new Vector2(33.4f, 24.4f) })
+            {
+                float floor = world.SampleSurfaceY(xz.x, xz.y, out bool water, out bool absent);
+                if (water || absent) continue;
+                _input.ReviewPointAimWorldTarget = new Vector3(xz.x, floor, xz.y);
+                yield return null;
+                yield return null;
+                if (_input.AimImpactHit.Normal.y < .55f ||
+                    _input.AimImpactHit.Kind != BallisticHitKind.Floor ||
+                    _input.AimPathObstructed || _input.AimTargetClamped ||
+                    BattleApi.FootingAdvice(forLanding: true) != BattleFootingAdvice.None)
+                    continue;
+                if (Vector3.Distance(_input.AimImpactHit.Point, departure) < 6f) continue;
+                destination = _input.AimImpactHit.SurfacePoint;
+                break;
+            }
+            Assert.AreNotEqual(Vector3.zero, destination, "开局既有真实可跳路线，不能只显示‘有危险’");
+            Assert.That(_guide.text, Does.Not.Contain("成团").And.Not.Contain("靠边"));
+            BattleApi.ConfirmOperation();
+            _input.ReviewPointAimWorldTarget = null;
+            yield return Until(() => _input.State == InteractionState.SelectedIdle && actor.IsGrounded,
+                "真实跳跃未按预告落定");
+            Assert.That(Vector3.Distance(actor.PhysicsCenter - Vector3.up * actor.WorldHalfExtents.y, destination),
+                Is.LessThan(.75f));
+            Assert.AreEqual(actor.CrewId, BattleApi.Selection.Unit.CrewId);
+            Assert.IsTrue(BattleApi.Selection.Unit.CanUseItem, "找好站位仍明确拥有出手机会");
+        }
+
+        [UnityTest]
         public IEnumerator FirstRedTurnTeachesPlanAndKeysThenTheSamePawnCanShootAfterJump()
         {
             yield return Open();

@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace CheckersBrawl.Battle
 {
+    /// <summary>看现成棋位与地形的提示，不是对手的计划，也不阻止确认。</summary>
+    public enum BattleFootingAdvice { None, ExposedEdge, SharedImpact }
+
     /// <summary>局部地形的战术暴露；只估算击退方向的后果，不宣称预测下一回合会怎样打。</summary>
     internal static class BattleAiTacticalTerrain
     {
@@ -10,6 +13,8 @@ namespace CheckersBrawl.Battle
         const float MidStep = 2.2f;
         const float OuterStep = 3.8f;
         const float ConsiderEnemyWithin = 29f;
+        // 分别给当前选择与预计落脚点使用；与 AI 在岸边开始认真考虑退位的阈值一致。
+        internal const float NoticeableExposure = .28f;
         static readonly Vector3 WallProbe = new Vector3(.15f, .18f, .15f);
 
         internal readonly struct Exposure
