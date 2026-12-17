@@ -158,21 +158,24 @@ namespace CheckersBrawl.UI
                     if (door.IsWorkshop) _workshop = door;
                     else if (gates < 2) _doors[gates++] = door;
                 }
-                var next = Button("StationSwitch", Tiny ? $"换{Pawn.Id}号" : $"换棋 {Pawn.Id}号", () =>
+                float switchWidth = Tiny ? 51 : 116;
+                float recallX = switchWidth + 5;
+                float recallWidth = Tiny ? 36 : 44;
+                var next = Button("StationSwitch", Tiny ? $"当前{Pawn.Id}·换" : $"当前{Pawn.Id}号 · 换棋", () =>
                 {
                     if (!_station.Select((_station.Selected + 1) % _run.PieceCount)) return;
                     _replace = null;
                     Refresh();
                 });
                 next.interactable = !_flying && _run.PieceCount > 1;
-                UiKit.PlaceTopLeft((RectTransform)next.transform, 3, 2, new Vector2(Tiny ? 51 : 76, 24));
+                UiKit.PlaceTopLeft((RectTransform)next.transform, 3, 2, new Vector2(switchWidth, 24));
                 var home = Button("StationRecall", "回位", () =>
                 {
                     _station.Recall();
                     Refresh();
                 });
                 home.interactable = !_flying;
-                UiKit.PlaceTopLeft((RectTransform)home.transform, Tiny ? 56 : 81, 2, new Vector2(Tiny ? 36 : 44, 24));
+                UiKit.PlaceTopLeft((RectTransform)home.transform, recallX, 2, new Vector2(recallWidth, 24));
                 var exit = Button("StationBack", "回选关", Leave);
                 UiKit.PlaceTopLeft((RectTransform)exit.transform, _size.x - 61, 2, new Vector2(58, 24));
                 int ammo = 0;
@@ -183,10 +186,12 @@ namespace CheckersBrawl.UI
                 foreach (var item in Pawn.Attachments)
                 {
                     string more = " " + Short(item);
-                    if ((inventory.Length + more.Length) * UiSkin.Font.Hint < _size.x - 195) inventory += more;
+                    if ((inventory.Length + more.Length) * UiSkin.Font.Hint < _size.x - recallX - recallWidth - 65)
+                        inventory += more;
                 }
-                if (_size.x > 242)
-                    CompactBar("StationKit", inventory, 128, 4, _size.x - 192, 20);
+                float kitX = recallX + recallWidth + 3f;
+                if (_size.x - kitX >= 119f)
+                    CompactBar("StationKit", inventory, kitX, 4, _size.x - kitX - 64f, 20);
 
                 _pawn = TextBar("StationPawn", Pawn.Id + "号", 0, 0, 26, 16);
                 string hint;
@@ -194,7 +199,8 @@ namespace CheckersBrawl.UI
                 else if (_run.WorkshopPending) hint = Workshop();
                 else hint = Explore(gates);
                 Arrange(_size.y - 14);
-                CompactBar("StationHint", hint, 3, _size.y - 46, _size.x - 6, 17);
+                if (!(Tiny && Exploring && _actions.Count > 0))
+                    CompactBar("StationHint", hint, 3, _size.y - (Tiny && Exploring ? 20 : 46), _size.x - 6, 17);
                 Project();
             }
 
@@ -206,7 +212,7 @@ namespace CheckersBrawl.UI
                         RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.DoubleRollBranch), "已铸双骰组"));
                     Action("StationForgeLoaded", "新组·灌铅", () => Apply(
                         RoguelikeRunApi.TryForgeDice(RoguelikeCatalog.LoadedDiceBranch), "已铸灌铅组"));
-                    return "新骰组·双骰连掷或灌铅保底";
+                    return Compact ? "限领一组·点选进化" : "限领一组 · 点选双骰连掷或灌铅保底";
                 }
                 if (RoguelikeRunApi.HasDiceUpgradeLoot)
                     return Upgrades(false);
@@ -221,10 +227,19 @@ namespace CheckersBrawl.UI
                     Action("StationCancel", "取消", () => { _replace = null; Refresh(); });
                     return $"给{Pawn.Id}号装{Short(replace)}   换下哪件？";
                 }
+                int health = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell).MaxHealthBonus;
+                var effects = new List<string>(4);
+                bool replaceItem = Pawn.Attachments.Count >= RoguelikeRules.MaxAttachmentsPerPiece;
                 foreach (var item in RoguelikeRunApi.LootPool)
                 {
                     if (!RoguelikeRunApi.Unlocks.IsUnlocked(item)) continue;
                     if (item == AttachmentId.SpringBoots && Pawn.HasAttachment(item)) continue;
+                    effects.Add(item switch
+                    {
+                        AttachmentId.FirstAidKit => Compact ? "急救免扣一次" : "急救：第一次复活免扣",
+                        AttachmentId.ArmorShell => Compact ? $"甲血+{health}·击退半" : $"装甲：最大生命+{health}，击退减半",
+                        _ => Compact ? "靴二跳" : "跳靴：每回合可跳两次"
+                    });
                     Action("StationLoot" + item, Short(item), () =>
                     {
                         if (Pawn.Attachments.Count < RoguelikeRules.MaxAttachmentsPerPiece) Equip(item, null);
@@ -232,8 +247,24 @@ namespace CheckersBrawl.UI
                     });
                 }
                 if (RoguelikeRunApi.CanClaimDiceSet)
+                {
+                    effects.Add(Compact ? "七骰共享" : "七骰：全队共享");
                     Action("StationLootDice", "七骰", () => Apply(RoguelikeRunApi.TryClaimDiceSet(), "全队共享七骰"));
-                return Tiny ? $"给{Pawn.Id}号领奖·甲防推 靴二跳" : $"给{Pawn.Id}号领奖   急救免扣  甲防推  靴二跳";
+                }
+                string take = replaceItem ? "满格需换下" : "点即领取";
+                string recipient = $"限领一件 · 挂件给{Pawn.Id}号 · {take}";
+                // 奖励未提交前就看得到具体效果；窄画幅拆两行，不缩字号或裁字。
+                int perRow = Compact ? 2 : 3;
+                bool twoRows = effects.Count > perRow;
+                CompactBar("StationLootTerms", recipient, 3, _size.y - (twoRows ? 82 : 64), _size.x - 6, 17,
+                    Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint);
+                if (twoRows)
+                {
+                    CompactBar("StationLootEffects", string.Join("  ", effects.GetRange(0, perRow)),
+                        3, _size.y - 64, _size.x - 6, 17);
+                    effects.RemoveRange(0, perRow);
+                }
+                return string.Join("  ", effects);
             }
 
             static string Short(AttachmentId id) => id == AttachmentId.SpringBoots ? "跳靴"
@@ -277,7 +308,7 @@ namespace CheckersBrawl.UI
                         : RoguelikeRunApi.TryClaimDiceUpgrade(id, RoguelikeCatalog.LoadedDiceBranch), "已灌铅保底"));
                 if (Tiny) return $"组{bag.DiceSetNumber} " + (workshop ? supply : $"余{bag.AmmoRemaining}·连掷或保底");
                 return $"骰组{bag.DiceSetNumber}  余{bag.AmmoRemaining}   " + (workshop
-                    ? "补给·" + supply : "双骰连掷或灌铅保底");
+                    ? "补给·" + supply : "限选一项·双骰连掷或灌铅保底");
             }
 
             void Apply(bool accepted, string result)
@@ -298,29 +329,46 @@ namespace CheckersBrawl.UI
                 {
                     int index = _standing;
                     var door = _doors[index];
-                    Action("StationConfirm", "前往" + MapName(door.MapNumber), () =>
+                    Action("StationConfirm", "去整备", () =>
                     {
                         if (_station.StandingAt == index && Exploring && RoguelikeRunApi.TryChooseDoor(door)) Leave();
                     });
-                    var objective = RunObjective.For(door.NodeType, door.TargetChapter);
-                    string goal = objective.EnemyCrowns > 0 ? $"夺{objective.EnemyCrowns}冠" : "清场";
-                    if (objective.GuardFirst) goal = objective.EnemyCrowns > 0 ? "护首" + goal : "护首清场";
-                    bool final = door.TargetChapter == RoguelikeRules.ChapterCount &&
-                        door.TargetLevel == RoguelikeRules.BossLevelWithinChapter;
-                    string reward = goal + "·" + (final ? "最终战" :
-                        door.RewardType != RewardType.BuildTreeUpgrade ? "胜取战利品" :
-                        !_run.HasDiceUpgradeTarget ? "胜领新进化骰组" :
-                        Tiny ? "升旧组或铸新组" : "胜后升旧骰组，无可升则铸新组");
-                    return door.Following.Left > 0 && !Compact
-                        ? reward + $"   后继 {MapName(door.Following.Left)} / {MapName(door.Following.Right)}" : reward;
+                    return MapName(door.MapNumber) + " · 先整备，尚未开战";
                 }
                 if (_flying) return "落稳再决定";
                 if (_station.Rescued) return "已接回原位   不耗复活";
-                return Tiny ? _result + "·点景窗试跳" : _result + "   点地试跳，点景窗跳往门前";
+                return Tiny ? "点门跳，落稳才确认" : _result + "   点地试跳 · 点景窗跳往门前 · 落稳才确认";
+            }
+
+            string GateGoal(RouteDoor door)
+            {
+                var objective = RunObjective.For(door.NodeType, door.TargetChapter);
+                string goal = objective.EnemyCrowns > 0 ? $"夺{objective.EnemyCrowns}冠" : "清场";
+                if (!objective.GuardFirst) return Compact ? goal : "目标·" + goal;
+                int guard = _run.Pieces[0].Id;
+                return (Compact ? $"护{guard}号" : $"护排首{guard}号") + "·" + goal;
+            }
+
+            string GateReward(RouteDoor door)
+            {
+                if (door.TargetChapter == RoguelikeRules.ChapterCount &&
+                    door.TargetLevel == RoguelikeRules.LevelsPerChapter) return "胜则通关";
+                if (door.RewardType != RewardType.BuildTreeUpgrade)
+                    return RoguelikeRunApi.Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice)
+                        ? Compact ? "胜选挂件或骰" : "胜选挂件或共享七骰"
+                        : "胜选挂件";
+                if (!_run.HasDiceUpgradeTarget) return Compact ? "胜获新进化组" : "胜获新进化骰组";
+                return Compact ? "胜升骰或铸新" : "胜升骰组·无可升则铸新";
             }
 
             static string MapName(int map) => LevelAssetLibrary.TryGetLevel(map, out var asset)
                 ? asset.displayName : "地图" + map;
+
+            static string ShortDestination(int map) => map switch
+            {
+                1 => "云端", 5 => "天炉", 6 => "极夜", 7 => "交换",
+                8 => "飞练", 9 => "飞轮", 11 => "鸣沙", _ => MapName(map),
+            };
 
             void CreateGate(int index, RouteDoor door)
             {
@@ -343,34 +391,46 @@ namespace CheckersBrawl.UI
                     if (Exploring && _station.JumpToDoor(index)) Refresh();
                 });
                 gate.interactable = !_flying;
-                float width = Tiny ? Mathf.Min(74, Mathf.Floor((_size.x - 32) / 2)) : Compact ? 85 : 106;
-                float height = Tiny ? 39 : Compact ? 44 : 65;
+                bool follows = door.Following.Left > 0;
+                float width = Tiny ? Mathf.Min(74, Mathf.Floor((_size.x - 32) / 2)) : Compact ? 107 : 137;
+                float artHeight = Tiny ? 10 : Compact ? 21 : 43;
+                float rowHeight = Tiny ? 12 : Compact ? 14 : 16;
+                float nameY = artHeight + 4;
+                float height = nameY + (follows ? 4 : 3) * rowHeight + 2;
                 var rect = (RectTransform)gate.transform;
                 rect.sizeDelta = new Vector2(width, height);
                 _gates[index] = rect;
                 var imageRoot = RuntimeUiBuilder.CreateRect("Destination", rect);
-                UiKit.PlaceTopLeft(imageRoot, 3, 3, new Vector2(width - 6, height - 20));
+                UiKit.PlaceTopLeft(imageRoot, 3, 3, new Vector2(width - 6, artHeight));
                 var image = imageRoot.gameObject.AddComponent<RawImage>();
                 image.raycastTarget = false;
                 image.texture = LevelSelectController.DestinationArt(door.MapNumber);
                 if (image.texture != null)
                 {
-                    float aspect = (width - 6) / (height - 20);
+                    float aspect = (width - 6) / artHeight;
                     float ratio = (float)image.texture.width / image.texture.height / aspect;
                     image.uvRect = ratio > 1 ? new Rect((1 - 1 / ratio) / 2, 0, 1 / ratio, 1)
                         : new Rect(0, (1 - ratio) / 2, 1, ratio);
                 }
                 string type = door.NodeType == NodeType.Elite ? "精英" : door.NodeType == NodeType.Boss ? "首领" : "普通";
-                if (Tiny)
+                string caption = type + (Tiny ? "" : " ") + MapName(door.MapNumber);
+                void Sign(string name, string value, int row, int font, Color color)
                 {
-                    var badge = TextBar("GateType", type, 0, 0, 24, 14);
-                    badge.SetParent(rect, false);
-                    UiKit.PlaceTopLeft(badge, 1, 1, new Vector2(24, 14));
+                    var label = UiKit.CreateText(name, rect, value, font, TextAlignmentOptions.Center, color, null,
+                        wrap: false);
+                    UiKit.PlaceTopLeft(label.rectTransform, 2, nameY + row * rowHeight,
+                        new Vector2(width - 4, rowHeight));
                 }
-                string caption = (Tiny ? "" : type + " ") + MapName(door.MapNumber);
-                var label = UiKit.CreateText("GateName", rect, caption, UiSkin.Font.Hint,
-                    TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
-                UiKit.PlaceTopLeft(label.rectTransform, 1, height - 18, new Vector2(width - 2, 16));
+                int face = Tiny ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
+                Sign("GateName", caption, 0, face, PixelSkin.PaperWhite);
+                Sign("GateGoal", GateGoal(door), 1, face, PixelSkin.PaperWhite);
+                Sign("GateReward", GateReward(door), 2, face, new Color32(255, 219, 148, 255));
+                if (follows)
+                {
+                    string left = Compact ? ShortDestination(door.Following.Left) : MapName(door.Following.Left);
+                    string right = Compact ? ShortDestination(door.Following.Right) : MapName(door.Following.Right);
+                    Sign("GateFollowing", $"后继·{left}/{right}", 3, UiSkin.Font.Tiny, new Color32(188, 218, 232, 255));
+                }
             }
 
             Vector2 ProjectPoint(Vector3 world)
@@ -401,7 +461,7 @@ namespace CheckersBrawl.UI
                     float left = i == 0 ? Mathf.Clamp(point.x - size.x - gap, 4, half - size.x - 4)
                         : Mathf.Clamp(point.x + gap, half + 4, _size.x - size.x - 4);
                     float top = Mathf.Clamp(point.y - size.y - (Compact ? 16 : 32), 28,
-                        Mathf.Max(28, _size.y - size.y - 48));
+                        Mathf.Max(28, _size.y - size.y - (Tiny ? 30 : 48)));
                     UiKit.PlaceTopLeft(rect, left, top, size);
                     bool visible = _view.WorldToViewportPoint(_station.Door(i)).z > 0f &&
                         point.x > 0 && point.x < _size.x && point.y > 0 && point.y < _size.y;
@@ -429,18 +489,21 @@ namespace CheckersBrawl.UI
                 }
             }
 
-            void CompactBar(string name, string label, float x, float y, float w, float h)
+            void CompactBar(string name, string label, float x, float y, float w, float h,
+                int font = UiSkin.Font.Hint)
             {
-                float width = Mathf.Min(w, label.Length * UiSkin.Font.Hint + 14);
+                if (string.IsNullOrEmpty(label)) return;
+                float width = Mathf.Min(w, label.Length * font + 14);
                 float left = Mathf.Clamp(Mathf.Floor((_size.x - width) / 2), x, x + w - width);
-                TextBar(name, label, left, y, width, h);
+                TextBar(name, label, left, y, width, h, font);
             }
 
-            RectTransform TextBar(string name, string label, float x, float y, float w, float h)
+            RectTransform TextBar(string name, string label, float x, float y, float w, float h,
+                int font = UiSkin.Font.Hint)
             {
                 var panel = UiKit.CreatePanel(name, _page, Vector2.up, Vector2.up, new Vector2(x, -y), new Vector2(w, h));
                 panel.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                var caption = UiKit.CreateText("Caption", panel, label, UiSkin.Font.Hint,
+                var caption = UiKit.CreateText("Caption", panel, label, font,
                     TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
                 UiKit.Stretch(caption.rectTransform);
                 return panel;

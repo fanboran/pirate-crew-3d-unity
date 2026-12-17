@@ -5,6 +5,8 @@ using System.Linq;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
+using CheckersBrawl.Data.Levels;
+using TMPro;
 using CheckersBrawl.Roguelike;
 using CheckersBrawl.Rendering.Pixelart;
 using CheckersBrawl.UI;
@@ -34,9 +36,18 @@ namespace CheckersBrawl.Tests
             Assert.IsNull(FindRow("StationConfirm"));
             foreach (int id in roster)
                 Assert.NotNull(FindRow("StationPiece" + id), "战后名册缺少棋子" + id);
+            string terms = StationChoiceText("StationLootTerms", "Caption");
+            StringAssert.Contains("限领一件", terms);
+            StringAssert.Contains($"挂件给{roster[0]}号", terms);
+            StringAssert.Contains("点即领取", terms);
+            string armor = StationChoiceText("StationHint", "Caption") +
+                (FindRow("StationLootEffects") != null ? StationChoiceText("StationLootEffects", "Caption") : "");
+            StringAssert.Contains("+" + RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell).MaxHealthBonus, armor);
+            StringAssert.Contains("击退", armor);
+            StringAssert.Contains("半", armor);
             yield return DemoCapture.Observe("station-02-rewards");
-            yield return CheckTinyStation("领奖");
-            yield return ClickStation("StationLootArmorShell");
+            if (ProbeStation) yield return CheckTinyStation("领奖", "StationLootArmorShell");
+            else yield return ClickStation("StationLootArmorShell");
             Assert.IsFalse(run.HasPendingLoot);
             Assert.IsTrue(run.Pieces[0].HasAttachment(AttachmentId.ArmorShell));
             Assert.IsNull(FindRow("StationConfirm"));
@@ -69,6 +80,7 @@ namespace CheckersBrawl.Tests
                 yield return ClickStation("StationSwitch");
                 Assert.AreEqual(1, station.Selected);
             }
+            VerifyStationSignposts(run, doors, roster);
             Debug.Log($"[Waystation] 真胜入站，名册={string.Join(",", roster)} 复活={quota}，首棋领甲，工坊七骰，"
                 + $"门={images[0].name}@{station.Door(0)} / {images[1].name}@{station.Door(1)}");
             yield return DemoCapture.Observe("station-05-two-gates");
@@ -90,8 +102,11 @@ namespace CheckersBrawl.Tests
             CollectionAssert.AreEqual(roster, run.Pieces.Select(p => p.Id));
             Assert.AreEqual(quota, run.ReviveQuota);
             Assert.IsTrue(run.HasPendingRoute);
-            yield return CheckTinyStation("确认");
-            yield return ClickStation("StationConfirm");
+            Assert.AreEqual("去整备", FindRow("StationConfirm").GetComponent<Button>().GetComponentInChildren<TextMeshProUGUI>().text);
+            if (FindRow("StationHint") != null)
+                StringAssert.Contains("尚未开战", StationChoiceText("StationHint", "Caption"));
+            if (ProbeStation) yield return CheckTinyStation("确认", "StationConfirm");
+            else yield return ClickStation("StationConfirm");
             yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
             yield return SceneFlowTests.WaitForTransitionEnd();
             Assert.AreEqual(doors[choice].MapNumber, run.CurrentMapNumber);
@@ -100,6 +115,48 @@ namespace CheckersBrawl.Tests
             yield return Wait(() => FindRow("EnterRunBattle") != null, "驿站确认没有回到原整备");
             yield return DemoCapture.Observe("station-08-ready");
             Debug.Log($"[Waystation] 已确认第{choice + 1}门，整备地图={run.CurrentMapNumber}，复活={run.ReviveQuota}");
+        }
+
+        static string StationChoiceText(string name, string label)
+        {
+            var group = FindRow(name);
+            Assert.NotNull(group, name);
+            var child = group.transform.Find(label);
+            Assert.NotNull(child, name + "/" + label);
+            return child.GetComponent<TextMeshProUGUI>().text;
+        }
+
+        static void VerifyStationSignposts(RoguelikeRunState run, RouteDoor[] doors, int[] roster)
+        {
+            StringAssert.Contains("清场", StationChoiceText("StationGate0", "GateGoal"));
+            StringAssert.Contains("挂件", StationChoiceText("StationGate0", "GateReward"));
+            string guardGoal = StationChoiceText("StationGate1", "GateGoal");
+            StringAssert.Contains(roster[0] + "号", guardGoal, "护的是待出战的排首，不是当前试跳棋");
+            if (roster.Length > 1) StringAssert.DoesNotContain(roster[1] + "号", guardGoal);
+            StringAssert.Contains("清场", guardGoal);
+            StringAssert.Contains("升骰", StationChoiceText("StationGate1", "GateReward"));
+            foreach (var label in new[] { ("GateName", doors[0].MapNumber, 0), ("GateName", doors[1].MapNumber, 1) })
+            {
+                Assert.IsTrue(LevelAssetLibrary.TryGetLevel(label.Item2, out var level));
+                StringAssert.Contains(level.displayName, StationChoiceText("StationGate" + label.Item3, label.Item1));
+            }
+            var root = FindRow("Waystation").GetComponent<RectTransform>();
+            if (root.rect.width >= 340 && root.rect.height >= 190)
+                for (int i = 0; i < doors.Length; i++)
+                {
+                    if (doors[i].Following.Left <= 0) continue;
+                    string following = StationChoiceText("StationGate" + i, "GateFollowing");
+                    foreach (int destination in new[] { doors[i].Following.Left, doors[i].Following.Right })
+                    {
+                        Assert.IsTrue(LevelAssetLibrary.TryGetLevel(destination, out var level));
+                        StringAssert.Contains(level.displayName, following);
+                    }
+                }
+            if (doors.All(d => d.Following.Left > 0))
+                Assert.AreNotEqual(StationChoiceText("StationGate0", "GateFollowing"),
+                    StationChoiceText("StationGate1", "GateFollowing"), "窄屏也应保留可区分的后继签");
+            Assert.IsTrue(run.HasPendingRoute && run.CurrentLevel == 1 && FindRow("StationConfirm") == null,
+                "两门同时可比较，但看牌、换棋都不预选门");
         }
 
         static IEnumerator ApproachGate(BattleWaystation station, int gate)
@@ -141,7 +198,7 @@ namespace CheckersBrawl.Tests
         static bool ProbeStation => Environment.GetEnvironmentVariable("PC3D_STATION_LAYOUT") == "1";
 
         // 附加边界验收与全程分开标记：只收放 HUD 逻辑视口，不写设置，不注入对局或改物理。
-        static IEnumerator CheckTinyStation(string state)
+        static IEnumerator CheckTinyStation(string state, string click = null)
         {
             if (!ProbeStation) yield break;
             var root = (RectTransform)FindRow("Waystation").transform;
@@ -182,14 +239,19 @@ namespace CheckersBrawl.Tests
                     Assert.IsTrue(needed.x <= rect.width + 1 && needed.y <= rect.height + 1,
                         $"160×120 {state} 字形超格 {text.text} {needed} / {rect.size}");
                 }
-                Debug.Log($"[WaystationCheck] 160×120 {state} {seen.Count} 控件不重叠，字形可容纳");
+                if (click != null) yield return ClickStation(click);
+                Debug.Log($"[WaystationCheck] 160×120 {state} {seen.Count} 控件不重叠，字形可容纳"
+                    + (click != null ? "，真实点击 " + click : ""));
             }
             finally
             {
-                root.anchorMin = a;
-                root.anchorMax = b;
-                root.sizeDelta = size;
-                root.anchoredPosition = pos;
+                if (root != null)
+                {
+                    root.anchorMin = a;
+                    root.anchorMax = b;
+                    root.sizeDelta = size;
+                    root.anchoredPosition = pos;
+                }
             }
             yield return null;
             yield return null;
