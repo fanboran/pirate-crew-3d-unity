@@ -260,6 +260,7 @@ namespace CheckersBrawl.UI
 
         void OnDisable()
         {
+            HideSeatHovers();
             // 离场兜底：暂停中直接回主菜单/选关，绝不能把 timeScale=0 带出战斗场景。
             BattleApi.ForceResume();
             BattleUiBridge.ConfirmDialogOpen = false;
@@ -660,6 +661,7 @@ namespace CheckersBrawl.UI
 
         void OnTurnStarted(TurnStartedPayload payload)
         {
+            HideSeatHovers();
             // 行动角色/镜头目标由相机层消费，HUD 只刷新回合徽章与队伍条。
             DockPreviousExits();
             _round = Mathf.Max(1, payload.TotalTurnsTaken);
@@ -673,6 +675,7 @@ namespace CheckersBrawl.UI
 
         void OnTurnEnded(int teamNumber)
         {
+            HideSeatHovers();
             // 队伍编号不进 HUD，只用“回合结束”这个时机收起操作面。
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();

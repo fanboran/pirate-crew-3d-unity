@@ -328,6 +328,10 @@ namespace CheckersBrawl.Battle
             return crew.transform;
         }
 
+        // 实际战斗端修正，而不是整备页面的候选/预订。
+        public bool HasExtraJump => BattleApi.Exists(Source) && Source.HasExtraJump;
+        public bool ReducesKnockback => BattleApi.Exists(Source) && Source.ReducesKnockback;
+
         /// <summary>该武器是否在库存里。</summary>
         public bool OwnsWeapon(int weaponId)
         {

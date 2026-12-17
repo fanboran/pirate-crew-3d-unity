@@ -7,6 +7,8 @@ using CheckersBrawl.Battle.Levels;
 using CheckersBrawl.Core;
 using CheckersBrawl.Data;
 using CheckersBrawl.Rendering.Pixelart;
+using CheckersBrawl.Roguelike;
+using TMPro;
 using CheckersBrawl.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -213,6 +215,153 @@ namespace CheckersBrawl.Tests
             float until = Time.realtimeSinceStartup + 8f;
             while (!ready() && Time.realtimeSinceStartup < until) yield return null;
             Assert.IsTrue(ready(), message);
+        }
+
+        [UnityTest]
+        public IEnumerator TeamSeatHoverShowsActualNextBattleArmorAndStableNumberWithoutChangingClicks()
+        {
+            HeadlessFrustumNoise.Suppress();
+            Assert.IsFalse(RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.BattleRequested,
+                "只在隔离 PlayMode 内布置，不接触进行中的玩家冒险");
+            var savedAim = AimSettings.Mode;
+            AimSettings.SetCached(AimMode.Point);
+            try
+            {
+                var run = RoguelikeRunApi.StartNewRun(321, PendingLevel.RunMaps());
+                int piece = run.Pieces[0].Id;
+                Assert.IsTrue(run.TryAttachItem(piece, AttachmentId.SpringBoots));
+                Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 1));
+                Assert.AreEqual(piece, run.Pieces[1].Id);
+                if (RoguelikeRunApi.TradeBag == null)
+                    Assert.IsTrue(run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _));
+                var bag = RoguelikeRunApi.TradeBag;
+                Assert.NotNull(bag);
+                int dice = bag.AmmoRemaining;
+                Assert.IsTrue(RoguelikeRunApi.TryPrepare(bag, piece, AttachmentId.ArmorShell));
+                Assert.AreEqual(dice, bag.AmmoRemaining, "只预约时不消耗");
+                int level = run.CurrentMapNumber;
+                Assert.IsTrue(RoguelikeRunApi.RequestBattle(level));
+                Assert.IsTrue(PendingLevel.SetPending(level));
+                yield return SceneManager.LoadSceneAsync(SceneNames.Battle);
+                var battle = Object.FindObjectOfType<BattleController>();
+                var hud = Object.FindObjectOfType<BattleHud>();
+                var input = Object.FindObjectOfType<BattleInteractionController>();
+                Assert.IsTrue(battle.IsPlayerRunBattle, "经过正式开局绑定而不是用反射临时改战场血量");
+                yield return WaitFor(() => BattleApi.CurrentTeam.IsBound && !battle.IsAnythingActive(),
+                    "装备后的战斗必须站稳");
+                Canvas.ForceUpdateCanvases();
+                var red = BattleApi.Team(0);
+                var equipped = red.UnitAt(1);
+                var other = red.UnitAt(0);
+                Assert.AreEqual(piece, BattleApi.RunPieceId(equipped));
+                Assert.IsTrue(equipped.ReducesKnockback && equipped.HasExtraJump);
+                Assert.IsTrue(run.Preparation.Paid && !run.Pieces[1].HasAttachment(AttachmentId.ArmorShell));
+                Assert.AreEqual(dice - 2, bag.AmmoRemaining, "正式进战兑现临战装甲");
+                Assert.AreEqual(other.MaxHealth + RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell).MaxHealthBonus,
+                    equipped.MaxHealth);
+                var ownSlot = Segment(hud, 0, 1);
+                var plainSlot = Segment(hud, 0, 0);
+                var rivalSlot = Segment(hud, 1, 0);
+                var pointer = HoverButton(ownSlot);
+                yield return WaitFor(() => SeatTip() != null, "悬停装备棋后未出现短签");
+                AssertSeatTip("红方 #" + piece, equipped, "击退减半", "双跳", "点击选中");
+                Assert.IsNull(input.SelectedCharacter, "悬停不选棋");
+                yield return DemoCapture.Observe("seat-hover-next-battle-armor");
+                ExecuteEvents.Execute(ownSlot.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                Assert.IsNull(SeatTip(), "离开后当场收起");
+
+                pointer = HoverButton(plainSlot);
+                yield return WaitFor(() => SeatTip() != null, "同场普通棋的生命作可视对照");
+                AssertSeatTip("红方 #" + BattleApi.RunPieceId(other), other, "点击选中");
+                Assert.That(SeatBody(), Does.Not.Contain("击退减半").And.Not.Contain("双跳"));
+                yield return DemoCapture.Observe("seat-hover-next-battle-plain");
+                ExecuteEvents.Execute(plainSlot.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+
+                pointer = HoverButton(rivalSlot);
+                yield return WaitFor(() => SeatTip() != null, "敌方顶栏应能查看");
+                AssertSeatTip("蓝方 #1", BattleApi.Team(1).UnitAt(0), "点击观察");
+                Assert.That(SeatBody(), Does.Not.Contain("击退减半").And.Not.Contain("双跳")
+                    .And.Not.Contain("坠星舱").And.Not.Contain("投递鸥"));
+                var tip = SeatTip();
+                Assert.IsFalse(tip.GetComponent<CanvasGroup>().blocksRaycasts);
+                Assert.IsTrue(tip.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget));
+                ExecuteEvents.Execute(rivalSlot.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                Assert.IsNull(SeatTip(), "按下立即收起，正常点击仍接敌方观察");
+                ClickButton(rivalSlot);
+                Assert.IsNull(input.SelectedCharacter);
+
+                ClickButton(ownSlot);
+                var actor = battle.GetTeam(0).Characters[1];
+                Assert.AreSame(actor, input.SelectedCharacter);
+                // 起跳消耗行动但仍可用道具：其他己方席的短签须明确为何不能换人。
+                Assert.IsTrue(input.SelectThrowSelf());
+                HoverButton(plainSlot);
+                yield return new WaitForSecondsRealtime(.34f);
+                Assert.IsNull(SeatTip(), "瞄准中悬浮签不盖准圈");
+                input.ReviewPointAimWorldTarget = actor.PhysicsCenter - Vector3.up * actor.WorldHalfExtents.y;
+                yield return WaitFor(() => input.AimImpactHit.Kind == BallisticHitKind.Floor,
+                    "只用真实落地跳建立锁棋");
+                BattleApi.ConfirmOperation();
+                input.ReviewPointAimWorldTarget = null;
+                yield return WaitFor(() => BattleApi.Selection.IsSelectedIdle && !equipped.CanChangeSelection,
+                    "正常起跳后仍由同一枚行动棋接手");
+                HoverButton(plainSlot);
+                yield return WaitFor(() => SeatTip() != null, "已锁棋时仍给观察解释");
+                Assert.That(SeatBody(), Does.Contain("本手锁棋").And.Contain("仅观察"));
+                ClickButton(plainSlot);
+                Assert.AreSame(actor, input.SelectedCharacter);
+
+                HoverButton(ownSlot);
+                yield return WaitFor(() => SeatTip() != null, "已选棋仍可读取护甲信息");
+                BattleApi.Pause();
+                yield return null;
+                Assert.IsNull(SeatTip(), "暂停遮罩出现时必须收起");
+                BattleApi.Resume();
+                HoverButton(ownSlot);
+                yield return WaitFor(() => SeatTip() != null, "恢复后可重新悬停");
+                var turn = battle.CurrentTeam;
+                BattleApi.EndGo();
+                yield return WaitFor(() => battle.CurrentTeam != turn, "等实际换手事件");
+                Assert.IsNull(SeatTip(), "换手立即收起");
+            }
+            finally
+            {
+                var input = Object.FindObjectOfType<BattleInteractionController>();
+                if (input != null) input.ReviewPointAimWorldTarget = null;
+                BattleApi.ForceResume();
+                PendingLevel.ClearPending();
+                RoguelikeRunApi.Reset();
+                AimSettings.SetCached(savedAim);
+            }
+        }
+
+        static PointerEventData HoverButton(Button button)
+        {
+            var pointer = PointerFor(button);
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.IsNotEmpty(hits);
+            var target = ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hits[0].gameObject);
+            Assert.AreSame(button.gameObject, target, "真实槽位应吃到该鼠标射线");
+            pointer.pointerCurrentRaycast = hits[0];
+            Assert.IsTrue(ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerEnterHandler));
+            return pointer;
+        }
+
+        static GameObject SeatTip() => GameObject.Find("BattleTeamSeatTooltip");
+
+        static string SeatBody() => SeatTip().transform.Find("Use").GetComponent<TMP_Text>().text;
+
+        static void AssertSeatTip(string who, BattleUnitView unit, params string[] notes)
+        {
+            var tip = SeatTip();
+            var title = tip.transform.Find("Name").GetComponent<TMP_Text>();
+            var body = tip.transform.Find("Use").GetComponent<TMP_Text>();
+            Assert.That(title.text, Does.Contain(who).And.Contain($"{unit.Health}/{unit.MaxHealth}"));
+            foreach (string note in notes) Assert.That(body.text, Does.Contain(note));
+            title.ForceMeshUpdate();
+            body.ForceMeshUpdate();
+            Assert.IsFalse(title.isTextOverflowing || body.isTextOverflowing);
         }
 
         // 第三章极夜的同一初始蓝席，单独核取景，不注入残局或把误点当成玩家没有炮线。

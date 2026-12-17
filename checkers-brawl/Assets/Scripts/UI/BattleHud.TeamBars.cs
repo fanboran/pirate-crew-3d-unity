@@ -139,6 +139,7 @@ namespace CheckersBrawl.UI
                         int capturedSlot = slot;
                         segment.button.onClick.RemoveAllListeners();
                         segment.button.onClick.AddListener(() => OnSegmentClicked(teamIndex, capturedSlot));
+                        BindSeatHover(segment.button, teamIndex, capturedSlot);
                     }
 
                     count++;
@@ -158,6 +159,73 @@ namespace CheckersBrawl.UI
         }
 
         static int SegmentKey(int teamIndex, int slot) => teamIndex * 100 + slot;
+
+        void BindSeatHover(Button button, int side, int slot)
+        {
+            var hover = button.GetComponent<BattleWeaponHover>() ?? button.gameObject.AddComponent<BattleWeaponHover>();
+            hover.Hide();
+            int key = SegmentKey(side, slot);
+            BattleUnitView Unit() => _unitBySegment.TryGetValue(key, out var unit) ? unit : default;
+            hover.BindTopSeat(button, () => SeatTitle(Unit(), slot), () => SeatCopy(Unit(), slot, false),
+                () => SeatCopy(Unit(), slot, true), () => CanReadSeat(Unit()), _canvasRect, _fieldViewport);
+        }
+
+        static bool CanReadSeat(BattleUnitView unit)
+        {
+            var team = BattleApi.CurrentTeam;
+            var selection = BattleApi.Selection;
+            // 保持瞄准视图清爽，尤其不盖窄画布上的准星。点击是否可用仍由原来的规则决定。
+            return unit.IsValid && team.IsBound && !team.AiControlled && !BattleApi.IsMatchDecided &&
+                !BattleApi.SupplyReceiptInProgress && !selection.IsOperationActive && !selection.IsExecuting;
+        }
+
+        static string SeatTitle(BattleUnitView unit, int slot)
+        {
+            int id = BattleApi.RunPieceId(unit);
+            string side = unit.TeamIndex == 0 ? "红方" : "蓝方";
+            return $"{side} #{(id > 0 ? id : slot + 1)}  {unit.Health}/{unit.MaxHealth}";
+        }
+
+        static string SeatCopy(BattleUnitView unit, int slot, bool compact)
+        {
+            if (!unit.Alive) return "已出局";
+            var team = BattleApi.CurrentTeam;
+            bool friendly = unit.TeamIndex == team.TeamIndex && !team.AiControlled;
+            bool crown = BattleApi.HasCrown(unit);
+            if (!friendly) return crown ? "戴冠 · 点击观察" : "点击观察，不选棋";
+
+            string work = crown ? compact ? "守冠" : "守冠，出局即败" : null;
+            void Append(string value) => work = work == null ? value : work + " · " + value;
+            if (unit.ReducesKnockback) Append(compact ? "击退减半" : "护甲：击退减半");
+            if (unit.HasExtraJump) Append("双跳");
+            if (work == null)
+                foreach (WeaponId item in BattleOpeningKit.ForSeat(slot, team.UnitCount))
+                {
+                    if (unit.RemainingUses(item) <= 0) continue;
+                    Append(UiTextRules.WeaponName(item));
+                    break;
+                }
+
+            var selected = BattleApi.Selection.Unit;
+            string act = team.IsTurnComplete ? "等场上落定"
+                : selected.Equals(unit) ? "已选中 · 点击居中"
+                : selected.IsValid && !selected.CanChangeSelection ? "本手锁棋 · 仅观察"
+                : "点击选中";
+            return work == null ? act : work + "\n" + act;
+        }
+
+        void HideSeatHovers()
+        {
+            Hide(teamBarRed);
+            Hide(teamBarBlue);
+
+            static void Hide(TeamBarView team)
+            {
+                if (team?.segments == null) return;
+                foreach (var segment in team.segments)
+                    if (segment?.button != null) segment.button.GetComponent<BattleWeaponHover>()?.Hide();
+            }
+        }
 
         /// <summary>己方可选席直接进入行动，敌方或行动后锁定的其他席仍只供查看。</summary>
         void OnSegmentClicked(int teamIndex, int slot)

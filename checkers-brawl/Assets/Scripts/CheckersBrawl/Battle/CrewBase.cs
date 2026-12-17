@@ -101,6 +101,9 @@ namespace CheckersBrawl.Battle
         const float KnockbackSettleHorizontalSpeed = 1.6f;
 
         /// <summary>是否处于接地状态（供表现层判断空中/地面）。</summary>
+        public bool HasExtraJump => _extraJump;
+        public bool ReducesKnockback => _reducesKnockback;
+
         public bool IsGrounded => _isGrounded;
 
         /// <summary>当前物理步的世界速度。战斗中的运动学刚体仅同步位置。</summary>
