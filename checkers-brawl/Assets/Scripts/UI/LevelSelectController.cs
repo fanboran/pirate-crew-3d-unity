@@ -717,11 +717,25 @@ namespace CheckersBrawl.UI
                 if (statusText != null) statusText.text = "战场不可用，无法确认出战。";
                 return;
             }
-            string action = fresh ? "开始闯关" : "继续闯关";
+            bool preparing = fresh || RoguelikeRunApi.CanChangeOpening;
+            string action = preparing ? "开始闯关" : "继续闯关";
             var goal = RunObjective.For(fresh ? NodeType.Normal : run.CurrentNode, fresh ? 1 : run.CurrentChapter);
             if (!fresh && goal.GuardFirst && chapterNameText != null)
                 chapterNameText.text = $"保护 {run.Pieces[0].Id} 号 · 换席改王冠和道具";
             string detail = fresh ? "三章十二战" : NodeName(run.CurrentNode);
+            bool kits = preparing && (RoguelikeRunApi.OpeningAvailable(RunOpening.Boots)
+                || RoguelikeRunApi.OpeningAvailable(RunOpening.Dice));
+            if (kits)
+            {
+                detail = fresh ? "标准" : run.Opening switch
+                {
+                    RunOpening.Boots => $"{run.BootsOwner}号双跳",
+                    RunOpening.Dice => "共享七骰",
+                    _ => "标准"
+                };
+                detail += $" · 复活{(fresh ? RoguelikeRules.InitialReviveQuota : run.ReviveQuota)}";
+                if (chapterNameText != null) chapterNameText.text = "下方可换出发方案，确认后开战";
+            }
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {
                 if (InputBlocked) return;
@@ -732,6 +746,30 @@ namespace CheckersBrawl.UI
                 if (!started && statusText != null)
                     statusText.text = "无法进入关卡，请重试。";
             }, "EnterRunBattle");
+            if (!kits) return;
+            var current = fresh ? RunOpening.Standard : run.Opening;
+            int first = fresh ? (_draft ??= RoguelikeRunState.CreateNewRun()).Pieces[0].Id : run.Pieces[0].Id;
+            if (current != RunOpening.Standard)
+                AddOpeningRow(ref index, RunOpening.Standard, "标准出发", fresh);
+            if (current != RunOpening.Boots)
+                AddOpeningRow(ref index, RunOpening.Boots, $"弹簧靴    {first}号双跳", fresh);
+            if (current != RunOpening.Dice)
+                AddOpeningRow(ref index, RunOpening.Dice, "赌徒骰组    共享七骰", fresh);
+        }
+
+        void AddOpeningRow(ref int index, RunOpening opening, string label, bool fresh)
+        {
+            if (!RoguelikeRunApi.OpeningAvailable(opening)) return;
+            AddRow(index++, $"改用{label}    复活{RoguelikeRules.OpeningQuota(opening)}", button =>
+            {
+                if (InputBlocked) return;
+                if (fresh)
+                {
+                    if (RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete) return;
+                    RoguelikeRunApi.StartNewRun(System.Environment.TickCount, PendingLevel.RunMaps());
+                }
+                Choose(button, RoguelikeRunApi.TryChangeOpening(opening));
+            }, "Opening" + opening);
         }
 
         static string GoalText(RunObjective goal)

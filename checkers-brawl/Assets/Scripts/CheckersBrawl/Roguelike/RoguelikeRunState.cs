@@ -76,6 +76,30 @@ namespace CheckersBrawl.Roguelike
         /// <summary>开局随机种子（路线门等规则确定性推导用）。</summary>
         public int Seed { get; }
 
+        public RunOpening Opening { get; private set; }
+        public int BootsOwner { get; private set; }
+        int _openingSet;
+        internal bool OpeningLocked { get; set; }
+
+        // 只撤回上一次出发方案发放的物件，不重新开局，不改变种子或阵容排列。
+        internal bool ChangeOpening(RunOpening next)
+        {
+            if (OpeningLocked || Opening == next || PieceCount == 0) return false;
+            int quota = RoguelikeRules.OpeningQuota(next);
+            if (quota < 0) return false;
+            int boots = next == RunOpening.Boots ? Pieces[0].Id : 0;
+            int set = 0;
+            if (next == RunOpening.Boots && !TryAttachItem(boots, AttachmentId.SpringBoots)) return false;
+            if (next == RunOpening.Dice && !TryAddWeapon(RoguelikeWeaponId.GamblerDice, out set)) return false;
+            if (Opening == RunOpening.Boots) TryRemoveAttachment(BootsOwner, AttachmentId.SpringBoots);
+            if (Opening == RunOpening.Dice) TryRemoveWeapon(_openingSet);
+            _openingSet = set;
+            BootsOwner = boots;
+            Opening = next;
+            ReviveQuota = quota;
+            return true;
+        }
+
         /// <summary>剩余复活额度。</summary>
         public int ReviveQuota { get; private set; }
 

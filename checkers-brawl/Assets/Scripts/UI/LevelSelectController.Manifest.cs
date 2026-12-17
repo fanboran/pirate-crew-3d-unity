@@ -431,7 +431,13 @@ namespace CheckersBrawl.UI
             }
             _mode.text = listTitleText.text;
             _name.text = heading == "已选" && parts.Length > 1 ? parts[1] : heading;
-            if (key == "LootGamblerDice")
+            if (key == "OpeningBoots")
+                _tip.text = "首胜解锁。排首棋子每回合能跳两次。\n换位时靴子跟着棋子走。";
+            else if (key == "OpeningDice")
+                _tip.text = "首次消耗复活额度解锁。全队共享七颗。\n跨战保留，用完消失。";
+            else if (key == "OpeningStandard")
+                _tip.text = "撤销出发装备，恢复全部初始复活额度。";
+            else if (key == "LootGamblerDice")
                 _tip.text = "全队共用一套骰子。选一颗掷出，点数决定结果。";
             else if (key == "LootArmorShell")
                 _tip.text = "每件都加生命，击退只减半一次。\n选好后点左侧棋子装备。";

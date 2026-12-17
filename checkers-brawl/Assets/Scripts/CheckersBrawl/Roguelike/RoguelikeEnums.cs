@@ -1,5 +1,8 @@
 namespace CheckersBrawl.Roguelike
 {
+    /// <summary>新局可选的出发方案；只在首战开始前调整，不写入解锁档。</summary>
+    public enum RunOpening { Standard, Boots, Dice }
+
     /// <summary>
     /// 武器底层操作模组。构筑树与破规框只改写「使用方式」，不改写这套模组集合本身。
     /// </summary>

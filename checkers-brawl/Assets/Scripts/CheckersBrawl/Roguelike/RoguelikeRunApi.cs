@@ -52,6 +52,20 @@ namespace CheckersBrawl.Roguelike
             return true;
         }
 
+        public static bool OpeningAvailable(RunOpening opening) => opening switch
+        {
+            RunOpening.Standard => true,
+            RunOpening.Boots => Unlocks.IsUnlocked(AttachmentId.SpringBoots),
+            RunOpening.Dice => Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice),
+            _ => false
+        };
+
+        public static bool CanChangeOpening => HasPlayerRun && CanEnterBattle && !BattleRequested
+            && _activePieceIds == null && !_run.OpeningLocked && _run.CurrentStageIndex == 0 && LastBattle == null;
+
+        public static bool TryChangeOpening(RunOpening opening) =>
+            CanChangeOpening && OpeningAvailable(opening) && _run.ChangeOpening(opening);
+
         public static bool TrySwapFormation(int from, int to)
         {
             return HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null
@@ -94,6 +108,7 @@ namespace CheckersBrawl.Roguelike
             }
 
             LastBattle = null;
+            _run.OpeningLocked = true;
             _activePieceIds = pieces;
             return _activePieceIds;
         }

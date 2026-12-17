@@ -21,6 +21,59 @@ namespace CheckersBrawl.Roguelike.Tests
             RoguelikeRunApi.Reset();
         }
 
+        [Test]
+        public void OpeningChoicesSurviveDefeatOnlyAsUnlocksAndCannotBeFarmed()
+        {
+            var initial = RoguelikeRunApi.StartNewRun(77);
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Boots));
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Dice));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var first = RoguelikeRunApi.BeginBattle(1, initial.PieceCount, true, false);
+            var fallen = new bool[initial.PieceCount];
+            fallen[2] = true;
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(first, true, fallen));
+            Assert.IsTrue(RoguelikeRunApi.TryClaimDiceSet());
+            Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(initial.RouteDoors[0]));
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Dice));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            var second = RoguelikeRunApi.BeginBattle(1, initial.PieceCount, true, false);
+            Assert.IsTrue(RoguelikeRunApi.FinishBattle(second, false, fallen));
+            string profile = RoguelikeRunApi.SaveUnlocks();
+            RoguelikeRunApi.Reset();
+            Assert.IsTrue(RoguelikeRunApi.TryLoadUnlocks(profile));
+            var run = RoguelikeRunApi.StartNewRun(78);
+            Assert.AreEqual(1, run.WeaponCount);
+            Assert.AreEqual(RoguelikeRules.InitialReviveQuota, run.ReviveQuota);
+            Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 1));
+            int head = run.Pieces[0].Id;
+            Assert.IsTrue(RoguelikeRunApi.TryChangeOpening(RunOpening.Boots));
+            Assert.AreEqual(8, run.ReviveQuota);
+            Assert.IsTrue(RoguelikeRunApi.TrySwapFormation(0, 2));
+            Assert.AreEqual(head, run.BootsOwner);
+            Assert.IsTrue(run.TryGetAttachmentBonusesAtSlot(2, out var bonus));
+            Assert.AreEqual(1, bonus.ExtraJumps);
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Boots));
+            Assert.IsTrue(RoguelikeRunApi.TryChangeOpening(RunOpening.Dice));
+            Assert.AreEqual(7, run.ReviveQuota);
+            Assert.IsEmpty(run.Pieces[2].Attachments);
+            Assert.IsTrue(RoguelikeRunApi.TryChangeOpening(RunOpening.Standard));
+            Assert.AreEqual(10, run.ReviveQuota);
+            Assert.AreEqual(1, run.WeaponCount);
+            Assert.IsTrue(RoguelikeRunApi.TryChangeOpening(RunOpening.Dice));
+            Assert.IsTrue(RoguelikeRunApi.RequestBattle(1));
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Standard));
+            var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+            Assert.AreEqual(2, run.WeaponCount);
+            Assert.AreEqual(7, run.Weapons[1].AmmoRemaining);
+            Assert.IsTrue(RoguelikeRunApi.TrySelectDie(binding, 1, DieKind.D6, out var choice));
+            Assert.IsTrue(RoguelikeRunApi.TryConfirmDie(binding, choice, out _));
+            Assert.AreEqual(6, run.Weapons[1].AmmoRemaining);
+            RoguelikeRunApi.AbortBattle(binding);
+            Assert.IsFalse(RoguelikeRunApi.TryChangeOpening(RunOpening.Standard));
+            Assert.AreEqual(6, run.Weapons[1].AmmoRemaining);
+            Assert.AreEqual(profile, RoguelikeRunApi.SaveUnlocks());
+        }
+
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(false, true)]
