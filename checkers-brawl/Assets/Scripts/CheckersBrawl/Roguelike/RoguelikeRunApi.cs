@@ -47,6 +47,7 @@ namespace CheckersBrawl.Roguelike
                 return false;
             if (_run.CurrentMapNumber != 0 && levelNumber != _run.CurrentMapNumber)
                 return false;
+            if (HasPlayerRun) RoguelikeCheckpointStore.Record(_run);
             _requestedLevel = levelNumber;
             _requestedPieces = CapturePieces();
             return true;
@@ -233,6 +234,7 @@ namespace CheckersBrawl.Roguelike
             if (!won)
             {
                 LastBattle = _run.ResolveDefeat();
+                if (!_preview) RoguelikeCheckpointStore.ClearCompleted(_run);
                 return true;
             }
 
@@ -259,6 +261,7 @@ namespace CheckersBrawl.Roguelike
             if (_run.RunComplete)
                 TryRecordMilestone(RoguelikeMilestone.CompleteRun, out _);
             LastBattle.EarnedOpenings = AvailableSpecialOpenings() & ~before;
+            if (_run.RunComplete) RoguelikeCheckpointStore.ClearCompleted(_run);
             return true;
         }
 
@@ -346,7 +349,11 @@ namespace CheckersBrawl.Roguelike
                 return false;
             for (int i = 0; i < _run.RouteDoors.Count; i++)
                 if (ReferenceEquals(door, _run.RouteDoors[i]))
-                    return _run.TrySelectDoor(i);
+                {
+                    if (!_run.TrySelectDoor(i)) return false;
+                    if (_run.CanCheckpoint) RoguelikeCheckpointStore.Record(_run);
+                    return true;
+                }
             return false;
         }
 
@@ -433,6 +440,16 @@ namespace CheckersBrawl.Roguelike
         }
 
         /// <summary>放弃当前局（清空局内状态，不动局外解锁）。</summary>
+        internal static bool TryRestoreCheckpoint(RoguelikeRunState run)
+        {
+            if (run == null || !run.CanCheckpoint || _activePieceIds != null || BattleRequested)
+                return false;
+            AbandonRun();
+            _run = run;
+            RoguelikeCheckpointStore.Reset();
+            return true;
+        }
+
         public static void AbandonRun()
         {
             _preview = false;
@@ -474,6 +491,7 @@ namespace CheckersBrawl.Roguelike
         {
             AbandonRun();
             _unlocks = null;
+            RoguelikeCheckpointStore.Reset();
             HasUnsavedUnlocks = false;
         }
 

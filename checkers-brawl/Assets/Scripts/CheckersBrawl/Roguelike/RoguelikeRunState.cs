@@ -781,6 +781,7 @@ namespace CheckersBrawl.Roguelike
             if (choice.NeedsPartner || !TrySpendFromSlot(choice.InstanceId, choice.Slot, choice.Kind, out var cost, choice.Second))
                 return false;
             roll = new DieRoll(choice, _diceRandom, cost, loaded);
+            _diceDraws += choice.Second.HasValue ? 2 : 1;
             return true;
         }
 

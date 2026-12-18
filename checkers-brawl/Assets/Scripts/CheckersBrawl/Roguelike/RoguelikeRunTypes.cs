@@ -207,6 +207,29 @@ namespace CheckersBrawl.Roguelike
         public bool CanPair => WeaponId == RoguelikeWeaponId.GamblerDice
             && HasBranch(RoguelikeCatalog.DoubleRollBranch) && AmmoRemaining >= 2;
 
+        internal bool RestoreCheckpointAmmo(int remaining, int[] dice)
+        {
+            if (_dice != null)
+            {
+                if (dice == null || dice.Length != _dice.Length || remaining <= 0) return false;
+                long sum = 0;
+                foreach (int count in dice)
+                {
+                    if (count < 0) return false;
+                    sum += count;
+                }
+                if (sum != remaining) return false;
+                System.Array.Copy(dice, _dice, _dice.Length);
+                return true;
+            }
+
+            if (dice != null || (IsInfinite ? remaining != -1 :
+                AmmoKind == AmmoKind.Total ? remaining <= 0 : remaining < 0 || remaining > MaxAmmo))
+                return false;
+            _remaining = remaining;
+            return true;
+        }
+
         internal int PartnerCount(DieKind first, DieKind next) =>
             System.Math.Max(0, DiceCount(next) - (first == next ? 1 : 0));
 
