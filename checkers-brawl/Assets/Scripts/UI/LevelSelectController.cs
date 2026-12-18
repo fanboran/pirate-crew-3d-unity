@@ -33,6 +33,12 @@ namespace CheckersBrawl.UI
         int _workshopAnchorTargetId;
         PieceState _replaceTarget;
         RoguelikeRunState _draft;
+        // 保留正在试排的新整备身份；返回主菜单再进来仍可回到未覆盖的旧档。
+        static RoguelikeRunState _replacementDraft;
+        UiScreenBuilder.ConfirmDialogResult _restartRunDialog;
+        bool MustChooseCheckpoint => !HotSeatSession.Active
+            && (!RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.Run.RunComplete)
+            && RoguelikeCheckpointStore.CanContinue;
         bool _showedHotSeat;
 
         [Header("引用（场景内直连）")]
@@ -194,6 +200,11 @@ namespace CheckersBrawl.UI
 
         void OnDestroy()
         {
+            if (_restartRunDialog != null)
+            {
+                _modalStack.Pop(_restartRunDialog.Root);
+                Destroy(_restartRunDialog.Root);
+            }
             if (crewButton != null)
                 crewButton.onClick.RemoveListener(OnCrewClicked);
             if (backButton != null)
@@ -381,7 +392,7 @@ namespace CheckersBrawl.UI
             RuntimeUiBuilder.ClearChildren(strip);
             _formation.Clear();
             _selectedSlot = -1;
-            bool ready = !run.HasPendingLoot && !run.HasPendingRoute && !run.WorkshopPending;
+            bool ready = !MustChooseCheckpoint && !run.HasPendingLoot && !run.HasPendingRoute && !run.WorkshopPending;
             for (int i = 0; i < run.PieceCount; i++)
             {
                 var piece = run.Pieces[i];
@@ -463,7 +474,7 @@ namespace CheckersBrawl.UI
 
         void SwapPieces(int from, int to)
         {
-            if (InputBlocked) return;
+            if (InputBlocked || MustChooseCheckpoint) return;
             if (!RoguelikeRunApi.HasPlayerRun || RoguelikeRunApi.Run.RunComplete)
             {
                 var maps = PendingLevel.RunMaps();
@@ -629,6 +640,16 @@ namespace CheckersBrawl.UI
         {
             var run = RoguelikeRunApi.HasPlayerRun ? RoguelikeRunApi.Run : null;
             bool fresh = run == null || run.RunComplete;
+            if (fresh && MustChooseCheckpoint)
+            {
+                if (listTitleText != null) listTitleText.text = UiStrings.RunSaveResume;
+                if (chapterNameText != null) chapterNameText.text = string.Empty;
+                if (fixedArenaHintText != null) fixedArenaHintText.text = UiStrings.RunSaveResumeHint;
+                if (statusText != null) statusText.text = string.Empty;
+                AddRow(index++, UiStrings.RunSaveResume, ContinueSavedRun, "ContinueSavedRun");
+                AddRow(index++, UiStrings.RunSaveNew, OpenRestartRunDialog, "RestartSavedRun");
+                return;
+            }
             if (statusText != null)
             {
                 statusText.text = fresh || run.WorkshopPending || run.HasPendingLoot ? string.Empty
@@ -783,14 +804,20 @@ namespace CheckersBrawl.UI
             }
             AddRow(index++, $"{action}    {level.displayName}    {detail}", button =>
             {
-                if (InputBlocked) return;
+                if (InputBlocked || MustChooseCheckpoint) return;
                 if (fresh)
                     RoguelikeRunApi.StartNewRun(System.Environment.TickCount, maps);
                 bool started = PendingLevel.TryEnterRunBattle(number);
+                if (started) _replacementDraft = null;
                 RuntimeUiBuilder.ButtonFeedback(button, started, _motion);
                 if (!started && statusText != null)
                     statusText.text = "无法进入关卡，请重试。";
             }, "EnterRunBattle");
+            if (!fresh && ReferenceEquals(_replacementDraft, run) && RoguelikeCheckpointStore.CanContinue)
+            {
+                if (fixedArenaHintText != null) fixedArenaHintText.text = UiStrings.RunSaveNewHint;
+                AddRow(index++, UiStrings.RunSaveReturnToPrevious, ContinueSavedRun, "ContinueSavedRun");
+            }
             if (!fresh) AddPreparationRows(ref index, run);
             if (!kits) return;
             var current = fresh ? RunOpening.Standard : run.Opening;
@@ -801,6 +828,57 @@ namespace CheckersBrawl.UI
                 AddOpeningRow(ref index, RunOpening.Boots, $"{first}号双跳", fresh);
             if (current != RunOpening.Dice)
                 AddOpeningRow(ref index, RunOpening.Dice, "共享七骰", fresh);
+        }
+
+        void ContinueSavedRun(Button button)
+        {
+            if (InputBlocked) return;
+            bool restored = RoguelikeCheckpointStore.TryContinue();
+            RuntimeUiBuilder.ButtonFeedback(button, restored, _motion);
+            if (!restored)
+            {
+                if (statusText != null) statusText.text = UiStrings.RunSaveLoadFailed;
+                return;
+            }
+            _replacementDraft = null;
+            Refresh();
+        }
+
+        void OpenRestartRunDialog(Button button)
+        {
+            if (InputBlocked || !MustChooseCheckpoint) return;
+            if (_restartRunDialog == null)
+            {
+                var canvas = transform.parent != null ? transform.parent : transform;
+                _restartRunDialog = UiScreenBuilder.BuildConfirmDialog(canvas, UiStrings.RunSaveNewConfirm,
+                    "RestartSavedRunConfirm", messageLines: 2);
+                _restartRunDialog.Root.SetActive(false);
+                _restartRunDialog.OkButton.onClick.AddListener(ConfirmRestartSavedRun);
+                _restartRunDialog.CancelButton.onClick.AddListener(CloseRestartRunDialog);
+                if (_restartRunDialog.CloseButton != null)
+                    _restartRunDialog.CloseButton.onClick.AddListener(CloseRestartRunDialog);
+            }
+            RuntimeUiBuilder.ButtonFeedback(button, true, _motion);
+            _modalStack.Push(_restartRunDialog.Root);
+        }
+
+        void CloseRestartRunDialog()
+        {
+            if (_restartRunDialog != null) _modalStack.Pop(_restartRunDialog.Root);
+        }
+
+        void ConfirmRestartSavedRun()
+        {
+            if (_restartRunDialog == null || _modalStack.TopRoot != _restartRunDialog.Root) return;
+            var maps = PendingLevel.RunMaps();
+            CloseRestartRunDialog();
+            if (maps.Count == 0)
+            {
+                if (statusText != null) statusText.text = UiStrings.RunSaveNoMap;
+                return;
+            }
+            _replacementDraft = RoguelikeRunApi.StartNewRun(System.Environment.TickCount, maps);
+            Refresh();
         }
 
         void AddWorkshopAnchorRow(ref int index, RoguelikeRunState run)
@@ -873,7 +951,7 @@ namespace CheckersBrawl.UI
             if (!RoguelikeRunApi.OpeningAvailable(opening)) return;
             AddRow(index++, $"改用{label}    复活{RoguelikeRules.OpeningQuota(opening)}", button =>
             {
-                if (InputBlocked) return;
+                if (InputBlocked || MustChooseCheckpoint) return;
                 if (fresh)
                 {
                     if (RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete) return;
