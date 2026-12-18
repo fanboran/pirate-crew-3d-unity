@@ -70,6 +70,15 @@ namespace CheckersBrawl.UI
         /// <summary>主菜单：退出确认弹窗正文。</summary>
         public const string MainQuitConfirm = "确定要退出游戏吗？";
         public const string MainQuitRun = "退出将丢失本次闯关进度";
+        public const string MainQuitCheckpoint = "可从上次出战准备继续";
+        public const string RunSaveResume = "继续闯关";
+        public const string RunSaveNew = "重新开始";
+        public const string RunSaveReturnToPrevious = "继续旧档";
+        public const string RunSaveResumeHint = "从出战准备继续";
+        public const string RunSaveNewHint = "新局出战才覆盖旧档";
+        public const string RunSaveNewConfirm = "新局出战会覆盖旧档。\n确定重新开始？";
+        public const string RunSaveLoadFailed = "无法读取闯关存档";
+        public const string RunSaveNoMap = "没有可用的战场";
         public const string MainQuitUnsaved = "进度未保存，仍要退出？";
 
         /// <summary>主菜单：把像素比例调到 3× / 4× 之前的可读性警告弹窗正文（两行）。</summary>

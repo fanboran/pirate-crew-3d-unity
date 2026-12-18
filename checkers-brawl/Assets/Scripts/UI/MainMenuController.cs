@@ -344,6 +344,7 @@ namespace CheckersBrawl.UI
                 {
                     if (text.name != "Message") continue;
                     text.text = RoguelikeRunApi.HasUnsavedUnlocks ? UiStrings.MainQuitUnsaved
+                        : RoguelikeCheckpointStore.CanContinue ? UiStrings.MainQuitCheckpoint
                         : RoguelikeRunApi.HasPlayerRun && !RoguelikeRunApi.Run.RunComplete
                             ? UiStrings.MainQuitRun : UiStrings.MainQuitConfirm;
                     break;
