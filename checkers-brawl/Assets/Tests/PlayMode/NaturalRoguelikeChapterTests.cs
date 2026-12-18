@@ -324,17 +324,19 @@ namespace CheckersBrawl.Tests
             // blue countermove and live crown position, not the floor preview, as evidence.
             bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
+            bool allowSideStep = shotFirst && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SIDE_STEP") == "1";
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
             bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
                 ShellAndBootsAt(0);
             // 对照组不变；实验组只把原来一次居中重试换成看另一队已公开的单位栏。
-            bool seekByTab = shotFirst && RunChoices &&
-                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1";
+            bool seekByTab = allowSideStep || (shotFirst && RunChoices &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1");
             bool tryEnemyBar = bootsFocus || seekByTab;
             bool refindByBar = seekByTab &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REFIND_BAR") == "1";
             int nextBlueSlot = 0;
-            bool readContour = tryEnemyBar && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1";
+            bool readContour = allowSideStep || (tryEnemyBar &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_VISIBLE_SILHOUETTE") == "1");
             var tactical = _tacticalPolicy
                 ? new TacticalPlayerPolicy(trace.Crowns, trace.ProtectedRed, crownOpening, shotFirst, rearSupport, _armorBoots, readContour)
                 : null;
@@ -345,6 +347,10 @@ namespace CheckersBrawl.Tests
             int refocusTurn = -1;
             int reportedBootsTurn = -1;
             int scoutTurn = -1;
+            int sideStepTurn = -1;
+            CrewBase sideStepActor = null;
+            Vector3 sideStepStart = default;
+            bool sideStepLandingReported = false, sideStepLanded = false;
             bool scoutEnabled = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_NO_SCOUT") != "1";
             CameraMouseAdapter cameraMouse = null;
             Coroutine paceObserver = pacing == null ? null : battle.StartCoroutine(pacing.EveryFrame(battle, input));
@@ -408,6 +414,24 @@ namespace CheckersBrawl.Tests
                     bool canAct = tactical != null ? tactical.TryChoose(battle, out var cmd) : policy.TryChoose(battle, out cmd);
                     var team = battle.CurrentTeam;
                     int turnNumber = team.TotalTurnsTaken;
+                    bool sideStepCommand = false;
+                    if (sideStepActor != null && turnNumber != sideStepTurn)
+                    {
+                        trace.Log($"侧移未在原回合形成真实续攻：棋子={sideStepActor.CrewId}");
+                        sideStepActor = null;
+                    }
+                    if (sideStepActor != null && !sideStepLandingReported)
+                    {
+                        sideStepLandingReported = true;
+                        Vector3 shift = sideStepActor.transform.position - sideStepStart;
+                        float moved = new Vector2(shift.x, shift.z).magnitude;
+                        sideStepLanded = sideStepActor.Alive && sideStepActor.IsGrounded && moved >= 2.5f &&
+                            team.SelectedCharacter == sideStepActor && sideStepActor.CurrentAction.CanShoot &&
+                            CrewPhysicsRules.HasGroundSupport(battle.PhysicsWorld, sideStepActor.PhysicsCenter,
+                                sideStepActor.WorldHalfExtents, sideStepActor.CrewId);
+                        trace.Log($"侧移实落：棋子={sideStepActor.CrewId} 横移={moved:F2}m " +
+                            $"位置={sideStepActor.transform.position:F2} 有承托且可同棋出手={sideStepLanded}");
+                    }
                     if (_armorBoots && reportedBootsTurn != turnNumber && tactical?.GuardFollowupDeclined == true)
                     {
                         reportedBootsTurn = turnNumber;
@@ -501,13 +525,22 @@ namespace CheckersBrawl.Tests
                             }
                             continue;
                         }
-                        var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
-                        Assert.IsTrue(current != null && (input.SelectedCharacter == current || input.SelectUnit(current)), trace.Report("无合法攻击，结束回合入口又拒绝"));
-                        trace.Log(tactical == null ? "无安全出手，本回合结束" :
-                            $"当前实际视图无可用操作；排除 {tactical.TriedOperations} 个已试棋子/武器后结束");
-                        BattleApi.EndGo();
-                        yield return null;
-                        continue;
+                        if (allowSideStep && tactical != null && sideStepTurn != turnNumber)
+                        {
+                            sideStepTurn = turnNumber;
+                            canAct = sideStepCommand = tactical.TryChooseSideStep(battle, out cmd, out string evidence);
+                            trace.Log("侧移评估：" + evidence + (canAct ? "；" + cmd : "；不盲跳"));
+                        }
+                        if (!canAct)
+                        {
+                            var current = battle.GetTeam(0).SelectedCharacter ?? battle.GetTeam(0).FirstAlive();
+                            Assert.IsTrue(current != null && (input.SelectedCharacter == current || input.SelectUnit(current)), trace.Report("无合法攻击，结束回合入口又拒绝"));
+                            trace.Log(tactical == null ? "无安全出手，本回合结束" :
+                                $"当前实际视图无可用操作；排除 {tactical.TriedOperations} 个已试棋子/武器后结束");
+                            BattleApi.EndGo();
+                            yield return null;
+                            continue;
+                        }
                     }
 
                     CrewBase remembered = refindByBar ? tactical?.RememberRivalAt(cmd) : null;
@@ -616,7 +649,7 @@ namespace CheckersBrawl.Tests
                             }
                             if (!recovered)
                             {
-                                if (!tactical.TryChoose(battle, out var alternative, opened: cmd) ||
+                                if (sideStepCommand || !tactical.TryChoose(battle, out var alternative, opened: cmd) ||
                                     !Pick(alternative, out cursor, out visible))
                                 {
                                     tactical.Decline(cmd);
@@ -665,10 +698,23 @@ namespace CheckersBrawl.Tests
                     if (secondGuardJump)
                         Assert.IsTrue(cmd.Crew == trace.ProtectedRed && cmd.Crew == input.SelectedCharacter &&
                             cmd.Crew.CurrentAction.CanThrow && cmd.Crew.IsGrounded, "二跳只由落稳且仍有跳跃权的同一红冠确认");
+                    Vector3 launchPosition = sideStepCommand ? cmd.Crew.transform.position : default;
                     BattleApi.ConfirmOperation();
                     input.ReviewPointAimWorldTarget = null;
                     input.ReviewPointAimScreenPosition = null;
                     Assert.AreEqual(before + 1, trace.PlayerCommands, trace.Report("确认未发出真实行动"));
+                    if (sideStepCommand)
+                    {
+                        sideStepActor = cmd.Crew;
+                        sideStepStart = launchPosition;
+                        sideStepLandingReported = sideStepLanded = false;
+                    }
+                    else if (sideStepActor != null && cmd.Crew == sideStepActor && !cmd.Jump)
+                    {
+                        string outcome = sideStepLanded ? "侧移后同棋真实续攻" : "发出同棋操作，但未证实有效侧移";
+                        trace.Log($"{outcome}：棋子={cmd.Crew.CrewId} {cmd.Die?.ToString() ?? cmd.Weapon.ToString()}");
+                        sideStepActor = null;
+                    }
                     if (secondGuardJump)
                     {
                         Assert.IsFalse(cmd.Crew.CurrentAction.CanThrow, "两跳后不再有第三跳");
@@ -709,6 +755,8 @@ namespace CheckersBrawl.Tests
                     Debug.Log("[RunChoices] 单战靴已在真实结算撤下，已记录回合结果=" + trace.Outcome);
                 }
                 pacing?.AtFrame(battle, input, true);
+                if (sideStepActor != null)
+                    trace.Log($"结算前未形成已确认的同棋续攻：棋子={sideStepActor.CrewId}");
                 Debug.Log(trace.Report("实战结算"));
                 if (!trace.PassOnly)
                     Assert.Greater(trace.PlayerShots, 0, trace.Report("红队没有用玩家入口实际攻击"));

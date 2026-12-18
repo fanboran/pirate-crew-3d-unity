@@ -448,6 +448,104 @@ namespace CheckersBrawl.Tests
                 }
             }
 
+            // Last resort after the ordinary shot, move, and scouting passes. The preview can
+            // earn a jump, never a shot; the actual operation still needs a pointer and a new aim.
+            public bool TryChooseSideStep(BattleController battle, out Command command, out string evidence)
+            {
+                command = default;
+                evidence = "主镜或地面未就绪";
+                if (_camera == null || _world?.TerrainCollision == null) return false;
+                var acting = battle.GetTeam(0).SelectedCharacter;
+                if (acting != null && !TurnRules.CanSwitchSelection(acting.CurrentAction))
+                {
+                    evidence = "已锁定操作者，本回合不再试侧移";
+                    return false;
+                }
+
+                int able = 0, read = 0, dry = 0, lateral = 0, windows = 0;
+                float best = float.NegativeInfinity;
+                foreach (var unit in _allies)
+                {
+                    if (!unit.Alive || !unit.IsGrounded || unit == _guard || unit.CoinThrowsRemaining != 0 ||
+                        !unit.CurrentAction.CanThrow || !unit.CurrentAction.CanShoot ||
+                        !CanTry(unit, default, jump: true) || !CanTry(unit, WeaponId.Cannonball) ||
+                        !unit.Inventory.Contains(WeaponId.Cannonball)) continue;
+                    able++;
+                    Vector3 here = unit.PhysicsCenter, half = unit.WorldHalfExtents;
+                    // World transforms are used only by the existing silhouette visibility probe.
+                    // After that check, scoring is exclusively against the returned visible points.
+                    var readPoints = new List<Vector3>(2);
+                    foreach (var foe in _foes)
+                    {
+                        if (!foe.Alive || !TryReadEnemy(unit, foe, out var point)) continue;
+                        readPoints.Add(point);
+                        if (readPoints.Count >= 2) break;
+                    }
+                    read += readPoints.Count;
+                    var targets = readPoints.Where(point => !HasSideCannonWindow(unit, here, point)).ToArray();
+                    if (targets.Length == 0) continue;
+
+                    int startWidth = SameLevelClearance(here, half);
+                    var moves = new List<(Vector3 Aim, Vector3 Land, float Side, int Width, float Rank)>(24);
+                    foreach (var dir in Compass)
+                        foreach (float radius in JumpRadii)
+                        {
+                            var bearing = radius == JumpRadii[JumpRadii.Length - 1] ? GuardStagger * dir : dir;
+                            if (!Floor(here + bearing * radius, out var floor) ||
+                                !TryVisibleJump(unit, floor, out var aim, out var hit)) continue;
+                            int width = SameLevelClearance(hit.Point, half);
+                            if (width < 5 || width + 1 < startWidth) continue;
+                            dry++;
+                            var delta = Flat(hit.Point - here);
+                            float sideways = targets.Max(point =>
+                                Vector3.Cross(Flat(point - here).normalized, delta).magnitude);
+                            if (sideways < 2.75f || readPoints.Any(point => Flat(point - hit.Point).sqrMagnitude < 5.75f * 5.75f))
+                                continue;
+                            lateral++;
+                            moves.Add((aim.Point, hit.Point, sideways, width, width * 1.5f + sideways - radius * .18f));
+                        }
+
+                    // Bound the expensive throw prediction to two landings and two visible
+                    // targets per pawn. A real route still gets re-read after it settles.
+                    foreach (var move in moves.OrderByDescending(m => m.Rank).Take(2))
+                    {
+                        bool opens = targets.Any(point =>
+                            Vector3.Cross(Flat(point - here).normalized, Flat(move.Land - here)).magnitude >= 2.75f &&
+                            HasSideCannonWindow(unit, move.Land, point));
+                        if (!opens) continue;
+                        windows++;
+                        if (move.Rank <= best) continue;
+                        best = move.Rank;
+                        command = new Command(unit, move.Aim, default, jump: true,
+                            tactic: $"侧移新增炮窗；横向 {move.Side:F1}m，宽面 {startWidth}/8→{move.Width}/8");
+                    }
+                }
+
+                evidence = $"可跳并续攻棋={able} 读到轮廓={read} 合法宽面={dry} 侧落点={lateral} 新炮窗={windows}";
+                return command.Crew != null;
+            }
+
+            bool HasSideCannonWindow(CrewBase unit, Vector3 at, Vector3 surfaceVisibleNow)
+            {
+                if (!Pick(unit, surfaceVisibleNow, out var aim) || aim.Water) return false;
+                var stats = WeaponCatalog.Get(WeaponId.Cannonball);
+                var profile = ProjectileProfile.FromStats(stats);
+                var half = new Vector3(profile.HalfWidth, profile.HalfHeight, profile.HalfDepth);
+                var pivot = at - unit.ColliderCenterOffset;
+                var origin = StandardThrowRules.ThrowOrigin(pivot);
+                float gravity = StandardThrowRules.LaunchGravityY * profile.GravityScale;
+                ProjectileContactRules.Resolve(WeaponId.Cannonball, out float friction, out float bounce);
+                Vector3 v = PointAimRules.SelectThrow(_world, origin, aim, half, unit.CrewId,
+                    profile.TwangMax, gravity, _flight, out _, out _);
+                if (!StandardThrowRules.TryReadWeaponParams(v, out var controls) ||
+                    !FindBlast(origin, StandardThrowRules.LaunchVelocity(controls), half, gravity,
+                        unit.CrewId, true, friction, bounce, out var blast)) return false;
+                float radius = BattleAiRules.BlastRadiusWorld(stats);
+                return Vector3.Distance(blast, surfaceVisibleNow) < radius * .9f &&
+                    Vector3.Distance(blast, pivot) >= radius &&
+                    !_allies.Any(ally => ally != unit && Vector3.Distance(blast, ally.transform.position) < radius);
+            }
+
             bool TryVisibleJump(CrewBase unit, Vector3 spot, out PointAimSurface aim, out BallisticHit hit)
             {
                 hit = default;
