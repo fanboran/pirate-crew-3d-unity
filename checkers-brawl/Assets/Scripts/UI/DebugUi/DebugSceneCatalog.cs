@@ -82,6 +82,7 @@ namespace CheckersBrawl.UI.DebugUi
             { "UIShowcase", "UI 组件展示" },
             { "WaterLab", "水体实验场" },
             { "MotifLab", "多母题表现力合集" },
+            { SceneNames.OutlineLab, "状态描边与物件指示实验室" },
         };
 
         /// <summary>

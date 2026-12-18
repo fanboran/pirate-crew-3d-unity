@@ -32,6 +32,9 @@ namespace CheckersBrawl.Core
         /// <summary>多母题表现力合集实验场。</summary>
         public const string MotifLab = "MotifLab";
 
+        /// <summary>独立开发展台：逐物件状态描边、材质皮肤与指示层。</summary>
+        public const string OutlineLab = "OutlineLab";
+
         /// <summary>入口/引导场景（Build Settings index 0）：只负责创建全局服务后跳主菜单。</summary>
         public const string Bootstrapper = "Bootstrapper";
 
@@ -133,7 +136,8 @@ namespace CheckersBrawl.Core
             // Lab 目录：实验场与派生的海报摄影场。
             bool labFolder = sceneName.StartsWith("WaterLab")
                 || sceneName == PosterStudio
-                || sceneName == MotifLab;
+                || sceneName == MotifLab
+                || sceneName == OutlineLab;
 
             var folder = pixelartFolder
                 ? PixelartFolder
