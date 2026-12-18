@@ -329,13 +329,22 @@ namespace CheckersBrawl.Tests
             // blue countermove and live crown position, not the floor preview, as evidence.
             bool crownOpening = Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_CROWN_OPENING") == "1";
             bool shotFirst = _tacticalPolicy && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SHOT_FIRST") == "1";
-            bool allowSideStep = shotFirst && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SIDE_STEP") == "1";
+            // When comparing a known forward route, don't change how its proven early
+            // chapters gather the target. This gates the probe, not player mechanics.
+            bool lateControlsOnly = _fullRun &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_LATE_VIEW") == "1";
+            bool advancedView = !lateControlsOnly || RoguelikeRunApi.Run.CurrentChapter == RoguelikeRules.ChapterCount;
+            bool allowSideStep = advancedView && shotFirst &&
+                Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_SIDE_STEP") == "1";
             bool rearSupport = crownOpening && Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REAR_SUPPORT") == "1";
             bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
                 ShellAndBootsAt(0);
             // 对照组不变；实验组只把原来一次居中重试换成看另一队已公开的单位栏。
-            bool seekByTab = allowSideStep || (shotFirst && (RunChoices || maxRedTurns > 0) &&
+            bool seekByTab = allowSideStep || (advancedView && shotFirst && (RunChoices || maxRedTurns > 0) &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1");
+            if (lateControlsOnly)
+                trace.Log(advancedView ? "晚章对照：血条取景与可选侧移从第三章启用"
+                    : "晚章对照：本章保留原居中取景，不启血条侧移");
             bool tryEnemyBar = bootsFocus || seekByTab;
             bool refindByBar = seekByTab &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_REFIND_BAR") == "1";

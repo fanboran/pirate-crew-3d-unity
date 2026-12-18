@@ -39,3 +39,5 @@ bash tools/headless/run.sh test PlayMode PlayerInput_ThirdChapterPolarSliceRepor
 ```
 
 A/B 只改变 `PC3D_NATURAL_ROGUE_SIDE_STEP`。默认是报告型：`POLAR_SLICE_LIVE` 表示真实进入目标战；`POLAR_SLICE_RESOLVED` 要求确认侧移、实际同席落稳、同棋再次确认炮弹并收到原生 `ThrowResolved/Burst` 爆点。日志同时给队伍中的棋号与棋实例号，以及伤害（可为零）。窗口没有找到这种实发时记 `POLAR_SLICE_NO_FOLLOWUP` / `POLAR_SLICE_MATCH_END`，不能从绿色 XML 推断侧移成功；要把这一项转成严格断言，再设 `PC3D_NATURAL_POLAR_REQUIRE_SIDE_STEP=1`。不调用正式存档，不把短片段或夹具当自然通关。
+
+- 若要验证原来走过的前两章，同时不让新取景影响前置操作，设 `PC3D_NATURAL_ROGUE_LATE_VIEW=1`；仅完整自然长测从第三章启用已开的血条与侧移开关，定点复演不变。R7 全章开启时在 1-3 超时，最后一发在截止帧刚离膛、已有二十次真实投掷结论，不能报成“物理卡死”。不靠提高时钟上限修正该对照。
