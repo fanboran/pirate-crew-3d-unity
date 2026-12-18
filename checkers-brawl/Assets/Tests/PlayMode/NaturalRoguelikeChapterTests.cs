@@ -109,7 +109,10 @@ namespace CheckersBrawl.Tests
                 nameof(PlayerInput_ConcedeRequiresConfirmationAndRestartsWithoutOldOffers);
             bool polarOpening = TestContext.CurrentContext.Test.MethodName ==
                 nameof(PlayerInput_PolarEliteOpeningComparesFirstBlueReply);
-            string optIn = polarOpening ? EnablePolarOpening : concede ? EnableConcede : _fullRun ? EnableFullRun : Enable;
+            bool polarSlice = TestContext.CurrentContext.Test.MethodName ==
+                nameof(PlayerInput_ThirdChapterPolarSliceReportsSideStep);
+            string optIn = polarSlice ? EnablePolarSlice : polarOpening ? EnablePolarOpening
+                : concede ? EnableConcede : _fullRun ? EnableFullRun : Enable;
             if (Environment.GetEnvironmentVariable(optIn) != "1")
                 Assert.Ignore(optIn + "=1 才执行自然冒险长测。");
 
@@ -269,7 +272,7 @@ namespace CheckersBrawl.Tests
                 + " requireClear=" + _requireClear + " routePool=" + string.Join(",", maps));
         }
 
-        IEnumerator PlayFromRealButton(BattleTrace trace)
+        IEnumerator PlayFromRealButton(BattleTrace trace, int maxRedTurns = 0)
         {
             yield return Wait(() => FindRow("EnterRunBattle") != null, trace.Report("没有可点击的冒险出战"));
             bool prepared = UsePreparation && RoguelikeRunApi.Run.CurrentStageIndex == 1;
@@ -309,13 +312,15 @@ namespace CheckersBrawl.Tests
                     + $" 策略={(huntCrown ? "crown" : "baseline")}"
                 : ""));
             trace.Subscribe();
+            if (maxRedTurns > 0)
+                Debug.Log(trace.Report($"POLAR_SLICE_LIVE 本场真实玩家出战；至多 {maxRedTurns} 个红回合"));
             float original = Time.timeScale;
             Time.timeScale = Mathf.Clamp(IntEnv("PC3D_NATURAL_ROGUE_SPEED", 4), 1, 5);
             float localStart = Time.fixedTime, realStart = Time.realtimeSinceStartup;
             // 仅观察普通长残局结束后的真实解锁/下一局。保留原 110s 判据，超时必须单独报红。
-            bool observeToEnd = RunChoices && !_requireClear &&
+            bool observeToEnd = maxRedTurns == 0 && RunChoices && !_requireClear &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_OBSERVE_OVERTIME") == "1";
-            var pacing = _fullRun && Environment.GetEnvironmentVariable("PC3D_NATURAL_PACING") == "1"
+            var pacing = (_fullRun || maxRedTurns > 0) && Environment.GetEnvironmentVariable("PC3D_NATURAL_PACING") == "1"
                 ? new StagePacing(trace.Map) : null;
             bool flaggedSlow = false;
             var policy = new PlayerPolicy(huntCrown, trace.Crowns, trace.ProtectedRed);
@@ -329,7 +334,7 @@ namespace CheckersBrawl.Tests
             bool bootsFocus = shotFirst && _armorBoots && trace.ProtectedRed != null &&
                 ShellAndBootsAt(0);
             // 对照组不变；实验组只把原来一次居中重试换成看另一队已公开的单位栏。
-            bool seekByTab = allowSideStep || (shotFirst && RunChoices &&
+            bool seekByTab = allowSideStep || (shotFirst && (RunChoices || maxRedTurns > 0) &&
                 Environment.GetEnvironmentVariable("PC3D_NATURAL_ROGUE_ENEMY_TAB") == "1");
             bool tryEnemyBar = bootsFocus || seekByTab;
             bool refindByBar = seekByTab &&
@@ -374,6 +379,15 @@ namespace CheckersBrawl.Tests
                 }
                 while (trace.Outcome == null)
                 {
+                    if (maxRedTurns > 0 && (trace.PolarSideStepShot.HasValue ||
+                        battle.GetTeam(0).TotalTurnsTaken > maxRedTurns))
+                    {
+                        pacing?.AtFrame(battle, input, true);
+                        Debug.Log(trace.Report(trace.PolarSideStepShot.HasValue
+                            ? "POLAR_SLICE_RESOLVED 同棋实落后真实炮弹爆点"
+                            : "POLAR_SLICE_NO_FOLLOWUP 窗口用尽，没有证实同棋实落续攻"));
+                        yield break; // Do not pretend this slice ended the battle.
+                    }
                     if (observeToEnd && !flaggedSlow && Time.fixedTime - localStart > MaxBattleSeconds)
                     {
                         flaggedSlow = true;
@@ -699,6 +713,12 @@ namespace CheckersBrawl.Tests
                         Assert.IsTrue(cmd.Crew == trace.ProtectedRed && cmd.Crew == input.SelectedCharacter &&
                             cmd.Crew.CurrentAction.CanThrow && cmd.Crew.IsGrounded, "二跳只由落稳且仍有跳跃权的同一红冠确认");
                     Vector3 launchPosition = sideStepCommand ? cmd.Crew.transform.position : default;
+                    if (maxRedTurns > 0 && sideStepLanded && cmd.Crew == sideStepActor && !cmd.Jump &&
+                        cmd.Weapon == WeaponId.Cannonball && !cmd.Die.HasValue)
+                    {
+                        int polarSlot = team.IndexOf(cmd.Crew);
+                        trace.ObservePolarFollowup(cmd.Crew.CrewId, trace.OpeningPieceIds[polarSlot]);
+                    }
                     BattleApi.ConfirmOperation();
                     input.ReviewPointAimWorldTarget = null;
                     input.ReviewPointAimScreenPosition = null;
@@ -757,7 +777,7 @@ namespace CheckersBrawl.Tests
                 pacing?.AtFrame(battle, input, true);
                 if (sideStepActor != null)
                     trace.Log($"结算前未形成已确认的同棋续攻：棋子={sideStepActor.CrewId}");
-                Debug.Log(trace.Report("实战结算"));
+                Debug.Log(trace.Report(maxRedTurns > 0 ? "POLAR_SLICE_MATCH_END" : "实战结算"));
                 if (!trace.PassOnly)
                     Assert.Greater(trace.PlayerShots, 0, trace.Report("红队没有用玩家入口实际攻击"));
             }
@@ -1381,6 +1401,8 @@ namespace CheckersBrawl.Tests
             public int InitialQuota => _quota;
             public int PlayerCommands { get; private set; }
             public int PlayerShots { get; private set; }
+            public ThrowFeedbackPayload? PolarSideStepShot { get; private set; }
+            int _polarFollowupCrew = -1, _polarFollowupPiece;
             int _redRingOuts, _blueRingOuts;
 
             public BattleTrace(int seed, RoguelikeRunState run, bool pass)
@@ -1414,8 +1436,20 @@ namespace CheckersBrawl.Tests
                 if (p.TeamIndex == 0 && p.Kind == BattleActionKind.UseWeapon) PlayerShots++;
                 Log($"动作 team={p.TeamIndex} id={p.CrewId} {p.Kind}");
             }
-            void OnThrowResolved(ThrowFeedbackPayload p) =>
+            public void ObservePolarFollowup(int crew, int piece)
+            {
+                _polarFollowupCrew = crew;
+                _polarFollowupPiece = piece;
+            }
+            void OnThrowResolved(ThrowFeedbackPayload p)
+            {
                 Log($"投掷结论 {p.Token} actor={p.CrewId} {p.Weapon} {p.End} hp={p.Damage} pushes={p.PushOnlyCount}");
+                if (p.TeamIndex != 0 || p.CrewId != _polarFollowupCrew || p.Weapon != WeaponId.Cannonball ||
+                    p.End == ThrowEndKind.InFlight) return;
+                Log($"侧移续攻回执：红#{_polarFollowupPiece} 实例#{p.CrewId} {p.End} 爆点={p.Impact} 伤害={p.Damage}");
+                if (p.End == ThrowEndKind.Burst && p.Impact.HasValue) PolarSideStepShot = p;
+                _polarFollowupCrew = -1;
+            }
             void OnDamage(CrewDamagedPayload p) => Log($"命中 team={p.TeamIndex} id={p.CrewId} -{p.Damage}, HP={p.Health}");
             void OnDeath(CrewDiedPayload p)
             {
