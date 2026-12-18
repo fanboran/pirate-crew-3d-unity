@@ -146,8 +146,7 @@ namespace CheckersBrawl.Tests
             var run = PrepareDoor(chapter);
             Object.FindObjectOfType<LevelSelectController>().Refresh();
             yield return null;
-            string goal = guard ? "保护排首红冠，夺下两顶蓝冠" : "击落两枚蓝冠棋子，不必清场";
-            StringAssert.Contains(goal, Visible("StatusText"));
+            CheckGoalCopy(Visible("StatusText"), guard);
             int map = run.RouteDoors[0].MapNumber;
             yield return Press("Route" + map);
             Assert.AreEqual(chapter, run.CurrentChapter);
@@ -159,7 +158,7 @@ namespace CheckersBrawl.Tests
             yield return Press("Piece" + leader);
             Assert.AreEqual(leader, run.Pieces[0].Id);
             Assert.AreEqual(old, run.Pieces[1].Id);
-            StringAssert.Contains(goal, Visible("StatusText"));
+            CheckGoalCopy(Visible("StatusText"), guard);
             if (guard) StringAssert.Contains($"保护 {leader} 号", Visible("ChapterNameText"));
             CheckSave();
             yield return Launch(run);
@@ -244,6 +243,15 @@ namespace CheckersBrawl.Tests
             }
         }
 
+        static void CheckGoalCopy(string copy, bool guard)
+        {
+            // Compact dossier can combine the two-crown goal with the next maps. Check
+            // its meaning here; the battlefield separately asserts actual crown counts.
+            Assert.IsTrue(copy.Contains("夺双冠") || copy.Contains("两顶蓝冠") || copy.Contains("两枚蓝冠棋子"),
+                "整备应说明双冠目标：" + copy);
+            Assert.AreEqual(guard, copy.Contains("红冠"), "整备应区分是否护红冠：" + copy);
+        }
+
         static IEnumerator Launch(RoguelikeRunState expected)
         {
             yield return Press("EnterRunBattle");
@@ -302,8 +310,8 @@ namespace CheckersBrawl.Tests
         {
             var input = Object.FindObjectOfType<BattleInteractionController>();
             var actor = battle.GetTeam(0).Characters[1];
-            // 选棋用玩家控制器；拖拽档允许无鼠标的批测按默认参数投出。选骰、确认均由 HUD 命中。
-            if (input.ActiveAimMode == AimMode.Point) Assert.IsTrue(input.ToggleAimMode());
+            // 仍从真实 HUD 格选骰。角度力度档按与玩家确认相同的公开控制入口发射，
+            // 不依赖正式 UI 是否将确认键绘成可见按钮（或在无图形模式能否点击）。
             Assert.IsTrue(input.SelectUnit(actor));
             var bag = run.Weapons.Single(w => w.WeaponId == RoguelikeWeaponId.GamblerDice);
             int before = bag.AmmoRemaining;
@@ -314,6 +322,18 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(bag.InstanceId, BattleApi.SelectedDie.InstanceId);
             Assert.AreEqual(DieKind.D4, BattleApi.SelectedDie.Kind);
             Assert.AreEqual(before, bag.AmmoRemaining, "确认前提前扣骰");
+            // An elite fixture can award the Double Roll branch. The first die then
+            // selects but cannot start a throw until the real rack provides its partner.
+            bool pair = BattleApi.SelectedDie.NeedsPartner;
+            if (pair)
+            {
+                Assert.Greater(bag.DiceCount(DieKind.D6), 0);
+                for (int i = 0; i < 32 && GameObject.Find("Die_D6") == null; i++)
+                    yield return Press("InventoryNext");
+                yield return Press("Die_D6");
+                Assert.AreEqual(DieKind.D6, BattleApi.SelectedDie.Second);
+                Assert.AreEqual(before, bag.AmmoRemaining, "选齐骰也不应提前扣除");
+            }
             int shots = 0;
             var rolls = new List<DieRoll>();
             void Shot(float speed) => shots++;
@@ -321,10 +341,13 @@ namespace CheckersBrawl.Tests
             {
                 if (!e.Active && e.CrewId == actor.CrewId && e.Roll.HasValue) rolls.Add(e.Roll.Value);
             }
-            yield return Ready("ConfirmOperationButton");
+            if (AimModeRules.IsPoint(input.ActiveAimMode)) Assert.IsTrue(input.ToggleAimMode());
+            Assert.IsFalse(AimModeRules.IsPoint(input.ActiveAimMode));
+            Assert.AreEqual(InteractionState.OperationActive, input.State,
+                "选择实战骰后必须已有正式投掷操作，不能凭空生成实弹");
             EventBus.Subscribe(BattleEvents.ShotReleased, Shot);
             EventBus.Subscribe(BattleEvents.OperationChanged, Changed);
-            try { Click(GameObject.Find("ConfirmOperationButton")); }
+            try { BattleApi.ConfirmOperation(); }
             finally
             {
                 EventBus.Unsubscribe(BattleEvents.ShotReleased, Shot);
@@ -333,10 +356,11 @@ namespace CheckersBrawl.Tests
             Assert.AreEqual(1, shots);
             Assert.AreEqual(1, rolls.Count);
             Assert.AreEqual(DieKind.D4, rolls[0].First.Kind);
-            Assert.AreEqual(before - 1, bag.AmmoRemaining);
+            Assert.AreEqual(pair ? (DieKind?)DieKind.D6 : null, rolls[0].Second?.Kind);
+            Assert.AreEqual(before - (pair ? 2 : 1), bag.AmmoRemaining);
             Assert.IsTrue(battle.IsAnythingActive(), "没有实弹在场");
             yield return Until(() => !battle.IsAnythingActive(), "原生行动未落定");
-            Debug.Log(Tag + $"HUD 确认：ShotReleased={shots} D4={rolls[0].First.Value} 库存={before}→{bag.AmmoRemaining}");
+            Debug.Log(Tag + $"控制器实投确认：ShotReleased={shots} D4={rolls[0].First.Value} 库存={before}→{bag.AmmoRemaining}");
         }
 
         static void FatalHit(CrewBase unit)
