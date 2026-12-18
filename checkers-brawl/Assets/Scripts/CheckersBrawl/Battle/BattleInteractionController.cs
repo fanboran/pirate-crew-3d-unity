@@ -351,6 +351,7 @@ namespace CheckersBrawl.Battle
             _input = GetComponent<BattleInputReader>();
             if (_input == null)
                 _input = gameObject.AddComponent<BattleInputReader>();
+            GroundingRiskCue.Attach(this, battle, battleCamera, cameraDriver);
         }
 
         void OnEnable()
