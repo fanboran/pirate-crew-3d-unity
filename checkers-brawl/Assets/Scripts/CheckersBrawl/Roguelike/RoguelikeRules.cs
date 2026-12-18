@@ -27,6 +27,14 @@ namespace CheckersBrawl.Roguelike
         /// <summary>开局复活额度。</summary>
         public const int InitialReviveQuota = 10;
 
+        public static int OpeningQuota(RunOpening opening) => opening switch
+        {
+            RunOpening.Standard => InitialReviveQuota,
+            RunOpening.Boots => InitialReviveQuota - 2,
+            RunOpening.Dice => InitialReviveQuota - 3,
+            _ => -1
+        };
+
         /// <summary>重骰战利品消耗的复活额度。</summary>
         public const int RerollQuotaCost = 1;
 

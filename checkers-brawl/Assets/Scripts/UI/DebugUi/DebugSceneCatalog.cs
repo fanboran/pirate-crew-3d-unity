@@ -86,17 +86,6 @@ namespace CheckersBrawl.UI.DebugUi
         };
 
         /// <summary>
-        /// 已补成可玩关卡的展示场：它们由关卡资产库出「关卡」行，不再在「场景」组重复列。
-        /// 场景资产仍留在 Build Settings（编辑器里可直接打开做美术）。
-        /// </summary>
-        static readonly HashSet<string> PlayableLevelScenes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "PixelartGemMap",
-            "PixelartMechDemo",
-            "PixelartMechAnim",
-        };
-
-        /// <summary>
         /// 是否为应用外壳场景（外壳场景不进清单）。名单唯一真源在
         /// <see cref="SceneNames.IsShellScene"/>——调试清单的排除与调试场 ESC 出口的排除
         /// 必须是同一份，否则会出现"清单里能进、ESC 却退不回来"的错位。
@@ -141,8 +130,6 @@ namespace CheckersBrawl.UI.DebugUi
                         ? null
                         : Path.GetFileNameWithoutExtension(path);
                     if (string.IsNullOrEmpty(sceneName) || IsShellScene(sceneName) || !seen.Add(sceneName))
-                        continue;
-                    if (PlayableLevelScenes.Contains(sceneName))
                         continue;
 
                     entries.Add(Entry.ForScene(sceneName, sceneNumber++));

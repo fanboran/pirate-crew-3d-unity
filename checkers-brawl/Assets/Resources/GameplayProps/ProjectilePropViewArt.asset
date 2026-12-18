@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1596e92b6b8c401f8bc72dd7086ecd47, type: 3}
+  m_Name: ProjectilePropViewArt
+  m_EditorClassIdentifier:
+  springBanana: {fileID: 7867163694151525725, guid: 909a96cbc441c3b46a30e3ee0f2329b5, type: 3}
+  tokenCoral: {fileID: 2100000, guid: f791c576462ce684fa13b7cfc57f819a, type: 2}
+  tokenInk: {fileID: 2100000, guid: 74eb992f7ec5a5b4db43d4ce5295d965, type: 2}
+  tokenAmber: {fileID: 2100000, guid: f3617b9946d07864a876ac2036935a3d, type: 2}
+  tokenIvory: {fileID: 2100000, guid: b8dd021af501ae64d8dee1909c538cb3, type: 2}

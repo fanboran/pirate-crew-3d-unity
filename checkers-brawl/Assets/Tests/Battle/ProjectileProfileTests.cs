@@ -39,16 +39,16 @@ namespace CheckersBrawl.Battle.Tests
             foreach (WeaponId id in AllWeaponIds)
             {
                 ProjectileProfile p = ProjectileProfile.FromStats(Stats(id));
-                if (id != WeaponId.PiecesOfEight)
+                if (id != WeaponId.PiecesOfEight && id != WeaponId.Boulder)
                 {
                     Assert.AreEqual(reference.HalfWidth, p.HalfWidth, 1e-6f, id.ToString());
                     Assert.AreEqual(reference.HalfHeight, p.HalfHeight, 1e-6f, id.ToString());
                 }
-                Assert.AreEqual(reference.Mass, p.Mass, 1e-6f, id.ToString());
+                Assert.AreEqual(id == WeaponId.Boulder ? Stats(id).Weight : reference.Mass, p.Mass, 1e-6f, id.ToString());
                 Assert.AreEqual(reference.UsesGravity, p.UsesGravity, id.ToString());
                 Assert.AreEqual(reference.GravityScale, p.GravityScale, 1e-6f, id.ToString());
                 Assert.AreEqual(reference.TwangMax, p.TwangMax, 1e-6f, id.ToString());
-                Assert.IsTrue(p.HasExplosion, id.ToString());
+                Assert.AreEqual(id != WeaponId.Boulder, p.HasExplosion, id.ToString());
                 Assert.AreEqual(ProjectileShape.Sphere, p.Shape, id.ToString());
             }
         }

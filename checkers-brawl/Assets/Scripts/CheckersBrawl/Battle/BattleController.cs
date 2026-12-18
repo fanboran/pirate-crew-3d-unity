@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using CheckersBrawl.Core;
 using CheckersBrawl.Roguelike;
@@ -38,7 +39,7 @@ namespace CheckersBrawl.Battle
     /// <see cref="LevelSource"/> 注入。
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class BattleController : MonoBehaviour
+    public sealed partial class BattleController : MonoBehaviour
     {
         [Header("组装引用（场景内直连）")]
         [SerializeField] CrewBase crewPrefab;
@@ -95,11 +96,32 @@ namespace CheckersBrawl.Battle
         readonly BattlePhysicsWorld _physicsWorld = new BattlePhysicsWorld();
         int _obstaclesSyncedFrame = -1;
         bool _spawned;
+        bool _spawnFailed;
+        public bool SpawnFailed => _spawnFailed;
+        public string SpawnFailureReason { get; private set; }
         bool _matchFinished;
+        RunObjective _objective;
+        CrewBase _protectedFirst;
+        CrewBase _blueKing;
+        CrewBase _blueTwin;
+
+        public RunObjective Objective => _objective;
+        public int CrownsLeft => (IsAlive(_blueKing) ? 1 : 0) + (IsAlive(_blueTwin) ? 1 : 0);
+        internal bool HasCrown(CrewBase unit) => unit != null &&
+            (unit == _protectedFirst || unit == _blueKing || unit == _blueTwin);
+        public bool LostCrown => _objective.GuardFirst && !IsAlive(_protectedFirst);
+
+        static bool IsAlive(CrewBase unit) => unit != null && unit.Alive;
+        bool PlayerStanding => _objective.PlayerStanding(_teams[0].AnyAlive, IsAlive(_protectedFirst));
+        bool RivalStanding => _objective.RivalStanding(_teams[1].AnyAlive, CrownsLeft);
         float _waterWorldY;
         int _nextCrewId;
         IReadOnlyList<int> _runBinding;
         public bool IsPlayerRunBattle => _runBinding != null && RoguelikeRunApi.HasPlayerRun;
+        public bool PlayerConcededRun { get; private set; }
+
+        /// <summary>本场密封补给。开局广播前已建立；UI 不参与发奖。</summary>
+        public BattleSupply Supplies { get; private set; }
         List<CrewBase> _runTeam;
 
         readonly Dictionary<DieKind, DieArtwork> _diceArt = new Dictionary<DieKind, DieArtwork>();
@@ -110,6 +132,15 @@ namespace CheckersBrawl.Battle
             if (!_diceArt.TryGetValue(kind, out var art))
                 _diceArt.Add(kind, art = new DieArtwork(kind));
             return art;
+        }
+
+        // _runBinding 是入场时冻结的“红方席位 → 永久棋号”。战后阵亡会缩短编队，
+        // 因此不可再用当前 Run.Pieces、交错的 CrewId，或战斗中的顺序反推身份。
+        internal int RunPieceIdFor(CrewBase unit)
+        {
+            if (!IsPlayerRunBattle || unit == null || _runTeam == null) return 0;
+            int slot = _runTeam.IndexOf(unit);
+            return slot >= 0 && slot < _runBinding.Count ? _runBinding[slot] : 0;
         }
 
         internal void CollectDiceSets(CrewBase unit, List<WeaponInstanceState> sets) =>
@@ -194,6 +225,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>水面世界 Y（Unity 约定，y 向上）。</summary>
         public float WaterWorldY => _waterWorldY;
+        public bool HasExitWater => _physicsWorld.HasExitWater;
 
         /// <summary>爆炸/单位射线层掩码。</summary>
         public LayerMask CrewLayerMask => crewLayerMask;
@@ -212,7 +244,8 @@ namespace CheckersBrawl.Battle
             turnManager != null ? turnManager.PickCenterTarget() : null;
 
         /// <summary>对局是否已结束。</summary>
-        public bool IsMatchOver => TurnRules.IsMatchOver(_teams[0].AnyAlive, _teams[1].AnyAlive);
+        public bool IsMatchOver => _spawned && !_spawnFailed
+            && (_matchFinished || TurnRules.IsMatchOver(PlayerStanding, RivalStanding));
 
         // ------------------------------------------------------------------
         // 生命周期
@@ -220,19 +253,47 @@ namespace CheckersBrawl.Battle
 
         void Awake()
         {
-            if (!BuildLevelSource())
+            // This is the formal Battle controller, not the legacy shoreline experiment.
+            // Set identity even on failure, and before any dependent scene component starts.
+            ambientDirector?.ApplyLevel(LevelSourceResolver.FallbackLevelNumber);
+            try
             {
-                RoguelikeRunApi.CancelRequest();
-                return;
-            }
+                if (!BuildLevelSource())
+                {
+                    FailSetup("没有找到正式关卡数据。");
+                    return;
+                }
+                ambientDirector?.ApplyLevel(LevelNumber);
+                if (turnManager == null)
+                {
+                    FailSetup("缺少回合控制器。");
+                    return;
+                }
 
-            RebuildSceneArt();
-            Physics.SyncTransforms();
-            _physicsWorld.Configure(
-                new SceneTerrainCollision(BattleLayers.TerrainMask),
-                _waterWorldY, _plan.WorldWidth, _plan.WorldDepth);
-            ApplyPhysicsConvention();
-            SpawnTeams();
+                RebuildSceneArt();
+                Physics.SyncTransforms();
+                _physicsWorld.Configure(
+                    new SceneTerrainCollision(BattleLayers.TerrainMask),
+                    _waterWorldY, _plan.WorldWidth, _plan.WorldDepth,
+                    TerrainSurfaceRules.HasExitWater(sceneArt, _waterWorldY, _plan.WorldWidth, _plan.WorldDepth));
+                if (!SpawnTeams(out string problem))
+                {
+                    FailSetup(problem);
+                    return;
+                }
+                ApplyPhysicsConvention();
+                BindMatchServices();
+                _spawned = true;
+            }
+            catch (Exception error)
+            {
+                FailSetup("战场装配出现异常，请重新选关。");
+                Debug.LogException(error, this);
+            }
+        }
+
+        void BindMatchServices()
+        {
             bool preview = CommandLineOptions.Has(ToolFlags.RoguelikeBattle);
             if (RoguelikeRunApi.BattleRequested || preview)
             {
@@ -245,15 +306,75 @@ namespace CheckersBrawl.Battle
                         if (RoguelikeRunApi.Run.TryGetAttachmentBonusesAtSlot(i, out var bonus))
                             _runTeam[i].SetRunBonuses(bonus.MaxHealthBonus, bonus.ExtraJumps > 0, bonus.ReducesKnockback);
                     }
+                if (IsPlayerRunBattle)
+                    BindObjective(RoguelikeRunApi.Run);
                 if (_runBinding == null)
                     Debug.LogWarning($"肉鸽战斗未绑定，请检查局状态、单人模式与红队人数（{_runTeam.Count}）。");
             }
+
+            foreach (var team in _teams) BattleOpeningKit.Apply(team);
+            if (IsPlayerRunBattle)
+                for (int i = 0; i < _runTeam.Count; ++i)
+                    BattleOpeningKit.ApplyPersonalAnchor(_runTeam[i].Inventory,
+                        RoguelikeRunApi.PersonalAnchorGrant(_runBinding, i));
+            int lootSeed;
+            if (IsPlayerRunBattle)
+            {
+                var run = RoguelikeRunApi.Run;
+                lootSeed = SupplyLootRules.DropSeed(
+                    RoguelikeRouteRules.DoorSeed(run.Seed, run.CurrentChapter, run.CurrentLevel),
+                    LevelNumber, (int)run.CurrentNode);
+            }
+            else
+                lootSeed = unchecked((int)DateTime.UtcNow.Ticks ^ Environment.TickCount);
+            Supplies = new BattleSupply(this, _source.Asset.airdropPool, lootSeed);
+            Supplies.Revealed += BattleUiBridge.RevealSupply;
+            Supplies.Received += BattleUiBridge.ReceiveSupply;
+        }
+
+        // 王位只在开局分配，阵亡不递补。第二顶蓝冠放在与第一顶相隔最远的另一出生位。
+        void BindObjective(RoguelikeRunState run)
+        {
+            _objective = RunObjective.For(run.CurrentNode, run.CurrentChapter);
+            if (_objective.GuardFirst)
+            {
+                _protectedFirst = _runTeam[0];
+                _protectedFirst.GetComponent<SelectionHealthBar>()?.ShowCrown();
+            }
+            if (_objective.EnemyCrowns == 0) return;
+            _blueKing = _teams[1].Captain() ?? _teams[1].FirstAlive();
+            CrownRival(_blueKing);
+            if (_objective.EnemyCrowns == 1 || _blueKing == null) return;
+
+            float farthest = -1f;
+            foreach (var unit in _teams[1].Characters)
+            {
+                if (unit == _blueKing || !IsAlive(unit)) continue;
+                float distance = (unit.transform.position - _blueKing.transform.position).sqrMagnitude;
+                if (distance <= farthest) continue;
+                farthest = distance;
+                _blueTwin = unit;
+            }
+            CrownRival(_blueTwin);
+        }
+
+        static void CrownRival(CrewBase unit)
+        {
+            if (!IsAlive(unit)) return;
+            var armor = RoguelikeCatalog.GetAttachment(AttachmentId.ArmorShell);
+            unit.SetRunBonuses(armor.MaxHealthBonus, false, true);
+            unit.GetComponent<SelectionHealthBar>()?.ShowCrown();
         }
 
         void Start()
         {
-            // Awake 取不到关卡资产时已报错，这里不再往下推进（回合/结算都需要出战计划）。
-            if (_plan == null)
+            if (_spawnFailed)
+            {
+                EventBus.Publish(BattleEvents.SetupFailed, SpawnFailureReason);
+                StartCoroutine(LeaveFailedSetup());
+                return;
+            }
+            if (!_spawned)
                 return;
 
             if (waterPlane != null)
@@ -265,12 +386,41 @@ namespace CheckersBrawl.Battle
 
             SetupBattleEnvironment();
 
+            LocalDuelTrace.TryAttach(this);
             EventBus.Publish(BattleEvents.BattleStarted, new BattleStartedPayload(LevelNumber, TeamCount));
 
-            if (turnManager != null)
-                turnManager.StartBattle();
-            else
-                global::CheckersBrawl.Core.Log.Error("[BattleController] 未接线 TurnManager，回合不会推进。");
+            turnManager.StartBattle();
+        }
+
+        void FailSetup(string detail)
+        {
+            _spawnFailed = true;
+            _spawned = false;
+            SpawnFailureReason = _plan != null ? $"关卡 {LevelNumber} 未能开始：{detail}" : $"战场未能开始：{detail}";
+            Log.Error("[BattleSetup] " + SpawnFailureReason);
+            RoguelikeRunApi.CancelRequest();
+            RoguelikeRunApi.AbortBattle(_runBinding);
+            Supplies?.Dispose();
+            foreach (CrewBase crew in _allCrews)
+                if (crew != null) crew.gameObject.SetActive(false);
+        }
+
+        // Allow the current LoadSceneAsync/fade to finish; never stack an empty battle as a return point.
+        IEnumerator LeaveFailedSetup()
+        {
+            float earliest = Time.realtimeSinceStartup + 1.10f;
+            float deadline = earliest + 3.0f;
+            while (Time.realtimeSinceStartup < earliest) yield return null;
+            while (this != null && Time.realtimeSinceStartup < deadline)
+            {
+                var loader = SceneLoader.Instance;
+                if (loader != null && !loader.IsLoading && loader.TryLeaveFailedBattle()) yield break;
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != SceneNames.Battle)
+                    yield break;
+                yield return null;
+            }
+            // If navigation is unavailable, leave state published so a caller can provide its Esc fallback.
+            Log.Warn("[BattleSetup] 自动返回未完成。 " + SpawnFailureReason);
         }
 
         void OnEnable()
@@ -286,6 +436,9 @@ namespace CheckersBrawl.Battle
 
         void OnDestroy()
         {
+            ClearFieldWeapon();
+            ClearCherrySplits();
+            Supplies?.Dispose();
             foreach (var art in _diceArt.Values) art.Release();
             _diceArt.Clear();
             RoguelikeRunApi.AbortBattle(_runBinding);
@@ -300,6 +453,7 @@ namespace CheckersBrawl.Battle
 
         void OnTurnEnded(int teamNumber)
         {
+            FinishCoinBurst();
             // 载荷是队伍编号，本方法只做“回合结束”的收尾（清掉到期的弹体），不用队伍号。
             for (int i = _projectiles.Count - 1; i >= 0; i--)
             {
@@ -314,6 +468,17 @@ namespace CheckersBrawl.Battle
                     Destroy(projectile.gameObject);
             }
         }
+
+        void FixedUpdate()
+        {
+            if (!_spawned || _matchFinished || BattlePause.IsPaused) return;
+            StepCoinVolley();
+            StepFieldWeapon(Time.fixedDeltaTime);
+            StepCherrySplits(Time.fixedDeltaTime);
+            Supplies?.Tick(Time.fixedDeltaTime);
+        }
+
+        void LateUpdate() => Supplies?.SyncVisualFloor();
 
         void Update()
         {
@@ -360,7 +525,7 @@ namespace CheckersBrawl.Battle
             _plan = _source.Plan;
             _waterWorldY = _source.WaterWorldY;
             _teams[0] = new BattleTeam(1, aiControlled: false);
-            _teams[1] = new BattleTeam(2, aiControlled: team1IsAi);
+            _teams[1] = new BattleTeam(2, aiControlled: team1IsAi && !HotSeatSession.OwnsBattle(_source.LevelNumber));
             return true;
         }
 
@@ -421,88 +586,75 @@ namespace CheckersBrawl.Battle
             Time.fixedDeltaTime = LevelGeometry.FrameSeconds;
         }
 
-        void SpawnTeams()
+        bool SpawnTeams(out string problem)
         {
-            if (crewPrefab == null && crewVisualPrefab == null)
+            problem = null;
+            // 单一外观档；未接线时回落到方块预制体。
+            CrewBase prefab = crewVisualPrefab != null ? crewVisualPrefab : crewPrefab;
+            if (prefab == null)
             {
-                global::CheckersBrawl.Core.Log.Error("[BattleController] 未配置 CrewBase 预制体，无法生成出战单位。");
-                return;
+                problem = "缺少出战棋子预制体。";
+                return false;
             }
 
             int redSlots = RoguelikeRunApi.BattleRequested && _teams[1].AiControlled
                 ? RoguelikeRunApi.Run.PieceCount : int.MaxValue;
+            var entries = new List<SpawnPlanEntry>(_plan.Entries.Count);
+            var requests = new List<CrewSpawnRules.Body>(_plan.Entries.Count);
             for (int i = 0; i < _plan.Entries.Count; i++)
             {
                 SpawnPlanEntry entry = _plan.Entries[i];
                 if (entry.TeamIndex == CrewCatalog.RedTeamIndex && redSlots-- <= 0)
                     continue;
-                Transform root = entry.TeamIndex == 0 ? team0Root : team1Root;
-                if (root == null)
-                    root = transform;
+                Transform parent = SpawnRoot(entry.TeamIndex);
+                Vector3 scale = parent.lossyScale;
+                Vector3 absoluteScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                entries.Add(entry);
+                requests.Add(new CrewSpawnRules.Body(entry.WorldPosition,
+                    Vector3.Scale(prefab.ColliderCenterOffset, scale),
+                    Vector3.Scale(prefab.WorldHalfExtents, absoluteScale)));
+            }
 
-                // 单一外观档（无职业外观分档）；未接线回落 crewPrefab（方块兜底）。
-                CrewBase prefab = crewVisualPrefab != null ? crewVisualPrefab : crewPrefab;
-                if (prefab == null)
-                    continue;
+            if (!CrewSpawnRules.TryPlan(_physicsWorld, requests, out Vector3[] positions, out int failed))
+            {
+                var entry = entries[failed];
+                problem = $"{entry.TypeName}（队伍 {entry.TeamIndex + 1}）出生点 "
+                    + $"({entry.WorldPosition.x:F2}, {entry.WorldPosition.z:F2}) 附近没有可站的碰撞面，请重新选关。";
+                return false;
+            }
 
-                // 站面抬升：单位脚底要落在地表上（LevelGeometry 的 WorldPosition 只算基础地面，
-                // 站面高度在 BattleController 这一层叠加，避免改 LevelGeometry 的口径）。
-                // 枢轴高度按**当前预制体碰撞箱世界半高**算：方块兜底 0.5，Crew 视觉预制体
-                // 根缩放 y=0.5 ⇒ 半高 0.25；固定 0.5 会让 Crew 整队悬空 0.25 m。
-                Vector3 spawnPosition = entry.WorldPosition;
-                float ground = SpawnGroundWorldY(entry);
-                float pivot = UnitPivotHeightFor(prefab);
-                spawnPosition.y = ground + pivot;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                SpawnPlanEntry entry = entries[i];
+                Vector3 position = positions[i];
+                var request = requests[i];
+                float footY = position.y + request.CenterOffset.y - request.HalfExtents.y;
                 Debug.Log($"[SpawnTeams] {entry.TypeName} t{entry.TeamIndex} "
-                    + $"cell=({entry.CellX},{entry.CellY}) world=({entry.WorldPosition.x:F2},{entry.WorldPosition.z:F2}) "
-                    + $"ground={ground:F2} pivot={pivot:F2} spawnY={spawnPosition.y:F2}");
+                    + $"cell=({entry.CellX},{entry.CellY}) authored=({entry.WorldPosition.x:F2},{entry.WorldPosition.z:F2}) "
+                    + $"world=({position.x:F2},{position.z:F2}) foot={footY:F3} spawnY={position.y:F3}");
 
                 var spawnEntry = new SpawnPlanEntry(
                     entry.TeamIndex, entry.TypeName, entry.Luck, entry.CellX, entry.CellY,
-                    spawnPosition, entry.InitialWeapons);
-
-                CrewBase crew = Instantiate(prefab, spawnPosition, Quaternion.identity, root);
+                    position, entry.InitialWeapons);
+                CrewBase crew = Instantiate(prefab, position, Quaternion.identity, SpawnRoot(entry.TeamIndex));
                 crew.Initialize(_nextCrewId++, spawnEntry);
                 crew.AttachBattle(this);
                 _allCrews.Add(crew);
                 _teams[entry.TeamIndex].Add(crew);
             }
 
-            // 把本局关卡号交给氛围层（水层装饰按关规则与日志用）。
-            ambientDirector?.ApplyLevel(LevelNumber);
-
-            _spawned = true;
+            if (!_teams[0].AnyAlive || !_teams[1].AnyAlive)
+            {
+                problem = "缺少一个阵营的出战棋子。";
+                return false;
+            }
+            return true;
         }
 
-        /// <summary>
-        /// 单位枢轴离地高度 = 预制体碰撞体底面到根原点的距离（脚底贴地）。
-        /// 公式 = (碰撞体半高 − 碰撞体中心局部 Y) × 根缩放 Y：
-        /// 方块兜底 CrewBase（center 0、半高 0.5）→ 0.5；
-        /// Crew 视觉预制体（高 2.0321、center y 0.76605）→ 0.25。
-        /// 固定用 <see cref="LevelGeometry.UnitPivotHeight"/>（0.5）会让 Crew 单位悬空
-        /// 0.25 m（实拍：脚底与云面之间一条缝）。
-        /// </summary>
-        static float UnitPivotHeightFor(CrewBase prefab)
+        Transform SpawnRoot(int teamIndex)
         {
-            float scaleY = Mathf.Abs(prefab.transform.localScale.y);
-            BoxCollider box = prefab.GetComponent<BoxCollider>();
-            if (box != null)
-                return Mathf.Max(0.01f, (box.size.y * 0.5f - box.center.y) * scaleY);
-            CapsuleCollider capsule = prefab.GetComponent<CapsuleCollider>();
-            if (capsule != null)
-                return Mathf.Max(0.01f, (capsule.height * 0.5f - capsule.center.y) * scaleY);
-            return LevelGeometry.UnitPivotHeight;
-        }
-
-        /// <summary>
-        /// 出生站面的世界 Y（不含 <see cref="LevelGeometry.UnitPivotHeight"/>，调用方叠加）：
-        /// 直接在场景平台模型的碰撞代理上向下采样；没有命中时落回基础地面。
-        /// </summary>
-        float SpawnGroundWorldY(in SpawnPlanEntry entry)
-        {
-            float surface = _physicsWorld.SampleSurfaceY(
-                entry.WorldPosition.x, entry.WorldPosition.z, out _, out bool isVoid);
-            return isVoid ? LevelGeometry.GroundTopY : surface;
+            Transform root = teamIndex == 0 ? team0Root : team1Root;
+            return root != null ? root : transform;
         }
 
         /// <summary>取队伍（teamIndex 0/1）。</summary>
@@ -528,10 +680,41 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        CrewBase ActingPlayerForClick()
+        {
+            var team = CurrentTeam;
+            var crew = team?.SelectedCharacter;
+            if (team == null || team.AiControlled || crew == null || !crew.Alive || IsMatchOver
+                || BattlePause.IsPaused || BattleUiBridge.ConfirmDialogOpen || Supplies?.Busy == true)
+                return null;
+            return crew;
+        }
+
+        internal bool CanClickDetonateBanana
+        {
+            get
+            {
+                var crew = ActingPlayerForClick();
+                if (crew == null || IsGullDeliveryActive) return false;
+                for (int i = 0; i < _projectiles.Count; i++)
+                    if (_projectiles[i] != null && _projectiles[i].CanClickBananaFor(crew)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>战场上的人类点击命令，只发给本回合自己的可远爆弹体。</summary>
+        public void RequestClickDetonateForCurrentPlayer()
+        {
+            var crew = ActingPlayerForClick();
+            if (crew == null) return;
+            for (int i = 0; i < _projectiles.Count; i++)
+                if (_projectiles[i] != null) _projectiles[i].RequestClickDetonateFor(crew);
+        }
+
         /// <summary>inactivity 判定：是否有角色/弹体在动，或玩家正在瞄准。</summary>
         public bool IsAnythingActive()
         {
-            if (_pendingDice != 0) return true;
+            if (_coinOwner != null || _pendingDice != 0 || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive) return true;
             for (int i = 0; i < _allCrews.Count; i++)
             {
                 CrewBase crew = _allCrews[i];
@@ -558,7 +741,8 @@ namespace CheckersBrawl.Battle
         public bool SelectCharacter(CrewBase crew)
         {
             BattleTeam team = CurrentTeam;
-            if (team == null || crew == null || !crew.Alive || crew.TeamIndex != team.TeamIndex)
+            // 动作已耗尽到正式换队之间还有一段稳定等待，重复点自己不能重置这段倒计时。
+            if (team == null || team.IsTurnComplete || crew == null || !crew.Alive || crew.TeamIndex != team.TeamIndex)
                 return false;
 
             // 已经选过同一角色（continueTurn）或尚未选人时才允许；换人需未行动。
@@ -611,6 +795,7 @@ namespace CheckersBrawl.Battle
         {
             float radiusWorld = LevelGeometry.PixelsToUnits(ExplosionResolver.Radius(size));
             BattleExplosionFx.Spawn(worldCenter, radiusWorld, PhysicsWorld);
+            Supplies?.ApplyExplosion(worldCenter, radiusWorld, maxDamage);
             int overlapCount = OverlapSphereScratch(
                 ref _explosionOverlapScratch, worldCenter, radiusWorld, crewLayerMask);
             Collider[] overlaps = _explosionOverlapScratch;
@@ -648,8 +833,14 @@ namespace CheckersBrawl.Battle
                 // 单位换算仍走 LevelGeometry.FlashSpeedScale（Flash px/帧 → 米/秒）。
                 Vector3 deltaV = LevelGeometry.FlashVelocityDeltaToArena(hit.DeltaVx, hit.DeltaVy);
                 deltaV.y = hit.DeltaVUp * LevelGeometry.FlashSpeedScale;
-                target.ApplyImpulseDelta(deltaV);
+                int before = target.Health;
+                Vector3 priorVelocity = target.CurrentVelocity;
+                target.ApplyImpulseDelta(deltaV, reportPushOnly: hit.Damage < .5f);
+                bool pushed = (target.CurrentVelocity - priorVelocity).sqrMagnitude >= .04f;
                 target.SubtractHealth(hit.Damage);
+                // Count this contact before the chain-reaction pass, not the next nearby event.
+                if (source != null)
+                    source.CountDirectContact(target.CrewId, before - target.Health, pushed);
             }
 
             if (caster != null)
@@ -657,6 +848,7 @@ namespace CheckersBrawl.Battle
 
             // §5.3：对箱体以距离判定命中即 box.explode()（炸药桶连锁）。
             // 近似：以爆心球形 OverlapSphere 扫描场上的可连锁弹体（文档为 AABB 最近点距离）。
+            PulsePlacedProps(worldCenter, radiusWorld, caster);
             TriggerChainReactions(worldCenter, radiusWorld, source);
 
             LogExplosionDiagnostics(worldCenter, radiusWorld, result);
@@ -749,8 +941,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>
         /// 跨回合常驻物注册表（放置物域纯数据，与弹体域 _projectiles 分立）：
-        /// 将来 mine/gunpowderBarrel/woodenCrate/cannon 放置时经
-        /// <see cref="PersistentObjectHandle"/> 登记；回合边界不清理（容器语义）。
+        /// 已部署场景物按实体位置登记；回合边界不清理。
         /// </summary>
         public PersistentObjectRegistry PersistentObjects { get; } = new PersistentObjectRegistry();
 
@@ -767,6 +958,8 @@ namespace CheckersBrawl.Battle
         public int SpawnWeaponProjectiles(
             WeaponStats stats, CrewBase owner, Vector3 originWorld, Vector3 velocity, DieRoll? roll = null)
         {
+            // 地表型动作只能经专用空间判定；避免错误调用把锚/潮浪生成通用炸弹。
+            if (FieldWeaponRules.Handles(stats.Id)) return 0;
             IReadOnlyList<ProjectileSpawn> plan = ProjectileSpawnPlanner.Plan(stats, originWorld, velocity);
 
             for (int i = 0; i < plan.Count; i++)
@@ -905,6 +1098,7 @@ namespace CheckersBrawl.Battle
             projectile.Initialize(stats, this, owner, spawn.Kinematic, spawn.WorldVelocity);
             projectile.Roll = roll;
             if (art != null) projectile.DieVisual = art.Attach(go.transform);
+            else ProjectilePropFlightVisuals.TryReplace(stats.Id, projectile, profile, spawn.WorldVelocity);
             // 兜底材质所有权移交弹体（OnDestroy 按播放/编辑分支销毁）。工厂无缓存、每弹一份
             // 独立实例，逐弹销毁不会误伤其他弹体或任何资产材质。
             projectile.AttachOwnedMaterial(fallbackMaterial);
@@ -912,7 +1106,50 @@ namespace CheckersBrawl.Battle
             if (!_projectiles.Contains(projectile))
                 _projectiles.Add(projectile);
 
+            if (!spawn.Kinematic && owner != null && !roll.HasValue)
+                projectile.BeginFeedback(++_throwToken, owner);
             return projectile;
+        }
+
+        int _throwToken;
+
+        // 放置物没有可归因的即时命中；持续演出另在最后一次实际接触之后结账。
+        void AnnounceBoardAction(CrewBase owner, WeaponId id) =>
+            new BoardActionReceipt(this, owner, id).Resolve(ThrowEndKind.Other);
+
+        sealed class BoardActionReceipt
+        {
+            readonly ThrowFeedbackPayload _begin;
+            int _damage, _victim = -1;
+            bool _multipleVictims;
+            HashSet<int> _pushes;
+
+            internal BoardActionReceipt(BattleController battle, CrewBase owner, WeaponId weapon)
+            {
+                _begin = new ThrowFeedbackPayload(++battle._throwToken, owner.CrewId, owner.TeamIndex, weapon);
+                EventBus.Publish(BattleEvents.ThrowBegan, _begin);
+            }
+
+            internal void Contact(CrewBase pawn, int before, Vector3 previousVelocity)
+            {
+                int removed = before - pawn.Health;
+                if (removed > 0)
+                {
+                    if (_victim >= 0 && pawn.CrewId != _victim) _multipleVictims = true;
+                    _victim = pawn.CrewId;
+                    _damage += removed;
+                }
+                else if ((pawn.CurrentVelocity - previousVelocity).sqrMagnitude >= .04f)
+                {
+                    _pushes ??= new HashSet<int>();
+                    _pushes.Add(pawn.CrewId);
+                }
+            }
+
+            internal void Resolve(ThrowEndKind end = ThrowEndKind.FieldComplete) =>
+                EventBus.Publish(BattleEvents.ThrowResolved, new ThrowFeedbackPayload(
+                    _begin.Token, _begin.CrewId, _begin.TeamIndex, _begin.Weapon, end,
+                    _damage, _pushes?.Count ?? 0, _multipleVictims ? -1 : _victim));
         }
 
         /// <summary>
@@ -1020,24 +1257,48 @@ namespace CheckersBrawl.Battle
         // §3.3 胜负与得分
         // ------------------------------------------------------------------
 
-        /// <summary>检查并结算对局结果（任一方全灭即结束）。幂等。</summary>
+        /// <summary>双方按本场目标判定胜负。无王冠规则时为全灭判定。</summary>
         public void CheckMatchOver()
         {
-            if (_matchFinished)
+            // 先兑现已触箱的奖励，避免最后一击与短演出同帧导致已领物品消失。
+            if (!_spawned || _spawnFailed || _matchFinished || Supplies?.Busy == true || IsFieldWeaponActive || IsCherrySplitActive)
                 return;
 
-            bool team0Alive = _teams[0].AnyAlive;
-            bool team1Alive = _teams[1].AnyAlive;
+            bool team0Alive = PlayerStanding;
+            bool team1Alive = RivalStanding;
             if (!TurnRules.IsMatchOver(team0Alive, team1Alive))
                 return;
 
-            _matchFinished = true;
+            CommitMatchResult(TurnRules.ComputeOutcome(team0Alive, team1Alive, _teams[1].AiControlled));
+        }
 
-            MatchOutcome outcome = TurnRules.ComputeOutcome(team0Alive, team1Alive, _teams[1].AiControlled);
+        /// <summary>Only an explicit player confirmation may turn an active adventure into a defeat.</summary>
+        internal bool TryConcedePlayerRun()
+        {
+            if (!_spawned || _spawnFailed || _matchFinished || IsMatchOver || !IsPlayerRunBattle)
+                return false;
+
+            PlayerConcededRun = true;
+            CommitMatchResult(MatchOutcome.LevelFailed);
+            return true;
+        }
+
+        void CommitMatchResult(MatchOutcome outcome)
+        {
+            _matchFinished = true;
+            FinishCoinBurst();
+            if (PlayerConcededRun)
+            {
+                ClearFieldWeapon();
+                ClearCherrySplits();
+                foreach (var projectile in _projectiles)
+                    if (projectile != null) projectile.enabled = false;
+            }
+            Supplies?.Dispose();
 
             // §3.3 / §7.3：1P 才有该得分口径；2P 热座记 0。
             int score = 0;
-            if (_teams[1].AiControlled)
+            if (_teams[1].AiControlled && !PlayerConcededRun)
                 score = ScoreRules.LevelScore(_teams[0].AverageHealth, _teams[0].TotalTurnsTaken, LevelNumber);
 
             if (_runBinding != null)

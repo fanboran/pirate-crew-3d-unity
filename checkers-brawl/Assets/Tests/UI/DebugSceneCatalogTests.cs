@@ -96,7 +96,7 @@ namespace CheckersBrawl.Tests
         }
 
         [Test]
-        public void Build_SkipsScenesThatAreNowPlayableLevels()
+        public void Build_KeepsArtTrialScenesInSceneGroup()
         {
             var entries = DebugSceneCatalog.Build(null, new[]
             {
@@ -106,8 +106,9 @@ namespace CheckersBrawl.Tests
                 "Assets/Scenes/Pixelart/PixelartCloud.unity",
             });
 
-            Assert.AreEqual(1, entries.Count);
-            Assert.AreEqual("PixelartCloud", entries[0].SceneName);
+            CollectionAssert.AreEqual(
+                new[] { "PixelartGemMap", "PixelartMechDemo", "PixelartMechAnim", "PixelartCloud" },
+                entries.ConvertAll(e => e.SceneName).ToArray());
         }
 
         [Test]

@@ -1,5 +1,8 @@
 namespace CheckersBrawl.Roguelike
 {
+    /// <summary>新局可选的出发方案；只在首战开始前调整，不写入解锁档。</summary>
+    public enum RunOpening { Standard, Boots, Dice }
+
     /// <summary>
     /// 武器底层操作模组。构筑树与破规框只改写「使用方式」，不改写这套模组集合本身。
     /// </summary>
@@ -245,24 +248,6 @@ namespace CheckersBrawl.Roguelike
     }
 
     /// <summary>
-    /// 4 套大地图立体岛群主题。
-    /// </summary>
-    public enum MapTheme
-    {
-        /// <summary>云端漫步。</summary>
-        CloudWalk = 0,
-
-        /// <summary>暮秋樱庭。</summary>
-        AutumnGarden = 1,
-
-        /// <summary>极光冰川。</summary>
-        AuroraGlacier = 2,
-
-        /// <summary>炽沙风蚀台。</summary>
-        BurningSand = 3,
-    }
-
-    /// <summary>
     /// 路线门明示的奖励类型。
     /// </summary>
     public enum RewardType
@@ -296,6 +281,9 @@ namespace CheckersBrawl.Roguelike
 
         /// <summary>④ 小队增援 +1 棋子（上限 6）。</summary>
         ReinforceSquad = 3,
+
+        /// <summary>没有骰组时，放弃本章补给，换取一套共享骰子。</summary>
+        NewDiceSet = 4,
     }
 
     /// <summary>

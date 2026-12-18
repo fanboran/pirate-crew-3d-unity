@@ -9,11 +9,11 @@ namespace CheckersBrawl.Battle
     /// 跳跃射程是角色位移能力。旧实现让跳跃直接吃 <see cref="StandardThrowRules.MaxLaunchSpeed"/>
     /// 的 30 m 包络，等于半张地图传送；本类把跳跃的距离/滞空独立出来，武器仍用标准投掷。
     ///
-    /// 【手感口径（创始人裁决）】最大水平距离 12 m；滞空随距离从 0.45 s 增到 0.8 s；
+    /// 【手感口径（创始人裁决）】最大水平距离 12 m；同层默认滞空随距离从 0.45 s 增到 0.8 s；
     /// 满距弧顶约 2.4 m。落点选择式下点哪落哪，超过 12 m 夹到最大射程（HUD 用红准星提示）。
     ///
     /// 【数值性质】重力仍取 <see cref="StandardThrowRules.LaunchGravityY"/>（全工程唯一真源），
-    /// 本类只决定初速大小与方向；预览与实弹共用 <see cref="LaunchVelocity"/>。
+    /// 本类只决定初速大小与方向；点瞄和 CPU 由 PointAimRules.SelectJump 选弧，预览与实弹共用同一初速。
     /// </summary>
     public static class JumpRules
     {
@@ -59,26 +59,65 @@ namespace CheckersBrawl.Battle
         /// <summary>最短滞空（秒；近距离小跳）。</summary>
         public const float MinFlightTime = 0.45f;
 
-        /// <summary>最长滞空（秒；满距大跳）。</summary>
+        /// <summary>同层默认滞空上限（秒；满距大跳）。</summary>
         public const float MaxFlightTime = 0.8f;
 
-        /// <summary>
-        /// 满距跳跃的初速模长（m/s）：12 m / 0.8 s 的水平分量 15 + 反解竖直分量 12 →
-        /// √(15²+12²)。拖拽模式用它把力度映射到同一射程包络。
-        /// </summary>
-        public const float MaxLaunchSpeed = 19.20937f;
-
-        /// <summary>拖拽模式的最低初速（m/s）：力度 0 也给一个可读的小跳，不产生零向量。</summary>
+        /// <summary>最大初速；满力直上按 25 Hz 先重力后移动，19 步升高 8.664 m。</summary>
+        public const float MaxLaunchSpeed = 23.4f;
         public const float MinLaunchSpeed = 3f;
+        const float Step = LevelGeometry.FrameSeconds;
+        const int RisingSteps = (int)(MaxLaunchSpeed / (-StandardThrowRules.LaunchGravityY * Step));
+        public const float MaxRise = RisingSteps * Step *
+            (MaxLaunchSpeed + .5f * StandardThrowRules.LaunchGravityY * Step * (RisingSteps + 1));
 
-        /// <summary>
-        /// 拖拽模式的跳跃初速：方向仍按方位/仰角，力度映射到 [Min, Max] 初速。
-        /// 这样切回旧瞄准方式时跳跃也不会再回到 30 m 的旧包络。
-        /// </summary>
-        public static Vector3 DragLaunchVelocity(float yawDegrees, float elevationDegrees, float power)
+        // 正常平跳不换手感。最后一段力度留给高弧；切换手动时也用本映射反解，而非武器 30 m/s。
+        const float NormalPower = .8f;
+        const float NormalSpeed = MinLaunchSpeed + (19.20937f - MinLaunchSpeed) * NormalPower;
+
+        public static ThrowParams ToJumpParams(Vector3 velocity)
         {
-            float speed = Mathf.Lerp(MinLaunchSpeed, MaxLaunchSpeed, Mathf.Clamp01(power));
-            return StandardThrowRules.LaunchDirection(yawDegrees, elevationDegrees) * speed;
+            float speed = velocity.magnitude;
+            float power = speed <= NormalSpeed
+                ? NormalPower * Mathf.InverseLerp(MinLaunchSpeed, NormalSpeed, speed)
+                : Mathf.Lerp(NormalPower, 1f, Mathf.InverseLerp(NormalSpeed, MaxLaunchSpeed, speed));
+            return new ThrowParams(Mathf.Atan2(velocity.x, velocity.z) * Mathf.Rad2Deg,
+                Mathf.Atan2(velocity.y, new Vector2(velocity.x, velocity.z).magnitude) * Mathf.Rad2Deg,
+                Mathf.Max(StandardThrowRules.MinPower, power));
+        }
+
+        /// <summary>同层回落时刻 t ≤ 2vy/g − dt（步间线性扫掠在抛物线下方）。</summary>
+        internal static bool NeedsUpperLanding(Vector3 velocity)
+        {
+            float duration = 2f * velocity.y / -StandardThrowRules.LaunchGravityY - LevelGeometry.FrameSeconds;
+            return new Vector2(velocity.x, velocity.z).magnitude * duration > MaxHorizontalDistance + .0001f;
+        }
+
+        // 高台会提前接住棋子。不得按同层公式误拒原有 12 m 以内上台路线，也不能借此平跳超距。
+        internal static bool CaughtAbove(Vector3 origin, BallisticHit hit)
+        {
+            Vector3 offset = hit.Point - origin;
+            return (hit.Kind == BallisticHitKind.Floor || hit.Kind == BallisticHitKind.Obstacle)
+                && offset.y > BattlePhysicsWorld.SurfaceSkinOffset
+                && new Vector2(offset.x, offset.z).magnitude <= MaxHorizontalDistance + .001f;
+        }
+
+        public static Vector3 DragLaunchVelocity(float yawDegrees, float elevationDegrees, float power,
+            BattlePhysicsWorld world = null, Vector3 origin = default, Vector3 half = default,
+            int crew = -1, Vector3[] samples = null)
+        {
+            float speed = power <= NormalPower
+                ? Mathf.Lerp(MinLaunchSpeed, NormalSpeed, power / NormalPower)
+                : Mathf.Lerp(NormalSpeed, MaxLaunchSpeed, Mathf.InverseLerp(NormalPower, 1f, power));
+            Vector3 direction = StandardThrowRules.LaunchDirection(yawDegrees, elevationDegrees);
+            Vector3 velocity = direction * speed;
+            if (!NeedsUpperLanding(velocity)) return velocity;
+            if (PredictLanding(world, origin, velocity, half, crew, samples, out _, out var hit, out _, out bool blocked)
+                && !blocked && CaughtAbove(origin, hit)) return velocity;
+
+            // 保留仰角，解 vx * (2vy/g − dt) = 12 的正根。
+            float a = 2f * direction.y / -StandardThrowRules.LaunchGravityY;
+            float c = MaxHorizontalDistance / new Vector2(direction.x, direction.z).magnitude;
+            return direction * ((Step + Mathf.Sqrt(Step * Step + 4f * a * c)) / (2f * a));
         }
 
         /// <summary>滞空按水平距离在 [Min, Max] 间插值（距离越远弧越高、飞得越久）。</summary>
@@ -135,7 +174,7 @@ namespace CheckersBrawl.Battle
                 if (disc >= 0f)
                     flightTime = Mathf.Max(1e-3f, (vy + Mathf.Sqrt(disc)) / gAbs);
             }
-            return new Vector3(delta.x / flightTime, vy, delta.z / flightTime);
+            return Vector3.ClampMagnitude(new Vector3(delta.x / flightTime, vy, delta.z / flightTime), MaxLaunchSpeed);
         }
 
         /// <summary>按初速积分到 <paramref name="time"/> 秒后的位置（测试/预览用）。</summary>

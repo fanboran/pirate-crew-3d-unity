@@ -1,18 +1,6 @@
 namespace CheckersBrawl.Audio
 {
-    /// <summary>
-    /// 程序化音效清单（全部为原创合成，零第三方素材，符合版权纪律）。
-    ///
-    /// 【命名与目录】枚举名即 wav 资产文件名（<c>SfxId.WavesLoop</c> → <c>AmbientWavesLoop.wav</c>
-    /// 这种带前缀的形式由 <see cref="SfxCatalog.AssetFileName"/> 统一生成），
-    /// wav 资产平铺在 <c>Assets/Resources/CheckersBrawlAudio/</c>（前缀只体现在文件名，
-    /// 如 <c>AmbientWavesLoop.wav</c>，由 <see cref="SfxCatalog.AssetFileName"/> 统一生成）。
-    ///
-    /// 【内容依据】GDD 支柱 4「航海冒险气质」列出的听觉符号——
-    /// 「船歌小调、海浪声、木桶碎裂、大炮轰鸣」（F:\VSCode\game-3\docs\gdd.md:113）；
-    /// 场景氛围基调「加勒比正午海岛」（docs/设计/美术.md:12-16）。
-    /// 具体每个音效的配方要点见 <see cref="SfxCatalog"/> 的 Recipe 字段。
-    /// </summary>
+    /// <summary>玩法与 UI 的音频槽位。对应资源命名见 <see cref="SfxCatalog.AssetFileName"/>。</summary>
     public enum SfxId
     {
         // ---------------- 战斗（Sfx） ----------------
@@ -85,20 +73,13 @@ namespace CheckersBrawl.Audio
         UiError = 21,
 
         // ---------------- 结果（Music） ----------------
-        /// <summary>胜利短乐句（A 小调 i-VI-III-VII，约 4 秒）。</summary>
+        /// <summary>胜利乐句槽位。</summary>
         VictoryJingle = 22,
 
-        /// <summary>失败短乐句（A 和声小调下行 i-VII-VI-V，约 3.6 秒）。</summary>
+        /// <summary>失败乐句槽位。</summary>
         DefeatJingle = 23,
 
-        // ---------------- 环境底床（外部素材，无程序化合成） ----------------
-        /// <summary>
-        /// 环境底床垫底循环：**外部素材**（隔壁 Game-2 自产的
-        /// <c>bgm/ambient_pad.wav</c>，22 秒无缝单声道），由
-        /// <see cref="Game2AudioAssets"/> 登记、<c>AudioAssetBuilder.SyncPortedAssets</c> 搬入；
-        /// 本 id 没有 <c>SynthRenderer</c> 实现（<see cref="SynthRenderer.CanRender"/> 为 false），
-        /// 资产缺失时静音而不是回落成别的音色。
-        /// </summary>
+        /// <summary>环境底床垫底循环；素材未提供时该层不播放。</summary>
         BedPad = 24,
     }
 }

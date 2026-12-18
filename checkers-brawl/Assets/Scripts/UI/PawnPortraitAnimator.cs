@@ -269,6 +269,9 @@ namespace CheckersBrawl.UI
             if (s_WeaponIconCache.TryGetValue(id, out Sprite cached) && cached != null)
                 return cached;
 
+            var token = Resources.Load<Sprite>("UI/wpn_" + id.ToString().ToLowerInvariant());
+            if (token != null) return s_WeaponIconCache[id] = token;
+
             const int size = 20;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
             {

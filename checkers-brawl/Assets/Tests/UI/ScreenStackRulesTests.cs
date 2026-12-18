@@ -28,7 +28,7 @@ namespace CheckersBrawl.Tests.UI
         public void DesignHeight_ReproducesWireframeTops()
         {
             // 自然值 = 设计高下各件的落点（与改造前构建器里的硬编码逐值相同）。
-            CollectionAssert.AreEqual(new[] { 110, 141, 200, 223, 370, 390, 418 },
+            CollectionAssert.AreEqual(new[] { 103, 134, 193, 221, 368, 392, 420 },
                 Solve(ScreenStackId.LevelSelect, ScreenStackRules.DesignHeight).Tops);
             CollectionAssert.AreEqual(new[] { 44, 104, 179, 376, 444 },
                 Solve(ScreenStackId.CrewManagement, ScreenStackRules.DesignHeight).Tops);

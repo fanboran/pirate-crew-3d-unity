@@ -95,12 +95,20 @@ namespace CheckersBrawl.Core
         /// <summary>
         /// 返回上一个场景：弹栈加载，**不**把当前场景压回栈——
         /// 否则每次「进二级页 → 返回」都会把已离开的场景残留在栈里，栈永不收敛
-        /// （审计 代码审计报告 §一.1）。栈空时仅告警。
+        /// （审计 代码审计报告 §一.1）。直达战场的空栈回到主菜单；其他空栈仅告警。
         /// </summary>
         public void GoBack()
         {
             if (_sceneStack.Count == 0)
             {
+                // 直接试玩不会把 Bootstrapper 压栈，取消或结算仍必须能回家，而且不能把
+                // 已结束的棋局挂到主菜单的返回栈。普通启动有真实上一页时始终走原有链。
+                if (SceneManager.GetActiveScene().name == SceneNames.Battle &&
+                    CommandLineOptions.Has(ToolFlags.BootBattle))
+                {
+                    RequestSceneChange(SceneNames.MainMenu, transition: true, pushCurrent: false);
+                    return;
+                }
                 global::CheckersBrawl.Core.Log.Warn("[SceneLoader] 场景栈为空，无法返回");
                 return;
             }
@@ -127,7 +135,18 @@ namespace CheckersBrawl.Core
             return currentSceneName != targetSceneName;
         }
 
-        /// <summary>返回是否接受切场。接受后在目标 Awake 执行完或加载失败时通知发起方。</summary>
+        /// <summary>装配失败不是胜负。返回前页，直接启动无前页时回主菜单，不把失败关卡压回栈。</summary>
+        public bool TryLeaveFailedBattle()
+        {
+            if (_isLoading || SceneManager.GetActiveScene().name != SceneNames.Battle)
+                return false;
+            while (_sceneStack.Count > 0 && _sceneStack.Peek() == SceneNames.Battle)
+                _sceneStack.Pop();
+            string destination = _sceneStack.Count > 0 ? _sceneStack.Peek() : SceneNames.MainMenu;
+            return RequestSceneChange(destination, true, pushCurrent: false);
+        }
+
+        /// <summary>尝试请求切换场景；回调报告是否成功<b>加载</b>目标场景。</summary>
         public bool TryChangeScene(string sceneName, System.Action<bool> onLoaded)
         {
             return RequestSceneChange(sceneName, true, true, onLoaded);

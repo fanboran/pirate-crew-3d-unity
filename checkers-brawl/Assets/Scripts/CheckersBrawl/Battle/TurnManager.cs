@@ -48,6 +48,19 @@ namespace CheckersBrawl.Battle
         int _inactivityFrames;
         bool _started;
         BattleTeam _currentTeam;
+        readonly BattleAiTurnPlanner _ai = new BattleAiTurnPlanner();
+        readonly List<BattleAiActor> _aiActors = new List<BattleAiActor>(8);
+        readonly List<BattleAiTarget> _aiEnemies = new List<BattleAiTarget>(8);
+        readonly List<BattleAiFieldOption> _aiFields = new List<BattleAiFieldOption>(8);
+        bool _aiRepositioned;
+        readonly BattleAiRepeatPressure[] _aiRepeat =
+            { new BattleAiRepeatPressure(), new BattleAiRepeatPressure() };
+        readonly List<BattleAiRepeatPressure.Pawn> _aiBoard = new List<BattleAiRepeatPressure.Pawn>(8);
+        // Hold an already validated move briefly so the camera can establish the actual actor.
+        // This is not a new opportunity to plan, change inventory, or consume an action.
+        const int PrepareSteps = 10;
+        BattleAiPlan? _preparing;
+        int _prepareRemaining;
 
         /// <summary>当前行动队伍。</summary>
         public BattleTeam CurrentTeam => _currentTeam;
@@ -77,10 +90,54 @@ namespace CheckersBrawl.Battle
         /// <summary>主动结束当前队回合（玩家点 end go / 测试用）。</summary>
         public void RequestEndTurn()
         {
-            if (!_started)
+            if (!_started || (battle != null && battle.Supplies?.Busy == true))
                 return;
             _inactivityFrames = 0;
             EndTeamTurn();
+        }
+
+        void OnEnable()
+        {
+            EventBus.Subscribe(BattleEvents.ThrowBegan, OnThrowBegan);
+            EventBus.Subscribe(BattleEvents.ThrowResolved, OnThrowResolved);
+        }
+
+        void OnDisable()
+        {
+            EventBus.Unsubscribe(BattleEvents.ThrowBegan, OnThrowBegan);
+            EventBus.Unsubscribe(BattleEvents.ThrowResolved, OnThrowResolved);
+            foreach (var history in _aiRepeat) history.Clear();
+        }
+
+        void OnThrowBegan(ThrowFeedbackPayload shot)
+        {
+            if (_currentTeam?.AiControlled == true && _currentTeam.TeamIndex == shot.TeamIndex)
+                _aiRepeat[shot.TeamIndex].Started(shot);
+        }
+
+        void OnThrowResolved(ThrowFeedbackPayload shot)
+        {
+            if (_currentTeam?.AiControlled == true && _currentTeam.TeamIndex == shot.TeamIndex)
+                _aiRepeat[shot.TeamIndex].Resolved(shot);
+        }
+
+        // 视觉读取已成立的准备窗；不新增暂停、备选行动或 CPU 状态。
+        internal bool TryReadPawnPreparation(CrewBase actor, out BattleAiPlan plan)
+        {
+            plan = default;
+            if (actor == null || _currentTeam?.AiControlled != true || _currentTeam.SelectedCharacter != actor ||
+                !_preparing.HasValue || _preparing.Value.CrewId != actor.CrewId) return false;
+            plan = _preparing.Value;
+            return plan.Kind == BattleAiActionKind.Jump || plan.Kind == BattleAiActionKind.Shoot;
+        }
+
+        void ReadAiBoard()
+        {
+            _aiBoard.Clear();
+            foreach (var pawn in battle.AllCrews)
+                if (pawn != null && pawn.Alive)
+                    _aiBoard.Add(new BattleAiRepeatPressure.Pawn(
+                        pawn.CrewId, pawn.TeamIndex, pawn.Health, pawn.transform.position));
         }
 
         void FixedUpdate()
@@ -99,7 +156,31 @@ namespace CheckersBrawl.Battle
             // 1) 有任何"活动"（角色在动/瞄准中）→ 清零，不推进。
             if (battle.IsAnythingActive())
             {
+                // A platform, ongoing effect or pickup moved the board. Do not fire a stale plan.
+                _preparing = null;
                 _inactivityFrames = 0;
+                return;
+            }
+
+            if (_preparing.HasValue)
+            {
+                var plan = _preparing.Value;
+                var actor = _currentTeam.SelectedCharacter;
+                if (!_currentTeam.AiControlled || !autoResolveAiTurns || _currentTeam.IsTurnComplete ||
+                    actor == null || !actor.Alive || actor.CrewId != plan.CrewId)
+                {
+                    _preparing = null;
+                    _inactivityFrames = 0;
+                    return;
+                }
+                if (--_prepareRemaining > 0) return;
+                _preparing = null;
+                _inactivityFrames = 0;
+                if (!ExecutePreparedAction(actor, plan))
+                {
+                    actor.MarkEndGo();
+                    EndTeamTurn();
+                }
                 return;
             }
 
@@ -122,115 +203,157 @@ namespace CheckersBrawl.Battle
                 ContinueTurn();
         }
 
-        /// <summary>§3.2 continueTurn：同一角色继续第 2 个动作（AI 队先尝试智能瞄准抛投，无解才收尾）。</summary>
+        /// <summary>回合未完成：AI 自主选人行动，人类队继续等待输入。</summary>
         void ContinueTurn()
         {
-            if (_currentTeam.AiControlled && autoResolveAiTurns)
-            {
-                CrewBase pick = _currentTeam.SelectedCharacter ?? _currentTeam.FirstAlive();
-                if (pick == null)
-                {
-                    EndTeamTurn();
-                    return;
-                }
-
-                if (_currentTeam.SelectedCharacter == null)
-                    _currentTeam.Select(pick, again: false);
-
-                if (pick.CurrentAction.CanShoot && TryExecuteAiAttack(pick))
-                    return;
-
-                pick.MarkEndGo();
-                EndTeamTurn();
+            if (!_currentTeam.AiControlled || !autoResolveAiTurns)
                 return;
-            }
 
-            // 人类玩家：角色还有动作（canThrow/canShoot 至少一个为 true），等其继续操作，不强制推进。
+            if (TryExecuteAiAction())
+                return;
+
+            _currentTeam.SelectedCharacter?.MarkEndGo();
+            EndTeamTurn();
         }
 
-        bool TryExecuteAiAttack(CrewBase shooter)
+        bool TryExecuteAiAction()
         {
-            if (battle == null || shooter == null || !shooter.Alive || shooter.Inventory == null)
+            _aiActors.Clear();
+            _aiEnemies.Clear();
+            var members = _currentTeam.Characters;
+            for (int i = 0; i < members.Count; i++)
+            {
+                CrewBase crew = members[i];
+                if (crew == null || !crew.Alive)
+                    continue;
+                _aiActors.Add(new BattleAiActor(crew.CrewId, crew.transform.position, crew.PhysicsCenter,
+                    crew.WorldHalfExtents, crew.Inventory, crew.IsGrounded && crew.CurrentAction.CanThrow,
+                    crew.CurrentAction.CanShoot, battle.HasCrown(crew)));
+            }
+
+            BattleTeam enemy = battle.GetTeam(1 - _currentTeam.TeamIndex);
+            if (enemy == null) return false;
+            for (int i = 0; i < enemy.Characters.Count; i++)
+            {
+                CrewBase crew = enemy.Characters[i];
+                if (crew != null && crew.Alive)
+                    _aiEnemies.Add(new BattleAiTarget(crew.transform.position, crew.Health, crew.MaxHealth,
+                        battle.HasCrown(crew), crew.CrewId));
+            }
+
+            CrewBase selected = _currentTeam.SelectedCharacter;
+            int? locked = selected != null && (_aiRepositioned || !TurnRules.CanSwitchSelection(selected.CurrentAction))
+                ? selected.CrewId : (int?)null;
+            // 正式目标只来自现场可见的冠；热座两队均由人控制，不进入此 AI 执行点。
+            bool blue = _currentTeam.TeamIndex == CrewCatalog.BlueTeamIndex;
+            var objective = new BattleAiObjective(
+                huntCrown: blue ? battle.Objective.GuardFirst : battle.Objective.EnemyCrowns > 0,
+                protectCrown: blue ? battle.Objective.EnemyCrowns > 0 : battle.Objective.GuardFirst);
+            BattleAiPlan? supply = null;
+            if (!locked.HasValue && !_aiRepositioned && battle.Supplies != null &&
+                battle.Supplies.TryJump(_currentTeam, out var reachable))
+                supply = reachable;
+            _aiFields.Clear();
+            if (!battle.IsFieldWeaponActive)
+            {
+                for (int i = 0; i < members.Count; i++)
+                {
+                    CrewBase crew = members[i];
+                    if (crew == null || !crew.Alive || (locked.HasValue && crew.CrewId != locked.Value))
+                        continue;
+                    AddFieldCandidate(crew, WeaponId.Anchor, members);
+                    AddFieldCandidate(crew, WeaponId.TidalWave, members);
+                    if (battle.TryPlanGull(crew, out Vector3 flight, out float gullScore))
+                        _aiFields.Add(new BattleAiFieldOption(crew.CrewId, WeaponId.Seagull, flight, gullScore));
+                }
+            }
+            BattleAiRepeatPressure.Evidence? repeat = null;
+            if (!locked.HasValue && !_aiRepositioned)
+            {
+                ReadAiBoard();
+                repeat = _aiRepeat[_currentTeam.TeamIndex].Get(_aiBoard);
+            }
+            if (!_ai.TryPlan(_aiActors, _aiEnemies, battle.PhysicsWorld, locked, !_aiRepositioned,
+                    objective, supply, _aiFields, out var plan, repeat))
                 return false;
 
-            // 从背包挑选一把已接通投掷链的可玩武器
-            WeaponId chosenWeapon = default;
-            bool hasWeapon = false;
-            if (shooter.Inventory.TryGetEquipped(out WeaponId eq) && WeaponAvailability.IsPlayable(eq))
+            for (int i = 0; i < members.Count; i++)
             {
-                chosenWeapon = eq;
-                hasWeapon = true;
+                CrewBase crew = members[i];
+                if (crew == null || !crew.Alive || crew.CrewId != plan.CrewId) continue;
+                if (!battle.SelectCharacter(crew)) return false;
+
+                _preparing = plan;
+                _prepareRemaining = PrepareSteps;
+                EventBus.Publish(BattleEvents.AiActionPreparing, crew.CrewId);
+                return true;
+            }
+            return false;
+        }
+
+        bool ExecutePreparedAction(CrewBase crew, BattleAiPlan plan)
+        {
+            // The real field action owns its inventory payment, action marker and broadcast.
+            if (plan.Kind == BattleAiActionKind.FieldWeapon)
+                return plan.Weapon == WeaponId.Seagull ? battle.TryStartGullDelivery(crew, plan.FieldAim)
+                    : battle.TryUseFieldWeapon(crew, plan.Weapon, plan.FieldAim);
+
+            BattleActionKind action;
+            if (plan.Kind == BattleAiActionKind.Jump)
+            {
+                if (!crew.IsGrounded || !crew.CurrentAction.CanThrow) return false;
+                Vector3 departure = crew.PhysicsCenter;
+                crew.ApplyLaunchVelocity(plan.Velocity);
+                crew.MarkThrowSelf();
+                if (plan.IsDetour) _ai.RecordExecutedDetour(crew.CrewId, departure);
+                _aiRepositioned = true;
+                action = BattleActionKind.ThrowSelf;
             }
             else
             {
-                for (int i = 0; i < shooter.Inventory.Count; i++)
+                if (!crew.CurrentAction.CanShoot || !crew.Inventory.EquipFirst(plan.Weapon))
+                    return false;
+                Vector3 origin = StandardThrowRules.ThrowOrigin(crew.transform.position);
+                if (plan.Weapon == WeaponId.PiecesOfEight)
                 {
-                    if (shooter.Inventory.TryGetWeaponAt(i, out WeaponId candidate)
-                        && WeaponAvailability.IsPlayable(candidate)
-                        && shooter.Inventory.EquipFirst(candidate))
+                    if (!battle.TryThrowCoin(crew, origin, plan.Velocity)) return false;
+                }
+                else
+                {
+                    if (!crew.MarkUseWeapon(out WeaponId used)) return false;
+                    if (used == WeaponId.Cannonball)
                     {
-                        chosenWeapon = candidate;
-                        hasWeapon = true;
-                        break;
+                        ReadAiBoard();
+                        _aiRepeat[crew.TeamIndex].Begin(crew.CrewId, crew.TeamIndex, _aiBoard);
                     }
+                    if (battle.SpawnWeaponProjectiles(WeaponCatalog.Get(used), crew, origin, plan.Velocity) == 0)
+                        return false;
                 }
+                action = BattleActionKind.UseWeapon;
             }
 
-            if (!hasWeapon)
-                return false;
-
-            BattleTeam enemyTeam = battle.GetTeam(1 - _currentTeam.TeamIndex);
-            var enemyPos = new List<Vector3>(6);
-            if (enemyTeam != null)
-            {
-                for (int i = 0; i < enemyTeam.Characters.Count; i++)
-                {
-                    CrewBase c = enemyTeam.Characters[i];
-                    if (c != null && c.Alive)
-                        enemyPos.Add(c.transform.position);
-                }
-            }
-
-            var allyPos = new List<Vector3>(6);
-            for (int i = 0; i < _currentTeam.Characters.Count; i++)
-            {
-                CrewBase c = _currentTeam.Characters[i];
-                if (c != null && c.Alive && c != shooter)
-                    allyPos.Add(c.transform.position);
-            }
-
-            WeaponStats stats = WeaponCatalog.Get(chosenWeapon);
-            float blastRadiusWorld = BattleAiRules.BlastRadiusWorld(stats);
-
-            if (!BattleAiRules.TryPlanThrow(
-                shooter.transform.position,
-                shooter.CrewId,
-                enemyPos,
-                allyPos,
-                battle.PhysicsWorld,
-                blastRadiusWorld,
-                StandardThrowRules.MaxLaunchSpeed,
-                StandardThrowRules.LaunchGravityY,
-                out Vector3 launchVel))
-            {
-                return false;
-            }
-
-            if (!shooter.MarkUseWeapon(out WeaponId used))
-                return false;
-
-            int spawned = battle.SpawnWeaponProjectiles(
-                WeaponCatalog.Get(used),
-                shooter,
-                StandardThrowRules.ThrowOrigin(shooter.transform.position),
-                launchVel);
-
-            if (spawned <= 0)
-                return false;
-
-            battle.NotifyActionSelected(shooter, BattleActionKind.UseWeapon);
-            EventBus.Publish(BattleEvents.ShotReleased, launchVel.magnitude);
+            battle.NotifyActionSelected(crew, action);
+            EventBus.Publish(BattleEvents.ShotReleased, plan.Velocity.magnitude);
             return true;
+        }
+
+        void AddFieldCandidate(CrewBase owner, WeaponId id, IReadOnlyList<CrewBase> allies)
+        {
+            if (!battle.TryPlanFieldWeapon(owner, id, out Vector3 aim, out float score) ||
+                !battle.TryPreviewFieldWeapon(owner, id, aim, out var geometry))
+                return;
+            for (int i = 0; i < allies.Count; i++)
+            {
+                CrewBase ally = allies[i];
+                if (ally == null || !ally.Alive || !battle.HasCrown(ally)) continue;
+                bool harmsOwnCrown = id == WeaponId.Anchor
+                    ? FieldWeaponRules.IntersectsAnchor(geometry, ally.PhysicsCenter, ally.WorldHalfExtents)
+                    : FieldWeaponRules.IntersectsWave(geometry, 0f, geometry.Length,
+                        ally.PhysicsCenter, ally.WorldHalfExtents);
+                // A kill elsewhere cannot justify sweeping away the objective we must defend.
+                if (harmsOwnCrown) return;
+            }
+            _aiFields.Add(new BattleAiFieldOption(owner.CrewId, id, aim, score));
         }
 
         /// <summary>§3.2 finishTurn + §3.3 回合交替。</summary>
@@ -239,7 +362,13 @@ namespace CheckersBrawl.Battle
             if (_currentTeam == null)
                 return;
 
+            _preparing = null;
             int endedNumber = _currentTeam.Number;
+            if (_currentTeam.AiControlled && battle != null)
+            {
+                ReadAiBoard();
+                _aiRepeat[_currentTeam.TeamIndex].Complete(_aiBoard, battle.PhysicsWorld);
+            }
             _currentTeam.FinishTurn();
 
             TurnEnded?.Invoke(endedNumber);
@@ -261,6 +390,7 @@ namespace CheckersBrawl.Battle
                 return;
 
             _currentTeam = team;
+            _aiRepositioned = false;
             _inactivityFrames = 0;
 
             team.StartTurn();

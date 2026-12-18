@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1d8397a93f24bc79a7b63de7a56df9b, type: 3}
+  m_Name: SupplyBeaconViewArt
+  m_EditorClassIdentifier:
+  cloudReady: {fileID: 4125338675838349844, guid: 193b2041f411519ba9323a362504656d, type: 3}
+  cloudTriggered: {fileID: 4125338675838349844, guid: 21614125650b5949843c133f942ffd34, type: 3}
+  dataReady: {fileID: 4125338675838349844, guid: ccef957140f05a22ada049173116eda3, type: 3}
+  dataTriggered: {fileID: 4125338675838349844, guid: 39fd2645c8e859d2ba322314bec1c248, type: 3}
+  iceReady: {fileID: 4125338675838349844, guid: 89bc32e6249450d6924deb8daf78e8b0, type: 3}
+  iceTriggered: {fileID: 4125338675838349844, guid: b0dfda05c1ad5256a773623a8d890443, type: 3}
+  canopy: {fileID: 3967022115043128230, guid: eabc486debe5a6749a727ebb66dcc6f8, type: 3}

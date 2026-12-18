@@ -4,6 +4,7 @@ using System.Text;
 using CheckersBrawl.CrewManagement;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 
 namespace CheckersBrawl.UI
 {
@@ -20,6 +21,22 @@ namespace CheckersBrawl.UI
     /// </summary>
     public static class UiTextRules
     {
+        public static string PersonalAnchorAmmo(int shots) => $"每战+{shots}发{WeaponName(WeaponId.Anchor)}";
+
+        public static string EarnedOpeningReceipt(RunOpeningUnlocks openings, bool unsaved)
+        {
+            const RunOpeningUnlocks shown = RunOpeningUnlocks.Boots | RunOpeningUnlocks.Dice;
+            string choices = (openings & shown) switch
+            {
+                shown => "双跳/七骰",
+                RunOpeningUnlocks.Boots => "双跳",
+                RunOpeningUnlocks.Dice => "七骰",
+                _ => ""
+            };
+            if (choices.Length == 0) return "";
+            return unsaved ? $"新局可选 {choices}·待存" : $"解锁新开局 {choices}";
+        }
+
         // ------------------------------------------------------------------
         // 武器中文名 / 说明（规范 §4.6 全 17 行）
         // ------------------------------------------------------------------
@@ -30,22 +47,22 @@ namespace CheckersBrawl.UI
             switch (id)
             {
                 case WeaponId.Cannonball: return "炸弹";        // 【AI 提案】名
-                case WeaponId.CherryBomb: return "樱桃炸弹";
-                case WeaponId.Dynamite: return "炸药";
+                case WeaponId.CherryBomb: return "双生果";
+                case WeaponId.Dynamite: return "鸣铃";
                 case WeaponId.Boulder: return "巨石";
                 case WeaponId.Banana: return "香蕉";
-                // 「水雷」是裁决值（UiSkin.WeaponColor(Mine) 行内注：水雷玩法语义保留不换）；
+                // 「萤石」是裁决值（UiSkin.WeaponColor(Mine) 行内注：萤石玩法语义保留不换）；
                 // 本类为武器中文名单一真源。
-                case WeaponId.Mine: return "水雷";
-                case WeaponId.ParachuteBomb: return "降落伞炸弹";
-                case WeaponId.RumBottle: return "朗姆酒瓶";
+                case WeaponId.Mine: return "萤石";
+                case WeaponId.ParachuteBomb: return "飘伞铃";
+                case WeaponId.RumBottle: return "染色瓶";
                 case WeaponId.PiecesOfEight: return "八枚金币";  // 【AI 提案】名
-                case WeaponId.GunpowderBarrel: return "火药桶";
-                case WeaponId.WoodenCrate: return "木箱";
-                case WeaponId.Anchor: return "船锚";
-                case WeaponId.Seagull: return "海鸥";            // 【AI 提案】名
-                case WeaponId.TidalWave: return "潮汐巨浪";      // 【AI 提案】名
-                case WeaponId.VoodooDoll: return "巫毒娃娃";
+                case WeaponId.GunpowderBarrel: return "幻彩块";
+                case WeaponId.WoodenCrate: return "战术木箱";
+                case WeaponId.Anchor: return "坠星舱";
+                case WeaponId.Seagull: return "投递鸥";
+                case WeaponId.TidalWave: return "潮涌";      // 【AI 提案】名
+                case WeaponId.VoodooDoll: return "影偶";
                 case WeaponId.Cannon: return "加农炮";
                 case WeaponId.SweepingFlame: return "扫射火焰";
                 default: return "未知武器";
@@ -60,37 +77,37 @@ namespace CheckersBrawl.UI
                 case WeaponId.Cannonball:
                     return "保底武器：每回合没武器时自动补发；撞到瓦片或敌人即爆。";
                 case WeaponId.CherryBomb:
-                    return "接触即爆，威力最小，最适合练手的入门武器。";
+                    return "着陆向两侧分出滚果，珊瑚果推得远，青露果推得轻。";
                 case WeaponId.Dynamite:
-                    return "落地静止后引爆，标准投掷爆炸物。";
+                    return "落地滚动，停稳时释放一圈冲击。";
                 case WeaponId.Boulder:
-                    return "越滚越快，碾到谁就把谁推开，伤害看滚速。";
+                    return "白箭头预告落地后的滚向，遇棋截断。巨石只推撞到的棋子，越快推得越远。";
                 case WeaponId.Banana:
-                    return "弹跳力极强，静下来后点一下鼠标立刻引爆。";
+                    return "落地能弹跳；飞行中再点一下释放，停稳自动触发。";
                 case WeaponId.Mine:
-                    return "放好就藏起来，敌人一走近移动就会引爆。";
+                    return "站稳后守住一小片地面，同层棋子经过会被光波推开。";
                 case WeaponId.ParachuteBomb:
-                    return "缓慢下降，从正上方砸掩体后的敌人；按住鼠标当扇子左右吹。";
+                    return "下降张伞。在伞侧按住左键将它吹向另一边，松开停吹，轻点收伞。";
                 case WeaponId.RumBottle:
-                    return "碎裂溅射，落在地上还会烧出一片左右蔓延的火。";
+                    return "直击或踩线扣7血。落地横铺两道色线，敌我每回合各最多受一次伤，跳过可躲。";
                 case WeaponId.PiecesOfEight:
-                    return "一枚金币就是一次投掷，这件武器一共能用 8 次。";
+                    return "瞄准一次，按同一方向自动连发最多八枚。碰地炸开，落水消失。";
                 case WeaponId.GunpowderBarrel:
-                    return "一次放 2 个，被任何爆炸打中就炸，还能连锁引爆别人。";
+                    return "连续部署两块幻彩棱镜，受冲击后沿邻近棱镜接力。";
                 case WeaponId.WoodenCrate:
-                    return "一次放 3 个，搭成一道墙给单位当掩体。";
+                    return "一次最多搭三只木箱，挡住来路，也能跳到箱顶。";
                 case WeaponId.Anchor:
-                    return "点哪砸哪，从天而降，命中重创，但投掷距离很短。";
+                    return "点干地让星舱坠落。触地冲击覆盖外圈内同层的敌我棋子，包括自己。";
                 case WeaponId.Seagull:
-                    return "点击选高度，海鸥横穿战场，再点点它投弹轰炸。";
+                    return "从棋子朝所指方向飞到场边。飞过干地时点场地投下果囊，共四枚，敌我都会受伤。";
                 case WeaponId.TidalWave:
-                    return "从场地一侧横扫到另一侧，敌我通吃，谁也躲不开。";
+                    return "指向台面选潮高，W/S 微调。潮水从所选一侧横扫全图，连续冲刷水位线以下的敌我棋子。";
                 case WeaponId.VoodooDoll:
-                    return "先点一个敌人锁定，再抛出木偶，那个敌人会跟着被甩飞。";
+                    return "先点选看得见的敌棋，再选让它跳往的地点。";
                 case WeaponId.Cannon:
                     return "拖到圈里摆好，拉尾部销钉调角度蓄力，松手开炮。";
                 case WeaponId.SweepingFlame:
-                    return "朗姆酒瓶落地后烧出的火焰，一路蔓延持续灼伤。";
+                    return "染色瓶留下的色线。踩到会受伤，跳过可躲。";
                 default:
                     return string.Empty;
             }

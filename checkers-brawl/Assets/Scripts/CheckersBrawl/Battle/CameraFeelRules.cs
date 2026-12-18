@@ -228,6 +228,37 @@ namespace CheckersBrawl.Battle
             return 1f - Mathf.Exp(-lerpPerSecond * deltaTime);
         }
 
+        /// <summary>
+        /// The return to a playable pawn is its own framing move. It spends a bounded
+        /// visual step per delivered frame, never a whole long pan on one stalled render.
+        /// This does not own the turn or start until the exit framing releases it.
+        /// </summary>
+        public struct PlayerHandoffMove
+        {
+            const float MaxVisualStep = .05f;
+            readonly Vector3 _from, _to;
+            readonly float _duration;
+            float _elapsed;
+
+            public PlayerHandoffMove(Vector3 from, Vector3 to, float spans)
+            {
+                _from = from;
+                _to = to;
+                _duration = Mathf.Lerp(.31f, .53f, Mathf.Clamp01(spans));
+                _elapsed = 0f;
+            }
+
+            public bool IsActive => _elapsed < _duration;
+
+            public Vector3 Advance(float gameSeconds)
+            {
+                if (!IsActive) return _to;
+                _elapsed = Mathf.Min(_duration, _elapsed + Mathf.Clamp(gameSeconds, 0f, MaxVisualStep));
+                float u = _elapsed / _duration;
+                return Vector3.Lerp(_from, _to, u * u * (3f - 2f * u));
+            }
+        }
+
         /// <summary>选中/回合聚焦时的轻微"推近"峰值（度，提案）：FOV 收窄 1.5° 即有明显推近感。</summary>
         public const float SelectionPushInDegrees = 1.5f;
 
@@ -293,6 +324,14 @@ namespace CheckersBrawl.Battle
         /// <summary>默认跟随时间参数（提案；依据见类头）。</summary>
         public static CameraFeelTimings DefaultFollowTimings
             => new CameraFeelTimings(2.5f, 0.35f, 0.35f);
+
+        /// <summary>
+        /// Only flight consumes simulation time. PNG capture, slow rendering and hitstop
+        /// can spend wall time without moving the target; they must not expire its shot.
+        /// Presentation-only tails still use wall time.
+        /// </summary>
+        public static float FollowSecondsThisStep(CameraFollowState state, float wallSeconds, float gameSeconds)
+            => state == CameraFollowState.FollowProjectile ? gameSeconds : wallSeconds;
 
         /// <summary>
         /// 跟随状态机一步迁移。纯函数：同样的 (state, trigger, targetActive, elapsedInState, timings)

@@ -11,7 +11,7 @@
 import hashlib
 import math
 import os
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UI_DIR = os.path.join(ROOT, "checkers-brawl", "Assets", "Art", "Sprites", "UI")
@@ -449,13 +449,31 @@ def build_weapon_icons():
         return c
 
     def icon_anchor():
+        # Off-axis dish, two/one panel wings, deep hot underbody. Same silhouette as OrbitalDerelict.
         c = Canvas(24, 24)
-        c.rect(10, 3, 4, 15, ink); c.rect(11, 4, 2, 13, hex_rgba("#6d84a6"))
-        c.rect(7, 7, 10, 3, ink); c.rect(8, 8, 8, 1, hex_rgba("#a3bbd9"))
-        c.rect(5, 14, 14, 5, ink); c.rect(6, 15, 12, 3, hex_rgba("#526685"))
-        c.rect(5, 12, 4, 4, ink); c.rect(6, 13, 2, 2, hex_rgba("#a3bbd9"))
-        c.rect(15, 12, 4, 4, ink); c.rect(16, 13, 2, 2, hex_rgba("#a3bbd9"))
-        c.rect(10, 3, 4, 3, hex_rgba("#cfa44c"))
+        d = ImageDraw.Draw(c.img)
+        outline = hex_rgba("#151c2c")
+        dark = hex_rgba("#394b66")
+        glass = hex_rgba("#4c80a5")
+        glint = hex_rgba("#8cc5cf")
+        cream = hex_rgba("#e8dbc2")
+        brass = hex_rgba("#bb7950")
+        hot = hex_rgba("#ffc774")
+        def part(poly, fill):
+            d.polygon(poly, fill=fill, outline=outline)
+        part([(1,11),(8,8),(9,10),(8,14),(2,17),(1,16)], dark)
+        part([(15,9),(20,7),(23,9),(23,13),(16,16),(15,13)], dark)
+        part([(2,12),(4,11),(5,12),(5,14),(2,15)], glass)
+        part([(6,10),(7,10),(8,12),(6,13)], glint)
+        part([(17,10),(19,9),(20,10),(20,12),(17,13)], glass)
+        part([(21,9),(22,10),(22,12),(21,12)], glint)
+        part([(8,8),(12,6),(15,7),(17,11),(16,17),(13,20),(9,18),(7,14)], cream)
+        part([(12,9),(15,9),(16,12),(15,17),(13,18),(12,14)], brass)
+        part([(8,14),(11,14),(14,17),(13,20),(9,18)], dark)
+        d.line([(9,16),(11,16),(12,17)], fill=hot)
+        part([(10,3),(13,1),(17,2),(16,5),(13,8),(11,7),(12,5)], glint)
+        d.line([(12,3),(15,2),(16,3)], fill=cream)
+        d.line([(9,21),(11,22),(14,22)], fill=hot)
         return c
 
     def icon_jump():

@@ -86,6 +86,59 @@ namespace CheckersBrawl.Tests
                 "发行集漏掉 Battle 时校验必须报出来——仅开发名单的豁免不能把真正的漏场景也放过。");
         }
 
+        [Test]
+        public void DemoSceneSet_PassesValidation_WithoutLabOrGallery()
+        {
+            if (!IsUnityRuntimeDomain())
+                Assert.Ignore("读取场景资产需要 Unity 编辑器域。");
+
+            System.Type type = BuildScenesType();
+            string[] demo = InvokeStringArray(type, "DemoSet");
+            CollectionAssert.AreEqual(RequiredSceneNames, demo);
+            var validate = type.GetMethod("ValidateDemo");
+            Assert.IsEmpty((List<string>)validate.Invoke(null, new object[] { demo }));
+
+            demo[4] = SceneNames.UIShowcase;
+            Assert.IsNotEmpty((List<string>)validate.Invoke(null, new object[] { demo }));
+        }
+
+        [Test]
+        public void DemoConfig_DefaultsToReleaseWithoutZip_AndRejectsDevelopment()
+        {
+            if (!IsUnityRuntimeDomain())
+                Assert.Ignore("读取场景资产需要 Unity 编辑器域。");
+
+            System.Type type = BuildScenesType().Assembly.GetType("CheckersBrawl.EditorTools.BuildSystem.BuildConfig");
+            var parse = type.GetMethod("Parse");
+            object[] args = { new[] { "-buildScenes", "demo" }, null };
+            object config = parse.Invoke(null, args);
+            Assert.IsEmpty((List<string>)args[1]);
+            Assert.IsFalse((bool)type.GetField("Zip").GetValue(config));
+
+            args[0] = new[] { "-buildScenes", "demo", "-buildFlavor", "development", "-buildZip", "-buildNoZip" };
+            parse.Invoke(null, args);
+            var problems = (List<string>)args[1];
+            Assert.IsTrue(problems.Exists(problem => problem.Contains("-buildNoZip")));
+            Assert.IsTrue(problems.Exists(problem => problem.Contains("release")));
+        }
+
+        [Test]
+        public void DemoPackedAssets_FlagsLabAndLegacyAudio_ButAllowsSharedPlayPrefab()
+        {
+            if (!IsUnityRuntimeDomain())
+                Assert.Ignore("打包器在 Unity 编辑器程序集。");
+
+            var type = BuildScenesType().Assembly.GetType("CheckersBrawl.EditorTools.BuildSystem.BuildScript");
+            var check = type.GetMethod("DemoBlockedPackedAssets",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            string[] paths = { SceneNames.PathOf(SceneNames.Battle), "Assets/Scenes/Lab/GameplayPropGallery.unity",
+                "Assets/Resources/CheckersBrawlAudio/SfxExplosion.wav",
+                "Assets/Resources/GameplayProps/SupplyBeaconViewArt.asset" };
+
+            CollectionAssert.AreEquivalent(new[] { paths[1], paths[2] },
+                (string[])check.Invoke(null, new object[] { paths }));
+        }
+
         /// <summary>
         /// 经反射取 <c>BuildScenes</c>：它在预定义的编辑器程序集里，测试程序集引用不到它，
         /// 直接写类型会让整个测试程序集编译不过。

@@ -63,5 +63,15 @@ namespace CheckersBrawl.Rendering.Pixelart
             return right * (Mathf.Round(x / unitSize) * unitSize - x)
                 + up * (Mathf.Round(y / unitSize) * unitSize - y);
         }
+
+        /// <summary>正交视角下沿视线搬回支撑平面，不改最终格点。接近水平时优先保证不下沉。</summary>
+        public static Vector3 KeepSupportHeight(Vector3 offset, Vector3 view)
+        {
+            // 近水平时求交会产生巨大的深度偏移，限制在常规战斗相机的俯角范围。
+            if (Mathf.Abs(view.y) >= .25f)
+                offset -= view * (offset.y / view.y);
+            offset.y = 0f;
+            return offset;
+        }
     }
 }

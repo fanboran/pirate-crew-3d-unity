@@ -1,7 +1,6 @@
 # UI 维护
 
-> 一句话现状：**未收线，暂停中**。已落地的部分都在 main；「现状」一节按代码核实过，下面的待办是停工时的清单，
-> 复工时先逐条对现状再动（停工后界面侧仍有改动，重新开工时情况会有变化）。
+> 正在主程线整合 Windows Demo。旧 UI 维护分支已收口；下列旧待办须回看现状，不直接照单恢复已撤销的实现。
 
 ## 详情
 
@@ -17,6 +16,13 @@
 - UI 目录里还有本档之前没记的件：摇杆（`UI/Stick/`）、`UiScreenBuilder`、`UiRowFocus`、`UiMotion`、`UiTextRules`、
   `UiStrings` 等，以 [架构总览.md](../../技术/架构/架构总览.md) §8.1 和代码为准。
 - 唯一权威仍是 Aseprite 参考库：`checkers-brawl/Assets/Art/Sprites/UI/Aseprite/theme.xml` + `sheet.png`。
+
+### 主菜单与 HUD：开发分支与首次 Win64 的差异
+
+- `b13c4bdf` 首次试玩包曾重新加载旧海报字标与演示板；后续版本不再用。主菜单采用 `MainMenuLanding` 的正式水墨场景 + Aseprite 小窗，保留原选关入口。编辑器/开发版比发行版多「调试场景」「单位管理」，不能拿开发截图断言发布版显示它们。
+- 上栏每席仍有选中、血量和王冠，槽内留空，不能再填手画头像。左下按可用道具格收宽，点击与悬停读同一套库存，跳跃和结束回合只表示操作权限；右下按钮保持方形。按钮文字须能在真实窄屏画布渲染。连续金币的份和枚不能混读。
+- 设置由 `SettingsWindowController` 共用主菜单和战斗入口，`AdaptiveSettingsSheet` 按整数物理像素重新布置受限画幅。战斗 P 暂停后打开，Esc 一次只退一层；当前瞄准可用 Q 原地切换，进入局内设置可更改默认模式。冒险放弃是单独确认，不等于暂停或返回设置。
+- 恢复 UI 相关工作前先看 [首次试玩问题与复验](../审计/Win64%20首次试玩问题与复验-2026-12-17.md)；实机复验优先 `PauseSettingsPlayTests`、`WeaponRackLiveTests`、`BattleImpactReadoutTests`，不要恢复 R5 的假头像与旧演示板。
 
 ### 停工时的待办（未复核）
 

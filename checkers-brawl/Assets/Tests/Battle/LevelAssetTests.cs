@@ -226,12 +226,12 @@ namespace CheckersBrawl.Battle.Tests
             // L1 云端漫步：7 座云台（海水切片场景），红队 4 人 South、蓝队 3 人 North；
             // terrain/units 由 rebuild_cloudsea_terrain.py 生成。
             "1|cloud_walk|云端漫步|40x30|-0.4||units=redCrew/0/23/23.5/5;redCrew/0/25/23.5/5;redCrew/0/23/26.5/5;redCrewCaptain/0/25/26.5/5;cabinBoy/1/15.5/6.5/1;cabinBoy/1/18.5/6.5/1;cabinBoyCaptain/1/17/3/1|air=Dynamite:10|terrain=7/35.5|pieces=1/CloudField",
-            // L2 巨宝石金币岛：66×58 大岛，红蓝各 2 人交替布阵；地形为整块宝石台地。
-            "2|gem_map|巨宝石金币岛|66x58|-0.4||units=cabinBoy/1/28.18172/27.33579/5;redCrew/0/33.38172/26.73579/5;cabinBoy/1/34.18172/30.93579/5;redCrew/0/28.98172/31.53579/5|air=Dynamite:10|terrain=1/6|pieces=1/gem_mapLevel",
-            // L3 机械标准件示范：52×26 平甲板展示场，红蓝各 2 人对角布阵。
-            "3|mech_demo|机械标准件示范|52x26|-0.4||units=redCrew/0/10.8/11.09/5;cabinBoy/1/4/18.09/5;redCrew/0/12/7.5/5;cabinBoy/1/19.2/13.09/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_demoLevel",
-            // L4 机械机关展示场：36×28 平甲板，红队 4 人、蓝队 3 人。
-            "4|mech_anim|机械机关展示场|36x28|-0.4||units=redCrew/0/19/15/5;cabinBoy/1/3/3/5;redCrewCaptain/0/3/25/5;cabinBoyCaptain/1/33/3/5;redCrew/0/33/25/5;cabinBoy/1/17/3/5;redCrew/0/7/13/5|air=Dynamite:10|terrain=1/0.5|pieces=1/mech_animLevel",
+            "5|sunfall|熔日天炉|64x64|-0.4||units=redCrew/0/40.556/18.565/5;redCrew/0/45.916/32.905/5;redCrew/0/52.732/27.262/5;redCrewCaptain/0/38.725/11.572/5;soldier/1/25.049/29.971/5;oldCrew/1/12.625/35.281/5;cabinBoy/1/22.716/51.735/5;soldierCaptain/1/25.933/39.693/5|air=Dynamite:10|terrain=51/202.51|pieces=1/Sunfall",
+            "6|polar_orrery|极夜星仪|92x74|-0.4||units=redCrew/0/34.9/42.7/5;redCrew/0/67.1/45.5/5;redCrew/0/54.55/24.3/5;redCrewCaptain/0/25.15/46.5/5;cabinBoy/1/26.4/34.7/5;cabinBoy/1/57.8/50/5;cabinBoy/1/33/27.3/5;cabinBoyCaptain/1/64.55/26/5|air=Dynamite:10|terrain=22/115.7|pieces=1/PolarOrrery",
+            "7|switchyard|零号交换机|64x64|-0.4||units=redCrewCaptain/0/24.858/12.413/5;cabinBoyCaptain/1/12.413/24.858/5;redCrew/0/52.718/22.454/5;cabinBoy/1/22.454/52.718/5;redCrew/0/39.142/51.587/5;cabinBoy/1/51.587/39.142/5;redCrew/0/11.282/41.546/5;cabinBoy/1/41.546/11.282/5|air=Dynamite:10|terrain=28/45.25|pieces=1/Switchyard",
+            "8|ink_pass|千嶂飞练|80x80|-0.4||units=redCrewCaptain/0/52.374/20.555/5;cabinBoyCaptain/1/41.414/31.515/5;redCrew/0/37.525/21.262/5;cabinBoy/1/24.797/34.697/5;redCrew/0/39.646/43.182/5;cabinBoy/1/33.99/37.525/5;redCrew/0/50.96/50.96/5;cabinBoy/1/36.111/56.617/5|air=Dynamite:10|terrain=27/120.5|pieces=1/InkPass",
+            "9|flywheel|飞轮总装厂|68x68|-0.4||units=redCrewCaptain/0/28.3/22.9/5;cabinBoyCaptain/1/37.8/46.9/5;redCrew/0/43.9/14.1/5;cabinBoy/1/11/42.4/5;redCrew/0/50.9/17.85/5;cabinBoy/1/29.7/52.7/5;redCrew/0/48/34.05/5;cabinBoy/1/50.4/44.5/5|air=Dynamite:10|terrain=24/84|pieces=1/Flywheel",
+            "11|sand_rift|鸣沙悬日|88x88|-0.4||units=redCrewCaptain/0/58.849/24.908/5;cabinBoyCaptain/1/36.929/48.243/5;redCrew/0/10.059/55.314/5;cabinBoy/1/45.414/21.373/5;redCrew/0/45.414/53.899/5;cabinBoy/1/64.506/36.222/5;redCrew/0/68.042/45.414/5;cabinBoy/1/35.515/68.042/5|air=Dynamite:10|terrain=15/52.5|pieces=1/SandRift",
         };
 
         /// <summary>
@@ -304,7 +304,7 @@ namespace CheckersBrawl.Battle.Tests
             Assert.That(pending.Notice, Is.Null);
 
             // ②' 覆盖给坏关号时仍占住通道：不改走待战关卡，落兜底并留告警。
-            LevelSource badOverride = LevelSourceResolver.Resolve(9, 1);
+            LevelSource badOverride = LevelSourceResolver.Resolve(int.MaxValue, 1);
             Assert.That(badOverride.LevelNumber, Is.EqualTo(LevelSourceResolver.FallbackLevelNumber));
             Assert.That(badOverride.Notice, Is.Not.Null, "坏覆盖号必须留回落告警");
 

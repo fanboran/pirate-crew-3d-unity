@@ -80,6 +80,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             SceneNames.PixelartGemSlab,
             SceneNames.PixelartGemMap,
             SceneNames.PixelartCloud,
+            SceneNames.PixelartSunfall,
+            SceneNames.PixelartPolarOrrery,
+            SceneNames.PixelartSwitchyard,
+            SceneNames.PixelartInkPass,
+            SceneNames.PixelartFlywheel,
+            SceneNames.PixelartSandRift,
             SceneNames.PixelartMechDemo,
             SceneNames.PixelartMechAnim,
         };
@@ -114,6 +120,31 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         public static string[] ReleaseSet()
         {
             return (string[])_releaseSceneNames.Clone();
+        }
+
+        /// <summary>Demo 只打包正式游戏外壳。选关按编号在同一个 Battle 场景装配正式套件。</summary>
+        public static string[] DemoSet()
+        {
+            return new[] { SceneNames.Bootstrapper, SceneNames.MainMenu, SceneNames.Battle,
+                SceneNames.CrewManagement, SceneNames.LevelSelect };
+        }
+
+        /// <summary>Demo 的固定场景集拒绝缺项、重排和任何调试/独立出图场景。</summary>
+        public static List<string> ValidateDemo(string[] scenes)
+        {
+            string[] expected = DemoSet();
+            if (scenes == null || scenes.Length != expected.Length)
+                return new List<string> { "Demo 场景集必须且只能包含：" + string.Join(" → ", expected) + "。" };
+
+            var problems = new List<string>();
+            for (int i = 0; i < scenes.Length; i++)
+            {
+                if (scenes[i] != expected[i])
+                    problems.Add("Demo 场景第 " + i + " 项必须是 " + expected[i] + "，实际为 " + scenes[i] + "。");
+            }
+            if (problems.Count == 0)
+                problems.AddRange(Validate(scenes, true, validateAllDeclaredScenes: false));
+            return problems;
         }
 
         /// <summary>开发场景集的新副本 = 发行集 + 仅开发集（Build Settings 的期望内容）。</summary>
@@ -181,6 +212,12 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                 return true;
             }
 
+            if (string.Equals(setName, "demo", System.StringComparison.OrdinalIgnoreCase))
+            {
+                scenes = DemoSet();
+                return true;
+            }
+
             string[] custom = setName.Split(',');
             var trimmed = new List<string>(custom.Length);
             for (int i = 0; i < custom.Length; i++)
@@ -193,7 +230,7 @@ namespace CheckersBrawl.EditorTools.BuildSystem
             if (trimmed.Count == 0)
             {
                 scenes = null;
-                error = "无法解析场景集 \"" + setName + "\"。可用: release | development | 逗号分隔的场景名";
+                error = "无法解析场景集 \"" + setName + "\"。可用: release | development | demo | 逗号分隔的场景名";
                 return false;
             }
 
@@ -214,6 +251,10 @@ namespace CheckersBrawl.EditorTools.BuildSystem
         /// </list>
         /// </summary>
         public static List<string> Validate(string[] scenes, bool requireReleaseSafe)
+            => Validate(scenes, requireReleaseSafe, validateAllDeclaredScenes: true);
+
+        // 普通版继续校验所有出图入口；Demo 以固定外壳列表代替。
+        static List<string> Validate(string[] scenes, bool requireReleaseSafe, bool validateAllDeclaredScenes)
         {
             var problems = new List<string>();
 
@@ -257,16 +298,16 @@ namespace CheckersBrawl.EditorTools.BuildSystem
                     + "（播放器启动场景），实际是 \"" + scenes[0] + "\"。");
             }
 
-            foreach (string declared in DeclaredRuntimeSceneNames())
+            if (validateAllDeclaredScenes)
             {
-                // 仅开发名单里的场景不进发行包，不在这里查。
-                if (System.Array.IndexOf(_developmentOnlySceneNames, declared) >= 0)
-                    continue;
-
-                if (!seen.Contains(declared))
+                foreach (string declared in DeclaredRuntimeSceneNames())
                 {
-                    problems.Add("运行时 SceneNames." + declared + " 已声明，但不在场景集里——"
-                        + "打包后 LoadScene 会失败，请把它加进 BuildScenes。");
+                    if (System.Array.IndexOf(_developmentOnlySceneNames, declared) >= 0)
+                        continue;
+
+                    if (!seen.Contains(declared))
+                        problems.Add("运行时 SceneNames." + declared + " 已声明，但不在场景集里——"
+                            + "打包后 LoadScene 会失败，请把它加进 BuildScenes。");
                 }
             }
 

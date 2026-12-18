@@ -243,17 +243,21 @@ namespace CheckersBrawl.UI
     /// </summary>
     public static class ScreenStacks
     {
+        // Fusion Pixel 12 号的单行字形实高为 16 格，10 号底注也不能挤在 12 格内。
+        public const int LevelSelectChapterHintHeight = 20;
+        public const int LevelSelectFooterHintHeight = 16;
+
         /// <summary>选关屏：标题 / 页头 / 章节名 / 关卡列表（弹性）/ 出战提示 / 按钮行 / 状态行。</summary>
         public static ScreenStack LevelSelect { get; } = ScreenStack.Define(
             bottomGap: 12, bottomGapCompact: ScreenStackRules.EdgeCompact,
             ScreenStack.Block.Fixed("Title", 300, 15, 12, ScreenStackRules.EdgeCompact),
-            ScreenStack.Block.Fixed("HeaderText", 334, 50, 16, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("ChapterNameText", 334, 15, 9, 4),
+            ScreenStack.Block.Fixed("HeaderText", 334, 50, 16, 4),
+            ScreenStack.Block.Fixed("ChapterNameText", 334, LevelSelectChapterHintHeight, 9, 2),
             ScreenStack.Block.Flex("LevelList", 334, ScreenStackRules.ListMinPanelHeight(6),
-                ScreenStackRules.ListMinPanelHeight(), 8, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("FixedArenaHint", 567, 12, 10, ScreenStackRules.GapCompact),
-            ScreenStack.Block.Fixed("BottomActions", 0, UiSkin.Px.Button, 8, 4),
-            ScreenStack.Block.Fixed("StatusText", 567, 12, 4, 4));
+                ScreenStackRules.ListMinPanelHeight(), 8, 4),
+            ScreenStack.Block.Fixed("FixedArenaHint", 567, LevelSelectFooterHintHeight, 10, 4),
+            ScreenStack.Block.Fixed("BottomActions", 0, UiSkin.Px.Button, 8, 3),
+            ScreenStack.Block.Fixed("StatusText", 567, LevelSelectFooterHintHeight, 4, 2));
 
         /// <summary>单位管理屏：标题 / 概况 / 名册（弹性）/ 状态行 / 按钮行。</summary>
         public static ScreenStack CrewManagement { get; } = ScreenStack.Define(

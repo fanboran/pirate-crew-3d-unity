@@ -23,7 +23,7 @@ namespace CheckersBrawl.Battle
     ///   · **光带**：1 px 亮青核心 + 1 px 半透明青色晕边，沿弧线逐像素光栅化（阶梯状）；
     ///   · **刻度**：每 10 art px 一条 1×3 px 深青横档，读成扫描测距轨；
     ///   · **脉冲**：3 颗 3×3 px 菱形像素光点沿弧线逐像素移动；
-    ///   · **落点准星**：17×17 px 块状像素准星（四角括号 + 两帧交替的虚线菱形环 + 中心十字）；
+    ///   · **落点准星**：深墨底衬的像素十字，准星和范围圈在场景特效之后绘制；
     ///   · **起手**：角色根部（transform.position）放 5×5 px 空心圆环锚点（外一圈 1 px 晕边），
     ///     并用 1 px 虚线引线连到实际出手点（手部）——视觉从脚下起弧，物理弹道仍严格从手部起算。
     ///   起手圆环/引线是 UI 语义的覆盖标记（`_ZTest = 8`，纯覆盖），保证不被角色本体盖住；
@@ -133,6 +133,9 @@ namespace CheckersBrawl.Battle
             public bool Clamped;
             public bool BlockedByObstacle;
             public bool Jump;
+            public bool Boulder;
+            public BattleController DyeBoard;
+            public int ParasolLevel;
             public Vector3? DesiredTarget;
             public bool DrawOriginLeadIn;
             public Color? RingColorOverride;
@@ -170,10 +173,17 @@ namespace CheckersBrawl.Battle
         Rendering.Pixelart.PixelartCameraRig _pixelRig;
         readonly Vector3[] _samples = new Vector3[StandardThrowRules.PreviewMaxSteps];
         int _sampleCount;
+        readonly BoulderRoll.Forecast _roll = new BoulderRoll.Forecast();
+        bool _sigBoulder, _sigDye;
+        readonly List<Vector3> _dyeViolet = new(BoardFieldRules.DyeStepsPerArm + 1);
+        readonly List<Vector3> _dyeCyan = new(BoardFieldRules.DyeStepsPerArm + 1);
+        public int DyePreviewSamples => _dyeViolet.Count + _dyeCyan.Count;
         bool _visible;
         Vector3 _lastImpact;
+        internal Vector3 ImpactMarkerPoint => _lastImpact;
         bool _hasImpact;
         BallisticHit _lastHit;
+        bool _exitWater;
         float _lastBlastRadius;
         bool _lastClamped;
         bool _lastBlocked;
@@ -272,15 +282,21 @@ namespace CheckersBrawl.Battle
             bool landed = options.Jump
                 ? JumpRules.PredictLanding(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
                     options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds, out blocked)
-                : ThrowTrajectory.Simulate(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
-                    options.GravityY, options.StopOnContact, options.Friction, options.Bounce,
-                    options.MaxBounces, options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds);
+                : options.ParasolLevel > 0
+                    ? ParasolGlideRules.PredictLanding(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                        options.ParasolLevel, options.GravityY, options.Friction, options.Bounce, options.IgnoreObstacleId,
+                        _samples, out count, out hit, out flightSeconds, out blocked)
+                    : ThrowTrajectory.Simulate(options.PhysicsWorld, originWorld, velocity, options.HalfExtents,
+                        options.GravityY, options.StopOnContact, options.Friction, options.Bounce,
+                        options.MaxBounces, options.IgnoreObstacleId, _samples, out count, out hit, out flightSeconds);
             obstructed = options.BlockedByObstacle || blocked;
-            if (landed && options.DesiredTarget is Vector3 target && hit.Kind != BallisticHitKind.Water)
+            if (landed && options.ParasolLevel == 0 && options.DesiredTarget is Vector3 target
+                && hit.Kind != BallisticHitKind.Water)
             {
                 float intended = new Vector2(target.x - originWorld.x, target.z - originWorld.z).magnitude;
                 float reached = new Vector2(hit.SurfacePoint.x - originWorld.x, hit.SurfacePoint.z - originWorld.z).magnitude;
                 obstructed |= Vector3.Distance(hit.SurfacePoint, target) > 1.75f && reached < intended - 1.25f;
+                if (options.Jump) obstructed |= PointAimRules.MissedJumpLayer(target, hit);
             }
 
             if (!landed || count < 1)
@@ -312,20 +328,22 @@ namespace CheckersBrawl.Battle
                     _samples[i] -= offset;
                 _samples[count - 1] = hit.SurfacePoint;
             }
-            Vector3 impact = options.Jump || hit.SurfacePoint != Vector3.zero ? hit.SurfacePoint : hit.Point;
+            ITerrainCollision terrain = options.PhysicsWorld?.TerrainCollision;
+            Vector3 impact = options.Jump ? hit.SurfacePoint :
+                PointAimRules.PreviewSurface(terrain, hit, options.HalfExtents);
             bool changedLanding = _sampleCount != count || _lastImpact != impact;
             _sampleCount = count;
             _visible = true;
             _lastImpact = impact;
             _hasImpact = true;
             _lastHit = hit;
+            _exitWater = options.PhysicsWorld?.HasExitWater == true;
             _lastBlastRadius = Mathf.Max(0f, options.BlastRadiusMeters);
             _lastClamped = options.Clamped;
             _lastBlocked = obstructed;
             _lastDrawLeadIn = options.DrawOriginLeadIn;
             _lastRingColorOverride = options.RingColorOverride;
 
-            ITerrainCollision terrain = options.PhysicsWorld != null ? options.PhysicsWorld.TerrainCollision : null;
             float unitNow = ScreenArtPixelWorldSize();
 
             bool dirty = !_hasSignature || changedLanding
@@ -336,6 +354,7 @@ namespace CheckersBrawl.Battle
                 || _sigCamRot != cam.transform.rotation
                 || !Mathf.Approximately(_sigUnit, unitNow)
                 || !Mathf.Approximately(_sigBlastRadius, _lastBlastRadius)
+                || _sigBoulder != options.Boulder || _sigDye != (options.DyeBoard != null)
                 || _sigDrawLeadIn != _lastDrawLeadIn
                 || _sigClamped != _lastClamped
                 || _sigBlocked != _lastBlocked
@@ -345,6 +364,20 @@ namespace CheckersBrawl.Battle
             if (dirty)
             {
                 CacheCamera(cam);
+                _sigBoulder = options.Boulder;
+                _sigDye = options.DyeBoard != null;
+                _dyeViolet.Clear();
+                _dyeCyan.Clear();
+                if (_sigDye && BoardFieldRules.TryDyeContact(options.DyeBoard, hit, out _, out var foot))
+                {
+                    var axis = BoardFieldRules.DyeSplitAxis(velocity);
+                    BoardFieldRules.TraceDyeArm(options.PhysicsWorld, foot, axis, _dyeViolet);
+                    BoardFieldRules.TraceDyeArm(options.PhysicsWorld, foot, -axis, _dyeCyan);
+                }
+                _roll.Clear();
+                if (options.Boulder && hit.Kind == BallisticHitKind.Floor)
+                    _roll.Predict(options.PhysicsWorld, count > 1 ? _samples[count - 2] : originWorld,
+                        velocity, options.HalfExtents, options.GravityY, options.IgnoreObstacleId, count - 1);
                 RebuildArc(originWorld, count);
                 RebuildOrigin(originWorld);
                 RebuildBlastRing(impact, _lastBlastRadius, terrain);
@@ -398,6 +431,9 @@ namespace CheckersBrawl.Battle
         {
             _visible = false;
             _sampleCount = 0;
+            _roll.Clear();
+            _dyeViolet.Clear();
+            _dyeCyan.Clear();
             _hasSignature = false;
             _hasImpact = false;
 
@@ -675,7 +711,64 @@ namespace CheckersBrawl.Battle
                 RasterizeBeadSegment(_samples[i], _samples[i + 1], ta, tb, ref arcAccum, ref nextBeadAt);
             }
 
+            if (_roll.Count > 0) RasterizeRoll();
+            if (_dyeViolet.Count > 0) DrawDyeRoute(_dyeViolet, new Color32(214, 140, 255, 255));
+            if (_dyeCyan.Count > 0) DrawDyeRoute(_dyeCyan, new Color32(75, 246, 244, 255));
             BuildArcMesh();
+        }
+
+        // 与落地染料同向、同一地表截断；两色短划标出占地，不能把污迹画成普通爆圈。
+        void DrawDyeRoute(List<Vector3> samples, Color32 ink)
+        {
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var point = ToPixel(samples[i] + Vector3.up * .09f);
+                int x = Mathf.RoundToInt(point.X), y = Mathf.RoundToInt(point.Y);
+                int span = i == samples.Count - 1 ? 1 : 0;
+                for (int d = -span; d <= span; d++)
+                {
+                    AddCell(x + d, y, point.Z, ink, PriorityTick);
+                    AddCell(x, y + d, point.Z, ink, PriorityTick);
+                }
+                AddCell(x - span - 1, y, point.Z, kHalo, PriorityHalo);
+                AddCell(x + span + 1, y, point.Z, kHalo, PriorityHalo);
+                AddCell(x, y - span - 1, point.Z, kHalo, PriorityHalo);
+                AddCell(x, y + span + 1, point.Z, kHalo, PriorityHalo);
+            }
+        }
+
+        // 白色箭羽与飞行珠串共用像素格和深度。棋子受推后局面会变，预告收在接触前。
+        void RasterizeRoll()
+        {
+            Vector3 down = Vector3.up * (ProjectileProfile.BoulderHalfSize - .12f);
+            PixelPoint prev = ToPixel(_lastImpact + Vector3.up * .12f);
+            float next = 7f;
+            for (int i = 0; i < _roll.Count; i++)
+            {
+                PixelPoint p = ToPixel(_roll[i] - down);
+                Vector2 delta = new Vector2(p.X - prev.X, p.Y - prev.Y);
+                float length = delta.magnitude;
+                if (length <= .01f) continue;
+                Vector2 dir = delta / length;
+                Vector2 normal = new Vector2(-dir.y, dir.x);
+                for (; next <= length; next += 9f)
+                {
+                    Vector2 tip = new Vector2(prev.X, prev.Y) + dir * next;
+                    float z = Mathf.Lerp(prev.Z, p.Z, next / length);
+                    for (int d = -2; d <= 2; d++)
+                    {
+                        Vector2 point = tip - dir * Mathf.Abs(d) + normal * d;
+                        int x = Mathf.RoundToInt(point.x), y = Mathf.RoundToInt(point.y);
+                        AddCell(x, y, z, kPulse, PriorityTick);
+                        AddCell(x - 1, y, z, kHalo, PriorityHalo);
+                        AddCell(x + 1, y, z, kHalo, PriorityHalo);
+                        AddCell(x, y - 1, z, kHalo, PriorityHalo);
+                        AddCell(x, y + 1, z, kHalo, PriorityHalo);
+                    }
+                }
+                next -= length;
+                prev = p;
+            }
         }
 
         void RasterizeBeadSegment(Vector3 a, Vector3 b, float ta, float tb, ref float arcAccum, ref float nextBeadAt)
@@ -760,7 +853,7 @@ namespace CheckersBrawl.Battle
             if (_lastBlocked)
                 return kCoreBlockedOrange;
             if (_lastHit.Kind == BallisticHitKind.Water)
-                return kCoreWaterCyan;
+                return _exitWater ? kCoreWaterCyan : kCoreClampedRed;
             if (_lastRingColorOverride.HasValue)
                 return _lastRingColorOverride.Value;
             return t < 0.65f ? kCoreGold : kCoreGoldTip;
@@ -1094,7 +1187,9 @@ namespace CheckersBrawl.Battle
             _blastRingFilter = blastGo.AddComponent<MeshFilter>();
             _blastRingFilter.sharedMesh = _blastRingMesh;
             var blastRenderer = blastGo.AddComponent<MeshRenderer>();
-            _blastRingMaterial = EffectMaterial(baseMaterial, "TrajectoryBlastRing", depthTest: true);
+            // 范围圈是与准星配套的操作提示。台面上凸的装饰不能抹掉它；飞行弧本身仍吃深度。
+            _blastRingMaterial = EffectMaterial(baseMaterial, "TrajectoryBlastRing", depthTest: false);
+            _blastRingMaterial.renderQueue = (int)RenderQueue.Overlay - 2;
             blastRenderer.sharedMaterial = _blastRingMaterial;
             blastRenderer.shadowCastingMode = ShadowCastingMode.Off;
             blastRenderer.receiveShadows = false;
@@ -1113,7 +1208,7 @@ namespace CheckersBrawl.Battle
             else if (_lastBlocked)
                 reticleTint = TintBlockedOrange;
             else if (_lastHit.Kind == BallisticHitKind.Water)
-                reticleTint = TintWaterCyan;
+                reticleTint = _exitWater ? TintWaterCyan : TintClampedRed;
 
             if (_bracketMaterial != null && _bracketMaterial.HasProperty(MaterialProps.BaseColor))
                 _bracketMaterial.SetColor(MaterialProps.BaseColor, reticleTint);
@@ -1152,6 +1247,8 @@ namespace CheckersBrawl.Battle
 
             _ringMaterial = EffectMaterial(baseMaterial, "TrajectoryReticleRing", depthTest: false);
             _bracketMaterial = EffectMaterial(baseMaterial, "TrajectoryReticleBrackets", depthTest: false);
+            _ringMaterial.renderQueue = (int)RenderQueue.Overlay - 1;
+            _bracketMaterial.renderQueue = (int)RenderQueue.Overlay;
             int radius = Mathf.Max(4, reticleRadiusPixels);
 
             _ringMeshA = CreateReticleHaloMesh(radius);

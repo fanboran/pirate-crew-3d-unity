@@ -58,7 +58,8 @@ namespace CheckersBrawl.UI
                 yield return null;
             }
 
-            tr.localScale = Vector3.one;
+            // 最后一次 yield 后也可能已经换页或卸载场景。
+            if (tr != null) tr.localScale = Vector3.one;
             _punches.Remove(target);
         }
 
@@ -95,7 +96,8 @@ namespace CheckersBrawl.UI
                 yield return null;
             }
 
-            tr.localScale = Vector3.one;
+            // 最后一次 yield 后也可能已经换页或卸载场景。
+            if (tr != null) tr.localScale = Vector3.one;
             _punches.Remove(target);
         }
 
@@ -227,7 +229,7 @@ namespace CheckersBrawl.UI
                 yield return null;
             }
 
-            panel.SetActive(false);
+            if (panel != null) panel.SetActive(false);
             if (group != null)
                 group.alpha = 1f;                       // 下次 ShowPanel 从头淡入
             anim.Routine = null;

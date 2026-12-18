@@ -94,7 +94,7 @@ namespace CheckersBrawl.EditorTools
                 var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
                 if (menu == null || elapsed < 10) return false;
                 bool start = stage == DiceStep.RouteStart;
-                var run = start ? RoguelikeRunApi.StartNewRun(3) : RoguelikeRunApi.Run;
+                var run = start ? RoguelikeRunApi.StartNewRun(3, PendingLevel.RunMaps()) : RoguelikeRunApi.Run;
                 if (!start)
                 {
                     foreach (var door in run.RouteDoors)
@@ -102,8 +102,8 @@ namespace CheckersBrawl.EditorTools
                             RoguelikeRunApi.TryChooseDoor(door)) break;
                 }
                 string previous = RoguelikeRunApi.SaveUnlocks();
-                if (!RoguelikeRunApi.RequestBattle(1)) throw new InvalidOperationException("进化路线未就绪");
-                var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                if (!RoguelikeRunApi.RequestBattle(run.CurrentMapNumber)) throw new InvalidOperationException("进化路线未就绪");
+                var binding = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, run.PieceCount, true, false);
                 try
                 {
                     if (!RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]) ||
@@ -126,10 +126,10 @@ namespace CheckersBrawl.EditorTools
             {
                 var menu = UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>();
                 if (menu == null) return false;
-                var run = RoguelikeRunApi.StartNewRun(7);
+                var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
                 string previous = RoguelikeRunApi.SaveUnlocks();
-                RoguelikeRunApi.RequestBattle(1);
-                var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                RoguelikeRunApi.RequestBattle(run.CurrentMapNumber);
+                var binding = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, run.PieceCount, true, false);
                 var fallen = new bool[run.PieceCount];
                 fallen[0] = true;
                 RoguelikeRunApi.FinishBattle(binding, true, fallen);
@@ -190,13 +190,7 @@ namespace CheckersBrawl.EditorTools
                 }
                 foreach (var door in run.RouteDoors)
                     if (!door.IsWorkshop && RoguelikeRunApi.TryChooseDoor(door)) break;
-                bool started = false;
-                foreach (var level in LevelAssetLibrary.Levels)
-                    if (PendingLevel.FitsSquad(level, run.PieceCount))
-                    {
-                        started = PendingLevel.TryEnterRunBattle(level.levelNumber);
-                        break;
-                    }
+                bool started = PendingLevel.TryEnterRunBattle(run.CurrentMapNumber);
                 if (!started) throw new InvalidOperationException("未进入骰组战斗");
                 SetDiceStep(DiceStep.SelectUnit);
             }
@@ -809,7 +803,7 @@ namespace CheckersBrawl.EditorTools
                         && Time.frameCount >= 30 && Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_LOOT") == "1"
                         && !RoguelikeRunApi.HasPlayerRun)
                     {
-                        var run = RoguelikeRunApi.StartNewRun(7);
+                        var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
                         run.TryAttachItem(run.Pieces[0].Id, AttachmentId.FirstAidKit);
                         bool replace = Environment.GetEnvironmentVariable("PC3D_UI_CAPTURE_REPLACE") == "1";
                         if (replace)
@@ -819,8 +813,8 @@ namespace CheckersBrawl.EditorTools
                         }
                         run.TryAttachItem(run.Pieces[1].Id, AttachmentId.ArmorShell);
                         run.TryAttachItem(run.Pieces[2].Id, AttachmentId.SpringBoots);
-                        RoguelikeRunApi.RequestBattle(1);
-                        var binding = RoguelikeRunApi.BeginBattle(1, run.PieceCount, true, false);
+                        RoguelikeRunApi.RequestBattle(run.CurrentMapNumber);
+                        var binding = RoguelikeRunApi.BeginBattle(run.CurrentMapNumber, run.PieceCount, true, false);
                         RoguelikeRunApi.FinishBattle(binding, true, new bool[run.PieceCount]);
                         UnityEngine.Object.FindObjectOfType<CheckersBrawl.UI.LevelSelectController>().Refresh();
                         if (replace)

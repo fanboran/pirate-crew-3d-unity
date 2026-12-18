@@ -80,7 +80,28 @@ namespace CheckersBrawl.Battle
 
         /// <summary>战斗对象已注入（未注入 = 没有对局可读）。</summary>
         public static bool IsBound => Exists(_battle);
+        internal static bool HasExitWater => IsBound && _battle.HasExitWater;
+        public static bool SetupFailed => IsBound && _battle.SpawnFailed;
+        public static bool SupplyReceiptInProgress => IsBound && _battle.Supplies?.Busy == true;
+        public static int GullCargoRemaining => IsBound ? _battle.GullCargoRemaining : 0;
+        public static bool GullCargoInFlight => IsBound && _battle.IsGullDeliveryActive
+            && _battle.CurrentTeam?.AiControlled == false;
+        public static bool MayDropGullCargo => IsBound && _battle.CanReleaseGullCargo
+            && _battle.CurrentTeam?.AiControlled == false;
         public static bool IsPlayerRunBattle => Exists(_battle) && _battle.IsPlayerRunBattle;
+        public static BattleWaystation EnterWaystation() => IsPlayerRunBattle && IsMatchDecided
+            ? _battle.VisitStation() : null;
+        public static BattleWaystation Waystation => IsBound ? _battle.Station : null;
+        public static bool PlayerConcededRun => IsPlayerRunBattle && _battle.PlayerConcededRun;
+        public static bool TryConcedePlayerRun() => IsPlayerRunBattle && _battle.TryConcedePlayerRun();
+        public static RunObjective Objective => IsPlayerRunBattle ? _battle.Objective : default;
+        public static int CrownsLeft => IsPlayerRunBattle ? _battle.CrownsLeft : 0;
+        public static bool HasCrown(BattleUnitView unit) =>
+            IsPlayerRunBattle && unit.IsValid && _battle.HasCrown(unit.Source);
+        /// <summary>本次冒险中该棋子的稳定编号。自由战、热座及蓝方均没有这个编号，返回 0。</summary>
+        public static int RunPieceId(BattleUnitView unit) =>
+            IsPlayerRunBattle && unit.IsValid ? _battle.RunPieceIdFor(unit.Source) : 0;
+        public static bool LostCrown => IsPlayerRunBattle && _battle.LostCrown;
 
         /// <summary>对局是否已分出胜负（回合管理器与战斗控制器都接上才算）。</summary>
         public static bool IsMatchDecided => Exists(_turnManager) && Exists(_battle) && _battle.IsMatchOver;
@@ -104,18 +125,51 @@ namespace CheckersBrawl.Battle
         /// <summary>当前瞄准读数（操作中逐帧刷新）。</summary>
         public static BattleAimView Aim => new BattleAimView(_interaction);
 
+        /// <summary>只读当前角色的正式瞄准或电脑已排定的起手，不影响行动提交。</summary>
+        internal static bool TryReadPawnPreparation(CrewBase actor, out bool throwing, out float yaw, out float effort)
+        {
+            throwing = false;
+            yaw = effort = 0f;
+            if (!Exists(actor) || !Exists(_battle) || _battle.IsMatchOver) return false;
+
+            if (Exists(_turnManager) && _turnManager.CurrentTeam?.AiControlled == true)
+            {
+                if (!_turnManager.TryReadPawnPreparation(actor, out var plan)) return false;
+                throwing = plan.Kind == BattleAiActionKind.Shoot;
+                var v = plan.Velocity;
+                yaw = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+                effort = Mathf.Clamp01(v.magnitude / (throwing ? StandardThrowRules.MaxLaunchSpeed : JumpRules.MaxLaunchSpeed));
+                return true;
+            }
+
+            if (!Exists(_interaction) || !_interaction.IsOperationActive ||
+                _interaction.SelectedCharacter != actor || _interaction.CurrentModule != OperationModuleKind.StandardThrow)
+                return false;
+            throwing = _interaction.OperationIsWeapon;
+            var aim = _interaction.CurrentParams;
+            yaw = aim.YawDegrees;
+            effort = Mathf.Clamp01(aim.Power);
+            return true;
+        }
+
+        public static BattleFootingAdvice FootingAdvice(bool forLanding) => Exists(_interaction)
+            ? _interaction.FootingAdvice(forLanding) : BattleFootingAdvice.None;
+
         // ------------------------------------------------------------------
         // 操作钮命令（HUD 的武器格 / 跳跃 / 结束回合 / 发射 / 取消）
         // ------------------------------------------------------------------
 
         public static Sprite DieIcon(DieKind kind, int frame = 0) =>
-            Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7) : null;
+            Exists(_battle) ? _battle.ArtFor(kind)?.Icon(frame & 7)
+                ?? CheckersBrawl.Visual.DieArtwork.StaticTypeIcon(kind) : null;
 
         public static IReadOnlyList<WeaponInstanceState> DiceSets =>
-            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.DiceSets : Array.Empty<WeaponInstanceState>();
+            Exists(_interaction) && _interaction.SelectedCharacter is CrewBase crew && crew.CoinThrowsRemaining == 0
+                ? _interaction.DiceSets : Array.Empty<WeaponInstanceState>();
 
         public static WeaponInstanceState CurrentDiceSet =>
-            Exists(_interaction) && _interaction.SelectedCharacter != null ? _interaction.CurrentSet : null;
+            Exists(_interaction) && _interaction.SelectedCharacter is CrewBase crew && crew.CoinThrowsRemaining == 0
+                ? _interaction.CurrentSet : null;
 
         public static int DiceCount(DieKind kind) => CurrentDiceSet?.DiceCount(kind) ?? 0;
 
@@ -131,10 +185,32 @@ namespace CheckersBrawl.Battle
 
         public static DieChoice SelectedDie => Exists(_interaction) ? _interaction.SelectedDie : null;
 
+        /// <summary>顶部席位等价于点击自己可行动的棋子；输入、付款与行动后锁定仍归交互控制器。</summary>
+        public static bool SelectFromTeamBar(BattleUnitView unit)
+        {
+            BattleTeamView team = CurrentTeam;
+            if (!IsBound || !Exists(_interaction) || !team.IsBound || team.AiControlled || team.IsTurnComplete
+                || IsPaused || IsMatchDecided || BattleUiBridge.ConfirmDialogOpen
+                || !unit.Alive || unit.TeamIndex != team.TeamIndex || team.IndexOf(unit) < 0)
+                return false;
+            return _interaction.SelectUnit(unit.Source);
+        }
+
         public static bool SelectWeapon(int weaponId)
         {
             return Exists(_interaction) && _interaction.SelectWeapon((WeaponId)weaponId);
         }
+
+        /// <summary>战斗当前的实际瞄准方式；不等于设置里下一局的默认值。</summary>
+        public static void UseConfiguredAim()
+        {
+            if (Exists(_interaction)) _interaction.UseConfiguredAim();
+        }
+
+        public static AimMode BattleAimMode => Exists(_interaction) ? _interaction.ActiveAimMode : AimSettings.Mode;
+
+        /// <summary>对局内切换，与 Q 相同，不消耗动作和物件。</summary>
+        public static bool ToggleAimMode() => Exists(_interaction) && _interaction.ToggleAimMode();
 
         /// <summary>进入「抛自己」操作。</summary>
         public static void SelectThrowSelf()
@@ -142,6 +218,15 @@ namespace CheckersBrawl.Battle
             if (Exists(_interaction))
                 _interaction.SelectThrowSelf();
         }
+
+        /// <summary>本方香蕉已可由下一次战场点按触发，不包含发射当帧和对手回合。</summary>
+        public static bool CanClickDetonateBanana => Exists(_battle) && Exists(_interaction) &&
+            _interaction.State == InteractionState.Executing && _battle.CanClickDetonateBanana;
+
+        /// <summary>现在是玩家自己的开伞阶段；HUD 可提示短点收伞，长按扇风。</summary>
+        public static bool ParasolFanAvailable => Exists(_battle) && _battle.CurrentPlayerParasol?.IsParasolGliding == true;
+
+        public static bool IsFanningParasol => Exists(_battle) && _battle.CurrentPlayerParasol?.IsPlayerFanning == true;
 
         /// <summary>直接结束本回合。</summary>
         public static void EndGo()
@@ -249,6 +334,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否存活。</summary>
         public bool Alive => BattleApi.Exists(Source) && Source.Alive;
+        public bool Fell => BattleApi.Exists(Source) && Source.Drowned;
 
         /// <summary>世界坐标。</summary>
         public Vector3 Position => BattleApi.Exists(Source) ? TransformOf(Source).position : Vector3.zero;
@@ -258,6 +344,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>当前能否「抛自己」。</summary>
         public bool CanThrow => BattleApi.Exists(Source) && Source.CurrentAction.CanThrow;
+        public bool CanUseItem => BattleApi.Exists(Source) && Source.CurrentAction.CanShoot;
+        public bool CanChangeSelection => BattleApi.Exists(Source) &&
+            TurnRules.CanSwitchSelection(Source.CurrentAction);
 
         // transform 取用单独成方法：无头验证台在「方法体里含 ECall 调用」时连 JIT 都过不去
         //（整条方法抛 SecurityException），隔离后只在本方法被真正调用时才会碰到。
@@ -266,11 +355,27 @@ namespace CheckersBrawl.Battle
             return crew.transform;
         }
 
+        // 实际战斗端修正，而不是整备页面的候选/预订。
+        public bool HasExtraJump => BattleApi.Exists(Source) && Source.HasExtraJump;
+        public bool ReducesKnockback => BattleApi.Exists(Source) && Source.ReducesKnockback;
+
         /// <summary>该武器是否在库存里。</summary>
         public bool OwnsWeapon(int weaponId)
         {
             return BattleApi.Exists(Source) && Source.Inventory != null && Source.Inventory.Contains((WeaponId)weaponId);
         }
+
+        /// <summary>所有同类槽的剩余使用次数合计；无限道具不显示虚假的有限数量。</summary>
+        public int RemainingUses(WeaponId id) =>
+            BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.CountUses(id) : 0;
+
+        /// <summary>未激活的金币份数，以及激活后仍可投的枚数。两者不叠加。</summary>
+        public int CoinPacks => BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.CoinPackCount : 0;
+        public int CoinThrowsRemaining => BattleApi.Exists(Source) ? Source.CoinThrowsRemaining : 0;
+
+        /// <summary>当前金币组下一次瞄准时可用的枚数（包含所在次出手）。</summary>
+        public int CoinAimCount => CoinThrowsRemaining > 0 ? CoinThrowsRemaining :
+            (BattleApi.Exists(Source) && Source.Inventory != null ? Source.Inventory.EquippedCoinPackShots : 0);
 
         /// <summary>当前装备的武器 id（未装备返回 false）。</summary>
         public bool TryGetEquippedWeapon(out int weaponId)
@@ -354,6 +459,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>是否由 AI 控制（界面只对人类队弹操作菜单）。</summary>
         public bool AiControlled => Source != null && Source.AiControlled;
+        public bool IsTurnComplete => Source != null && Source.IsTurnComplete;
 
         /// <summary>队员数。</summary>
         public int UnitCount => Source != null ? Source.Characters.Count : 0;
@@ -392,6 +498,7 @@ namespace CheckersBrawl.Battle
 
         /// <summary>操作中（瞄准 / 参数读数该刷新）。</summary>
         public bool IsOperationActive => BattleApi.Exists(Source) && Source.IsOperationActive;
+        public bool IsExecuting => BattleApi.Exists(Source) && Source.State == InteractionState.Executing;
 
         /// <summary>有选中单位。</summary>
         public bool HasUnit => BattleApi.Exists(Source) && Source.SelectedCharacter != null;
@@ -410,6 +517,18 @@ namespace CheckersBrawl.Battle
             Source = source;
         }
 
+        // 棋盘类指令没有出手角度；面板只读现场，不另做一份判定。
+        public bool IsPlacement => BattleApi.Exists(Source) && Source.IsPlacementActive;
+        public bool IsField => BattleApi.Exists(Source) && Source.CurrentModule == OperationModuleKind.FieldTarget;
+        public bool IsLineLaunch => BattleApi.Exists(Source) && Source.CurrentModule == OperationModuleKind.LineLaunch;
+        public bool IsWeapon => BattleApi.Exists(Source) && Source.OperationIsWeapon;
+        public bool WaitingForPawn => IsField && Source.CurrentWeaponId == WeaponId.VoodooDoll && !Source.DollTargetLocked;
+        public bool TargetValid => IsPlacement ? Source.HasValidPlacementTarget : IsField && Source.FieldTargetValid;
+        public int PiecesLeft => IsPlacement ? Source.PlacementRemaining : 0;
+        public bool HasPlaced => IsPlacement && Source.HasCommittedPlacement;
+        public WeaponId Weapon => BattleApi.Exists(Source) ? Source.CurrentWeaponId : default;
+        public int AnchorFriendlies => BattleApi.Exists(Source) ? Source.AnchorFriendlies : 0;
+
         /// <summary>瞄准点水平距离（米）。</summary>
         public float HorizontalDistance => BattleApi.Exists(Source) ? Source.AimHorizontalDistance : 0f;
 
@@ -423,7 +542,9 @@ namespace CheckersBrawl.Battle
         public bool PathObstructed => BattleApi.Exists(Source) && Source.AimPathObstructed;
 
         /// <summary>预计落点是水面。</summary>
-        public bool ImpactIsWater => BattleApi.Exists(Source) && Source.AimImpactHit.Kind == BallisticHitKind.Water;
+        public bool ImpactIsWater => HitsExitPlane && BattleApi.HasExitWater;
+        public bool ImpactIsFall => HitsExitPlane && !BattleApi.HasExitWater;
+        bool HitsExitPlane => BattleApi.Exists(Source) && Source.AimImpactHit.Kind == BallisticHitKind.Water;
 
         /// <summary>当前角度 / 力度参数（角度·力度模式的读数来源）。</summary>
         public ThrowParams Params => BattleApi.Exists(Source) ? Source.CurrentParams : default;

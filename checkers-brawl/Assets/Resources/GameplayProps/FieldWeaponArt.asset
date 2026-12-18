@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 502efafab4a146779c8b75864349b9f3, type: 3}
+  m_Name: FieldWeaponArt
+  m_EditorClassIdentifier:
+  cloudAnchor: {fileID: 7308568560773934052, guid: 06170874628b6eb438688144e436ba32, type: 3}
+  votiveDoll: {fileID: 4329706454198270969, guid: 99417c7a72b09b2489fd7503854ed84e, type: 3}
+  orbitalHull: {fileID: 2100000, guid: d4acd0afcfeafce4ca34f71bdc8b0250, type: 2}
+  orbitalTrim: {fileID: 2100000, guid: d7e539c87c69f2c45a0a2cfddcfc4ede, type: 2}
+  orbitalGlass: {fileID: 2100000, guid: 357c3200628c04940ba8e9672f5fd504, type: 2}
+  orbitalGlow: {fileID: 2100000, guid: f3617b9946d07864a876ac2036935a3d, type: 2}
+  orbitalDark: {fileID: 2100000, guid: ebbd361769ad22a4e9caea39d5c43c70, type: 2}

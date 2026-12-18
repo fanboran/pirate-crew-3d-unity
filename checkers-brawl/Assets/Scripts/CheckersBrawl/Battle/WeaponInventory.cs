@@ -13,10 +13,9 @@ namespace CheckersBrawl.Battle
     /// 【数据结构】内部按"槽位"展开：有限武器 count = n 展开成 n 个槽位（消费一次移除一个），
     ///   无限武器只占 1 个槽位并标记 <see cref="Slot.Infinite"/>。
     ///   piecesOfEight 等带 <see cref="WeaponStats.MaxReuses"/> 的武器，每个槽位有独立的复用次数，
-    ///   用完 8 次才移除——这与原版"爆后 <c>owner.equip(同 index)</c> 复位"的语义一致。
+    ///   金币按组激活；每个槽记录激活时可投的上限（包含旧槽已耗用部分）。
     ///
-    /// 【索引稳定性】不消费（无限/复用未耗尽）的槽位不会被移除，因此其索引在多次 Equip 间保持不变，
-    ///   可直接复用 <c>owner.equip(同 index)</c> 的复位语义。
+    /// 【索引稳定性】只有实际移除槽位才移动后续索引，装备引用一并调整。
     /// </summary>
     public sealed class WeaponInventory
     {
@@ -148,6 +147,54 @@ namespace CheckersBrawl.Battle
             return FirstIndexOf(id) >= 0;
         }
 
+        /// <summary>同物品所有有限槽剩余的实际出手次数；无限库存返回 int.MaxValue。</summary>
+        public int CountUses(WeaponId id)
+        {
+            int total = 0;
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                Slot slot = _slots[i];
+                if (slot.Id != id) continue;
+                if (slot.Infinite) return int.MaxValue;
+                total = (int)System.Math.Min(int.MaxValue - 1L, (long)total + slot.UsesRemaining);
+            }
+            return total;
+        }
+
+        /// <summary>尚未开启的金币份数：与每份最多八次投掷分开显示。</summary>
+        internal int CoinPackCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (Slot slot in _slots)
+                {
+                    if (slot.Id != WeaponId.PiecesOfEight) continue;
+                    if (slot.Infinite) return int.MaxValue;
+                    count++;
+                }
+                return count;
+            }
+        }
+
+        internal int EquippedCoinPackShots => HasEquipped && _slots[_equippedIndex].Id == WeaponId.PiecesOfEight
+            ? System.Math.Min(ReuseCount(WeaponId.PiecesOfEight), _slots[_equippedIndex].UsesRemaining) : 0;
+
+        /// <summary>首枚发出时消耗本组；旧槽已经消耗的次数不返还。无限组仍受每回合上限约束。</summary>
+        internal bool TryTakeEquippedCoinPack(out int shots)
+        {
+            shots = EquippedCoinPackShots;
+            if (shots <= 0) return false;
+            if (!_slots[_equippedIndex].Infinite) RemoveSlotAt(_equippedIndex);
+            return true;
+        }
+
+        /// <summary>补给一件有限的、真正可出手的武器；不改现有装备，不把叠加数量误作无限。</summary>
+        internal void AddFiniteSupply(WeaponId id)
+        {
+            _slots.Add(new Slot { Id = id, Infinite = false, UsesRemaining = ReuseCount(id) });
+        }
+
         /// <summary>装备指定槽位；索引非法返回 false。</summary>
         public bool Equip(int index)
         {
@@ -199,15 +246,19 @@ namespace CheckersBrawl.Battle
 
             slot.UsesRemaining--;
             if (slot.UsesRemaining > 0)
-                return false;   // piecesOfEight 等还剩复用次数：槽位保留（即"复位"）
+                return false;
 
+            RemoveSlotAt(index);
+            return true;
+        }
+
+        void RemoveSlotAt(int index)
+        {
             _slots.RemoveAt(index);
             if (_equippedIndex == index)
                 _equippedIndex = -1;
             else if (_equippedIndex > index)
                 _equippedIndex--;   // 移除后修正装备索引
-
-            return true;
         }
 
         /// <summary>消费当前装备武器的一次使用（§3.2 finishTurn → weaponExpired）。返回是否移除槽位。</summary>

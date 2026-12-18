@@ -5,9 +5,7 @@ using UnityEngine;
 namespace CheckersBrawl.Battle.Tests
 {
     /// <summary>
-    /// 操作模组骨架测试：路由表（空表回退标准投掷）+ 放置/直线发射两槽的参数规则
-    /// + OperationChanged 载荷的模组字段兼容性。MonoBehaviour 侧的分派
-    /// （BattleInteractionController）是薄胶水，链路由占位立方人工/PlayMode 验证。
+    /// 操作模组路由、参数初始化与 OperationChanged 载荷兼容。
     /// </summary>
     [TestFixture]
     public class OperationModuleTests
@@ -25,15 +23,15 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         // ------------------------------------------------------------------
-        // 路由表：空表回退标准投掷（与路由表引入前一致）
+        // 路由表：放置物实装、其余回退标准投掷（与路由表引入前一致）
         // ------------------------------------------------------------------
 
         [Test]
-        public void EmptyRegistry_AllWeaponsRouteToStandardThrow()
+        public void UnregisteredWeaponsRouteToStandardThrow_PlacementItemsAreBuiltIn()
         {
-            Assert.AreEqual(0, OperationModuleRegistry.Count);
+            Assert.AreEqual(2, OperationModuleRegistry.Count);
             foreach (WeaponStats stats in WeaponCatalog.All)
-                Assert.AreEqual(OperationModuleKind.StandardThrow,
+                Assert.AreEqual(PlaceModuleRules.Supports(stats.Id) ? OperationModuleKind.Place : OperationModuleKind.StandardThrow,
                     OperationModuleRegistry.ModuleFor(stats.Id), stats.Id.ToString());
         }
 
@@ -42,7 +40,7 @@ namespace CheckersBrawl.Battle.Tests
         {
             OperationModuleRegistry.Register(WeaponId.Cannon, OperationModuleKind.LineLaunch);
             OperationModuleRegistry.Register(WeaponId.GunpowderBarrel, OperationModuleKind.Place);
-            Assert.AreEqual(2, OperationModuleRegistry.Count);
+            Assert.AreEqual(3, OperationModuleRegistry.Count);
 
             Assert.AreEqual(OperationModuleKind.LineLaunch,
                 OperationModuleRegistry.ModuleFor(WeaponId.Cannon));
@@ -53,11 +51,11 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
-        public void Cleared_FallsBackToStandardThrow()
+        public void Cleared_RestoresPlacementDefaults()
         {
-            OperationModuleRegistry.Register(WeaponId.WoodenCrate, OperationModuleKind.Place);
+            OperationModuleRegistry.Register(WeaponId.WoodenCrate, OperationModuleKind.LineLaunch);
             OperationModuleRegistry.Clear();
-            Assert.AreEqual(OperationModuleKind.StandardThrow,
+            Assert.AreEqual(OperationModuleKind.Place,
                 OperationModuleRegistry.ModuleFor(WeaponId.WoodenCrate));
         }
 

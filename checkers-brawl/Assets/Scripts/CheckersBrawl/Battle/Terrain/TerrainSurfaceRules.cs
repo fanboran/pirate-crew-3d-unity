@@ -13,7 +13,40 @@ namespace CheckersBrawl.Battle.Terrain
     /// </summary>
     public static class TerrainSurfaceRules
     {
+        // 物理淘汰线各图共用，同一高度不代表有水。只在装配时查覆盖整张战场的
+        // 实际渲染面，排除局部水洼、冰雕、瀑布、沙海、熔岩和低处远景。
+        public static bool HasExitWater(RuntimeSceneArt art, float plane, float width, float depth)
+        {
+            if (art == null) return false;
+            foreach (Renderer renderer in art.EnumeratePieceRenderers())
+            {
+                if (!renderer.enabled) continue;
+                var box = renderer.bounds;
+                if (box.min.y > plane + .1f || box.max.y < plane - .1f ||
+                    box.min.x > .1f || box.min.z > .1f || box.max.x < width - .1f || box.max.z < depth - .1f)
+                    continue;
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    if (material == null || material.shader == null) continue;
+                    if (material.shader.name == Rendering.Pixelart.CloudSeaPath.ClearWaterShaderName ||
+                        (material.shader.name == "CheckersBrawl/PixelInkPass" && material.HasProperty("_Kind") &&
+                         Mathf.Approximately(material.GetFloat("_Kind"), 0f)))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         const string ProxyName = "TerrainCollider";
+
+        /// <summary>碰撞网格真源；编辑器出包门禁与运行时装配读取同一份引用。</summary>
+        public static Mesh MeshFor(TerrainSurfaceMarker marker)
+        {
+            if (marker == null) return null;
+            if (marker.collisionMesh != null) return marker.collisionMesh;
+            MeshFilter filter = marker.GetComponent<MeshFilter>();
+            return filter != null ? filter.sharedMesh : null;
+        }
 
         /// <summary>给实例子树里带 <see cref="TerrainSurfaceMarker"/> 的网格补上碰撞代理。重复调用幂等。</summary>
         public static int EnsureColliders(GameObject instance)
@@ -26,12 +59,7 @@ namespace CheckersBrawl.Battle.Terrain
             for (int i = 0; i < markers.Length; i++)
             {
                 TerrainSurfaceMarker marker = markers[i];
-                Mesh mesh = marker.collisionMesh;
-                if (mesh == null)
-                {
-                    MeshFilter filter = marker.GetComponent<MeshFilter>();
-                    mesh = filter != null ? filter.sharedMesh : null;
-                }
+                Mesh mesh = MeshFor(marker);
                 if (mesh == null)
                     continue;
 

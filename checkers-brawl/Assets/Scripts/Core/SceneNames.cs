@@ -68,6 +68,22 @@ namespace CheckersBrawl.Core
 
         /// <summary>云端漫步关卡试点场景（可玩试点）。</summary>
         public const string PixelartCloud = "PixelartCloud";
+        public const string PixelartFlywheel = "PixelartFlywheel";
+
+        /// <summary>熔日天炉的独立取景场景；对局从正式关卡入口加载。</summary>
+        public const string PixelartSunfall = "PixelartSunfall";
+
+        /// <summary>极夜星仪的独立取景场景；对局从正式关卡入口加载。</summary>
+        public const string PixelartPolarOrrery = "PixelartPolarOrrery";
+
+        /// <summary>零号交换机：直接进入战斗的独立关卡场景。</summary>
+        public const string PixelartSwitchyard = "PixelartSwitchyard";
+
+        /// <summary>千嶂飞练：可直接进入战斗的独立关卡场景。</summary>
+        public const string PixelartInkPass = "PixelartInkPass";
+
+        /// <summary>鸣沙悬日的独立关卡场景。</summary>
+        public const string PixelartSandRift = "PixelartSandRift";
 
         /// <summary>机械标准件示范场景。</summary>
         public const string PixelartMechDemo = "PixelartMechDemo";
@@ -82,7 +98,7 @@ namespace CheckersBrawl.Core
         /// <summary>宝石板宝藏展示场。</summary>
         public const string PixelartGemSlab = "PixelartGemSlab";
 
-        /// <summary>巨宝石金币岛（第二关场景）。</summary>
+        /// <summary>巨宝石金币岛（画风试验场场景）。</summary>
         public const string PixelartGemMap = "PixelartGemMap";
 
         /// <summary>

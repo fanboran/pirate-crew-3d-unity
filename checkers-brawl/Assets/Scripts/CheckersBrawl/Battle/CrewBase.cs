@@ -62,6 +62,7 @@ namespace CheckersBrawl.Battle
         bool _extraJump;
         bool _reducesKnockback;
         bool _weaponFired;
+        CoinVolley _coins;
 
         // ---- 确定性物理（绑定 BattleController 后切入，与弹体同源走 BattlePhysicsWorld）----
         BattleController _battle;
@@ -100,6 +101,9 @@ namespace CheckersBrawl.Battle
         const float KnockbackSettleHorizontalSpeed = 1.6f;
 
         /// <summary>是否处于接地状态（供表现层判断空中/地面）。</summary>
+        public bool HasExtraJump => _extraJump;
+        public bool ReducesKnockback => _reducesKnockback;
+
         public bool IsGrounded => _isGrounded;
 
         /// <summary>当前物理步的世界速度。战斗中的运动学刚体仅同步位置。</summary>
@@ -153,6 +157,8 @@ namespace CheckersBrawl.Battle
 
         /// <summary>本回合行动经济状态（§3.4）。</summary>
         public ActionState CurrentAction => _action;
+
+        public int CoinThrowsRemaining => _coins.Remaining;
 
         /// <summary>是否已被抛出（表现层标记）。</summary>
         public bool Thrown => _thrown;
@@ -313,8 +319,12 @@ namespace CheckersBrawl.Battle
             _alive = true;
             _evilness = 0;
             _action = ActionState.Start;
+            _coins.Finish();
             _inventory = new WeaponInventory(entry.InitialWeapons);
             Drowned = false;
+            WentOutOfBounds = false;
+            _sinkSeconds = 0f;
+            if (bodyCollider != null) bodyCollider.enabled = true;
 
             // 翻滚/演出状态复位（战斗重建时不得残留上一场的滚动角与落水演出）。
             _drownPerforming = false;
@@ -326,7 +336,7 @@ namespace CheckersBrawl.Battle
             _lastImpactDownSpeed = 0f;
             SnapRollUpright();
             if (visualAnimator != null)
-                visualAnimator.ResetMotionState();
+                visualAnimator.ResetForSpawn();
 
             transform.position = entry.WorldPosition;
             _simPosition = PhysicsCenter;
@@ -358,10 +368,14 @@ namespace CheckersBrawl.Battle
             {
                 body.useGravity = false;
                 body.constraints = RigidbodyConstraints.FreezeAll;
-                body.isKinematic = true;
+                // 先清理动态刚体的惯性，已绑定模拟的刚体禁止再写 PhysX 速度。
+                if (!body.isKinematic)
+                {
+                    body.velocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                    body.isKinematic = true;
+                }
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.velocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
             }
             else
             {
@@ -393,16 +407,17 @@ namespace CheckersBrawl.Battle
                 return false;
 
             int rounded = Mathf.FloorToInt(amount + 0.5f);
+            int previous = _health;
             _health -= rounded;
             if (_health <= 0)
             {
                 _health = 0;
-                PublishHealthChanged(rounded);
+                PublishHealthChanged(rounded, previous);
                 Kill();
                 return true;
             }
 
-            PublishHealthChanged(rounded);
+            PublishHealthChanged(rounded, previous);
             if (visualAnimator != null)
                 visualAnimator.NotifyHit();
             return false;
@@ -410,11 +425,11 @@ namespace CheckersBrawl.Battle
 
         /// <summary>血量变动广播（血量回调 + 受击事件）：死亡/存活两分支同序同参，
         /// 收拢一处防两份拷贝各自漂移。</summary>
-        void PublishHealthChanged(int rounded)
+        void PublishHealthChanged(int rounded, int previous)
         {
             HealthChanged?.Invoke(this, _health, maxHealth);
             EventBus.Publish(BattleEvents.CrewDamaged, new CrewDamagedPayload(
-                _crewId, teamIndex, rounded, _health, maxHealth));
+                _crewId, teamIndex, rounded, _health, maxHealth, Mathf.Max(0, previous - _health)));
         }
 
         /// <summary>直接死亡（§4.4；也用于落水）。幂等。</summary>
@@ -424,11 +439,20 @@ namespace CheckersBrawl.Battle
                 return;
 
             _alive = false;
+            _coins.Finish();
             _selected = false;
             _hovered = false;
 
+            if (bodyCollider != null) bodyCollider.enabled = false;
+            if (!Drowned) SnapRollUpright();
+            if (visualAnimator != null) visualAnimator.NotifyDeath(Drowned);
+
+            var cause = WentOutOfBounds ? CrewExitKind.OutOfBounds : EnteredWater ? CrewExitKind.Water
+                : Drowned ? CrewExitKind.Fall
+                : _health == 0 ? CrewExitKind.Health : CrewExitKind.None;
+            var exit = new CrewDiedPayload(_crewId, teamIndex, crewType, cause, _health, transform.position);
             Died?.Invoke(this);
-            EventBus.Publish(BattleEvents.CrewDied, new CrewDiedPayload(_crewId, teamIndex, crewType));
+            EventBus.Publish(BattleEvents.CrewDied, exit);
         }
 
         /// <summary>
@@ -469,6 +493,7 @@ namespace CheckersBrawl.Battle
         public void ResetForTurnStart()
         {
             _action = ActionState.Start;
+            _coins.Finish();
             _evilness = 0;
             _thrown = false;
             _weaponFired = false;
@@ -490,6 +515,18 @@ namespace CheckersBrawl.Battle
         {
             _action = TurnRules.ApplyThrowSelf(_action, _extraJump);
             _thrown = true;
+            StartJumpMotion();
+        }
+
+        /// <summary>影偶只执行一次物理跳跃；不持有输入，也不消费被命中者的回合动作。</summary>
+        internal void BeginForcedJump(Vector3 velocity)
+        {
+            ApplyLaunchVelocity(velocity);
+            StartJumpMotion();
+        }
+
+        void StartJumpMotion()
+        {
             _jumpActive = true;
             _jumpGraceSeconds = LaunchGroundGraceSeconds;
             _blastKnockbackActive = false;
@@ -503,20 +540,37 @@ namespace CheckersBrawl.Battle
             }
         }
 
-        /// <summary>§3.4 用武器：结束回合。返回被消耗的武器 id。</summary>
+        /// <summary>提交一次普通武器动作；金币使用独立的连续投掷入口。</summary>
         public bool MarkUseWeapon(out WeaponId usedWeapon)
         {
-            CommitThrowAction();
-
-            if (_inventory.TryGetEquipped(out usedWeapon))
-            {
-                _inventory.ConsumeEquipped();
-                return true;
-            }
-
             usedWeapon = default;
-            return false;
+            if (!_alive || !_action.CanShoot || !_inventory.TryGetEquipped(out var equipped)
+                || equipped == WeaponId.PiecesOfEight)
+                return false;
+
+            usedWeapon = equipped;
+            _inventory.ConsumeEquipped();
+            CommitThrowAction();
+            LocalDuelTrace.Paid(this, usedWeapon);
+            return true;
         }
+
+        internal bool TryReleaseCoin()
+        {
+            bool first = _coins.Remaining == 0;
+            if (!_alive || !_coins.TryRelease(_inventory, _action.CanShoot))
+                return false;
+            if (first)
+            {
+                CommitThrowAction();
+                LocalDuelTrace.Paid(this, WeaponId.PiecesOfEight);
+            }
+            else if (visualAnimator != null)
+                visualAnimator.NotifyThrow();
+            return true;
+        }
+
+        internal void FinishCoinVolley() => _coins.Finish();
 
         internal void CommitThrowAction()
         {
@@ -530,6 +584,7 @@ namespace CheckersBrawl.Battle
         public void MarkEndGo()
         {
             _action = TurnRules.ApplyEndGo(_action);
+            _coins.Finish();
         }
 
         // ------------------------------------------------------------------
@@ -584,7 +639,7 @@ namespace CheckersBrawl.Battle
         /// §5.3 施加击退速度增量。传入的已是 Unity 世界向量
         /// （由 BattleController 用 <see cref="LevelGeometry.FlashVelocityDeltaToArena"/> 换算而来）。
         /// </summary>
-        public void ApplyImpulseDelta(Vector3 worldDeltaVelocity)
+        public void ApplyImpulseDelta(Vector3 worldDeltaVelocity, bool reportPushOnly = false)
         {
             if (_reducesKnockback)
                 worldDeltaVelocity *= 0.5f;
@@ -602,6 +657,10 @@ namespace CheckersBrawl.Battle
                 body.WakeUp();
                 body.AddForce(worldDeltaVelocity * body.mass, ForceMode.Impulse);
             }
+
+            if (reportPushOnly && _alive && worldDeltaVelocity.sqrMagnitude >= .04f)
+                EventBus.Publish(BattleEvents.CrewPushed,
+                    new CrewPushedPayload(_crewId, teamIndex, transform.position));
 
             if (CrewMotionFeelRules.ShouldTriggerBlastKnockback(worldDeltaVelocity))
             {
@@ -687,6 +746,7 @@ namespace CheckersBrawl.Battle
                 if (outOfBounds)
                 {
                     Drowned = true;
+                    WentOutOfBounds = true;
                     _simVelocity = Vector3.zero;
                     Kill();
                     return;
@@ -873,9 +933,17 @@ namespace CheckersBrawl.Battle
                 _drownSpinAxis = Vector3.forward;   // 近垂直入水：兜底绕世界 Z 侧滚，演出保持稳定
         }
 
+        float _sinkSeconds;
         void AdvanceDrownPerformance()
         {
             float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+            _sinkSeconds += dt;
+            if (_sinkSeconds >= CrewExitMotion.WaterSeconds)
+            {
+                _drownPerforming = false;
+                _simVelocity = Vector3.zero;
+                return;
+            }
 
             if (UseDeterministicPhysics)
             {
@@ -917,7 +985,26 @@ namespace CheckersBrawl.Battle
         // 表现层通知（仅视觉，不改玩法状态）
         // ------------------------------------------------------------------
 
-        /// <summary>是否因落水而死（表现层据此播"下沉"而不是"倒地"）。</summary>
+        /// <summary>是否从下方或边界离场（表现层据此播下坠而非倒地）。</summary>
         public bool Drowned { get; private set; }
+        public bool WentOutOfBounds { get; private set; }
+        /// <summary>Drowned 是旧的坠出棋盘标志；只有场内且存在水面才表现为落水。</summary>
+        public bool EnteredWater => Drowned && !WentOutOfBounds && _battle != null && _battle.HasExitWater;
+        internal float ExitPlane => _battle != null ? _battle.WaterWorldY : transform.position.y;
+
+        /// <summary>视觉落地前用对局的障碍判定预留倾倒空间，避免把头放进墙里或悬在崖外。</summary>
+        internal bool CanTopple(Vector3 toward)
+        {
+            if (_battle == null) return false;
+            var world = _battle.PhysicsWorld;
+            var feet = transform.position - Vector3.up * CrewMeshLibrary.RootOriginAboveFeet;
+            Vector3 from = feet + Vector3.up * .38f;
+            Vector3 end = from + toward * 1.53f;
+            if (world.SweepStep(from, end, Vector3.one * CrewMeshLibrary.BodyBottomRadius,
+                    _crewId, out _)) return false;
+            return world.Raycast(end, Vector3.down, .5f, out Vector3 hit, out var normal,
+                       out bool water, _crewId) && !water && normal.y > .75f
+                   && Mathf.Abs(hit.y - feet.y) <= CrewExitMotion.FloorMargin;
+        }
     }
 }

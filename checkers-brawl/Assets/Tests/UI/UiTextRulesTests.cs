@@ -2,6 +2,7 @@ using System;
 using NUnit.Framework;
 using CheckersBrawl.Combat;
 using CheckersBrawl.Data;
+using CheckersBrawl.Roguelike;
 using CheckersBrawl.UI;
 
 namespace CheckersBrawl.Tests
@@ -18,6 +19,26 @@ namespace CheckersBrawl.Tests
     [TestFixture]
     public class UiTextRulesTests
     {
+        [Test]
+        public void EarnedOpeningReceiptNamesOnlyEarnedOptionsAndDoesNotClaimAnUnsavedWrite()
+        {
+            Assert.IsEmpty(UiTextRules.EarnedOpeningReceipt(RunOpeningUnlocks.None, false));
+            Assert.IsEmpty(UiTextRules.EarnedOpeningReceipt(RunOpeningUnlocks.None, true));
+            var boots = UiTextRules.EarnedOpeningReceipt(RunOpeningUnlocks.Boots, false);
+            StringAssert.Contains("双跳", boots);
+            StringAssert.DoesNotContain("七骰", boots);
+            var dice = UiTextRules.EarnedOpeningReceipt(RunOpeningUnlocks.Dice, false);
+            StringAssert.Contains("七骰", dice);
+            StringAssert.DoesNotContain("双跳", dice);
+            var earned = RunOpeningUnlocks.Boots | RunOpeningUnlocks.Dice;
+            var saved = UiTextRules.EarnedOpeningReceipt(earned, false);
+            var pending = UiTextRules.EarnedOpeningReceipt(earned, true);
+            StringAssert.Contains("双跳", pending);
+            StringAssert.Contains("七骰", pending);
+            StringAssert.Contains("待存", pending);
+            StringAssert.DoesNotContain("待存", saved);
+        }
+
         // ------------------------------------------------------------------
         // 武器中文名（规范 §4.6）
         // ------------------------------------------------------------------

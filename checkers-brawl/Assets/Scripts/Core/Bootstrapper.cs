@@ -42,6 +42,9 @@ namespace CheckersBrawl.Core
 
         void Awake()
         {
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (!AdventureWinQaGuard.AllowsBootstrap) return;
+#endif
             // 重复实例保护：从别的场景误入 Bootstrapper 时，只保留首个实例。
             if (Instance != null && Instance != this)
             {
@@ -59,6 +62,9 @@ namespace CheckersBrawl.Core
 
         void Start()
         {
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (!AdventureWinQaGuard.AllowsBootstrap) return;
+#endif
             // 服务已在 Awake 中就绪，进入主菜单（默认）。
             if (!Services.TryGet<SceneLoader>(out SceneLoader loader))
             {
@@ -79,7 +85,7 @@ namespace CheckersBrawl.Core
         /// </summary>
         static string StartScene()
         {
-            if (CommandLineOptions.Has(ToolFlags.BootBattle))
+            if (!LocalDuel.IsMenuProbe && CommandLineOptions.Has(ToolFlags.BootBattle))
                 return SceneNames.Battle;
 
             return SceneNames.MainMenu;
@@ -97,6 +103,9 @@ namespace CheckersBrawl.Core
         /// </summary>
         public static bool EnsureInstalled()
         {
+#if PC3D_WIN_ADVENTURE_QA && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (!AdventureWinQaGuard.AllowsBootstrap) return false;
+#endif
             // existing != null 走 UnityEngine.Object 的重载：宿主被销毁（引用还在）时视为未装配。
             if (Services.TryGet<SceneLoader>(out SceneLoader existing) && existing != null)
             {

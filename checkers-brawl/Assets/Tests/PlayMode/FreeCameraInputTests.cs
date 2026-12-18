@@ -174,7 +174,7 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
-        public IEnumerator TurnStarted_DoesNotMoveGoal()
+        public IEnumerator LaterTurnStarted_DoesNotMoveGoal()
         {
             Vector3 before = _driver.GoalPosition;
             EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(1, 2));
@@ -182,7 +182,7 @@ namespace CheckersBrawl.Tests
             yield return null;
 
             Assert.Less(Vector3.Distance(before, _driver.GoalPosition), 0.001f,
-                "回合开始不再自动 pan：目标焦点必须原地不动");
+                "非首个阵营回合不做自动开场分镜");
         }
 
         // ------------------------------------------------------------------
@@ -218,6 +218,10 @@ namespace CheckersBrawl.Tests
             Assert.IsNotNull(selected, "当前回合应有存活单位");
 
             SetState(InteractionState.OperationActive, selected);
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            for (int i = 0; i < 30 && _driver.CurrentOrthoScaleMultiplier >
+                CameraFraming.DefaultOrthoScaleMultiplier + .025f; i++)
+                yield return new WaitForSecondsRealtime(.02f);
             Vector3 startGoal = _driver.GoalPosition;
             Assert.AreEqual(CameraFraming.DefaultOrthoScaleMultiplier, _driver.CurrentOrthoScaleMultiplier, 0.05f,
                 "战斗默认视野应处于中间态倍率（1.5× = 22.5m）");
@@ -241,8 +245,17 @@ namespace CheckersBrawl.Tests
             yield return null;
             Assert.IsFalse(_driver.OverviewActive, "再次切换应退出 OverviewActive");
 
-            // 部分远射程武器（如 Cannon/Anchor）切入操作时自动开启远景，取消操作时自动恢复；
-            // 若玩家此前已手动开启远景，则不因取消操作而关闭。
+            // 已经导航/切换过远景：自动拉远不能覆盖玩家的选择。
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
+            yield return null;
+            Assert.IsFalse(_driver.OverviewActive, "玩家手动接管后远距武器也不能自动拉远");
+            EventBus.Publish(BattleEvents.OperationChanged,
+                new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, false));
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            yield return null;
+
+            // 显式居中恢复自动；默认远距武器切入/退出仍能自动拉远还原。
             EventBus.Publish(BattleEvents.OperationChanged,
                 new OperationChangedPayload(selected.CrewId, true, Data.WeaponId.Cannon, true));
             yield return null;
@@ -263,6 +276,108 @@ namespace CheckersBrawl.Tests
             yield return null;
             Assert.IsTrue(_driver.OverviewActive, "玩家手动打开的远景退出操作后应继续保留");
             EventBus.Publish(BattleEvents.CameraOverviewToggleRequested);
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_FirstSelectionKeepsBothTeamsOutOfHud()
+        {
+            if (_battle.LevelNumber != 1 || Camera.main.aspect < 1.25f)
+                Assert.Ignore("本用例验证小地图宽画幅。狭长窗口、其他关允许采用局部对位。");
+            CrewBase red = _battle.GetTeam(0).FirstAlive();
+            Assert.IsNotNull(red);
+            Vector3 focus = _driver.GoalPosition;
+            Assert.That(_interaction.SelectUnit(red), Is.True);
+            yield return new WaitForSecondsRealtime(.2f);
+
+            AssertOpeningPawnsAreVisible();
+            Assert.That(_driver.GoalPosition, Is.EqualTo(focus), "普通点选保留对阵镜头");
+            Assert.That(_driver.OverviewActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator CloudWalk_CaptureResizeAndLocalHitKeepBothTeams()
+        {
+            if (_battle.LevelNumber != 1 || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("切换取证 RT 的测试需要图形设备及正式云端漫步。");
+            Camera camera = Camera.main;
+            var previous = camera.targetTexture;
+            var small = RenderTexture.GetTemporary(640, 480, 24);
+            var large = RenderTexture.GetTemporary(1280, 720, 24);
+            try
+            {
+                camera.targetTexture = small;
+                yield return new WaitForSecondsRealtime(.32f);
+                AssertOpeningPawnsAreVisible();
+                float priorHeight = camera.orthographicSize * 2f;
+                camera.targetTexture = large;
+                yield return null;
+                yield return null;
+                Assert.That(camera.orthographicSize * 2f, Is.EqualTo(priorHeight).Within(1.1f),
+                    "同一局换输出尺寸不得先跳成远景或推成特写");
+                yield return new WaitForSecondsRealtime(.20f);
+
+                CrewBase red = _battle.GetTeam(0).FirstAlive();
+                Assert.That(red.SubtractHealth(11f), Is.False);
+                // 不触发玩家投掷。已经看得清的近处受击不能把蓝方挤出对阵镜头。
+                yield return new WaitForSecondsRealtime(.20f);
+                AssertOpeningPawnsAreVisible();
+                Assert.That(_driver.OverviewActive, Is.False);
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                RenderTexture.ReleaseTemporary(small);
+                RenderTexture.ReleaseTemporary(large);
+            }
+        }
+
+        void AssertOpeningPawnsAreVisible()
+        {
+            int redVisible = 0;
+            int blueVisible = 0;
+            foreach (CrewBase pawn in _battle.AllCrews)
+            {
+                if (!pawn.Alive) continue;
+                float extent = pawn.WorldHalfExtents.y;
+                Vector3 floor = Camera.main.WorldToViewportPoint(pawn.PhysicsCenter - Vector3.up * extent);
+                Vector3 head = Camera.main.WorldToViewportPoint(pawn.PhysicsCenter + Vector3.up * (extent + .26f));
+                Assert.That(floor.z, Is.GreaterThan(0f), "棋子应在镜头前方");
+                Assert.That(head.x, Is.InRange(.09f, .91f), "两队棋子不裁到两侧");
+                Assert.That(floor.y, Is.GreaterThan(.16f), "脚下要露出才好判断落点和距离");
+                Assert.That(head.y, Is.LessThan(.76f), "棋子头顶不能压在上方 HUD");
+                if (pawn.TeamIndex == 0) redVisible++;
+                else blueVisible++;
+            }
+            Assert.That(redVisible, Is.GreaterThan(0));
+            Assert.That(blueVisible, Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator ActiveShot_ManualDragKeepsViewUntilExplicitCenter()
+        {
+            CrewBase actor = _battle.CurrentTurnCenterUnit;
+            Assert.IsNotNull(actor);
+            var jump = new ActionSelectedPayload(actor.CrewId, actor.TeamIndex, BattleActionKind.ThrowSelf);
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            Assert.AreEqual(CameraFollowState.FollowProjectile, _driver.FollowState);
+
+            yield return InjectFor(new BattleIntentFrame
+            {
+                MiddleDragHeld = true, MiddlePanDelta = new Vector2(21f, -8f)
+            }, 2);
+            Assert.IsTrue(_driver.IsManualCamera);
+            Assert.AreEqual(CameraFollowState.None, _driver.FollowState);
+            Vector3 ownedGoal = _driver.GoalPosition;
+            EventBus.Publish(BattleEvents.TurnStarted, new TurnStartedPayload(2, 1));
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            EventBus.Publish(BattleEvents.SelectionChanged, new SelectionChangedPayload(actor.CrewId, true));
+            Assert.AreEqual(ownedGoal, _driver.GoalPosition);
+            Assert.AreEqual(CameraFollowState.None, _driver.FollowState);
+
+            EventBus.Publish(BattleEvents.CameraCenterRequested);
+            Assert.IsFalse(_driver.IsManualCamera);
+            EventBus.Publish(BattleEvents.ActionSelected, jump);
+            Assert.AreEqual(CameraFollowState.FollowProjectile, _driver.FollowState);
         }
 
         // ------------------------------------------------------------------

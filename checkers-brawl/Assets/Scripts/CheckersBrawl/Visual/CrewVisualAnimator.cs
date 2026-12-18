@@ -12,7 +12,7 @@ namespace CheckersBrawl.Visual
     /// 所有位移/旋转/软体缩放都作用在 <c>Visual</c> 子层级上，**不改 Rigidbody/根 Transform**，
     /// 因此不会影响战斗/AI/弹道判定（docs/设计/美术.md 纪律）。
     ///
-    /// 【丝滑表现】跳跃姿态、体积守恒果冻弹簧、头球惯性滞后以及「被炸飞 → 倒地 → 一个猛子弹起」
+    /// 【丝滑表现】跳跃姿态、体积守恒果冻弹簧、头球惯性滞后以及「击飞 → 承力 → 回正」
     /// 均在渲染帧 <c>Update()</c> 以 <c>Time.deltaTime</c> 连续推进，不锁死在物理步频，消除低帧感。
     ///
     /// 【淡出说明】描边 shader 的本体 Pass 是不透明（ZWrite On、无 Blend），没有 alpha 通道，
@@ -52,9 +52,14 @@ namespace CheckersBrawl.Visual
         bool _drown;
         float _deadElapsed;
 
-        /// <summary>溺亡表现已到终点（收尾时长走完）：之后整段停写 Transform（见 ApplyPose/ApplyDrown）。</summary>
-        bool _drownSettled;
+        bool _exitDone;
+        bool _hasRunway;
+        bool _shedChips;
+        Quaternion _fallYaw;
         float _time;
+        float _preparation, _preparationYaw, _preparationEffort;
+        bool _preparingThrow;
+
 
         // 跳跃与被炸倒弹起状态机
         MotionMode _motionMode = MotionMode.None;
@@ -65,6 +70,7 @@ namespace CheckersBrawl.Visual
 
         // 被炸飞与倒地参数
         float _knockbackRollAngle;
+        float _impactWeight;
         float _knockdownStartTilt;
         float _knockdownTargetTilt;
         float _knockdownSign = 1f;
@@ -140,9 +146,15 @@ namespace CheckersBrawl.Visual
         {
             if (_dead)
                 return;
+            // 通知来自实际出手，蓄势属于出手前的瞄准或 CPU 既有准备窗。
+            if (_preparation > 0f)
+                _facingYawDegrees = _preparationYaw;
+            ClearPreparation();
             _throwActive = true;
             _throwElapsed = 0f;
-            _throwPhase = CrewVisualState.ThrowCharge;
+            _throwPhase = CrewVisualState.ThrowRelease;
+            _squashScaleY = 1.075f;
+            _squashScaleVel = .35f;
         }
 
         /// <summary>受击表现（后仰 + 白闪；若正处于被炸飞/弹起状态，保留白闪而不打断动作流）。</summary>
@@ -150,6 +162,7 @@ namespace CheckersBrawl.Visual
         {
             if (_dead)
                 return;
+            ClearPreparation();
             _hitActive = true;
             _hitElapsed = 0f;
         }
@@ -160,6 +173,8 @@ namespace CheckersBrawl.Visual
             if (_dead)
                 return;
 
+            if (crew != null) PawnImpactFx.PushOff(transform.position, crew.TeamIndex);
+            ClearPreparation();
             _motionMode = MotionMode.JumpAir;
             _motionElapsed = 0f;
             _throwActive = false;
@@ -187,6 +202,7 @@ namespace CheckersBrawl.Visual
             if (_dead)
                 return;
 
+            if (crew != null) PawnImpactFx.TouchDown(transform.position, crew.TeamIndex, impactDownSpeed);
             _motionMode = MotionMode.JumpLand;
             _motionElapsed = 0f;
 
@@ -201,12 +217,13 @@ namespace CheckersBrawl.Visual
             _headLagVel -= 1.8f * impactStrength;
         }
 
-        /// <summary>被爆炸轰飞通知：进入绕质心翻滚态，落地稳定后衔接倒地停顿与猛子弹起。</summary>
+        /// <summary>被爆炸轰飞通知：沿冲量调整倾斜，接地后短暂下压并回正。</summary>
         public void NotifyBlastKnockback(Vector3 blastVelocity)
         {
             if (_dead)
                 return;
 
+            ClearPreparation();
             _motionMode = MotionMode.KnockbackAir;
             _motionElapsed = 0f;
             _throwActive = false;
@@ -215,26 +232,27 @@ namespace CheckersBrawl.Visual
             if (TryGetHorizontalYaw(blastVelocity, out float yaw))
                 _facingYawDegrees = yaw;
 
-            // 沿轰飞方向后仰甩出（绕局部 X 轴负角为前翻，正角为后仰倒；用正角翻滚顺着冲击势能）。
-            _knockbackRollAngle = 22f;
+            _impactWeight = CrewMotionFeelRules.StaggerWeight(blastVelocity);
+            _knockbackRollAngle = 16f * _impactWeight;
             _squashScaleY = Mathf.Clamp(1.14f, CrewMotionFeelRules.MinScaleY, CrewMotionFeelRules.MaxScaleY);
             _squashScaleVel = 1.6f;
             _headLagVel -= 1.2f;
         }
 
-        /// <summary>被炸飞落地稳定通知：进入短暂贴地倒地停顿，随后自动触发一个猛子弹起。</summary>
+        /// <summary>被炸飞落地稳定通知：进入短暂承力，随后恢复直立。</summary>
         public void NotifyBlastGrounded(float impactDownSpeed)
         {
             if (_dead)
                 return;
 
+            if (crew != null) PawnImpactFx.TouchDown(transform.position, crew.TeamIndex, impactDownSpeed);
             _motionMode = MotionMode.KnockedDown;
             _motionElapsed = 0f;
 
             float normAngle = RollRules.NormalizeAngle180(_knockbackRollAngle);
             _knockdownSign = normAngle >= 0f ? 1f : -1f;
             _knockdownStartTilt = normAngle;
-            _knockdownTargetTilt = _knockdownSign * CrewMotionFeelRules.KnockedDownTiltDegrees;
+            _knockdownTargetTilt = _knockdownSign * CrewMotionFeelRules.LandingTilt(_impactWeight);
 
             CrewMotionFeelRules.ComputeLandSquashImpulse(
                 Mathf.Max(impactDownSpeed, 5.5f),
@@ -248,6 +266,7 @@ namespace CheckersBrawl.Visual
         /// <summary>复位跳跃/被炸倒运动状态（战斗重建与回合切换保护）。</summary>
         public void ResetMotionState()
         {
+            ClearPreparation();
             _motionMode = MotionMode.None;
             _motionElapsed = 0f;
             _currentPitchDegrees = 0f;
@@ -258,16 +277,57 @@ namespace CheckersBrawl.Visual
             _headLagVel = 0f;
         }
 
-        /// <summary>立即进入死亡/落水表现（CrewBase.Kill 后由 Died 事件或轮询触发）。</summary>
+        internal void ResetForSpawn()
+        {
+            _dead = _drown = _exitDone = _hitActive = _throwActive = false;
+            if (rig != null && rig.Body != null)
+            {
+                rig.Body.gameObject.SetActive(true);
+                ResetPose();
+            }
+            ResetMotionState();
+        }
+
+        /// <summary>只改变视觉层；死亡判定和碰撞体此时已在棋子侧完成。</summary>
         public void NotifyDeath(bool drowned)
         {
+            if (_dead) return;
+            ClearPreparation();
             _dead = true;
             _drown = drowned;
             _deadElapsed = 0f;
-            _drownSettled = false;
-            _throwActive = false;
-            _hitActive = false;
+            _shedChips = _exitDone = _throwActive = false;
+            _hitActive = !drowned;
+            _hitElapsed = 0f;
             _motionMode = MotionMode.None;
+            if (crew == null || rig == null || rig.Body == null) return;
+            if (drowned)
+            {
+                var surface = transform.position;
+                if (!crew.WentOutOfBounds) surface.y = crew.ExitPlane;
+                PawnImpactFx.AtExit(surface, crew.TeamIndex, crew.EnteredWater);
+                return;
+            }
+
+            var aim = Vector3.ProjectOnPlane(crew.CurrentVelocity, Vector3.up);
+            if (aim.sqrMagnitude < .04f)
+            {
+                var camera = Camera.main;
+                aim = Vector3.ProjectOnPlane(camera != null ? camera.transform.right : Vector3.right, Vector3.up)
+                      * (deathFallSign * (crew.TeamIndex == 0 ? 1f : -1f));
+            }
+            aim.Normalize();
+            _hasRunway = false;
+            // 优先沿撞击方向，改向最多 90°。不把拥挤的边缘硬解释成可倒地的平面。
+            for (int i = 0; i < 5; i++)
+            {
+                float yaw = ((i + 1) / 2) * 45f * (i % 2 == 0 ? 1f : -1f);
+                Vector3 dir = Quaternion.AngleAxis(yaw, Vector3.up) * aim;
+                if (!crew.CanTopple(dir)) continue;
+                _hasRunway = true;
+                _fallYaw = Quaternion.Inverse(rig.Body.parent.rotation) * Quaternion.LookRotation(dir);
+                break;
+            }
         }
 
         // ------------------------------------------------------------------
@@ -283,13 +343,14 @@ namespace CheckersBrawl.Visual
             _time += dt;
 
             // 死亡/落水检测（轮询 CrewBase，无需事件订阅）。
-            if (!_dead && crew != null && !crew.Alive)
+            if (!_dead && crew != null && crew.CrewId >= 0 && !crew.Alive)
                 NotifyDeath(crew.Drowned);
             if (_dead)
                 _deadElapsed += dt;
 
             AdvanceOverlays(dt);
             AdvanceMotion(dt);
+            AdvancePreparation(dt);
 
             CrewVisualState state = ResolveState();
             _baseState = state;
@@ -309,13 +370,10 @@ namespace CheckersBrawl.Visual
             if (_throwActive)
             {
                 _throwElapsed += dt;
-                float charge = CrewAnimationRules.ThrowChargeSeconds;
-                float release = charge + CrewAnimationRules.ThrowReleaseSeconds;
-                float total = CrewAnimationRules.ThrowTotalSeconds;
+                float release = CrewAnimationRules.ThrowReleaseSeconds;
+                float total = CrewAnimationRules.ThrowTotalSeconds - CrewAnimationRules.ThrowChargeSeconds;
 
-                if (_throwElapsed < charge)
-                    _throwPhase = CrewVisualState.ThrowCharge;
-                else if (_throwElapsed < release)
+                if (_throwElapsed < release)
                     _throwPhase = CrewVisualState.ThrowRelease;
                 else if (_throwElapsed < total)
                     _throwPhase = CrewVisualState.ThrowRecover;
@@ -390,8 +448,11 @@ namespace CheckersBrawl.Visual
                             _facingYawDegrees, yaw, CrewMotionFeelRules.FacingTurnDegreesPerSecond * dt);
                     }
 
-                    float spinDeg = CrewMotionFeelRules.KnockbackSpinDegreesPerSecond(speed);
-                    _knockbackRollAngle += spinDeg * dt;
+                    // 活棋保留球头在上、柱身在下的剪影。上升时迎着冲量倾斜，回落时主动收身。
+                    float lean = _impactWeight * Mathf.Lerp(19f, 57f,
+                        Mathf.Clamp01((_smoothedVelocity.y + 2f) / 8f));
+                    float response = Mathf.Max(145f, CrewMotionFeelRules.KnockbackSpinDegreesPerSecond(speed));
+                    _knockbackRollAngle = Mathf.MoveTowards(_knockbackRollAngle, lean, response * dt);
 
                     targetScaleY = 1f + Mathf.Clamp01(speed / 16f) * 0.12f;
                     targetHeadLagY = 0f;
@@ -444,12 +505,8 @@ namespace CheckersBrawl.Visual
                 default:
                 {
                     _currentPitchDegrees = Mathf.Lerp(_currentPitchDegrees, 0f, 1f - Mathf.Exp(-18f * dt));
-                    if (_throwActive)
-                    {
-                        targetScaleY = _throwPhase == CrewVisualState.ThrowCharge ? 0.93f
-                            : _throwPhase == CrewVisualState.ThrowRelease ? 1.07f
-                            : 1f;
-                    }
+                    if (_throwActive && _throwPhase == CrewVisualState.ThrowRelease)
+                        targetScaleY = 1.07f;
                     break;
                 }
             }
@@ -504,9 +561,7 @@ namespace CheckersBrawl.Visual
 
         void ApplyPose(CrewVisualState state)
         {
-            // 溺亡收尾走完后表现已到终点（收拢缩放到底、Body 沉在水下）：整段停写。
-            if (_drownSettled && state == CrewVisualState.Drown)
-                return;
+            if (_exitDone) return;
 
             // 单一外观档：呼吸参数表保留分档接口，恒取 0 档。
             int professionIndex = 0;
@@ -518,6 +573,7 @@ namespace CheckersBrawl.Visual
             {
                 case CrewVisualState.Idle:
                     ApplyIdle(professionIndex);
+                    if (_preparation > 0f) ApplyPreparation();
                     break;
                 case CrewVisualState.Move:
                     ApplyMove();
@@ -553,7 +609,17 @@ namespace CheckersBrawl.Visual
                     break;
             }
 
-            // 受击白闪（可叠加在待机/移动/被炸飞上；走 binder 的 MPB，不抢材质资产）。
+            if (!_dead && crew != null && (crew.IsGrounded || state == CrewVisualState.KnockbackAir) &&
+                rig.Body != null && rig.TorsoPivot != null)
+            {
+                // 挤压会把模型变宽。按实际横截面抬起下缘，避免收身和落地的半径穿板。
+                var axis = rig.Body.up;
+                float rim = CrewMeshLibrary.BodyBottomRadius * rig.TorsoPivot.lossyScale.x
+                    * Mathf.Sqrt(Mathf.Max(0f, 1f - axis.y * axis.y));
+                var contact = rig.Body.localPosition;
+                contact.y = Mathf.Max(contact.y, _bodyBasePosition.y + rim);
+                rig.Body.localPosition = contact;
+            }
             ApplyHitFlash();
         }
 
@@ -603,6 +669,48 @@ namespace CheckersBrawl.Visual
             }
         }
 
+        void ClearPreparation()
+        {
+            _preparation = 0f;
+            _preparationEffort = 0f;
+        }
+
+        void AdvancePreparation(float dt)
+        {
+            if (crew == null || _dead || _hitActive || _throwActive ||
+                _motionMode != MotionMode.None || !crew.Alive || !crew.IsGrounded || crew.IsMoving())
+            {
+                ClearPreparation();
+                return;
+            }
+
+            bool active = BattleApi.TryReadPawnPreparation(crew, out bool throwing, out float yaw, out float effort);
+            if (active)
+            {
+                if (_preparation > 0f && _preparingThrow != throwing)
+                    ClearPreparation();
+                _preparationYaw = _preparation > 0f ? Mathf.MoveTowardsAngle(_preparationYaw, yaw, 480f * dt) : yaw;
+                _preparationEffort = _preparation > 0f ? Mathf.MoveTowards(_preparationEffort, effort, 5f * dt) : effort;
+                _preparingThrow = throwing;
+            }
+            _preparation = CrewAnimationRules.AdvancePreparation(_preparation, active, dt);
+        }
+
+        void ApplyPreparation()
+        {
+            CrewAnimationRules.SamplePreparation(_preparingThrow, _preparation, _preparationEffort,
+                out float tilt, out float scaleY, out float headY);
+            if (rig.Body != null)
+            {
+                // 通过世界方向得出倾斜轴，再回到 Visual 局部。倾斜接地保护仍由 ApplyPose 处理。
+                Quaternion heading = Quaternion.Euler(0f, _preparationYaw, 0f);
+                Quaternion lean = heading * Quaternion.Euler(tilt, 0f, 0f) * Quaternion.Inverse(heading);
+                Quaternion parent = rig.Body.parent.rotation;
+                rig.Body.localRotation = Quaternion.Inverse(parent) * lean * parent;
+            }
+            ApplySquashAndHeadSpring(scaleY, headY);
+        }
+
         void ApplyJumpAir()
         {
             if (rig.Body != null)
@@ -646,7 +754,7 @@ namespace CheckersBrawl.Visual
         {
             if (rig.Body != null)
             {
-                // 前半段迅速拍平到贴地倾角，后半段稳定停顿，清晰传达「被炸倒了」。
+                // 脚底接力，重心下压；保留球头和柱身的高度差。
                 float settleT = CrewAnimationRules.SmoothStep(
                     _motionElapsed / Mathf.Max(0.05f, CrewMotionFeelRules.KnockedDownHoldSeconds * 0.45f));
                 float tilt = Mathf.Lerp(_knockdownStartTilt, _knockdownTargetTilt, settleT);
@@ -671,6 +779,7 @@ namespace CheckersBrawl.Visual
                 out float scaleY);
 
             float tilt = _knockdownSign * tiltAbs;
+            hopY *= Mathf.Lerp(.34f, 1f, _impactWeight);
 
             if (rig.Body != null)
             {
@@ -766,12 +875,10 @@ namespace CheckersBrawl.Visual
 
         float PhaseElapsed(CrewVisualState phase)
         {
-            float charge = CrewAnimationRules.ThrowChargeSeconds;
             switch (phase)
             {
-                case CrewVisualState.ThrowCharge: return _throwElapsed;
-                case CrewVisualState.ThrowRelease: return _throwElapsed - charge;
-                case CrewVisualState.ThrowRecover: return _throwElapsed - charge - CrewAnimationRules.ThrowReleaseSeconds;
+                case CrewVisualState.ThrowRelease: return _throwElapsed;
+                case CrewVisualState.ThrowRecover: return _throwElapsed - CrewAnimationRules.ThrowReleaseSeconds;
                 default: return 0f;
             }
         }
@@ -788,42 +895,39 @@ namespace CheckersBrawl.Visual
 
         void ApplyDeath()
         {
-            if (rig.Body != null)
+            if (rig.Body == null) return;
+            var sample = CrewExitMotion.Sample(_deadElapsed, _hasRunway);
+            var spin = _hasRunway ? _fallYaw * Quaternion.Euler(sample.Angle, 0f, 0f)
+                : Quaternion.AngleAxis(_deadElapsed * 290, Vector3.up);
+            rig.Body.localRotation = spin;
+            rig.Body.localPosition = _bodyBasePosition + Vector3.up * sample.Lift;
+            rig.Body.localScale = _bodyBaseScale * sample.Scale;
+            if (!_shedChips && _deadElapsed >= CrewExitMotion.BreakAt)
             {
-                float fall = CrewAnimationRules.DeathFallAngle(_deadElapsed);
-                rig.Body.localRotation = Quaternion.Euler(deathFallSign * fall, 0f, 0f);
-
-                if (_deadElapsed > CrewAnimationRules.DeathFallSeconds)
-                {
-                    float fadeElapsed = _deadElapsed - CrewAnimationRules.DeathFallSeconds;
-                    float scale = CrewAnimationRules.FadeScale(fadeElapsed, CrewAnimationRules.DeathFadeSeconds);
-                    rig.Body.localScale = _bodyBaseScale * scale;
-                }
+                _shedChips = true;
+                if (crew != null)
+                    PawnImpactFx.Break(rig.Body.TransformPoint(Vector3.up * .92f), crew.TeamIndex);
             }
+            if (_deadElapsed >= CrewAnimationRules.DeathTotalSeconds) FinishExit();
         }
 
         void ApplyDrown()
         {
-            if (rig.Body != null)
-            {
-                Vector3 p = _bodyBasePosition;
-                // 下沉位移：Body 在 Visual 下，Y 方向 net scale = 1（见 rig 类头矩阵口径），故 1:1。
-                p.y += CrewAnimationRules.DrownSinkOffset(_deadElapsed);
-                rig.Body.localPosition = p;
-                rig.Body.localRotation = Quaternion.Euler(0f, 0f,
-                    CrewAnimationRules.DrownSwayDegreesAt(_deadElapsed));
+            if (rig.Body == null) return;
+            // 根已承接下沉位移与滚动，表现层只收束。越界没有液面，从质心内收。
+            bool over = crew != null && crew.WentOutOfBounds;
+            float end = over ? CrewExitMotion.VoidSeconds : CrewExitMotion.WaterSeconds;
+            float t = Mathf.Clamp01(_deadElapsed / end);
+            float scale = 1f - Mathf.SmoothStep(0f, 1f, t);
+            rig.Body.localScale = _bodyBaseScale * scale;
+            if (over) rig.Body.localPosition = _bodyBasePosition + Vector3.up * (1f - scale);
+            if (t >= 1f) FinishExit();
+        }
 
-                float total = Mathf.Lerp(
-                    CrewAnimationRules.DrownSecondsMin,
-                    CrewAnimationRules.DrownSecondsMax,
-                    0.5f);
-                float fadeElapsed = Mathf.Max(0f, _deadElapsed - total * 0.5f);
-                float scale = CrewAnimationRules.FadeScale(fadeElapsed, total * 0.5f);
-                rig.Body.localScale = _bodyBaseScale * scale;
-
-                if (_deadElapsed >= total)
-                    _drownSettled = true;
-            }
+        void FinishExit()
+        {
+            _exitDone = true;
+            rig.Body.gameObject.SetActive(false);
         }
 
         void ApplyHitFlash()

@@ -61,6 +61,20 @@ namespace CheckersBrawl.Visual
     /// </summary>
     public static class CrewAnimationRules
     {
+        /// <summary>真人瞄准与电脑准备共用的贴地压身；取消比进入更快，且不会反复蓄力。</summary>
+        public static float AdvancePreparation(float current, bool entering, float dt) =>
+            Mathf.MoveTowards(current, entering ? 1f : 0f, Mathf.Max(0f, dt) / (entering ? .18f : .13f));
+
+        /// <summary>保持球头与柱身。跳向前找重心，投掷朝相反方向储力。</summary>
+        public static void SamplePreparation(bool throwing, float blend, float effort,
+            out float tilt, out float scaleY, out float headY)
+        {
+            float load = SmoothStep(blend) * Mathf.Lerp(.67f, 1f, Mathf.Clamp01(effort));
+            tilt = (throwing ? -18f : 15f) * load;
+            scaleY = 1f - (throwing ? .15f : .23f) * load;
+            headY = (throwing ? -.035f : -.072f) * load;
+        }
+
         // ------------------------------------------------------------------
         // 时长（秒）
         // ------------------------------------------------------------------

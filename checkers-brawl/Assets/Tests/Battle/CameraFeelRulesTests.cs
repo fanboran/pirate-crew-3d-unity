@@ -287,6 +287,81 @@ namespace CheckersBrawl.Battle.Tests
         }
 
         [Test]
+        public void Follow_SlowCaptureDoesNotSpendFlightBudgetBeforeActualContact()
+        {
+            // Uncut L8 counterexample: 24fps simulation and slow per-frame PNG writes.
+            // The blue projectile is still in motion through ~1.4 game seconds.
+            var state = CameraFollowState.FollowProjectile;
+            float elapsed = 0f;
+            for (int i = 0; i < 34; i++)
+            {
+                elapsed += CameraFeelRules.FollowSecondsThisStep(state, .12f, 1f / 24f);
+                state = CameraFeelRules.Advance(state, CameraFollowTrigger.None, true, elapsed, Timings);
+                Assert.That(state, Is.EqualTo(CameraFollowState.FollowProjectile),
+                    "写盘墙钟超过预算不能让镜头抛下尚在真实运动的弹体");
+            }
+            Assert.That(elapsed, Is.EqualTo(34f / 24f).Within(.001f));
+            Assert.That(CameraFeelRules.Advance(state, CameraFollowTrigger.Detonated, false, elapsed, Timings),
+                Is.EqualTo(CameraFollowState.DetonationHold));
+            Assert.That(CameraFeelRules.Advance(state, CameraFollowTrigger.TargetLost, false, elapsed, Timings),
+                Is.EqualTo(CameraFollowState.ReturnToFocus), "真实落水或销毁仍立即释放弹体");
+        }
+
+        [Test]
+        public void Follow_TrueFlightHasABoundButActionTailsUseWallTime()
+        {
+            const CameraFollowState flight = CameraFollowState.FollowProjectile;
+            const CameraFollowState hold = CameraFollowState.DetonationHold;
+            const CameraFollowState home = CameraFollowState.ReturnToFocus;
+            // Production hitstop at .15 cannot drain a flight by the unscaled amount.
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(flight, .04f, .006f), Is.EqualTo(.006f));
+            float actualExpiry = 2.49f + CameraFeelRules.FollowSecondsThisStep(flight, .08f, .02f);
+            Assert.That(CameraFeelRules.Advance(flight, CameraFollowTrigger.None, true, actualExpiry, Timings),
+                Is.EqualTo(home), "真实超时仍受上限约束");
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(hold, .08f, .012f), Is.EqualTo(.08f));
+            Assert.That(CameraFeelRules.FollowSecondsThisStep(home, .08f, .012f), Is.EqualTo(.08f));
+        }
+
+        [Test]
+        public void PlayerHandoff_StalledFrameCannotConsumeAWholeReturnFromWater()
+        {
+            // 千嶂飞练 R83 的同一焦距、同一方向，水花段到可操作红棋相差约 33m。
+            Vector3 splash = new Vector3(98.69f, 15.31f, 49.49f);
+            Vector3 pawn = new Vector3(67.12f, 21.27f, 42.37f);
+            var move = new CameraFeelRules.PlayerHandoffMove(splash, pawn, 1.2f);
+            const float stall = .28f;
+            Assert.That(CameraFeelRules.ApproachAlpha(6f * 2.08f, stall), Is.GreaterThan(.96f),
+                "对照是以前生产拍法，写盘慢时确实吃掉几乎整段");
+            float distance = Vector3.Distance(splash, pawn);
+            float previous = 0f;
+            int frames = 0;
+            while (move.IsActive && frames < 16)
+            {
+                Vector3 shown = move.Advance(stall);
+                float u = Vector3.Distance(splash, shown) / distance;
+                Assert.That(u, Is.GreaterThan(previous));
+                Assert.That(u - previous, Is.LessThan(.15f), $"不能吞掉有意义的过渡画幅，第 {frames} 帧");
+                previous = u;
+                frames++;
+            }
+            Assert.That(move.IsActive, Is.False, "真正卡帧也不应再把人留在水面");
+            Assert.That(previous, Is.EqualTo(1f).Within(.0001f));
+        }
+
+        [Test]
+        public void PlayerHandoff_MatchesGameProgressAtTwoFrameRatesAndPauses()
+        {
+            Vector3 pawn = Vector3.right * 32f;
+            var normal = new CameraFeelRules.PlayerHandoffMove(Vector3.zero, pawn, 1f);
+            var recorded = new CameraFeelRules.PlayerHandoffMove(Vector3.zero, pawn, 1f);
+            Vector3 a = default, b = default;
+            for (int i = 0; i < 12; i++) a = normal.Advance(1f / 48f);
+            for (int i = 0; i < 6; i++) b = recorded.Advance(1f / 24f);
+            Assert.That(Vector3.Distance(a, b), Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(b, recorded.Advance(0f)), Is.LessThan(.001f));
+        }
+
+        [Test]
         public void Follow_Hold_BeforeAndAfterThreshold()
         {
             Assert.AreEqual(CameraFollowState.DetonationHold,

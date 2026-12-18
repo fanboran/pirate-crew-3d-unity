@@ -35,6 +35,11 @@ namespace CheckersBrawl.UI
         /// <summary>通用：退出本局确认弹窗正文（返回目标按来源不同，不写死页面名）。</summary>
         public const string BackConfirm = "确定要退出本局吗？本局进度不会保留。";
 
+        public const string RunConcedeAction = "放弃冒险";
+        public const string RunConcedeConfirm = "放弃本次冒险？进度会清空。";
+        public const string RunConcededTitle = "已放弃本次冒险";
+        public const string RunConcedeReturn = "返回闯关入口";
+
         // ==================================================================
         // 主菜单（§6.2）
         // ==================================================================
@@ -64,6 +69,8 @@ namespace CheckersBrawl.UI
 
         /// <summary>主菜单：退出确认弹窗正文。</summary>
         public const string MainQuitConfirm = "确定要退出游戏吗？";
+        public const string MainQuitRun = "退出将丢失本次闯关进度";
+        public const string MainQuitUnsaved = "进度未保存，仍要退出？";
 
         /// <summary>主菜单：把像素比例调到 3× / 4× 之前的可读性警告弹窗正文（两行）。</summary>
         public const string MainPixelScaleWarning = "像素变粗，可能看不清。\n确定要改吗？";
@@ -384,7 +391,7 @@ namespace CheckersBrawl.UI
         public const string SettingsOptionAimPoint = "落点";
 
         /// <summary>设置项：拖拽三参数式（方向/仰角/力度）。</summary>
-        public const string SettingsOptionAimDrag = "拖拽";
+        public const string SettingsOptionAimDrag = "俯仰角";
 
         /// <summary>设置动作：恢复默认。</summary>
         public const string SettingsRestore = "恢复默认";

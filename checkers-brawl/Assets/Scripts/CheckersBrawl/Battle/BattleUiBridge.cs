@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using CheckersBrawl.Data;
 using CheckersBrawl.Core;
 
 namespace CheckersBrawl.Battle
@@ -20,6 +22,16 @@ namespace CheckersBrawl.Battle
     /// </summary>
     public static class BattleUiBridge
     {
+        // 同一份只读清单分两个时点：先在棋子头顶揭晓，到账后面板才更新次数。
+        public static event Action<BattleUnitView, IReadOnlyList<WeaponId>> SupplyRevealed;
+        public static event Action<BattleUnitView, IReadOnlyList<WeaponId>> SupplyReceived;
+
+        internal static void RevealSupply(CrewBase actor, IReadOnlyList<WeaponId> items) =>
+            SupplyRevealed?.Invoke(new BattleUnitView(actor), items);
+
+        internal static void ReceiveSupply(CrewBase actor, IReadOnlyList<WeaponId> items) =>
+            SupplyReceived?.Invoke(new BattleUnitView(actor), items);
+
         /// <summary>确认弹窗是否开着（HUD 侧写真值；Esc 矩阵 C1 的判定输入）。</summary>
         public static bool ConfirmDialogOpen { get; set; }
 
@@ -67,6 +79,8 @@ namespace CheckersBrawl.Battle
         internal static void ResetStatics()
         {
             ConfirmDialogOpen = false;
+            SupplyRevealed = null;
+            SupplyReceived = null;
             OpenPauseRequested = null;
             ResumePauseRequested = null;
             CloseDialogRequested = null;

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5e279542bade5f41a7351daae4820c6, type: 3}
+  m_Name: sand_rift
+  m_EditorClassIdentifier: 
+  data:
+    levelNumber: 11
+    suiteKey: sand_rift
+    modelPath: Assets/Art/Models/SceneKit/SandRift.fbx
+    blenderSource: tools/blender/scene/sand_rift/assemble.py
+    pieces:
+    - pieceId: 1
+      prefab: {fileID: 3047244330282917030, guid: d020b9745c5ba5a4fab8a8f0cf278054, type: 3}

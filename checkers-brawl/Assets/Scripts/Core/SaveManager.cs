@@ -39,6 +39,14 @@ namespace CheckersBrawl.Core
         [SerializeField] string savesFolder = "saves";
 
         string _saveRootPath;
+#if UNITY_EDITOR
+        // 测试启动时 Awake 会先要求目录，早于各夹具的 SetUp / Initialize。
+        // 只给无界面测试进程一个独立默认值；不解析个人目录或触发旧档迁移。
+        static readonly Lazy<string> TestRoot = new Lazy<string>(() =>
+            Path.Combine(Path.GetTempPath(), "pc3d-batch-" + Guid.NewGuid().ToString("N"), "saves"));
+        static readonly bool IsTestProcess = Array.Exists(Environment.GetCommandLineArgs(),
+            arg => string.Equals(arg, "-runTests", StringComparison.OrdinalIgnoreCase));
+#endif
         SaveFileIO _io;
 
         /// <summary>默认存档根的旧目录迁移是否已做过（每实例一次，见 <see cref="MigrateLegacySavesOnce"/>）。</summary>
@@ -105,8 +113,13 @@ namespace CheckersBrawl.Core
             {
                 if (!string.IsNullOrEmpty(_saveRootPath))
                     return _saveRootPath;
+#if UNITY_EDITOR
+                if (IsTestProcess && Application.isBatchMode) return TestRoot.Value;
+#endif
 
                 string folder = string.IsNullOrEmpty(savesFolder) ? "saves" : savesFolder;
+                // 录制试玩只用本局的隔离存档，不触发正式进度迁移或写入。
+                if (LocalDuel.TryGet(out string key, out _)) return Path.Combine(LocalDuel.Folder(key), "saves");
                 string root = Path.Combine(Application.persistentDataPath, folder);
                 MigrateLegacySavesOnce(root, folder);
                 return root;

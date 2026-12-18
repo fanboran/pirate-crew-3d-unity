@@ -95,6 +95,7 @@ namespace CheckersBrawl.UI
 
             BuildOneTeamBar(teamBarRed, BattleApi.Team(0), 0);
             BuildOneTeamBar(teamBarBlue, BattleApi.Team(1), 1);
+            RefreshSeats();
         }
 
         void BuildOneTeamBar(TeamBarView bar, BattleTeamView team, int teamIndex)
@@ -138,6 +139,7 @@ namespace CheckersBrawl.UI
                         int capturedSlot = slot;
                         segment.button.onClick.RemoveAllListeners();
                         segment.button.onClick.AddListener(() => OnSegmentClicked(teamIndex, capturedSlot));
+                        BindSeatHover(segment.button, teamIndex, capturedSlot);
                     }
 
                     count++;
@@ -152,51 +154,93 @@ namespace CheckersBrawl.UI
                     bar.segments[i].root.SetActive(false);
             }
 
-            // 段按实际人数重排：每单位一段**标准段长**,条总长 = 两端 inset + n×段长
-            // + (n-1)×缝,随人数伸缩（固定缘不动:红条 pivot 右 / 蓝条 pivot 左,向各自
-            // 外侧伸展）。标准段长 33 画布像素;公式与 BattleHudBuilder.BuildOneTeamBar
-            // 同式,常量同源（Editor 侧 BattleHudZones.TeamBarSegmentLength/SegmentGap/SegmentInset）
-            // ——改一处必改两处。
-            if (count > 0 && bar.segments != null && bar.segmentRoot != null)
-            {
-                float segmentWidth = Mathf.Floor(SegmentLength);
-                float trackWidth = 2f * SegmentInset + count * segmentWidth + (count - 1) * SegmentGap;
-                bar.segmentRoot.sizeDelta = new Vector2(trackWidth, bar.segmentRoot.sizeDelta.y);
-                for (int i = 0; i < count && i < bar.segments.Length; i++)
-                {
-                    var rect = bar.segments[i] != null
-                        ? bar.segments[i].root.transform as RectTransform
-                        : null;
-                    if (rect == null)
-                        continue;
-
-                    rect.sizeDelta = new Vector2(segmentWidth, rect.sizeDelta.y);
-                    rect.anchoredPosition = new Vector2(SegmentInset + i * (segmentWidth + SegmentGap), 0f);
-                }
-            }
-
+            _fieldCount[teamIndex] = count;
+            ArrangeSide(bar, teamIndex);
         }
-
-    /// <summary>段间距 / 段区**两端**内边距（画布像素；与 BattleHudBuilder 同源=1——
-    /// 平涂槽 1 格缝即分段读感，两端各缩 1 露暗槽）。</summary>
-    const float SegmentGap = 1f;
-    const float SegmentInset = 1f;
-
-    /// <summary>标准段长 33 画布像素（每单位一段）；
-    /// 与 Editor 侧 BattleHudZones.TeamBarSegmentLength 同源。</summary>
-    const float SegmentLength = 33f;
 
         static int SegmentKey(int teamIndex, int slot) => teamIndex * 100 + slot;
 
-        /// <summary>点血条分段只移动相机，保持当前选择。</summary>
+        void BindSeatHover(Button button, int side, int slot)
+        {
+            var hover = button.GetComponent<BattleWeaponHover>() ?? button.gameObject.AddComponent<BattleWeaponHover>();
+            hover.Hide();
+            int key = SegmentKey(side, slot);
+            BattleUnitView Unit() => _unitBySegment.TryGetValue(key, out var unit) ? unit : default;
+            hover.BindTopSeat(button, () => SeatTitle(Unit(), slot), () => SeatCopy(Unit(), slot, false),
+                () => SeatCopy(Unit(), slot, true), () => CanReadSeat(Unit()), _canvasRect, _fieldViewport);
+        }
+
+        static bool CanReadSeat(BattleUnitView unit)
+        {
+            var team = BattleApi.CurrentTeam;
+            var selection = BattleApi.Selection;
+            // 保持瞄准视图清爽，尤其不盖窄画布上的准星。点击是否可用仍由原来的规则决定。
+            return unit.IsValid && team.IsBound && !team.AiControlled && !BattleApi.IsMatchDecided &&
+                !BattleApi.SupplyReceiptInProgress && !selection.IsOperationActive && !selection.IsExecuting;
+        }
+
+        static string SeatTitle(BattleUnitView unit, int slot)
+        {
+            int id = BattleApi.RunPieceId(unit);
+            string side = unit.TeamIndex == 0 ? "红方" : "蓝方";
+            return $"{side} #{(id > 0 ? id : slot + 1)}  {unit.Health}/{unit.MaxHealth}";
+        }
+
+        static string SeatCopy(BattleUnitView unit, int slot, bool compact)
+        {
+            if (!unit.Alive) return "已出局";
+            var team = BattleApi.CurrentTeam;
+            bool friendly = unit.TeamIndex == team.TeamIndex && !team.AiControlled;
+            bool crown = BattleApi.HasCrown(unit);
+            if (!friendly) return crown ? "戴冠 · 点击观察" : "点击观察，不选棋";
+
+            string work = crown ? compact ? "守冠" : "守冠，出局即败" : null;
+            void Append(string value) => work = work == null ? value : work + " · " + value;
+            if (unit.ReducesKnockback) Append(compact ? "击退减半" : "护甲：击退减半");
+            if (unit.HasExtraJump) Append("双跳");
+            if (work == null)
+                foreach (WeaponId item in BattleOpeningKit.ForSeat(slot, team.UnitCount))
+                {
+                    if (unit.RemainingUses(item) <= 0) continue;
+                    Append(UiTextRules.WeaponName(item));
+                    break;
+                }
+
+            var selected = BattleApi.Selection.Unit;
+            string act = team.IsTurnComplete ? "等场上落定"
+                : selected.Equals(unit) ? "已选中 · 点击居中"
+                : selected.IsValid && !selected.CanChangeSelection ? "本手锁棋 · 仅观察"
+                : "点击选中";
+            return work == null ? act : work + "\n" + act;
+        }
+
+        void HideSeatHovers()
+        {
+            Hide(teamBarRed);
+            Hide(teamBarBlue);
+
+            static void Hide(TeamBarView team)
+            {
+                if (team?.segments == null) return;
+                foreach (var segment in team.segments)
+                    if (segment?.button != null) segment.button.GetComponent<BattleWeaponHover>()?.Hide();
+            }
+        }
+
+        /// <summary>己方可选席直接进入行动，敌方或行动后锁定的其他席仍只供查看。</summary>
         void OnSegmentClicked(int teamIndex, int slot)
         {
             if (!_unitBySegment.TryGetValue(SegmentKey(teamIndex, slot), out BattleUnitView crew)
-                || !crew.IsValid)
+                || !crew.Alive || BattleApi.IsPaused || BattleApi.IsMatchDecided || BattleUiBridge.ConfirmDialogOpen)
                 return;
 
+            if (teamIndex != BattleApi.CurrentTeam.TeamIndex)
+            {
+                EventBus.Publish(BattleEvents.RivalInspectRequested, crew.CrewId);
+                return;
+            }
+            BattleApi.SelectFromTeamBar(crew);
             EventBus.Publish(BattleEvents.CameraFocusRequested, crew.Focus);
-
         }
 
         /// <summary>全量刷两队（回合切换时）。</summary>

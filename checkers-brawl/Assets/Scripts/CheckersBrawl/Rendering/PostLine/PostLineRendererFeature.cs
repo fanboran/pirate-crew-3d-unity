@@ -1,4 +1,5 @@
 using CheckersBrawl.Rendering.Pixelart;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -84,6 +85,9 @@ namespace CheckersBrawl.Rendering.PostLine
 
         public Settings settings = new Settings();
 
+        /// <summary>仅限隔离发行探针观察 PostLine 主线程记录和入队；正常游戏无订阅者。</summary>
+        public static event System.Action<Camera, bool> ProbePostLineSubmission;
+
         PostLinePass m_Pass;
 
         /// <summary>本 feature 自建的材质（Dispose 时销毁；外部赋值的资产材质不动）。</summary>
@@ -166,11 +170,24 @@ namespace CheckersBrawl.Rendering.PostLine
             bool m_TriedStyledComposite;
             readonly Material m_Upscale;
 
-            // 三张画布 RT（规格 §2.0 的 _LowResColor / _LowResOutline / _LowResComposite）。
-            // 全分辨率那份快照（_ColorCopy）不需要——理由见 Execute 里 Pass0 的注释。
-            RTHandle m_LowResColor;
-            RTHandle m_LowResOutline;
-            RTHandle m_LowResComposite;
+            // 顶视小地图每半秒与战斗镜头交替，二者目标尺寸不同。分别保留三张低分辨率画布，
+            // 不在尺寸 A → B → A 时反复归还/取回 URP 池。非主相机共用一组，最多保留两组。
+            readonly CanvasTargets m_StageCanvas = new CanvasTargets();
+            readonly CanvasTargets m_AuxiliaryCanvas = new CanvasTargets();
+            static readonly ProfilerMarker CanvasConfig = new ProfilerMarker("CheckersBrawl.PostLine.CanvasConfig");
+
+            sealed class CanvasTargets
+            {
+                internal RTHandle Color, Composite, Outline;
+
+                internal void Release()
+                {
+                    Color?.Release();
+                    Composite?.Release();
+                    Outline?.Release();
+                    Color = Composite = Outline = null;
+                }
+            }
 
             // （全分辨率终点直接写相机色目标；Auto 中间纹理下行为相同。）
 
@@ -207,8 +224,10 @@ namespace CheckersBrawl.Rendering.PostLine
             }
 
             /// <summary>画布上三张 RT：尺寸随画布变化自动重建，格式/过滤模式按规格 §2.0 表。</summary>
-            void EnsureCanvasTargets(in RenderTextureDescriptor cameraDescriptor, int canvasWidth, int canvasHeight)
+            static void EnsureCanvasTargets(CanvasTargets targets, in RenderTextureDescriptor cameraDescriptor,
+                int canvasWidth, int canvasHeight)
             {
+                using var config = CanvasConfig.Auto();
                 RenderTextureDescriptor canvasDescriptor = cameraDescriptor;
                 canvasDescriptor.width = canvasWidth;
                 canvasDescriptor.height = canvasHeight;
@@ -218,16 +237,16 @@ namespace CheckersBrawl.Rendering.PostLine
 
                 // 画布色 / 合成色：格式继承相机目标（本仓 HDR 关 → LDR 8bit）；Bilinear 是给
                 // SharpUpscale 的 SAMPLE_TEXTURE2D_LOD 用的（参照 §2.0 同注释）。
-                RenderingUtils.ReAllocateIfNeeded(ref m_LowResColor, canvasDescriptor,
+                RenderingUtils.ReAllocateIfNeeded(ref targets.Color, canvasDescriptor,
                     FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_PostLineLowResColor");
-                RenderingUtils.ReAllocateIfNeeded(ref m_LowResComposite, canvasDescriptor,
+                RenderingUtils.ReAllocateIfNeeded(ref targets.Composite, canvasDescriptor,
                     FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_PostLineLowResComposite");
 
                 // 遮罩：R8G8B8A8_UNorm + Point 是硬要求——Point 防合成时串色，RGBA 的 A 通道载线强度
                 // （参照源码注释口径，规格 §2.0 表）。
                 RenderTextureDescriptor outlineDescriptor = canvasDescriptor;
                 outlineDescriptor.graphicsFormat = GraphicsFormat.R8G8B8A8_UNorm;
-                RenderingUtils.ReAllocateIfNeeded(ref m_LowResOutline, outlineDescriptor,
+                RenderingUtils.ReAllocateIfNeeded(ref targets.Outline, outlineDescriptor,
                     FilterMode.Point, TextureWrapMode.Clamp, name: "_PostLineLowResOutline");
 
             }
@@ -245,18 +264,14 @@ namespace CheckersBrawl.Rendering.PostLine
             /// 防止排在后面的游戏相机读到 SceneView 尺寸。
             /// </summary>
             void PushFrameGlobals(CommandBuffer cmd, ref RenderingData renderingData,
-                out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore)
+                out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore, out bool rigOwnsCamera)
             {
-                // 物体编号登记：每帧一调（内部按 Time.frameCount 节流，多相机重复调用安全）——
-                // 产出 _OutlineProps 全局表 + 逐渲染器 _OutlineId（降采样与描边两趟都读）。
-                OutlineIdRegistry.Tick();
-
                 Camera camera = renderingData.cameraData.camera;
                 PixelartCameraRig rig = RenderGlobals.ActiveRig;
                 RenderTextureDescriptor sourceDescriptor = renderingData.cameraData.cameraTargetDescriptor;
 
                 // rig 只对它自己的相机单推；其余相机一律走本链兜底。
-                bool rigOwnsCamera = rig != null && rig.IsReady && rig.RenderWidth > 1
+                rigOwnsCamera = rig != null && rig.IsReady && rig.RenderWidth > 1
                     && rig.ScreenCamera == camera;
                 rigToRestore = null;
 
@@ -405,12 +420,15 @@ namespace CheckersBrawl.Rendering.PostLine
                     return;
                 }
 
+                var observer = ProbePostLineSubmission;
+                if (observer != null) observer(renderingData.cameraData.camera, false);
                 CommandBuffer cmd = CommandBufferPool.Get();
                 using (new ProfilingScope(cmd, profilingSampler))
                 {
                     PushFrameGlobals(cmd, ref renderingData,
-                        out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore);
-                    EnsureCanvasTargets(renderingData.cameraData.cameraTargetDescriptor, canvasWidth, canvasHeight);
+                        out int canvasWidth, out int canvasHeight, out PixelartCameraRig rigToRestore, out bool rigOwnsCamera);
+                    CanvasTargets targets = rigOwnsCamera ? m_StageCanvas : m_AuxiliaryCanvas;
+                    EnsureCanvasTargets(targets, renderingData.cameraData.cameraTargetDescriptor, canvasWidth, canvasHeight);
 
                     // ---- Pass0 CopyColor：**可省**（参照库的 _ColorCopy 快照没有移植）。
                     // 参照在 Render Graph 下先把相机色目标拷一份再消费；URP14 无 Render Graph，
@@ -431,45 +449,45 @@ namespace CheckersBrawl.Rendering.PostLine
                     // 开：k×k 块内按 _OutlineProps 优先级选一枚（贴地/贴墙的接触处，块归属谁说了算）。
                     // 降采样材质缺失 → 退回旧直 blit（nearest 趟；即"关"的口径）。
                     if (m_Downsample != null)
-                        Blitter.BlitCameraTexture(cmd, cameraColor, m_LowResColor, m_Downsample, 0);
+                        Blitter.BlitCameraTexture(cmd, cameraColor, targets.Color, m_Downsample, 0);
                     else
-                        Blitter.BlitCameraTexture(cmd, cameraColor, m_LowResColor, 0f, false);
+                        Blitter.BlitCameraTexture(cmd, cameraColor, targets.Color, 0f, false);
 
                     // ---- Pass2 Outline（规格 §2.2）：画布上算剪影 + 棱线 → RGBA 遮罩。
                     if (m_Outline != null)
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResOutline, m_Outline, 0);
+                        Blitter.BlitCameraTexture(cmd, targets.Color, targets.Outline, m_Outline, 0);
                     }
                     else
                     {
                         // 降级（参照 §2.0）：遮罩材质缺失 → 无线直通，合成仍可拿纯像素化画面。
-                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResOutline, 0f, false);
+                        Blitter.BlitCameraTexture(cmd, targets.Color, targets.Outline, 0f, false);
                     }
                     // Pass3 的采样源：全局注入（URP14 等价于参照 SetGlobalTextureAfterPass；
                     // 两趟同缓冲顺序录制，读必然晚于写）。
-                    cmd.SetGlobalTexture(RenderGlobals.OutlineTextureId, m_LowResOutline);
+                    cmd.SetGlobalTexture(RenderGlobals.OutlineTextureId, targets.Outline);
 
                     // ---- Pass3 Composite（规格 §2.3）。必须在 Pass2 之后同一 Execute 内录制
                     // （§2.0 ⚠ 的 URP14 等价约束——结构性满足）。
                     Material composite = CompositeMaterial();
                     if (composite != null)
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResComposite, composite, 0);
+                        Blitter.BlitCameraTexture(cmd, targets.Color, targets.Composite, composite, 0);
                     }
                     else
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResColor, m_LowResComposite, 0f, false);
+                        Blitter.BlitCameraTexture(cmd, targets.Color, targets.Composite, 0f, false);
                     }
 
                     // ---- Pass4 SharpUpscale（规格 §2.4）：画布合成结果锐利放大写回相机色目标。
                     // 材质缺失时退化为普通 blit（参照同款降级）。
                     if (m_Upscale != null)
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResComposite, cameraColor, m_Upscale, 0);
+                        Blitter.BlitCameraTexture(cmd, targets.Composite, cameraColor, m_Upscale, 0);
                     }
                     else
                     {
-                        Blitter.BlitCameraTexture(cmd, m_LowResComposite, cameraColor, 0f, false);
+                        Blitter.BlitCameraTexture(cmd, targets.Composite, cameraColor, 0f, false);
                     }
 
                     // ---- 兜底尺寸族归还：本趟若是 rig 名外的相机（SceneView / 第二镜头），
@@ -480,6 +498,7 @@ namespace CheckersBrawl.Rendering.PostLine
 
                 context.ExecuteCommandBuffer(cmd);
                 CommandBufferPool.Release(cmd);
+                if (observer != null) observer(renderingData.cameraData.camera, true);
             }
 
             Material CompositeMaterial()
@@ -505,10 +524,24 @@ namespace CheckersBrawl.Rendering.PostLine
             public void CleanupRenderTargets()
             {
                 if (m_StyledComposite != null) { CoreUtils.Destroy(m_StyledComposite); m_StyledComposite = null; }
-                if (m_LowResColor != null) { m_LowResColor.Release(); m_LowResColor = null; }
-                if (m_LowResOutline != null) { m_LowResOutline.Release(); m_LowResOutline = null; }
-                if (m_LowResComposite != null) { m_LowResComposite.Release(); m_LowResComposite = null; }
+                m_StageCanvas.Release();
+                m_AuxiliaryCanvas.Release();
             }
         }
     }
+
+    // Wrapper sits outside the renderer feature type so gameplay does not acquire a URP assembly dependency.
+    public static class PostLineProbeCamera
+    {
+        /// <summary>给隔离发行探针复用的一次 URP 相机请求，不运行相机栈。</summary>
+        public static System.Action CreateSingleCameraProbeRequest(Camera camera, RenderTexture target)
+        {
+            if (!Application.isBatchMode || camera == null || target == null) return null;
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+            return RenderPipeline.SupportsRenderRequest(camera, request)
+                ? () => RenderPipeline.SubmitRenderRequest(camera, request)
+                : null;
+        }
+    }
+
 }

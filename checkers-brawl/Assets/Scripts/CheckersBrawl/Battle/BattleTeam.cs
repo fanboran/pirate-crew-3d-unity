@@ -184,6 +184,7 @@ namespace CheckersBrawl.Battle
         /// <summary>§3.2 <c>finishTurn</c>：清 selectedCharacter。</summary>
         public void FinishTurn()
         {
+            SelectedCharacter?.FinishCoinVolley();
             ClearSelection();
         }
 
@@ -207,6 +208,7 @@ namespace CheckersBrawl.Battle
             {
                 if (SelectedCharacter == null)
                     return false;
+                if (SelectedCharacter.Alive && SelectedCharacter.CoinThrowsRemaining > 0) return false;
                 return TurnRules.IsTurnComplete(SelectedCharacter.Alive, SelectedCharacter.CurrentAction);
             }
         }

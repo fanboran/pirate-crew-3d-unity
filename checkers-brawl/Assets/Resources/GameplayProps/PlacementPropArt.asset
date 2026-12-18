@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f2768bcdb1646ebbe590b8c8c25a529, type: 3}
+  m_Name: PlacementPropArt
+  m_EditorClassIdentifier:
+  barricade: {fileID: 189374259059650083, guid: ff057427e57ec5d468b2e269e432bb0d, type: 3}
+  prismBase: {fileID: 2100000, guid: 357c3200628c04940ba8e9672f5fd504, type: 2}
+  prismGlass: {fileID: 2100000, guid: 1a67d5eb8b6f7e94d8978f3269938263, type: 2}
+  prismRay: {fileID: 2100000, guid: a8d8a649defb049419fd8369d0cfbf8a, type: 2}
+  prismCap: {fileID: 2100000, guid: b8dd021af501ae64d8dee1909c538cb3, type: 2}

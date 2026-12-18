@@ -178,6 +178,17 @@ namespace CheckersBrawl.Core
         /// </summary>
         public const string BootBattle = "-bootBattle";
 
+        /// <summary>仅与 -bootBattle 一起显式启用：本机单场战斗的事件流水，值是本局标识而不是路径。</summary>
+        public const string DuelRecord = "-duelRecord";
+        /// <summary>仅供独立无头 Player 自动走一次玩家操作、验证结算。不参与普通试玩。</summary>
+        public const string DuelProbe = "-duelProbe";
+        /// <summary>在已锁定的独立探针中改从实际菜单点入和退出。</summary>
+        public const string DuelFromMenu = "-duelFromMenu";
+        /// <summary>仅在发行版隔离菜单探针的第六关收集真实旋转绘制数据。</summary>
+        public const string DuelOrbitProbe = "-duelOrbitProbe";
+        /// <summary>极夜隔离测量中用单次 URP 离屏提交替代批处理自动绘制。</summary>
+        public const string DuelOrbitOffscreen = "-duelOrbitOffscreen";
+
         /// <summary>按单人战斗实际红队人数试跑一场肉鸽结算。</summary>
         public const string RoguelikeBattle = "-roguelikeBattle";
 

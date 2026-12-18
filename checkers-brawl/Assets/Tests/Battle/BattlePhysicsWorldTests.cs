@@ -1,4 +1,6 @@
 using CheckersBrawl.Battle.Terrain;
+using CheckersBrawl.Combat;
+using CheckersBrawl.Data;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -131,6 +133,178 @@ namespace CheckersBrawl.Battle.Tests
             }
 
             Assert.Greater(pos.x, 4.0f, "平地应顺利滑到 x > 4");
+        }
+
+        [Test]
+        public void BananaSubstepBounceOnFirmGroundSettlesRatherThanChattering()
+        {
+            var world = OnFlatGround();
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            var half = new Vector3(.25f, .25f, .25f);
+            // 原实现的离散固定点：地表每帧补回约 .533m/s，实际只在一厘米薄层抖动。
+            Vector3 position = new Vector3(4f, .5f + half.y + .013f, 4f);
+            Vector3 velocity = new Vector3(0f, .5333333f, 0f);
+            DropStep(world, ref position, ref velocity, half, stats, out var hit);
+            Assert.AreEqual(BallisticHitKind.Floor, hit.Kind, "先证明确实撞到支撑，不能在空中无故吸住");
+            Assert.Zero(velocity.y, "一个物理步内便折返的微跳不是弹跳，不应永远悬住引信");
+            WeaponProjectile.FlashRestComponents(velocity, out float vx, out float vy);
+            Assert.IsTrue(ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                new TriggerContext(true, false, false, vx, vy)), "稳定接触仍走原 OnRest 触发");
+        }
+
+        [Test]
+        public void BananaRealHopKeepsItsReboundAndHorizontalFriction()
+        {
+            var world = OnFlatGround();
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            var half = new Vector3(.25f, .25f, .25f);
+            Vector3 position = new Vector3(4f, .5f + half.y + .1f, 4f);
+            Vector3 velocity = new Vector3(2f, -4f, 0f);
+            DropStep(world, ref position, ref velocity, half, stats, out var hit);
+            Assert.AreEqual(BallisticHitKind.Floor, hit.Kind);
+            Assert.That(velocity.x, Is.EqualTo(1.5f).Within(Eps));
+            Assert.That(velocity.y, Is.EqualTo(4.16f).Within(Eps));
+            float bounceY = position.y;
+            Assert.IsFalse(DropStep(world, ref position, ref velocity, half, stats, out hit));
+            Assert.Greater(position.y, bounceY, "真正的高弹不是微跳，下一步应继续离地上升");
+        }
+
+        [Test]
+        public void BananaInOpenAirIsNotSnappedWhenMomentarilySlow()
+        {
+            var world = OnFlatGround();
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            Vector3 position = new Vector3(4f, 3f, 4f);
+            Vector3 velocity = new Vector3(0f, 1.3f, 0f);
+            Assert.IsFalse(DropStep(world, ref position, ref velocity,
+                new Vector3(.25f, .25f, .25f), stats, out _));
+            Assert.That(velocity.y, Is.EqualTo(.1f).Within(Eps));
+            Assert.Greater(position.y, 3f);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SideContactSeparatesAndPreservesFall(bool crew)
+        {
+            var world = new BattlePhysicsWorld();
+            world.Configure(MakePlatforms(), LevelGeometry.WaterSurfaceY, 20f, 20f);
+            if (crew)
+                world.AddObstacle(new PhysicsObstacle(7, new Vector3(6.5f, .5f, 5f),
+                    new Vector3(7.5f, 2.5f, 6f), isCrew: true));
+            // 同样的 -Z 垂直面：先测纯地形，再测立在低台的棋子，碰撞后还有约 .015s。
+            var p = new Vector3(7f, 1.6f, crew ? 4.70f : 7.70f);
+            var v = new Vector3(.65f, .95f, 2f);
+            var half = Vector3.one * .25f;
+            Assert.IsTrue(DropStep(world, ref p, ref v, half, WeaponCatalog.Get(WeaponId.Banana), out var hit));
+            Assert.AreEqual(crew ? BallisticHitKind.Obstacle : BallisticHitKind.Wall, hit.Kind);
+            Assert.Less(Vector3.Dot(Vector3.forward, hit.Normal), -.99f);
+            Assert.That(Vector3.Dot(v, hit.Normal), Is.EqualTo(.8f).Within(Eps),
+                "法向必须离开侧面，不能反射后再乘带负号的旧一维系数");
+            Assert.Less(p.z, hit.Point.z);
+            Assert.That(v.x, Is.EqualTo(.65f).Within(Eps), "侧碰不应反转沿墙的切向分量");
+            Assert.That(v.y, Is.EqualTo(-.25f).Within(Eps), "碰侧壁不应靠连续反弹抵消重力");
+        }
+
+        [TestCase(.5333333f, .013f, 0f)]
+        [TestCase(-4f, .1f, 4.16f)]
+        [TestCase(-4f, .013f, 3.640048f)]
+        public void CrewTopSettlesSubstepChatterButAllowsRealBounces(float before, float gap, float expected)
+        {
+            var world = OnFlatGround();
+            world.AddObstacle(new PhysicsObstacle(7, new Vector3(3f, .5f, 3f),
+                new Vector3(5f, 2.5f, 5f), isCrew: true));
+            // 同一入速，离棋顶 10cm 仍按 .8 原样弹起；1.3cm 早接触再照搬原速度则会净增能。
+            // 按实测位移和速度复核一次能量，不只对照速度常数。
+            var p = new Vector3(4f, 2.75f + gap, 4f);
+            var v = Vector3.up * before;
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            Assert.IsTrue(DropStep(world, ref p, ref v, Vector3.one * .25f, stats, out var hit));
+            Assert.AreEqual(BallisticHitKind.Obstacle, hit.Kind);
+            Assert.AreEqual(7, hit.ObstacleId);
+            Assert.AreEqual(Vector3.up, hit.Normal);
+            Assert.That(v.y, Is.EqualTo(expected).Within(Eps));
+            if (expected > 0f)
+            {
+                const float halfStep = .6f; // 30m/s²，25 Hz
+                float entry = (before - halfStep) * (before - halfStep) + 60f * gap;
+                float exit = (v.y - halfStep) * (v.y - halfStep) + 60f * (p.y - 2.75f);
+                Assert.LessOrEqual(exit, .8f * entry + .0001f, "有损撞击不能让下一次落地反而更有能量");
+                Assert.Greater(v.y, 2f * halfStep, "真实弹跳须能继续上升");
+            }
+            WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
+            Assert.AreEqual(expected == 0f, ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                new TriggerContext(true, false, false, vx, vy)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BananaSixStepLoopLosesEnergyAndActuallyRests(bool onCrew)
+        {
+            var world = OnFlatGround();
+            if (onCrew)
+                world.AddObstacle(new PhysicsObstacle(7, new Vector3(3f, .5f, 3f),
+                    new Vector3(5f, 2.5f, 5f), isCrew: true));
+            float top = onCrew ? 2.5f : .5f;
+            Vector3 half = Vector3.one * .5f;
+            // 按原离散步进反解：距台面 .02778、向下 2.8 时会回到同一相位，
+            // 并非原先 .533m/s 的一步微跳。端点有实际支撑时必须自然收止。
+            Vector3 p = new Vector3(4f, top + half.y + 1f / 36f, 4f);
+            Vector3 v = Vector3.down * 2.8f;
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            for (int i = 0; i < 100; ++i)
+            {
+                bool contact = DropStep(world, ref p, ref v, half, stats, out var hit);
+                if (!contact) continue;
+                Assert.AreEqual(onCrew ? BallisticHitKind.Obstacle : BallisticHitKind.Floor, hit.Kind);
+                Assert.AreEqual(Vector3.up, hit.Normal);
+                if (v.y != 0f) continue;
+                WeaponProjectile.FlashRestComponents(v, out float vx, out float vy);
+                Assert.IsTrue(ProjectileTriggerRules.ShouldDetonateThisFrame(stats.Trigger,
+                    new TriggerContext(true, false, false, vx, vy)));
+                return;
+            }
+            Assert.Fail($"支撑上持续自激：位置 {p:F6}，速度 {v:F6}");
+        }
+
+        [Test]
+        public void BananaFlatContactAlwaysSettlesAcrossEntrySpeedsAndSubstepPhases()
+        {
+            var world = OnFlatGround();
+            var stats = WeaponCatalog.Get(WeaponId.Banana);
+            var half = Vector3.one * .5f;
+            int longest = 0;
+            for (int h = 0; h <= 20; ++h)
+            for (int s = 0; s <= 25; ++s)
+            {
+                var p = new Vector3(4f, 1f + (h + .5f) * .02f, 4f);
+                var v = Vector3.down * (s * .6f);
+                bool stable = false;
+                for (int i = 1; i <= 300; ++i)
+                {
+                    bool contact = DropStep(world, ref p, ref v, half, stats, out var hit);
+                    if (!contact || hit.Kind != BallisticHitKind.Floor || v.y != 0f) continue;
+                    longest = Mathf.Max(longest, i);
+                    stable = true;
+                    break;
+                }
+                if (!stable) Assert.Fail($"微跳未收敛：h={h}, s={s}, y={p.y:F6}, vy={v.y:F6}");
+            }
+            TestContext.WriteLine($"在原 25 Hz 步进下 546 个落地相位/入射速度组合最大 {longest} 步触地停稳。");
+        }
+
+        static BattlePhysicsWorld OnFlatGround()
+        {
+            var world = new BattlePhysicsWorld();
+            world.Configure(new FlatPlaneTerrain(.5f), LevelGeometry.WaterSurfaceY, 20f, 20f);
+            return world;
+        }
+
+        static bool DropStep(BattlePhysicsWorld world, ref Vector3 position, ref Vector3 velocity,
+            Vector3 half, WeaponStats stats, out BallisticHit hit)
+        {
+            ProjectileContactRules.Resolve(stats.Id, out float friction, out float bounce);
+            return world.SimulateStep(ref position, ref velocity, half, StandardThrowRules.LaunchGravityY,
+                LevelGeometry.FrameSeconds, int.MinValue, false, friction, bounce, out hit);
         }
 
         [Test]

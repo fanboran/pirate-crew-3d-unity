@@ -26,11 +26,22 @@ namespace CheckersBrawl.Battle
         /// <summary>战斗开始（载荷 <see cref="BattleStartedPayload"/>）。</summary>
         public static readonly Event<BattleStartedPayload> BattleStarted = new();
 
+        /// <summary>正式关卡未能组队，载荷为面向玩家的错误说明；不是比赛胜负。</summary>
+        public static readonly Event<string> SetupFailed = new();
+
         /// <summary>回合开始（载荷 <see cref="TurnStartedPayload"/>）。</summary>
         public static readonly Event<TurnStartedPayload> TurnStarted = new();
 
         /// <summary>回合结束（载荷 int：队伍编号 1/2）。</summary>
         public static readonly Event<int> TurnEnded = new();
+
+        /// <summary>电脑已选定实际行动者；值是 CrewId，演出不得改变合法性或直接执行动作。</summary>
+        public static readonly Event<int> AiActionPreparing = new();
+
+        /// <summary>每一枚实体各有不可复用的局内 Token；不是武器选择或瞄准事件。</summary>
+        public static readonly Event<ThrowFeedbackPayload> ThrowBegan = new();
+        /// <summary>同 Token 的直接结果。间接连锁、后续落水不得并入这里的直接实扣。</summary>
+        public static readonly Event<ThrowFeedbackPayload> ThrowResolved = new();
 
         /// <summary>玩家/AI 选定一次动作（载荷 <see cref="ActionSelectedPayload"/>）。</summary>
         public static readonly Event<ActionSelectedPayload> ActionSelected = new();
@@ -44,6 +55,9 @@ namespace CheckersBrawl.Battle
         /// <summary>角色受伤（载荷 <see cref="CrewDamagedPayload"/>）。</summary>
         public static readonly Event<CrewDamagedPayload> CrewDamaged = new();
 
+        /// <summary>已生效的纯击退（与真正扣血独立，不用于伤害结算）。</summary>
+        public static readonly Event<CrewPushedPayload> CrewPushed = new();
+
         /// <summary>角色死亡（载荷 <see cref="CrewDiedPayload"/>）。</summary>
         public static readonly Event<CrewDiedPayload> CrewDied = new();
 
@@ -52,6 +66,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>请求战斗相机聚焦某目标（载荷 <see cref="Transform"/>；显式动作：点血条角色方块）。</summary>
         public static readonly Event<Transform> CameraFocusRequested = new();
+
+        /// <summary>主动点敌方顶栏：聚焦真实敌棋；普通居中遇到遮挡也不会进入此通道。</summary>
+        public static readonly Event<int> RivalInspectRequested = new();
 
         /// <summary>请求战斗相机平滑居中到「选中单位 &gt; 当前回合行动单位」（无载荷；HUD「居中」按钮）。</summary>
         public static readonly Event CameraCenterRequested = new();
@@ -67,6 +84,9 @@ namespace CheckersBrawl.Battle
 
         /// <summary>武器弹体引爆（载荷 <see cref="ProjectileDetonatedPayload"/>，供表现层做爆炸特效）。</summary>
         public static readonly Event<ProjectileDetonatedPayload> ProjectileDetonated = new();
+
+        /// <summary>一瓶染料的实际终止结果，不冒充通用爆炸。</summary>
+        public static readonly Event<DyeBottleImpactPayload> DyeBottleImpact = new();
     }
 
     /// <summary>动作种类（<see cref="BattleEvents.ActionSelected"/> 载荷用，对应 §3.4 三路径）。</summary>
@@ -197,7 +217,7 @@ namespace CheckersBrawl.Battle
         /// <summary>角色所属队伍索引（0/1）。</summary>
         public readonly int TeamIndex;
 
-        /// <summary>本次实际造成的伤害（已按 §4.4 round）。</summary>
+        /// <summary>本次攻击结算量（已按 §4.4 round，可能超过剩余生命）。</summary>
         public readonly float Damage;
 
         /// <summary>结算后生命值。</summary>
@@ -206,17 +226,37 @@ namespace CheckersBrawl.Battle
         /// <summary>最大生命值。</summary>
         public readonly int MaxHealth;
 
-        public CrewDamagedPayload(int crewId, int teamIndex, float damage, int health, int maxHealth)
+        /// <summary>生命值真正减少的整数点数，不把过量伤害写进画面。</summary>
+        public readonly int HealthRemoved;
+
+        public CrewDamagedPayload(int crewId, int teamIndex, float damage, int health, int maxHealth,
+            int healthRemoved = -1)
         {
             CrewId = crewId;
             TeamIndex = teamIndex;
             Damage = damage;
             Health = health;
             MaxHealth = maxHealth;
+            HealthRemoved = healthRemoved >= 0 ? healthRemoved : Mathf.Max(0, Mathf.RoundToInt(damage));
         }
     }
 
-    /// <summary>crew_died 载荷。</summary>
+    public readonly struct CrewPushedPayload
+    {
+        public readonly int CrewId, TeamIndex;
+        public readonly Vector3 Position;
+
+        public CrewPushedPayload(int crewId, int teamIndex, Vector3 position)
+        {
+            CrewId = crewId;
+            TeamIndex = teamIndex;
+            Position = position;
+        }
+    }
+
+    public enum CrewExitKind { None, Health, Water, OutOfBounds, Fall }
+
+    /// <summary>crew_died 载荷。原因及余血是演出快照，不额外变更生命或记作攻击伤害。</summary>
     public readonly struct CrewDiedPayload
     {
         /// <summary>角色 id。</summary>
@@ -228,11 +268,21 @@ namespace CheckersBrawl.Battle
         /// <summary>角色种类导出符号名（§4.2）。</summary>
         public readonly string CrewType;
 
-        public CrewDiedPayload(int crewId, int teamIndex, string crewType)
+        public readonly CrewExitKind Cause;
+        public bool IsEnvironmental => Cause == CrewExitKind.Water || Cause == CrewExitKind.Fall ||
+            Cause == CrewExitKind.OutOfBounds;
+        public readonly int RemainingHealth;
+        public readonly Vector3 Position;
+
+        public CrewDiedPayload(int crewId, int teamIndex, string crewType,
+            CrewExitKind cause = CrewExitKind.None, int remainingHealth = 0, Vector3 position = default)
         {
             CrewId = crewId;
             TeamIndex = teamIndex;
             CrewType = crewType;
+            Cause = cause;
+            RemainingHealth = remainingHealth;
+            Position = position;
         }
     }
 
@@ -253,6 +303,53 @@ namespace CheckersBrawl.Battle
             Outcome = outcome;
             Score = score;
             Team1IsAi = team1IsAi;
+        }
+    }
+
+    /// <summary>染色瓶首次且唯一的触物、触地或落空反馈。</summary>
+    public readonly struct DyeBottleImpactPayload
+    {
+        public readonly BallisticHitKind ContactKind;
+        public readonly Vector3 Position;
+        public readonly int CrewId;
+        public readonly int Damage;
+        public readonly Vector3? PaintPoint;
+        public bool PaintLaid => PaintPoint.HasValue;
+
+        public DyeBottleImpactPayload(BallisticHitKind contactKind, Vector3 position, int crewId,
+            int damage, Vector3? paintPoint)
+        {
+            ContactKind = contactKind;
+            Position = position;
+            CrewId = crewId;
+            Damage = damage;
+            PaintPoint = paintPoint;
+        }
+    }
+
+    public enum ThrowEndKind { InFlight, Burst, Water, Outside, Other, Fall, Paint, NoPaint, FieldComplete }
+
+    /// <summary>一次真实投掷。Other 表示没有通用结论，不能显示“未命中”。</summary>
+    public readonly struct ThrowFeedbackPayload
+    {
+        public readonly int Token, CrewId, TeamIndex, Damage, PushOnlyCount, VictimId;
+        public readonly WeaponId Weapon;
+        public readonly ThrowEndKind End;
+        public readonly Vector3? Impact;
+
+        public ThrowFeedbackPayload(int token, int crewId, int teamIndex, WeaponId weapon,
+            ThrowEndKind end = ThrowEndKind.InFlight, int damage = 0, int pushOnlyCount = 0, int victimId = -1,
+            Vector3? impact = null)
+        {
+            Token = token;
+            CrewId = crewId;
+            TeamIndex = teamIndex;
+            Weapon = weapon;
+            End = end;
+            Damage = damage;
+            PushOnlyCount = pushOnlyCount;
+            VictimId = victimId;
+            Impact = impact;
         }
     }
 

@@ -45,15 +45,44 @@ namespace CheckersBrawl.Roguelike
         {
             if (levelNumber <= 0 || !CanEnterBattle || _activePieceIds != null || BattleRequested)
                 return false;
+            if (_run.CurrentMapNumber != 0 && levelNumber != _run.CurrentMapNumber)
+                return false;
             _requestedLevel = levelNumber;
             _requestedPieces = CapturePieces();
             return true;
         }
 
+        public static bool OpeningAvailable(RunOpening opening) => opening switch
+        {
+            RunOpening.Standard => true,
+            RunOpening.Boots => Unlocks.IsUnlocked(AttachmentId.SpringBoots),
+            RunOpening.Dice => Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice),
+            _ => false
+        };
+
+        static RunOpeningUnlocks AvailableSpecialOpenings() =>
+            (OpeningAvailable(RunOpening.Boots) ? RunOpeningUnlocks.Boots : RunOpeningUnlocks.None) |
+            (OpeningAvailable(RunOpening.Dice) ? RunOpeningUnlocks.Dice : RunOpeningUnlocks.None);
+
+        public static bool CanChangeOpening => Preparing && !_run.OpeningLocked && _run.CurrentStageIndex == 0 && LastBattle == null;
+
+        public static bool TryChangeOpening(RunOpening opening) =>
+            CanChangeOpening && OpeningAvailable(opening) && _run.ChangeOpening(opening);
+
+        static bool Preparing => HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null;
+
+        public static WeaponInstanceState TradeBag => Preparing && _run.Preparation == null
+            ? _run.PreparationBag() : null;
+
+        public static bool TryPrepare(WeaponInstanceState bag, int pieceId, AttachmentId item) =>
+            Preparing && _run.Reserve(bag, pieceId, item);
+
+        public static bool TryCancelPreparation(BattlePreparation order) =>
+            Preparing && ReferenceEquals(_run.Preparation, order) && _run.CancelPreparation();
+
         public static bool TrySwapFormation(int from, int to)
         {
-            return HasPlayerRun && CanEnterBattle && !BattleRequested && _activePieceIds == null
-                && _run.TrySwapPieces(from, to);
+            return Preparing && _run.TrySwapPieces(from, to);
         }
 
         public static bool BattleRequested => _requestedPieces != null;
@@ -91,7 +120,9 @@ namespace CheckersBrawl.Roguelike
                         return null;
             }
 
+            if (!_run.PayForBattle()) return null;
             LastBattle = null;
+            _run.OpeningLocked = true;
             _activePieceIds = pieces;
             return _activePieceIds;
         }
@@ -217,6 +248,8 @@ namespace CheckersBrawl.Roguelike
             if (_preview)
                 return true;
 
+            // 用实际开局可用性作差，兼容老档已拥有物品但尚无对应里程碑。
+            var before = AvailableSpecialOpenings();
             if (_run.CurrentStageIndex == 0)
                 TryRecordMilestone(RoguelikeMilestone.ClearFirstLevel, out _);
             if (LastBattle.ReviveQuotaSpent > 0)
@@ -225,6 +258,7 @@ namespace CheckersBrawl.Roguelike
                 TryRecordMilestone(RoguelikeMilestone.DefeatChapterBoss, out _);
             if (_run.RunComplete)
                 TryRecordMilestone(RoguelikeMilestone.CompleteRun, out _);
+            LastBattle.EarnedOpenings = AvailableSpecialOpenings() & ~before;
             return true;
         }
 
@@ -249,6 +283,7 @@ namespace CheckersBrawl.Roguelike
                 (branch != RoguelikeCatalog.DoubleRollBranch && branch != RoguelikeCatalog.LoadedDiceBranch) ||
                 !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice ||
                 !_run.TryUnlockBranch(id, branch)) return false;
+            EnsurePairUsable(bag, branch);
             _run.ClearPendingLoot();
             return true;
         }
@@ -256,7 +291,7 @@ namespace CheckersBrawl.Roguelike
         /// <summary>只可领取池中已解锁的物件，挂载失败时保留本次选择。</summary>
         public static bool TryClaimAttachment(int pieceId, AttachmentId item, AttachmentId? replace = null)
         {
-            if (!CanChoose || !_run.HasPendingLoot || HasDiceUpgradeLoot || !Unlocks.IsUnlocked(item))
+            if (!CanChoose || !_run.HasPendingLoot || HasDiceUpgradeLoot || CanForgeDice || !Unlocks.IsUnlocked(item))
                 return false;
             bool offered = false;
             foreach (var candidate in LootPool)
@@ -268,11 +303,29 @@ namespace CheckersBrawl.Roguelike
         }
 
         public static bool CanClaimDiceSet => CanChoose && _run.HasPendingLoot && !HasDiceUpgradeLoot
-            && Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice);
+            && (Unlocks.IsUnlocked(RoguelikeWeaponId.GamblerDice) || _run.CurrentReward == RewardType.BuildTreeUpgrade);
+
+        // 已经用尽或升满：骰组路线仍然兑现所选进化；普通门仍按解锁池发基础组。
+        public static bool CanForgeDice => CanClaimDiceSet && _run.CurrentReward == RewardType.BuildTreeUpgrade;
+
+        public static bool TryForgeDice(string branch)
+        {
+            if (!CanForgeDice ||
+                (branch != RoguelikeCatalog.DoubleRollBranch && branch != RoguelikeCatalog.LoadedDiceBranch)
+                || !_run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out int id)) return false;
+            if (!_run.TryUnlockBranch(id, branch))
+            {
+                _run.TryRemoveWeapon(id);
+                return false;
+            }
+            _run.ClearPendingLoot();
+            return true;
+        }
 
         /// <summary>整套归全队，与本次挂件奖励互斥。</summary>
         public static bool TryClaimDiceSet()
         {
+            if (CanForgeDice) return TryForgeDice(RoguelikeCatalog.DoubleRollBranch);
             if (!CanClaimDiceSet || !_run.TryAddWeapon(RoguelikeWeaponId.GamblerDice, out _))
                 return false;
             _run.ClearPendingLoot();
@@ -306,8 +359,37 @@ namespace CheckersBrawl.Roguelike
             if (!CanChoose || _run.HasPendingLoot || !_run.WorkshopPending
                 || !_run.TryGetWeapon(id, out var bag) || bag.WeaponId != RoguelikeWeaponId.GamblerDice)
                 return false;
-            return _run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
-                WorkshopRequest.UnlockBranch(id, branch)).Success;
+            if (!_run.ApplyWorkshopOption(WorkshopOption.FreeBuildBranch,
+                WorkshopRequest.UnlockBranch(id, branch)).Success) return false;
+            EnsurePairUsable(bag, branch);
+            return true;
+        }
+
+        static void EnsurePairUsable(WeaponInstanceState bag, string branch)
+        {
+            if (branch == RoguelikeCatalog.DoubleRollBranch && bag.AmmoRemaining == 1)
+                bag.TryResupply(1);
+        }
+
+        public static int PersonalAnchorCharges =>
+            RoguelikeCatalog.GetAttachment(AttachmentId.PersonalAnchor).AttachedWeaponAmmoCount;
+
+        /// <summary>按已绑定的入战棋号发放既有重锚；每场现时弹药由战斗库存持有。</summary>
+        public static int PersonalAnchorGrant(IReadOnlyList<int> binding, int slot) =>
+            IsBoundSlot(binding, slot) && _run.TryGetPiece(binding[slot], out var piece)
+            && piece.HasAttachment(AttachmentId.PersonalAnchor) ? PersonalAnchorCharges : 0;
+
+        public static bool CanWorkshopAnchor(int pieceId) =>
+            CanChoose && !_run.HasPendingLoot && _run.WorkshopPending && Unlocks.IsUnlocked(AttachmentId.PersonalAnchor)
+            && _run.TryGetPiece(pieceId, out var piece) && !piece.HasAttachment(AttachmentId.PersonalAnchor);
+
+        public static bool TryWorkshopAnchor(int pieceId, AttachmentId? replace = null) =>
+            CanWorkshopAnchor(pieceId) && _run.InstallWorkshopAnchor(pieceId, replace);
+
+        public static bool TryWorkshopDice()
+        {
+            return CanChoose && !_run.HasPendingLoot && _run.WorkshopPending
+                && _run.ApplyWorkshopOption(WorkshopOption.NewDiceSet).Success;
         }
 
         public static bool TryWorkshopResupply()
@@ -341,10 +423,12 @@ namespace CheckersBrawl.Roguelike
         }
 
         /// <summary>开始一局新肉鸽局并替换当前局状态。</summary>
-        public static RoguelikeRunState StartNewRun(int seed = DefaultSeed)
+        public static RoguelikeRunState StartNewRun(int seed = DefaultSeed, IReadOnlyList<int> maps = null)
         {
+            var next = new RoguelikeRunState(seed);
+            next.BindMaps(maps);
             AbandonRun();
-            _run = new RoguelikeRunState(seed);
+            _run = next;
             return _run;
         }
 

@@ -54,6 +54,30 @@ namespace CheckersBrawl.EditorTools
                 Source = "tools/blender/scene/cloudsea/assemble_cloudsea.py（Blender 无头总装；件 prefab 由 CloudSeaAssetBaker 烘焙）" },
             new UpstreamEntry { PathInModels = "SceneKit/CloudWalk.prefab", Origin = "generated",
                 Source = "Assets/Editor/CloudSeaAssetBaker.cs（由 CloudWalk.fbx 烘焙）" },
+            new UpstreamEntry { PathInModels = "SceneKit/Switchyard.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/switchyard/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/Switchyard.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/SwitchyardBaker.cs" },
+
+            new UpstreamEntry { PathInModels = "SceneKit/InkPass.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/ink_pass/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/InkPass.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/InkPassBaker.cs" },
+
+            new UpstreamEntry { PathInModels = "SceneKit/Flywheel.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/flywheel/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/Flywheel.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/FlywheelBaker.cs" },
+
+            new UpstreamEntry { PathInModels = "SceneKit/PolarOrrery.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/polar/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/PolarOrrery.prefab", Origin = "generated",
+                Source = "Assets/Editor/PolarOrreryBaker.cs" },
+
+            new UpstreamEntry { PathInModels = "SceneKit/SandRift.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/sand_rift/assemble.py" },
+            new UpstreamEntry { PathInModels = "SceneKit/SandRift.prefab", Origin = "generated",
+                Source = "Assets/Editor/SceneKits/SandRiftBaker.cs" },
 
             // ---- SceneKit：Blender 手作主件（§19 样板）----
             new UpstreamEntry { PathInModels = "SceneKit/Flagship.fbx", Origin = "handmade",
@@ -103,13 +127,23 @@ namespace CheckersBrawl.EditorTools
             new UpstreamEntry { PathInModels = "SceneKit/PosterTitleLettersEn.fbx", Origin = "handmade",
                 Source = "tools/blender/poster/build_title_letters_en.py（Blender 无头；CHECKERS / BRAWL 两行）" },
 
-            // ---- SceneKit：展示场可玩套件（展示场烘焙管线生成；套件登记在 ShowcasePlayableLevelKits）----
+            // ---- SceneKit：艺术试验场可玩套件（已随关卡数据移出正式关卡，prefab 仍作试验场资产保留）----
             new UpstreamEntry { PathInModels = "SceneKit/GemMapLevel.prefab", Origin = "generated",
-                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：gem_map；上游 GemMap.prefab）" },
+                Source = "艺术试验场套件烘焙（gem_map；上游 GemMap.prefab）" },
             new UpstreamEntry { PathInModels = "SceneKit/MechDemoLevel.prefab", Origin = "generated",
-                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：mech_demo；上游 MechDemo.fbx）" },
+                Source = "艺术试验场套件烘焙（mech_demo；上游 MechDemo.fbx）" },
             new UpstreamEntry { PathInModels = "SceneKit/MechAnimLevel.prefab", Origin = "generated",
-                Source = "展示场可玩套件烘焙（套件登记 ShowcasePlayableLevelKits：mech_anim；上游 MechAnim.fbx）" },
+                Source = "艺术试验场套件烘焙（mech_anim；上游 MechAnim.fbx）" },
+
+            // ---- SceneKit：多母题表现力实验场（画风试验场，Blender 有机建形）----
+            new UpstreamEntry { PathInModels = "SceneKit/MotifLab/Motif_AuroraGlacier.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/motif_aurora/build_aurora.py（Blender 无头）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MotifLab/Motif_AutumnTorii.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/motif_autumn/build_autumn.py（Blender 无头）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MotifLab/Motif_DesertSandsea.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/motif_desert/build_desert.py（Blender 无头）" },
+            new UpstreamEntry { PathInModels = "SceneKit/MotifLab/Motif_InkShanshui.fbx", Origin = "handmade",
+                Source = "tools/blender/scene/motif_ink/build_ink.py（Blender 无头）" },
         };
 
         [MenuItem("CheckersBrawl/烘焙/场景资产总清单")]

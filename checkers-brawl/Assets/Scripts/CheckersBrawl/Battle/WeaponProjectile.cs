@@ -9,11 +9,11 @@ namespace CheckersBrawl.Battle
     /// <summary>
     /// 标准炸弹弹体运行时（MonoBehaviour 薄壳）。
     ///
-    /// 【单一弹体】全部 <see cref="WeaponId"/> 都收敛到同一条路径：
+    /// 【单一弹体】普通武器共用通用路径，巨石在飞行后改为接触滚动：
     /// 抛出 → 重力弹道（<see cref="ProjectileProfile"/> 驱动的 PhysX 配置）→
     /// 撞地/静止引爆（<see cref="ProjectileTriggerRules"/> 桥接 <see cref="WeaponTriggerRules"/>）→
     /// <see cref="BattleController.ResolveExplosion"/> 结算爆炸（击退/固定抬升/邪恶度/连锁全在其内）。
-    /// 「点哪把都是它」——武器 id 只随弹体透传供日志与表现辨识。
+    /// 巨石共用发射与 sweep，但只结算实体碾压，不走引信。
     ///
     /// 【分层】可测规则全在纯 C#：<see cref="ProjectileProfile"/>（标准口径 → PhysX 参数）、
     /// <see cref="ProjectileTriggerRules"/>（引爆判定桥）、<see cref="ProjectileLifetimeRules"/>（寿命）、
@@ -33,7 +33,7 @@ namespace CheckersBrawl.Battle
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     [DisallowMultipleComponent]
-    public sealed class WeaponProjectile : MonoBehaviour
+    public sealed partial class WeaponProjectile : MonoBehaviour
     {
         /// <summary>
         /// 视为「静止」的世界总速度阈值（Flash 0.2px/帧 ≈ 0.15625 米/秒，这里取 0.2 略宽）。
@@ -51,6 +51,9 @@ namespace CheckersBrawl.Battle
         BattleController _battle;
         CrewBase _owner;
         Material _ownedMaterial;
+        BoulderRoll _boulder;
+        BoulderRollVisual _boulderView;
+        System.Action<int, Vector3, float> _boulderStrike;
 
         bool _detonated;
         bool _initialized;
@@ -62,6 +65,8 @@ namespace CheckersBrawl.Battle
         int _ignoreCrewId = int.MinValue;
         float _friction;
         float _bounce;
+        float _cherryAge;
+        Vector3 _cherryApproach;
         global::CheckersBrawl.Data.WeaponTrigger _effectiveTrigger;
         bool _stopOnContact;
         int _launchFrame;
@@ -76,16 +81,29 @@ namespace CheckersBrawl.Battle
         public WeaponId WeaponId => _stats.Id;
 
         /// <summary>是否仍在本回合物理运动（用于 <see cref="BattleController.IsAnythingActive"/>）。</summary>
-        public bool IsInFlight => !_detonated && _initialized && _inFlight;
+        public bool IsInFlight => !_detonated && _initialized && (_inFlight || IsGlowWarning);
 
         /// <summary>是否会在被爆炸命中时连锁引爆（数据锚 <c>Trigger</c> 含 OnExplosionHit 的武器保留此语义）。</summary>
-        public bool TriggersOnBlast => ProjectileTriggerRules.CanChainFromBlast(_stats.Trigger);
+        public bool TriggersOnBlast => _boulder == null && ProjectileTriggerRules.CanChainFromBlast(_stats.Trigger);
 
         /// <summary>外部输入层或测试请求在下一个物理步触发点击引爆（仅对带 OnClick 触发的武器有效）。</summary>
         public void RequestClickDetonate()
         {
-            if (!_detonated && _initialized && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger))
+            if (TryRequestParasolClose()) return;
+            if (!_detonated && _initialized && _boulder == null && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger))
                 _pendingClickDetonate = true;
+        }
+
+        bool CanReceiveClick(CrewBase acting) =>
+            acting != null && _owner == acting && !_placed && IsInFlight && Time.frameCount > _launchFrame;
+
+        internal bool CanClickBananaFor(CrewBase acting) =>
+            _stats.Id == WeaponId.Banana && CanReceiveClick(acting) && !_pendingClickDetonate &&
+            _boulder == null && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger);
+
+        internal void RequestClickDetonateFor(CrewBase acting)
+        {
+            if (CanReceiveClick(acting)) RequestClickDetonate();
         }
 
         /// <summary>
@@ -136,6 +154,9 @@ namespace CheckersBrawl.Battle
                 ? stats.Trigger
                 : StandardBombRules.Trigger;
             _stopOnContact = (_effectiveTrigger & global::CheckersBrawl.Data.WeaponTrigger.OnContact) != 0;
+            _cherryAge = 0f;
+            _cherryApproach = worldVelocity;
+            if (stats.Id == WeaponId.CherryBomb) _stopOnContact = false;
 
             if (body == null)
                 body = GetComponent<Rigidbody>();
@@ -149,10 +170,14 @@ namespace CheckersBrawl.Battle
                 body.constraints = RigidbodyConstraints.FreezeAll;
                 // 运动由纯 C# 确定性步进器推进（与 TrajectoryPreview 逐帧同源），
                 // 刚体设为 kinematic、碰撞体继续服务爆炸/连锁的 OverlapSphere 查询。
-                body.isKinematic = true;
+                // 与棋子装配一致：接管前停掉动态惯性；运动学刚体禁止写入 PhysX 速度。
+                if (!body.isKinematic)
+                {
+                    body.velocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                    body.isKinematic = true;
+                }
                 body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.velocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
             }
 
             // 不与投掷者自身碰撞，避免 Overlap/辅助碰撞误触发。
@@ -160,12 +185,25 @@ namespace CheckersBrawl.Battle
                 Physics.IgnoreCollision(hitCollider, owner.BodyCollider, true);
 
             gameObject.name = "WeaponProjectile_" + stats.DisplayName + (placed ? "_placed" : "");
+            if (stats.Id == WeaponId.Boulder)
+            {
+                _boulder = new BoulderRoll(_ignoreCrewId);
+                _boulderStrike = StrikeByBoulder;
+                _boulderView = BoulderRollVisual.Attach(transform, _profile.HalfWidth);
+            }
+            InitializeBoardField();
         }
 
         void FixedUpdate()
         {
             if (!_initialized || _detonated)
                 return;
+
+            if (_boulder != null)
+            {
+                StepBoulder();
+                return;
+            }
 
             bool hitNow = false;
             BallisticHit hit = BallisticHit.None;
@@ -174,6 +212,7 @@ namespace CheckersBrawl.Battle
             {
                 float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
                 float gravityY = _profile.UsesGravity ? StandardThrowRules.LaunchGravityY * _profile.GravityScale : 0f;
+                gravityY = PrepareParasolGravity(gravityY, dt);
 
                 if (_battle != null)
                 {
@@ -196,7 +235,7 @@ namespace CheckersBrawl.Battle
 
                 if (hitNow && (hit.Kind == BallisticHitKind.Water || hit.Kind == BallisticHitKind.OutOfBounds))
                 {
-                    Vanish();
+                    VanishFromMiss(hit.Kind, hit.SurfacePoint);
                     return;
                 }
 
@@ -205,7 +244,10 @@ namespace CheckersBrawl.Battle
                     return;
             }
 
-            // 邻近引信步进（地雷等带 ProximityFuse 触发的武器，放置态与投掷态均生效）。
+            if (HandleBoardFieldStep(hitNow, hit)) return;
+            if (HandleCherryContact(hitNow, hit)) return;
+
+            // 通用邻近触发只处理未注册自有地面玩法的弹体。
             if (ProjectileTriggerRules.HasProximityFuse(_effectiveTrigger))
             {
                 bool crewNear = HasMovingCrewWithinProximity();
@@ -239,6 +281,64 @@ namespace CheckersBrawl.Battle
             }
         }
 
+        void StepBoulder()
+        {
+            float dt = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : LevelGeometry.FrameSeconds;
+            if (!_inFlight)
+            {
+                if (_boulderView == null || !_boulderView.StepRetreat(dt)) Vanish();
+                return;
+            }
+
+            Vector3 before = _position;
+            BoulderRoll.Outcome result = _boulder.Step(_battle?.PhysicsWorld, ref _position, ref _velocity,
+                _halfExtents, StandardThrowRules.LaunchGravityY * _profile.GravityScale, dt, _boulderStrike);
+            if (body != null) body.MovePosition(_position);
+            transform.position = _position;
+            _boulderView?.Advance(_position - before);
+            if (result == BoulderRoll.Outcome.Lost)
+            {
+                Vanish();
+                return;
+            }
+            if (result == BoulderRoll.Outcome.Settled)
+            {
+                _inFlight = false;
+                if (hitCollider != null) hitCollider.enabled = false;
+            }
+        }
+
+        void StrikeByBoulder(int targetId, Vector3 push, float damage)
+        {
+            if (_battle == null) return;
+            var crews = _battle.AllCrews;
+            for (int i = 0; i < crews.Count; i++)
+            {
+                CrewBase target = crews[i];
+                if (target == null || !target.Alive || target.CrewId != targetId) continue;
+                // Give a forward shove, not continuing acceleration if already travelling with the stone.
+                Vector3 direction = new Vector3(push.x, 0f, push.z).normalized;
+                float alreadyMoving = Mathf.Max(0f, Vector3.Dot(target.CurrentVelocity, direction));
+                float neededSpeed = Mathf.Max(0f, Vector3.Dot(push, direction) - alreadyMoving);
+                target.ApplyImpulseDelta(direction * neededSpeed + Vector3.up * push.y);
+                target.SubtractHealth(damage);
+                break;
+            }
+        }
+
+        bool HandleCherryContact(bool hitNow, in BallisticHit hit)
+        {
+            if (_stats.Id != WeaponId.CherryBomb) return false;
+            _cherryAge += Time.fixedDeltaTime;
+            _inFlight = true;
+            if (hitNow && hit.Kind == BallisticHitKind.Floor && hit.Normal.y > .47f &&
+                _battle != null && _battle.StartCherrySplit(_owner, hit.SurfacePoint, _cherryApproach))
+                Vanish();
+            else if (_cherryAge >= CherrySplitRules.MotherMaximumFlight)
+                Vanish();
+            return true;
+        }
+
         void Update()
         {
             if (!_initialized || _detonated)
@@ -247,14 +347,6 @@ namespace CheckersBrawl.Battle
             if (DieVisual != null)
                 DieVisual.Rotate(new Vector3(2, 3, 1), 510f * Time.deltaTime, Space.Self);
 
-            // 玩家点击引爆（如 banana）：排除发射同帧鼠标事件，避免出手瞬间自爆。
-            if (!_placed && _inFlight
-                && Time.frameCount > _launchFrame
-                && ProjectileTriggerRules.HasClickTrigger(_effectiveTrigger)
-                && Input.GetMouseButtonDown(0))
-            {
-                _pendingClickDetonate = true;
-            }
 
             HandleWaterAndBounds();
         }
@@ -315,7 +407,7 @@ namespace CheckersBrawl.Battle
             // 落水即熄火消失（不引爆）：水面阈值方向无关（3D 空间模型对齐 §4）。
             if (LevelGeometry.IsBelowWater(transform.position.y, _battle.WaterWorldY))
             {
-                Vanish();
+                VanishFromMiss(BallisticHitKind.Water, transform.position);
                 return;
             }
 
@@ -331,13 +423,16 @@ namespace CheckersBrawl.Battle
                             || p.y < LevelGeometry.WaterSurfaceY - OutOfMapMargin;
 
             if (outOfMap)
-                Vanish();
+                VanishFromMiss(BallisticHitKind.OutOfBounds, p);
         }
 
         /// <summary>离开场上（落水/出界）：标记已消费并销毁，避免同帧再走引爆逻辑。</summary>
-        void Vanish()
+        void Vanish(ThrowEndKind reason = ThrowEndKind.Other)
         {
             _detonated = true;
+            if (reason == ThrowEndKind.Water && (_battle == null || !_battle.HasExitWater))
+                reason = ThrowEndKind.Fall;
+            FinishFeedback(reason);
             Destroy(gameObject);
         }
 
@@ -378,6 +473,8 @@ namespace CheckersBrawl.Battle
                 if (Roll?.GrantsBonus == true) _battle.QueueDiceBonus(transform.position);
             }
 
+            FinishFeedback(_battle != null && Roll?.IsDud != true && Roll?.Kind != DieKind.Percentile
+                ? ThrowEndKind.Burst : ThrowEndKind.Other);
             EventBus.Publish(BattleEvents.ProjectileDetonated, new ProjectileDetonatedPayload(
                 _stats.Id, transform.position));
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using CheckersBrawl.Battle;
 using CheckersBrawl.Battle.Levels;
@@ -15,6 +17,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using CheckersBrawl.Data.Levels;
+using static CheckersBrawl.Tests.DemoCapture;
 
 namespace CheckersBrawl.Tests
 {
@@ -80,6 +83,12 @@ namespace CheckersBrawl.Tests
 
             // ---- 存档隔离：换临时存档根（先取原值供 TearDown 还原）----
             _originalSaveRoot = SaveManager.Instance.SaveRootPath;
+#if UNITY_EDITOR
+            if (Application.isBatchMode && Array.Exists(Environment.GetCommandLineArgs(),
+                    arg => string.Equals(arg, "-runTests", StringComparison.OrdinalIgnoreCase)))
+                StringAssert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(_originalSaveRoot),
+                    "启动期必须已在临时目录，不能等到选关后才切走默认存档");
+#endif
             RoguelikeRunApi.Reset();
             _tempSaveRoot = Path.Combine(Path.GetTempPath(), "pc3d-e2e-" + Guid.NewGuid().ToString("N"));
             SaveManager.Instance.SaveRootPath = _tempSaveRoot;
@@ -195,6 +204,63 @@ namespace CheckersBrawl.Tests
             var pointer = FormationPointer(id);
             Assert.IsTrue(ExecuteEvents.Execute(pointer.pointerPressRaycast.gameObject, pointer,
                 ExecuteEvents.pointerClickHandler));
+        }
+
+        [UnityTest]
+        public IEnumerator SevenFreeRows_FourNewMapsStartWithFourCrewsPerTeam()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            yield return Observe("01-menu");
+            var menu = UnityEngine.Object.FindObjectOfType<MainMenuController>();
+            var start = typeof(MainMenuController).GetField("battleButton",
+                BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(menu) as Component;
+            Assert.NotNull(start, "主菜单战斗入口");
+            Assert.IsTrue(ExecuteEvents.Execute(start.gameObject, new PointerEventData(EventSystem.current),
+                ExecuteEvents.pointerClickHandler));
+
+            var arenaIds = string.IsNullOrEmpty(EvidenceDir) ? new[] { 6, 8, 9, 11 }
+                : new[] { 6, 8, 9, 7, 5, 11 };
+            foreach (int id in arenaIds)
+            {
+                yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var rows = UnityEngine.Object.FindObjectsOfType<RectTransform>()
+                    .Where(x => x.name.StartsWith("FreeBattle", StringComparison.Ordinal))
+                    .OrderBy(x => x.GetSiblingIndex()).Select(x => x.name).ToArray();
+                CollectionAssert.AreEqual(new[] { "FreeBattle1", "FreeBattle5", "FreeBattle6",
+                    "FreeBattle7", "FreeBattle8", "FreeBattle9", "FreeBattle11" }, rows);
+                if (id == 6) yield return Observe("02-hall");
+                ClickRewardRow("FreeBattle" + id);
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                var art = UnityEngine.Object.FindObjectOfType<RuntimeSceneArt>();
+                Assert.NotNull(battle);
+                Assert.NotNull(art);
+                yield return WaitForTrue(() => battle.Plan != null &&
+                    art.LastLevelNumber > 0 && battle.AllCrews.Count >= 8, "地图未装好：" + id);
+                Assert.AreEqual(id, battle.LevelNumber);
+                Assert.AreEqual(id, art.LastLevelNumber);
+                Assert.AreEqual(8, battle.AllCrews.Count);
+                for (int faction = 0; faction <= 1; faction++)
+                    Assert.AreEqual(4, battle.AllCrews.Count(c => c != null && c.TeamIndex == faction));
+                Debug.Log($"[DEMO7] native menu/Battle/SceneKit {id} with 4+4 crews");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                {
+                    var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+                    yield return WaitForTrue(() => !battle.IsAnythingActive(), "开局未停稳：" + id);
+                    Assert.IsTrue(input.SelectUnit(battle.GetTeam(0).Characters.First(c => c.Alive)));
+                    yield return Observe("03-free-" + id);
+                    if (id == 8)
+                    {
+                        BattleApi.SelectThrowSelf();
+                        yield return Observe("03-aim-" + id);
+                        BattleApi.CancelOperation();
+                    }
+                }
+                if (id != 11) EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+            }
         }
 
         static void ClickRewardRow(string name)
@@ -317,6 +383,177 @@ namespace CheckersBrawl.Tests
         }
 
         [UnityTest]
+        public IEnumerator MainMenu_AcceptsQuitCancellationAndWarnsOnlyWhileRunIsLive()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var menu = UnityEngine.Object.FindObjectOfType<MainMenuController>();
+            GameObject Control(string field)
+            {
+                var value = typeof(MainMenuController).GetField(field,
+                    BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(menu);
+                return value as GameObject ?? ((Component)value).gameObject;
+            }
+            void Click(string name)
+            {
+                Assert.IsTrue(ExecuteEvents.Execute(Control(name),
+                    new PointerEventData(EventSystem.current) { eligibleForClick = true },
+                    ExecuteEvents.pointerClickHandler));
+            }
+            var dialog = Control("quitConfirmPanel");
+            try
+            {
+                RoguelikeRunApi.Reset();
+                foreach (bool active in new[]{false, true})
+                {
+                    var run = active ? RoguelikeRunApi.StartNewRun(735, PendingLevel.RunMaps()) : null;
+                    Click("quitButton");
+                    yield return WaitForTrue(() => dialog.activeInHierarchy, "退出确认未打开");
+                    yield return null;
+                    var label = dialog.GetComponentsInChildren<TMPro.TMP_Text>().Single(x => x.name == "Message");
+                    label.ForceMeshUpdate();
+                    Assert.AreEqual(active ? UiStrings.MainQuitRun : UiStrings.MainQuitConfirm, label.text);
+                    Assert.IsFalse(label.isTextOverflowing, "退出后果显示不全");
+                    if (active) yield return Observe("41-quit-warning");
+                    Click("quitConfirmCancelButton");
+                    yield return WaitForTrue(() => !dialog.activeInHierarchy, "取消后对话框未关闭");
+                    Assert.AreEqual(active, RoguelikeRunApi.HasPlayerRun);
+                    if (active) Assert.AreSame(run, RoguelikeRunApi.Run);
+                }
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
+
+        // FieldStrip 把卡片重挂到独立 Canvas，不保证在持有控件引用的组件下。
+        static TMPro.TMP_Text BoundHudText(string field)
+        {
+            var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+            var label = typeof(BattleHud).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(hud) as TMPro.TMP_Text;
+            Assert.IsNotNull(label, field + " 必须绑定实际 TMP 文本");
+            return label;
+        }
+
+        /// <summary>只验收据显示。直接提供三件同名物品，不注入领取、扣费或战果。</summary>
+        [UnityTest]
+        public IEnumerator AdventureSupply_ReadoutShowsBattleLifetimeAndKeepsRepeatedItemCount()
+        {
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
+            try
+            {
+                Assert.IsTrue(PendingLevel.TryEnterRunBattle(run.CurrentMapNumber));
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "补给收据测试首局未站稳");
+                Assert.IsTrue(BattleApi.IsPlayerRunBattle);
+                var hud = UnityEngine.Object.FindObjectOfType<BattleHud>();
+                var receiver = BattleApi.Team(0).UnitAt(0);
+                const WeaponId id = WeaponId.WoodenCrate;
+                var inventory = battle.GetTeam(0).Characters[0].Inventory;
+                int before = inventory.CountUses(id);
+                var reveal = typeof(BattleHud).GetMethod("RevealSupply", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(reveal);
+                reveal.Invoke(hud, new object[] { receiver, new[] { id, id, id } });
+                var order = GameObject.Find("ShowPosition")?.GetComponent<TMPro.TMP_Text>();
+                var item = GameObject.Find("RealItemName")?.GetComponent<TMPro.TMP_Text>();
+                Assert.IsNotNull(order);
+                Assert.IsNotNull(item);
+                foreach (string expected in new[] { "仅本场 1/3", "仅本场 2/3 ×2", "仅本场 3/3 ×3" })
+                {
+                    yield return WaitForTrue(() => order != null && order.gameObject.activeInHierarchy &&
+                        order.text == expected && order.GetComponentInParent<CanvasGroup>().alpha > .85f,
+                        "没看见完整的补给收据：" + expected);
+                    Assert.AreEqual(UiTextRules.WeaponName(id), item.text);
+                    foreach (var label in new[] { item, order })
+                    {
+                        label.ForceMeshUpdate();
+                        Assert.Greater(label.textInfo.characterCount, 0);
+                        Assert.LessOrEqual(label.preferredWidth, label.rectTransform.rect.width + .5f, label.text);
+                        Assert.LessOrEqual(label.preferredHeight, label.rectTransform.rect.height + .5f, label.text);
+                    }
+                    Assert.AreEqual(before, inventory.CountUses(id), "头顶动画不应负责发放物品");
+                }
+            }
+            finally { RoguelikeRunApi.Reset(); }
+        }
+
+        /// <summary>受控 UI 用例：先构造只够复活一人的队伍，不能作为自然胜场记录。</summary>
+        [UnityTest]
+        public IEnumerator ScarceRevives_DisplayFormationOrderKitAndPermanentLossWithStableIds()
+        {
+            EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
+            yield return SceneFlowTests.WaitForScene(SceneNames.MainMenu);
+            yield return SceneFlowTests.WaitForTransitionEnd();
+            var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
+            try
+            {
+                // 仅准备稀缺额度；进入本局后所有阵亡、救援和名单变化均交给正式结算。
+                int cost = run.ReviveQuota - 1;
+                while (cost > 0)
+                {
+                    int amount = Math.Min(run.PieceCount - 1, cost);
+                    run.ResolveVictory(run.Pieces.Take(amount).Select(p => p.Id).ToArray());
+                    run.ClearPendingLoot();
+                    cost -= amount;
+                }
+                Assert.AreEqual(1, run.ReviveQuota);
+                EventBus.Publish(SceneEvents.ChangeScene, SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                int first = run.Pieces[3].Id, kit = run.Pieces[1].Id, loss = run.Pieces[2].Id;
+                ClickPiece(first);
+                ClickPiece(run.Pieces[0].Id);
+                Assert.AreEqual(first, run.Pieces[0].Id);
+                Assert.IsTrue(run.TryAttachItem(kit, AttachmentId.FirstAidKit));
+                var scene = UnityEngine.Object.FindObjectOfType<LevelSelectController>();
+                scene.Refresh();
+                yield return null;
+                var hint = typeof(LevelSelectController).GetField("fixedArenaHintText",
+                    BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(scene) as TMPro.TMP_Text;
+                Assert.IsNotNull(hint);
+                StringAssert.Contains("从左到右", hint.text);
+                StringAssert.Contains("永久减员", hint.text);
+                hint.ForceMeshUpdate();
+                Assert.IsTrue(hint.gameObject.activeInHierarchy);
+                yield return Observe("44-low-quota");
+                hint.ForceMeshUpdate();
+                Assert.IsFalse(hint.isTextOverflowing, $"救援优先次序被裁切：{hint.text} / {hint.rectTransform.rect.size} / {hint.preferredWidth}×{hint.preferredHeight} 字号{hint.fontSize}");
+                ClickRewardRow("EnterRunBattle");
+                yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
+                yield return SceneFlowTests.WaitForTransitionEnd();
+                var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "入局未稳定");
+                Assert.IsTrue(battle.IsPlayerRunBattle);
+                // 故意反序倒下：场上最先倒下的排第三位，不能抢到唯一的额度。
+                for (int slot = 2; slot >= 0; slot--)
+                {
+                    var unit = battle.GetTeam(0).Characters[slot];
+                    unit.SubtractHealth(unit.Health);
+                }
+                yield return KillTeamOne(battle);
+                yield return WaitForTrue(() => _finishedPayload != null, "受控场未结算");
+                var result = RoguelikeRunApi.LastBattle;
+                CollectionAssert.AreEqual(new[] { first, kit }, result.RevivedPieceIds);
+                CollectionAssert.AreEqual(new[] { kit }, result.FirstAidKitUsedPieceIds);
+                CollectionAssert.AreEqual(new[] { loss }, result.PermanentDeathPieceIds);
+                Assert.AreEqual(0, result.ReviveQuotaAfter);
+                var lines = BoundHudText("settlementLinesText");
+                yield return WaitForTrue(() => lines.gameObject.activeInHierarchy, "人员收支未展示");
+                lines.ForceMeshUpdate();
+                StringAssert.Contains($"复活 {first} 号", lines.text);
+                StringAssert.Contains($"急救 {kit} 号", lines.text);
+                StringAssert.Contains($"永久减员 {loss} 号", lines.text);
+                yield return Observe("45-loss-order");
+                lines.ForceMeshUpdate();
+                Assert.IsFalse(lines.isTextOverflowing, $"三类人员变化未完整显示：{lines.text} / {lines.rectTransform.rect.size} / {lines.preferredWidth}×{lines.preferredHeight}");
+            }
+            finally { RoguelikeRunApi.Reset(); PendingLevel.ClearPending(); }
+        }
+
+        [UnityTest]
         public IEnumerator RunBattle_ReturnToSelectionAndCarryFirstAidIntoSecondBattle()
         {
             EventBus.Subscribe(BattleEvents.MatchFinished, OnMatchFinished);
@@ -326,20 +563,15 @@ namespace CheckersBrawl.Tests
             yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
             yield return SceneFlowTests.WaitForTransitionEnd();
 
-            var run = RoguelikeRunApi.StartNewRun(7);
+            var run = RoguelikeRunApi.StartNewRun(7, PendingLevel.RunMaps());
             try
             {
+                yield return Observe("04-ready");
                 int thirdId = run.Pieces[2].Id;
                 ClickPiece(thirdId);
                 ClickPiece(run.Pieces[3].Id);
                 Assert.AreEqual(thirdId, run.Pieces[3].Id);
-                int level = 0;
-                foreach (var candidate in LevelAssetLibrary.Levels)
-                    if (PendingLevel.FitsSquad(candidate, run.PieceCount))
-                    {
-                        level = candidate.levelNumber;
-                        break;
-                    }
+                int level = run.CurrentMapNumber;
                 Assert.Greater(level, 0);
                 Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
@@ -347,13 +579,39 @@ namespace CheckersBrawl.Tests
                 var battle = UnityEngine.Object.FindObjectOfType<BattleController>();
                 Assert.IsTrue(battle.IsPlayerRunBattle);
                 Assert.AreEqual(run.PieceCount, battle.GetTeam(0).Characters.Count);
+                yield return WaitForTrue(() => !battle.IsAnythingActive(), "首战未停稳");
+                Assert.IsTrue(battle.AllCrews.All(c => c != null && c.Alive && !c.Drowned),
+                    "首战开场未输入，队员意外死亡");
+                var selector = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+                Assert.IsTrue(selector.SelectUnit(battle.GetTeam(0).Characters[3]));
+                yield return null;
+                Assert.AreEqual(thirdId, BattleApi.RunPieceId(BattleApi.Selection.Unit));
+                var nameplate = BoundHudText("unitNameText");
+                Assert.IsTrue(nameplate.gameObject.activeInHierarchy);
+                Assert.AreEqual(UiTextRules.CrewUnitLabel(0, thirdId), nameplate.text, "编队换位后不能按席号重命名");
+                nameplate.ForceMeshUpdate();
+                yield return Observe("42-formation-identity");
+                nameplate.ForceMeshUpdate();
+                Assert.IsFalse(nameplate.isTextOverflowing, $"稳定棋号未完整显示：{nameplate.text} / {nameplate.rectTransform.rect.size} / {nameplate.preferredWidth}×{nameplate.preferredHeight}");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                {
+                    var input = UnityEngine.Object.FindObjectOfType<BattleInteractionController>();
+                    Debug.Log("[DEMO] opening=" + level + " alive=" +
+                        string.Join(",", battle.AllCrews.Select(c => c.CrewId + ":" + c.Alive)));
+                    Assert.IsTrue(input.SelectUnit(battle.GetTeam(0).Characters.First(c => c.Alive)));
+                    yield return Observe("05-first-battle");
+                }
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第一场未结算");
+                if (!string.IsNullOrEmpty(EvidenceDir))
+                    yield return new WaitForSeconds(1.2f);
+                yield return Observe("06-aftermath");
                 Assert.IsTrue(run.HasPendingLoot);
                 EventBus.Publish(SceneEvents.GoBack);
                 yield return SceneFlowTests.WaitForScene(SceneNames.LevelSelect);
                 yield return SceneFlowTests.WaitForTransitionEnd();
 
+                yield return Observe("07-reward");
                 int protectedId = run.Pieces[0].Id;
                 ClickPiece(protectedId);
                 Assert.IsTrue(run.HasPendingLoot);
@@ -362,10 +620,13 @@ namespace CheckersBrawl.Tests
                 ClickPiece(protectedId);
                 Assert.IsFalse(run.HasPendingLoot);
                 CollectionAssert.Contains(run.GetAttachmentsAtSlot(0), AttachmentId.FirstAidKit);
-                RouteDoor next = null;
-                foreach (var door in run.RouteDoors)
-                    if (!door.IsWorkshop) next = door;
-                Assert.IsTrue(RoguelikeRunApi.TryChooseDoor(next));
+                RouteDoor next = run.RouteDoors[0];
+                Assert.AreNotEqual(level, next.MapNumber);
+                Assert.AreNotEqual(next.MapNumber, run.RouteDoors[1].MapNumber);
+                yield return null;
+                yield return Observe("08-route");
+                ClickRewardRow("Route" + next.MapNumber);
+                Assert.AreEqual(next.MapNumber, run.CurrentMapNumber);
                 Assert.AreEqual(2, run.CurrentLevel);
                 UnityEngine.Object.FindObjectOfType<LevelSelectController>().Refresh();
                 yield return null;
@@ -382,11 +643,13 @@ namespace CheckersBrawl.Tests
                 Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.ArmorShell));
                 Assert.IsTrue(run.TryAttachItem(run.Pieces[0].Id, AttachmentId.SpringBoots));
                 _finishedPayload = null;
-                Assert.IsTrue(PendingLevel.TryEnterRunBattle(level));
+                Assert.IsFalse(PendingLevel.TryEnterRunBattle(level));
+                ClickRewardRow("EnterRunBattle");
                 yield return SceneFlowTests.WaitForScene(SceneNames.Battle);
                 yield return SceneFlowTests.WaitForTransitionEnd();
                 battle = UnityEngine.Object.FindObjectOfType<BattleController>();
                 Assert.IsTrue(battle.IsPlayerRunBattle);
+                Assert.AreEqual(next.MapNumber, battle.LevelNumber);
                 var protectedCrew = battle.GetTeam(0).Characters[1];
                 var equipped = battle.GetTeam(0).Characters[0];
                 Assert.AreEqual(protectedCrew.MaxHealth + 40, equipped.MaxHealth);
@@ -404,6 +667,13 @@ namespace CheckersBrawl.Tests
                 yield return KillTeamOne(battle);
                 yield return WaitForTrue(() => _finishedPayload != null, "第二场未结算");
                 CollectionAssert.AreEqual(new[] { protectedId }, RoguelikeRunApi.LastBattle.FirstAidKitUsedPieceIds);
+                var result = BoundHudText("settlementLinesText");
+                yield return WaitForTrue(() => result.gameObject.activeInHierarchy, "战后人员变化未展示");
+                result.ForceMeshUpdate();
+                StringAssert.Contains($"急救 {protectedId} 号", result.text);
+                StringAssert.DoesNotContain($"复活 {protectedId} 号", result.text, "同一名棋子不应被重复扣额");
+                Assert.IsFalse(result.isTextOverflowing, "战后人员变化被裁切");
+                yield return Observe("43-aftercare");
                 Assert.AreEqual(RoguelikeRules.InitialReviveQuota, run.ReviveQuota);
                 Assert.IsEmpty(run.GetAttachmentsAtSlot(1));
                 Assert.IsFalse(SaveManager.Instance.SlotExists(CampaignApi.ProgressSlot));

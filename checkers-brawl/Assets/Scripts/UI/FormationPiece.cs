@@ -12,7 +12,8 @@ namespace CheckersBrawl.UI
     /// <summary>将战斗单位的两个凸网格正交投影到画布，按面着色。编成页无需额外相机。</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class FormationPiece : MaskableGraphic, IPointerClickHandler, IBeginDragHandler,
-        IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
+        IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler,
+        ISelectHandler, IDeselectHandler, ISubmitHandler
     {
         protected override void Awake()
         {
@@ -32,10 +33,12 @@ namespace CheckersBrawl.UI
         static readonly Color32 Amber = new Color32(255, 209, 104, 255);
         int _slot, _count;
         IReadOnlyList<AttachmentId> _items;
-        bool _canSwap, _selected, _hover, _dragging;
+        bool _canSwap, _selected, _hover, _focused, _mouseFocus, _dragging;
         Vector2 _home, _press;
+        int _step = Step;
         Action<int> _choose;
         Action<int, int> _swap;
+        internal Action<FormationPiece, bool> Inspect;
 
         public static float Offset(int slot, int count) => (slot - (count - 1) * 0.5f) * Step;
 
@@ -47,9 +50,17 @@ namespace CheckersBrawl.UI
             _canSwap = canSwap;
             _choose = choose;
             _swap = swap;
-            _home = new Vector2(Offset(slot, count), -25f);
-            rectTransform.anchoredPosition = _home;
+            Arrange(Step, 50);
             raycastTarget = choose != null;
+            SetVerticesDirty();
+        }
+
+        internal void Arrange(int step, int height)
+        {
+            _step = step;
+            _home = new Vector2(Mathf.Round((_slot - (_count - 1) * .5f) * step), -height / 2f);
+            if (!_dragging) rectTransform.anchoredPosition = _home;
+            rectTransform.sizeDelta = new Vector2(Mathf.Min(36, step), height);
             SetVerticesDirty();
         }
 
@@ -59,8 +70,28 @@ namespace CheckersBrawl.UI
             SetVerticesDirty();
         }
 
-        public void OnPointerEnter(PointerEventData e) { _hover = true; SetVerticesDirty(); }
-        public void OnPointerExit(PointerEventData e) { _hover = false; SetVerticesDirty(); }
+        public void OnPointerEnter(PointerEventData e) { _hover = true; RefreshInspection(); }
+        public void OnPointerExit(PointerEventData e) { _hover = false; RefreshInspection(); }
+        public void OnSelect(BaseEventData e)
+        {
+            _focused = true;
+            _mouseFocus = e is PointerEventData;
+            RefreshInspection();
+        }
+        public void OnDeselect(BaseEventData e) { _focused = _mouseFocus = false; RefreshInspection(); }
+
+        bool Inspected => _hover || (_focused && !_mouseFocus);
+
+        public void OnSubmit(BaseEventData e)
+        {
+            if (_canSwap && !_dragging) _choose?.Invoke(_slot);
+        }
+
+        void RefreshInspection()
+        {
+            SetVerticesDirty();
+            Inspect?.Invoke(this, !_dragging && Inspected);
+        }
 
         public void OnPointerClick(PointerEventData e)
         {
@@ -79,7 +110,7 @@ namespace CheckersBrawl.UI
             e.eligibleForClick = false;
             _dragging = true;
             rectTransform.SetAsLastSibling();
-            SetVerticesDirty();
+            RefreshInspection();
         }
 
         public void OnDrag(PointerEventData e)
@@ -93,9 +124,10 @@ namespace CheckersBrawl.UI
             if (!_dragging) return;
             _dragging = false;
             rectTransform.anchoredPosition = _home;
-            SetVerticesDirty();
-            if (!Local(e, e.position, out var p) || Mathf.Abs(p.y - _home.y) > 25f) return;
-            int target = Mathf.RoundToInt((p.x - Offset(0, _count)) / Step);
+            RefreshInspection();
+            if (!Local(e, e.position, out var p) ||
+                Mathf.Abs(p.y - _home.y) > rectTransform.rect.height * .5f) return;
+            int target = Mathf.RoundToInt(p.x / _step + (_count - 1) * .5f);
             if (target >= 0 && target < _count && target != _slot)
                 _swap?.Invoke(_slot, target);
         }
@@ -104,33 +136,19 @@ namespace CheckersBrawl.UI
         {
             vh.Clear();
             Color32 ink = new Color32(24, 23, 33, 255);
-            Box(vh, -10, -21, 20, 3, ink);
-            Box(vh, -7, -22, 14, 5, ink);
-            if (_selected || _hover || _dragging)
-                Box(vh, -9, -22, 18, 2, _selected || _dragging ? Amber : Mint);
-            float lift = _selected || _dragging ? 4f : _hover ? 2f : 0f;
-            int start = vh.currentVertCount;
-            DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, UiSkin.TeamRed);
-            DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, new Color32(255, 204, 143, 255));
-            // 两个部件共用底色轮廓，先提交四向偏移的三角形，再覆盖原色，交界处保持干净。
-            int end = vh.currentVertCount;
-            var vertex = default(UIVertex);
-            foreach (var offset in OutlineOffsets)
-            {
-                int outline = vh.currentVertCount;
-                for (int i = start; i < end; i++)
-                {
-                    vh.PopulateUIVertex(ref vertex, i);
-                    vh.AddVert(vertex.position + offset, ink, Vector2.zero);
-                }
-                DrawTriangles(vh, outline, vh.currentVertCount);
-            }
-            DrawTriangles(vh, start, end);
+            bool compact = rectTransform.rect.height < 40;
+            int baseY = compact ? -12 : -21;
+            Box(vh, -10, baseY, 20, 3, ink);
+            Box(vh, -7, baseY - 1, 14, 5, ink);
+            if (_selected || Inspected || _dragging)
+                Box(vh, -9, baseY - 1, 18, 2, _selected || _dragging ? Amber : Mint);
+            float lift = _selected || _dragging ? 4f : Inspected ? 2f : 0f;
+            DrawPawn(vh, compact ? lift + 1 : lift, compact ? .58f : 1f, UiSkin.TeamRed, new Color32(255, 204, 143, 255), ink);
 
             if (_items == null) return;
             for (int i = 0; i < _items.Count; i++)
             {
-                float y = lift + 5 - i * 7;
+                float y = compact ? 4 - i * 7 : lift + 5 - i * 7;
                 Box(vh, 10, y - 1, 7, 7, ink);
                 switch (_items[i])
                 {
@@ -152,7 +170,29 @@ namespace CheckersBrawl.UI
             }
         }
 
-        static void Box(VertexHelper vh, float x, float y, float w, float h, Color32 tint)
+        /// <summary>编成页、战斗队列和当前棋子共用实物投影，缩小时仍在最终画布格对齐，不缩放贴图。</summary>
+        internal static void DrawPawn(VertexHelper vh, float lift, float scale, Color body, Color head, Color32 ink)
+        {
+            int start = vh.currentVertCount;
+            DrawPart(vh, Body, CrewMeshLibrary.BodyHeight * 0.5f, lift, scale, body);
+            DrawPart(vh, Head, CrewMeshLibrary.HeadSphereCenterY, lift, scale, head);
+            // 两个部件共用底色轮廓，先提交四向偏移的三角形，再覆盖原色，交界处保持干净。
+            int end = vh.currentVertCount;
+            var vertex = default(UIVertex);
+            foreach (var offset in OutlineOffsets)
+            {
+                int outline = vh.currentVertCount;
+                for (int i = start; i < end; i++)
+                {
+                    vh.PopulateUIVertex(ref vertex, i);
+                    vh.AddVert(vertex.position + offset, ink, Vector2.zero);
+                }
+                DrawTriangles(vh, outline, vh.currentVertCount);
+            }
+            DrawTriangles(vh, start, end);
+        }
+
+        internal static void Box(VertexHelper vh, float x, float y, float w, float h, Color32 tint)
         {
             int i = vh.currentVertCount;
             vh.AddVert(new Vector3(x, y), tint, Vector2.zero);
@@ -169,7 +209,7 @@ namespace CheckersBrawl.UI
                 vh.AddTriangle(i, i + 1, i + 2);
         }
 
-        static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, Color tint)
+        static void DrawPart(VertexHelper vh, MeshData mesh, float height, float lift, float scale, Color tint)
         {
             for (int i = 0; i < mesh.Triangles.Length; i += 3)
             {
@@ -183,7 +223,7 @@ namespace CheckersBrawl.UI
                 for (int j = 0; j < 3; j++)
                 {
                     Vector3 point = View * (mesh.Vertices[mesh.Triangles[i + j]] + Vector3.up * height);
-                    vh.AddVert(new Vector3(Mathf.Round(point.x * 22f), Mathf.Round(point.y * 22f) - 18f + lift),
+                    vh.AddVert(new Vector3(Mathf.Round(point.x * 22f * scale), Mathf.Round((point.y * 22f - 18f) * scale + lift)),
                         shade, Vector2.zero);
                 }
             }
