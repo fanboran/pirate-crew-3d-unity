@@ -87,6 +87,7 @@ namespace CheckersBrawl.Roguelike
         }
 
         public static bool BattleRequested => _requestedPieces != null;
+        internal static bool HasBoundPlayerBattle => HasPlayerRun && _activePieceIds != null && !_run.RunComplete;
 
         public static void CancelRequest()
         {

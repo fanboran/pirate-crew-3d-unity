@@ -72,6 +72,8 @@ namespace CheckersBrawl.UI
         public const string MainQuitRun = "退出将丢失本次闯关进度";
         public const string MainQuitCheckpoint = "可从上次出战准备继续";
         public const string RunSaveResume = "继续闯关";
+        public const string RunSaveSuspend = "存点退出";
+        public const string RunSaveSuspendConfirm = "不保存本战过程。\n继续时回到出战前整备。";
         public const string RunSaveNew = "重新开始";
         public const string RunSaveReturnToPrevious = "继续旧档";
         public const string RunSaveResumeHint = "从出战准备继续";

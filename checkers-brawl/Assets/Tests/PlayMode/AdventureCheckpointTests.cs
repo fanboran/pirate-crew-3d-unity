@@ -66,7 +66,9 @@ namespace CheckersBrawl.Tests
             Assert.IsTrue(RunApi.TrySelectDie(firstAttempt, 0, DieKind.D8, out var selection));
             Assert.IsTrue(RunApi.TryConfirmDie(firstAttempt, selection, out var firstRoll));
 
-            RunApi.Reset();
+            Assert.IsTrue(RoguelikeCheckpointStore.TrySuspendCurrentBattle());
+            Assert.IsFalse(RunApi.HasPlayerRun, "存点退出只清本场运行态");
+            Assert.IsNull(RunApi.LastBattle, "退出不触发胜负结算");
             Assert.IsTrue(RoguelikeCheckpointStore.CanContinue);
             Assert.IsTrue(RoguelikeCheckpointStore.TryContinue());
             var resumed = RunApi.Run;

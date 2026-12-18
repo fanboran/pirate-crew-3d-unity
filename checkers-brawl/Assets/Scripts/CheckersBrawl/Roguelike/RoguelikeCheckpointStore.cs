@@ -29,6 +29,26 @@ namespace CheckersBrawl.Roguelike
             return RoguelikeRunApi.TryRestoreCheckpoint(run);
         }
 
+        public static bool CanSuspendCurrentBattle()
+        {
+            if (!RoguelikeRunApi.HasBoundPlayerBattle) return false;
+            var save = SaveManager.Instance;
+            if (save == null || !save.SlotExists(Slot)) return false;
+            var saved = save.TryLoadSlotQuiet(Slot);
+            var current = RoguelikeRunApi.Run;
+            return saved != null && RoguelikeRunState.TryDecodeCheckpoint(saved.GetData(Key), out var departure)
+                && departure.CheckpointId == current.CheckpointId && departure.CurrentStageIndex == current.CurrentStageIndex
+                && departure.CurrentMapNumber == current.CurrentMapNumber;
+        }
+
+        public static bool TrySuspendCurrentBattle()
+        {
+            if (!CanSuspendCurrentBattle()) return false;
+            // Clear only the in-memory run. No defeat, reward or consumption event is raised.
+            RoguelikeRunApi.AbandonRun();
+            return true;
+        }
+
         internal static bool Record(RoguelikeRunState run)
         {
             var save = SaveManager.Instance;

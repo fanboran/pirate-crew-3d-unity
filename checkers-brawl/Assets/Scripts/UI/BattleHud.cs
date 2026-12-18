@@ -370,7 +370,7 @@ namespace CheckersBrawl.UI
             if (resumeButton != null)
                 resumeButton.onClick.AddListener(ClosePause);
             if (pauseRestartButton != null)
-                pauseRestartButton.onClick.AddListener(RestartBattle);
+                pauseRestartButton.onClick.AddListener(OnPauseRestartClicked);
             if (pauseBackButton != null)
                 pauseBackButton.onClick.AddListener(ShowBackConfirm);
             if (confirmOkButton != null)
@@ -496,6 +496,7 @@ namespace CheckersBrawl.UI
                 return;
 
             BattleApi.Pause();
+            RefreshPauseRestartAction();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
             OpenModal(pausePanelRoot, pauseCard);
@@ -516,10 +517,12 @@ namespace CheckersBrawl.UI
 
         /// <summary>关闭返回确认弹窗（Esc 矩阵 C1 经 BattleUiBridge 的动作口）。</summary>
         bool _pauseFromLeaveConfirm;
+        bool _suspendFromLeaveConfirm;
         float _scaleBeforeLeaveConfirm;
 
         public void CloseConfirmDialog()
         {
+            _suspendFromLeaveConfirm = false;
             BattleUiBridge.ConfirmDialogOpen = false;
             CloseModal(confirmDialogRoot);
             if (!_pauseFromLeaveConfirm) return;
@@ -574,7 +577,26 @@ namespace CheckersBrawl.UI
         /// 退出本局前先确认：Esc 矩阵 C5 与暂停面板返回钮共用（确认后 GoBack 回上一页——
         /// 调试入口回主菜单、正常流程回选关；结算面板的返回按钮不经过这里）。
         /// </summary>
-        void ShowBackConfirm()
+        void RefreshPauseRestartAction()
+        {
+            if (pauseRestartButton == null) return;
+            bool run = BattleApi.IsPlayerRunBattle;
+            pauseRestartButton.gameObject.SetActive(!run || RoguelikeRunApi.HasPlayerRun &&
+                RoguelikeCheckpointStore.CanSuspendCurrentBattle());
+            var label = RuntimeUiBuilder.GetButtonLabel(pauseRestartButton);
+            if (label != null) label.text = run ? UiStrings.RunSaveSuspend : UiStrings.BattleRestart;
+        }
+
+        void OnPauseRestartClicked()
+        {
+            if (!BattleApi.IsPlayerRunBattle) { RestartBattle(); return; }
+            if (RoguelikeCheckpointStore.CanSuspendCurrentBattle())
+                ShowLeaveConfirm(suspend: true);
+        }
+
+        void ShowBackConfirm() => ShowLeaveConfirm(suspend: false);
+
+        void ShowLeaveConfirm(bool suspend)
         {
             if (BattleUiBridge.ConfirmDialogOpen) return;
             bool run = BattleApi.IsPlayerRunBattle && !BattleApi.IsMatchDecided;
@@ -591,10 +613,13 @@ namespace CheckersBrawl.UI
                 _scaleBeforeLeaveConfirm = Time.timeScale;
                 BattleApi.Pause();
             }
+            _suspendFromLeaveConfirm = run && suspend;
             if (confirmMessage != null)
-                UiTextUtil.SetText(confirmMessage, run ? UiStrings.RunConcedeConfirm : UiStrings.BackConfirm);
+                UiTextUtil.SetText(confirmMessage, _suspendFromLeaveConfirm ? UiStrings.RunSaveSuspendConfirm
+                    : run ? UiStrings.RunConcedeConfirm : UiStrings.BackConfirm);
             var confirmLabel = confirmOkButton != null ? RuntimeUiBuilder.GetButtonLabel(confirmOkButton) : null;
-            if (confirmLabel != null) confirmLabel.text = run ? UiStrings.RunConcedeAction : UiStrings.Confirm;
+            if (confirmLabel != null) confirmLabel.text = _suspendFromLeaveConfirm ? UiStrings.RunSaveSuspend
+                : run ? UiStrings.RunConcedeAction : UiStrings.Confirm;
             BattleUiBridge.ConfirmDialogOpen = true;
             OpenModal(confirmDialogRoot, confirmCard);
         }
@@ -602,6 +627,22 @@ namespace CheckersBrawl.UI
         void ConfirmLeaveBattle()
         {
             if (!BattleUiBridge.ConfirmDialogOpen) return;
+            if (_suspendFromLeaveConfirm)
+            {
+                if (!RoguelikeCheckpointStore.TrySuspendCurrentBattle())
+                {
+                    CloseConfirmDialog();
+                    RefreshPauseRestartAction();
+                    return;
+                }
+                _pauseFromLeaveConfirm = false;
+                CloseConfirmDialog();
+                CloseModal(pausePanelRoot);
+                BattleApi.ForceResume();
+                AudioService.PlayUi(SfxId.UiClick);
+                EventBus.Publish(SceneEvents.GoBack);
+                return;
+            }
             if (BattleApi.IsPlayerRunBattle)
             {
                 if (!BattleApi.TryConcedePlayerRun())
@@ -639,7 +680,7 @@ namespace CheckersBrawl.UI
             _campaignBattle = CampaignApi.HasPendingMap;
             if (BattleApi.IsPlayerRunBattle)
             {
-                if (pauseRestartButton != null) pauseRestartButton.gameObject.SetActive(false);
+                RefreshPauseRestartAction();
                 if (settlementRestartButton != null) settlementRestartButton.gameObject.SetActive(false);
                 var pauseExitLabel = pauseBackButton != null ? RuntimeUiBuilder.GetButtonLabel(pauseBackButton) : null;
                 if (pauseExitLabel != null) pauseExitLabel.text = UiStrings.RunConcedeAction;
