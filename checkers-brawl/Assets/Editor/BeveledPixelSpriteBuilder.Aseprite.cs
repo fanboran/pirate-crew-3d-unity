@@ -65,6 +65,7 @@ namespace CheckersBrawl.EditorTools
         /// </summary>
         static readonly (string prefix, string label)[] AseFamilyOrder =
         {
+            ("gk_", "游戏拼装·原味"), ("tk_", "游戏拼装·战术"),
             ("window", "窗体"), ("buttonset", "按钮组"), ("button", "按钮"),
             ("toolbutton", "工具钮"), ("drop_down", "下拉按钮"), ("drop_pixels", "拖放指示"),
             ("check", "复选框"), ("radio", "单选钮"),
@@ -172,9 +173,8 @@ namespace CheckersBrawl.EditorTools
             }
         }
 
-        /// <summary>直切全表：theme &lt;parts&gt; **全量 345 件**逐件从 sheet.png 切 PNG 落 Parts/
-        /// （创始人裁决「全部移动过来，即便本端没必要有的」），九宫格切片 = 声明值。
-        /// 加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
+        /// <summary>直切全表：将 theme.xml &lt;parts&gt; 全表逐件从 sheet.png 切 PNG 落 Parts/，
+        /// 九宫格切片 = 声明值。加件 = 改 theme.xml 后重烘焙，无需在本文件登记。</summary>
         public static void BakeAsepriteParts()
         {
             Dictionary<string, AsePart> table = ParseAseParts();

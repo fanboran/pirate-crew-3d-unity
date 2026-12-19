@@ -49,7 +49,7 @@ namespace CheckersBrawl.EditorTools
             }
 
             // Aseprite dark 控件件（1:1 直切）：BakeAsepriteParts 的直切成品，
-            // 平行数组 aseParts/asePartNames/asePartFamilies 收**全表 345 件**——
+            // 平行数组 aseParts/asePartNames/asePartFamilies 收 theme.xml <parts> 全表——
             // 运行时 PixelSkin.Ase(id) 查它；陈列廊按 families 分组、数组序即面板序
             // （家族序 = AseFamilyOrder，同族内按 id 字典序）。
             var aseTable = ParseAseParts();

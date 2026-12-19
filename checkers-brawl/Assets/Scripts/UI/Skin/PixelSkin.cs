@@ -123,7 +123,7 @@ namespace CheckersBrawl.UI.Skin
             }
             if (s_aseIndex == null)
             {
-                // 名 → 下标惰性建一次：345 件全表线性扫落在装配热路径（首帧几十次 Ase 调用）
+                // 名 → 下标惰性建一次：全表线性扫落在装配热路径（首帧几十次 Ase 调用）
                 // 是 O(n²)。【失效口径】s_asset 本就是进程级单例（Asset 惰性加载后不重载，
                 // 运行期无换肤/重建资产的路径），静态缓存与其同生命周期；域重载（进出播放/
                 // 脚本重编译）静态字段整体归零，缓存随之自动重建，无需另设失效开关。
@@ -136,8 +136,25 @@ namespace CheckersBrawl.UI.Skin
             if (s_aseIndex.TryGetValue(partId, out int idx) && a.AseParts[idx] != null)
                 return a.AseParts[idx];
             global::CheckersBrawl.Core.Log.Error("[PixelSkin] 图集缺 Aseprite 直切件 \"" + partId
-                + "\"——全量迁移由烘焙器枚举 theme.xml <parts>（345 件），重烘焙 CheckersBrawl/UI/重烘焙 Beveled Pixel 九宫格。");
+                + "\"——全量迁移由烘焙器枚举 theme.xml <parts> 全表，重烘焙 CheckersBrawl/UI/重烘焙 Beveled Pixel 九宫格。");
             return null;
+        }
+
+        // ---------- 游戏专用双风格拼装件（gk_* 原味 / tk_* 战术） ----------
+
+        /// <summary>游戏 UI 拼装套默认风格（缺省 Classic 原味，可按场景/主题切 Tactical 战术切角）。</summary>
+        public static GameUiStyle DefaultGameStyle { get; set; } = GameUiStyle.Classic;
+
+        /// <summary>按语义件枚举与指定风格取游戏 UI 直切件（同走 <see cref="Ase"/> 统一出口）。</summary>
+        public static Sprite Game(GameUiPart part, GameUiStyle style)
+        {
+            return Ase(GameUiCatalog.PartId(part, style));
+        }
+
+        /// <summary>使用 <see cref="DefaultGameStyle"/> 取游戏 UI 直切件。</summary>
+        public static Sprite Game(GameUiPart part)
+        {
+            return Game(part, DefaultGameStyle);
         }
 
         /// <summary>【存件·零调用方】tone 族窗体皮——现役窗体一律

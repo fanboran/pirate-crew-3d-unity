@@ -236,14 +236,20 @@ namespace CheckersBrawl.UI.DebugUi
             return window;
         }
 
-        /// <summary>部件陈列廊窗（theme 345 件全量，数据驱动）：竖向滚动 + theme 滚动条。
+        /// <summary>部件陈列廊窗（theme.xml 全表，数据驱动）：竖向滚动 + theme 滚动条。
         /// 窗宽 784 是像素定值（按 960×540 比例基准画布定：全幅 940 会越出画布右缘且整片
         /// 盖住启动器），不随画布缩放；默认落位走 <see cref="DefaultTopLeft"/> 等比换算。
         /// 列数由滚动区宽自适应（PartsGalleryPage.Build）。</summary>
         static RectTransform BuildPartsGalleryWindow(Vector2 topLeft)
         {
+            int totalParts = PixelSkin.Asset != null && PixelSkin.Asset.AseParts != null
+                ? PixelSkin.Asset.AseParts.Count
+                : 0;
+            string galleryTitle = totalParts > 0
+                ? "部件陈列廊（theme.xml 全 " + totalParts + " 件）"
+                : "部件陈列廊（theme.xml 全表）";
             RectTransform window = DebugWindowKit.CreateWindow(_root, "PartsGalleryWindow",
-                "部件陈列廊（theme.xml 全 345 件）", topLeft, new Vector2(784f, 540f - 60f));
+                galleryTitle, topLeft, new Vector2(784f, 540f - 60f));
             Vector2 windowSize = window.sizeDelta;
 
             // 滚动视图 = theme view 整装：window_face 底 + sunken 边框，12 宽条**按需**出在
@@ -257,15 +263,14 @@ namespace CheckersBrawl.UI.DebugUi
             UiKit.SetAnchored(content, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
 
             // 陈列廊列数自适应：可用宽 = 视口宽（框 3+3 与条 12 都在框内）。
-            // **分帧构建**（345 格不分帧会整秒吞帧，实机走查「点下去一会才有反应」的
-            // 元凶之一）——content 高度随建随长。
+            // **分帧构建**（全表几百格不分帧会整秒吞帧）——content 高度随建随长。
             float galleryWidth = windowSize.x - DebugWindowKit.Pad * 2f
                 - AseWidgetKit.ViewBorderLeft - AseWidgetKit.ViewBorderRight
                 - AseLayout.ScrollbarSize;
 
             scroll.AttachToView(content);
 
-            // 分帧铺 345 格：每步回告累计高，sizeHint 与滚动几何随建随长（源在
+            // 分帧铺全表：每步回告累计高，sizeHint 与滚动几何随建随长（源在
             // Viewport 尺寸变化时 updateView，此处按步喂）
             DebugBuildQueue.Ensure(window.parent).RunSteps(
                 PartsGalleryPage.BuildSteps(content, 0f, galleryWidth, total =>

@@ -57,6 +57,182 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 12ec5b95dc93b4f449f5da16b35cbb22, type: 3}
   - {fileID: 21300000, guid: be0e6a7cb46619b42883d8912d4a9e10, type: 3}
   aseParts:
+  - {fileID: 21300000, guid: 1405ea3e9f3907cc1f551c0d5804bd79, type: 3}
+  - {fileID: 21300000, guid: 84b0b089b0273cc590a6448675abe358, type: 3}
+  - {fileID: 21300000, guid: 3a5f1cea1de7c18ca9b9ae5a4866b612, type: 3}
+  - {fileID: 21300000, guid: 3c24d165ccb2e5f9b9dafe3ab1a859b9, type: 3}
+  - {fileID: 21300000, guid: 4d9f92f6eb8afcafbc74950e537f397a, type: 3}
+  - {fileID: 21300000, guid: 944869f18c0a8c2ce41a5ca943cf07a7, type: 3}
+  - {fileID: 21300000, guid: 2d6efb4adf72827bbc8eb299ea2b67d2, type: 3}
+  - {fileID: 21300000, guid: 97183e4fb295261d47f2264692be1e77, type: 3}
+  - {fileID: 21300000, guid: 4e8c46d5b73dab69f2e70f17e77a7963, type: 3}
+  - {fileID: 21300000, guid: 8271aa4674d65a1bcff28a791a1d902d, type: 3}
+  - {fileID: 21300000, guid: a9c1d5df7c059441cd91afde79c13727, type: 3}
+  - {fileID: 21300000, guid: 667efffdc0654f8731d9c8d4ae0d1c16, type: 3}
+  - {fileID: 21300000, guid: 3404f458809b875d546520a2674528d6, type: 3}
+  - {fileID: 21300000, guid: ce3fae42dba3c8e828f2bd935ba11ac5, type: 3}
+  - {fileID: 21300000, guid: 9dd30b89d315d1d2f5504ec8e4d02367, type: 3}
+  - {fileID: 21300000, guid: eb83638882fcb0e1102b286e351ef9f7, type: 3}
+  - {fileID: 21300000, guid: ae98a018c06fe313afba6f3eec8090cf, type: 3}
+  - {fileID: 21300000, guid: 2167a538d0bb2ace5d4645e60361be0b, type: 3}
+  - {fileID: 21300000, guid: 038005bbc8fcf4da63ebc7a9275e022e, type: 3}
+  - {fileID: 21300000, guid: 3880de43ae138c740ea98a4f5fac3201, type: 3}
+  - {fileID: 21300000, guid: 8d6990162bb4073615218c06b8726ad4, type: 3}
+  - {fileID: 21300000, guid: 60ebd02dd74d6cc8103221ef672ca8a0, type: 3}
+  - {fileID: 21300000, guid: 81276b655240d80681eca64e95929c37, type: 3}
+  - {fileID: 21300000, guid: fe8115970a86b4c16e451328c26b1993, type: 3}
+  - {fileID: 21300000, guid: e1b9b1500370f28c9410e1ca91d7d58d, type: 3}
+  - {fileID: 21300000, guid: c6bb58f069de8014226a7254a0226e34, type: 3}
+  - {fileID: 21300000, guid: 71cc1b8fa19586809a7591d615112458, type: 3}
+  - {fileID: 21300000, guid: 73724ae792add7067dd42208a8e282f9, type: 3}
+  - {fileID: 21300000, guid: e206a223fec7a8b7fae4ad7cb743aaeb, type: 3}
+  - {fileID: 21300000, guid: 12f72c75110d1f48da30e854f79440c0, type: 3}
+  - {fileID: 21300000, guid: 34f16d797fd6759680656cc3f3caeecb, type: 3}
+  - {fileID: 21300000, guid: 7048b2b365dc4b99ae4598feedc59f2d, type: 3}
+  - {fileID: 21300000, guid: d180372ab1fff1eb9045711dbe4d6220, type: 3}
+  - {fileID: 21300000, guid: c8140d060f20601e6b1595f25551497d, type: 3}
+  - {fileID: 21300000, guid: b0dcbede459190c0791f2c59bd80a42f, type: 3}
+  - {fileID: 21300000, guid: 34e016544c46afd6c3dba3bb8ac55d3d, type: 3}
+  - {fileID: 21300000, guid: cb944a1142686c6aa01c56ac5adededc, type: 3}
+  - {fileID: 21300000, guid: 4ce41940a24f993839ca13f81668c447, type: 3}
+  - {fileID: 21300000, guid: befdab38a1f5f10e2bb86b03658aa8be, type: 3}
+  - {fileID: 21300000, guid: feabd8a9f80fa8fa6fe8ced661748a02, type: 3}
+  - {fileID: 21300000, guid: 6484db4b50c0b34f04a265306c510600, type: 3}
+  - {fileID: 21300000, guid: c09da6646d502b3a9228021268fb85fa, type: 3}
+  - {fileID: 21300000, guid: 11ed9e39f932b4af277defd6c4646d53, type: 3}
+  - {fileID: 21300000, guid: 39645fb706cd4e6355a88c4084b863b4, type: 3}
+  - {fileID: 21300000, guid: b00ed3aa6a392b880bae3424a2a1b9fb, type: 3}
+  - {fileID: 21300000, guid: 7d5066c9e9382b0a1156992df084107a, type: 3}
+  - {fileID: 21300000, guid: 9a1e4e28ce9050a94d6804bef6cf8ea3, type: 3}
+  - {fileID: 21300000, guid: 6f9d141241a3084b2e7568fe7e72e112, type: 3}
+  - {fileID: 21300000, guid: 8f668f10502857fb4ed9d533fa5ba3e0, type: 3}
+  - {fileID: 21300000, guid: 699fc5032c97afc772c386abca2ee5f9, type: 3}
+  - {fileID: 21300000, guid: bc184f25952163f3e6b2d179c100311f, type: 3}
+  - {fileID: 21300000, guid: 67bd92918536cfe59a853bea2456d8d7, type: 3}
+  - {fileID: 21300000, guid: 48b26c8acaed93011d7227b41743ccff, type: 3}
+  - {fileID: 21300000, guid: 27537e2e8d3afb4474da4668b214ca7e, type: 3}
+  - {fileID: 21300000, guid: 1761062aa495b6301626efbcf87745c4, type: 3}
+  - {fileID: 21300000, guid: 7c6a4259902993a4f6e95d980e04ab1e, type: 3}
+  - {fileID: 21300000, guid: f6caa45fdd5ae0879be3aa92ff9aeb74, type: 3}
+  - {fileID: 21300000, guid: f667bde4dcb58f7f36d1ed8b2f4e6335, type: 3}
+  - {fileID: 21300000, guid: 665fe6455a5084f6c8f4d40026ebc57a, type: 3}
+  - {fileID: 21300000, guid: d309ccf27fdfe8249301cb82c501e17e, type: 3}
+  - {fileID: 21300000, guid: d13b6952295b433577e21edc042f7916, type: 3}
+  - {fileID: 21300000, guid: 2ac4a5a2712f77c562be1065cd3a03f7, type: 3}
+  - {fileID: 21300000, guid: 6841133578d0a2077aaeba2d2f691f67, type: 3}
+  - {fileID: 21300000, guid: fbdf79c23c7513d8683767b82dfdae58, type: 3}
+  - {fileID: 21300000, guid: 3883a5c6369f9f22d3dc0afbc4a9ac58, type: 3}
+  - {fileID: 21300000, guid: 963607e4339b690a6547fa03d0a98361, type: 3}
+  - {fileID: 21300000, guid: 209aa2942449b6010b4473f76431b865, type: 3}
+  - {fileID: 21300000, guid: 1ba86fab8da4de40d5fcdef6cab7224e, type: 3}
+  - {fileID: 21300000, guid: a1bdc89ee295cf05697b4d008df0ef1e, type: 3}
+  - {fileID: 21300000, guid: f41ec92ddc023a753d700bd53f837886, type: 3}
+  - {fileID: 21300000, guid: cbc6c7fe2dfe825c3d203649a8e8260e, type: 3}
+  - {fileID: 21300000, guid: 666ef284de3aa61e852a3308f4373685, type: 3}
+  - {fileID: 21300000, guid: e30be20a1f37cf42df1024e1f43fccab, type: 3}
+  - {fileID: 21300000, guid: 68aabb8af37630b16219fb0abbe78036, type: 3}
+  - {fileID: 21300000, guid: 8f987aaa1f6526c19e6d53a2656d1bbe, type: 3}
+  - {fileID: 21300000, guid: 67552fdbabcd27b4aecf5ff4edc399d2, type: 3}
+  - {fileID: 21300000, guid: 6c01a659b1fa905492288cdade5f8729, type: 3}
+  - {fileID: 21300000, guid: 71b5ba0cddd7f7796b4da414aaca44be, type: 3}
+  - {fileID: 21300000, guid: 949a786ad1205e67dba44677bedeed76, type: 3}
+  - {fileID: 21300000, guid: 5e4145e671a7ae57ebbdcc035fd047ba, type: 3}
+  - {fileID: 21300000, guid: 5e816ad3e58f4d027ea30c79aab32b04, type: 3}
+  - {fileID: 21300000, guid: 76eb5b8d24288dc27c5ebe6d0f31c1d5, type: 3}
+  - {fileID: 21300000, guid: fce60fe849320d2c116ded6d399f2868, type: 3}
+  - {fileID: 21300000, guid: 1388f06978daf8e6debedb2b3231f509, type: 3}
+  - {fileID: 21300000, guid: ef068ca18810757468f080a6e44b342b, type: 3}
+  - {fileID: 21300000, guid: f3a80620e2dc9941818d595cfadf0a29, type: 3}
+  - {fileID: 21300000, guid: c22db1bcb71e2e5f5e5c77df0d0e0e7a, type: 3}
+  - {fileID: 21300000, guid: a82eadda2f373c75e8328c73f3c2c477, type: 3}
+  - {fileID: 21300000, guid: f4006f3c6fd8c0461faaa1bdaaaa623e, type: 3}
+  - {fileID: 21300000, guid: d61e53a54dfaeb7807cb32c19a109f1b, type: 3}
+  - {fileID: 21300000, guid: 3618b6820836913a9e4ff4c6e5b05dd8, type: 3}
+  - {fileID: 21300000, guid: 119ddfbc2885cb47888d6d2bc432283e, type: 3}
+  - {fileID: 21300000, guid: 43d98bea839ce41892bffb6ac5056582, type: 3}
+  - {fileID: 21300000, guid: bf38c1930f085512f2a93d535f4b8a8c, type: 3}
+  - {fileID: 21300000, guid: 5a86e30c8315b77669fc3a1b71fad261, type: 3}
+  - {fileID: 21300000, guid: 4561c56c7880e40fb4df8eeccd3632b9, type: 3}
+  - {fileID: 21300000, guid: c66611bacb5ea0b6a8dc704c78acde69, type: 3}
+  - {fileID: 21300000, guid: 9b48e0ba455a03323d1e0861790d0abf, type: 3}
+  - {fileID: 21300000, guid: 401dbd3f9025f2b0210c14284625df0a, type: 3}
+  - {fileID: 21300000, guid: 6ae0154577ed32406110669aa8b2ec61, type: 3}
+  - {fileID: 21300000, guid: 97eaa59bea1bd9143e3a2f2192ff9163, type: 3}
+  - {fileID: 21300000, guid: ee08f5275f45962823fb4d3cd807641e, type: 3}
+  - {fileID: 21300000, guid: 61904c25c3c9bcf1dc76bc8e5514beb2, type: 3}
+  - {fileID: 21300000, guid: 088a5a20798e9d391cd306c58d8f2275, type: 3}
+  - {fileID: 21300000, guid: a6f3c7312c7f15cf5734a67070d02632, type: 3}
+  - {fileID: 21300000, guid: d7170b32b40539d4f17cfad6005fbab5, type: 3}
+  - {fileID: 21300000, guid: e9759713e39a808e5ddd50768e7c39db, type: 3}
+  - {fileID: 21300000, guid: db0434836b943182f86f1e2724749257, type: 3}
+  - {fileID: 21300000, guid: e6a20964c066d3d4c80c63c886954ce4, type: 3}
+  - {fileID: 21300000, guid: e6adce55eb1a03b7bdf84523aa26fd1b, type: 3}
+  - {fileID: 21300000, guid: faa86185ea29424abd904c1858cba372, type: 3}
+  - {fileID: 21300000, guid: da93f4458ee3fbfc1a1229edb715b8c8, type: 3}
+  - {fileID: 21300000, guid: 1db7daeb2a5afc8af0de1fe6ae493ebe, type: 3}
+  - {fileID: 21300000, guid: 60e507b942cf10feac8981b7c2e530bb, type: 3}
+  - {fileID: 21300000, guid: 4b1d4269e26b7ff4e973fcccc0cf6af4, type: 3}
+  - {fileID: 21300000, guid: 7ca04c3b522bc98f556cba345afdd040, type: 3}
+  - {fileID: 21300000, guid: 9cc894c24a2f18c8d3248292f8a1174b, type: 3}
+  - {fileID: 21300000, guid: 30f8ff9fbdb3130e819c069dc06afd2f, type: 3}
+  - {fileID: 21300000, guid: 051f81c7906b35ec57d238cdd19c8238, type: 3}
+  - {fileID: 21300000, guid: 83cdc1efe4c52421647873e2db656d26, type: 3}
+  - {fileID: 21300000, guid: 4ffe7cf0d57741fa1fcedc4db4682f7c, type: 3}
+  - {fileID: 21300000, guid: f862d806ff94e6b214c2243bc871ab13, type: 3}
+  - {fileID: 21300000, guid: 7b040e58b36d6ae7966da3272494b087, type: 3}
+  - {fileID: 21300000, guid: 46fc996939b3749766d57ab52e0d7618, type: 3}
+  - {fileID: 21300000, guid: 30ba52d780a2d5342b56fa7d4ecc319d, type: 3}
+  - {fileID: 21300000, guid: db35ecff8429f40a10126fe926c08e2e, type: 3}
+  - {fileID: 21300000, guid: 44450120a7f147ee29a83c96d5f039e2, type: 3}
+  - {fileID: 21300000, guid: 411a59ef4a96ebf8bd765af20c80cb64, type: 3}
+  - {fileID: 21300000, guid: 8ff8d8e17c6b1d9411a5509d1ecb75db, type: 3}
+  - {fileID: 21300000, guid: 886877e4d8aa9cdad5eee3e7874afae3, type: 3}
+  - {fileID: 21300000, guid: f6637f27ec78128b0b2903f68df53c62, type: 3}
+  - {fileID: 21300000, guid: 6dc98dd52ba3e2aed4b7ef606b5fc9ab, type: 3}
+  - {fileID: 21300000, guid: 015e8863d65f4d361c584cff653130b7, type: 3}
+  - {fileID: 21300000, guid: fa0439e59d44828c01bf1f82f3babca2, type: 3}
+  - {fileID: 21300000, guid: 261dadd6979ecb726671a60849215bc1, type: 3}
+  - {fileID: 21300000, guid: 8f5c80af4826286725046822951d5621, type: 3}
+  - {fileID: 21300000, guid: 588db4532efc34ff0a36d46a2a86b15d, type: 3}
+  - {fileID: 21300000, guid: 5c5e6425b0487dbf44a0ca09ddd8182f, type: 3}
+  - {fileID: 21300000, guid: d26fc9a0dc95362cff8c49e1ac84d217, type: 3}
+  - {fileID: 21300000, guid: 1b51be56de3eb43f250063baeb3a1f90, type: 3}
+  - {fileID: 21300000, guid: b8499d2bf492936e1f93e672024da98d, type: 3}
+  - {fileID: 21300000, guid: 846b1b4534166c268e6c6aece41b6aa0, type: 3}
+  - {fileID: 21300000, guid: e7b63cb4423692ccef571fe338a76c35, type: 3}
+  - {fileID: 21300000, guid: a3a609ec61fdc6eb72a8e1a1a51c99e1, type: 3}
+  - {fileID: 21300000, guid: 8897a3eae23d62d6244ecc112e918bd6, type: 3}
+  - {fileID: 21300000, guid: 5b6c2e8d08794ece7e33448d94acb9f3, type: 3}
+  - {fileID: 21300000, guid: 9fd75f73025e3ef29fc2716f9ecf87cc, type: 3}
+  - {fileID: 21300000, guid: ece0b363de30062b80c028972f8aeab4, type: 3}
+  - {fileID: 21300000, guid: a6ed77e3a6440889820bcf3702beb35e, type: 3}
+  - {fileID: 21300000, guid: 9ac033b7d4a9f71f1bff76235361ce93, type: 3}
+  - {fileID: 21300000, guid: 24caae225f24e14778f05c21251abfda, type: 3}
+  - {fileID: 21300000, guid: 598b34f6698a6b81f86b6090858dd77c, type: 3}
+  - {fileID: 21300000, guid: 8c4a925dd7c98aa33ac6210da5010a2a, type: 3}
+  - {fileID: 21300000, guid: 9c1ccda9e776957aa710a5e150b7973b, type: 3}
+  - {fileID: 21300000, guid: 91e0550a6a5fe8f501bdde80c00528fe, type: 3}
+  - {fileID: 21300000, guid: 60b48dc103fc199fb722764577a5f084, type: 3}
+  - {fileID: 21300000, guid: e34c0f8713baf2f89ea82f12111de967, type: 3}
+  - {fileID: 21300000, guid: 0f47cb36ca3d736c93a925f263ffaa92, type: 3}
+  - {fileID: 21300000, guid: 103f0caee67d34e6e9ce9df4c2b93bf8, type: 3}
+  - {fileID: 21300000, guid: 446235e5304d254b59568b2d9988beb0, type: 3}
+  - {fileID: 21300000, guid: 1fc4520f7aee386ca41e9396e4cbb9c5, type: 3}
+  - {fileID: 21300000, guid: 84f53e280535fd4fb86e17a8b4f7dc3e, type: 3}
+  - {fileID: 21300000, guid: cf7339fc9899337a1f7ee225add43e2a, type: 3}
+  - {fileID: 21300000, guid: 30456a274ff3da35625caee57f108015, type: 3}
+  - {fileID: 21300000, guid: 6ac6c8bcada677d24656f0a980557dbf, type: 3}
+  - {fileID: 21300000, guid: 65bcce21dabce79dae01681535dce5d6, type: 3}
+  - {fileID: 21300000, guid: 981eb8936292888c8d01b2fc2126d10d, type: 3}
+  - {fileID: 21300000, guid: 5e187ec934f2716031fc4200e95abb51, type: 3}
+  - {fileID: 21300000, guid: ef844e74c9d045bd29eb918de8033388, type: 3}
+  - {fileID: 21300000, guid: 6b60d3c1cd005cdc785b88448fd697bd, type: 3}
+  - {fileID: 21300000, guid: 7db3cf1f0b5836e24486cd300c67aa9f, type: 3}
+  - {fileID: 21300000, guid: b32c96e07b23614e207335cb1d7871d8, type: 3}
+  - {fileID: 21300000, guid: 3fd723a3fdc0dfce3f5f992a64cbfb89, type: 3}
+  - {fileID: 21300000, guid: a8a8a1c35c2e5dd9d78f40d2034a735a, type: 3}
+  - {fileID: 21300000, guid: 0a992e507cd891f0e03afd7295de48f7, type: 3}
+  - {fileID: 21300000, guid: cfa8b3589e9e06c8e7f524a277033c63, type: 3}
   - {fileID: 21300000, guid: a5f4f447c749af044a1ae72ed019adfc, type: 3}
   - {fileID: 21300000, guid: 1d2ad7bf55ad83d4883a4f1c81d1319d, type: 3}
   - {fileID: 21300000, guid: 9d45c49e18f020b499fa51085fe1299a, type: 3}
@@ -403,6 +579,182 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 2e6cb267c719fe7448dc4da201b35ed6, type: 3}
   - {fileID: 21300000, guid: 01a1cdceacf82f04ab251ded38c8db16, type: 3}
   asePartNames:
+  - gk_banner_blue
+  - gk_banner_gold
+  - gk_banner_red
+  - gk_bar_fill_blue
+  - gk_bar_fill_ghost
+  - gk_bar_fill_gold
+  - gk_bar_fill_green
+  - gk_bar_fill_red
+  - gk_bar_tick
+  - gk_bar_track
+  - gk_bracket_blue
+  - gk_bracket_gold
+  - gk_bracket_red
+  - gk_btn_blue_hot
+  - gk_btn_blue_normal
+  - gk_btn_blue_pressed
+  - gk_btn_gold_hot
+  - gk_btn_gold_normal
+  - gk_btn_gold_pressed
+  - gk_btn_green_hot
+  - gk_btn_green_normal
+  - gk_btn_green_pressed
+  - gk_btn_red_hot
+  - gk_btn_red_normal
+  - gk_btn_red_pressed
+  - gk_card_blue
+  - gk_card_gold
+  - gk_card_green
+  - gk_card_normal
+  - gk_card_pickup
+  - gk_card_red
+  - gk_clamp_gold
+  - gk_clamp_locked
+  - gk_clamp_normal
+  - gk_clamp_wrap_l
+  - gk_clamp_wrap_r
+  - gk_divider_h
+  - gk_divider_v
+  - gk_dock_console
+  - gk_dock_corner_bl
+  - gk_dock_corner_br
+  - gk_dock_edge_bottom
+  - gk_dock_edge_top
+  - gk_dock_open_l
+  - gk_dock_open_r
+  - gk_dock_step_bridge_l
+  - gk_dock_step_bridge_r
+  - gk_dock_tab_active
+  - gk_dock_tab_active_blue
+  - gk_dock_tab_normal
+  - gk_dock_wing_l
+  - gk_dock_wing_r
+  - gk_frame_accent_corners
+  - gk_header_crest_gold
+  - gk_header_crest_slate
+  - gk_inset_tray
+  - gk_minimap_frame
+  - gk_pill_blue
+  - gk_pill_dark
+  - gk_pill_gold
+  - gk_pill_red
+  - gk_route_node_elite
+  - gk_route_node_normal
+  - gk_route_node_shop
+  - gk_slot_active
+  - gk_slot_danger
+  - gk_slot_disabled
+  - gk_slot_empty
+  - gk_slot_hot
+  - gk_slot_normal
+  - gk_slot_selected
+  - gk_slot_tier_gold
+  - gk_slot_tier_green
+  - gk_slot_tier_purple
+  - gk_tooltip_blue
+  - gk_tooltip_gold
+  - gk_tooltip_green
+  - gk_tooltip_nub_down
+  - gk_tooltip_nub_left
+  - gk_tooltip_nub_right
+  - gk_tooltip_nub_up
+  - gk_tooltip_red
+  - gk_turn_plaque_hanging
+  - gk_window_game
+  - gk_wing_left_neutral
+  - gk_wing_left_red
+  - gk_wing_right_blue
+  - gk_wing_right_neutral
+  - tk_banner_blue
+  - tk_banner_gold
+  - tk_banner_red
+  - tk_bar_fill_blue
+  - tk_bar_fill_ghost
+  - tk_bar_fill_gold
+  - tk_bar_fill_green
+  - tk_bar_fill_red
+  - tk_bar_tick
+  - tk_bar_track
+  - tk_bracket_blue
+  - tk_bracket_gold
+  - tk_bracket_red
+  - tk_btn_blue_hot
+  - tk_btn_blue_normal
+  - tk_btn_blue_pressed
+  - tk_btn_gold_hot
+  - tk_btn_gold_normal
+  - tk_btn_gold_pressed
+  - tk_btn_green_hot
+  - tk_btn_green_normal
+  - tk_btn_green_pressed
+  - tk_btn_red_hot
+  - tk_btn_red_normal
+  - tk_btn_red_pressed
+  - tk_card_blue
+  - tk_card_gold
+  - tk_card_green
+  - tk_card_normal
+  - tk_card_pickup
+  - tk_card_red
+  - tk_clamp_gold
+  - tk_clamp_locked
+  - tk_clamp_normal
+  - tk_clamp_wrap_l
+  - tk_clamp_wrap_r
+  - tk_divider_h
+  - tk_divider_v
+  - tk_dock_console
+  - tk_dock_corner_bl
+  - tk_dock_corner_br
+  - tk_dock_edge_bottom
+  - tk_dock_edge_top
+  - tk_dock_open_l
+  - tk_dock_open_r
+  - tk_dock_step_bridge_l
+  - tk_dock_step_bridge_r
+  - tk_dock_tab_active
+  - tk_dock_tab_active_blue
+  - tk_dock_tab_normal
+  - tk_dock_wing_l
+  - tk_dock_wing_r
+  - tk_frame_accent_corners
+  - tk_header_crest_gold
+  - tk_header_crest_slate
+  - tk_inset_tray
+  - tk_minimap_frame
+  - tk_pill_blue
+  - tk_pill_dark
+  - tk_pill_gold
+  - tk_pill_red
+  - tk_route_node_elite
+  - tk_route_node_normal
+  - tk_route_node_shop
+  - tk_slot_active
+  - tk_slot_danger
+  - tk_slot_disabled
+  - tk_slot_empty
+  - tk_slot_hot
+  - tk_slot_normal
+  - tk_slot_selected
+  - tk_slot_tier_gold
+  - tk_slot_tier_green
+  - tk_slot_tier_purple
+  - tk_tooltip_blue
+  - tk_tooltip_gold
+  - tk_tooltip_green
+  - tk_tooltip_nub_down
+  - tk_tooltip_nub_left
+  - tk_tooltip_nub_right
+  - tk_tooltip_nub_up
+  - tk_tooltip_red
+  - tk_turn_plaque_hanging
+  - tk_window_game
+  - tk_wing_left_neutral
+  - tk_wing_left_red
+  - tk_wing_right_blue
+  - tk_wing_right_neutral
   - window
   - window_button_hot
   - window_button_normal
@@ -749,6 +1101,182 @@ MonoBehaviour:
   - timeline_right_link_active
   - timeline_zindex
   asePartFamilies:
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u539F\u5473"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
+  - "\u6E38\u620F\u62FC\u88C5\u00B7\u6218\u672F"
   - "\u7A97\u4F53"
   - "\u7A97\u4F53"
   - "\u7A97\u4F53"

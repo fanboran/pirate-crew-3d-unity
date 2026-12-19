@@ -156,6 +156,17 @@ namespace CheckersBrawl.UI.Skin
             return ParseColors(XDocument.Parse(xml));
         }
 
+        /// <summary>
+        /// theme.xml **文本** → 样式表（纯 C#，不碰 Resources 且不改写静态缓存）：
+        /// 供无头测试直接验证盘上 theme.xml 的 &lt;styles&gt; 展开与状态层解析。
+        /// </summary>
+        public static IReadOnlyDictionary<string, AseThemeStyle> ParseStylesFromText(string xml)
+        {
+            if (string.IsNullOrEmpty(xml))
+                return new Dictionary<string, AseThemeStyle>();
+            return ParseDocumentStyles(XDocument.Parse(xml), out _);
+        }
+
         // ------------------------------------------------------------------
         // 对外解析 API（输入 = 样式 id + 控件状态位集）
         // ------------------------------------------------------------------
@@ -180,6 +191,14 @@ namespace CheckersBrawl.UI.Skin
         public static string ResolveBackgroundPart(string styleId, AseStates states)
         {
             if (!TryGetStyle(styleId, out AseThemeStyle style))
+                return null;
+            return ResolveBackgroundPart(style, states);
+        }
+
+        /// <summary>直接对已解析样式实例匹配底皮件（纯 C#，供无头测试与运行期共用）。</summary>
+        public static string ResolveBackgroundPart(AseThemeStyle style, AseStates states)
+        {
+            if (style == null)
                 return null;
             string best = null;
             ForEachLayer(states, style, layer =>
@@ -240,8 +259,16 @@ namespace CheckersBrawl.UI.Skin
         /// </summary>
         public static List<AseThemeLayer> ResolveTextLayers(string styleId, AseStates states)
         {
+            if (!TryGetStyle(styleId, out AseThemeStyle style))
+                return new List<AseThemeLayer>();
+            return ResolveTextLayers(style, states);
+        }
+
+        /// <summary>直接对已解析样式实例匹配全部 text 层（纯 C#，供无头测试与运行期共用）。</summary>
+        public static List<AseThemeLayer> ResolveTextLayers(AseThemeStyle style, AseStates states)
+        {
             var result = new List<AseThemeLayer>();
-            if (TryGetStyle(styleId, out AseThemeStyle style))
+            if (style != null)
                 ForEachLayer(states, style, layer =>
                 {
                     if (layer.Type == AseLayerType.Text)
@@ -334,9 +361,8 @@ namespace CheckersBrawl.UI.Skin
         /// </summary>
         static Dictionary<string, AseThemeStyle> Parse(string xml)
         {
-            var styles = new Dictionary<string, AseThemeStyle>();
             if (string.IsNullOrEmpty(xml))
-                return styles;
+                return new Dictionary<string, AseThemeStyle>();
 
             XDocument doc;
             try
@@ -346,11 +372,18 @@ namespace CheckersBrawl.UI.Skin
             catch (Exception e)
             {
                 global::CheckersBrawl.Core.Log.Error("[AseThemeLayers] theme.xml 解析失败：" + e.Message);
-                return styles;
+                return new Dictionary<string, AseThemeStyle>();
             }
 
-            var colors = ParseColors(doc);
+            Dictionary<string, AseThemeStyle> styles = ParseDocumentStyles(doc, out Dictionary<string, Color32> colors);
             s_colors = colors;
+            return styles;
+        }
+
+        static Dictionary<string, AseThemeStyle> ParseDocumentStyles(XDocument doc, out Dictionary<string, Color32> colors)
+        {
+            var styles = new Dictionary<string, AseThemeStyle>();
+            colors = ParseColors(doc);
             XElement stylesEl = doc.Root?.Element("styles");
             if (stylesEl == null)
             {

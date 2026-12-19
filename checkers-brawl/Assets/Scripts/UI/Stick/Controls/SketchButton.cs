@@ -64,16 +64,16 @@ namespace CheckersBrawl.UI.Stick.Controls
             }
         }
 
-        /// <summary>取任意按钮的**可见**标签：SketchButton 走本类的名字出口，
-        /// 其他按钮回落泛搜（它们没有影子层）。**勿直接用
+        /// <summary>取任意按钮的**可见**标签：<see cref="AseButtonBase"/> 族走基类名字出口
+        /// （避开兄弟序 0 的禁用影子层），其他按钮回落泛搜。**勿直接用
         /// <c>GetComponentInChildren&lt;TextMeshProUGUI&gt;</c>** —— 见 <see cref="Label"/>。</summary>
         public static TextMeshProUGUI LabelOf(Button button)
         {
             if (button == null)
                 return null;
-            var sketch = button as SketchButton;
-            if (sketch != null)
-                return sketch.Label;
+            var aseButton = button as AseButtonBase;
+            if (aseButton != null)
+                return aseButton.Label;
             return button.GetComponentInChildren<TextMeshProUGUI>(true);
         }
 

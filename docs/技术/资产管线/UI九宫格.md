@@ -76,12 +76,25 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
 - 家族归类表 `AseFamilyOrder` 只服务陈列廊分组，不是取用门槛——取用一律 `PixelSkin.Ase("<part id>")`。
 - 直切件天然 1:1，无任何倍率。
 
+### 游戏专用双风格拼装套（`gk_*` / `tk_*`）
+
+在保持原版 Aseprite dark 区域（`sheet.png` 左上 `304×304` 与全部原生 `<parts>`/`<colors>`）逐位不动的前提下，于 `sheet.png` 下方同源扩展两套纯几何像素斜面、零铆钉的游戏专用拼装件，并同步登记于 `theme.xml`（`<parts>` 与交互 `<styles>`）：
+
+| 风格套 | 前缀 | 定位 | 典型结构特征 |
+| --- | --- | --- | --- |
+| Classic（原味） | `gk_` | 忠实延续 Aseprite dark 暖石板与软阶斜面 | 软阶斜角、双层暗槽游戏窗 + 顶冠标徽帽、L 型品质角标 |
+| Tactical（战术） | `tk_` | 冷岩蓝灰 45° 锋利切角战术风 | 大 45° 斜切角、对角双杠品质槽、缺口军旗横幅、不对称文件夹阶梯窗 |
+
+- **部件族覆盖**（每套族目以 `GameUiPart` 与 `theme.xml` 为准）：双翼小地图与下挂梯形回合牌、阵营回合横幅、主指令坞与三段 45° 阶梯无缝拼接件（`dock_open_*` + `dock_step_bridge_*` + `dock_wing_*`）、贴屏边/角坞板、上挂耳翼页签、深凹武器/物品槽与品质角标、外扩四角选择括号、肉鸽中空跨格覆盖框与端帽、八角路线节点、战利品竖卡与空投拾取飞卡、升级游戏窗与顶冠徽帽、深色战术 Tooltip 卡与四向独立可滑移尖嘴、四语义色（蓝/绿/红/金）三态行动键、数字角标胶囊、斜切分段血条与扣血残影。
+- **生成器**：`tools/ui/build_game_ui_kit.py` 确定性生成并同步 `sheet.png`、`Aseprite/Parts/{gk_*,tk_*}.{png,png.meta}`、`theme.xml`、`Resources/AseWidgets/theme.xml.txt` 与 `Resources/UI/PixelSkin.asset`；支持 `--verify` 只检不写盘。
+- **验收预览图**：[双风格全量实拉对照表](../../images/ui-gamekit/gamekit-catalog.png)、[原味 Classic 实机预览](../../images/ui-gamekit/preview-classic-gk.png)、[战术 Tactical 实机预览](../../images/ui-gamekit/preview-tactical-tk.png)。
+
 **九宫格使用契约**：
 
 1. 可见包边件的 `width/height` **不低于切片和**（按钮 = theme button 上下切片和，
    `PixelSkin.PlateMinRender`）；低于它角会切进内容区。
 2. `Image.type = Sliced`、`Image.pixelsPerUnitMultiplier = 1`、件禁乘色（白色原样）——
-   统一走 `AseUi.SetRawPart`。周期点线等件用 `Tiled`，Sliced 拉伸会变实线。
+   统一走 `AseUi.SetRawPart` 或 `UiGameKit.ApplyPart`（固定尺寸件如四向尖嘴自动走 `Simple`，周期点线走 `Tiled`）。
 3. 窗体内容避开标题带（`WindowTitleBand = 15`；完整 `window_with_title` 的
    `border-top` = 17，见 `AseLayout.WindowBorderTop`）。
 
@@ -90,12 +103,17 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
 不并进 `Textures/Pixel/**` 约定域（域内规则定死 Default，会静默退化成白块），
 见 [像素纹理.md §3.3](像素纹理.md)。
 
-## 四、运行时取用：`PixelSkin`（装配侧唯一入口）
+## 四、运行时取用：`PixelSkin` 与 `UiGameKit`（装配侧唯一入口）
 
 - **图集**：`Assets/Resources/UI/PixelSkin.asset`（`PixelSkinAsset`），烘焙末步 `GenerateAtlas`
   生成/刷新；`ApplyBake` 是唯一写口，运行时只读。缺图红灯，绝不静默白块。
 - **通用出口**：`Ase(partId)`——按 theme part id 原名取（如 `"button_focused"`、`"menu"`、
   `"tooltip_arrow"`）。Editor 装配与运行时同源。
+- **游戏拼装件出口**：
+  - `GameUiCatalog`（`Assets/Scripts/UI/Skin/GameUiKit.cs`）：纯 C# 枚举与 id 映射表（`GameUiPart` × `GameUiStyle`、`ButtonStyleId` / `SlotButtonStyleId` / `DockTabStyleId`）。
+  - `PixelSkin.Game(GameUiPart, GameUiStyle)`（及 `PixelSkin.DefaultGameStyle` 缺省重载）：类型安全取游戏直切件。
+  - `GameStyleButton`（`Assets/Scripts/UI/Stick/Controls/GameStyleButton.cs`）：继承 `AseButtonBase`，按可配置 `styleId` 驱动四语义色按钮、深凹交互槽与耳翼页签的四态换图与禁用双层影子字。
+  - `UiGameKit`（`Assets/Scripts/UI/Skin/UiGameKit.cs`）：高层模块化拼装工厂（双翼小地图、45° 阶梯坞、贴屏坞、武器槽+四角框+角标胶囊、中空跨格覆盖框、战利品卡/空投飞卡/游戏窗、四向尖嘴详情卡、语义彩键与分段血条）。
 - **具名取用器**（固定族，id 与 theme 件一一对应）：
 
 | 取用器 | theme 件 | 说明 |
@@ -122,12 +140,18 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
 | --- | --- |
 | 调色板 | 缺槽预检（`UsedSlotIds`，缺槽写盘前红灯）；tone 三档明度单调、相邻档亮度比 ≤ 0.90 |
 | 程序化存件 | 盘上 PNG 与生成器输出逐像素一致；尺寸/切片与目标表一致；焦点环 8 连通 1 段无端点 |
-| 直切件 | 盘上 PNG 与 `sheet.png` 源区域逐位一致 + 尺寸/导入一致 |
+| 直切件 | 盘上 PNG 与 `sheet.png` 源区域逐位一致 + 尺寸/导入一致；扩展套九宫格拉伸带逐列/逐行单调恒定 |
+| 样式与索引 | `GameUiKitTests` 验全表枚举映射、`theme.xml`↔`theme.xml.txt` 一致性及全部交互样式四态/禁用双层字解析；`ThemeColorParityTests` 锁手抄色值零漂移 |
 | 图集 | `windows` = tone 数、`toneColors` = tone×3、`aseParts` 三数组与 theme 全表对齐、全槽非空 |
 | 档位 | UI 画布 `scaleFactor` 与 `PixelScaleState.Unit` 同源（默认 2）；直切件零倍率 |
 
 ```bash
-# 重烘焙（Aseprite 全量直切 + 程序化存件 + 判据 + 图集）
+# 重建并自检双风格游戏拼装套（同步 sheet.png / Parts / theme.xml / theme.xml.txt / PixelSkin.asset）
+python3 tools/ui/build_game_ui_kit.py
+# 只校验游戏拼装套与全表一致性（不写盘）
+python3 tools/ui/build_game_ui_kit.py --verify
+
+# Unity 侧重烘焙（Aseprite 全量直切 + 程序化存件 + 判据 + 图集）
 "<Unity>" -batchmode -nographics -quit -projectPath "<工程>" \
   -executeMethod CheckersBrawl.EditorTools.BeveledPixelSpriteBuilder.BuildFromCommandLine -logFile -
 # 只判据（不写盘）
@@ -135,18 +159,17 @@ tone 只余**取色职能**：7 个色相 × 3 档（亮/中/暗），供平涂�
 ```
 
 菜单：`CheckersBrawl/UI/重烘焙 Beveled Pixel 九宫格`；管线：`ArtGate` 第 ⑦.5 步。
-判据以生成器 `Verify()` 自检为准；纹理导入契约 `PixelArtTextureImportTests` 继续生效。
+判据以生成器 `Verify()` 自检为准；纹理导入契约 `PixelArtTextureImportTests` 与 `GameUiKitTests` 继续生效。
 
 ## 六、已退役（不作设计依据）
 
 - **tone 贴图九族**（Plate / Track / Tab / Fill / Panel / Ring / Pip / Separator / Shadow）
-  已整族退役：条槽不再自绘五段金框，血条直接用 `sunken` 槽 + 平涂填充；面板/窗体用
-  `Ase("menu")` / `Ase("window")`。
+  已整族退役：面板/窗体/血条走 Aseprite 原版件或 `gk_*`/`tk_*` 游戏拼装件。
 - **两套程序化边带语法**（条槽五段 / 面板唇边）与「u = 3px 对齐 640×360 3D 块」是历史阶段；
   现役几何以 theme.xml 声明为准，§一 的 2:1 链是唯一换算口径。
 - **存件·零调用方**：`PixelSkin.Focus`、`PixelSkin.Window(tone)` 只留作烘焙器存件，
   连同 `PixelSkinAsset` 的 `windows` 数组一并待清退；新代码禁用。`PressOffset` / `ShadowOffset`
   已随 ×1 终局退役（位移不在贴图里，也不在装配侧）。
-- 旧的逐像素量测图与走查记录保留在 [ui-pixel-ref](../../images/ui-pixel-ref/README.md) 与
+- 原版 Aseprite dark 逐像素量测图与走查记录保留在 [ui-pixel-ref](../../images/ui-pixel-ref/README.md)。
   
 
