@@ -77,6 +77,26 @@ namespace CheckersBrawl.UI
             _hpNumber = UiKit.CreateText("Vitality", panel, "", UiSkin.Font.Hint, TextAlignmentOptions.Left,
                 PixelSkin.PaperWhite, null, wrap: false);
 
+            // 战斗六枚方钮统一替换为主库 1:1 原生像素图标（14×14 行动/相机、12×12 确认/取消）。
+            UiIcons.SetButtonGlyph(throwSelfButton, "cmd_jump", 14);
+            UiIcons.SetButtonGlyph(endGoButton, "cmd_end_turn", 14);
+            UiIcons.SetButtonGlyph(centerButton, "cmd_center", 14);
+            UiIcons.SetButtonGlyph(overviewButton, "cmd_overview", 14);
+            UiIcons.SetButtonGlyph(confirmOperationButton, "cmd_confirm", 12);
+            UiIcons.SetButtonGlyph(cancelOperationButton, "cmd_cancel", 12);
+            RefreshConfirmDialogButtons();
+        }
+
+        void RefreshConfirmDialogButtons()
+        {
+            UiIcons.ApplyButtonIcon(confirmOkButton, "cmd_confirm", 12);
+            UiIcons.ApplyButtonIcon(confirmCancelButton, "cmd_cancel", 12);
+            if (confirmOkButton != null && confirmOkButton.transform.parent is RectTransform row)
+            {
+                float rowW = UiIcons.FitHorizontalButtonRow(row, minWidth: 134f);
+                if (confirmCard != null && confirmCard.sizeDelta.x < rowW + 26f)
+                    confirmCard.sizeDelta = new Vector2(Mathf.Ceil((rowW + 26f) * 0.5f) * 2f, confirmCard.sizeDelta.y);
+            }
         }
 
         static void HideBattlePortrait(PawnPortraitAnimator portrait)
@@ -86,9 +106,9 @@ namespace CheckersBrawl.UI
                 portrait.transform.parent.gameObject.SetActive(false);
         }
 
-        const float RackSlotHeight = 36f;
+        const float RackSlotHeight = 38f;
         const float RackGap = 2f;
-        const float RackPagerWidth = 15f;
+        const float RackPagerWidth = 16f;
         readonly System.Collections.Generic.List<RackEntry> _rackItems =
             new System.Collections.Generic.List<RackEntry>(24);
         BattleUnitView _rackOwner;
@@ -130,7 +150,7 @@ namespace CheckersBrawl.UI
             const float rowLeft = 5f;
             float rowTop = compact ? 32f : 24f;
             float right = compact ? 5f : 57f;
-            float slot = dice ? 38f : 26f;
+            float slot = dice ? 38f : 28f;
             float filled = Mathf.Max(1, entries) * (slot + RackGap) - RackGap;
             // 空库存不把外框拉满，所有道具都拿齐时才用到完整行。
             float width = Mathf.Min(limit, Mathf.Max(compact ? 106f : 149f, rowLeft + filled + right));
@@ -176,19 +196,19 @@ namespace CheckersBrawl.UI
             image.color = PixelSkin.Ink;
             image.raycastTarget = false;
 
-            Button PageArrow(string name, string glyph, int step, out CanvasGroup gate)
+            Button PageArrow(string name, string iconKey, int step, out CanvasGroup gate)
             {
                 var button = SketchButton.Create(panel, name, Vector2.up, Vector2.up,
-                    Vector2.zero, new Vector2(RackPagerWidth, 25f), null, glyph, UiSkin.Font.Body);
+                    Vector2.zero, new Vector2(RackPagerWidth, 28f), null, string.Empty, UiSkin.Font.Body);
                 gate = button.gameObject.AddComponent<CanvasGroup>();
                 // 单页隐藏是视觉/输入态，不拆卸 Graphic。换回窄画布的首帧也得能立即点。
                 button.image.canvasRenderer.cullTransparentMesh = false;
-                if (button.Label != null) UiKit.Stretch(button.Label.rectTransform);
+                UiIcons.SetButtonGlyph(button, iconKey, 10);
                 button.onClick.AddListener(() => { _rackPage += step; FitOrders(); });
                 return button;
             }
-            _rackPrevious = PageArrow("InventoryPrevious", "<", -1, out _rackPreviousGate);
-            _rackNext = PageArrow("InventoryNext", ">", 1, out _rackNextGate);
+            _rackPrevious = PageArrow("InventoryPrevious", "cmd_prev", -1, out _rackPreviousGate);
+            _rackNext = PageArrow("InventoryNext", "cmd_next", 1, out _rackNextGate);
             _rackPageText = UiKit.CreateText("InventoryPage", panel, "", UiSkin.Font.Hint,
                 TextAlignmentOptions.Center, PixelSkin.PaperWhite, null, wrap: false);
         }
@@ -233,9 +253,9 @@ namespace CheckersBrawl.UI
             }
 
             UiKit.PlaceTopLeft((RectTransform)_rackPrevious.transform, plan.RowLeft, plan.RowTop + 4f,
-                new Vector2(RackPagerWidth, 27f));
+                new Vector2(RackPagerWidth, 28f));
             UiKit.PlaceTopLeft((RectTransform)_rackNext.transform, plan.RowLeft + plan.RowWidth - RackPagerWidth,
-                plan.RowTop + 4f, new Vector2(RackPagerWidth, 27f));
+                plan.RowTop + 4f, new Vector2(RackPagerWidth, 28f));
             SetRackArrow(_rackPrevious, _rackPreviousGate, plan.Paged, _rackPage > 0);
             SetRackArrow(_rackNext, _rackNextGate, plan.Paged, _rackPage + 1 < plan.Pages);
             bool showPage = plan.Paged && !plan.Compact && plan.Width >= 212f;
@@ -263,7 +283,7 @@ namespace CheckersBrawl.UI
         void LayoutRackItem(RectTransform slot, int index, float width)
         {
             if (slot.Find("WeaponIcon") is RectTransform icon)
-                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - 20f) * .5f), 2f, new Vector2(20, 20));
+                UiKit.PlaceTopLeft(icon, Mathf.Floor((width - 20f) * .5f), 3f, new Vector2(20, 20));
             if (weaponAmmoTexts == null || index >= weaponAmmoTexts.Length ||
                 !(weaponAmmoTexts[index] is TextMeshProUGUI ammo)) return;
             int size = ammo.text.Length > 2 ? UiSkin.Font.Tiny : UiSkin.Font.Hint;
@@ -274,7 +294,7 @@ namespace CheckersBrawl.UI
             }
             ammo.alignment = TextAlignmentOptions.Center;
             ammo.overflowMode = TextOverflowModes.Overflow;
-            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, 21f, new Vector2(width - 2f, 14f));
+            UiKit.PlaceTopLeft(ammo.rectTransform, 1f, 23f, new Vector2(width - 2f, 11f));
         }
 
 
@@ -380,7 +400,7 @@ namespace CheckersBrawl.UI
             float half = Mathf.Floor(w * .5f);
             float row1 = compactRows ? 15f : 21f;
             float row2 = compactRows ? 28f : 37f;
-            float actionRow = compactRows ? 39f : 52f;
+            float actionRow = compactRows ? 36f : 51f;
             Put(operationPrimaryIcon, 6f, row1, 12f, 12f);
             Put(powerReadoutText, 21f, row1 - 2f, w - 42f, 15f);
             Put(operationStatusIcon, w - 21f, row1, 12f, 12f);
@@ -399,9 +419,9 @@ namespace CheckersBrawl.UI
                         UiKit.PlaceTopLeft(gauge, 6f + i * (segment + 1f), actionRow + 6f, new Vector2(segment, 8f));
             }
             if (cancelOperationButton != null)
-                UiKit.PlaceTopLeft((RectTransform)cancelOperationButton.transform, w - 47f, actionRow, new Vector2(19f, 19f));
+                UiKit.PlaceTopLeft((RectTransform)cancelOperationButton.transform, w - 48f, actionRow, new Vector2(20f, 20f));
             if (confirmOperationButton != null)
-                UiKit.PlaceTopLeft((RectTransform)confirmOperationButton.transform, w - 25f, actionRow, new Vector2(19f, 19f));
+                UiKit.PlaceTopLeft((RectTransform)confirmOperationButton.transform, w - 26f, actionRow, new Vector2(20f, 20f));
         }
 
         bool _topMapCollapsed;
@@ -463,10 +483,10 @@ namespace CheckersBrawl.UI
             RefreshBattleGuide(force: true);
             if (centerButton != null)
                 UiKit.SetAnchored((RectTransform)centerButton.transform, Vector2.right,
-                    new Vector2(25, 25), new Vector2(right, 8));
+                    new Vector2(24, 24), new Vector2(right, 8));
             if (overviewButton != null)
                 UiKit.SetAnchored((RectTransform)overviewButton.transform, Vector2.right,
-                    new Vector2(25, 25), new Vector2(right, 35));
+                    new Vector2(24, 24), new Vector2(right, 34));
             FitOrders();
         }
 

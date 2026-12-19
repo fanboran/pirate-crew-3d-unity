@@ -1,5 +1,6 @@
 using System.Collections;
 using CheckersBrawl.Settings;
+using CheckersBrawl.UI.Skin;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -70,6 +71,10 @@ namespace CheckersBrawl.UI
             WirePixelScaleButton(pixelScaleWarningCloseButton, CancelPixelScaleWarning);
             WirePixelScaleButton(pixelScaleKeepButton, KeepPixelScale);
             WirePixelScaleButton(pixelScaleRevertButton, RevertPixelScale);
+            UiIcons.ApplyButtonIcon(pixelScaleWarningOkButton, "cmd_confirm", 12);
+            UiIcons.ApplyButtonIcon(pixelScaleWarningCancelButton, "cmd_cancel", 12);
+            UiIcons.SetButtonGlyph(pixelScaleKeepButton, "cmd_confirm", 12);
+            UiIcons.SetButtonGlyph(pixelScaleRevertButton, "cmd_cancel", 12);
 
             if (pixelScaleWarningPanel != null)
                 pixelScaleWarningPanel.SetActive(false);

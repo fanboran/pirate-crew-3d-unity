@@ -140,7 +140,8 @@ namespace CheckersBrawl.UI
             lines.font = UiKit.ResolvePixelFont(size, lines.font);
             lines.fontSize = size;
             bool twoPlayers = _hotSeatExit != null;
-            float minWidth = twoPlayers ? 212f : 200f;
+            float buttonsNeed = LayoutSettlementButtons(viewport.x - 26f, compact);
+            float minWidth = Mathf.Max(twoPlayers ? 212f : 200f, buttonsNeed + 24f);
             float content = Mathf.Max(minWidth, Mathf.Ceil(lines.GetPreferredValues(lines.text).x) + 24f);
             float width = Mathf.Floor(Mathf.Min(viewport.x - 4f, content));
             settlementCard.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
@@ -154,13 +155,52 @@ namespace CheckersBrawl.UI
                 SetReceiptSize(title, inner);
             }
             SetReceiptSize(lines, inner);
-            if (settlementBackButton != null)
-            {
-                var row = settlementBackButton.transform.parent as RectTransform;
-                if (row != null) row.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, inner);
-                UiKit.FitToLabel(settlementBackButton, ((RectTransform)settlementBackButton.transform).rect.height);
-            }
+            if (settlementBackButton != null && settlementBackButton.transform.parent is RectTransform row)
+                UiIcons.FitHorizontalButtonRow(row, minWidth: inner, maxWidth: inner);
             LayoutRebuilder.ForceRebuildLayoutImmediate(settlementCard);
+        }
+
+        float LayoutSettlementButtons(float maxRowWidth, bool compact)
+        {
+            float height = settlementBackButton != null
+                ? ((RectTransform)settlementBackButton.transform).rect.height
+                : UiSkin.Px.Button;
+            if (height < 8f) height = UiSkin.Px.Button;
+
+            var backLabel = RuntimeUiBuilder.GetButtonLabel(settlementBackButton);
+            string backIcon = backLabel != null && backLabel.text == "领取奖励" ? "ui_trophy" : "ui_back";
+
+            var buttons = new[] { settlementRestartButton, settlementBackButton, _hotSeatExit };
+            var icons = new[] { "ui_restart", backIcon, "ui_quit" };
+
+            // 先按含图标的最小偶数宽估算总宽；窄画布装不下时自动退让为纯字宽，保住不裁切。
+            float totalWithIcons = 0f;
+            int activeCount = 0;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var btn = buttons[i];
+                if (btn == null || !btn.gameObject.activeSelf) continue;
+                var lbl = RuntimeUiBuilder.GetButtonLabel(btn);
+                totalWithIcons += UiIcons.MinButtonWidthWithIcon(lbl, 12);
+                activeCount++;
+            }
+            if (activeCount > 1) totalWithIcons += 4f * (activeCount - 1);
+            bool showIcons = !compact && totalWithIcons <= maxRowWidth;
+
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var btn = buttons[i];
+                if (btn == null || !btn.gameObject.activeSelf) continue;
+                UiKit.FitToLabel(btn, height);
+                if (showIcons)
+                    UiIcons.ApplyButtonIcon(btn, icons[i], 12, expandToFit: true);
+                else
+                    UiIcons.ApplyButtonIcon(btn, icons[i], 12, expandToFit: false);
+            }
+
+            if (settlementBackButton != null && settlementBackButton.transform.parent is RectTransform row)
+                return UiIcons.FitHorizontalButtonRow(row, maxWidth: maxRowWidth);
+            return totalWithIcons;
         }
 
         static void SetReceiptSize(TextMeshProUGUI label, float width)
@@ -191,9 +231,6 @@ namespace CheckersBrawl.UI
                 row.sizeDelta = new Vector2(188f, row.sizeDelta.y);
                 _hotSeatExit = UiKit.ActionButton("HotSeatExit", row, "退出热座", Vector2.zero,
                     new Vector2(60f, height), change != null ? change.font : null);
-                UiKit.FitToLabel(_hotSeatExit, height);
-                UiKit.FitToLabel(settlementRestartButton, height);
-                UiKit.FitToLabel(settlementBackButton, height);
                 _hotSeatExit.onClick.AddListener(() =>
                 {
                     HotSeatSession.Exit();

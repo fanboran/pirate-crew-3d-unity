@@ -726,23 +726,33 @@ namespace CheckersBrawl.UI
                 buttonSize, BodyFont);
         }
 
-        /// <summary>建**蓝字分组线**行（theme horizontal_separator 复刻：线从标签右缘之后起铺，
-        /// 「线让开字」画法——theme 的分隔线三层会压字，实拍穿模）。</summary>
+        /// <summary>建**蓝字分组线**行（图标 + 蓝字左对齐，线从标签右缘之后起铺，彻底杜绝线穿字）。</summary>
         static void BuildSettingsGroupLabel(Transform rows, string name, string label, TMP_FontAsset hand)
         {
             RectTransform row = UiKit.CreateRect(name, rows);
             row.sizeDelta = new Vector2(384f, SettingsGroupRowHeight);
 
+            string iconKey = name == "GroupAudio" ? "ui_audio"
+                : name == "GroupVideo" ? "ui_video"
+                : name == "GroupGameplay" ? "ui_aim" : null;
+            float leftX = AseLayout.Px(AseLayout.SeparatorTextX);
+            if (!string.IsNullOrEmpty(iconKey))
+            {
+                UiIcons.PlaceFixedLeftIcon(row, "GroupIcon", iconKey, leftX, 12);
+                leftX += 16f;
+            }
+
             TextMeshProUGUI text = CreateTextExact("Label", row, label, UiSkin.Font.Body,
                 TextAlignmentOptions.Left, PixelSkin.Theme.SeparatorLabel, hand);
-            RuntimeUiBuilder.SetAnchored(text.rectTransform, new Vector2(0.5f, 0.5f),
-                new Vector2(120f, SettingsGroupRowHeight),
-                new Vector2(AseLayout.Px(AseLayout.SeparatorTextX), 0f));
+            text.enableWordWrapping = false;
+            int textW = UiIcons.EstimateTextWidth(text);
+            RuntimeUiBuilder.SetAnchored(text.rectTransform, new Vector2(0f, 0.5f),
+                new Vector2(Mathf.Max(28f, textW + 4f), SettingsGroupRowHeight),
+                new Vector2(leftX, 0f));
 
-            float lineX = AseLayout.Px(AseLayout.SeparatorTextX)
-                + Mathf.Ceil(text.preferredWidth) + AseLayout.Px(AseLayout.SeparatorBorder);
+            float lineX = leftX + textW + AseLayout.Px(AseLayout.SeparatorBorder) + 2f;
             SketchSeparator.Create(row, "Line", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(lineX, 0f), new Vector2(384f - lineX, 1f),
+                new Vector2(lineX, 0f), new Vector2(Mathf.Max(8f, 384f - lineX), 1f),
                 SketchSeparator.Direction.Horizontal);
         }
 
@@ -1033,46 +1043,44 @@ namespace CheckersBrawl.UI
 
             TextMeshProUGUI title = RuntimeUiBuilder.CreateText("Title", card, string.Empty,
                 UiSkin.Font.Display, TextAlignmentOptions.Center, PixelSkin.Theme.Text, titleFont);
-            RuntimeUiBuilder.SetAnchored(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(800f, 44f),
-                new Vector2(0f, -40f));
+            RuntimeUiBuilder.SetAnchored(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(260f, 20f),
+                new Vector2(0f, -14f));
             refs.Title = title;
 
             // 星级图标（3 枚，点亮 = theme selected 金；运行时由 LevelSelectController.ApplyStars 重写）。
-            // 走 UiKit.CreateGlyph：编辑器烘焙取 Assets/Art/Sprites/UI/Glyph_Star.png 的持久 Sprite，
-            // Prefab 引用资产而不是把内存贴图内嵌进场景；运行时（非烘焙路径）退回内存生成。
             var stars = new Image[StarRules.MaxStars];
             for (int i = 0; i < stars.Length; i++)
             {
                 Image image = UiKit.CreateGlyph("Star" + i, card, UiGlyphs.Glyph.Star,
                     PixelSkin.Theme.Selected);
-                RuntimeUiBuilder.SetAnchored(image.rectTransform, new Vector2(0.5f, 1f), new Vector2(72f, 72f),
-                    new Vector2((i - (stars.Length - 1) * 0.5f) * 84f, -136f));
+                RuntimeUiBuilder.SetAnchored(image.rectTransform, new Vector2(0.5f, 1f), new Vector2(24f, 24f),
+                    new Vector2((i - (stars.Length - 1) * 0.5f) * 32f, -44f));
                 stars[i] = image;
             }
             refs.Stars = stars;
 
             TextMeshProUGUI starsText = RuntimeUiBuilder.CreateText("StarsText", card, string.Empty,
                 UiSkin.Font.Body, TextAlignmentOptions.Center, PixelSkin.Theme.Text, bodyFont);
-            RuntimeUiBuilder.SetAnchored(starsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(320f, 44f),
-                new Vector2(0f, -220f));
+            RuntimeUiBuilder.SetAnchored(starsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(220f, 16f),
+                new Vector2(0f, -66f));
             refs.StarsText = starsText;
 
             SketchSeparator.Create(card, "Divider", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -276f), new Vector2(759f, 3f));
+                new Vector2(0f, -84f), new Vector2(264f, 1f));
 
-            refs.LevelText = BuildSettlementRow(card, "LevelRow", -312f, bodyFont);
-            refs.ScoreText = BuildSettlementRow(card, "ScoreRow", -368f, bodyFont);
-            refs.UnlockText = BuildSettlementRow(card, "UnlockRow", -480f, bodyFont);
-            refs.FirstClearText = BuildSettlementRow(card, "FirstClearRow", -536f, bodyFont);
+            refs.LevelText = BuildSettlementRow(card, "LevelRow", -96f, bodyFont);
+            refs.ScoreText = BuildSettlementRow(card, "ScoreRow", -114f, bodyFont);
+            refs.UnlockText = BuildSettlementRow(card, "UnlockRow", -132f, bodyFont);
+            refs.FirstClearText = BuildSettlementRow(card, "FirstClearRow", -150f, bodyFont);
 
             TextMeshProUGUI rule = RuntimeUiBuilder.CreateText("StarRuleText", card,
-                UiStrings.SettlementStarRuleHint, UiSkin.Font.Hint, TextAlignmentOptions.Center,
+                UiStrings.SettlementStarRuleHint, UiSkin.Font.Tiny, TextAlignmentOptions.Center,
                 UiSkin.HintText, secondaryFont);
-            RuntimeUiBuilder.SetAnchored(rule.rectTransform, new Vector2(0.5f, 1f), new Vector2(840f, 36f),
-                new Vector2(0f, -596f));
+            RuntimeUiBuilder.SetAnchored(rule.rectTransform, new Vector2(0.5f, 1f), new Vector2(268f, 24f),
+                new Vector2(0f, -176f));
             refs.StarRuleText = rule;
 
-            Button[] settlementButtons = CreateCenteredButtonRow(card, "SettlementActions", 52f, bodyFont,
+            Button[] settlementButtons = CreateCenteredButtonRow(card, "SettlementActions", 16f, bodyFont,
                 (UiStrings.LevelReplay, ButtonSize(UiStrings.LevelReplay)),
                 (UiStrings.SettlementBackToSelect, ButtonSize(UiStrings.SettlementBackToSelect)));
             refs.ReplayButton = settlementButtons[0];
@@ -1087,7 +1095,7 @@ namespace CheckersBrawl.UI
         {
             TextMeshProUGUI text = RuntimeUiBuilder.CreateText(name, card, string.Empty, UiSkin.Font.Body,
                 TextAlignmentOptions.Left, PixelSkin.Theme.Text, bodyFont);
-            RuntimeUiBuilder.SetAnchored(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(760f, 44f),
+            RuntimeUiBuilder.SetAnchored(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(260f, 16f),
                 new Vector2(0f, y));
             return text;
         }

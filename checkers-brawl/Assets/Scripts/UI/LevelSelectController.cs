@@ -124,6 +124,20 @@ namespace CheckersBrawl.UI
 
             SetButtonLabel(crewButton, UiStrings.MainCrew);
             SetButtonLabel(backButton, UiStrings.Back);
+            RefreshActionButtonIcons();
+        }
+
+        /// <summary>给选关底栏与结算弹窗按钮装配 12×12 图标，并同步刷新水平按钮行宽度。</summary>
+        void RefreshActionButtonIcons()
+        {
+            UiIcons.ApplyButtonIcon(crewButton, "ui_crew", 12);
+            UiIcons.ApplyButtonIcon(backButton, HotSeatSession.Active ? "ui_quit" : "ui_back", 12);
+            UiIcons.ApplyButtonIcon(settlementReplayButton, "ui_restart", 12);
+            UiIcons.ApplyButtonIcon(settlementBackButton, "ui_back", 12);
+            if (backButton != null && backButton.transform.parent is RectTransform actionsRow && !_wide)
+                UiIcons.FitHorizontalButtonRow(actionsRow);
+            if (settlementBackButton != null && settlementBackButton.transform.parent is RectTransform modalRow)
+                UiIcons.FitHorizontalButtonRow(modalRow);
         }
 
         /// <summary>把按钮可见标签写成指定文案（走 SketchButton 的可见层，避开影子层）。</summary>
@@ -145,6 +159,7 @@ namespace CheckersBrawl.UI
 
             ApplyStaticTexts();
             MountManifest();
+            RefreshActionButtonIcons();
 
             if (crewButton != null)
                 crewButton.onClick.AddListener(OnCrewClicked);
@@ -269,6 +284,8 @@ namespace CheckersBrawl.UI
                     backLabel.text = UiStrings.SettlementBackToSelect;
             }
 
+            RefreshActionButtonIcons();
+
             if (settlementModal != null)
             {
                 if (_modalStack != null)
@@ -359,6 +376,7 @@ namespace CheckersBrawl.UI
                 if (chapterNameText != null) chapterNameText.text = "轮到哪方，就操作哪方的棋子";
                 if (fixedArenaHintText != null) fixedArenaHintText.text = "同图再战或换图，都保留本系列比分";
                 SetButtonLabel(backButton, "退出热座");
+                RefreshActionButtonIcons();
                 return;
             }
 
@@ -498,7 +516,75 @@ namespace CheckersBrawl.UI
                 action(button);
             });
             RuntimeUiBuilder.LayoutRowContent(row, text, CurrentRowHeight);
+            UiIcons.AttachRowIcon(row, RowIconKeyFor(controlName), 12);
             AddChoice(row, text, controlName, label, index);
+        }
+
+        static string RowIconKeyFor(string controlName)
+        {
+            if (string.IsNullOrEmpty(controlName))
+                return "ui_discard";
+            if (controlName == "EnterRunBattle")
+                return "ui_battle";
+            if (controlName == "HotSeatEntry")
+                return "ui_duel";
+            if (controlName == "VisitWorkshop")
+                return "ui_workshop";
+            if (controlName == "WorkshopResupply")
+                return "ui_resupply";
+            if (controlName == "CancelReplacement")
+                return "ui_back";
+            if (controlName == "LootGamblerDice")
+                return "rl_gambler_dice_12";
+            if (controlName.StartsWith("DoubleRoll", System.StringComparison.Ordinal))
+                return "rl_double_roll_12";
+            if (controlName.StartsWith("LoadedDice", System.StringComparison.Ordinal))
+                return "rl_loaded_dice_12";
+            if (controlName.StartsWith("FreeBattle", System.StringComparison.Ordinal))
+                return HotSeatSession.Active ? "ui_duel" : "ui_free_battle";
+
+            if (controlName.StartsWith("Route", System.StringComparison.Ordinal))
+            {
+                if (int.TryParse(controlName.Substring(5), out int map) && RoguelikeRunApi.HasPlayerRun)
+                {
+                    foreach (var door in RoguelikeRunApi.Run.RouteDoors)
+                    {
+                        if (!door.IsWorkshop && door.MapNumber == map)
+                        {
+                            return door.NodeType switch
+                            {
+                                NodeType.Elite => "ui_node_elite",
+                                NodeType.Boss => "ui_node_boss",
+                                NodeType.Workshop => "ui_workshop",
+                                _ => "ui_node_normal"
+                            };
+                        }
+                    }
+                }
+                return "ui_node_normal";
+            }
+
+            string attName = null;
+            if (controlName.StartsWith("Loot", System.StringComparison.Ordinal))
+                attName = controlName.Substring(4);
+            else if (controlName.StartsWith("Replace", System.StringComparison.Ordinal))
+                attName = controlName.Substring(7);
+
+            if (attName != null && System.Enum.TryParse(attName, out AttachmentId att))
+            {
+                return att switch
+                {
+                    AttachmentId.ArmorShell => "att_armor_shell_12",
+                    AttachmentId.SpringBoots => "att_spring_boots_12",
+                    AttachmentId.FirstAidKit => "att_first_aid_kit_12",
+                    AttachmentId.SniperScope => "att_sniper_scope_12",
+                    AttachmentId.BlastFuse => "att_blast_fuse_12",
+                    AttachmentId.PersonalAnchor => "att_personal_anchor_12",
+                    _ => "ui_scene"
+                };
+            }
+
+            return "ui_scene";
         }
 
         bool AddDiceUpgradeRows(ref int index, bool workshop)

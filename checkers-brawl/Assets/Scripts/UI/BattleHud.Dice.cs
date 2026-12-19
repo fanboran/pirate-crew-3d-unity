@@ -19,7 +19,7 @@ namespace CheckersBrawl.UI
                 {
                     float progress = Mathf.Clamp01((1.6f - remaining) / 0.48f);
                     int frame = Mathf.FloorToInt(8f * progress * (2f - progress));
-                    _rollIcon.sprite = BattleApi.DieIcon(_rollKind, frame);
+                    _rollIcon.sprite = BattleApi.DieIcon(_rollKind, frame) ?? UiIcons.Die(_rollKind);
                 }
             }
         }
@@ -48,9 +48,9 @@ namespace CheckersBrawl.UI
                 _rollIcon.raycastTarget = false;
             }
             _rollKind = roll.Kind;
-            _rollIcon.sprite = BattleApi.DieIcon(roll.Kind);
+            _rollIcon.sprite = BattleApi.DieIcon(roll.Kind) ?? UiIcons.Die(roll.Kind);
             _rollIcon.enabled = _rollIcon.sprite != null;
-            _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 22 : 0, 0);
+            _rollText.rectTransform.offsetMin = new Vector2(_rollIcon.enabled ? 24 : 0, 0);
             string Result(DieFace face) => $"{DieLabel(face.Kind)}  {face.Value}"
                 + (face.IsDud ? " 落空" : face.IsMaximum ? " ×2" : "") + (face.GrantsBonus ? " +锚" : "");
             bool paired = result.Second.HasValue;
@@ -150,21 +150,24 @@ namespace CheckersBrawl.UI
                     var label = SketchButton.LabelOf(weaponButtons[0]);
                     if (label == null) return;
                     button = _diceButtons[i] = SketchButton.Create(weaponPanelRoot.transform, "Die_" + kind,
-                        Vector2.up, Vector2.zero, new Vector2(2 + 42 * i, 2), new Vector2(40, 24),
+                        Vector2.up, Vector2.zero, new Vector2(2 + 40 * i, 2), new Vector2(38, RackSlotHeight),
                         label.font, DieLabel(kind), UiSkin.Font.Tiny);
                     button.onClick.AddListener(() => BattleApi.SelectDie(kind));
-                    var sprite = BattleApi.DieIcon(kind);
+                    var sprite = BattleApi.DieIcon(kind) ?? UiIcons.Die(kind);
                     if (sprite != null)
                     {
+                        // 与武器槽同口径：上 20×20 居中像素图标（y=3..23），下单行读数（y=23..34），避开底边阴影。
                         var icon = UiKit.CreateRect("DieIcon", button.transform);
-                        UiKit.SetAnchored(icon, new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(1, 0));
+                        UiKit.PlaceTopLeft(icon, 9f, 3f, new Vector2(20f, 20f));
                         var image = _diceIcons[i] = icon.gameObject.AddComponent<Image>();
                         image.raycastTarget = false;
+                        image.preserveAspect = true;
                         image.sprite = sprite;
                         var text = SketchButton.LabelOf(button);
-                        text.rectTransform.offsetMin = new Vector2(19, 1);
-                        text.rectTransform.offsetMax = new Vector2(-1, -1);
+                        UiKit.PlaceTopLeft(text.rectTransform, 1f, 23f, new Vector2(36f, 11f));
+                        text.alignment = TMPro.TextAlignmentOptions.Center;
                         text.enableWordWrapping = false;
+                        text.overflowMode = TMPro.TextOverflowModes.Overflow;
                     }
                 }
                 int count = pairing ? BattleApi.PartnerCount(choice, kind) : BattleApi.DiceCount(kind);
@@ -173,12 +176,21 @@ namespace CheckersBrawl.UI
                 bool hasIcon = _diceIcons[i] != null;
                 if (hasIcon) _diceIcons[i].color = count > 0 ? Color.white : new Color(1, 1, 1, 0.33f);
                 var face = SketchButton.LabelOf(button);
-                UiTextUtil.SetText(face, hasIcon ? $"{DieLabel(kind)}\n×{count}" : $"{DieLabel(kind)} ×{count}");
+                UiTextUtil.SetText(face, $"{DieLabel(kind)}×{count}");
                 if (count == 0 && button.transform.Find("LabelShadow") is RectTransform shadow)
                 {
+                    shadow.anchorMin = face.rectTransform.anchorMin;
+                    shadow.anchorMax = face.rectTransform.anchorMax;
+                    shadow.pivot = face.rectTransform.pivot;
                     shadow.sizeDelta = face.rectTransform.sizeDelta;
                     shadow.anchoredPosition = face.rectTransform.anchoredPosition + new Vector2(1, -1);
-                    UiTextUtil.SetText(shadow.GetComponent<TMPro.TextMeshProUGUI>(), face.text);
+                    if (shadow.TryGetComponent(out TMPro.TextMeshProUGUI shadowText))
+                    {
+                        shadowText.alignment = face.alignment;
+                        shadowText.enableWordWrapping = false;
+                        shadowText.overflowMode = face.overflowMode;
+                        UiTextUtil.SetText(shadowText, face.text);
+                    }
                 }
             }
         }

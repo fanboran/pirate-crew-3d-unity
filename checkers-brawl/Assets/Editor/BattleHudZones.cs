@@ -78,7 +78,7 @@ namespace CheckersBrawl.EditorTools
         public const float OperationGaugeSegWidth = 10f;
         public const float OperationGaugeSegHeight = 10f;
         public const float OperationGaugeSegGap = 2f;
-        public const float OperationIconSize = 16f;
+        public const float OperationIconSize = 12f;
 
         /// <summary>操作读数行高。</summary>
         public const float OperationReadoutRowHeight = 16f;

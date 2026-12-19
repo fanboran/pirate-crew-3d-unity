@@ -109,6 +109,7 @@ namespace CheckersBrawl.UI
                     rect.anchoredPosition = new Vector2(0f, rect.anchoredPosition.y);
                 }
                 _actions.sizeDelta = new Vector2(_actions.sizeDelta.x, UiSkin.Px.Button);
+                UiIcons.FitHorizontalButtonRow(_actions);
                 titleText.rectTransform.sizeDelta = new Vector2(300f, 15f);
                 fixedArenaHintText.rectTransform.sizeDelta = statusText.rectTransform.sizeDelta = new Vector2(334, 12);
                 chapterNameText.rectTransform.sizeDelta = new Vector2(334f, 15f);
@@ -203,14 +204,19 @@ namespace CheckersBrawl.UI
         void AddChoice(RectTransform row, TextMeshProUGUI text, string key, string label, int index)
         {
             if (_wall == null) return;
-            var flow = row.GetComponent<HorizontalLayoutGroup>();
-            if (flow != null) flow.padding = new RectOffset(11, 7, 0, 0);
             // 点击区仍是整行。主体、用途和所属地图分层；不靠颜色单独传达风险。
             bool free = key != null && key.StartsWith("FreeBattle", StringComparison.Ordinal);
             bool route = key != null && key.StartsWith("Route", StringComparison.Ordinal);
             bool begin = key == "EnterRunBattle";
             bool chosen = _chosenLoot.HasValue && key == "Loot" + _chosenLoot.Value;
             bool utility = key == null || key == "CancelReplacement";
+            var flow = row.GetComponent<HorizontalLayoutGroup>();
+            if (flow != null)
+            {
+                flow.spacing = 5f;
+                // 自由对战行右侧挂有 58px 宽模式副标签（距右 8px），正文右侧留 68px 防止长图名重叠。
+                flow.padding = new RectOffset(10, free ? 68 : 7, 0, 0);
+            }
             int map = _homeMap;
             if ((free || route) && int.TryParse(key.Substring(free ? 10 : 5), out int number)) map = number;
             var accent = begin || chosen ? Brass : free || utility ? Dim : Frost;

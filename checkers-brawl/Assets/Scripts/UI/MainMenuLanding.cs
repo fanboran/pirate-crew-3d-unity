@@ -16,6 +16,7 @@ namespace CheckersBrawl.UI
         RawImage _art;
         TextMeshProUGUI _version, _status;
         Button[] _entries;
+        string[] _entryIcons;
         int _width, _height;
 
         internal static void Mount(RectTransform window, Button play, Button settings, Button quit,
@@ -33,9 +34,16 @@ namespace CheckersBrawl.UI
             landing._art.enabled = landing._art.texture != null;
             landing._art.raycastTarget = false;
             // 烘焙的三枚发行控件原样保留，只有开发构建才有额外入口。
-            landing._entries = debug != null && crew != null
-                ? new[] { play, settings, quit, debug, crew }
-                : new[] { play, settings, quit };
+            if (debug != null && crew != null)
+            {
+                landing._entries = new[] { play, settings, quit, debug, crew };
+                landing._entryIcons = new[] { "ui_battle", "ui_settings", "ui_quit", "ui_debug", "ui_crew" };
+            }
+            else
+            {
+                landing._entries = new[] { play, settings, quit };
+                landing._entryIcons = new[] { "ui_battle", "ui_settings", "ui_quit" };
+            }
             var column = window.GetComponent<VerticalLayoutGroup>();
             if (column != null) column.enabled = false;
             foreach (Button entry in landing._entries)
@@ -86,6 +94,21 @@ namespace CheckersBrawl.UI
                 rect.sizeDelta = new Vector2(slot, buttonHeight);
                 rect.anchoredPosition = new Vector2(pad + (half && i == 4 ? slot + 2 : 0),
                     -top - Mathf.Min(i, rows - 1) * (buttonHeight + gap));
+            }
+
+            // 整列满宽按钮统一图标列对齐（纵线笔直）；极窄双列按钮单独适配、放不下自动隐图保字。
+            if (devPair)
+            {
+                var fullButtons = new Button[3];
+                var fullIcons = new string[3];
+                for (int i = 0; i < 3; i++) { fullButtons[i] = _entries[i]; fullIcons[i] = _entryIcons[i]; }
+                UiIcons.AlignButtonColumn(fullButtons, fullIcons, iconSize: 12, gap: 4, equalizeWidth: false);
+                UiIcons.ApplyButtonIcon(_entries[3], _entryIcons[3], iconSize: 12, gap: 3, expandToFit: false);
+                UiIcons.ApplyButtonIcon(_entries[4], _entryIcons[4], iconSize: 12, gap: 3, expandToFit: false);
+            }
+            else
+            {
+                UiIcons.AlignButtonColumn(_entries, _entryIcons, iconSize: 12, gap: 4, equalizeWidth: false);
             }
 
             SetFooter(_version, TextAlignmentOptions.BottomRight, w, bottom);

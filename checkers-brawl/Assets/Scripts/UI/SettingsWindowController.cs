@@ -188,9 +188,15 @@ namespace CheckersBrawl.UI
                     SetAimMode(AimMode.Drag);
                 });
             if (resolutionKeepButton != null)
+            {
+                UiIcons.SetButtonGlyph(resolutionKeepButton, "cmd_confirm", 12);
                 resolutionKeepButton.onClick.AddListener(ConfirmResolution);
+            }
             if (resolutionRevertButton != null)
+            {
+                UiIcons.SetButtonGlyph(resolutionRevertButton, "cmd_cancel", 12);
                 resolutionRevertButton.onClick.AddListener(RevertResolution);
+            }
             if (settingsPanel != null)
                 settingsPanel.SetActive(false);
             if (settingsCard != null)

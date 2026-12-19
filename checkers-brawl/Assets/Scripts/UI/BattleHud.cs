@@ -494,6 +494,7 @@ namespace CheckersBrawl.UI
             BattleApi.Pause();
             RefreshWeaponPanel(hide: true);
             HideOperationPanel();
+            RefreshPauseButtons();
             OpenModal(pausePanelRoot, pauseCard);
         }
 
@@ -591,6 +592,7 @@ namespace CheckersBrawl.UI
                 UiTextUtil.SetText(confirmMessage, run ? UiStrings.RunConcedeConfirm : UiStrings.BackConfirm);
             var confirmLabel = confirmOkButton != null ? RuntimeUiBuilder.GetButtonLabel(confirmOkButton) : null;
             if (confirmLabel != null) confirmLabel.text = run ? UiStrings.RunConcedeAction : UiStrings.Confirm;
+            RefreshConfirmDialogButtons();
             BattleUiBridge.ConfirmDialogOpen = true;
             OpenModal(confirmDialogRoot, confirmCard);
         }
@@ -639,6 +641,7 @@ namespace CheckersBrawl.UI
                 if (settlementRestartButton != null) settlementRestartButton.gameObject.SetActive(false);
                 var pauseExitLabel = pauseBackButton != null ? RuntimeUiBuilder.GetButtonLabel(pauseBackButton) : null;
                 if (pauseExitLabel != null) pauseExitLabel.text = UiStrings.RunConcedeAction;
+                RefreshPauseButtons();
             }
 
             // 重开一局经场景重载进来：清掉可能残留的暂停态与旧模态。
