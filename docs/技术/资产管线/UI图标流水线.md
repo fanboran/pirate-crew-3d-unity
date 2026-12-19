@@ -39,9 +39,19 @@
 - **像素与轮廓**：明确目标逻辑分辨率（`20x20` 或 `12x12`/`14x14`）、均匀粗方块像素、零平滑斜线、零抗锯齿、零不可读微字；外围封闭 1 像素深炭描边（`#141216`）。
 - **题材红线**：非海盗题材；描述严格对齐 [UiTextRules.cs](../../../checkers-brawl/Assets/Scripts/UI/UiTextRules.cs) 的正式物品语义（如 `Dynamite`=鸣铃、`Mine`=萤石、`ParachuteBomb`=飘伞铃、`RumBottle`=染色瓶、`GunpowderBarrel`=幻彩块、`Anchor`=坠星舱、`Seagull`=投递鸥、`VoodooDoll`=影偶）。
 
-## 3. 切图抠底与入库管线（`tools/ui/icon_pipeline.py`）
+## 3. 原稿归档、切图抠底与重采样（`tools/ui/`）
 
-单张 `4×4` 生图完成后，统一走 `tools/ui/icon_pipeline.py` 切图并写 `.meta`：
+所有 `1024×1024` AI 生图原稿统一归档在 `tools/ui/sheets/`（随仓库持久化），后续如需提高 UI 图标显示面积、整体改动采样分辨率，无需重新生图，直接一行命令按新尺寸档重采样并自动保留全部 `.meta` GUID：
+
+```bash
+# 按现行默认档（20 / 14 / 12 / 10）全量重切
+python3 tools/ui/build_ui_icons.py
+
+# 例：把 12px 档统一重采样到 16px（或 20px）
+python3 tools/ui/build_ui_icons.py --size-12 16
+```
+
+单张 `4×4` 生图完成后，切图与写 `.meta` 统一走 `tools/ui/icon_pipeline.py`：
 
 1. **边缘泛洪 + 封闭纯品红孔洞抠底（`remove_magenta_clean`）**：
    - 从每格四边做 `is_pure_magenta`（`r>205, b>205, g<85, |r-b|<55`）泛洪，**不按全局色度误杀内部紫/粉道具**（保护 `D12`、`影偶`、`染色瓶`、`幻彩块`）；
