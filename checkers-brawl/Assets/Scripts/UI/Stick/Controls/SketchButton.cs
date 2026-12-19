@@ -152,8 +152,18 @@ namespace CheckersBrawl.UI.Stick.Controls
                 if (show)
                 {
                     shadow.color = layers[0].Color;
-                    shadow.rectTransform.anchoredPosition =
-                        new Vector2(layers[0].Offset.x, -layers[0].Offset.y);
+                    Vector2 delta = new Vector2(layers[0].Offset.x, -layers[0].Offset.y);
+                    if (label != null)
+                    {
+                        shadow.text = label.text;
+                        shadow.alignment = label.alignment;
+                        shadow.rectTransform.offsetMin = label.rectTransform.offsetMin + delta;
+                        shadow.rectTransform.offsetMax = label.rectTransform.offsetMax + delta;
+                    }
+                    else
+                    {
+                        shadow.rectTransform.anchoredPosition = delta;
+                    }
                 }
             }
         }

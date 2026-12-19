@@ -1,3 +1,5 @@
+using CheckersBrawl.UI.Skin;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,6 +17,26 @@ namespace CheckersBrawl.UI
         float _lastUnit;
         const int ContentHeight = 324;
 
+        static readonly (string RowName, string IconKey)[] RowIconBindings =
+        {
+            ("Row0", "ui_audio"),
+            ("Row1", "ui_sfx"),
+            ("Row2", "ui_music"),
+            ("Row3", "ui_ambient"),
+            ("Row4", "ui_video"),
+            ("Row5", "ui_window"),
+            ("Row6", "ui_pixel_scale"),
+            ("Row7", "ui_resolution"),
+            ("Row8", "ui_aim"),
+        };
+
+        static readonly (string GroupName, string IconKey)[] GroupIconBindings =
+        {
+            ("GroupAudio", "ui_audio"),
+            ("GroupVideo", "ui_video"),
+            ("GroupGameplay", "ui_aim"),
+        };
+
         internal static void Install(RectTransform card, Button restore, Button back)
         {
             if (card == null || restore == null || back == null) return;
@@ -28,6 +50,8 @@ namespace CheckersBrawl.UI
             self._restore = (RectTransform)restore.transform;
             self._back = (RectTransform)back.transform;
             self._hint = card.Find("SaveHint")?.gameObject;
+
+            DecorateSettingsIcons(rows, restore, back);
 
             // 沿用同一组控件和持久设置。战斗调整时就近找到能立即试用的瞄准方式。
             rows.Find("Row8")?.SetAsFirstSibling();
@@ -45,6 +69,55 @@ namespace CheckersBrawl.UI
             rows.anchoredPosition = Vector2.zero;
             self._scroll.content = rows;
             self.Arrange();
+        }
+
+        /// <summary>
+        /// 幂等挂载全部设置分组/行头/底钮 12×12 图标，并就地修正已烘焙 Prefab 里
+        /// 分组标签误居中导致分隔线穿字的历史排版问题。
+        /// </summary>
+        static void DecorateSettingsIcons(RectTransform rows, Button restore, Button back)
+        {
+            foreach (var binding in GroupIconBindings)
+            {
+                if (!(rows.Find(binding.GroupName) is RectTransform groupRow)) continue;
+                float leftX = AseLayout.Px(AseLayout.SeparatorTextX);
+                UiIcons.PlaceFixedLeftIcon(groupRow, "GroupIcon", binding.IconKey, leftX, 12);
+                float textX = leftX + 16f;
+                int textW = 28;
+                if (groupRow.Find("Label") is RectTransform labelRect
+                    && labelRect.TryGetComponent(out TextMeshProUGUI label))
+                {
+                    label.alignment = TextAlignmentOptions.Left;
+                    label.enableWordWrapping = false;
+                    textW = UiIcons.EstimateTextWidth(label);
+                    RuntimeUiBuilder.SetAnchored(labelRect, new Vector2(0f, 0.5f),
+                        new Vector2(Mathf.Max(28f, textW + 4f), groupRow.sizeDelta.y > 0f ? groupRow.sizeDelta.y : 13f),
+                        new Vector2(textX, 0f));
+                }
+                if (groupRow.Find("Line") is RectTransform line)
+                {
+                    float lineX = textX + textW + AseLayout.Px(AseLayout.SeparatorBorder) + 2f;
+                    line.anchorMin = line.anchorMax = new Vector2(0f, 0.5f);
+                    line.pivot = new Vector2(0f, 0.5f);
+                    line.anchoredPosition = new Vector2(lineX, 0f);
+                }
+            }
+
+            foreach (var binding in RowIconBindings)
+            {
+                if (!(rows.Find(binding.RowName) is RectTransform row)) continue;
+                UiIcons.PlaceFixedLeftIcon(row, "RowIcon", binding.IconKey, 8f, 12);
+                if (row.Find("Field") is RectTransform fieldRect)
+                {
+                    fieldRect.anchorMin = fieldRect.anchorMax = new Vector2(0f, 0.5f);
+                    fieldRect.pivot = new Vector2(0f, 0.5f);
+                    fieldRect.anchoredPosition = new Vector2(24f, 0f);
+                    fieldRect.sizeDelta = new Vector2(60f, 15f);
+                }
+            }
+
+            UiIcons.ApplyButtonIcon(restore, "ui_reset", 12);
+            UiIcons.ApplyButtonIcon(back, "ui_back", 12);
         }
 
         void OnEnable()
@@ -113,10 +186,14 @@ namespace CheckersBrawl.UI
                 row.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, content);
                 if (row.Find("Line") is RectTransform line)
                     line.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                        Mathf.Max(1, content - line.anchoredPosition.x));
+                        Mathf.Max(1, content - line.anchoredPosition.x - 4f));
             }
             if (_hint != null) _hint.SetActive(!compact);
-            int x = Mathf.RoundToInt(width * .24f);
+            float halfGap = Mathf.Max(
+                Mathf.Ceil((_restore.sizeDelta.x + _back.sizeDelta.x) * 0.25f) + 6f,
+                Mathf.RoundToInt(width * .24f));
+            float maxOffset = Mathf.Max(halfGap, width * 0.5f - Mathf.Max(_restore.sizeDelta.x, _back.sizeDelta.x) * 0.5f - 10f);
+            int x = Mathf.RoundToInt(Mathf.Min(halfGap, maxOffset));
             _back.anchoredPosition = new Vector2(x, compact ? 20f : 26f);
             _restore.anchoredPosition = new Vector2(-x, compact ? 20f : 26f);
             LayoutRebuilder.MarkLayoutForRebuild(_rows);

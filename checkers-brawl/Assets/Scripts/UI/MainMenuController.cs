@@ -142,6 +142,9 @@ namespace CheckersBrawl.UI
                 quitButton.onClick.AddListener(OnQuitClicked);
 
             WireSettings();
+            UiIcons.ApplyButtonIcon(quitConfirmOkButton, "cmd_confirm", 12);
+            UiIcons.ApplyButtonIcon(quitConfirmCancelButton, "cmd_cancel", 12);
+            UiIcons.ApplyButtonIcon(debugScenesBackButton, "ui_back", 12);
             if (quitConfirmOkButton != null)
                 quitConfirmOkButton.onClick.AddListener(ConfirmQuit);
             if (quitConfirmCancelButton != null)
@@ -277,21 +280,27 @@ namespace CheckersBrawl.UI
                 rowButton.onClick.AddListener(() => OnDebugSceneClicked(captured, rowButton));
 
                 RuntimeUiBuilder.LayoutRowContent(row, label, DebugSceneRowHeight);
+                UiIcons.AttachRowIcon(row, entry.Kind == DebugUi.DebugSceneCatalog.Kind.Level
+                    ? "ui_free_battle" : "ui_scene", 12);
             }
         }
 
-        /// <summary>分组标签行（关卡 / 场景）：蓝字提示，不接点击（不是列表项）。</summary>
+        /// <summary>分组标签行（关卡 / 场景）：图标 + 蓝字提示，不接点击（不是列表项）。</summary>
         void CreateDebugSceneGroupRow(int index, DebugUi.DebugSceneCatalog.Kind kind, TMP_FontAsset bodyFont)
         {
             string text = kind == DebugUi.DebugSceneCatalog.Kind.Level
                 ? UiStrings.DebugScenesGroupLevels
                 : UiStrings.DebugScenesGroupScenes;
-            TextMeshProUGUI label = RuntimeUiBuilder.CreateText("Group" + index, debugScenesList, text,
-                UiSkin.Font.Body, TextAlignmentOptions.Left, PixelSkin.Theme.SeparatorLabel, bodyFont);
-            label.margin = new Vector4(4f, 0f, 0f, 0f);   // 与行内文字左缩进同档（4 艺术像素）
-            var element = label.gameObject.AddComponent<LayoutElement>();
+            RectTransform row = RuntimeUiBuilder.CreateRect("Group" + index, debugScenesList);
+            var element = row.gameObject.AddComponent<LayoutElement>();
             element.preferredHeight = DebugSceneGroupHeight;
             element.minHeight = DebugSceneGroupHeight;
+            UiIcons.PlaceFixedLeftIcon(row, "Icon",
+                kind == DebugUi.DebugSceneCatalog.Kind.Level ? "ui_battle" : "ui_scene", 4f, 12);
+            TextMeshProUGUI label = RuntimeUiBuilder.CreateText("Label", row, text,
+                UiSkin.Font.Body, TextAlignmentOptions.Left, PixelSkin.Theme.SeparatorLabel, bodyFont);
+            UiKit.SetAnchored(label.rectTransform, new Vector2(0f, 0.5f),
+                new Vector2(200f, DebugSceneGroupHeight), new Vector2(20f, 0f));
         }
 
         /// <summary>点清单行：关卡 → 待战槽 + Battle；场景 → 直接切场景名（标准切场景通道）。</summary>

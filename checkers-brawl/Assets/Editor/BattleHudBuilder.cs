@@ -499,19 +499,24 @@ namespace CheckersBrawl.EditorTools
             return view;
         }
 
-        /// <summary>theme 图标钮（原生 Aseprite 1:1 像素图标居中，零文本冗余）。</summary>
+        /// <summary>theme 图标钮（优先加载 UiIcons 1:1 像素图标，缺失时回退 Aseprite 原图标）。</summary>
         static SketchButton CreateIconButton(string name, Transform parent, string aseIconId,
             Vector2 anchor, Vector2 pivot, Vector2 anchoredPosition, Vector2 size, TMP_FontAsset font)
         {
             SketchButton button = SketchButton.Create(parent, name, anchor, pivot, anchoredPosition, size,
                 font, string.Empty, UiSkin.Font.Hud);
+            if (TryMapBattleIcon(aseIconId, out string iconKey, out int iconSize)
+                && UiIcons.SetButtonGlyph(button, iconKey, iconSize) != null)
+            {
+                return button;
+            }
             Sprite iconSprite = PixelSkin.Ase(aseIconId);
             if (iconSprite != null)
             {
                 RectTransform iconRect = UiKit.CreateRect("Icon", button.transform);
                 iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 0.5f);
                 iconRect.pivot = new Vector2(0.5f, 0.5f);
-                iconRect.anchoredPosition = Vector2.zero;
+                iconRect.anchoredPosition = new Vector2(0f, 1f);
                 Image icon = iconRect.gameObject.AddComponent<Image>();
                 icon.sprite = iconSprite;
                 icon.SetNativeSize();
@@ -519,6 +524,20 @@ namespace CheckersBrawl.EditorTools
                 icon.raycastTarget = false;
             }
             return button;
+        }
+
+        static bool TryMapBattleIcon(string aseIconId, out string iconKey, out int iconSize)
+        {
+            switch (aseIconId)
+            {
+                case "tool_move": iconKey = "cmd_jump"; iconSize = 14; return true;
+                case "flag_highlight": iconKey = "cmd_end_turn"; iconSize = 14; return true;
+                case "cursor_crosshair": iconKey = "cmd_center"; iconSize = 14; return true;
+                case "tool_zoom": iconKey = "cmd_overview"; iconSize = 14; return true;
+                case "drop_pixels_ok": iconKey = "cmd_confirm"; iconSize = 12; return true;
+                case "drop_pixels_cancel": iconKey = "cmd_cancel"; iconSize = 12; return true;
+                default: iconKey = null; iconSize = 12; return false;
+            }
         }
 
         static Button TopLeftIconButton(string name, Transform parent, string aseIconId,

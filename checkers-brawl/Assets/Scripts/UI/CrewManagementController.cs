@@ -91,6 +91,11 @@ namespace CheckersBrawl.UI
             ScreenStackLayout.Ensure(transform.parent as RectTransform, ScreenStackId.CrewManagement);
 
             ApplyStaticTexts();
+            UiIcons.ApplyButtonIcon(levelSelectButton, "ui_battle", 12);
+            UiIcons.ApplyButtonIcon(saveButton, "ui_save", 12);
+            UiIcons.ApplyButtonIcon(backButton, "ui_back", 12);
+            if (backButton != null && backButton.transform.parent is RectTransform actionsRow)
+                UiIcons.FitHorizontalButtonRow(actionsRow);
 
             if (levelSelectButton != null)
                 levelSelectButton.onClick.AddListener(OnLevelSelectClicked);
@@ -219,6 +224,7 @@ namespace CheckersBrawl.UI
                 }
 
                 RuntimeUiBuilder.LayoutRowContent(row, text, RowHeight);
+                UiIcons.AttachRowIcon(row, !unlocked ? "ui_lock" : active ? "ui_check" : "ui_crew", 12);
             }
         }
 
